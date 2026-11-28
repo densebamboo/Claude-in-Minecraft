@@ -10633,6 +10633,7 @@ public final class ClaudeBodyTest {
             case 1794: return st1794(stage, t, c, h, level, mock);
             case 1795: return st1795(stage, t, c, h, level, mock);
             case 1796: return st1796(stage, t, c, h, level, mock);
+            case 1797: return st1797(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34547,6 +34548,37 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
+    /** Stage 1797 (D2D death 110 live 09:29:17-23 11-28 at -1982,128,3255, night, diamond chest/legs/boots, sword and shield, health 20: a creeper 6 off, the run, its end with the creeper 7 off: "the fight with the Creeper 7 off is the better way again", its Attack queued first; the next tick, nothing current yet, "a Zombie Villager 7.4 off is coming for him ... doing nothing: squared up", the zombie villager's fight put in front; the creeper reflex then skipped the creeper ("a fight with it already queued"), he stood behind his shield for the zombie villager's first swing and the creeper walked in behind him: 30.5, 20 -> 0). That moment: the creeper's fight queued, nothing current, the zombie villager coming the other side. The creeper is dealt with first (fought or run from), never left walking in behind another fight; he comes out alive, health 12+. */
+    private static int s1797T = -1, s1797Go = -1; private static float s1797Low = 20f; private static String s1797Bad; private static net.minecraft.world.entity.monster.Creeper s1797Cr; private static net.minecraft.world.entity.monster.ZombieVillager s1797Z;
+    private static boolean st1797(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1797T = -1; s1797Go = -1; s1797Low = 20f; s1797Bad = null; if (s1797Cr != null) s1797Cr.discard(); if (s1797Z != null) s1797Z.discard(); s1797Cr = null; s1797Z = null; level.setDayTime(18000); flatBox(h); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 8)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); // (his armor live: 17, no helmet)
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            var z = EntityType.ZOMBIE_VILLAGER.create(level); z.moveTo(me.getX() + 7.9, me.getY(), me.getZ() + 0.5, 90, 0); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s1797Z = z;
+            var cr = EntityType.CREEPER.create(level); cr.moveTo(me.getX() - 6.7, me.getY(), me.getZ() + 0.5, -90, 0); cr.setPersistenceRequired(); level.addFreshEntity(cr); cr.setTarget(c); s1797Cr = cr; // (both after him, on either side: the shield he holds up for the one is no shield from the other)
+            c.setYRot(-90f); c.setYHeadRot(-90f); c.yBodyRot = -90f; c.setXRot(0); s1797T = t[0];
+        }
+        if (s1797T < 0) return true;
+        com.claudemod.entity.life.Perception.noteSeenTest(c, s1797Cr); com.claudemod.entity.life.Perception.noteSeenTest(c, s1797Z);
+        if (s1797Go < 0 && t[0] > s1797T && c.tickCount % 5 == 0) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.addFirst(new Task.Attack(s1797Cr.getUUID(), 20 * 30)); s1797Go = t[0]; } // (the run's end live: the creeper's fight queued first, nothing current yet, the square-up's tick next)
+        if (s1797Go < 0) return true;
+        s1797Low = Math.min(s1797Low, c.getHealth());
+        if (s1797Bad == null && s1797Cr.isAlive() && s1797Cr.distanceTo(c) < 7 && c.currentTask instanceof Task.Attack a0 && a0.target().equals(s1797Z.getUUID())) s1797Bad = "the zombie villager's fight taken up " + (t[0] - s1797Go) + " ticks in, the creeper " + String.format("%.1f", s1797Cr.distanceTo(c)) + " off"; // (live: the creeper walked in behind that fight; his shield catching its blast here or not is luck, the choice is what killed him)
+        boolean over = !s1797Cr.isAlive() || !c.isAlive() || s1797Low < 12 || t[0] - s1797Go > 20 * 15;
+        if (over) {
+            String got = "creeper " + (s1797Cr.isAlive() ? "alive " + String.format("%.1f", s1797Cr.distanceTo(c)) + " off" : s1797Cr.getRemovalReason()) + ", him alive " + c.isAlive() + ", lowest health " + s1797Low + ", task " + c.currentTask + " after " + (t[0] - s1797Go) + " ticks";
+            boolean ok = c.isAlive() && s1797Low >= 12 && s1797Bad == null;
+            s1797Cr.discard(); s1797Z.discard(); s1797Cr = null; s1797Z = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20f);
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.OFFHAND}) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().clearContent(); level.setDayTime(6000);
+            check(ok, "the creeper's fight queued at the run's end, a zombie villager coming the other side (death 110): " + (s1797Bad == null ? "" : s1797Bad + "; ") + got);
+            pass(stage, t, "out of it alive: " + got);
+        }
+        return true;
+    }
     /** Stage 1796 (D2D, live 16:40-17:45 11-22: the planner's arrow plan [explore meadow, fight chicken 10, obtain arrow 32]; no meadow anywhere, so "explore meadow: not seen yet" 902 times over an hour while kit.food saw chickens 22-47 off from 16:56 on; 232 food points walked off to 22, night out with no food, health 20 -> 4 to skeletons 1500 blocks from home). By day, the same plan, a chicken 14 off in sight: the search ends and the chicken is fought. */
     private static int s1796T = -1; private static net.minecraft.world.entity.animal.Chicken s1796C;
     private static boolean st1796(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

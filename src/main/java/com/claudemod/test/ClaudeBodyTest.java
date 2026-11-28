@@ -10639,6 +10639,7 @@ public final class ClaudeBodyTest {
             case 1800: return st1800(stage, t, c, h, level, mock);
             case 1801: return st1801(stage, t, c, h, level, mock);
             case 1802: return st1802(stage, t, c, h, level, mock);
+            case 1803: return st1803(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34555,6 +34556,33 @@ public final class ClaudeBodyTest {
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
     /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
     /** Stage 1802 (D2D death 23 live 11:39:54-57 11-28 at -592,69,1227: the night out on his 6-high tower, naked, wooden sword; at first light "a minute in his cover with something still about: out to deal with it", a creeper 3 off and a zombie 4 off at its foot; the teardown waited on them, the next job (a dirt plug by its foot) dropped him 6 down beside them, "escape: no run end he can walk to", blown up 3 s later). Him on that tower by day, a creeper at its foot, his cover's minute long up: he stays up while the creeper is by its foot. */
+    /** Stage 1803 (live 13:35:20-24 11-28 World 17, death 256): village_iron's tower 3 up beside the golem, out of its reach; fightFooting read the tower's edge as "a lip behind him the way the Iron Golem would throw him" and walked him off it toward a hill 3 off, down beside the golem: 20 -> 3 -> dead. Here: the same tower spot, a hill level with its top 3 off; he stays up on it. */
+    private static int s1803T, s1803Up; private static net.minecraft.world.entity.animal.IronGolem s1803G;
+    private static boolean st1803(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); c.prefs.put("village_mode", "raid"); s1803T = -1; s1803Up = -1; s1803G = null; }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(60))) if (e != s1803G) e.discard();
+        if (t[0] == 10) {
+            for (int x = -4; x <= 20; x++) for (int z = -4; z <= 20; z++) { for (int yy = -2; yy <= 0; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), Blocks.STONE.defaultBlockState(), 2); level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int yy = 2; yy <= 10; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 2; x <= 4; x++) { for (int z = 4; z <= 8; z++) for (int yy = 2; yy <= 4; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); // a hill whose top stands level with his tower's, 3 off it
+                for (int yy = 2; yy <= 3; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, 9)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); level.setBlock(h.absolutePos(new BlockPos(x, 2, 10)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); } // its slope up from the ground, the live walk onto it
+            level.setDayTime(6000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.BREAD, 12));
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); // naked, as live
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 4)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            s1803G = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(level); BlockPos gp = h.absolutePos(new BlockPos(8, 2, 8)); s1803G.moveTo(gp.getX() + 0.5, gp.getY(), gp.getZ() + 0.5, 0, 0); s1803G.setNoAi(true); s1803G.setPersistenceRequired(); level.addFreshEntity(s1803G);
+            c.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, s1803G.position());
+        }
+        if (t[0] == 14) { String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "village_iron", "", 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] stage 1803 village_iron -> {}", r); s1803T = t[0]; check(r.contains("up beside it"), "setup: village_iron didn't take the golem: " + r); }
+        if (s1803T < 0 || s1803G == null) return true;
+        int ground = h.absolutePos(new BlockPos(0, 2, 0)).getY();
+        if (s1803Up < 0 && c.onGround() && !(c.currentTask instanceof Task.Pillar) && c.getY() >= ground + 2.9) { s1803Up = t[0]; ClaudeMod.LOGGER.info("[Claude test] stage 1803: up at {} ({} up)", c.blockPosition().toShortString(), (int) (c.getY() - ground)); }
+        if (s1803Up > 0) {
+            check(c.getY() >= ground + 2.5 || !s1803G.isAlive(), "off his tower beside the golem it can't reach him on (at " + c.blockPosition().toShortString() + ", doing " + c.currentTask + ")");
+            if (!s1803G.isAlive() || t[0] - s1803Up > 20 * 8) { c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; s1803G.discard(); pass(stage, t, "up his tower beside the golem, the hill 3 off level with it: stayed up 8 s (golem health " + (int) s1803G.getHealth() + ")"); return true; }
+        } else check(t[0] - s1803T < 20 * 40, "40 s and not up his tower beside the golem (doing " + c.currentTask + ", at " + c.blockPosition().toShortString() + ")");
+        return true;
+    }
+
     private static net.minecraft.world.entity.monster.Creeper s1802Cr; private static net.minecraft.world.entity.monster.Husk s1802H; private static int s1802Off = -1; private static Task.Wait s1802W; private static boolean s1802Set;
     private static boolean st1802(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 22, 8));

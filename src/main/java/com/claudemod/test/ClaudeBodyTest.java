@@ -10634,6 +10634,8 @@ public final class ClaudeBodyTest {
             case 1795: return st1795(stage, t, c, h, level, mock);
             case 1796: return st1796(stage, t, c, h, level, mock);
             case 1797: return st1797(stage, t, c, h, level, mock);
+            case 1798: return st1798(stage, t, c, h, level, mock);
+            case 1799: return st1799(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34548,6 +34550,62 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
+    /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
+    private static int s1799T = -1; private static float s1799Low = 20f; private static net.minecraft.world.entity.monster.Creeper s1799Cr;
+    private static boolean st1799(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(8500, 40, 8200);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); s1799T = -1; s1799Low = 20f; if (s1799Cr != null) s1799Cr.discard(); s1799Cr = null; level.setDayTime(18000); }
+        if (t[0] > 8 && t[0] % 5 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 10) {
+            for (int x = -3; x <= 3; x++) for (int z = -4; z <= 20; z++) for (int y = -2; y <= 5; y++) level.setBlock(o.offset(x, y, z), (x == 0 && (y == 0 || y == 1) && z >= -2 && z <= 15 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2); // a 1-wide, 2-high tunnel 18 long under rock
+            level.setBlock(o.offset(0, 0, 16), Blocks.IRON_ORE.defaultBlockState(), 2); level.setBlock(o.offset(0, 1, 16), Blocks.IRON_ORE.defaultBlockState(), 2); // the iron he saw at its end
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 10));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); // (his armor live: 5)
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) {
+            var cr = EntityType.CREEPER.create(level); cr.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 9.5, 180, 0); cr.setPersistenceRequired(); level.addFreshEntity(cr); cr.setTarget(c); s1799Cr = cr; // (9 off up the tunnel, after him)
+            c.tasks.add(new Task.GoTo(o.offset(0, 0, 15), 0.9)); c.tasks.add(new Task.Break(o.offset(0, 0, 16))); c.tasks.add(new Task.Break(o.offset(0, 1, 16))); // (strip_mine's walk to the vein he saw, then the ore)
+            s1799T = t[0];
+        }
+        if (s1799T < 0 || t[0] <= s1799T) return true;
+        s1799Low = Math.min(s1799Low, c.getHealth());
+        if (!c.isAlive() || s1799Low < 12 || t[0] - s1799T > 20 * 40) {
+            String got = "creeper " + (s1799Cr.isAlive() ? "alive " + String.format("%.1f", s1799Cr.distanceTo(c)) + " off" : String.valueOf(s1799Cr.getRemovalReason())) + ", him alive " + c.isAlive() + " at " + c.blockPosition().subtract(o).toShortString() + " (tunnel coords), lowest health " + s1799Low + ", task " + c.currentTask + ", queue " + c.tasks.size() + " after " + (t[0] - s1799T) + " ticks";
+            boolean ok = c.isAlive() && s1799Low >= 12;
+            s1799Cr.discard(); s1799Cr = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20f); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, ItemStack.EMPTY); level.setDayTime(6000);
+            BlockPos back = h.absolutePos(new BlockPos(2, 2, 2)); if (c.isAlive()) c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c);
+            check(ok, "a creeper 9 off up his 1-wide tunnel, his ore past it (death 288): " + got);
+            pass(stage, t, "out of it alive: " + got);
+        }
+        return true;
+    }
+    /** Stage 1798 (D2D death 110 live 09:29 11-28: his whole kit, 12 eyes of ender with it, lay 3300 off at -1982,128,3255, its chunk unloaded, a creeper, a zombie and a spider known round it; respawned at home with nothing, recover_drops never priced the run (no "my things at ... keep" line), it went for a block by his house at -10,68,-23 "in the rock", then the plan geared up for the Nether as if the eyes were gone; worthEach has no price for an eye: 0). That pile, him at home empty-handed: recover_drops goes for that pile. */
+    private static boolean st1798(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(8300, 70, 7900), pile = o.offset(-1971, 58, 3268);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(18000); }
+        if (t[0] == 10) {
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.BODY) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 20) {
+            c.skillQueue.clear(); c.tasks.clear();
+            check(!level.isPositionEntityTicking(pile), "the stage's pile chunk is entity-ticking: not live's unseen far pile");
+            Object[][] kit = {{Items.ACACIA_LOG, 23}, {Items.BEEF, 6}, {Items.BONE, 6}, {Items.BOW, 1}, {Items.CHICKEN, 2}, {Items.COBBLESTONE, 2}, {Items.COOKED_BEEF, 1}, {Items.COOKED_CHICKEN, 4}, {Items.COOKED_PORKCHOP, 10}, {Items.CRAFTING_TABLE, 1}, {Items.CROSSBOW, 1}, {Items.DIAMOND_AXE, 1}, {Items.DIAMOND_BOOTS, 1}, {Items.DIAMOND_CHESTPLATE, 1}, {Items.DIAMOND_LEGGINGS, 1}, {Items.DIAMOND_PICKAXE, 1}, {Items.DIAMOND_SWORD, 1}, {Items.ENDER_EYE, 12}, {Items.FISHING_ROD, 1}, {Items.FLINT_AND_STEEL, 1}, {Items.FURNACE, 1}, {Items.IRON_PICKAXE, 1}, {Items.OAK_LOG, 25}, {Items.OBSIDIAN, 1}, {Items.SAND, 59}, {Items.SHIELD, 1}, {Items.STONE_PICKAXE, 2}, {Items.STRING, 17}, {Items.TORCH, 11}, {Items.WATER_BUCKET, 1}}; // (the live pile, its junk left out)
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> fell = new java.util.ArrayList<>(); for (Object[] k : kit) fell.add(new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack((net.minecraft.world.item.Item) k[0], (Integer) k[1])));
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, fell);
+            var d = com.claudemod.entity.life.DeathLog.of(c).get(com.claudemod.entity.life.DeathLog.of(c).size() - 1); d.threat = 3; d.creepers = 1; d.hit = 3; // (what he knew round it live: a creeper, a zombie, a spider)
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            String q = "queue " + c.skillQueue + ", tasks " + c.tasks + "; worth ~" + (int) com.claudemod.entity.life.DeathLog.worthS(d.what) + " s, trip ~" + (int) com.claudemod.entity.life.DeathLog.tripS(c, d.dim, d.at) + " s (" + com.claudemod.entity.life.DeathLog.lastTripSaid + ")";
+            c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
+            check(r.contains(pile.toShortString()) && !r.startsWith("done:") && !r.startsWith("failed") && !r.contains("leaving my things"), "his kit and 12 eyes of ender 3300 off, him at home with nothing: \"" + r + "\" (" + q + ")");
+            pass(stage, t, "\"" + (r.length() > 160 ? r.substring(0, 160) : r) + "\"");
+        }
+        return true;
+    }
     /** Stage 1797 (D2D death 110 live 09:29:17-23 11-28 at -1982,128,3255, night, diamond chest/legs/boots, sword and shield, health 20: a creeper 6 off, the run, its end with the creeper 7 off: "the fight with the Creeper 7 off is the better way again", its Attack queued first; the next tick, nothing current yet, "a Zombie Villager 7.4 off is coming for him ... doing nothing: squared up", the zombie villager's fight put in front; the creeper reflex then skipped the creeper ("a fight with it already queued"), he stood behind his shield for the zombie villager's first swing and the creeper walked in behind him: 30.5, 20 -> 0). That moment: the creeper's fight queued, nothing current, the zombie villager coming the other side. The creeper is dealt with first (fought or run from), never left walking in behind another fight; he comes out alive, health 12+. */
     private static int s1797T = -1, s1797Go = -1; private static float s1797Low = 20f; private static String s1797Bad; private static net.minecraft.world.entity.monster.Creeper s1797Cr; private static net.minecraft.world.entity.monster.ZombieVillager s1797Z;
     private static boolean st1797(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

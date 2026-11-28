@@ -430,6 +430,7 @@ public class WorkGoal extends Goal {
                     g.tasks.addFirst(new Task.Place(w2.immutable(), scaffoldBlock().getItem()));
                     g.tasks.addFirst(new Task.Place(w1.immutable(), scaffoldBlock().getItem()));
                     creeperWall = w1.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] creeper {} blocks off down here: walling it off at {}", (int) creepers.get(0).distanceTo(g), w1.toShortString());
+                    if (plugCells == null || plugFrom == null) { plugCells = new java.util.HashSet<>(); plugFrom = new java.util.ArrayList<>(); } plugCells.add(w1.immutable()); plugCells.add(w2.immutable()); if (!plugFrom.contains(creepers.get(0).getUUID())) plugFrom.add(creepers.get(0).getUUID()); // the wall is his plug against it: his job's walk on dug it out 1 s after it went in, then the next one, and walked him through into the creeper (death 288 live 10:15 11-28, stage 1799)
                     creepers = java.util.List.of();
                 }
             }
@@ -2363,7 +2364,7 @@ public class WorkGoal extends Goal {
         for (var u : plugFrom) if (level().getEntity(u) instanceof net.minecraft.world.entity.Mob m && m.isAlive() && m.distanceTo(g) < 16) across.add(m);
         if (across.isEmpty()) { plugCells = null; return null; }
         if (to != null && across.stream().noneMatch(m -> m.blockPosition().distSqr(to) < 16 * 16)) return null; // (a walk that keeps away from them: not back among them)
-        double back = backAmongS(across.size()); boolean hurt = g.getHealth() < w("escape.plug_heal_hp", 16);
+        int crs = (int) across.stream().filter(m -> m instanceof net.minecraft.world.entity.monster.Creeper).count(); double back = (across.size() > crs ? backAmongS(across.size() - crs) : 0) + (crs > 0 ? com.claudemod.entity.life.Decide.blastS(g, crs) : 0); boolean hurt = g.getHealth() < w("escape.plug_heal_hp", 16); // (a creeper is its blast, not a hit: death 288, stage 1799)
         if (!hurt && back <= w("flee.job_drop_s", 60)) return null;
         plugHoldWhy = hurt ? "healing behind it first" : "back among " + across.size() + " ~" + Math.round(back) + " s against flee.job_drop_s " + Math.round(w("flee.job_drop_s", 60)) + ": behind it till they're gone";
         return across.stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).get();

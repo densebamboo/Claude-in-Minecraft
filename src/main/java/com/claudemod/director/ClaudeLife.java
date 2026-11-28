@@ -4334,6 +4334,7 @@ public final class ClaudeLife {
                         java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : kit.first()) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target()));
                         return "my things at " + dn.at.toShortString() + " keep while nobody's near them; first " + String.join(", then ", names) + ", then straight back for them (" + kit.why() + ")";
                     }
+                    if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && dn.dim.equals(dimHere)) { String dark = nightOutsideNo(g, level, dn.at, -1, false); if (dark != null) return dark; } // its clock stopped, the run out over open ground waits on the night, priced (live 11:02 11-28: respawned in his lit nook at night, naked, off at once on the 3786-block run; stage 1801)
                 }
                 if (dn != null && !dn.dim.equals(dimHere)) {
                     g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
@@ -7039,9 +7040,11 @@ public final class ClaudeLife {
     }
     public static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at) { return nightOutsideNo(g, level, at, -1); }
     /** The same with the time he'd be out given (outS < 0: the trip to at and back plus night.job_s; the night hold asks for the whole night, toDawn). */
-    public static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) {
+    public static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) { return nightOutsideNo(g, level, at, outS, true); }
+    /** herePasses false: the job is out over open ground, so the cover or torchlight where he stands passes nothing (nightGearNo). */
+    public static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses) {
         { long tod9 = level.getDayTime() % 24000; if ((tod9 < 12500 || tod9 >= 23460) && !level.isThundering()) return null; } // (23460: dawn, as the game and his clocks have it; at 23460-23500 "time to dawn" wrapped to a whole day and he dug in at sunrise, live 13:30 11-09, review 127, stage 1270) // by the clock: rain darkens the sky and isDay() said "night" at noon, so he sat in his hole through a rainy midday (a thunderstorm does spawn mobs: that one still counts)
-        String no = nightGearNo(g, level, at); if (no == null) return null;
+        String no = nightGearNo(g, level, at, herePasses); if (no == null) return null;
         // not geared for the open: priced, not refused (the audit, night family; World 17 22:07: respawned at night with nothing, 2 logs for a pick to get his gear back,
         // "collect logs -> failed: it's night", the night sat out in his mine): the trip's expected hits (Decide.danger over its length, as hpS) against the night waited out
         long tod = level.getDayTime() % 24000; double toDawn = (tod < 23460 ? 23460 - tod : 24000 - tod + 23460) / 20.0;

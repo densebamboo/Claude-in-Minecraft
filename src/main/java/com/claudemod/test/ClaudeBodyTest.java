@@ -10637,6 +10637,7 @@ public final class ClaudeBodyTest {
             case 1798: return st1798(stage, t, c, h, level, mock);
             case 1799: return st1799(stage, t, c, h, level, mock);
             case 1800: return st1800(stage, t, c, h, level, mock);
+            case 1801: return st1801(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34552,6 +34553,31 @@ public final class ClaudeBodyTest {
     }
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
     /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
+    /** Stage 1801 (D2D death 69 live 11:02:11 11-28: blown up at night, naked, on the run to his pile 3786 off; respawned in his lit mine nook at day time 15240, the night respawn's shelter step "carry on out here ~0 s (the night's no danger to him as he is)" by its torchlight, then recover_drops set off at once on the 3786-block run over open ground in the dark, ~411 s to dawn, the pile's chunk unloaded and its clock stopped). Him in a lit room underground at that time, naked, that pile far off: the run waits for first light. */
+    private static boolean st1801(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(8600, 40, 8100), pile = o.offset(-1971, 88, 3268);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(15240); }
+        if (t[0] == 10) {
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), (Math.abs(x) <= 1 && Math.abs(z) <= 1 && y >= 0 && y <= 2 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
+            level.setBlock(o.offset(1, 1, 1), Blocks.TORCH.defaultBlockState(), 2); level.setBlock(o.offset(-1, 0, -1), Blocks.TORCH.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.BODY) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 20) {
+            c.skillQueue.clear(); c.tasks.clear();
+            check(!level.isPositionEntityTicking(pile), "the stage's pile chunk is entity-ticking: not live's unseen far pile");
+            Object[][] kit = {{Items.DIAMOND_AXE, 1}, {Items.DIAMOND_BOOTS, 1}, {Items.DIAMOND_CHESTPLATE, 1}, {Items.DIAMOND_LEGGINGS, 1}, {Items.DIAMOND_PICKAXE, 1}, {Items.DIAMOND_SWORD, 1}, {Items.ENDER_EYE, 12}, {Items.COOKED_PORKCHOP, 10}, {Items.SHIELD, 1}};
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> fell = new java.util.ArrayList<>(); for (Object[] k : kit) fell.add(new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack((net.minecraft.world.item.Item) k[0], (Integer) k[1])));
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, fell);
+            level.setDayTime(15240); int lit = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, c.blockPosition());
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            String q = "queue " + c.skillQueue + ", tasks " + c.tasks.size() + ", block light " + lit;
+            c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
+            check(r.startsWith("failed: it's night"), "night, naked, his pile 3790 off with its clock stopped: the run went now: \"" + r + "\" (" + q + ")");
+            pass(stage, t, "\"" + (r.length() > 160 ? r.substring(0, 160) : r) + "\"");
+        }
+        return true;
+    }
     /** Dusk, naked, out on open ground with no bed, mine or house: the hole here is the night's pick, and the run's walk queued far on over open ground is set aside for it (live 10:59:13-11:02:09 11-28 World 17, death 69: "dusk ... a hole here ~555 s: hole", the shelter step queued behind recover_drops' 30 waypoints to his pile 2100 off, walked on into the dark, a creeper at 11:01:20, blown up at -651,62,1555). */
     private static boolean st1800(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(31800, 80, 32200);
@@ -34614,7 +34640,7 @@ public final class ClaudeBodyTest {
     /** Stage 1798 (D2D death 110 live 09:29 11-28: his whole kit, 12 eyes of ender with it, lay 3300 off at -1982,128,3255, its chunk unloaded, a creeper, a zombie and a spider known round it; respawned at home with nothing, recover_drops never priced the run (no "my things at ... keep" line), it went for a block by his house at -10,68,-23 "in the rock", then the plan geared up for the Nether as if the eyes were gone; worthEach has no price for an eye: 0). That pile, him at home empty-handed: recover_drops goes for that pile. */
     private static boolean st1798(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(8300, 70, 7900), pile = o.offset(-1971, 58, 3268);
-        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(18000); }
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000); } // (by day: the night out naked waits for first light, stage 1801)
         if (t[0] == 10) {
             for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.BODY) c.setItemSlot(sl, ItemStack.EMPTY);

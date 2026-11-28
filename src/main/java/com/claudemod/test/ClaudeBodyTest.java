@@ -10636,6 +10636,7 @@ public final class ClaudeBodyTest {
             case 1797: return st1797(stage, t, c, h, level, mock);
             case 1798: return st1798(stage, t, c, h, level, mock);
             case 1799: return st1799(stage, t, c, h, level, mock);
+            case 1800: return st1800(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34551,6 +34552,34 @@ public final class ClaudeBodyTest {
     }
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
     /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
+    /** Dusk, naked, out on open ground with no bed, mine or house: the hole here is the night's pick, and the run's walk queued far on over open ground is set aside for it (live 10:59:13-11:02:09 11-28 World 17, death 69: "dusk ... a hole here ~555 s: hole", the shelter step queued behind recover_drops' 30 waypoints to his pile 2100 off, walked on into the dark, a creeper at 11:01:20, blown up at -651,62,1555). */
+    private static boolean st1800(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(31800, 80, 32200);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int k = -64; k <= 16; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); c.blueprint = null; c.house = null; c.myStations.clear();
+            for (int x = -70; x <= 12; x++) for (int z = -8; z <= 8; z++) for (int y = -4; y <= 5; y++) level.setBlock(o.offset(x, y, z), (y <= 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 5)); c.getInventory().add(new ItemStack(Items.BEEF, 3));
+            BlockPos me = o.above(); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 5) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+        if (t[0] == 10) {
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
+            for (int k = 1; k <= 6; k++) c.tasks.add(new Task.GoTo(o.offset(-10 * k, 1, 0), 1.0)); // the run's waypoints on to the pile, over open ground
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
+            long tod = 11697; level.setDayTime(tod);
+            com.claudemod.entity.life.Decide.dusk(c, level, tod);
+            boolean outLeft = c.tasks.stream().anyMatch(q -> q instanceof Task.GoTo go && go.pos().distSqr(o) > 24 * 24);
+            boolean shelter = !c.skillQueue.isEmpty() && c.skillQueue.peekFirst().skill().equals("shelter");
+            boolean run = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")); String q0 = c.skillQueue.toString();
+            level.setDayTime(1000); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+            for (int x = -70; x <= 12; x++) for (int z = -8; z <= 8; z++) for (int y = -4; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(!outLeft, "a hole here for the night, and the run's walk 30-60 out over open ground still queued (shelter first " + shelter + ")");
+            check(shelter, "a hole here for the night, the shelter step not next: " + q0);
+            check(run, "the run set aside, not kept for the morning");
+            pass(stage, t, "dusk: the hole here, the run's walk set aside till morning");
+        }
+        return true;
+    }
     private static int s1799T = -1; private static float s1799Low = 20f; private static net.minecraft.world.entity.monster.Creeper s1799Cr;
     private static boolean st1799(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(8500, 40, 8200);

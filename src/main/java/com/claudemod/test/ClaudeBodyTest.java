@@ -10641,6 +10641,7 @@ public final class ClaudeBodyTest {
             case 1802: return st1802(stage, t, c, h, level, mock);
             case 1803: return st1803(stage, t, c, h, level, mock);
             case 1804: return st1804(stage, t, c, h, level, mock);
+            case 1805: return st1805(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34557,6 +34558,40 @@ public final class ClaudeBodyTest {
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
     /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
     /** Stage 1802 (D2D death 23 live 11:39:54-57 11-28 at -592,69,1227: the night out on his 6-high tower, naked, wooden sword; at first light "a minute in his cover with something still about: out to deal with it", a creeper 3 off and a zombie 4 off at its foot; the teardown waited on them, the next job (a dirt plug by its foot) dropped him 6 down beside them, "escape: no run end he can walk to", blown up 3 s later). Him on that tower by day, a creeper at its foot, his cover's minute long up: he stays up while the creeper is by its foot. */
+    /** Stage 1805 (live 14:44:08-30 11-28 World 17, death 225, his strip mine at -55,16,-749 into an aquifer): his plugs round a water cell he stood in sealed him in it, his own patch over his head ("his own patch ... his wall stays": the dig up for air refused) and his own blocks between him and the air 3 off ("his own plug (water or lava behind it): never a way through it"), "no way found to the air at -58, 17, -747", 20 -> 0. Here: a sealed water cell, his own plugs round it, water and then air past the ones on his west: he gets to the air. */
+    private static BlockPos s1805O; private static int s1805Low = 9999; private static boolean s1805Under; private static final java.util.List<BlockPos> s1805Cells = new java.util.ArrayList<>();
+    private static boolean st1805(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { lnReset(c); c.nextPlanTick = c.tickCount + 12000; c.commandActive = false; c.prefs.put("stay_close", "no"); s1805Low = 9999; s1805O = null; s1805Under = false; s1805Cells.clear(); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) { var b = lnMine(h, level, c);
+            BlockPos r = lnRow(b, 5, 4).immutable(); s1805O = r; BlockPos roof = r.above(3); // (his rows are 3 high here: the roof over the top cell)
+            check(c.blueprint != null && c.blueprint.isShell(roof), "setup: the cell over his head not his mine's shell");
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c);
+            for (int k = 0; k <= 2; k++) { level.setBlock(r.above(k), Blocks.WATER.defaultBlockState(), 2); s1805Cells.add(r.above(k)); } // his row cell, still water to its roof
+            level.setBlock(roof, Blocks.COBBLESTONE.defaultBlockState(), 2); built.put(roof, "WorkGoal.blockWaterInflow:3940"); // his plug in the roof over his head, as live
+            int sides = 0;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos n0 = r.relative(d); if (!com.claudemod.director.ClaudeLife.isMineCell(c, n0)) continue; sides++;
+                for (BlockPos q : new BlockPos[] {n0, n0.above(), n0.above(2)}) { level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); built.put(q.immutable(), "WorkGoal.blockWaterInflow:3940"); s1805Cells.add(q.immutable()); } // his plugs along the row both ways
+                for (BlockPos q : new BlockPos[] {n0.relative(d), n0.relative(d).above(), n0.relative(d).above(2)}) { level.setBlock(q, Blocks.WATER.defaultBlockState(), 2); com.claudemod.entity.life.Perception.sawCell(c, level, q); s1805Cells.add(q.immutable()); } } // the aquifer behind them, water he knows of
+            check(sides >= 1, "setup: no row cell beside his");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 15)); c.getInventory().add(new ItemStack(Items.DIRT, 4)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 9));
+            lnStand(c, mock, r, b.entrance); c.teleportTo(r.getX() + 0.5, r.getY() + 0.2, r.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(110);
+        }
+        if (s1805O == null || t[0] < 12) return true;
+        if (!s1805Under) { if (c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.blockPosition().getX() == s1805O.getX() && c.blockPosition().getZ() == s1805O.getZ()) s1805Under = true; else { check(t[0] < 60, "setup: not under water in his cell by t 60 (at " + c.blockPosition().toShortString() + ")"); if (t[0] % 10 == 0) c.teleportTo(s1805O.getX() + 0.5, s1805O.getY() + 0.2, s1805O.getZ() + 0.5); return true; } } // (in his cell under water first: a run starting here placed him late)
+        s1805Low = Math.min(s1805Low, c.getAirSupply());
+        boolean out = !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.isAlive();
+        if (out || !c.isAlive() || c.getHealth() <= 2 || t[0] >= 12 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); BlockPos at = c.blockPosition(); float hp = c.getHealth();
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c); built.remove(s1805O.above(3)); for (BlockPos q0 : s1805Cells) { built.remove(q0); level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2); } level.setBlock(s1805O.above(3), Blocks.STONE.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1805O = null; c.blueprint = null; c.prefs.put("mine_model", "legacy");
+            check(out, "in his sealed water cell in his mine, not out to air (at " + at.toShortString() + ", health " + (int) hp + ", lowest air " + s1805Low + ", " + q + ")");
+            pass(stage, t, "out of his sealed water cell to the air at " + at.toShortString() + " in " + (t[0] - 12) / 20 + " s, health " + (int) hp + ", lowest air " + s1805Low); return true;
+        }
+        return true;
+    }
+
     /** Stage 1804 (live 13:45:40-53 11-28 World 17, death 8): a fresh respawn at night in a desert, naked and unarmed, 2 mangrove roots on him; "digging in ... to wait it out", the dig gave sand, "none of cobblestone or any filler left" for the lid, an open pit; a creeper walked to its rim, 20 -> 0. The roots were a lid (solid, they stay put). Here: the same sand, the same pack, a zombie 13 off: the hole gets its lid. */
     private static net.minecraft.world.entity.monster.Zombie s1804Z; private static String s1804R;
     private static boolean st1804(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

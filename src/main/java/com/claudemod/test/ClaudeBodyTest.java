@@ -10638,6 +10638,7 @@ public final class ClaudeBodyTest {
             case 1799: return st1799(stage, t, c, h, level, mock);
             case 1800: return st1800(stage, t, c, h, level, mock);
             case 1801: return st1801(stage, t, c, h, level, mock);
+            case 1802: return st1802(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34553,6 +34554,51 @@ public final class ClaudeBodyTest {
     }
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
     /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
+    /** Stage 1802 (D2D death 23 live 11:39:54-57 11-28 at -592,69,1227: the night out on his 6-high tower, naked, wooden sword; at first light "a minute in his cover with something still about: out to deal with it", a creeper 3 off and a zombie 4 off at its foot; the teardown waited on them, the next job (a dirt plug by its foot) dropped him 6 down beside them, "escape: no run end he can walk to", blown up 3 s later). Him on that tower by day, a creeper at its foot, his cover's minute long up: he stays up while the creeper is by its foot. */
+    private static net.minecraft.world.entity.monster.Creeper s1802Cr; private static net.minecraft.world.entity.monster.Husk s1802H; private static int s1802Off = -1; private static Task.Wait s1802W; private static boolean s1802Set;
+    private static boolean st1802(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 22, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); level.setDayTime(1000); s1802Off = -1; s1802Set = false; if (s1802Cr != null) s1802Cr.discard(); if (s1802H != null) s1802H.discard(); s1802Cr = null; s1802H = null; }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) for (int y = -1; y <= 9; y++) level.setBlock(o.offset(x, y, z), y == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int y = 0; y <= 4; y++) level.setBlock(o.above(y), Blocks.DIRT.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.DIRT, 4)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 2));
+            BlockPos top = o.above(5); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, top.getX() + 0.5, top.getY(), top.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.pillarBlocks.clear();
+            java.util.List<Task> up = new java.util.ArrayList<>(); up.add(new Task.Pillar(5)); Task.Wait wt = new Task.Wait(20 * 400, false); up.add(wt);
+            for (int y = 4; y >= 0; y--) { up.add(new Task.Break(o.above(y).immutable())); c.pillarBlocks.addFirst(o.above(y).immutable()); }
+            up.add(new Task.Pickup(60));
+            s1802W = wt; for (int i = 1; i < up.size(); i++) c.tasks.add(up.get(i)); // the wait first: his goal takes it up as its own
+            c.tasks.add(new Task.Place(o.offset(-3, 0, 1).immutable(), Items.DIRT, null, null)); // the next job by its foot, as live
+            try { var w = c.work; var cl = w.getClass();
+                var f = cl.getDeclaredField("digInAt"); f.setAccessible(true); f.set(w, o.immutable());
+                f = cl.getDeclaredField("digInTick"); f.setAccessible(true); f.setInt(w, c.tickCount - 20 * 400);
+                f = cl.getDeclaredField("digInRise"); f.setAccessible(true); f.setInt(w, 5);
+                f = cl.getDeclaredField("digInTasks"); f.setAccessible(true); f.set(w, up);
+            } catch (Exception e) { check(false, "setup threw " + e); }
+            s1802Cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); s1802Cr.setPos(o.getX() + 3.5, o.getY(), o.getZ() + 0.5); level.addFreshEntity(s1802Cr);
+            com.claudemod.entity.life.Perception.felt(c, s1802Cr); // (live's zombie by it was "4 below with no way down on foot: leaving it": the creeper alone is the scene)
+        }
+        if (t[0] > 10 && t[0] <= 410) {
+            if (!s1802Set) try { var w = c.work; var cl = w.getClass(); var fc = cl.getDeclaredField("current"); fc.setAccessible(true); if (fc.get(w) == s1802W) { var f = cl.getDeclaredField("ticks"); f.setAccessible(true); f.setInt(w, 20 * 70); s1802Set = true; } } catch (Exception e) { check(false, "setup threw " + e); } // (his cover's minute long up, as live: all night in it)
+            if (t[0] == 60) check(s1802Set, "his cover's wait never his goal's current task");
+            if (t[0] % 10 == 0) { if (s1802Cr != null && s1802Cr.isAlive()) com.claudemod.entity.life.Perception.felt(c, s1802Cr); if (s1802H != null && s1802H.isAlive()) com.claudemod.entity.life.Perception.felt(c, s1802H); }
+            boolean crNear = s1802Cr != null && s1802Cr.isAlive() && s1802Cr.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(o)) <= 6;
+            if (s1802Off < 0 && crNear && c.getY() < o.getY() + 4) s1802Off = t[0];
+            if (s1802Off >= 0 || !c.isAlive() || t[0] == 410) {
+                String where = c.blockPosition().toShortString() + ", doing " + c.currentTask + ", creeper " + (s1802Cr == null ? "-" : String.format("%.1f", s1802Cr.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(o)))) + " off the foot";
+                if (s1802Cr != null) s1802Cr.discard(); if (s1802H != null) s1802H.discard(); s1802Cr = null; s1802H = null;
+                c.tasks.clear(); c.currentTask = null; c.pillarBlocks.clear(); c.dropCurrent = true;
+                try { var w = c.work; var cl = w.getClass(); var f = cl.getDeclaredField("digInAt"); f.setAccessible(true); f.set(w, null); f = cl.getDeclaredField("digInTasks"); f.setAccessible(true); f.set(w, null); } catch (Exception e) { }
+                for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) for (int y = 0; y <= 9; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(s1802Off < 0 && c.isAlive(), "a creeper by his tower's foot, him naked with a wooden sword: off it at tick " + s1802Off + " (" + where + ")");
+                pass(stage, t, "up his tower 20 s with the creeper by its foot: " + where);
+            }
+        }
+        return true;
+    }
     /** Stage 1801 (D2D death 69 live 11:02:11 11-28: blown up at night, naked, on the run to his pile 3786 off; respawned in his lit mine nook at day time 15240, the night respawn's shelter step "carry on out here ~0 s (the night's no danger to him as he is)" by its torchlight, then recover_drops set off at once on the 3786-block run over open ground in the dark, ~411 s to dawn, the pile's chunk unloaded and its clock stopped). Him in a lit room underground at that time, naked, that pile far off: the run waits for first light. */
     private static boolean st1801(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(8600, 40, 8100), pile = o.offset(-1971, 88, 3268);

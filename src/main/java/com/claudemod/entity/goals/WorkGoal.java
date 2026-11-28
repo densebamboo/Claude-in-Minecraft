@@ -5057,7 +5057,7 @@ public class WorkGoal extends Goal {
             if (ticks > 40 && g.commandActive && g.getHealth() >= 14 && hostilesNear(6).isEmpty() && shooter == null && !hurtAndHunted && !holdingNight()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] their order waiting, health {}, nothing within 6: out of his cover at {} for it (WorkGoal.doWait)", (int) g.getHealth(), digInAt == null ? "?" : digInAt.toShortString()); return true; } // (17:08 geared by them, ordered "go" twice, he held 3 min for a phantom)
             if (ticks > 40 && hostilesNear(8).isEmpty() && shooter == null && !hurtAndHunted && !holdingNight() && !nightShelter() && lately.stream().noneMatch(m -> !(m instanceof net.minecraft.world.entity.monster.Phantom && armed() && !weakKit()) && (m instanceof net.minecraft.world.entity.monster.Creeper || m.distanceTo(g) <= 8))) { /* (a phantom overhead doesn't pin an armed, armored player in a hole) */ com.claudemod.ClaudeMod.LOGGER.info("[Claude life] nothing about his cover at {} any more (none in sight, heard or sensed lately): out after {} s (WorkGoal.doWait)", digInAt == null ? "?" : digInAt.toShortString(), ticks / 20); return true; } // quiet out there: back to it (not at night with no gear: quiet now is a zombie in a minute; every rule that walked him out of his hole died to it)
             boolean caveCover = digInAt != null && underground((ServerLevel) g.level(), digInAt); // (down here the sun never clears them: day or night, the minute is the same)
-            if ((com.claudemod.director.ClaudeLife.dayHere(g.level()) || caveCover) && g.getHealth() >= 14 && ticks > 20 * 60 && !phantomNight && !holdingNight()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {}, health {}, a minute in his cover with {} still about: out to deal with it (WorkGoal.doWait)", caveCover ? "in a cave" : "daylight", (int) g.getHealth(), shooter != null ? shooter : "something"); return true; } // (six minutes in a hole at 17 health in broad daylight is not a player)
+            if ((com.claudemod.director.ClaudeLife.dayHere(g.level()) || caveCover) && g.getHealth() >= 14 && ticks > 20 * 60 && !phantomNight && !holdingNight()) { if (campHold(ticks)) return false; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {}, health {}, a minute in his cover with {} still about: out to deal with it (WorkGoal.doWait)", caveCover ? "in a cave" : "daylight", (int) g.getHealth(), shooter != null ? shooter : "something"); return true; } // (six minutes in a hole at 17 health in broad daylight is not a player)
             // hurt in his cover by day (or under rock, where the clock means nothing), something camped about: hold, or tunnel out under the
             // rock toward where he's going, priced: the hold by what it heals (nothing, with no food and food under 18: then it only waits
             // the camper out), each tunnel by its digs, the cells a mob there sees into, and the trip left after it (World 17 05:24: 5 min
@@ -5561,6 +5561,19 @@ public class WorkGoal extends Goal {
         boolean under = underground(level, feet) || com.claudemod.director.ClaudeLife.isMineCell(g, feet);
         boolean room = true; for (int up = 2; up <= 5; up++) room &= level.getBlockState(feet.above(up)).getCollisionShape(level, feet.above(up)).isEmpty();
         return scaffoldBlock().getCount() >= (under ? 6 : 2) && room || holeOkAt(level, feet);
+    }
+    /** A minute in his cover with hostiles still about: out to them, or on up here while meeting them costs more than the wait, which grows with the time sat out, so a camper that never leaves is met in the end (a creeper by his tower's foot at armor 0 is a blast: live 11:39 11-28, death 23, stage 1802). */
+    private boolean campHold(int ticks) {
+        var about = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), x -> x.isAlive());
+        if (about.isEmpty()) return false;
+        int crs = (int) about.stream().filter(m -> m instanceof net.minecraft.world.entity.monster.Creeper).count();
+        double out = (about.size() > crs ? backAmongS(about.size() - crs) : 0) + (crs > 0 ? com.claudemod.entity.life.Decide.blastS(g, crs) : 0);
+        double stay = w("cover.camp_wait_s", 60) * ticks / (20 * 60.0);
+        var opts = new java.util.ArrayList<>(java.util.List.of(com.claudemod.entity.life.Decide.Option.of("stay up", stay, ticks / 20 + " s sat out so far"), com.claudemod.entity.life.Decide.Option.of("out to them", out, crs + " creeper(s) and " + (about.size() - crs) + " other(s) to meet")));
+        net.minecraft.world.entity.Mob foe = null; for (var m : about) if (foe == null || m.distanceTo(g) < foe.distanceTo(g)) foe = m;
+        if (foe != null && armed()) { pricedFightS = Double.NaN; shouldFlee(foe, false); if (!Double.isNaN(pricedFightS)) opts.add(com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS, fightOdds)); } // (the fight itself, as coverPays prices it: a blaze he can take is met, stage 1238)
+        var pick = com.claudemod.entity.life.Decide.choose(g, "cover.leave", about.size() + " hostile(s) about (" + crs + " creeper(s)), health " + (int) g.getHealth() + ", armor " + g.getArmorValue() + ", " + ticks / 20 + " s in", ticks % 200 == 0, opts);
+        return pick != null && pick.name().equals("stay up");
     }
     private boolean coverPays(String why, int n) {
         ServerLevel lv = (ServerLevel) g.level(); long tod = lv.getDayTime() % 24000;

@@ -10651,6 +10651,7 @@ public final class ClaudeBodyTest {
             case 1812: return st1812(stage, t, c, h, level, mock);
             case 1813: return st1813(stage, t, c, h, level, mock);
             case 1814: return st1814(stage, t, c, h, level, mock);
+            case 1815: return st1815(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34611,6 +34612,38 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1814O = null;
             check(out && hp >= 16, "pinned under the rock over the 1-high gap, his head not into the dry cells two west (at " + xyz + " off his cell, health " + (int) hp + ", lowest air " + s1814Low + ", " + q + ")");
             pass(stage, t, "head into the air at " + xyz + " off his cell in " + (t[0] - 74) / 20 + " s, health " + (int) hp + ", lowest air " + s1814Low); return true;
+        }
+        return true;
+    }
+    /** Stage 1815 (D2D death 08:09:09 11-29 World 17, incident 20261129-080909-death-611, the fortress's twisting vines 319,33..51,455): the way to 319,52,454 climbed the vines to 319,50,455 and put a block at 319,49,454 off their side, "flat: against the block he stands on", but what he stood on was a vine: no face for the body (NO_FACE), the place gave up, the walk onto the block that wasn't there went on and he fell 16, twice (20 -> 5, then 12 -> 0). Here: a vine column 18 high on open ground, the goal one north of its top in the open: he gets up there with no fall. */
+    private static int s1815T; private static float s1815Low;
+    private static boolean st1815(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 40, 8500), to = o.offset(0, 19, -1);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; s1815T = -1; s1815Low = 20; }
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 24; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            for (int y = 0; y <= 17; y++) nl.setBlock(o.offset(0, y, 0), (y < 17 ? Blocks.TWISTING_VINES_PLANT : Blocks.TWISTING_VINES).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 16));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 1.5, 180f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire(); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.GoTo(to, 0.9)); s1815T = t[0]; }
+        if (s1815T > 0 && t[0] > s1815T) {
+            s1815Low = Math.min(s1815Low, c.getHealth()); double s = (t[0] - s1815T) / 20.0;
+            boolean up = c.onGround() && c.getY() >= to.getY() - 1.05 && Math.abs(c.getX() - (to.getX() + 0.5)) < 1.5 && Math.abs(c.getZ() - (to.getZ() + 0.5)) < 1.5;
+            if ((t[0] - s1815T) % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1815 {} s: at {} ({}), ground {}, climbable {}, health {}, doing {}", (int) s, String.format("%.2f %.2f %.2f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()), c.blockPosition().toShortString(), c.onGround(), c.onClimbable(), (int) c.getHealth(), c.currentTask);
+            if (up || s1815Low < 17 || !c.isAlive() || s > 45) {
+                String at = String.format("%.2f %.2f %.2f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()); String q = c.currentTask + " " + c.tasks.stream().limit(4).toList(); float low = s1815Low;
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.setHealth(20);
+                for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 24; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                nsHome(c, h, level);
+                check(low >= 17, "fell off the vines on the way up (lowest health " + (int) low + ", at " + at + " arena coords after " + (int) s + " s, " + q + ")");
+                check(up, (int) s + " s and not up by the vines' top (at " + at + " arena coords, " + q + ")");
+                pass(stage, t, "up to the cell north of the vines' top in " + String.format("%.1f", s) + " s, lowest health " + (int) low);
+            }
         }
         return true;
     }

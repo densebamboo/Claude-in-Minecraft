@@ -10646,6 +10646,7 @@ public final class ClaudeBodyTest {
             case 1807: return st1807(stage, t, c, h, level, mock);
             case 1808: return st1808(stage, t, c, h, level, mock);
             case 1809: return st1809(stage, t, c, h, level, mock);
+            case 1810: return st1810(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34794,6 +34795,29 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
             check(r.startsWith("failed: it's night"), "night, naked, his pile 3790 off with its clock stopped: the run went now: \"" + r + "\" (" + q + ")");
             pass(stage, t, "\"" + (r.length() > 160 ? r.substring(0, 160) : r) + "\"");
+        }
+        return true;
+    }
+    /** Stage 1810 (live 22:20-23:35 11-28 World 17: the iron ore he saw at -130,15,-762, 48 off the ocean monument he had on record at -158,51,-789, picked by ore.where at "~7 s" (the walk and 5 s of reach) over his mine; in there Mining Fatigue III from its elder guardian, every dig ~2-8 min, over an hour round that vein). An iron ore 5 off, a monument he saw 40 off it, no mine yet: the ore in the fatigue is priced for its digging, the mine picked. */
+    private static boolean st1810(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.blueprint = null; c.stairStart = null; }
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(6, 3, 6)), ore = o.east(5);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -1, -3), o.offset(8, 3, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (int k = 0; k <= 4; k++) { level.setBlock(o.east(k), Blocks.AIR.defaultBlockState(), 2); level.setBlock(o.east(k).above(), Blocks.AIR.defaultBlockState(), 2); } // his tunnel east to the ore
+            level.setBlock(ore, Blocks.IRON_ORE.defaultBlockState(), 2); com.claudemod.director.ClaudeLife.seenOre(c).add(ore.immutable());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 8)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 33));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            String r = null, err = null;
+            try { var m = com.claudemod.entity.life.FarSight.class.getDeclaredMethod("addSeen", ClaudeEntity.class, ServerLevel.class, BlockPos.class, net.minecraft.world.level.block.state.BlockState.class, double.class, String.class); m.setAccessible(true);
+                m.invoke(null, c, level, o.offset(0, 20, -35), Blocks.PRISMARINE_BRICKS.defaultBlockState(), 40.0, "far sight"); // the monument he saw, 40 off the ore
+                r = com.claudemod.director.ClaudeLife.seenOreFirst(c, mock[0], level, new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 9), "iron_ore"); } catch (Exception e) { err = e.toString(); }
+            com.claudemod.entity.life.Perception.sightings(c).removeIf(s -> s.id().equals("monument")); com.claudemod.director.ClaudeLife.seenOre(c).remove(ore);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -1, -3), o.offset(8, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            check(err == null, "setup: " + err);
+            check(r == null || !r.startsWith("mining the iron_ore"), "the iron 5 off in a monument's fatigue picked as a ~7 s job: \"" + r + "\"");
+            pass(stage, t, "the ore in the monument's fatigue left for the mine: " + r);
         }
         return true;
     }

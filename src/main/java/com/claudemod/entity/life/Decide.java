@@ -140,6 +140,19 @@ public final class Decide {
     }
     /** The chance of k or more hits when lam are expected (Poisson). */
     static double atLeast(double lam, int k) { if (k <= 0) return 1; double term = Math.exp(-lam), cum = term; for (int i = 1; i < k; i++) { term *= lam / i; cum += term; } return Math.max(0, 1 - cum); }
+    /**
+     * Mining Fatigue on a dig at p, as the dig rate's multiplier (1: none): an ocean monument he has seen within 50 of p (its elder guardians give III
+     * to anyone within 50, again every minute), or the effect on him now for a dig beside him. Vanilla: 0.3, 0.09, 0.0027, 0.00081 by level.
+     * (live 22:20-23:35 11-28: 48 off the monument at -158,51,-789, every dig ~2-8 min, an iron vein in there picked at "~7 s"; stage 1810)
+     */
+    public static double fatigueAt(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        for (var s : Perception.sightings(g)) if (s.id().equals("monument") && s.dim() == level.dimension()) {
+            double dx = Math.max(0, Math.max(s.minX - p.getX(), p.getX() - s.maxX)), dy = Math.max(0, Math.max(s.minY - p.getY(), p.getY() - s.maxY)), dz = Math.max(0, Math.max(s.minZ - p.getZ(), p.getZ() - s.maxZ));
+            if (dx * dx + dy * dy + dz * dz <= 50 * 50) return FATIGUE[2]; }
+        var e = g.getEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN);
+        return e != null && p.distSqr(g.blockPosition()) <= 8 * 8 ? FATIGUE[Math.min(3, e.getAmplifier())] : 1;
+    }
+    private static final double[] FATIGUE = {0.3, 0.09, 0.0027, 0.00081};
     /** Seconds a block at a sprint, the walk prices' speed. */
     public static double sprint() { return w("move.sprint_blocks_per_s", 5.6); }
     public static double holeS(long tod) { return w("night.hole_dig_s", 10) + Math.max(0, 23460 - Math.max(tod, 12542)) / 20.0; }

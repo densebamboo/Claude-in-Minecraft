@@ -10653,6 +10653,7 @@ public final class ClaudeBodyTest {
             case 1814: return st1814(stage, t, c, h, level, mock);
             case 1815: return st1815(stage, t, c, h, level, mock);
             case 1816: return st1816(stage, t, c, h, level, mock);
+            case 1817: return st1817(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34670,6 +34671,35 @@ public final class ClaudeBodyTest {
             check(ride > 1800 / 5.6 - 20 && ride < 1800 / 5.6 + 40, "the Nether run along his roads priced ~" + (int) ride + " s, not the ~" + (int) (1800 / 5.6) + " s along them");
             check(best < 50, "the run to a pile in the Nether priced in " + best + " ms with " + segs + " roads on record (a freeze every time he weighs it)");
             pass(stage, t, "a pile 900 x 900 off across " + segs + " roads priced in " + best + " ms: the Nether side ~" + (int) ride + " s, the whole trip ~" + (int) trip + " s");
+        }
+        return true;
+    }
+
+    /** Stage 1817 (D2D loop alert 10:02 11-29 World 17, live 09:10-09:55 by 51,62,-174: the whole day in dirt covers and skytowers, "weak kit, 4 hostile(s), cover priced over carrying on", "holding his cover while a Skeleton sensed lately is about", for zombies and skeletons heard in a cave 5-13 below him, y 49-58, none ever seen): by day on open ground, a sealed cave tunnel 9-11 under his walk with three zombies and a skeleton in it, heard and never seen: he walks the 34 blocks with no cover. */
+    private static final java.util.List<net.minecraft.world.entity.Mob> s1817M = new java.util.ArrayList<>(); private static BlockPos s1817O;
+    private static boolean st1817(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); s1817M.clear(); s1817O = null; }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) if (!s1817M.contains(m)) m.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)).above(16); s1817O = o; level.setDayTime(1000); // (up 16: the cave inside the world, over its floor)
+            for (int x = -8; x <= 8; x++) for (int z = -6; z <= 40; z++) for (int y = -14; y <= 8; y++) level.setBlock(o.offset(x, y, z), y <= -4 ? Blocks.STONE.defaultBlockState() : y <= -2 ? Blocks.DIRT.defaultBlockState() : y == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int x = -1; x <= 1; x++) for (int z = -2; z <= 36; z++) for (int y = -11; y <= -9; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); // the cave under his way, sealed
+            for (int z : new int[] {2, 12, 22, 30}) { net.minecraft.world.entity.Mob m = (z == 12 ? EntityType.SKELETON : EntityType.ZOMBIE).create(level); m.moveTo(o.getX() + 0.5, o.getY() - 11, o.getZ() + z + 0.5, 0, 0); m.setPersistenceRequired(); m.setNoAi(true); level.addFreshEntity(m); s1817M.add(m); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 16));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new Task.GoTo(o.offset(0, 0, 34), 1.0));
+        }
+        if (s1817O == null || t[0] < 12) return true;
+        if (t[0] % 30 == 0) for (var m : s1817M) m.playAmbientSound(); // (they talk down there, as they do)
+        if (t[0] % 20 == 0 && level.getDayTime() % 24000 > 5000) level.setDayTime(1000);
+        boolean there = c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(s1817O.offset(0, 0, 34))) <= 2.0;
+        if (there || t[0] >= 12 + 20 * 30) {
+            BlockPos at = c.blockPosition(); String q = c.currentTask + " " + c.tasks.stream().limit(4).toList();
+            for (var m : s1817M) m.discard(); s1817M.clear();
+            for (int x = -8; x <= 8; x++) for (int z = -6; z <= 40; z++) for (int y = -14; y <= 8; y++) level.setBlock(s1817O.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s1817O = null;
+            check(there, "by day over a sealed cave of mobs he only hears: not at the end of his 34-block walk in 30 s (at " + at.toShortString() + ", " + q + ")");
+            pass(stage, t, "walked the 34 blocks over the cave in " + (t[0] - 12) / 20 + " s"); return true;
         }
         return true;
     }

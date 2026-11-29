@@ -239,9 +239,10 @@ public final class Perception {
     }
     public static int soundTurns(ClaudeEntity g) { return mind(g).turns; } // (tests)
     /** Where he places a sound heard from d away: exact close by, a tenth of the distance off across and a quarter up or down far off. */
+    static final double EAR_V = 0.25; // (his ear's height error a block past 2)
     static Vec3 estimate(ClaudeEntity g, Vec3 at, double d) {
         java.util.Random rnd = new java.util.Random(Double.doubleToLongBits(at.x) * 31 + Double.doubleToLongBits(at.z) * 17 + g.tickCount);
-        double h = 0.1 * Math.max(0, d - 2), v = 0.25 * Math.max(0, d - 2);
+        double h = 0.1 * Math.max(0, d - 2), v = EAR_V * Math.max(0, d - 2);
         double a = rnd.nextDouble() * Math.PI * 2, rr = rnd.nextDouble() * h;
         return at.add(Math.cos(a) * rr, (rnd.nextDouble() * 2 - 1) * v, Math.sin(a) * rr);
     }
@@ -260,7 +261,7 @@ public final class Perception {
             boolean silent = mob instanceof net.minecraft.world.entity.monster.Creeper; // (no sound standing: three quiet ambient intervals say nothing about it leaving; World 17 02:50 11-09, forgotten 12 s after it was heard at his pillar's foot, he dug down onto it; stage 1148)
             if (silent && last != null && m.lookedEmpty.getOrDefault(e.getUUID(), -1) > last.tick) continue; // (its spot seen empty since: gone)
             int mem = silent ? (int) (20 * Weights.w("perception.creeper_memory_s", 120)) : Math.max(HEARD_MEMORY, mob.getAmbientSoundInterval() * 3); // shortcut: a capped wait, not a peek over the edge of his cover, when its spot is out of his sight; upgrade with an edge-lean move
-            if (last != null && now - last.tick <= mem && last.at.distanceTo(g.position()) <= r) out.add(mob);
+            if (last != null && now - last.tick <= mem && last.at.distanceTo(g.position()) <= r && !caveBelow(g, mob, last.at)) out.add(mob);
         }
         return out;
     }
@@ -300,7 +301,16 @@ public final class Perception {
      * position after only hearing it knows a little more than the ear says; believedAt() is there for the rules that aim.
      */
     public static <T extends Entity> List<T> known(ClaudeEntity g, Class<T> cls, AABB box, Predicate<? super T> p) {
-        return g.level().getEntitiesOfClass(cls, box, e -> p.test(e) && aware(g, e));
+        return g.level().getEntitiesOfClass(cls, box, e -> p.test(e) && aware(g, e) && !caveBelow(g, e, believedAt(g, e)));
+    }
+    /** By day, up top: a hostile he only hears, in the ground under him (deeper than his ear could be wrong by), has to find a cave's way up into the sun first: no threat out here till he sees it, as a player on the surface lets cave sounds be (live 09:10-09:55 11-29 World 17: the whole day in dirt covers for zombies and skeletons heard 5-13 down, none ever seen; stage 1817). */
+    static boolean caveBelow(ClaudeEntity g, Entity e, Vec3 at) {
+        var lv = g.level(); if (at == null || !(e instanceof net.minecraft.world.entity.monster.Enemy) || lv.dimensionType().hasFixedTime() || !lv.isDay() || e.distanceTo(g) <= TOUCH) return false;
+        Mind m = mind(g); Contact s = m.seen.get(e.getUUID()), t = m.felt.get(e.getUUID()); int now = g.tickCount;
+        if (s != null && now - s.tick <= SEEN_MEMORY || t != null && now - t.tick <= FELT_MEMORY) return false;
+        BlockPos me = g.blockPosition(), p = BlockPos.containing(at); var hm = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
+        double deep = EAR_V * Math.max(0, g.getEyePosition().distanceTo(at) - 2) + 2; // (deeper than his ear's own error by 2: a blaze level with him 12 off was heard 3 down, stage 1238)
+        return me.getY() >= lv.getHeight(hm, me.getX(), me.getZ()) - 4 && at.y < g.getY() - deep && at.y < lv.getHeight(hm, p.getX(), p.getZ()) - deep; // (he's up top, and it's in the rock under him)
     }
     public static <T extends Entity> List<T> known(ClaudeEntity g, Class<T> cls, AABB box) { return known(g, cls, box, e -> true); }
 

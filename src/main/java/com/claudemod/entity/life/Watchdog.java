@@ -836,11 +836,11 @@ public final class Watchdog {
         boolean planned = dugWayToAir(g, lv, best, "with the swim-up failing");
         return planned ? "; drowning: a dug way to air at " + best.toShortString() + " queued" : "; drowning: no way to air at " + best.toShortString();
     }
-    /** The nearest cell he can breathe in within 6 of his eye: air, with air over it. */
+    /** The nearest cell he can breathe in within 6 of his eye: air or water to stand in, with air over it (his head out of the water: a tunnel's flooded floor with air over it counts, as for the reflex; live 18:20 11-28 death 703, stage 1806). */
     public static BlockPos airNear(ClaudeEntity g, ServerLevel lv) {
         BlockPos me = BlockPos.containing(g.getEyePosition()), best = null;
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-6, -3, -6), me.offset(6, 6, 6))) // the nearest cell he can breathe in: air, with air over it
-            if (lv.getBlockState(q).isAir() && lv.getBlockState(q.above()).isAir() && (best == null || q.distSqr(me) < best.distSqr(me))) best = q.immutable();
+            if ((lv.getBlockState(q).isAir() || lv.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && lv.getBlockState(q).getCollisionShape(lv, q).isEmpty()) && lv.getBlockState(q.above()).isAir() && (best == null || q.distSqr(me) < best.distSqr(me))) best = q.immutable();
         return best;
     }
     /** A dug way to the air at best, queued (escapeStuck: his own way with digs), the swim-up reflex standing aside while it runs. Also from the reflex itself the moment no air is in swimming reach (D2D death 10:39:46 11-12: "back toward the air ... instead of digging up into it" every tick for 15 s at air he couldn't reach, this dug way only at air 0; stage 1655). */

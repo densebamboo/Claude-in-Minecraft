@@ -10654,6 +10654,7 @@ public final class ClaudeBodyTest {
             case 1815: return st1815(stage, t, c, h, level, mock);
             case 1816: return st1816(stage, t, c, h, level, mock);
             case 1817: return st1817(stage, t, c, h, level, mock);
+            case 1818: return st1818(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34700,6 +34701,38 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s1817O = null;
             check(there, "by day over a sealed cave of mobs he only hears: not at the end of his 34-block walk in 30 s (at " + at.toShortString() + ", " + q + ")");
             pass(stage, t, "walked the 34 blocks over the cave in " + (t[0] - 12) / 20 + " s"); return true;
+        }
+        return true;
+    }
+    /** Stage 1818 (live 12:51-13:01 11-29 World 17, death 489 at -104,31,-725): in a sealed flooded cave his only air was a bubble column over a magma block; the column drags him down onto it, the burn fired in the landing move before the on-ground sneak: 1 HP a breath, 20 breaths. Here: a sealed pool, a magma block under its middle, him in the column low on air: no burn. */
+    private static BlockPos s1818O; private static int s1818Burns; private static float s1818Hp;
+    private static boolean st1818(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1818O = null; s1818Burns = 0; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(6, 2, 6)).above(16); s1818O = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -2, -3), o.offset(3, 7, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -2), o.offset(2, 5, 2))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); // sealed: stone over the water's top
+            level.setBlock(o.below(), Blocks.MAGMA_BLOCK.defaultBlockState(), 3); // (its tick turns the water over it to a bubble column)
+        }
+        if (s1818O == null) return true;
+        if (t[0] == 60) {
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(s1818O.getX() + 0.5, s1818O.getY() + 2.2, s1818O.getZ() + 0.5); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.setHealth(20); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); c.setAirSupply(60); // (17: no regen to hide a burn)
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; s1818Hp = 20;
+        }
+        if (t[0] <= 60) return true;
+        if (c.getHealth() < s1818Hp && c.getLastDamageSource() != null && c.getLastDamageSource().is(net.minecraft.world.damagesource.DamageTypes.HOT_FLOOR)) s1818Burns++;
+        s1818Hp = c.getHealth();
+        if (t[0] == 60 + 20 * 15 || !c.isAlive()) {
+            boolean col = level.getBlockState(s1818O).is(Blocks.BUBBLE_COLUMN); BlockPos at = c.blockPosition(); float hp = c.getHealth(); int air = c.getAirSupply();
+            for (BlockPos q : BlockPos.betweenClosed(s1818O.offset(-3, -2, -3), s1818O.offset(3, 7, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20); s1818O = null;
+            check(col, "magma bubble column: the column never formed over the magma (the stage's own setup)");
+            check(s1818Burns == 0, "magma bubble column: burned " + s1818Burns + " time(s) in 15 s breathing in the column over the magma (at " + at.toShortString() + ", health " + hp + ", air " + air + ")");
+            pass(stage, t, "15 s in the magma bubble column, no burn (health " + hp + ", air " + air + ", at " + at.toShortString() + ")"); return true;
         }
         return true;
     }

@@ -10647,6 +10647,7 @@ public final class ClaudeBodyTest {
             case 1808: return st1808(stage, t, c, h, level, mock);
             case 1809: return st1809(stage, t, c, h, level, mock);
             case 1810: return st1810(stage, t, c, h, level, mock);
+            case 1811: return st1811(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34795,6 +34796,35 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
             check(r.startsWith("failed: it's night"), "night, naked, his pile 3790 off with its clock stopped: the run went now: \"" + r + "\" (" + q + ")");
             pass(stage, t, "\"" + (r.length() > 160 ? r.substring(0, 160) : r) + "\"");
+        }
+        return true;
+    }
+    /** Stage 1811 (live 23:41-00:40 11-28/29 World 17 at -132,17,-766, 48 off the ocean monument: Mining Fatigue III on him, his way east planned as digs ("no way up: cutting a step up ... heading east"), each at ~2 min dry and ~15 min wet, while an open way out stood beside him; ActionPath priced every dig at speed/hard/30 with no fatigue). Mining Fatigue III, the goal 4 east behind 2 blocks of stone, or 2 up his shaft and 16 round by an open tunnel: up and round, there in 20 s. */
+    private static BlockPos s1811O;
+    private static boolean st1811(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1811O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(4, 3, 10)); s1811O = o; // his feet
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -8), o.offset(8, 3, 2))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            java.util.function.Consumer<BlockPos> open = q -> { level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); level.setBlock(q.above(), Blocks.AIR.defaultBlockState(), 2); };
+            open.accept(o); for (int k = 2; k <= 4; k++) open.accept(o.east(k)); // his cell, and past 2 stone (o.east(1)) the goal's
+            open.accept(o.above(2)); // his shaft open 2 more over his head: the open way starts with a pillar up, as live
+            for (int z = 1; z <= 6; z++) { open.accept(o.above(2).north(z)); open.accept(o.above(2).east(4).north(z)); } for (int x = 0; x <= 4; x++) open.accept(o.above(2).north(6).east(x)); open.accept(o.east(4).above(2)); // up there a tunnel round: north 6, east 4, south 6, and down 2 to the goal
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN, 6000, 2)); // an elder guardian's: III, 5 min
+            c.tasks.add(new Task.GoTo(o.east(4).immutable(), 0.9));
+        }
+        if (s1811O == null || t[0] < 12) return true;
+        boolean there = c.blockPosition().distManhattan(s1811O.east(4)) <= 1 && c.isAlive();
+        if (there || !c.isAlive() || t[0] >= 12 + 20 * 20) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(4).toList(); BlockPos at = c.blockPosition(); boolean dug = level.getBlockState(s1811O.east()).isAir();
+            for (BlockPos q0 : BlockPos.betweenClosed(s1811O.offset(-2, -1, -8), s1811O.offset(8, 3, 2))) if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2);
+            c.removeEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s1811O = null;
+            check(there, "Mining Fatigue III, the goal 4 east not reached in 20 s (at " + at.toShortString() + ", the stone between dug " + dug + ", " + q + ")");
+            pass(stage, t, "under Mining Fatigue III the open way round, there in " + (t[0] - 12) / 20 + " s"); return true;
         }
         return true;
     }

@@ -10652,6 +10652,7 @@ public final class ClaudeBodyTest {
             case 1813: return st1813(stage, t, c, h, level, mock);
             case 1814: return st1814(stage, t, c, h, level, mock);
             case 1815: return st1815(stage, t, c, h, level, mock);
+            case 1816: return st1816(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34644,6 +34645,31 @@ public final class ClaudeBodyTest {
                 check(up, (int) s + " s and not up by the vines' top (at " + at + " arena coords, " + q + ")");
                 pass(stage, t, "up to the cell north of the vines' top in " + String.format("%.1f", s) + " s, lowest health " + (int) low);
             }
+        }
+        return true;
+    }
+
+    /** Stage 1816 (D2D live 08:44-10:02 11-29 World 17: 6 server freezes of ~1.5 s a minute, 76 lagwatch stacks all in NetherRoute.priceS < DeathLog.tripS < Death.worth < DeathLog.next < WorkGoal.fleePriced, every 10 s while he sat in the Overworld with his iron kit pending in the Nether: priceS ran the highway graph search once per Nether segment on record, ~120 of them). Here: 120 roads on record in the Nether, a portal of his into them, a pile 900 x 900 off: the run priced along his roads in under 50 ms. */
+    private static boolean st1816(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); }
+        if (t[0] == 10) {
+            String N = com.claudemod.entity.life.PortalMap.NETHER; BlockPos o = new BlockPos(14000, 70, 9000);
+            for (int k = 0; k < 60; k++) { // a grid of roads, each its own line: 60 along X, 60 along Z
+                com.claudemod.entity.life.PortalMap.addSegment(c, N, o.offset(0, 0, k * 16), o.offset(960, 0, k * 16), net.minecraft.core.Direction.Axis.X, k == 0 ? 2 : 1);
+                com.claudemod.entity.life.PortalMap.addSegment(c, N, o.offset(k * 16, 0, 0), o.offset(k * 16, 0, 960), net.minecraft.core.Direction.Axis.Z, k == 0 ? 2 : 1); }
+            int segs = com.claudemod.entity.life.PortalMap.net(c).segments.size();
+            BlockPos np = o.above(), pile = o.offset(900, 1, 900), owP = c.blockPosition().offset(6, 0, 0);
+            var a = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, owP, "him", "lit"); var b = com.claudemod.entity.life.PortalMap.note(c, N, np, "him", "lit");
+            a.link = b.id; a.linkWalked = true; b.link = a.id; b.linkWalked = true;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            long best = Long.MAX_VALUE; double trip = 0, ride = 0;
+            for (int i = 0; i < 3; i++) { long t0 = System.nanoTime(); trip = com.claudemod.entity.life.DeathLog.tripS(c, N, pile); best = Math.min(best, (System.nanoTime() - t0) / 1000000); }
+            ride = com.claudemod.entity.nav.NetherRoute.priceS(c, np, pile);
+            com.claudemod.entity.life.PortalMap.net(c).portals.remove(a); com.claudemod.entity.life.PortalMap.net(c).portals.remove(b); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+            check(segs == 120, "the grid went on record as " + segs + " segments, not 120");
+            check(ride > 1800 / 5.6 - 20 && ride < 1800 / 5.6 + 40, "the Nether run along his roads priced ~" + (int) ride + " s, not the ~" + (int) (1800 / 5.6) + " s along them");
+            check(best < 50, "the run to a pile in the Nether priced in " + best + " ms with " + segs + " roads on record (a freeze every time he weighs it)");
+            pass(stage, t, "a pile 900 x 900 off across " + segs + " roads priced in " + best + " ms: the Nether side ~" + (int) ride + " s, the whole trip ~" + (int) trip + " s");
         }
         return true;
     }

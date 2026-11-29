@@ -108,22 +108,21 @@ public final class NetherRoute {
     /** The way from {@code from} to {@code to} in the Nether priced off his records alone (no search: the far side of a portal isn't loaded): onto the highway segment nearest, as Nether ground, then along his highways, or straight as Nether ground, the cheaper; recover_drops prices the Nether run with it from the Overworld side (stage 1315). */
     public static double priceS(ClaudeEntity g, BlockPos from, BlockPos to) {
         double best = h(from.getX(), from.getY(), from.getZ(), to) * offRoad(g);
-        Plan hw = highway(g, from, to, false); if (hw != null) best = Math.min(best, hw.seconds());
-        for (var sg : com.claudemod.entity.life.PortalMap.net(g).segments) { if (!com.claudemod.entity.life.PortalMap.NETHER.equals(sg.dim)) continue;
-            BlockPos q = feet(sg, Math.max(sg.lo(), Math.min(sg.hi(), along(sg, from)))); Plan on = highway(g, q, to, false); if (on == null) continue;
-            best = Math.min(best, h(from.getX(), from.getY(), from.getZ(), q) * offRoad(g) + on.seconds()); }
+        Plan hw = highway(g, from, to, false, true); if (hw != null) best = Math.min(best, hw.seconds()); // (onto any road of his as Nether ground, all in one search: one search per road froze the server ~1.5 s every 10 s with 120 on record, live 08:44-10:02 11-29; stage 1816)
         return best;
     }
 
-    static Plan highway(ClaudeEntity g, BlockPos from, BlockPos to, boolean log) {
-        long t0 = System.nanoTime(); List<com.claudemod.entity.life.PortalMap.Segment> segs = new ArrayList<>();
+    static Plan highway(ClaudeEntity g, BlockPos from, BlockPos to, boolean log) { return highway(g, from, to, log, false); }
+    /** anyEntry: onto any segment from {@code from} as Nether ground (h x offRoad), not only one within 4 of him. */
+    static Plan highway(ClaudeEntity g, BlockPos from, BlockPos to, boolean log, boolean anyEntry) {
+        long t0 = System.nanoTime(); List<com.claudemod.entity.life.PortalMap.Segment> segs = new ArrayList<>(); double off = offRoad(g);
         for (var sg : com.claudemod.entity.life.PortalMap.net(g).segments) if (com.claudemod.entity.life.PortalMap.NETHER.equals(sg.dim)) segs.add(sg);
         if (segs.isEmpty()) return null;
         List<BlockPos> pt = new ArrayList<>(); List<Integer> on = new ArrayList<>(); // nodes: 0 him, 1 the goal, then points on segments (which segment)
         pt.add(from); on.add(-1); pt.add(to); on.add(-1);
         for (int i = 0; i < segs.size(); i++) { var sg = segs.get(i);
             pt.add(feet(sg, sg.lo())); on.add(i); pt.add(feet(sg, sg.hi())); on.add(i);
-            for (BlockPos p : new BlockPos[] {from, to}) { BlockPos q = feet(sg, Math.max(sg.lo(), Math.min(sg.hi(), along(sg, p)))); if (p == to || Math.abs(across(sg, p) - sg.line()) <= sg.width + 1 && Math.abs(p.getY() - q.getY()) <= 3 && Math.sqrt(p.distSqr(q)) <= (p == from ? 4 : 8)) { pt.add(q); on.add(i); } } }
+            for (BlockPos p : new BlockPos[] {from, to}) { BlockPos q = feet(sg, Math.max(sg.lo(), Math.min(sg.hi(), along(sg, p)))); if (p == to || anyEntry && p == from || Math.abs(across(sg, p) - sg.line()) <= sg.width + 1 && Math.abs(p.getY() - q.getY()) <= 3 && Math.sqrt(p.distSqr(q)) <= (p == from ? 4 : 8)) { pt.add(q); on.add(i); } } }
         for (int i = 0; i < segs.size(); i++) for (int e = 0; e < 2; e++) { var si = segs.get(i); BlockPos end = feet(si, e == 0 ? si.lo() : si.hi()); // a T: a road's end by another's side (a path joined to his highway part way along it)
             for (int j = 0; j < segs.size(); j++) { if (j == i) continue; var sj = segs.get(j); BlockPos q = feet(sj, Math.max(sj.lo(), Math.min(sj.hi(), along(sj, end)))); if (q.distSqr(end) <= 36) { pt.add(q); on.add(j); } } }
         { var st = com.claudemod.entity.life.PortalMap.net(g).stairs; // his staircases: each a link between the two runs it joins
@@ -136,7 +135,8 @@ public final class NetherRoute {
                 else if (on.get(u) <= -10 && on.get(u).equals(on.get(v))) c = (Math.abs(b.getX() - a.getX()) + Math.abs(b.getZ() - a.getZ())) * WALK + Math.max(0, b.getY() - a.getY()) * 0.5; // down or up his staircase
                 else if ((on.get(u) <= -10 && on.get(v) >= 0 || on.get(v) <= -10 && on.get(u) >= 0) && d <= 2) c = d * WALK; // off the staircase onto the run it joins
                 else if (u == 0 && on.get(v) >= 0 && d <= 4 || v == 1 && on.get(u) >= 0 && d <= 8) c = d * WALK + Math.max(0, b.getY() - a.getY()) * 0.5; // onto it by him, off it by the goal
-                else if (v == 1 && on.get(u) >= 0) c = h(a.getX(), a.getY(), a.getZ(), b) * offRoad(g); // off it anywhere: the rest priced as Nether ground with no way of his yet (the straight line alone is never dearer than the road: every plan left it at his feet), and planned from there (D2D 11-08: off only within 8 of the goal, a goal past the road's end got no highway at all; stage 1192)
+                else if (anyEntry && u == 0 && on.get(v) >= 0) c = h(a.getX(), a.getY(), a.getZ(), b) * off; // onto it anywhere, the way to it as Nether ground (priceS)
+                else if (v == 1 && on.get(u) >= 0) c = h(a.getX(), a.getY(), a.getZ(), b) * off; // off it anywhere: the rest priced as Nether ground with no way of his yet (the straight line alone is never dearer than the road: every plan left it at his feet), and planned from there (D2D 11-08: off only within 8 of the goal, a goal past the road's end got no highway at all; stage 1192)
                 else if (on.get(u) >= 0 && on.get(v) >= 0 && d <= 6) c = d * WALK + Math.max(0, b.getY() - a.getY()) * 0.5; // a join: the turn, a staircase between two runs
                 else c = -1;
                 if (c >= 0 && dist[u] + c < dist[v]) { dist[v] = dist[u] + c; prev[v] = u; } } }

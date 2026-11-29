@@ -10645,6 +10645,7 @@ public final class ClaudeBodyTest {
             case 1806: return st1806(stage, t, c, h, level, mock);
             case 1807: return st1807(stage, t, c, h, level, mock);
             case 1808: return st1808(stage, t, c, h, level, mock);
+            case 1809: return st1809(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34793,6 +34794,32 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
             check(r.startsWith("failed: it's night"), "night, naked, his pile 3790 off with its clock stopped: the run went now: \"" + r + "\" (" + q + ")");
             pass(stage, t, "\"" + (r.length() > 160 ? r.substring(0, 160) : r) + "\"");
+        }
+        return true;
+    }
+    /** Stage 1809 (live 22:20-22:58 11-28 World 17 at -132,18,-765, 48 off the ocean monument he had on record at -158,51,-789: Mining Fatigue III from its elder guardian, every dig at 0.27% speed ("the dig itself ran 199 of 200 ticks, crack 0.03 at 0.000 a tick"), the stuck rungs at 20 s and 45 s dropped each dig as BLOCKED_BLOCK long before its ~2 min were up, 38 min and not one block out). Here: Mining Fatigue III, the stone beside him in reach, an iron pick: the dig goes on to the end and the block comes out. */
+    private static BlockPos s1809O;
+    private static boolean st1809(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1809O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(6, 3, 6)); s1809O = o; // his feet
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -1, -3), o.offset(3, 3, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(o, Blocks.AIR.defaultBlockState(), 2); level.setBlock(o.above(), Blocks.AIR.defaultBlockState(), 2); // a 1x2 pocket in the rock, as live
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN, 6000, 2)); // an elder guardian's: III, 5 min
+            c.tasks.add(new Task.Break(o.east().immutable()));
+        }
+        if (s1809O == null || t[0] < 12) return true;
+        boolean out = level.getBlockState(s1809O.east()).isAir();
+        if (out || !c.isAlive() || t[0] >= 12 + 20 * 240) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(4).toList(); BlockPos at = c.blockPosition(); float crack = c.digProgressNow();
+            for (BlockPos q0 : BlockPos.betweenClosed(s1809O.offset(-3, -1, -3), s1809O.offset(3, 3, 3))) if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2);
+            c.removeEffect(net.minecraft.world.effect.MobEffects.DIG_SLOWDOWN); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s1809O = null;
+            check(out, "Mining Fatigue III, the stone beside him not out in 240 s (crack " + String.format("%.2f", crack) + ", at " + at.toShortString() + ", " + q + ")");
+            pass(stage, t, "under Mining Fatigue III the stone came out in " + (t[0] - 12) / 20 + " s (a player: ~138 s)"); return true;
         }
         return true;
     }

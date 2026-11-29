@@ -726,7 +726,9 @@ public class WorkGoal extends Goal {
                 || current instanceof Task.Wait || current instanceof Task.Fish || current instanceof Task.Bore; // (the bore ends itself after 3 s without a step)
         if (current instanceof Task.GoTo go0) { double d0 = Math.sqrt(go0.pos().distToCenterSqr(g.position())); if (goBestFor != current) { goBestFor = current; goBest = d0; goBestTick = ticks; } else if (d0 < goBest - 3) { goBest = d0; goBestTick = ticks; } }
         boolean stillNearing = current instanceof Task.GoTo && current == goBestFor && ticks - goBestTick < 20 * 15 && ticks < 20 * 300; // a walk 3+ nearer in the last 15 s is no stuck one: a long walk is long (D2D review 220203-157, live 21:56 11-11: ~250 blocks in its last 44 s, cut at 45 s, written off NO_PATH 154 short; stage 1578); 5 min at most
-        if (!done && !longByNature && !stillNearing && ticks > 20 * 45) {
+        if (current instanceof Task.Break) { float cr = g.digProgressNow(); if (digBestFor != current) { digBestFor = current; digBest = cr; digBestTick = ticks; } else if (cr > digBest) { digBest = cr; digBestTick = ticks; } }
+        boolean stillDigging = current instanceof Task.Break && current == digBestFor && digBest > 0 && ticks - digBestTick < 20 * 2; // the crack still rising: a slow dig is no stuck one (Mining Fatigue III by an ocean monument, ~2 min a block: live 22:20-22:58 11-28, every dig cut at 45 s, stage 1809)
+        if (!done && !longByNature && !stillNearing && !stillDigging && ticks > 20 * 45) {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] stuck on {} for 45s, skipping it", current);
             g.getNavigation().stop();
             BlockPos spot = switch (current) { case Task.Break b -> b.pos(); case Task.GoTo go -> go.pos(); case Task.Place pl -> pl.pos(); default -> null; }; // what he couldn't get at stays off the list a while (the ore-spotting would queue it straight back)
@@ -2371,6 +2373,7 @@ public class WorkGoal extends Goal {
     }
     private String plugHoldWhy = ""; private int plugHeldSince = -1; // (when the walks back among them began to be held)
     private java.util.Set<BlockPos> plugCells; private java.util.List<java.util.UUID> plugFrom; private int plugSaid = -100000; // his escape plug and what he fled through it (lazy: fields added live start null)
+    private Task digBestFor; private float digBest; private int digBestTick; // (the dig's crack and when it last rose: the 45 s clock spares a dig still cracking)
     private Task goBestFor; private double goBest; private int goBestTick; // (the walk's best distance to its goal, and when: the 45 s clock spares a walk still getting nearer)
     private boolean doBreak(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();

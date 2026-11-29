@@ -10649,6 +10649,7 @@ public final class ClaudeBodyTest {
             case 1810: return st1810(stage, t, c, h, level, mock);
             case 1811: return st1811(stage, t, c, h, level, mock);
             case 1812: return st1812(stage, t, c, h, level, mock);
+            case 1813: return st1813(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34575,6 +34576,34 @@ public final class ClaudeBodyTest {
             else if (ch == 'g') level.setBlock(q, Blocks.GRAVEL.defaultBlockState(), 2);
             else if (flow && ch == 'w') level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             else if (ch == 'w' || ch == 'W') { level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, q); } }
+    }
+    /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */
+    private static BlockPos s1813O; private static int s1813Low = 9999;
+    private static boolean st1813(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1813Low = 9999; s1813O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(6, 8, 6)); s1813O = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -7, -4), o.offset(4, 4, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (int y = -6; y <= 0; y++) { level.setBlock(o.above(y), Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, o.above(y)); } // the shaft, water y9..y15
+            for (int y = 1; y <= 4; y++) level.setBlock(o.above(y), Blocks.AIR.defaultBlockState(), 2); // and the air over it
+            level.setBlock(o.north(), Blocks.GRAVEL.defaultBlockState(), 2); // the gravel beside his top cell (-45,15,-754)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.DIRT, 39)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 11));
+            c.teleportTo(o.getX() + 0.5, o.getY() + 0.3, o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply());
+            c.tasks.add(new Task.Break(o.north().immutable()));
+        }
+        if (s1813O == null || t[0] < 12) return true;
+        s1813Low = Math.min(s1813Low, c.getAirSupply());
+        boolean out = !level.getBlockState(s1813O.north()).is(Blocks.GRAVEL);
+        if (out || !c.isAlive() || t[0] >= 12 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); float hp = c.getHealth(); int s = (t[0] - 12) / 20; String xyz = String.format("%.2f %.2f %.2f", c.getX() - s1813O.getX(), c.getY() - s1813O.getY(), c.getZ() - s1813O.getZ());
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c); for (BlockPos q0 : BlockPos.betweenClosed(s1813O.offset(-4, -7, -4), s1813O.offset(4, 4, 4))) { built.remove(q0); if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2); }
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1813O = null;
+            check(out && s <= 8 && s1813Low >= 120, "the gravel beside the top of the flooded shaft not out in player time (out " + out + " in " + s + " s, lowest air " + s1813Low + ", at " + xyz + " off his cell, health " + (int) hp + ", " + q + ")");
+            pass(stage, t, "the gravel out from the top of the flooded shaft in " + s + " s, lowest air " + s1813Low + ", at " + xyz + " off his cell"); return true;
+        }
+        return true;
     }
     /** Stage 1812 (live 01:12:24-39 11-29 World 17, death 37, the aquifer by his mine at -39,15,-751): out of air in the flood, "breathing: toward -47, 15, -752 (a straight swim)", the swim pinned him on the rock north of him (hcoll), and the pinned rule (line up on the short axis first, stage 1807) put all his stroke north into that rock: 13 s at -38.60 15.40 -750.70, 20 -> 0. Here: the live blocks round him (incident 20261129-011239-death-37) and the flooded way west to the air he swam in from: he gets his head into the air. */
     private static BlockPos s1812O; private static int s1812Low = 9999;

@@ -2594,6 +2594,18 @@ public class WorkGoal extends Goal {
             ItemStack fill = solidScaffold();
             if (feeds > 0 && (fill.isEmpty() || g.inventory.count(x -> x.is(fill.getItem())) < feeds)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude mine] {} needs {} water seals before reopening, not enough solid blocks on him (WorkGoal.doBreak)", pos.toShortString(), feeds); return exit("water tunnel needs solid blocks before opening the plug"); }
         }
+        if (g.isInWater() && !footing() && !needsAir && state.getDestroyProgress(g, level, pos) < 1f / 40) { // floating in water at a slow dig (under water and no floor: 25x): a block in under his feet first and the dig from standing, his head out at the water's top, like a player (live 02:24-02:41 11-29: gravel from the top of a flooded shaft at 0.002 a tick, he sank, came up for air, the crack started over, 16 min; stage 1813)
+            BlockPos under = BlockPos.containing(g.getX(), g.getY() + 0.1, g.getZ()).below(); ItemStack sb = scaffoldBlock();
+            if (!sb.isEmpty() && !under.equals(pos) && level.getFluidState(under).is(net.minecraft.tags.FluidTags.WATER) && level.getBlockState(under).canBeReplaced() && g.getBoundingBox().minY >= under.getY() + 1) {
+                Vec3 eyeF = g.getEyePosition(); boolean put = false;
+                for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos nb = under.relative(d); if (level.getBlockState(nb).getCollisionShape(level, nb).isEmpty()) continue; // a wall face into the cell, seen down his own line of sight (a 1x1 shaft's only faces; the Place task's sight test skews steep looks a block up, backlog)
+                    for (double up : new double[] {0.4, 0.2, 0.0}) { Vec3 pt = Vec3.atCenterOf(under).add(d.getStepX() * 0.5, up, d.getStepZ() * 0.5); if (eyeF.distanceTo(pt) > 4.5) continue;
+                        var r = level.clip(new net.minecraft.world.level.ClipContext(eyeF, pt.add(pt.subtract(eyeF).normalize().scale(0.05)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+                        if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && r.getBlockPos().equals(nb) && r.getDirection() == d.getOpposite()) { g.hold(sb); g.useOnAt(nb, d.getOpposite(), true, r.getLocation()); equippedFor = null; put = !level.getBlockState(under).getCollisionShape(level, under).isEmpty(); break; } }
+                    if (put) break; }
+                if (put) {
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] {} at {}: floating in the water at {} it's ~{} s a block, a {} in under his feet at {}, the dig from standing (WorkGoal.doBreak)", name(state), pos.toShortString(), g.blockPosition().toShortString(), Math.round(1 / Math.max(1e-4f, state.getDestroyProgress(g, level, pos)) / 20), sb.getHoverName().getString(), under.toShortString());
+                return false; } } }
         mineCalls++; if (!g.mineTick(pos)) return false;
         if (waterTunnel) {
             var row = g.blueprint.rows().get(g.blueprint.rowOf(pos));

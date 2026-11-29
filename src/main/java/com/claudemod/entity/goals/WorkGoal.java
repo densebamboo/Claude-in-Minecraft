@@ -2358,6 +2358,8 @@ public class WorkGoal extends Goal {
     public static int shellRefusals; public static BlockPos lastShellRefusal; // (tests: digs of his mine's shell refused, at the wall guard and the in-the-way guard)
     private java.util.Map<BlockPos, Integer> plugLog; // water sources he plugged, and when (lazy: fields added live start null)
     private java.util.Map<BlockPos, Integer> plugLog() { if (plugLog == null) plugLog = new java.util.HashMap<>(); if (plugLog.size() > 200) plugLog.clear(); return plugLog; }
+    private java.util.Map<BlockPos, BlockPos> plugBreach; // a source he's plugging out of his mine -> the cell he cut that it came in by (lazy: fields added live start null)
+    private java.util.Map<BlockPos, BlockPos> plugBreach() { if (plugBreach == null) plugBreach = new java.util.HashMap<>(); if (plugBreach.size() > 200) plugBreach.clear(); return plugBreach; }
 
     /** Behind his escape plug with what he shut out still across it (within 16 of him, or of the spot a walk goes to): hurt, or going back among them priced over flee.job_drop_s as the plug's own job drop prices it. The nearest such mob, else null (and the plug forgotten once none is about). D2D review 032312-28, live 03:22 11-12: plugged at 20 HP, his job's next walk dug back through to the 4 he'd shut out; stage 1546. */
     private net.minecraft.world.entity.Mob plugHold(BlockPos to) {
@@ -2723,6 +2725,7 @@ public class WorkGoal extends Goal {
                 if (last != null && g.tickCount - last < 20 * 60) continue; // plugged that one a moment ago: it's refilling, not new
                 plugLog().put(q, g.tickCount);
                 plugs.add(new Task.Place(q, plug.getItem()));
+                if (!com.claudemod.director.ClaudeLife.inHisMine(g, pos)) plugBreach().put(q, pos.immutable()); // (its breach: the block back in there if this source's face is only seen from in the water, doPlace)
                 if (com.claudemod.director.ClaudeLife.isMineCell(g, q)) reopen.add(new Task.Break(q)); // his walkway: opened again once every source is plugged (nothing left to refill it)
                 n++;
             }
@@ -4778,6 +4781,14 @@ public class WorkGoal extends Goal {
                     }
                 }
                 if (viewIn != null) view = viewIn;
+                { BlockPos br = plugBreach().get(pos); // a cave's source over a breach he cut, the only spot that sees a face for it in the water past the breach, him dry: the block back in the breach from where he stands, never a swim into the cave to set it (live 12:41 11-29: from two under a 1x1 hole the rock beside it hid the faces, he pillared up into a sealed flooded cave and was shut in, death 489; stage 1819)
+                  if (br != null && view != null && !br.equals(pos) && !g.isInWater() && level.getBlockState(br).canBeReplaced() && (level.getFluidState(view.above()).is(net.minecraft.tags.FluidTags.WATER) || level.getFluidState(view).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(view).isSource())) {
+                      plugBreach().remove(pos); Task.GoTo end = null; int i0 = 0, last = -1; // and a made way through there, planned without that water: its rest dropped, the walk to its end planned again with it known (as the pond, stage 1680)
+                      for (Task q : g.tasks) { String o0 = com.claudemod.entity.ClaudeEntity.originOf(q); if (o0.startsWith("WorkGoal.walkTo") || o0.startsWith("WorkGoal.bendWay")) { last = i0; if (q instanceof Task.GoTo e0) end = e0; } i0++; }
+                      if (end != null) { for (int k = 0; k <= last; k++) g.tasks.pollFirst(); plannedAt().remove(end.pos()); g.tasks.addFirst(new Task.GoTo(end.pos(), end.within())); }
+                      g.tasks.addFirst(new Task.Place(br, t.item()));
+                      com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the source at {} only takes a block from {} in the water past his cut at {}: the block back in the breach from where he stands instead{} (WorkGoal.doPlace)", pos.toShortString(), view.toShortString(), br.toShortString(), end == null ? "" : ", the made way's rest dropped, the walk to " + end.pos().toShortString() + " planned again");
+                      return true; } }
                 { BlockPos fl = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); // one motion a block, like a player bridging: the cell that sees the face is the one he's on (or the next), at his level or one under; he sneaks to its edge by the cell (vanilla keeps a sneaking player on it) and the place goes in the tick the face comes into view; was a nudge, an exit, a 10-tick wait and the place again, two moves a block, ~1.2 blocks/s (Loops: stages 816/819)
                   if (view != null && ticks <= 30 && view.distSqr(fl) <= 2 && view.getY() <= fl.getY() && fl.getY() - view.getY() <= 1 && Math.abs(pos.getX() - view.getX()) + Math.abs(pos.getZ() - view.getZ()) == 1 && pos.getY() == view.getY() - 1 && g.onGround() && !lavaOverCell(level, pos)) { // (the floor under his next step only: a wall cell at his level is his body's way into what it holds back, lava in 1196)
                     double ex = view.getX() + 0.5 + (pos.getX() - view.getX()) * 0.72, ez = view.getZ() + 0.5 + (pos.getZ() - view.getZ()) * 0.72;

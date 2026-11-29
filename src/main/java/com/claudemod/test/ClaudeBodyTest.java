@@ -10643,6 +10643,7 @@ public final class ClaudeBodyTest {
             case 1804: return st1804(stage, t, c, h, level, mock);
             case 1805: return st1805(stage, t, c, h, level, mock);
             case 1806: return st1806(stage, t, c, h, level, mock);
+            case 1807: return st1807(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34559,6 +34560,54 @@ public final class ClaudeBodyTest {
     /** Stage 1781 (D2D, death 1420 live 12:27 11-19 at -31,19,-729: World 17's flooded strip mine under a lake, the live save's blocks (tools/mca_extract.py). Out for iron at -15,20,-727, air 119 at -21,20,-729: "coming up to breathe", 10 cells back west, then 13 s pinned at -31,20,-728 drowning, 20 -> 0, his aim flipping every tick between the opening at -34,20,-725 (air over it, 5 off) and a cell behind him; the watchdog's way to air refused every swim at air 0). Air low on the way out: he gets his breath back at the air close by, health 14+. */
     /** Stage 1799 (D2D death 288 live 10:15:23-59 11-28 at -133,20,-735, his lake mine, iron leggings only, sword and shield, health 20: strip_mine to the iron he saw 16 off up a 1-wide tunnel, a creeper heard 9 off on the way; "walling it off at -133,20,-737" (feet and head), 1 s later "cobblestone at -133,20,-737 (cover) back up" (the walk on to the ore dug it), "walling it off at -133,20,-736", the walk on took his head block out too and he walked through to -135 into the creeper 1 off: 36.5, the reflex quiet while its wall was still to go in). The tunnel, the ore at its end, the creeper between: he comes out of it alive, health 12+. */
     /** Stage 1802 (D2D death 23 live 11:39:54-57 11-28 at -592,69,1227: the night out on his 6-high tower, naked, wooden sword; at first light "a minute in his cover with something still about: out to deal with it", a creeper 3 off and a zombie 4 off at its foot; the teardown waited on them, the next job (a dirt plug by its foot) dropped him 6 down beside them, "escape: no run end he can walk to", blown up 3 s later). Him on that tower by day, a creeper at its foot, his cover's minute long up: he stays up while the creeper is by its foot. */
+    /** An incident file's block map (layers feet-2..feet+3, 7x7, x across, z down, centred on o) built in rock: # stone, . air, w/W water (seen), g gravel. */
+    private static void incidentMap(ServerLevel level, ClaudeEntity c, BlockPos o, String[][] map) { incidentMap(level, c, o, map, false); }
+    /** flow: w (flowing water) left open, filled by the game's own flow from the W sources (its current pushes him, as live). */
+    private static void incidentMap(ServerLevel level, ClaudeEntity c, BlockPos o, String[][] map, boolean flow) {
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -4, -8), o.offset(8, 12, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+        for (int L = 0; L < map.length; L++) for (int zg = 0; zg < 7; zg++) for (int i = 0; i < 7; i++) { char ch = map[L][zg].charAt(i); BlockPos q = o.offset(i - 3, L - 2, zg - 3);
+            if (ch == '.') level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            else if (ch == 'g') level.setBlock(q, Blocks.GRAVEL.defaultBlockState(), 2);
+            else if (flow && ch == 'w') level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            else if (ch == 'w' || ch == 'W') { level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, q); } }
+    }
+    /** Stage 1807 (live 19:23:22-44 11-28 World 17, death 220, the aquifer by his strip mine at -53,14,-750): swum into a 1-high flooded gap under rock, "breathing: toward -54, 14, -750 (a straight swim)" for 15 s, the air over that cell one off, his body pinned on the rock corner at -54,14,-749 (hcoll, "diving with jump held"), 20 -> 0. Here: the live blocks round him (incident 20261128-192344-death-220), him where he was pinned: he gets his head into the air. */
+    private static BlockPos s1807O; private static int s1807Low = 9999;
+    private static final String[][] S1807 = { // y12..y17 (rel -2..3), z -753..-747 groups, x -56..-50 (centred on -53,14,-750)
+        {"WWW####", "WWWWW##", "WWWWWW#", "WWWWWWW", "WWWWWWW", "WWWWWWW", "WWWWWWW"},
+        {"#######", "######g", "######g", "#W#####", "WW#w###", "WWWW###", "WWWWWW#"},
+        {"##w##gg", "#ww##gg", "www##Wg", "w#wwWWW", "###ww##", "#######", "#######"},
+        {"#..#ggg", "#.ww#WW", "...#WWW", ".#.#WWW", "##.####", "######W", "#######"},
+        {"####wwg", "###WWWw", "###WWWw", "#######", ".....##", "#####W#", "####WW#"},
+        {"#W#....", "#WW##..", "#WWW##.", "####.##", ".....##", "#######", "#WWW###"}};
+    private static boolean st1807(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1807Low = 9999; s1807O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(8, 3, 8)); s1807O = o;
+            incidentMap(level, c, o, S1807, true); c.teleportTo(o.getX() + 0.5, o.getY() + 13, o.getZ() + 0.5); // (on the rock's top while the flow settles, not shut in it)
+        }
+        if (t[0] == 70 && s1807O != null) { BlockPos o = s1807O; // (the flow settled: his cell and the air's cell under water, every water cell seen)
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -4, -8), o.offset(8, 12, 8))) if (!level.getFluidState(q).isEmpty()) com.claudemod.entity.life.Perception.sawCell(c, level, q);
+            check(level.getFluidState(o).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(o.west()).is(net.minecraft.tags.FluidTags.WATER) && level.getBlockState(o.west().above()).isAir(), "setup: the flow left his cell or the air's cell dry, or water over the air cell");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 31)); c.getInventory().add(new ItemStack(Items.COOKED_MUTTON, 26));
+            c.setSprinting(true); c.setSwimming(true); c.setPose(net.minecraft.world.entity.Pose.SWIMMING); c.refreshDimensions(); // (swimming, as he swam in live: the 0.6 box in the 1-high gap)
+            c.teleportTo(o.getX() + 0.30, o.getY() + 0.2, o.getZ() + 0.86); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(115); // (at -52.70 14.20 -749.14, where he was pinned)
+        }
+        if (s1807O == null || t[0] < 74) return true;
+        s1807Low = Math.min(s1807Low, c.getAirSupply());
+        boolean out = !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.isAlive();
+        if (out || !c.isAlive() || c.getHealth() <= 2 || t[0] >= 74 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); BlockPos at = c.blockPosition(); float hp = c.getHealth(); String xyz = String.format("%.2f %.2f %.2f", c.getX() - s1807O.getX(), c.getY() - s1807O.getY(), c.getZ() - s1807O.getZ());
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c); for (BlockPos q0 : BlockPos.betweenClosed(s1807O.offset(-8, -4, -8), s1807O.offset(8, 12, 8))) { built.remove(q0); if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2); }
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1807O = null;
+            check(out, "pinned in the 1-high flooded gap, his head not into the air one cell over (at " + xyz + " off the centre, health " + (int) hp + ", lowest air " + s1807Low + ", " + q + ")");
+            pass(stage, t, "head out of the water at " + xyz + " off the centre in " + (t[0] - 74) / 20 + " s, health " + (int) hp + ", lowest air " + s1807Low); return true;
+        }
+        return true;
+    }
+
     /** Stage 1806 (live 18:19:40-18:20:35 11-28 World 17, death 703, his strip mine at -58,17,-747 in the aquifer): in a water pocket under rock with water over it, his tunnel's air one block north over its flooded floor; the reflex swam at that air ("back toward the air at -58, 16, -749 instead of digging up into it") through the rock, and the dug way to air went to air with air over it only (the head-out-of-water cells over the tunnel's floor are no such air), 4 off through his shell: "no way", 20 -> 0. Here: the live blocks round him (incident 20261128-182035-death-703, # stone, . air, w/W water), closed in rock: he gets his head into air. */
     private static BlockPos s1806O; private static int s1806Low = 9999;
     private static final String[][] S1806 = { // y15..y20 (rel -2..3), each: z -750..-744 groups, x -62..-56 in each (the incident's map, centred on -59,17,-747)
@@ -34574,10 +34623,7 @@ public final class ClaudeBodyTest {
         if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
         if (t[0] == 10) {
             BlockPos o = h.absolutePos(new BlockPos(8, 3, 8)); s1806O = o;
-            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -4, -8), o.offset(8, 12, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
-            for (int L = 0; L < 6; L++) for (int zg = 0; zg < 7; zg++) for (int i = 0; i < 7; i++) { char ch = S1806[L][zg].charAt(i); BlockPos q = o.offset(i - 3, L - 2, zg - 3);
-                if (ch == '.') level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
-                else if (ch == 'w' || ch == 'W') { level.setBlock(q, Blocks.WATER.defaultBlockState(), 2); com.claudemod.entity.life.Perception.sawCell(c, level, q); } }
+            incidentMap(level, c, o, S1806);
             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 25)); c.getInventory().add(new ItemStack(Items.DIRT, 4)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 9));
             c.teleportTo(o.getX() + 1.5, o.getY() + 0.2, o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(110); // (at -58,17,-747 as the planner had him)
         }

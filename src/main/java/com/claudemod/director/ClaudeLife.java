@@ -5717,16 +5717,19 @@ public final class ClaudeLife {
         int free = 0; for (var s0 : inv.items) if (s0.isEmpty()) free++;
         java.util.function.ToDoubleFunction<Integer> worth = i -> worthEach(inv.items.get(i)) * Math.max(1, inv.items.get(i).getCount()) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3);
         spares.sort(java.util.Comparator.comparingDouble(worth));
-        java.util.List<Integer> drop = new java.util.ArrayList<>(spares.subList(0, Math.min(Math.max(1, 2 - free), spares.size())));
+        java.util.List<Integer> cheap = new java.util.ArrayList<>(); for (int i : spares) if (!com.claudemod.entity.life.Watchdog.valuable(inv.items.get(i))) cheap.add(i); // armor and iron+ tools never go on the floor: a player keeps his spare iron set as the backup (the user 11-29; live 15:38:31 11-29 the spare iron leggings and sword dropped in the Nether, THREW_VALUABLE 192/193, stage 1821); room comes from his odds and ends in dumpJunk
+        java.util.List<Integer> drop = new java.util.ArrayList<>(cheap.subList(0, Math.min(Math.max(1, 2 - free), cheap.size())));
         double dropS = 0, allS = 0; for (int i : drop) dropS += worth.applyAsDouble(i); for (int i : spares) allS += worth.applyAsDouble(i);
         boolean wood = inv.countItem(Items.CHEST) > 0 || g.inventory.count(x -> x.is(ItemTags.PLANKS)) >= 8 || g.inventory.count(x -> x.is(ItemTags.LOGS)) >= 2;
         double back = com.claudemod.entity.life.Weights.w("spare.chest_back_odds", 0.5);
         boolean stays = sl.dimension() == net.minecraft.world.level.Level.OVERWORLD && baseArea(g, g.blockPosition()); // (a chest stays only at his base, his mine too, off his temp list below: out in the world it is a temp station, cleaned up 5 s later and the gear spilled, then boxed again, D2D 152554-5, stage 1627)
         var chestO = !stays ? com.claudemod.entity.life.Decide.Option.out("a chest here for them", "out of his base a chest of his is clutter, taken back up") : wood ? com.claudemod.entity.life.Decide.Option.of("a chest here for them", com.claudemod.entity.life.Weights.w("spare.chest_s", 8) + allS * (1 - back), spares.size() + " piece(s), back for them " + Math.round(back * 100) + "% likely")
                 : com.claudemod.entity.life.Decide.Option.out("a chest here for them", "no chest or wood for one on him");
-        var dropO = com.claudemod.entity.life.Decide.Option.of("drop the least of them", dropS, drop.size() + " piece(s): " + drop.stream().map(i -> Crafting.name(inv.items.get(i).getItem())).collect(java.util.stream.Collectors.joining(", ")));
+        var dropO = drop.isEmpty() ? com.claudemod.entity.life.Decide.Option.out("drop the least of them", "all armor or iron+ tools: a player keeps those")
+                : com.claudemod.entity.life.Decide.Option.of("drop the least of them", dropS, drop.size() + " piece(s): " + drop.stream().map(i -> Crafting.name(inv.items.get(i).getItem())).collect(java.util.stream.Collectors.joining(", ")));
         String ctx = spares.stream().map(i -> Crafting.name(inv.items.get(i).getItem())).collect(java.util.stream.Collectors.joining(", ")) + " spare on him, " + free + " free";
-        var pick = com.claudemod.entity.life.Decide.choose(g, "pack.spares", ctx, true, java.util.List.of(chestO, dropO));
+        var pick = com.claudemod.entity.life.Decide.choose(g, "pack.spares", ctx, !drop.isEmpty() || chestO.no() == null || g.tickCount % 600 < 100, java.util.List.of(chestO, dropO)); // (nothing to take: said once in a while, not every 5 s)
+        if (pick == null) return null; // neither: the stock toss and its least-use pick make the room
         if (pick == chestO) {
             if (inv.countItem(Items.CHEST) == 0) { boolean tbl = ensureCraftingTable(g, sl, Items.CHEST); Crafting.craft(sl, g.inventory, Items.CHEST, 1, tbl); }
             BlockPos c = inv.countItem(Items.CHEST) > 0 ? placeNextTo(g, sl, Items.CHEST) : null;
@@ -5737,9 +5740,9 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.info("[Claude life] a chest put down at {} for his spare gear: {} piece(s) in ({}) (ClaudeLife.spareChoice)", c.toShortString(), n, in.toString().trim());
                 return java.util.List.of();
             }
-            ClaudeMod.LOGGER.info("[Claude life] no chest for his spare gear after all ({}): the least of it dropped instead (ClaudeLife.spareChoice)", c == null ? "no spot for it here" : "not a chest");
+            ClaudeMod.LOGGER.info("[Claude life] no chest for his spare gear after all ({}): {} (ClaudeLife.spareChoice)", c == null ? "no spot for it here" : "not a chest", drop.isEmpty() ? "all of it kept, the room made from his odds and ends" : "the least of it dropped instead");
         }
-        return drop;
+        return drop.isEmpty() ? null : drop;
     }
     public static String spareGear(ClaudeEntity g, ItemStack st, int slot) {
         if (st.isEmpty() || neededByPlan(g, st.getItem())) return null;

@@ -10657,6 +10657,7 @@ public final class ClaudeBodyTest {
             case 1818: return st1818(stage, t, c, h, level, mock);
             case 1819: return st1819(stage, t, c, h, level, mock);
             case 1820: return st1820(stage, t, c, h, level, mock);
+            case 1821: return st1821(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -27211,7 +27212,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 1627 (D2D review 152554-5, live 15:24:58 11-12 out in the world: "a chest here" for his spare stone sword, the chest picked back up as a temp station 5 s later, the sword spilled, refused twice by his pickup, walked back for and boxed again 15:25:53). A full pack, one spare piece, wood on him, out in the world (no base): a chest he puts down for it still stands 8 s on, and the spare isn't back on him. */
+    /** Stage 1627 (D2D review 152554-5, live 15:24:58 11-12 out in the world: "a chest here" for his spare stone sword, the chest picked back up as a temp station 5 s later, the sword spilled, refused twice by his pickup, walked back for and boxed again 15:25:53). A full pack, one spare piece, wood on him, out in the world (no base): a chest he puts down for it still stands 8 s on, and no clutter left; the spare iron boots stay on him (11-29: a player keeps his spare iron, stage 1821). */
     private static BlockPos s1627Me; private static boolean s1627Chest;
     private static boolean st1627(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.storageChests.clear(); c.tempStations.clear(); c.prefs.put("stay_close", "no"); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard(); }
@@ -27235,8 +27236,8 @@ public final class ClaudeBodyTest {
             for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = 0; y <= 3; y++) level.setBlock(s1627Me.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             inv.clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.currentTask = null; c.storageChests.clear(); c.tempStations.clear(); c.myStations.clear(); c.prefs.remove("stay_close");
             check(!s1627Chest || standing, "a chest put down out in the world for his spare boots, taken back up as clutter within 8 s");
-            check(boots == 0, "the spare boots back in his pack after the choice to put them away (" + boots + ")");
-            pass(stage, t, s1627Chest ? "the chest for his spare stands" : "no chest out in the world: the spare dropped, left");
+            check(boots == 1, "the spare iron boots thrown out in the world (" + boots + " on him): a player keeps his spare iron as the backup (the user 11-29, stage 1821)");
+            pass(stage, t, s1627Chest ? "the chest for his spare stands" : "no chest out in the world: the spare iron kept on him");
         }
         return true;
     }
@@ -34788,6 +34789,38 @@ public final class ClaudeBodyTest {
             check(!bare.containsKey(Items.BUCKET) && !bare.containsKey(Items.SHIELD), "the bucket or shield ahead of the diamond gear: " + bare.keySet());
             check(iron <= 3 && ironAt >= 0 && diaAt > ironAt, "the iron for more than the pick (" + iron + " ore) or not before the diamonds: " + plan.steps());
             pass(stage, t, "one iron pick (" + iron + " iron ore), then the diamonds: " + com.claudemod.director.Procure.describe(plan.steps()));
+        }
+        return true;
+    }
+    /** Stage 1821 (live 15:38:31 11-29 World 17, the Nether at 319, 51, 431, back from his death pile with his spare iron set, 0 free: pack.spares dropped the iron leggings and the 2nd iron sword, THREW_VALUABLE 192/193; the user 11-29: "Most players make iron gear like once and then store it as a backup after they make diamond gear"). That pack, his iron set worn, no chest of his near, out of his base: room made from the cheap stock, no armor or iron+ tool thrown. */
+    private static BlockPos s1821Me;
+    private static boolean st1821(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.storageChests.clear(); c.prefs.put("stay_close", "no"); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard(); }
+        if (t[0] == 10) {
+            s1821Me = c.blockPosition().immutable();
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) { level.setBlock(s1821Me.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) level.setBlock(s1821Me.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            var inv = c.getInventory(); inv.clearContent(); inv.selected = 0; int k = 0;
+            Object[][] pack = { {Items.DIAMOND_PICKAXE, 1}, {Items.APPLE, 5}, {Items.BIRCH_LOG, 17}, {Items.BOW, 1}, {Items.COBBLED_DEEPSLATE, 28}, {Items.COD, 1}, {Items.COOKED_COD, 8}, {Items.COOKED_SALMON, 21}, {Items.CRAFTING_TABLE, 1}, {Items.FISHING_ROD, 1},
+                {Items.FLINT_AND_STEEL, 1}, {Items.FURNACE, 2}, {Items.GHAST_TEAR, 1}, {Items.GUNPOWDER, 1}, {Items.IRON_BOOTS, 1}, {Items.IRON_BOOTS, 1}, {Items.IRON_CHESTPLATE, 1}, {Items.IRON_HELMET, 1}, {Items.IRON_LEGGINGS, 1}, {Items.IRON_PICKAXE, 1},
+                {Items.IRON_PICKAXE, 1}, {Items.IRON_SWORD, 1}, {Items.IRON_SWORD, 1}, {Items.MAGMA_CREAM, 3}, {Items.NETHERRACK, 2}, {Items.OAK_LOG, 12}, {Items.OAK_PLANKS, 2}, {Items.SALMON, 5}, {Items.SHIELD, 1}, {Items.STONE_AXE, 1},
+                {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_SHOVEL, 1}, {Items.TORCH, 64}, {Items.TORCH, 12}, {Items.WATER_BUCKET, 1} };
+            for (Object[] p0 : pack) inv.items.set(k++, new ItemStack((net.minecraft.world.item.Item) p0[0], (Integer) p0[1])); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); // (worn: put on after the pack, its clear takes the armour off too)
+            c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000);
+        }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) {
+            com.claudemod.director.ClaudeLife.dumpJunkTest(c);
+            var inv = c.getInventory(); int free = 0; for (var s0 : inv.items) if (s0.isEmpty()) free++;
+            int armor = 0, iron = 0; for (var s0 : inv.items) { if (s0.getItem() instanceof net.minecraft.world.item.ArmorItem) armor++; else if (com.claudemod.entity.life.Watchdog.valuable(s0)) iron++; }
+            int deep = inv.countItem(Items.COBBLED_DEEPSLATE), torch = inv.countItem(Items.TORCH), food = inv.countItem(Items.COOKED_SALMON) + inv.countItem(Items.COOKED_COD);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) e.discard();
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = 0; y <= 3; y++) level.setBlock(s1821Me.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            inv.clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.storageChests.clear(); c.tempStations.clear(); c.prefs.remove("stay_close");
+            String left = armor + " armor pieces (5 in), " + iron + " iron+ tools (5 in), " + deep + " deepslate, " + torch + " torches, " + food + " cooked fish; " + free + " free";
+            check(armor == 5 && iron == 5, "a full pack with his spare iron set: armor or an iron tool thrown (" + left + ")");
+            check(deep == 28 && torch == 76 && food == 29, "a full pack with his spare iron set: his stock thrown (" + left + ")");
+            check(free >= 1, "a full pack with his spare iron set: no room made (" + left + ")");
+            pass(stage, t, "the spare iron kept, room made from the odds and ends: " + left);
         }
         return true;
     }

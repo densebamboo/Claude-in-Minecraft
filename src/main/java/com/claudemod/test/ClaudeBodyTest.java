@@ -10644,6 +10644,7 @@ public final class ClaudeBodyTest {
             case 1805: return st1805(stage, t, c, h, level, mock);
             case 1806: return st1806(stage, t, c, h, level, mock);
             case 1807: return st1807(stage, t, c, h, level, mock);
+            case 1808: return st1808(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34792,6 +34793,40 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
             check(r.startsWith("failed: it's night"), "night, naked, his pile 3790 off with its clock stopped: the run went now: \"" + r + "\" (" + q + ")");
             pass(stage, t, "\"" + (r.length() > 160 ? r.substring(0, 160) : r) + "\"");
+        }
+        return true;
+    }
+    /** Stage 1808 (live 15:25-15:30 11-28 World 17: his pile of 12 ender eyes and his diamond set at -1982,128,3255, walked 3862 blocks back to; 53 off at dusk, its chunk loaded and its 5-min clock running, "dusk ... recover_drops set aside till morning: hole", the pile despawned at 15:30:11 with him in his hole 53 off). Dusk, the pile 50 off over open ground, its clock running: he goes on for it and has the eyes. */
+    private static int s1808At = -1;
+    private static boolean st1808(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(32300, 80, 32808), pile = o.offset(-50, 1, 0);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int k = -64; k <= 16; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); c.blueprint = null; c.house = null; c.myStations.clear(); com.claudemod.entity.life.DeathLog.reset(c); c.prefs.put("stay_close", "no"); s1808At = -1;
+            for (int x = -70; x <= 12; x++) for (int z = -8; z <= 8; z++) for (int y = -4; y <= 5; y++) level.setBlock(o.offset(x, y, z), (y <= 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.OAK_LOG, 25)); c.getInventory().add(new ItemStack(Items.DIRT, 4)); c.setHealth(20); c.getFoodData().setFoodLevel(20); // (live: logs 25, dirt, no pick, naked)
+            BlockPos me = o.above(); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 5) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+        if (t[0] >= 10 && s1808At < 0 && level.isPositionEntityTicking(pile) && level.isPositionEntityTicking(o)) { s1808At = t[0]; // (its chunk ticking first, as live: the pile's clock running)
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE}) { var e = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY() + 0.1, pile.getZ() + 0.5, new ItemStack(it)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); }
+            { var e = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY() + 0.1, pile.getZ() + 1.5, new ItemStack(Items.ENDER_EYE, 12)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); }
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                com.claudemod.entity.life.DeathLog.of(c).add(k.newInstance("overworld", pile, level.getGameTime(), "diamond_boots, diamond_chestplate, diamond_leggings, diamond_pickaxe, diamond_sword, ender_eye 12", "pending", 1200)); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
+            for (int k = 1; k <= 5; k++) c.tasks.add(new Task.GoTo(o.offset(-10 * k, 1, 0), 1.0)); // the run's last waypoints on to the pile, over open ground
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
+            long tod = 11643; level.setDayTime(tod); com.claudemod.entity.life.Decide.dusk(c, level, tod); // (live: the first spawns in 77 s)
+        }
+        if (s1808At < 0) { if (t[0] > 600) { check(false, "setup: the pile's chunk never ticking"); } return true; }
+        if (t[0] <= s1808At) return true;
+        int eyes = c.getInventory().countItem(Items.ENDER_EYE);
+        if (eyes >= 12 || !c.isAlive() || t[0] >= s1808At + 20 * 60) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(4).toList() + " " + c.skillQueue; BlockPos at = c.blockPosition();
+            level.setDayTime(1000); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.DeathLog.reset(c);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+            for (int x = -70; x <= 12; x++) for (int z = -8; z <= 8; z++) for (int y = -4; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(eyes >= 12, "dusk, his pile of 12 eyes and his diamond set 50 off with its clock running: not picked up in 60 s (eyes " + eyes + ", at " + at.toShortString() + ", " + (Math.abs(at.getX() - pile.getX())) + " off it; " + q + ")");
+            pass(stage, t, "dusk: on for his pile 50 off, its clock running: the 12 eyes in " + (t[0] - s1808At) / 20 + " s, then the night");
         }
         return true;
     }

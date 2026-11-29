@@ -180,6 +180,9 @@ public final class Decide {
 
     public static void dusk(ClaudeEntity g, ServerLevel level, long tod) {
         BlockPos me = g.blockPosition(); java.util.List<String> said = new java.util.ArrayList<>();
+        DeathLog.Death pile = g.lastStep != null && g.lastStep.skill().equals("recover_drops") ? DeathLog.next(g, level.dimension().location().getPath()) : null; // the run's pile with its 5-min clock running (its chunk loaded): the night waits on the dash to it (live 15:26 11-28: set aside 53 off for a hole, his 12 eyes and diamond set despawned at 15:30 with him in it; stage 1808)
+        if (pile != null && level.isPositionEntityTicking(pile.at)) { double dash = Math.sqrt(me.distSqr(pile.at)) / sprint(), left = (6000 - pile.loadedTicks) / 20.0, price = walkS(g, level, tod, dash, hostilesAlong(g, me, pile.at)), worth = DeathLog.worthS(pile.what);
+            if (dash < left && price < worth) { ClaudeMod.LOGGER.info("[Claude decide] dusk (tick {}): the run to his pile at {} goes on first, its despawn clock running (~{} s left): the dash ~{} s, priced ~{} s, against ~{} s to get it again; the night after (Decide.dusk)", tod, pile.at.toShortString(), (int) left, (int) dash, (int) price, (int) worth); return; } }
         Object[] pick = nightSpot(g, level, tod, said, false); String best = (String) pick[0]; BlockPos to = (BlockPos) pick[1];
         String key = best;
         final BlockPos night0 = to != null ? to : me; boolean walkOut = g.tasks.stream().anyMatch(t -> t instanceof Task.GoTo go && go.pos().distSqr(night0) > w("night.out_walk_far", 24) * w("night.out_walk_far", 24) && level.isLoaded(go.pos()) && level.canSeeSky(go.pos().above())); // (a walk queued far out under open sky, whatever step queued it: a smelt step's log hunt walked him out of his mine's door into the dark three times, live 13:20 11-09, review 64, stage 1272)

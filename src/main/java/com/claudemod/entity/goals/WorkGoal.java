@@ -49,7 +49,7 @@ public class WorkGoal extends Goal {
     private int stuck;
     private Task stepInFor; private int stepInAt; // the walk he's stepping into the cell beside for, and from which of its ticks
     private double lastDist = Double.MAX_VALUE;
-    private float breakProgress;
+    private float breakProgress; private int mineCalls; // (mineCalls: ticks the dig itself ran on this task, for the still-on-the-dig line)
 
     public WorkGoal(ClaudeEntity g) {
         this.g = g;
@@ -632,7 +632,7 @@ public class WorkGoal extends Goal {
             if (dup > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} duplicate copies of {} dropped from his queue", dup, current);
             while (current != null && (unseenOre(current) || farPatch(current) || !com.claudemod.entity.life.Watchdog.starting(g, current))) current = g.tasks.poll(); /* the no-progress watchdog: an action that kept failing goes up its ladder, not round again */
             g.busy = current != null;
-            ticks = 0; stuck = 0; lastDist = Double.MAX_VALUE; breakProgress = 0; bridged = 0;
+            ticks = 0; stuck = 0; lastDist = Double.MAX_VALUE; breakProgress = 0; mineCalls = 0; bridged = 0;
             g.getMoveControl().clear(); /* a step the last task set is that task's: it doesn't pull him on into the next one (D2D bandaids 011450-62, 012706-11, live 01:14:50 11-13: the torch's nudge onto its stand drew him back half a block for 20 ticks after it, his tunnel's face flipped in and out of reach, "approach try 3 ... 3.0 off it", the dig given up; stage 1705) */
             if (leanFor != null && !(current instanceof Task.Place pl0 && pl0.pos().equals(leanFor))) { g.setShiftKeyDown(false); leanFor = null; } // (a lean left for another task: off the sneak)
             g.currentTask = current;
@@ -2500,7 +2500,7 @@ public class WorkGoal extends Goal {
         }
 
 
-        if (ticks == 200) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] still on the dig at {} after 10 s: he's at {} ({}), in reach {}, wet {} eyes under {} ground {}, in the way {}", pos.toShortString(), g.blockPosition().toShortString(), name(state), inReach(pos), g.isInWater(), g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER), g.onGround(), blockInTheWay(level, pos) == null ? "nothing" : blockInTheWay(level, pos).toShortString()); // (a block under his own feet stalled a pillar take-down for minutes with no word why)
+        if (ticks == 200) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] still on the dig at {} after 10 s: he's at {} ({}), in reach {}, wet {} eyes under {} ground {}, in the way {}; the dig itself ran {} of {} ticks, crack {} at {} a tick, holding {} (live 22:20-22:41 11-28: 45 s stalls with nothing in the way, unlogged)", pos.toShortString(), g.blockPosition().toShortString(), name(state), inReach(pos), g.isInWater(), g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER), g.onGround(), blockInTheWay(level, pos) == null ? "nothing" : blockInTheWay(level, pos).toShortString(), mineCalls, ticks, String.format("%.2f", g.digProgressNow()), String.format("%.3f", state.getDestroyProgress(g, level, pos)), g.getMainHandItem().getItem()); // (a block under his own feet stalled a pillar take-down for minutes with no word why)
         // Players can't mine through walls (or vines, grass...): whatever the crosshair hits first gets dealt with first.
         // Checked once he's in reach and again every half second while he digs (he may have moved).
         if (!pos.equals(sightCheckedFor) || ticks % 10 == 0) {
@@ -2591,7 +2591,7 @@ public class WorkGoal extends Goal {
             ItemStack fill = solidScaffold();
             if (feeds > 0 && (fill.isEmpty() || g.inventory.count(x -> x.is(fill.getItem())) < feeds)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude mine] {} needs {} water seals before reopening, not enough solid blocks on him (WorkGoal.doBreak)", pos.toShortString(), feeds); return exit("water tunnel needs solid blocks before opening the plug"); }
         }
-        if (!g.mineTick(pos)) return false;
+        mineCalls++; if (!g.mineTick(pos)) return false;
         if (waterTunnel) {
             var row = g.blueprint.rows().get(g.blueprint.rowOf(pos));
             java.util.Set<BlockPos> interior = new java.util.HashSet<>(); for (BlockPos f : row.feet()) for (int y = 0; y < row.height(); y++) interior.add(f.above(y));

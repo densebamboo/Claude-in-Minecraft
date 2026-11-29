@@ -10648,6 +10648,7 @@ public final class ClaudeBodyTest {
             case 1809: return st1809(stage, t, c, h, level, mock);
             case 1810: return st1810(stage, t, c, h, level, mock);
             case 1811: return st1811(stage, t, c, h, level, mock);
+            case 1812: return st1812(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34574,6 +34575,41 @@ public final class ClaudeBodyTest {
             else if (ch == 'g') level.setBlock(q, Blocks.GRAVEL.defaultBlockState(), 2);
             else if (flow && ch == 'w') level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             else if (ch == 'w' || ch == 'W') { level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, q); } }
+    }
+    /** Stage 1812 (live 01:12:24-39 11-29 World 17, death 37, the aquifer by his mine at -39,15,-751): out of air in the flood, "breathing: toward -47, 15, -752 (a straight swim)", the swim pinned him on the rock north of him (hcoll), and the pinned rule (line up on the short axis first, stage 1807) put all his stroke north into that rock: 13 s at -38.60 15.40 -750.70, 20 -> 0. Here: the live blocks round him (incident 20261129-011239-death-37) and the flooded way west to the air he swam in from: he gets his head into the air. */
+    private static BlockPos s1812O; private static int s1812Low = 9999;
+    private static final String[][] S1812 = { // y13..y18 (rel -2..3), z -754..-748 groups, x -42..-36 (centred on -39,15,-751)
+        {"#######", "W######", "WWWWWWW", "WWWWWWW", "WWWWWWW", "WWWWWWW", "WWWWWWW"},
+        {"#######", "#######", "WW#WWWW", "WWWWWWW", "WWWWWWW", "WWWWWWW", "WWWWWWW"},
+        {"#######", "#######", "W###WWW", "WWWWWWW", "WWWWWWW", "####WWW", "WWWWWWW"},
+        {"#gg####", "gg#####", "#####WW", "W######", "####WWW", "...#W#W", "#######"},
+        {"ggg####", "ggg####", "ggg####", "#gg####", "#######", "...####", "#######"},
+        {"ggg####", "ggg####", "ggg####", "#gg####", "#######", "#######", "WWWW###"}};
+    private static boolean st1812(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1812Low = 9999; s1812O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(8, 3, 8)); s1812O = o;
+            incidentMap(level, c, o, S1812);
+            for (int x = -7; x <= -4; x++) for (int z = -1; z <= 0; z++) { BlockPos q = o.offset(x, 0, z); level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, q); } // the flooded way west he swam in by (-46..-43, 15, -752..-751)
+            for (int x = -8; x <= -7; x++) for (int y = 1; y <= 2; y++) level.setBlock(o.offset(x, y, -1), Blocks.AIR.defaultBlockState(), 2); // and the air he breathed at, -47..-46, 16..17, -752
+            level.setBlock(o.offset(-8, 0, -1), Blocks.WATER.defaultBlockState(), 3);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 20)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 9));
+            c.setSprinting(true); c.setSwimming(true); c.setPose(net.minecraft.world.entity.Pose.SWIMMING); c.refreshDimensions();
+            c.teleportTo(o.getX() + 0.40, o.getY() + 0.40, o.getZ() + 0.30); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(80); // (at -38.60 15.40 -750.70, flush on the rock north of him, where he was pinned)
+        }
+        if (s1812O == null || t[0] < 12) return true;
+        s1812Low = Math.min(s1812Low, c.getAirSupply());
+        boolean out = !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.isAlive();
+        if (out || !c.isAlive() || c.getHealth() <= 2 || t[0] >= 12 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); float hp = c.getHealth(); String xyz = String.format("%.2f %.2f %.2f", c.getX() - s1812O.getX(), c.getY() - s1812O.getY(), c.getZ() - s1812O.getZ());
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c); for (BlockPos q0 : BlockPos.betweenClosed(s1812O.offset(-8, -4, -8), s1812O.offset(8, 12, 8))) { built.remove(q0); if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2); }
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1812O = null;
+            check(out && hp >= 16, "pinned on the rock in the flood, his head not into the air 8 west (at " + xyz + " off his cell, health " + (int) hp + ", lowest air " + s1812Low + ", " + q + ")");
+            pass(stage, t, "head into the air at " + xyz + " off his cell in " + (t[0] - 12) / 20 + " s, health " + (int) hp + ", lowest air " + s1812Low); return true;
+        }
+        return true;
     }
     /** Stage 1807 (live 19:23:22-44 11-28 World 17, death 220, the aquifer by his strip mine at -53,14,-750): swum into a 1-high flooded gap under rock, "breathing: toward -54, 14, -750 (a straight swim)" for 15 s, the air over that cell one off, his body pinned on the rock corner at -54,14,-749 (hcoll, "diving with jump held"), 20 -> 0. Here: the live blocks round him (incident 20261128-192344-death-220), him where he was pinned: he gets his head into the air. */
     private static BlockPos s1807O; private static int s1807Low = 9999;

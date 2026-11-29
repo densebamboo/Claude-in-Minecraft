@@ -175,6 +175,7 @@ public final class Kit {
             int arrowsOn = g.inventory.count(s -> s.is(Items.ARROW)), arrowsWant = rodsBow ? com.claudemod.entity.life.FortressFight.blazeArrows(g) : 32;
             if ((g.inventory.count(s -> s.is(Items.BOW)) > 0 || m.containsKey(Items.BOW)) && arrowsOn < arrowsWant && (rodsBow || flint > 0 && feathers > 0)) m.put(Items.ARROW, rodsBow ? arrowsWant - arrowsOn : Math.min(32 - arrowsOn, 4 * Math.min(flint, feathers)));
             if (dragonKit) for (Item a : new Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}) if (!has(g, a)) m.put(a, 1); // and for the End, full diamond armor (never before the Nether: live 12:04 World 15 it held the Nether trip on hours of diamonds)
+            if (g.ironSetMade && m.containsKey(Items.IRON_PICKAXE) && m.keySet().stream().anyMatch(i -> i != Items.DIAMOND_PICKAXE && Crafting.name(i).startsWith("diamond_"))) { m.remove(Items.BUCKET); m.remove(Items.SHIELD); } // the user 11-29: past his first iron set with no pick, "craft an iron pick and go straight for diamond gear after": the iron trip is the pick's alone, the bucket and shield wait for the next round (their 4 ingots off the diamond level as he mines; stage 1820); with a pick on him they stay (stage 904)
             m = byValue(g, m);
         }
         return m;

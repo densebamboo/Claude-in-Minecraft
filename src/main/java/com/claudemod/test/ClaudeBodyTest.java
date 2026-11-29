@@ -10655,6 +10655,8 @@ public final class ClaudeBodyTest {
             case 1816: return st1816(stage, t, c, h, level, mock);
             case 1817: return st1817(stage, t, c, h, level, mock);
             case 1818: return st1818(stage, t, c, h, level, mock);
+            case 1819: return st1819(stage, t, c, h, level, mock);
+            case 1820: return st1820(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34733,6 +34735,59 @@ public final class ClaudeBodyTest {
             check(col, "magma bubble column: the column never formed over the magma (the stage's own setup)");
             check(s1818Burns == 0, "magma bubble column: burned " + s1818Burns + " time(s) in 15 s breathing in the column over the magma (at " + at.toShortString() + ", health " + hp + ", air " + air + ")");
             pass(stage, t, "15 s in the magma bubble column, no burn (health " + hp + ", air " + air + ", at " + at.toShortString() + ")"); return true;
+        }
+        return true;
+    }
+    /** Stage 1819 (live 12:41-13:01 11-29 World 17, death 489 at -104,31,-725): his way up cut the cell over his head into a flooded cave he hadn't seen; the cave branch plugged the source over the breach, and from two below a 1x1 hole the rock beside it hides that source's side faces: the only spot that saw one was in the cave, so he pillared up into the water to place it, and was sealed in with a magma bubble column for air, 20 min. Here: the cell over his head, a sealed flooded cave over it: the breach plugged from where he stands, never a swim into the cave. */
+    private static BlockPos s1819O; private static int s1819Wet, s1819Up; private static boolean s1819Flood;
+    private static boolean st1819(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1819O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(8, 4, 8)); s1819O = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -2, -5), o.offset(5, 9, 5))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 3, -4), o.offset(4, 8, 4))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2); // the cave, sealed, its floor the cell over his head
+            for (int y = 0; y <= 1; y++) level.setBlock(o.above(y), Blocks.AIR.defaultBlockState(), 2); // his pocket
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply());
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; s1819Wet = 0; s1819Up = 0; s1819Flood = false;
+        }
+        if (s1819O == null) return true;
+        BlockPos o = s1819O;
+        if (t[0] == 14) c.tasks.add(new Task.Break(o.above(2)));
+        if (t[0] > 14 && !s1819Flood && !level.getBlockState(o.above(2)).is(Blocks.STONE)) s1819Flood = true; // (broken: air, the water in, or his block back)
+        if (t[0] > 14 && c.isUnderWater()) s1819Wet++;
+        if (t[0] > 14 && c.getY() >= o.getY() + 2) s1819Up++;
+        if (t[0] > 14 && (t[0] == 20 * 40 || !c.isAlive())) {
+            String at = c.blockPosition().subtract(o).toShortString(); int wet = s1819Wet, up = s1819Up; boolean flood = s1819Flood, shut = !level.getBlockState(o.above(2)).getCollisionShape(level, o.above(2)).isEmpty() || !level.getBlockState(o.above(3)).getCollisionShape(level, o.above(3)).isEmpty(); String q = c.currentTask + " " + c.tasks.stream().limit(4).toList();
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.setAirSupply(c.getMaxAirSupply());
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-6, -2, -6), o.offset(6, 10, 6))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+            flatBox(h); c.teleportTo(o.getX() + 0.5, h.absolutePos(new BlockPos(8, 2, 8)).getY(), o.getZ() + 0.5); s1819O = null;
+            check(flood, "setup: the cell over his head never broke into the cave (at " + at + "): no breach to test");
+            check(up == 0 && wet <= 20 * 2, "the cell over his head opened a flooded cave: " + up / 20 + " s up in the cave, " + wet / 20 + " s with his head under water (at " + at + " o-relative, " + q + ")");
+            check(shut, "the breach over his head left open: the cave still pours into his pocket (at " + at + ")");
+            pass(stage, t, "the breach shut from under it, " + wet / 20 + " s under water, never up in the cave");
+        }
+        return true;
+    }
+    /** Stage 1820 (the user 11-29: "He should craft an iron pick and go straight for diamond gear after"; live 13:25 11-29 after death 489, gear_up planned "strip_mine iron_ore x10": a shield, a bucket and two iron pickaxes, the kit's own pick never counted as the diamonds' tool). Past his first iron set, bare with a stone pick: the iron for one pick only, then the diamond gear. */
+    private static boolean st1820(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 5) {
+            var inv = c.getInventory(); inv.clearContent(); c.skillQueue.clear(); boolean was = c.ironSetMade; c.ironSetMade = true;
+            inv.add(new ItemStack(Items.STONE_PICKAXE)); inv.add(new ItemStack(Items.STONE_SWORD)); inv.add(new ItemStack(Items.COOKED_BEEF, 32)); inv.add(new ItemStack(Items.TORCH, 64)); inv.add(new ItemStack(Items.COAL, 32)); inv.add(new ItemStack(Items.OAK_LOG, 40));
+            var bare = com.claudemod.director.Kit.missing(c, true);
+            var plan = com.claudemod.director.Procure.planAll(c, level, com.claudemod.director.Kit.totals(c, bare));
+            c.ironSetMade = was; inv.clearContent();
+            int picks = plan.steps().stream().filter(s -> s.skill().equals("craft") && s.target().equals("iron_pickaxe")).mapToInt(com.claudemod.entity.life.Skills.Step::count).sum();
+            int iron = plan.steps().stream().filter(s -> s.skill().equals("strip_mine") && s.target().equals("iron_ore")).mapToInt(com.claudemod.entity.life.Skills.Step::count).sum();
+            int ironAt = -1, diaAt = -1; for (int i = 0; i < plan.steps().size(); i++) { var s = plan.steps().get(i); if (s.skill().equals("strip_mine") && s.target().equals("iron_ore") && ironAt < 0) ironAt = i; if (s.skill().equals("strip_mine") && s.target().equals("diamond_ore") && diaAt < 0) diaAt = i; }
+            check(plan.problem() == null, "setup: no plan: " + plan.problem());
+            check(picks == 1, picks + " iron pickaxe(s) planned, one does (the diamonds' tool is the kit's pick): " + plan.steps());
+            check(!bare.containsKey(Items.BUCKET) && !bare.containsKey(Items.SHIELD), "the bucket or shield ahead of the diamond gear: " + bare.keySet());
+            check(iron <= 3 && ironAt >= 0 && diaAt > ironAt, "the iron for more than the pick (" + iron + " ore) or not before the diamonds: " + plan.steps());
+            pass(stage, t, "one iron pick (" + iron + " iron ore), then the diamonds: " + com.claudemod.director.Procure.describe(plan.steps()));
         }
         return true;
     }

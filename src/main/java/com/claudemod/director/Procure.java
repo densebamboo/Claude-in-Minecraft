@@ -97,6 +97,7 @@ public final class Procure {
         for (Map.Entry<Item, Integer> e : wants.entrySet()) {
             String problem = s.need(e.getKey(), e.getValue(), Set.of(), 0);
             if (problem != null) return new Plan(List.of(), problem);
+            if (e.getKey() instanceof PickaxeItem) s.have.merge(e.getKey(), e.getValue(), Integer::sum); // a pick he's to hold is the plan's tool too: the kit's iron pick mines its diamonds (live 13:25 11-29: two iron picks planned; stage 1820)
         }
         List<Skills.Step> out = merge(s.steps);
         // strip_mine reads its count as the total held (bag + chests), the solver gives the shortfall: "strip_mine diamond_ore 1" with 4 held said "done" and the helmet craft failed (live 23:14)

@@ -10650,6 +10650,7 @@ public final class ClaudeBodyTest {
             case 1811: return st1811(stage, t, c, h, level, mock);
             case 1812: return st1812(stage, t, c, h, level, mock);
             case 1813: return st1813(stage, t, c, h, level, mock);
+            case 1814: return st1814(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34576,6 +34577,42 @@ public final class ClaudeBodyTest {
             else if (ch == 'g') level.setBlock(q, Blocks.GRAVEL.defaultBlockState(), 2);
             else if (flow && ch == 'w') level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             else if (ch == 'w' || ch == 'W') { level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, q); } }
+    }
+    /** Stage 1814 (live 04:49:33-49 11-29 World 17, death 395, the aquifer by his strip mine at -26,19,-756): out of air, "breathing: toward -28, 19, -756 (a straight swim)" and -28, 18, -755, the dry cells two west past a 1-high flooded gap (rock over -27, 19, -756); the goal dry, so no dive, and the hcoll jump held him up against that rock at y 19.6-19.9 (his swim box 0.6 high, the gap's top at y 20): 16 s at -25.70 19.8 -755.4, 20 -> 0. Here: the live blocks round him (incident 20261129-044949-death-395), him where he was pinned: he gets his head into the air. */
+    private static BlockPos s1814O; private static int s1814Low = 9999;
+    private static final String[][] S1814 = { // y17..y22 (rel -2..3), z -759..-753 groups, x -29..-23 (centred on -26,19,-756)
+        {"##WWWWW", "###WWWW", "###w###", "#######", "###.###", "#######", "..w..##"},
+        {"##WWWWW", "###WWWW", "####WW#", "####WWW", "#.w#WWW", "##ww###", "##w####"},
+        {"####WWW", "###WWWW", "###WWWW", "..wWWWW", "#.w#WWW", "##.#WWW", "##.##WW"},
+        {"#..#WWW", "#.#WWWW", "..#WWWW", "..#WWWW", "#.#WWWW", "###WWWW", "###WWWW"},
+        {"#..###W", "#.##WWW", "..#WWWW", ".#WWWWW", "##WWWWW", "##WWWWW", "##WWWWW"},
+        {"#######", "######W", "######W", "###WWWW", "###WWWW", "##WWWWW", "##WWWWW"}};
+    private static boolean st1814(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1814Low = 9999; s1814O = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(8, 3, 8)); s1814O = o;
+            incidentMap(level, c, o, S1814, true); c.teleportTo(o.getX() + 0.5, o.getY() + 13, o.getZ() + 0.5); // (on the rock's top while the flow settles)
+        }
+        if (t[0] == 70 && s1814O != null) { BlockPos o = s1814O; // (the flow settled: every water cell seen)
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -4, -8), o.offset(8, 12, 8))) if (!level.getFluidState(q).isEmpty()) com.claudemod.entity.life.Perception.sawCell(c, level, q);
+            check(level.getFluidState(o).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(o.west()).is(net.minecraft.tags.FluidTags.WATER) && !level.getBlockState(o.west().above()).isAir() && level.getBlockState(o.west(2)).isAir() && level.getBlockState(o.west(2).above()).isAir(), "setup: his cell or the gap west of it dry, the rock over the gap gone, or water in the dry cells two west");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 36)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3));
+            c.setSprinting(true); c.setSwimming(true); c.setPose(net.minecraft.world.entity.Pose.SWIMMING); c.refreshDimensions(); // (swimming, as live: the 0.6 box)
+            c.teleportTo(o.getX() + 0.30, o.getY() + 0.80, o.getZ() + 0.53); c.setDeltaMovement(0, 0.04, 0); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(100); // (at -25.70 19.80 -755.47 drifting up, where he was pinned)
+        }
+        if (s1814O == null || t[0] < 74) return true;
+        s1814Low = Math.min(s1814Low, c.getAirSupply());
+        boolean out = !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.isAlive();
+        if (out || !c.isAlive() || c.getHealth() <= 2 || t[0] >= 74 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); float hp = c.getHealth(); String xyz = String.format("%.2f %.2f %.2f", c.getX() - s1814O.getX(), c.getY() - s1814O.getY(), c.getZ() - s1814O.getZ());
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c); for (BlockPos q0 : BlockPos.betweenClosed(s1814O.offset(-8, -4, -8), s1814O.offset(8, 12, 8))) { built.remove(q0); if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2); }
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1814O = null;
+            check(out && hp >= 16, "pinned under the rock over the 1-high gap, his head not into the dry cells two west (at " + xyz + " off his cell, health " + (int) hp + ", lowest air " + s1814Low + ", " + q + ")");
+            pass(stage, t, "head into the air at " + xyz + " off his cell in " + (t[0] - 74) / 20 + " s, health " + (int) hp + ", lowest air " + s1814Low); return true;
+        }
+        return true;
     }
     /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */
     private static BlockPos s1813O; private static int s1813Low = 9999;

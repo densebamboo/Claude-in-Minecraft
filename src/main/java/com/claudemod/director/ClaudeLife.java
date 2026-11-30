@@ -3378,9 +3378,11 @@ public final class ClaudeLife {
                 Procure.Plan plan = Procure.plan(g, level, item, count); // (the total: the solver counts his pocket itself; count - haveN took it off twice)
                 if (plan.problem() != null) return "failed: can't get " + target + " yet: " + plan.problem();
                 if (plan.steps().isEmpty()) { String inBox = fromMyChests(g, level, s -> s.is(item), st); if (inBox != null) return inBox; } // the thing itself sits in his chest (a bucket in storage: the plan counted it, the craft then failed for iron every 6 s)
+                if (plan.steps().isEmpty()) { String bd = bankedDone(g, level, item, count, haveN); if (bd != null) return bd; } // (the plan counts the other world's banked rods, stored(); his chests here had none: it fell to "smelt blaze_rod", live 18:25 11-29, stage 1824)
                 if (plan.steps().isEmpty()) { g.skillQueue.addFirst(new Skills.Step(Crafting.recipesFor(level, item).isEmpty() ? "smelt" : "craft", target, count - haveN, st.where())); return "everything for the " + target + " is on hand (or in my furnace/chests): making it now"; } // (the parts counted from his furnace and chests left nothing to plan, and nothing made it: an empty "to get 1 bucket:" every 6 s)
                 int portalAt = -1; // a Nether source (a fortress's blazes, its wart) from out of the Nether: through his portal first, like a player (live 06:52 11-11: the plan said "obtain blaze_rod", no portal step, the blaze skill failed at once in the overworld; stage 1490)
                 if (level.dimension() != net.minecraft.world.level.Level.NETHER) for (int i = 0; i < plan.steps().size() && portalAt < 0; i++) { var ps = plan.steps().get(i); if (ps.skill().equals("blaze_rods") || ps.skill().equals("loot") && ps.target().equals("fortress")) portalAt = i; } // shortcut: knows the Nether's sources by skill name; a new Nether source skill goes on this list
+                if (portalAt < 0) portalAt = otherWorldFirst(g, level, plan); // (what it counts on sits in his chests in the other world: home through his portal first; live 18:25 11-29, stage 1824)
                 for (int i = plan.steps().size() - 1; i >= 0; i--) { g.skillQueue.addFirst(plan.steps().get(i)); if (i == portalAt) g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1, st.where())); }
                 return "to get " + count + " " + target + ": " + Procure.describe(plan.steps()) + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, plan.fromChests());
             }
@@ -7712,6 +7714,23 @@ public final class ClaudeLife {
         return -1;
     }
     /** His chests are part of his inventory: what he needs and stored, he goes and gets (then runs the step again). Null if none has it. */
+    /** obtain with nothing to plan: what his chests in the other world bank (only blaze rods count across worlds, stored()) covers the ask: done, null if not. */
+    private static String bankedDone(ClaudeEntity g, ServerLevel level, Item item, int count, int haveN) {
+        int banked = com.claudemod.entity.life.ChestLedger.otherDims(g, level, it -> it == item).getOrDefault(item, 0);
+        if (banked <= 0 || haveN + banked < count) return null;
+        ClaudeMod.LOGGER.info("[Claude skill] obtain {} x{}: {} on him and {} banked in his chests in the other world: done, they come out at home (ClaudeLife.bankedDone)", Crafting.name(item), count, haveN, banked);
+        return "done: " + haveN + " on me and " + banked + " banked in my chests in the other world (" + count + " wanted)";
+    }
+    /** A plan that draws on more from his chests than this world's hold (the other world's banked rods, stored()): through his portal first, 0; else -1. */
+    private static int otherWorldFirst(ClaudeEntity g, ServerLevel level, Procure.Plan plan) {
+        if (plan.fromChests() == null) return -1;
+        var here = com.claudemod.entity.life.ChestLedger.totals(g, level);
+        for (var e : plan.fromChests().entrySet()) if (e.getValue() > here.getOrDefault(e.getKey(), 0)) {
+            ClaudeMod.LOGGER.info("[Claude skill] the plan counts {} {} from his chests, {} of them in this world's: home through his portal first (ClaudeLife.otherWorldFirst)", e.getValue(), Crafting.name(e.getKey()), here.getOrDefault(e.getKey(), 0));
+            return 0;
+        }
+        return -1;
+    }
     private static String fromMyChests(ClaudeEntity g, ServerLevel level, Predicate<ItemStack> want, Skills.Step st) {
         BlockPos best = null; Item bi0 = null; double bestD = Double.MAX_VALUE; int bestN = 0, bestWalk = 0; // his chests by his last look in each (his ledger, from anywhere: 7 diamonds 190 off at his nook were "none" past 48): the nearest that has it (the user: "use the closest one available")
         for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, want)) {

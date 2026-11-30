@@ -10660,6 +10660,7 @@ public final class ClaudeBodyTest {
             case 1821: return st1821(stage, t, c, h, level, mock);
             case 1822: return st1822(stage, t, c, h, level, mock);
             case 1823: return st1823(stage, t, c, h, level, mock);
+            case 1824: return st1824(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34876,6 +34877,42 @@ public final class ClaudeBodyTest {
                 check(up, (int) s + " s and not 3 up the vines with the block beside them over his head (at " + at + " arena coords, " + q + ")");
                 pass(stage, t, "3 up the vines in " + String.format("%.1f", s) + " s");
             }
+        }
+        return true;
+    }
+    /** Stage 1824 (live 18:25:04 11-29 World 17, at the fortress 275,65,437 in the Nether, incident 20261129-182504-failed-137): 11 rods banked in his overworld chests (6 at -20,64,-22, 2 at -80,17,-16, 3 at -82,16,-708), none on him; "obtain blaze_rod 7": the plan counted the banked rods (stored(), stage 1677), so it had no steps, his chests here had none to take, and it fell to "smelt blaze_rod", failed at once; the planner then ran blaze_rods 7 itself, read as 7 on top, 18. A player with 11 rods at home has his 7: done. Here: 11 rods in an overworld chest on his ledger, him in the Nether with none: obtain blaze_rod 7 is done, no smelt queued. */
+    private static BlockPos s1824C;
+    private static boolean st1824(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 8700);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false; }
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            s1824C = h.absolutePos(new BlockPos(6, 2, 6)); level.setBlock(s1824C, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(s1824C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.setItem(0, new ItemStack(Items.BLAZE_ROD, 11));
+            com.claudemod.entity.life.ChestLedger.look(c, level, s1824C);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 12));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+        }
+        if (t[0] == 30) {
+            String said = "?", eyes = "?"; java.util.List<String> q = new java.util.ArrayList<>(), q2 = new java.util.ArrayList<>(); boolean nether = c.level().dimension() == net.minecraft.world.level.Level.NETHER;
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("runSkill", ClaudeEntity.class, ServerPlayer.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true);
+                said = String.valueOf(m.invoke(null, c, mock[0], new com.claudemod.entity.life.Skills.Step("obtain", "blaze_rod", 7)));
+                for (var s0 : c.skillQueue) q.add(s0.skill() + " " + s0.target()); c.skillQueue.clear();
+                eyes = String.valueOf(m.invoke(null, c, mock[0], new com.claudemod.entity.life.Skills.Step("obtain", "ender_eye", 12))); // (the next ask: its powder's rods are at home, so home first)
+                for (var s0 : c.skillQueue) q2.add(s0.skill() + " " + s0.target()); } catch (Exception e) { check(false, "runSkill: " + e); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            if (level.getBlockEntity(s1824C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.clearContent();
+            level.setBlock(s1824C, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.ChestLedger.look(c, level, s1824C);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(nether, "the stage runs him in the Nether");
+            check(said.startsWith("done"), "11 rods banked at home, obtain blaze_rod 7 in the Nether: " + said + " " + q);
+            check(q.stream().noneMatch(s0 -> s0.startsWith("smelt") || s0.startsWith("craft")), "a smelt or craft of blaze rods queued: " + q);
+            check(!q2.isEmpty() && q2.get(0).startsWith("enter_portal") && q2.contains("craft ender_eye"), "obtain ender_eye 12 in the Nether, its rods at home: not home through the portal first, then the eyes: " + eyes + " " + q2);
+            pass(stage, t, "obtain blaze_rod 7 with 11 banked: " + said + "; the eyes: " + q2);
         }
         return true;
     }

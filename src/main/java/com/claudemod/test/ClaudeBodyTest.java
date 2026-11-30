@@ -10661,6 +10661,7 @@ public final class ClaudeBodyTest {
             case 1822: return st1822(stage, t, c, h, level, mock);
             case 1823: return st1823(stage, t, c, h, level, mock);
             case 1824: return st1824(stage, t, c, h, level, mock);
+            case 1825: return st1825(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34916,6 +34917,36 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+    /** Stage 1825 (live 20:17:48-20:22+ 11-29 World 17, his mine wall at -38,53,-19): the way out to the salmon cut his mine's wall and put it back "from -38,53,-17 once past"; from there no face of it in view, and the view search took the walkway cell inside (a shell patch is set from inside, stage 1417) over the spot outside a step off: back in, patched, shut in, the way cut it again, every 8 s. Here: the walk out from his walkway, its way made through the wall, the put-back's spot past it out of sight of the cut's faces: it goes in from outside, he walks on. */
+    private static boolean st1825(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(9900, 80, 9860), cut = at.offset(0, 1, 1), on = at.offset(0, 0, 5);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.prefs.put("mine_model", "blueprint"); s1825T = -1; s1825In = false; s1825Out = false; }
+        if (t[0] == 10) {
+            var b = new com.claudemod.entity.life.MineBlueprint(at, net.minecraft.core.Direction.EAST, 1, 2); b.segments.clear(); // his mine's row, its wall on the south side
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, at.west(3), net.minecraft.core.Direction.EAST, 8, null));
+            c.blueprint = b;
+            for (int x = -5; x <= 6; x++) for (int z = -3; z <= 8; z++) for (int y = -2; y <= 5; y++) { BlockPos q = at.offset(x, y, z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2); }
+            for (int z = 1; z <= 6; z++) { level.setBlock(at.offset(0, 0, z), Blocks.AIR.defaultBlockState(), 2); if (z >= 2) level.setBlock(at.offset(0, 1, z), Blocks.AIR.defaultBlockState(), 2); } // open under the cut (the wall over it whole, as live), then a 2-high way on south: from 2 past the cut the rock round the way hides every face the cut has (in the water at -38,53,-17 live: bobbing, no face in sight)
+            c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new net.minecraft.world.item.ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); // on his walkway by the wall
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20);
+        }
+        if (t[0] == 20) { c.tasks.add(new Task.GoTo(on, 0.9)); c.tasks.add(new Task.GoTo(on.south(), 0.9)); } // the walk out: no way on foot, a way made through the wall and its put-back from past it, as live
+        if (t[0] > 20 && level.getBlockState(cut).isAir()) for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(4))) it.discard(); // (the cut's drop: live he'd picked it up long before; its pickup is another walk back in)
+        if (t[0] > 20 && c.getBlockZ() >= at.getZ() + 2) s1825Out = true;
+        if (s1825Out && c.blueprint != null && c.blueprint.isWalk(c.blockPosition())) s1825In = true;
+        if (t[0] > 20 && s1825T < 0 && level.getBlockState(cut).is(Blocks.COBBLESTONE) && c.getBlockZ() >= on.getZ()) s1825T = t[0];
+        if (t[0] == 20 + 20 * 15 || s1825T > 0) {
+            int took = s1825T < 0 ? -1 : s1825T - 20; boolean in = s1825In, shut = level.getBlockState(cut).is(Blocks.COBBLESTONE); BlockPos me = c.blockPosition();
+            c.tasks.clear(); c.dropCurrent = true; c.blueprint = null; c.prefs.put("mine_model", "legacy");
+            for (int x = -5; x <= 6; x++) for (int z = -3; z <= 8; z++) for (int y = 0; y <= 5; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); // (the floor left)
+            check(!in, "out past the cut, then back into his mine for the put-back (the cut " + (shut ? "in" : "open") + ", him at " + me.toShortString() + ")");
+            check(took >= 0, "the cut not put back with him on past it after 15 s (cut " + (shut ? "in" : "open") + ", him at " + me.toShortString() + ")");
+            pass(stage, t, "the cut put back from outside, him on past it in " + took + " ticks");
+        }
+        return true;
+    }
+    private static int s1825T; private static boolean s1825In, s1825Out;
     /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */
     private static BlockPos s1813O; private static int s1813Low = 9999;
     private static boolean st1813(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -10659,6 +10659,7 @@ public final class ClaudeBodyTest {
             case 1820: return st1820(stage, t, c, h, level, mock);
             case 1821: return st1821(stage, t, c, h, level, mock);
             case 1822: return st1822(stage, t, c, h, level, mock);
+            case 1823: return st1823(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34846,6 +34847,36 @@ public final class ClaudeBodyTest {
             s1822Em = null; c.tasks.clear(); c.currentTask = null; pass(stage, t, "the enderman down from his nook in " + (t[0] - 10) / 20 + " s, low " + s1822Low);
         }
         else if (t[0] == 10 + 20 * 25) { float hp = s1822Em instanceof net.minecraft.world.entity.LivingEntity l1 ? l1.getHealth() : -1; if (s1822Em != null) s1822Em.discard(); s1822Em = null; c.tasks.clear(); c.currentTask = null; check(false, "the enderman still up after 25 s in reach of his nook (its health " + hp + ", out " + s1822Out + ", his low " + s1822Low + ")"); }
+        return true;
+    }
+    /** Stage 1823 (live 16:22-17:41 11-29 World 17, the Nether at -176,56,-71, incident 20261129-174026-trip-252): climbing a twisting-vine column he stood at x .76 of its cell, his box over the edge into the next column, whose block from head height up stopped his head at y 56.20; the GoTo's climb held jump and never moved him over, so each cell's climb "gave up at y 56 after 2 s" and the plan queued it again: 85 min. A player centres himself in the vines and climbs. Here: a vine column with netherrack beside it from head height up, him at x .76 of the vine cell; passes 3 up the vines inside 6 s. */
+    private static int s1823T;
+    private static boolean st1823(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 8500), to = o.offset(0, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; s1823T = -1; }
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(30), e -> !(e instanceof ServerPlayer))) e.discard();
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -1; y <= 10; y++)
+                nl.setBlock(o.offset(x, y, z), (y == -1 || x == 1 && z == 0 && y >= 2 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2); // (the block beside the vines from his head height up)
+            for (int y = 0; y <= 8; y++) nl.setBlock(o.offset(0, y, 0), (y < 8 ? Blocks.TWISTING_VINES_PLANT : Blocks.TWISTING_VINES).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 16));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(nl, o.getX() + 0.76, o.getY(), o.getZ() + 0.49, -89f, 17f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire(); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.currentTask = null; for (int y = 1; y <= 3; y++) c.tasks.add(new Task.GoTo(o.offset(0, y, 0), 0.9)); s1823T = t[0]; }
+        if (s1823T > 0 && t[0] > s1823T) {
+            boolean up = c.getBlockY() >= to.getY(); double s = (t[0] - s1823T) / 20.0;
+            if (up || s > 6) {
+                String at = String.format("%.2f %.2f %.2f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()); String q = String.valueOf(c.currentTask);
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+                for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -1; y <= 10; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                nsHome(c, h, level);
+                check(up, (int) s + " s and not 3 up the vines with the block beside them over his head (at " + at + " arena coords, " + q + ")");
+                pass(stage, t, "3 up the vines in " + String.format("%.1f", s) + " s");
+            }
+        }
         return true;
     }
     /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */

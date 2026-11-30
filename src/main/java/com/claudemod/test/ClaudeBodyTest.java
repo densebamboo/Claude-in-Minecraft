@@ -10658,6 +10658,7 @@ public final class ClaudeBodyTest {
             case 1819: return st1819(stage, t, c, h, level, mock);
             case 1820: return st1820(stage, t, c, h, level, mock);
             case 1821: return st1821(stage, t, c, h, level, mock);
+            case 1822: return st1822(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34822,6 +34823,29 @@ public final class ClaudeBodyTest {
             check(free >= 1, "a full pack with his spare iron set: no room made (" + left + ")");
             pass(stage, t, "the spare iron kept, room made from the odds and ends: " + left);
         }
+        return true;
+    }
+    /** Stage 1822 (live 15:51:41-15:52:58 11-29 World 17, the Nether at -120, 44, 24, the pearl hunt: in his 2-high nook, the enderman 2 off on the 3-high side, its eyes behind the nook's lip, its legs in his reach; canHitNow asked the eye-to-eye sight, so no swing in 15 s (FIGHT_NO_EFFECT 265/269/270), "out of sight 10 s+: leaving it", back in, a conflict, two 7-hits taken out of it). That nook, that enderman on him: hit from the hole, dead, him never out of it. */
+    private static net.minecraft.world.entity.Entity s1822Em; private static boolean s1822Out; private static float s1822Low;
+    private static boolean st1822(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 16));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.tasks.clear(); c.skillQueue.clear(); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(40))) m.discard();
+            for (int dx = -6; dx <= 10; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = -2; dy <= 5; dy++) level.setBlock(me.offset(dx, dy, dz), Blocks.STONE.defaultBlockState(), 2);
+            for (int dx = 0; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++) level.setBlock(me.offset(dx, dy, 0), Blocks.AIR.defaultBlockState(), 2); // his nook and its 2-high lip
+            for (int dx = 2; dx <= 7; dx++) for (int dy = 0; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, 0), Blocks.AIR.defaultBlockState(), 2); // the enderman's 3-high side
+            c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); level.setDayTime(6000); s1822Out = false; s1822Low = 20f; if (s1822Em != null) s1822Em.discard(); s1822Em = null;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90); }
+        if (t[0] == 10) { var em = EntityType.ENDERMAN.create(level); BlockPos ep = me.offset(4, 0, 0); em.moveTo(ep.getX() + 0.5, ep.getY(), ep.getZ() + 0.5, 90, 0); em.setPersistenceRequired(); level.addFreshEntity(em); em.setTarget(c); s1822Em = em; c.tasks.add(new Task.Attack(em.getUUID(), 20 * 60)); }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 10 && s1822Em instanceof net.minecraft.world.entity.monster.EnderMan e0 && e0.isAlive()) { if (e0.getTarget() != c) e0.setTarget(c); s1822Low = Math.min(s1822Low, c.getHealth()); if (!c.blockPosition().equals(me)) s1822Out = true; }
+        if (t[0] > 10 && s1822Em != null && !s1822Em.isAlive()) {
+            check(!s1822Out, "out of his nook while the enderman was on him (low " + s1822Low + ")");
+            check(s1822Low >= 16, "the enderman got hits in on him in his nook: low " + s1822Low);
+            s1822Em = null; c.tasks.clear(); c.currentTask = null; pass(stage, t, "the enderman down from his nook in " + (t[0] - 10) / 20 + " s, low " + s1822Low);
+        }
+        else if (t[0] == 10 + 20 * 25) { float hp = s1822Em instanceof net.minecraft.world.entity.LivingEntity l1 ? l1.getHealth() : -1; if (s1822Em != null) s1822Em.discard(); s1822Em = null; c.tasks.clear(); c.currentTask = null; check(false, "the enderman still up after 25 s in reach of his nook (its health " + hp + ", out " + s1822Out + ", his low " + s1822Low + ")"); }
         return true;
     }
     /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */

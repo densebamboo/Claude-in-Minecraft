@@ -6969,7 +6969,7 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] breaking off the fight with the {}{} {} off (health {}, {} within 10; {}; he's at y {}, its top {}) (WorkGoal.doAttack)", mob instanceof net.minecraft.world.entity.AgeableMob am && am.isBaby() ? "baby " : "", mob.getType().getDescription().getString(), String.format("%.1f", mob.distanceTo(g)), (int) g.getHealth(), hostilesNear(10).size(), fightOdds, String.format("%.2f", g.getY()), String.format("%.2f", mob.getBoundingBox().maxY));
             return true;
         }
-        if (shootAt(mob)) return false; // bow work: it stays out there and dies, or it closes and the sword takes over
+        if (!arrowsKept(mob) && shootAt(mob)) return false; // bow work: it stays out there and dies, or it closes and the sword takes over
         equipWeapon();
         if (mob instanceof net.minecraft.world.entity.monster.EnderMan em5 && em5.getTarget() == g && g.distanceTo(mob) > 3.5) g.getLookControl().setLookAt(mob.getX(), g.getEyeY(), mob.getZ()); // ponytail: eyes level, never on an angry one out of reach: a stared-at enderman stands still (vanilla EndermanFreezeWhenLookedAtGoal; live 20:42, 7 straight up, pitch -86, it never came)
         else g.getLookControl().setLookAt(mob);
@@ -8474,6 +8474,12 @@ public class WorkGoal extends Goal {
         return null;
     }
     private static boolean inBox(net.minecraft.world.entity.Entity b, BlockPos sp) { return Math.abs(b.getX() - sp.getX() - 0.5) <= 4.5 && Math.abs(b.getZ() - sp.getZ() - 0.5) <= 4.5 && Math.abs(b.getY() - sp.getY()) <= 4.5; } // (a spawner spawns no more with 6 of its kind in its 9x9x9 box: those first keep it spawning beside him)
+    /** The arrows the dragon run still needs (its 32) are kept off a foe the sword meets: live 12-01/02 World 17, 74 skeleton arrows picked up and 72 shot at zombies, creepers, skeletons and spiders, the 32 never made, so the run went 5000 blocks out after gravel (stage 1827). A blaze, a ghast or a foe up out of reach still gets them; in the End they're the fight's. */
+    private boolean arrowsKept(net.minecraft.world.entity.LivingEntity mob) {
+        if (g.playerGoal == null || !g.playerGoal.toLowerCase().contains("dragon") || g.level().dimension() == net.minecraft.world.level.Level.END) return false;
+        if (mob instanceof net.minecraft.world.entity.monster.Blaze || mob instanceof net.minecraft.world.entity.monster.Ghast || !(mob instanceof net.minecraft.world.entity.monster.Phantom) && mob.getY() - g.getY() > 3) return false;
+        return g.inventory.count(s -> s.is(net.minecraft.world.item.Items.ARROW)) <= 32;
+    }
     private boolean shootAt(net.minecraft.world.entity.LivingEntity mob) {
         if (mob instanceof net.minecraft.world.entity.monster.EnderMan) { if (g.isUsingItem() && g.getUseItem().is(net.minecraft.world.item.Items.BOW)) g.stopUsingItem(); return false; } /* vanilla: an enderman teleports out of every arrow; live 01:42 twelve arrows at one, two after he said "switching to the diamond sword" */
         ItemStack bow = g.inventory.find(s -> s.is(net.minecraft.world.item.Items.BOW));

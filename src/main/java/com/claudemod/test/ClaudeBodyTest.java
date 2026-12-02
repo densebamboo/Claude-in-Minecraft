@@ -10662,6 +10662,7 @@ public final class ClaudeBodyTest {
             case 1823: return st1823(stage, t, c, h, level, mock);
             case 1824: return st1824(stage, t, c, h, level, mock);
             case 1825: return st1825(stage, t, c, h, level, mock);
+            case 1826: return st1826(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -34947,6 +34948,24 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s1825T; private static boolean s1825In, s1825Out;
+    /** Stage 1826 (live 21:32:31 11-29 World 17 at -65,63,29): arrows for the crystals, flint first: collect gravel found none lying open within 44 and said "no gravel anywhere nearby; explore first"; the planner took it at its word ("exploring for a stony shore (gravel) first") and the stony shore it knew was 3457 off: 12 min out and 1774 back before the plan changed. A player knows gravel's in the rock underground and on river and sea beds, and skeletons drop arrows by night: the line says that, no "explore first". */
+    private static boolean st1826(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.blueprint = null; c.house = null; c.myStations.clear(); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            for (int x = 0; x <= 12; x++) for (int z = 0; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.STONE.defaultBlockState(), 2); // bare rock, no gravel in sight
+            BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); level.setDayTime(6000);
+        }
+        if (t[0] == 20) {
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "gravel", 7);
+            c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent();
+            for (int x = 0; x <= 12; x++) for (int z = 0; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.AIR.defaultBlockState(), 2);
+            check(r != null && !r.contains("explore first"), "no gravel open in sight: told the planner to explore: " + r);
+            check(r != null && r.contains("underground") && r.contains("skeletons"), "where gravel is (the rock underground, river beds) and the arrows by night not said: " + r);
+            pass(stage, t, "no gravel in sight: " + r);
+        }
+        return true;
+    }
     /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */
     private static BlockPos s1813O; private static int s1813Low = 9999;
     private static boolean st1813(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

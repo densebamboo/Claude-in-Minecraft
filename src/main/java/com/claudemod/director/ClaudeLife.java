@@ -2475,7 +2475,7 @@ public final class ClaudeLife {
                         return "failed: no trees I can walk to within 100 blocks, and I can't go looking right now (" + leg + ")";
                     }
                     if (target.contains("obsidian")) { ClaudeMod.LOGGER.info("[Claude life] collect obsidian x{}: none lying about to mine: made at lava instead (make_obsidian), nothing built (ClaudeLife collect)", Math.max(1, count)); g.skillQueue.addFirst(new Skills.Step("make_obsidian", "obsidian", Math.max(1, count), st.where())); return "no obsidian lying about to mine: making " + Math.max(1, count) + " at the lava instead (water over it, mined with a diamond pick)"; } // (04:53 "failed ... build_portal makes the frame's obsidian itself" sent the planner to build_portal: a frame they never asked for)
-                    return "failed: no " + target + " anywhere nearby; explore first";
+                    return noneNearby(target);
                 }
                 BlockState sample = level.getBlockState(found.get(0));
                 String tool = ensureToolFor(g, player, level, sample, st);
@@ -7730,6 +7730,11 @@ public final class ClaudeLife {
             return 0;
         }
         return -1;
+    }
+    /** collect with none lying open within 44: where a player knows it is, for the planner. Gravel: "explore first" was taken at its word, a stony shore 3457 off (live 21:32 11-29, stage 1826). */
+    private static String noneNearby(String target) {
+        if (target.contains("gravel")) return "failed: no gravel lying open within 44 blocks; gravel lies in blobs in the rock underground (strip_mine or dig_down turns it up, my mine's walls too) and on river and sea beds; for arrows, skeletons drop them by night";
+        return "failed: no " + target + " anywhere nearby; explore first";
     }
     private static String fromMyChests(ClaudeEntity g, ServerLevel level, Predicate<ItemStack> want, Skills.Step st) {
         BlockPos best = null; Item bi0 = null; double bestD = Double.MAX_VALUE; int bestN = 0, bestWalk = 0; // his chests by his last look in each (his ledger, from anywhere: 7 diamonds 190 off at his nook were "none" past 48): the nearest that has it (the user: "use the closest one available")

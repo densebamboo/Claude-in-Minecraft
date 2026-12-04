@@ -1,0 +1,7 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:ruby"}],
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_overworld",
+  "features": "othermod:ruby_ore",
+  "step": "underground_ores"
+}

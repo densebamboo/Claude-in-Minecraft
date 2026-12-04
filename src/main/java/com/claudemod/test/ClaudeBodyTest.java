@@ -10673,6 +10673,7 @@ public final class ClaudeBodyTest {
             case 1834: return st1834(stage, t, c, h, level, mock);
             case 1835: return st1835(stage, t, c, h, level, mock);
             case 1836: return st1836(stage, t, c, h, level, mock);
+            case 1837: return st1837(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35081,6 +35082,18 @@ public final class ClaudeBodyTest {
             check(gear.contains("4 othermod:ruby") && gear.contains("1 stick"), "look_up ruby_gear didn't read its recipe: " + gear);
             String found = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "find", "ruby_ore", 1);
             check(found.contains("in sight at") && found.contains(com.claudemod.entity.life.OwnEvents.xyz(h.absolutePos(new BlockPos(7, 2, 8)))), "find ruby_ore didn't give the ore in sight with its spot: " + found);
+            var ra1830 = level.registryAccess(); var gen1830 = new net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator(net.minecraft.world.level.biome.MultiNoiseBiomeSource.createFromPreset(ra1830.registryOrThrow(net.minecraft.core.registries.Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST).getHolderOrThrow(net.minecraft.world.level.biome.MultiNoiseBiomeSourceParameterLists.OVERWORLD)), ra1830.registryOrThrow(net.minecraft.core.registries.Registries.NOISE_SETTINGS).getHolderOrThrow(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD)); // (the generator of a real overworld, all its biomes: the flat test world has no rock and starts its heights at 0)
+            for (Object[] e : new Object[][] {{Blocks.DIAMOND_ORE, -58}, {Blocks.IRON_ORE, 16}, {Blocks.COPPER_ORE, 48}, {Blocks.LAPIS_ORE, 0}, {Blocks.GOLD_ORE, -16}, {Blocks.REDSTONE_ORE, -58}, {OtherMod.RUBY_ORE.get(), -20}}) { // (the ore features read right: vanilla's ores come out at the levels every miner knows; the stand-in's at the middle of its own feature's band)
+                Integer y = com.claudemod.director.Knowledge.oreY(level, gen1830, (net.minecraft.world.level.block.Block) e[0]);
+                check(y != null && Math.abs(y - (Integer) e[1]) <= 8, "the level of " + e[0] + " off its ore features came out " + y + ", not near " + e[1]);
+            }
+            check(com.claudemod.director.Knowledge.oreY(level, Blocks.OAK_LOG) == null, "an oak log read as an ore in the rock");
+            check(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "ruby_ore", 1).contains("thickest around y"), "look_up ruby (its ore as a block) didn't say what level the ore lies at: " + com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "ruby_ore", 1));
+            { for (int i = 0; i < 5; i++) level.setBlock(h.absolutePos(new BlockPos(7 + i, 2, 8)), Blocks.AIR.defaultBlockState(), 3); // none showing: the plan mines for it at its level
+              var plan = com.claudemod.director.Procure.plan(c, level, OtherMod.RUBY_GEAR.get(), 1);
+              check(plan.steps().stream().anyMatch(s0 -> s0.skill().equals("strip_mine") && s0.target().equals("ruby_ore") && s0.count() == 4), "with no ruby ore showing the plan doesn't mine for it at its level: " + plan.steps() + " / " + plan.problem());
+              check(com.claudemod.director.ClaudeLife.oreDropTest("ruby_ore") == OtherMod.RUBY.get(), "what a mined ruby_ore gives isn't known by its name: " + com.claudemod.director.ClaudeLife.oreDropTest("ruby_ore"));
+              for (int i = 0; i < 5; i++) level.setBlock(h.absolutePos(new BlockPos(7 + i, 2, 8)), OtherMod.RUBY_ORE.get().defaultBlockState(), 3); }
             String none = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "rubyy", 1);
             check(none.startsWith("failed"), "look_up of a name that isn't in the game didn't fail: " + none);
             com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("obtain", "ruby_gear", 1), "make a ruby gear");
@@ -35297,6 +35310,36 @@ public final class ClaudeBodyTest {
                 check(reads.equals("this is a much / longer line / that wraps"), "the sign he found himself reads \"" + reads + "\", not the long line wrapped at 15 letters; last: " + last);
                 pass(stage, t, "a sign written through its editor: lines split at |, a long line wrapped, capitals kept");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1837: what he saw of the world's structures goes in his save. A village bell in view puts a village on his record; saved, forgotten (a relaunch) with the bell gone, and loaded back, the village is on his record again at its spot with all he saw of it (live 12-04 13:53: a village he walked through two minutes before the relaunch was off his record after it, and the fletcher's way to arrows with it). */
+    private static boolean st1837(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), bell = h.absolutePos(new BlockPos(6, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); com.claudemod.entity.life.Perception.reset(c); level.setBlock(bell, Blocks.BELL.defaultBlockState(), 3); }
+        if (t[0] >= 50 && t[0] <= 90) {
+            c.tasks.clear(); c.dropCurrent = true; c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setXRot(0); // (the look is this stage's setup, not its subject: after another stage a walk left over (the follow rule's, to where the mock stood) had him 6 blocks off with his back to the bell, 3 runs in 4)
+            com.claudemod.entity.life.Perception.scanStructures(c, level);
+            var before = com.claudemod.director.ClaudeLife.knownVillage(c, 600, s -> true);
+            if (before == null && t[0] < 90) return true; // (the scan has a budget a look: his next look)
+            String was = before == null ? null : before.id() + " " + before.nearestCell(c.position()).toShortString() + " sure " + before.sure() + " cells " + before.cells().size();
+            String saw = "he at " + c.blockPosition().toShortString() + " yaw " + (int) c.getYRot() + " head " + (int) c.getYHeadRot() + " pitch " + (int) c.getXRot() + ", bell at " + bell.toShortString() + " is " + level.getBlockState(bell).getBlock().getName().getString() + ", sees it " + com.claudemod.entity.life.Perception.seesBlock(c, level, bell) + ", his own: station " + c.myStations.contains(bell) + " chest " + c.storageChests.contains(bell) + " mine " + com.claudemod.director.ClaudeLife.ownMine(c, bell) + " house " + (c.house != null && c.house.touches(bell)) + " farm " + (c.farm != null && c.farm.touches(bell));
+            c.saveMine(mock[0]);
+            level.setBlock(bell, Blocks.AIR.defaultBlockState(), 3); // (nothing left to see it by)
+            com.claudemod.entity.life.Perception.reset(c);
+            boolean gone = com.claudemod.director.ClaudeLife.knownVillage(c, 600, s -> true) == null;
+            c.loadMineTest(mock[0]); // (the relaunch: saved, memory gone, read back)
+            var after = com.claudemod.director.ClaudeLife.knownVillage(c, 600, s -> true);
+            String is = after == null ? null : after.id() + " " + after.nearestCell(c.position()).toShortString() + " sure " + after.sure() + " cells " + after.cells().size();
+            com.claudemod.entity.life.Perception.reset(c); c.saveMine(mock[0]); // (off his record and his save again: the next stage starts clean)
+            hEnd(c, level, o);
+            check(was != null, "setup: the bell in view put no village on his record (" + saw + ")");
+            check(gone, "setup: his record wasn't cleared for the relaunch");
+            check(was.equals(is), "the village he saw (" + was + ") came back from his save as " + is);
+            pass(stage, t, "a village he saw is still on his record after a relaunch");
         }
         return true;
     }

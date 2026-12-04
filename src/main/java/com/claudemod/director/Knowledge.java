@@ -165,18 +165,62 @@ public final class Knowledge {
     }
 
     /** Where a raw thing comes from when no recipe makes it: the block to dig up (its name as collect takes it) and the pick it takes. Null: no block gives it. */
-    public record Raw(String skill, String target, int tier, String how) {}
+    public record Raw(String skill, String target, int tier, String how, Block block) {}
     public static Raw source(ServerLevel level, Item item) {
         index(level);
         List<Block> cands = new ArrayList<>(fromBlocks.getOrDefault(item, List.of()));
         if (item instanceof BlockItem bi) { cands.remove(bi.getBlock()); if (level.getRecipeManager().getRecipes().stream().noneMatch(h -> h.value().getResultItem(level.registryAccess()).is(item))) cands.add(0, bi.getBlock()); } // (the thing itself, dug up, first; never a block some recipe makes: a block of rubies isn't found lying about, and "9 rubies from a ruby block you collect" is no way to rubies)
         for (Block b : cands) {
             if (b.defaultDestroyTime() < 0 || !givesPlain(level, b, item)) continue;
-            return new Raw("collect", BuiltInRegistries.BLOCK.getKey(b).getPath(), pickTier(b.defaultBlockState()), id(b) + " dug up with " + tool(b.defaultBlockState()));
+            return new Raw("collect", BuiltInRegistries.BLOCK.getKey(b).getPath(), pickTier(b.defaultBlockState()), id(b) + " dug up with " + tool(b.defaultBlockState()), b);
         }
-        for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) return new Raw("fight", BuiltInRegistries.ENTITY_TYPE.getKey(e).getPath(), -1, "dropped by " + id(e)); // (no block gives it: the mob that drops it)
+        for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) return new Raw("fight", BuiltInRegistries.ENTITY_TYPE.getKey(e).getPath(), -1, "dropped by " + id(e), null); // (no block gives it: the mob that drops it)
         return null;
     }
+
+    // ------------------------------------------------------------------ where an ore lies (the game's own ore features)
+
+    private static Object oreYFor; private static final Map<Block, Integer> oreYs = new HashMap<>();
+    /** The level a block lies thickest at in the rock, by the game's own ore features: each placed feature that puts it there has its placement rules run a few hundred times (how many tries a chunk, at what heights), each try weighted by the vein's size. The best y at or under 48 (a mine's levels; with none of it that low, the best anywhere), never down in the bedrock. Null: no ore feature places it. */
+    public static Integer oreY(ServerLevel level, Block ore) { return oreY(level, level.getChunkSource().getGenerator(), ore); }
+    /** (by the generator given: the level's own; in tests a real overworld's, the flat test world having no rock of its own) */
+    public static Integer oreY(ServerLevel level, net.minecraft.world.level.chunk.ChunkGenerator gen, Block ore) {
+        if (ore == null) return null;
+        var reg = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
+        if (oreYFor != gen) { oreYs.clear(); oreYFor = gen; }
+        if (oreYs.containsKey(ore)) return oreYs.get(ore);
+        int minY = level.getMinBuildHeight(), h = level.getHeight(); double[] w = new double[h]; boolean any = false;
+        var ctx = new net.minecraft.world.level.levelgen.placement.PlacementContext(level, gen, java.util.Optional.empty()); var biomes = gen.getBiomeSource().possibleBiomes();
+        var rnd = net.minecraft.util.RandomSource.create(42L); BlockPos origin = new BlockPos(0, minY, 0);
+        for (var pf : reg) {
+            if (!(pf.feature().value().config() instanceof net.minecraft.world.level.levelgen.feature.configurations.OreConfiguration oc) || oc.targetStates.stream().noneMatch(t -> t.state.is(ore))) continue;
+            long in = biomes.stream().filter(b -> b.value().getGenerationSettings().hasFeature(pf)).count(); if (in == 0) continue; // (no biome of this world grows it)
+            double share = (double) in / biomes.size(); // (a feature of a few biomes only, the badlands' extra gold: weighed by how much of the world has it)
+            for (int i = 0; i < 400; i++) {
+                java.util.stream.Stream<BlockPos> st = java.util.stream.Stream.of(origin);
+                for (var m : pf.placement()) if (m instanceof net.minecraft.world.level.levelgen.placement.CountPlacement || m instanceof net.minecraft.world.level.levelgen.placement.RarityFilter || m instanceof net.minecraft.world.level.levelgen.placement.InSquarePlacement || m instanceof net.minecraft.world.level.levelgen.placement.HeightRangePlacement) { final var mm = m; st = st.flatMap(p -> mm.getPositions(ctx, rnd, p)); } // (how often and how high: the rules that ask nothing of the world; biome and surface filters say where on the map, not what level)
+                for (BlockPos p : (Iterable<BlockPos>) st::iterator) { int k = p.getY() - minY; if (k >= 0 && k < h) { w[k] += oc.size * share; any = true; } }
+            }
+        }
+        Integer y = null;
+        if (any) {
+            int best = -1; double bv = 0;
+            for (int cap : new int[] {48 - minY, h - 1}) { // (a mine's levels first)
+                for (int k = 0; k <= Math.min(cap, h - 1); k++) { double v = 0; for (int j = Math.max(0, k - 3); j <= Math.min(h - 1, k + 3); j++) v += w[j]; if (v > bv) { bv = v; best = k; } }
+                if (best >= 0) break;
+            }
+            y = Math.max(minY + 6, best + minY);
+        }
+        oreYs.put(ore, y);
+        ClaudeMod.LOGGER.info("[Claude knowledge] {} lies thickest at y {} (Knowledge.oreY)", id(ore), y == null ? "nowhere in the rock: no ore feature places it" : y + " by its ore features");
+        return y;
+    }
+
+    /** What a block gives when dug up plainly (the first thing its loot table gives that isn't itself); null: only itself, or nothing. */
+    public static Item dropOf(ServerLevel level, Block b) { index(level); for (Item i : blockDrops.getOrDefault(b, Set.of())) if (i != b.asItem()) return i; return null; }
+
+    /** Another mod's block by that name (null for vanilla's: those have his own tuned ways). */
+    public static Block modBlock(String name) { Block b = name == null ? null : block(name); return b == null || BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals("minecraft") ? null : b; }
 
     // ------------------------------------------------------------------ the card
 
@@ -230,6 +274,7 @@ public final class Knowledge {
             Set<Item> d = blockDrops.getOrDefault(block, Set.of()); List<String> dn = new ArrayList<>(); for (Item i : d) if (dn.size() < 5 && givesPlain(level, block, i)) dn.add(id(i));
             if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn));
             if (block instanceof net.minecraft.world.level.block.EntityBlock) sb.append("; it holds something or does work: use_on it to see what it opens");
+            { Integer oy = oreY(level, block); if (oy != null) sb.append("; an ore in the rock, thickest around y ").append(oy).append(" (strip_mine ").append(BuiltInRegistries.BLOCK.getKey(block).getPath()).append(" digs for it at that level)"); }
             sb.append(". ");
         }
         if (mob != null) {

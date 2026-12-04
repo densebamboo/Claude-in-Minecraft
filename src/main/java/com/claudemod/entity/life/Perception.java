@@ -564,6 +564,29 @@ public final class Perception {
     public static void noteSeenTest(ClaudeEntity g, Entity e) { mind(g).seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.SEEN, null)); }
     public static void noteSignTest(ClaudeEntity g, BlockPos p, String what) { seenSigns(g).put(p.immutable(), what); }
     /** The signs he has seen, kept across a relaunch like his seen ore (live 12:09 11-10: the relaunch dropped death 76's spawner and the spiders came again). Heard ones are only a guess at where: not kept. */
+    /** The structures he has seen (villages, fortresses, temples: all his sightings, every dimension), for his save: a player back in his world still knows where the village was. Each with how long ago he last saw it. */
+    public static net.minecraft.nbt.ListTag saveSightings(ClaudeEntity g) {
+        var out = new net.minecraft.nbt.ListTag();
+        for (Sighting s : sightList(g)) {
+            var t = new net.minecraft.nbt.CompoundTag(); t.putString("id", s.id); t.putString("dim", s.dim.location().toString()); t.putLong("saw", s.saw.asLong());
+            if (s.block != null) t.putString("block", s.block);
+            t.putBoolean("sure", s.sure); t.putInt("age", Math.max(0, g.tickCount - s.tick)); t.putLongArray("cells", s.cells.stream().mapToLong(BlockPos::asLong).toArray()); out.add(t);
+        }
+        return out;
+    }
+    /** His sightings back from his save, in place of what he holds (his ticks start over at a relaunch: each is as old as it was). */
+    public static void loadSightings(ClaudeEntity g, net.minecraft.nbt.ListTag list) {
+        List<Sighting> l = sightList(g); l.clear();
+        for (int i = 0; i < list.size(); i++) {
+            var t = list.getCompound(i); int tick = g.tickCount - t.getInt("age");
+            try {
+                Sighting s = new Sighting(t.getString("id"), net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(t.getString("dim"))), BlockPos.of(t.getLong("saw")), tick, t.contains("block") ? t.getString("block") : null, t.getBoolean("sure"));
+                for (long c : t.getLongArray("cells")) s.add(BlockPos.of(c), tick);
+                l.add(s);
+            } catch (net.minecraft.ResourceLocationException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude see] a sighting on file left unread: its dimension {} is no id (Perception.loadSightings)", t.getString("dim")); }
+        }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude see] {} structure sightings back from his save: {} (Perception.loadSightings)", l.size(), l);
+    }
     public static net.minecraft.nbt.CompoundTag saveSigns(ClaudeEntity g) { var t = new net.minecraft.nbt.CompoundTag(); seenSigns(g).forEach((p, w) -> t.putString(Long.toString(p.asLong()), w)); return t; }
     public static void loadSigns(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) { var m = seenSigns(g); for (String k : t.getAllKeys()) { try { m.put(BlockPos.of(Long.parseLong(k)), t.getString(k)); } catch (NumberFormatException ignored) {} } }
     /** The nearest spawner he has seen (heard ones are only a guess at where) within r of p and still standing there, or null. */

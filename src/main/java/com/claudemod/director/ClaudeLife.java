@@ -249,6 +249,7 @@ public final class ClaudeLife {
         return pick != null && pick.name().equals("take it up");
     }
     public static void tick(ClaudeEntity g, ServerPlayer player) {
+        lastLevel = (ServerLevel) g.level();
         Hands.tick(g); // (a window left open with no click on it is closed)
         { String ongoing = g.prefs.get("ongoing_job"); if (ongoing != null && g.tickCount % 20 == 15) { var um = java.util.regex.Pattern.compile("until ([0-9]+) (.+)$").matcher(ongoing.toLowerCase()); boolean uf = um.find(); Item ui = uf ? itemNamedIn(um.group(2)) : null; if (ui == null && uf) ui = itemNamedIn(um.group(2).replaceAll("s( |$)", "$1")); if (ui != null && g.inventory.items.countItem(ui) >= Integer.parseInt(um.group(1))) { ClaudeMod.LOGGER.info("[Claude plan] their job \"{}\" is done: {} {} on him (ClaudeLife tick)", ongoing, g.inventory.items.countItem(ui), Crafting.name(ui)); g.prefs.remove("ongoing_job"); g.playerGoal = "done: " + ongoing; } } } // ponytail: a job with a count ends at the count; live 22:0x 12 pearls on him and "fight hostile next" kept firing
         if (g.justRespawned) respawnTicks().put(g.getUUID(), g.tickCount); // (before anything below clears the flag)
@@ -2903,7 +2904,7 @@ public final class ClaudeLife {
                 if (wood != null) return wood;
                 String ore = target.replace("_ore", "").replace("raw_", "").replace("deepslate_", "");
                 Integer bestY = BEST_Y.get(ore);
-                if (bestY == null) bestY = 16;
+                if (bestY == null) { Integer ky = Knowledge.oreY(level, Knowledge.modBlock(target)); bestY = ky != null ? ky : 16; }
                 // the level first, before any walk: he walked down to his -58 end for coal, then found it 100 below coal's level and climbed back
                 if (BEST_Y.containsKey(ore) && g.mineFace != null && g.stairDir != null && g.mineFace.getY() > bestY + 8 && g.stairStart != null) { // the other way round: his mine's end is up at the iron level, but it already has a run down near this ore's level (his -58 tunnel): back to that, never up to the end and down again
                     BlockPos deep = null;
@@ -5537,6 +5538,9 @@ public final class ClaudeLife {
     }
 
     /** What mining this ore gives (raw iron for iron ore...), or null if it isn't an ore he'd count. */
+    private static ServerLevel lastLevel; // (the level his last tick ran in: for what a mod's ore drops, asked by name only)
+    /** (tests) */
+    public static Item oreDropTest(String target) { return oreDrop(target); }
     static Item oreDrop(String target) {
         if (target == null) return null;
         String t = target.toLowerCase();
@@ -5548,6 +5552,7 @@ public final class ClaudeLife {
         if (t.contains("emerald")) return Items.EMERALD;
         if (t.contains("redstone")) return Items.REDSTONE;
         if (t.contains("lapis")) return Items.LAPIS_LAZULI;
+        { net.minecraft.world.level.block.Block mb = Knowledge.modBlock(t); if (mb != null && lastLevel != null) return Knowledge.dropOf(lastLevel, mb); } // (another mod's ore: what its loot table gives)
         return null;
     }
 
@@ -12679,9 +12684,9 @@ public final class ClaudeLife {
             String wood = stockUpWood(g, player, st, level); if (wood != null) return wood;
         }
         String ore = target.replace("_ore", "").replace("raw_", "").replace("deepslate_", "");
-        Integer bestY = deepslate ? BEST_Y.get("diamond") : BEST_Y.get(ore); if (bestY == null) bestY = 16;
+        Integer bestY = deepslate ? BEST_Y.get("diamond") : BEST_Y.get(ore); if (bestY == null) { Integer ky = Knowledge.oreY(level, Knowledge.modBlock(target)); bestY = ky != null ? ky : 16; } // (another mod's ore: the level its own ore features put it at)
         // the user (2026-11-01): mining for iron specifically goes to the iron level's branches (y16), late game too; the old "iron off the diamond level's walls" rule had him strip y-58 for 4 iron and find none
-        var oreBlock = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(ore + "_ore"));
+        var oreBlock0 = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(ore + "_ore")); var oreBlock = oreBlock0 == Blocks.AIR && Knowledge.modBlock(target) != null ? Knowledge.modBlock(target) : oreBlock0;
         String tool = ensureToolFor(g, player, level, oreBlock == Blocks.AIR ? Blocks.STONE.defaultBlockState() : oreBlock.defaultBlockState(), st); if (tool != null) return tool;
         MineBlueprint b = g.blueprint;
         if (b == null || b.isEmpty() || "yes".equals(g.pref("new_mine", ""))) { // no mine yet: the stairs start here, aimed at the level

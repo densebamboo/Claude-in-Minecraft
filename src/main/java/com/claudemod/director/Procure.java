@@ -269,7 +269,8 @@ public final class Procure {
             if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft")) /* (vanilla's raw things have their own ways above, each with its why: only another mod's go by the loot tables) */ { Knowledge.Raw raw = Knowledge.source(level, item); // no recipe gets it: what the game's own loot tables say gives it (a block dug up with the pick its tags ask, a mob that drops it), so another mod's ore or drop is a source like any other (the user 12-04: universal mod support; stage 1830)
               if (raw != null) {
                   if (raw.tier() >= 0) { String r = needPickaxe(raw.tier(), deeper, depth + 1); if (r != null) return r; }
-                  steps.add(new Skills.Step(raw.skill(), raw.target(), n));
+                  boolean mine = raw.block() != null && Knowledge.oreY(level, raw.block()) != null && Hands.seen(g, level, raw.block(), 24, 1).isEmpty(); // (an ore: what shows is dug where it shows; with none showing, his mine at the level its ore features put it)
+                  steps.add(new Skills.Step(mine ? "strip_mine" : raw.skill(), raw.target(), n));
                   com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} has no recipe that works{}: from the loot tables, {} -> {} {} (Procure.need)", Crafting.name(item), why == null ? "" : " (" + why + ")", raw.how(), raw.skill(), raw.target());
                   return null; } }
             return why != null ? why : "no way to get " + Crafting.name(item);

@@ -161,7 +161,7 @@ public final class Controls {
 
     // ponytail: live 15:27, a fight's sideways slide (v -0.28 while the walk said +0.15) carried him off a ledge 35 over the lava sea; the slide guard saw lava only 1 down
     static boolean hurtingDrop(Player p, net.minecraft.core.BlockPos c) {
-        var l = p.level(); if (l.getBlockState(c).is(net.minecraft.world.level.block.Blocks.END_PORTAL) || l.getBlockState(c.below()).is(net.minecraft.world.level.block.Blocks.END_PORTAL)) return false; /* (into an End portal: no drop, the End) */ if (!l.getBlockState(c).getCollisionShape(l, c).isEmpty()) return false;
+        var l = p.level(); if (!l.isLoaded(c)) return false; /* (ground the game has not loaded is not read: a read there loads its chunk on the server thread, stage chain 848,1222 froze on it) */ if (l.getBlockState(c).is(net.minecraft.world.level.block.Blocks.END_PORTAL) || l.getBlockState(c.below()).is(net.minecraft.world.level.block.Blocks.END_PORTAL)) return false; /* (into an End portal: no drop, the End) */ if (!l.getBlockState(c).getCollisionShape(l, c).isEmpty()) return false;
         int d = 0; var q = c.below();
         while (d < 40 && l.getBlockState(q).getCollisionShape(l, q).isEmpty()) { var f = l.getFluidState(q); if (!f.isEmpty()) return f.is(net.minecraft.tags.FluidTags.LAVA); d++; q = q.below(); }
         return d >= 4; // (the walk-line lip rule: 4+ open, no water at the bottom)
@@ -236,6 +236,8 @@ public final class Controls {
             speed = move.speed();
         }
         look.apply(walk);
+        { var p0 = nav.getPath(); if (p0 != null && !p0.isDone()) { var n0 = p0.getNextNode(); int off = Math.max(Math.abs(n0.x - p.getBlockX()), Math.abs(n0.z - p.getBlockZ())); // a path from before he was moved (a teleport, a respawn, a portal): its next step, far off, is no step of this walk, and the jump guard below read every cell of the line to it, loading the world along it (7 million blocks: the server thread never came back)
+            if (off > 64) { com.claudemod.ClaudeMod.LOGGER.info("[Claude move] the path's next step at {},{},{} is {} blocks from him at {}: a path from before he was moved, dropped (Controls.apply)", n0.x, n0.y, n0.z, off, p.blockPosition().toShortString()); nav.stop(); } } }
         net.minecraft.world.level.pathfinder.Path planned = nav.getPath(); net.minecraft.world.level.pathfinder.Node nextNode = planned != null && !planned.isDone() ? planned.getNextNode() : null;
         if (walk != null && walk.lengthSqr() > 1e-4) guard = p.isInLava() ? "skipped (in lava)" : "clear";
         if (walk != null && walk.lengthSqr() > 1e-4 && !p.isInLava()) { /* lava ahead is never a step: live 01:05 and 01:22 a spin by the Nether portal walked him into the same lava pocket at -10 70 -5 twice (the lip guard below only knew drops) */
@@ -315,7 +317,7 @@ public final class Controls {
         }
         if (jumpNow && p.onGround() && !p.isInWater() && !p.onClimbable() && nextNode != null && Math.max(Math.abs(nextNode.x - p.getBlockX()), Math.abs(nextNode.z - p.getBlockZ())) >= 2) { // a jump at a node a cell or more off, over what's between: a gap jump no planner priced (the walk planner prices those and runs them as Leaps); over a fall that hurts or lava, held, his own plan takes it (live 17:46 11-13: the path's next node 1 up across a gap, the walk stopped at the lip but the jump went on, steered over in the air, into the lava 19 down; stage 1719)
             double tx = nextNode.x + 0.5 - p.getX(), tz = nextNode.z + 0.5 - p.getZ(), len = Math.sqrt(tx * tx + tz * tz); net.minecraft.core.BlockPos gap = null;
-            for (double r = 0.3; r < len && gap == null; r += 0.3) { net.minecraft.core.BlockPos q = net.minecraft.core.BlockPos.containing(p.getX() + tx / len * r, p.getY() + 0.1, p.getZ() + tz / len * r); if (!q.equals(p.blockPosition()) && !(q.getX() == nextNode.x && q.getZ() == nextNode.z) && hurtingDrop(p, q)) gap = q.immutable(); }
+            for (double r = 0.3; r < Math.min(len, 8) && gap == null; r += 0.3) /* (8: no jump is longer; never a scan down a line of any length) */ { net.minecraft.core.BlockPos q = net.minecraft.core.BlockPos.containing(p.getX() + tx / len * r, p.getY() + 0.1, p.getZ() + tz / len * r); if (!q.equals(p.blockPosition()) && !(q.getX() == nextNode.x && q.getZ() == nextNode.z) && hurtingDrop(p, q)) gap = q.immutable(); }
             if (gap != null) { jumpNow = false; jumpOff = "a jump across the gap at " + gap.toShortString() + " toward " + nextNode.x + "," + nextNode.y + "," + nextNode.z + " (a fall that hurts, or lava, under it)"; p.setJumping(false); p.setSprinting(false); walk = null; refusedStep(p, jumpOff);
                 if (p instanceof com.claudemod.entity.ClaudeEntity ce3 && ce3.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude move] at {}: not jumping: {} (Controls.apply)", p.blockPosition().toShortString(), jumpOff); }
         }

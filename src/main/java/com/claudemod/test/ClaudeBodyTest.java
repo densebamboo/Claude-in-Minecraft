@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35506,6 +35506,23 @@ public final class ClaudeBodyTest {
             check(known != null && "dirt path".equals(known.block()), "the village skills' village is " + (known == null ? "none" : known.block()) + ", not the dirt path");
             check(sit.contains("dirt path"), "his situation never names the dirt path he saw 60 off: the planner can't think of it");
             pass(stage, t, "the stronger sign wins: the dirt path 60 off is his village, the planks by his chest are his own place; the planner hears of it");
+        }
+        return true;
+    }
+
+    /** Stage 1846: what villagers trade is his knowledge, read off the game's own trade tables and job blocks (nothing of it written into him): an arrow's card says who sells it and for what, what that trade pays emeralds for, and the job block that makes a villager with no job into one; the job block's own card says so too; a thing nobody trades says nothing of villagers. */
+    private static boolean st1846(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            String arrow = com.claudemod.director.Knowledge.card(level, "arrow"), table = com.claudemod.director.Knowledge.card(level, "fletching_table"), stick = com.claudemod.director.Knowledge.card(level, "stick"), dirt = com.claudemod.director.Knowledge.card(level, "dirt");
+            check(arrow != null && arrow.contains("a fletcher (novice) sells 16 arrow for 1 emerald"), "an arrow's card doesn't say the fletcher sells it: " + arrow);
+            check(arrow != null && arrow.contains("32 stick to a fletcher (novice) for 1 emerald"), "an arrow's card doesn't say what its seller pays emeralds for: " + arrow);
+            check(arrow != null && arrow.contains("a fletcher's is fletching_table") && arrow.contains("one with no job takes the trade of a free job block"), "an arrow's card doesn't say what makes a fletcher: " + arrow);
+            check(table != null && table.contains("becomes a fletcher"), "the fletching table's card doesn't say it is a job block: " + table);
+            check(stick != null && stick.contains("a fletcher (novice) gives 1 emerald for 32 stick"), "a stick's card doesn't say who pays for sticks: " + stick);
+            check(dirt != null && !dirt.contains("Villagers trade it"), "dirt's card talks of villager trades: " + dirt);
+            pass(stage, t, "villager trades and job blocks read off the game's tables: on the arrow's, the stick's and the fletching table's cards");
         }
         return true;
     }

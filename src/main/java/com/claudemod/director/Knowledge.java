@@ -222,6 +222,53 @@ public final class Knowledge {
     /** Another mod's block by that name (null for vanilla's: those have his own tuned ways). */
     public static Block modBlock(String name) { Block b = name == null ? null : block(name); return b == null || BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals("minecraft") ? null : b; }
 
+    // ------------------------------------------------------------------ trades (the game's own trade tables and job blocks)
+
+    /** One trade a villager can offer: who (its trade), the rank it comes at, what it hands over, what it takes. */
+    private record Trade(String who, int rank, ItemStack gives, ItemStack takes, ItemStack takes2) {}
+    private static List<Trade> trades; private static Map<String, String> jobBlocks = Map.of();
+    private static final String[] RANKS = {"", "novice", "apprentice", "journeyman", "expert", "master"};
+    /** Every trade the game's villagers can offer and each trade's job block, read off the game's own tables once (another mod's with them). An offer is drawn from each listing as a villager draws it; the map sellers are left out (drawing one searches the world for its structure). */
+    private static List<Trade> trades(ServerLevel level) {
+        if (trades != null) return trades;
+        List<Trade> out = new ArrayList<>(); Map<String, String> jobs = new HashMap<>();
+        var trader = EntityType.VILLAGER.create(level); var rnd = net.minecraft.util.RandomSource.create(7L);
+        var pois = BuiltInRegistries.POINT_OF_INTEREST_TYPE.holders().toList();
+        for (var e : net.minecraft.world.entity.npc.VillagerTrades.TRADES.entrySet()) {
+            String who = id(BuiltInRegistries.VILLAGER_PROFESSION.getKey(e.getKey()));
+            List<String> blocks = new ArrayList<>();
+            for (var poi : pois) if (e.getKey().heldJobSite().test(poi)) for (BlockState bs : poi.value().matchingStates()) { String b = id(bs.getBlock()); if (!blocks.contains(b)) blocks.add(b); }
+            if (!blocks.isEmpty()) jobs.put(who, String.join(" or ", blocks));
+            for (var lv : e.getValue().int2ObjectEntrySet()) for (var listing : lv.getValue()) {
+                if (listing == null || listing.getClass().getSimpleName().contains("TreasureMap")) continue;
+                try { var offer = listing.getOffer(trader, rnd); if (offer != null) out.add(new Trade(who, lv.getIntKey(), offer.getResult(), offer.getBaseCostA(), offer.getCostB())); } catch (RuntimeException ex) { /* a listing that needs more than a villager to draw: left out */ }
+            }
+        }
+        if (trader != null) trader.discard();
+        out.sort(java.util.Comparator.comparingInt(Trade::rank)); // (the trades a fresh villager has first)
+        jobBlocks = jobs; trades = out;
+        ClaudeMod.LOGGER.info("[Claude knowledge] {} villager trades over {} trades with a job block, read off the game's tables (Knowledge.trades)", out.size(), jobs.size());
+        return out;
+    }
+    private static String stack(ItemStack s) { return s.getCount() + " " + id(s.getItem()); }
+    private static String rank(Trade t) { return t.rank >= 1 && t.rank <= 5 ? RANKS[t.rank] : "rank " + t.rank; }
+    /** What villagers trade for an item, by the game's own tables: who sells it and for what (and what that same trade pays emeralds for), who takes it and what for; each trade's job block. "" with none. */
+    public static String tradesOf(ServerLevel level, Item item) {
+        List<String> sell = new ArrayList<>(), buy = new ArrayList<>(); Set<String> whos = new LinkedHashSet<>();
+        for (Trade t : trades(level)) {
+            if (t.gives.is(item) && sell.size() < 4) { sell.add("a " + t.who + " (" + rank(t) + ") sells " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2))); whos.add(t.who); }
+            else if ((t.takes.is(item) || t.takes2.is(item)) && buy.size() < 4) { buy.add("a " + t.who + " (" + rank(t) + ") gives " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2))); whos.add(t.who); }
+        }
+        if (sell.isEmpty() && buy.isEmpty()) return "";
+        List<String> pays = new ArrayList<>(); // (how the seller is paid: what the same trade hands emeralds over for, the first ranks first)
+        if (!sell.isEmpty() && item != Items.EMERALD) for (Trade t : trades(level)) if (t.gives.is(Items.EMERALD) && t.takes2.isEmpty() && whos.contains(t.who) && pays.size() < 3) pays.add(stack(t.takes) + " to a " + t.who + " (" + rank(t) + ") for " + stack(t.gives));
+        List<String> jobs = new ArrayList<>(); for (String w : whos) if (jobBlocks.containsKey(w)) jobs.add("a " + w + "'s is " + jobBlocks.get(w));
+        return "Villagers trade it: " + String.join("; ", sell) + (sell.isEmpty() || buy.isEmpty() ? "" : "; ") + String.join("; ", buy) + (pays.isEmpty() ? "" : ". Emeralds come from the same trade: " + String.join("; ", pays))
+            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block set down near it: " + String.join(", ", jobs)) + ". ";
+    }
+    /** The trade a block gives a villager with no job ("" for a block that is no job block). */
+    public static String jobOf(ServerLevel level, Block b) { trades(level); String n = id(b); for (var e : jobBlocks.entrySet()) if (java.util.Arrays.asList(e.getValue().split(" or ")).contains(n)) return e.getKey(); return ""; }
+
     // ------------------------------------------------------------------ the card
 
     private static String ings(List<Ingredient> list) {
@@ -266,6 +313,7 @@ public final class Knowledge {
             List<String> mobs = new ArrayList<>(); for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) if (mobs.size() < 6) mobs.add(id(e));
             if (!mobs.isEmpty()) sb.append("Dropped by ").append(String.join(", ", mobs)).append(". ");
             if (!uses.isEmpty()) sb.append("Used to make ").append(String.join(", ", uses)).append(". ");
+            sb.append(tradesOf(level, item));
         }
         if (block != null) {
             BlockState s = block.defaultBlockState();
@@ -274,6 +322,7 @@ public final class Knowledge {
             Set<Item> d = blockDrops.getOrDefault(block, Set.of()); List<String> dn = new ArrayList<>(); for (Item i : d) if (dn.size() < 5 && givesPlain(level, block, i)) dn.add(id(i));
             if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn));
             if (block instanceof net.minecraft.world.level.block.EntityBlock) sb.append("; it holds something or does work: use_on it to see what it opens");
+            { String job = jobOf(level, block); if (!job.isEmpty()) sb.append("; a villager's job block: one with no job near a free one becomes a ").append(job); }
             { Integer oy = oreY(level, block); if (oy != null) sb.append("; an ore in the rock, thickest around y ").append(oy).append(" (strip_mine ").append(BuiltInRegistries.BLOCK.getKey(block).getPath()).append(" digs for it at that level)"); }
             sb.append(". ");
         }

@@ -10670,6 +10670,9 @@ public final class ClaudeBodyTest {
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
             case 1833: return st1833(stage, t, c, h, level, mock);
+            case 1834: return st1834(stage, t, c, h, level, mock);
+            case 1835: return st1835(stage, t, c, h, level, mock);
+            case 1836: return st1836(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35123,21 +35126,23 @@ public final class ClaudeBodyTest {
     }
 
     private static String s1832Seen; private static int s1832Phase;
-    /** Stage 1832: a villager's trades through its window. "use_entity villager" opens it (the result and WINDOW OPEN list the trades); gui trade 1 twice (40 wheat -> 2 emeralds) and gui trade 2 once (1 emerald -> 6 bread) with a player's own clicks, then gui close. Then the order "trade with the villager" as one step: its steps run out with the window open, and the job is not called done (his planner goes on from what the window shows). In 40 s. */
+    /** Stage 1832: a villager's trades through its window. find villager says each one's trade; "use_entity villager fletcher" opens the fletcher's, a farmer standing nearer (the second order picks it by its spot) (the result and WINDOW OPEN list the trades); gui trade 1 twice (40 wheat -> 2 emeralds) and gui trade 2 once (1 emerald -> 6 bread) with a player's own clicks, then gui close. Then the order "trade with the villager" as one step: its steps run out with the window open, and the job is not called done (his planner goes on from what the window shows). In 40 s. */
     private static boolean st1832(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
         if (t[0] == 1) { scenarioReset(c); s1832Seen = null; s1832Phase = 0; }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 10) {
             hStart(c, h, level, mock, o);
-            var v = EntityType.VILLAGER.spawn(level, h.absolutePos(new BlockPos(6, 2, 8)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.setNoAi(true);
+            var v = EntityType.VILLAGER.spawn(level, h.absolutePos(new BlockPos(6, 2, 8)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.setNoAi(true); v.setVillagerData(v.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FLETCHER));
+            var v2 = EntityType.VILLAGER.spawn(level, h.absolutePos(new BlockPos(4, 2, 10)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); v2.setNoAi(true); v2.setVillagerData(v2.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER)); // (a farmer nearer him: the fletcher is picked by its trade, not by being nearest)
             var offers = new net.minecraft.world.item.trading.MerchantOffers();
             offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD), 16, 2, 0.05f));
             offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 1), new ItemStack(Items.BREAD, 6), 16, 1, 0.05f));
             v.setOffers(offers);
             c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.WHEAT, 40));
         }
-        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "villager", 1, "gui", "trade 1", 2, "gui", "trade 2", 1, "gui", "close", 1), "trade my wheat for emeralds and bread");
+        if (t[0] == 45) { String who = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "find", "villager", 1); check(who.contains("fletcher, ") && who.contains("farmer, "), "find villager didn't say each one's trade: " + who); }
+        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "villager fletcher", 1, "gui", "trade 1", 2, "gui", "trade 2", 1, "gui", "close", 1), "trade my wheat for emeralds and bread");
         if (t[0] > 50 && s1832Phase == 0) {
             if (s1832Seen == null && com.claudemod.director.Hands.windowOpen(c)) s1832Seen = com.claudemod.director.Hands.describe(c);
             int em = c.inventory.count(x -> x.is(Items.EMERALD)), bread = c.inventory.count(x -> x.is(Items.BREAD)), wheat = c.inventory.count(x -> x.is(Items.WHEAT));
@@ -35150,7 +35155,7 @@ public final class ClaudeBodyTest {
                 check(!open, "gui close left the window open");
                 check(t[0] < 50 + 20 * 25, "three trades with a villager 4 off took over 25 s");
                 s1832Phase = 1; t[0] = 1000;
-                com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "villager", 1), "trade with the villager for more bread");
+                com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "villager " + com.claudemod.entity.life.OwnEvents.xyz(h.absolutePos(new BlockPos(6, 2, 8))), 1), "trade with the villager for more bread");
             }
             return true;
         }
@@ -35195,6 +35200,102 @@ public final class ClaudeBodyTest {
                 check(!open, "gui close left the stonecutter's window open");
                 check(t[0] < 30 + 20 * 30, "cutting 4 stone at a stonecutter 4 off took over 30 s");
                 pass(stage, t, "a stonecutter worked through its window: stone in, the cut picked from what the window listed, the bricks taken");
+            }
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.vehicle.Boat s1834Boat; private static boolean s1834Rode;
+    /** Stage 1834: a boat. use_entity boat gets him in; ride <x y z> paddles it there (a quarter turn first, then 8 blocks of water: the boat is moved by his own inputs, as a player's is on his own machine); move dismount gets him out. In 25 s. */
+    private static boolean st1834(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), to = h.absolutePos(new BlockPos(13, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); s1834Boat = null; s1834Rode = false; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int x = 4; x <= 14; x++) for (int z = 5; z <= 12; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.STONE.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 3); }
+            BlockPos b = h.absolutePos(new BlockPos(5, 2, 8));
+            s1834Boat = new net.minecraft.world.entity.vehicle.Boat(level, b.getX() + 0.5, b.getY(), b.getZ() + 0.5); s1834Boat.setYRot(0); level.addFreshEntity(s1834Boat);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD));
+        }
+        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "boat", 1, "ride", com.claudemod.entity.life.OwnEvents.xyz(to), 1, "move", "dismount", 1), "take the boat across the pond");
+        if (t[0] > 50) {
+            if (c.getVehicle() == s1834Boat) s1834Rode = true;
+            double left = Math.hypot(s1834Boat.getX() - (to.getX() + 0.5), s1834Boat.getZ() - (to.getZ() + 0.5));
+            if (s1834Rode && c.getVehicle() == null && hIdle(c) || t[0] >= 50 + 20 * 25) {
+                String last = c.lastSkillLine; boolean off = c.getVehicle() == null, rode = s1834Rode; String at = s1834Boat.blockPosition().toShortString();
+                hEnd(c, level, o);
+                check(rode, "he never got in the boat (use_entity boat); last: " + last);
+                check(left <= 3.5, "the boat ended " + String.format("%.1f", left) + " blocks from the spot he rode for (at " + at + "); last: " + last);
+                check(off, "still in the boat after move dismount; last: " + last);
+                check(t[0] < 50 + 20 * 25, "a boat ride of 8 blocks took over 25 s");
+                pass(stage, t, "a boat: in with a click, paddled to the spot by his own inputs, out again");
+            }
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.animal.horse.Horse s1835Horse; private static boolean s1835Rode;
+    /** Stage 1835: a horse. A tame one with no saddle: "use_entity horse sneak" opens its window (a sneak-click), gui put saddle 0 saddles it, gui close; use_entity horse mounts it; ride takes it 9 blocks; move dismount. In 35 s. */
+    private static boolean st1835(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), to = h.absolutePos(new BlockPos(13, 2, 4));
+        if (t[0] == 1) { scenarioReset(c); s1835Horse = null; s1835Rode = false; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            s1835Horse = EntityType.HORSE.spawn(level, h.absolutePos(new BlockPos(5, 2, 8)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); s1835Horse.setAge(0); s1835Horse.setTamed(true);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.SADDLE));
+        }
+        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "horse sneak", 1, "gui", "put saddle 0", 1, "gui", "close", 1, "use_entity", "horse", 1, "ride", com.claudemod.entity.life.OwnEvents.xyz(to), 1, "move", "dismount", 1), "saddle the horse and ride it over there");
+        if (t[0] > 50) {
+            if (c.getVehicle() == s1835Horse) s1835Rode = true;
+            double left = Math.hypot(s1835Horse.getX() - (to.getX() + 0.5), s1835Horse.getZ() - (to.getZ() + 0.5));
+            if (s1835Rode && c.getVehicle() == null && hIdle(c) || t[0] >= 50 + 20 * 35) {
+                String last = c.lastSkillLine; boolean off = c.getVehicle() == null, rode = s1835Rode, saddled = s1835Horse.isSaddled(); String at = s1835Horse.blockPosition().toShortString(); int saddles = c.inventory.count(x -> x.is(Items.SADDLE));
+                hEnd(c, level, o);
+                check(saddled && saddles == 0, "the horse wasn't saddled through its window (saddled " + saddled + ", saddles on him " + saddles + "); last: " + last);
+                check(rode, "he never got on the horse; last: " + last);
+                check(left <= 3.5, "the horse ended " + String.format("%.1f", left) + " blocks from the spot he rode for (at " + at + "); last: " + last);
+                check(off, "still on the horse after move dismount; last: " + last);
+                check(t[0] < 50 + 20 * 35, "saddling a horse and riding it 9 blocks took over 35 s");
+                pass(stage, t, "a horse: its window by a sneak-click, saddled, mounted, ridden to the spot, off again");
+            }
+        }
+        return true;
+    }
+
+    private static int s1836Phase;
+    private static String s1836Read(ServerLevel level, BlockPos p) {
+        if (!(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)) return "(no sign)";
+        StringBuilder sb = new StringBuilder();
+        for (boolean front : new boolean[] {true, false}) for (var line : sign.getText(front).getMessages(false)) if (!line.getString().isEmpty()) sb.append(sb.length() == 0 ? "" : " / ").append(line.getString());
+        return sb.toString();
+    }
+    /** Stage 1836: writing on a sign. write <x y z> <text>: he clicks the sign (its editor opens for him, as for a player) and it reads the two lines split at |, capitals kept. Then "write sign <a long line>": the nearest sign found by himself, the line wrapped at 15 letters. In 15 s each. */
+    private static boolean st1836(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), sign = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s1836Phase = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(sign, Blocks.OAK_SIGN.defaultBlockState(), 3); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("write", com.claudemod.entity.life.OwnEvents.xyz(sign) + " Hello there|from Claude", 1), "write hello on the sign");
+        if (t[0] > 30 && s1836Phase == 0) {
+            String reads = s1836Read(level, sign);
+            if (!reads.isEmpty() && hIdle(c) || t[0] >= 30 + 20 * 15) {
+                String last = c.lastSkillLine;
+                if (!reads.equals("Hello there / from Claude")) hEnd(c, level, o);
+                check(reads.equals("Hello there / from Claude"), "the sign reads \"" + reads + "\", not \"Hello there / from Claude\"; last: " + last);
+                s1836Phase = 1; t[0] = 1000;
+                com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("write", "sign this is a much longer line that wraps", 1), "change the sign");
+            }
+            return true;
+        }
+        if (s1836Phase == 1) {
+            String reads = s1836Read(level, sign);
+            if (reads.startsWith("this") && hIdle(c) || t[0] >= 1000 + 20 * 15) {
+                String last = c.lastSkillLine;
+                hEnd(c, level, o);
+                check(reads.equals("this is a much / longer line / that wraps"), "the sign he found himself reads \"" + reads + "\", not the long line wrapped at 15 letters; last: " + last);
+                pass(stage, t, "a sign written through its editor: lines split at |, a long line wrapped, capitals kept");
             }
         }
         return true;

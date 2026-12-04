@@ -678,6 +678,11 @@ public class ClaudeEntity extends ServerPlayer {
     }
 
     /** Right click in the air with what he's holding (start eating, drinking...). */
+    /** What he steers is moved here, by his inputs: the game moves a ridden boat or horse on its rider's own machine (a real player's client; for him, the server), the way the game's own test player does it (GameTestHelper.makeMockPlayer). Asked only of a vehicle's rider. */
+    @Override public boolean isLocalPlayer() { return true; }
+    /** A rider's forward key for this tick (Task.Ride): his own walk inputs are zeroed each tick (Controls.apply), which is where this one goes in. */
+    public float rideForward;
+
     public boolean useHeld() {
         return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction();
     }

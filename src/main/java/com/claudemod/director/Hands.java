@@ -73,6 +73,8 @@ public final class Hands {
             case "gui": return gui(g, player, st);
             case "find": return find(g, player, st);
             case "look_up": return lookUp(g, st);
+            case "ride": return ride(g, st);
+            case "write": return write(g, player, st);
             default: return null;
         }
     }
@@ -108,6 +110,7 @@ public final class Hands {
     public static String useOn(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         ServerLevel level = (ServerLevel) g.level(); String t = target(st);
         if (t.endsWith(DONE)) return result(g, "use_on " + asked(t));
+        boolean sneak = (" " + t + " ").contains(" sneak "); if (sneak) t = (" " + t + " ").replace(" sneak ", " ").trim(); // (a sneak-click: the item goes onto a chest or a machine instead of opening it)
         Matcher m = AT.matcher(t); BlockPos p; String itemName;
         if (m.find()) { p = Primitives.coords(m); itemName = m.group(4); }
         else {
@@ -133,17 +136,82 @@ public final class Hands {
         if (player != null && (bs.hasBlockEntity() || bs.getMenuProvider(level, p) != null) && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !theirJob(g))
             return refuse("useOn", what, "the " + Primitives.name(bs) + " is theirs: I open their things only on a job they gave me (ask first)");
         s(g).out.clear();
-        g.tasks.add(new Task.Use(p.immutable(), null, item, Math.max(1, Math.min(64, st.count()))));
+        g.tasks.add(new Task.Use(p.immutable(), null, item, Math.max(1, Math.min(64, st.count())), sneak));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
         ClaudeMod.LOGGER.info("[Claude hands] {}: the {}, the click queued{} (Hands.useOn)", what, Primitives.name(bs), item == null ? "" : " with " + Knowledge.id(item));
         return "to the " + Primitives.name(bs) + " at " + Primitives.xyz(p) + " to " + (item == null ? "click it" : "use " + Knowledge.id(item) + " on it");
+    }
+
+    /** ride <x y z>: what he's mounted on, steered to that spot (Task.Ride). */
+    public static String ride(ClaudeEntity g, Skills.Step st) {
+        String t = target(st);
+        if (t.endsWith(DONE)) return result(g, "ride " + asked(t));
+        Matcher m = AT.matcher(t);
+        if (!m.find()) return refuse("ride", "ride " + t, "ride takes the x y z to ride to");
+        BlockPos p = Primitives.coords(m); Entity v = g.getVehicle();
+        if (v == null) return refuse("ride", "ride " + t, "I'm not riding anything (use_entity the boat or the horse first: that gets me on)");
+        s(g).out.clear();
+        g.tasks.add(new Task.Ride(p.immutable()));
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
+        ClaudeMod.LOGGER.info("[Claude hands] ride {}: on a {}, {} blocks to go (Hands.ride)", Primitives.xyz(p), Knowledge.id(v.getType()), (int) Math.sqrt(v.blockPosition().distSqr(p)));
+        return "riding the " + Knowledge.id(v.getType()) + " to " + Primitives.xyz(p);
+    }
+
+    /** write <x y z or "sign"> <text>: the sign clicked (its editor opens for him, as for a player), then its lines set: split with |, or wrapped at 15 letters; 4 lines. */
+    public static String write(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        ServerLevel level = (ServerLevel) g.level();
+        String raw = st.target() == null ? "" : st.target().trim(); boolean fin = raw.endsWith(DONE); if (fin) raw = raw.substring(0, raw.length() - DONE.length()).trim();
+        Matcher m = Pattern.compile("^(-?[0-9]+)[ ,]+(-?[0-9]+)[ ,]+(-?[0-9]+)[ ,:]*").matcher(raw); BlockPos p; String text;
+        if (m.find()) { p = new BlockPos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))); text = raw.substring(m.end()); }
+        else if (raw.toLowerCase().startsWith("sign")) {
+            text = raw.substring(4).replaceFirst("^[ ,:]+", ""); p = null; double best = 1e9;
+            for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-12, -4, -12), g.blockPosition().offset(12, 6, 12)))
+                if (level.isLoaded(q) && level.getBlockState(q).is(net.minecraft.tags.BlockTags.ALL_SIGNS) && q.distSqr(g.blockPosition()) < best && (ClaudeLife.canSee(g, level, q) || q.distSqr(g.blockPosition()) <= 9)) { best = q.distSqr(g.blockPosition()); p = q.immutable(); }
+            if (p == null) return refuse("write", "write " + raw, "no sign in sight within 12 (put one down first: place_at x y z oak_sign)");
+        } else return refuse("write", "write " + raw, "write takes the sign's x y z (or the word sign for the nearest one), then the text");
+        String what = "write " + Primitives.xyz(p);
+        if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)) return refuse("write", what, "no sign there");
+        if (sign.isWaxed()) return refuse("write", what, "that sign is waxed: its text is fixed");
+        List<String> lines = new ArrayList<>();
+        for (String part : text.split("[|]")) { String line = "";
+            for (String word : part.trim().split(" +")) { if (!line.isEmpty() && line.length() + 1 + word.length() > 15) { lines.add(line); line = word; } else line = line.isEmpty() ? word : line + " " + word; }
+            lines.add(line); }
+        if (text.isBlank()) return refuse("write", what, "no text given to write");
+        if (lines.size() > 4) return refuse("write", what, "that is " + lines.size() + " lines at 15 letters a line; a sign holds 4 (shorten it, or use a second sign)");
+        if (!fin) {
+            s(g).out.clear();
+            g.tasks.add(new Task.Use(p, null, null, 1));
+            g.skillQueue.addFirst(new Skills.Step(st.skill(), raw + " " + DONE, st.count(), st.where()));
+            ClaudeMod.LOGGER.info("[Claude hands] {}: the sign clicked first, {} line(s) to write (Hands.write)", what, lines.size());
+            return "to the sign at " + Primitives.xyz(p) + " to write on it";
+        }
+        if (s(g).out.stream().anyMatch(r -> r.startsWith("failed"))) return result(g, what);
+        if (!g.getUUID().equals(sign.getPlayerWhoMayEdit())) return refuse("write", what, "the sign didn't open for me to write on (someone else is at it)");
+        while (lines.size() < 4) lines.add("");
+        boolean front = sign.isFacingFrontText(g);
+        sign.updateSignText(g, front, lines.stream().map(net.minecraft.server.network.FilteredText::passThrough).toList());
+        String now = java.util.Arrays.stream(sign.getText(front).getMessages(false)).map(net.minecraft.network.chat.Component::getString).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining(" / "));
+        ClaudeMod.LOGGER.info("[Claude hands] {}: the sign's {} now reads \"{}\" (Hands.write)", what, front ? "front" : "back", now);
+        return "wrote on the sign at " + Primitives.xyz(p) + ": it reads \"" + now + "\"";
+    }
+
+    /** What a player sees of a creature at a glance: a villager's trade by its clothes, a young one, a tame one. "" for none of those. */
+    static String kind(Entity e) {
+        String k = "";
+        if (e instanceof net.minecraft.world.entity.npc.VillagerDataHolder v) { String p = BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath(); k += " " + (p.equals("none") ? "jobless" : p); }
+        if (e instanceof net.minecraft.world.entity.AgeableMob a && a.isBaby()) k += " young";
+        if (e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerUUID() != null) k += " tame";
+        return k;
     }
 
     /** use_entity <mob> [item]: a right-click on the nearest of them he knows of (count: that many different ones), with that item in hand. */
     public static String useEntity(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         String t = target(st);
         if (t.endsWith(DONE)) return result(g, "use_entity " + asked(t));
-        List<String> w = words(t);
+        boolean sneak = (" " + t + " ").contains(" sneak "); if (sneak) t = (" " + t + " ").replace(" sneak ", " ").trim(); // (a sneak-click: a tame horse's window instead of its saddle)
+        BlockPos nearTo = null; { Matcher at = AT.matcher(t); if (at.find()) { nearTo = Primitives.coords(at); t = (t.substring(0, at.start()) + " " + (at.group(4) == null ? "" : at.group(4))).trim(); } } // (a spot from find: the one standing there, not the nearest)
+        List<String> w = words(t); String kindWord = null;
+        if (w.size() > 1 && ClaudeLife.item(w.get(1)) == null) kindWord = w.remove(1); // ("villager fletcher": no item by that name, so which kind of them)
         if (w.isEmpty()) return refuse("useEntity", "use_entity " + t, "use_entity takes a mob's name, then the item to use on it if any");
         EntityType<?> type = Knowledge.entity(w.get(0));
         if (type == null) return refuse("useEntity", "use_entity " + t, "no mob called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
@@ -155,14 +223,16 @@ public final class Hands {
         }
         List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(24), e -> e.getType() == type && e.isAlive() && e != g));
         if (es.isEmpty()) return refuse("useEntity", "use_entity " + t, "no " + Knowledge.id(type) + " in sight or earshot within 24 (go where they are first)");
+        if (kindWord != null) { final String kw = kindWord; es.removeIf(e -> !(" " + kind(e) + " ").contains(" " + kw + " ")); if (es.isEmpty()) return refuse("useEntity", "use_entity " + t, "no " + kw + " " + Knowledge.id(type) + " in sight or earshot within 24 (find " + w.get(0) + " lists the ones about, each with its kind)"); }
         if (!theirJob(g)) es.removeIf(e -> e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerUUID() != null && !o.getOwnerUUID().equals(g.getUUID()));
         if (es.isEmpty()) return refuse("useEntity", "use_entity " + t, "the " + Knowledge.id(type) + " here is someone's pet: theirs, not mine to handle unasked");
         es.sort(Comparator.<Entity>comparingInt(e -> e instanceof net.minecraft.world.entity.AgeableMob a && a.isBaby() ? 2 : e instanceof net.minecraft.world.entity.animal.Animal a && !a.canFallInLove() ? 1 : 0).thenComparingDouble(g::distanceToSqr)); // (grown ones, ready ones first: the fed pair is the one that breeds)
+        if (nearTo != null) { final net.minecraft.world.phys.Vec3 nt = net.minecraft.world.phys.Vec3.atCenterOf(nearTo); es.sort(Comparator.comparingDouble(e -> e.distanceToSqr(nt))); }
         int n = Math.max(1, Math.min(st.count(), es.size()));
         s(g).out.clear();
         for (int i = 0; i < n; i++) { Entity e = es.get(i);
             if (g.distanceTo(e) > 6) g.tasks.add(new Task.GoTo(e.blockPosition(), 3));
-            g.tasks.add(new Task.Use(null, e.getUUID(), item, 1)); }
+            g.tasks.add(new Task.Use(null, e.getUUID(), item, 1, sneak)); }
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
         ClaudeMod.LOGGER.info("[Claude hands] use_entity {}: {} of the {} {} he knows of, the click{} queued{} (Hands.useEntity)", t, n, es.size(), Knowledge.id(type), n > 1 ? "s" : "", item == null ? "" : " with " + Knowledge.id(item));
         return "to " + (n > 1 ? n + " " : "the ") + Knowledge.id(type) + " " + (int) g.distanceTo(es.get(0)) + " off to " + (item == null ? "click it" : "use " + Knowledge.id(item) + " on it");
@@ -192,7 +262,7 @@ public final class Hands {
         if (b != null) { List<BlockPos> ps = seen(g, level, b, 24, 5);
             if (!ps.isEmpty()) { StringBuilder sb = new StringBuilder(Knowledge.id(b) + " in sight at "); for (int i = 0; i < ps.size(); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(ps.get(i))).append(" (").append((int) Math.sqrt(ps.get(i).distSqr(g.blockPosition()))).append(" off)"); parts.add(sb.toString()); } }
         if (et != null) { List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(32), e -> e.getType() == et && e.isAlive() && e != g)); es.sort(Comparator.comparingDouble(g::distanceToSqr));
-            if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + Knowledge.id(et) + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(es.get(i).blockPosition())).append(" (").append((int) g.distanceTo(es.get(i))).append(" off)"); parts.add(sb.toString()); } }
+            if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + Knowledge.id(et) + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(es.get(i).blockPosition())).append(" (").append(kind(es.get(i)).isEmpty() ? "" : kind(es.get(i)).trim() + ", ").append((int) g.distanceTo(es.get(i))).append(" off)"); parts.add(sb.toString()); } }
         if (it != null) { int on = g.inventory.count(x -> x.is(it)); if (on > 0) parts.add(on + " " + Knowledge.id(it) + " on me");
             List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> e.getItem().is(it));
             if (!lying.isEmpty()) parts.add(Knowledge.id(it) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }

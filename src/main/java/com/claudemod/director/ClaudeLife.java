@@ -14828,9 +14828,10 @@ public final class ClaudeLife {
         }
         String seen = on + " arrows on me, " + (spot == null ? "none in my chests" : spot.count() + " in my chest " + spot.dist() + " blocks off") + ", no skeleton about" + (prey != null ? " I'm fit for" : "") + (flintWhy != null ? ", " + flintWhy : "") + (featherWhy != null ? ", " + featherWhy : "");
         if (dry) return seen;
-        String waitDay = arrowsWaitDay(g, level, hard, seen); if (waitDay != null) return waitDay;
+        String fletch = ""; { var vil = knownVillage(g, 600, s0 -> true); if (vil != null) { BlockPos vc = vil.nearestCell(g.position()); fletch = "; or trade for them: a village's fletcher sells 16 arrows an emerald and pays an emerald for 32 sticks (the village you saw is " + (int) Math.sqrt(vc.distToCenterSqr(g.position())) + " blocks off at " + vc.toShortString() + ": go_to village, then find villager, use_entity villager fletcher, gui trade <n>)"; } } // (a player's other way to a quiver, said where the usual ones run dry: his to weigh)
+        String waitDay = arrowsWaitDay(g, level, hard, seen); if (waitDay != null) return waitDay + fletch;
         ClaudeMod.LOGGER.info("[Claude life] get_arrows: nothing to get arrows from right now ({}): the want waits, the plan moves on (ClaudeLife.getArrows)", seen);
-        return "done: no arrows to be had right now (" + seen + "): skeletons at night, flint from gravel, feathers off chickens" + (hard ? "; the bow row is the run's next must" : "");
+        return "done: no arrows to be had right now (" + seen + "): skeletons at night, flint from gravel, feathers off chickens" + (hard ? "; the bow row is the run's next must" : "") + fletch;
     }
 
     private static java.util.Set<java.util.UUID> dropsLetBe; // mobs he saw and let be, said once each (static: fields added live start null)

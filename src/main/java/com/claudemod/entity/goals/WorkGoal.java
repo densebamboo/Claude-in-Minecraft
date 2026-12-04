@@ -717,6 +717,7 @@ public class WorkGoal extends Goal {
                 case Task.Fish t -> doFish(t);
                 case Task.Leap t -> doLeap(t);
                 case Task.Use t -> doUse(t);
+                case Task.Ride t -> doRide(t);
                 case Task.Dragon t -> com.claudemod.entity.life.DragonFight.tick(g, this, ticks) || ticks >= t.maxTicks();
             };
         } catch (RuntimeException e) {
@@ -8142,7 +8143,7 @@ public class WorkGoal extends Goal {
             g.getLookControl().setLookAt(hit);
             if (useAim++ < 5) return false; // (the look settles on it, like a player lining up)
             if (useBefore == null) useBefore = s;
-            boolean ok = g.useOnAt(t.pos(), face, false, hit); useN++;
+            boolean ok = g.useOnAt(t.pos(), face, t.sneak(), hit); useN++;
             if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
             String came = com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g);
             if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);
@@ -8163,7 +8164,7 @@ public class WorkGoal extends Goal {
             if (t.item() == null) com.claudemod.director.Hands.emptyHand(g); else if (!g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, "failed: no " + with + " on me");
             Vec3 at = e.getBoundingBox().getCenter(); g.getLookControl().setLookAt(at);
             if (useAim++ < 4) return false;
-            boolean sneak = g.isShiftKeyDown(); g.setShiftKeyDown(false);
+            boolean sneak = g.isShiftKeyDown(); g.setShiftKeyDown(t.sneak());
             var cancel = net.neoforged.neoforge.common.CommonHooks.onInteractEntityAt(g, e, at.subtract(e.position()), InteractionHand.MAIN_HAND); // (the click a player's client sends: at the spot on it first, armor stands and the like, then the plain one)
             net.minecraft.world.InteractionResult r = cancel != null ? cancel : e.interactAt(g, at.subtract(e.position()), InteractionHand.MAIN_HAND);
             if (!r.consumesAction()) r = g.interactOn(e, InteractionHand.MAIN_HAND);
@@ -8185,6 +8186,36 @@ public class WorkGoal extends Goal {
         g.getNavigation().stop();
         boolean ok = g.useHeld(); useN++; useAim = 4;
         if (!ok && !g.isUsingItem()) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking with the " + with + " did nothing" : "used the " + with + " " + (useN - 1) + " time(s), the next did nothing" + com.claudemod.director.Hands.delta(useHad, g));
+        return false;
+    }
+
+    private Vec3 rideFrom;
+    /** Riding to a spot: what he's mounted on steered straight at it with a rider's own inputs (a boat's paddles, a mount's reins and the forward key). It ends there, or says where it stuck. */
+    private boolean doRide(Task.Ride t) {
+        net.minecraft.world.entity.Entity v = g.getVehicle();
+        if (v == null) return com.claudemod.director.Hands.done(g, ticks <= 1 ? "failed: I'm not riding anything (use_entity the boat or the horse first: that gets me on)" : "failed: I'm off it now (thrown, or it's gone), at " + g.blockPosition().toShortString());
+        String what = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(v.getType()).getPath();
+        if (v instanceof net.minecraft.world.entity.ItemSteerable) g.hold(x -> x.is(net.minecraft.world.item.Items.CARROT_ON_A_STICK) || x.is(net.minecraft.world.item.Items.WARPED_FUNGUS_ON_A_STICK)); // (a pig or a strider goes for the rider holding its stick)
+        if (v.getControllingPassenger() != g) { g.rideForward = 0; return com.claudemod.director.Hands.done(g, "failed: I'm on the " + what + " but it isn't mine to steer (a horse wants taming and a saddle: use_entity it sneak, gui put saddle 0; a pig a saddle and a carrot_on_a_stick in hand; a strider a warped_fungus_on_a_stick; or someone else sits in front)"); }
+        if (ticks == 1) rideFrom = v.position();
+        double dx = t.to().getX() + 0.5 - v.getX(), dz = t.to().getZ() + 0.5 - v.getZ(), d = Math.sqrt(dx * dx + dz * dz);
+        if (d < 2.5) { g.rideForward = 0; if (v instanceof net.minecraft.world.entity.vehicle.Boat b) b.setPaddleState(false, false);
+            return com.claudemod.director.Hands.done(g, "rode the " + what + " to " + v.blockPosition().toShortString() + " (still on it: move dismount gets off)"); }
+        float want = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
+        if (v instanceof net.minecraft.world.entity.vehicle.Boat b) {
+            b.setYRot(b.getYRot() + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(want - b.getYRot()), -9f, 9f)); // (a boat's own top turn: a degree a tick more against its drag)
+            float yr = b.getYRot() * (float) (Math.PI / 180);
+            if (Math.abs(net.minecraft.util.Mth.wrapDegrees(want - b.getYRot())) < 60) b.setDeltaMovement(b.getDeltaMovement().add(net.minecraft.util.Mth.sin(-yr) * 0.04f, 0, net.minecraft.util.Mth.cos(yr) * 0.04f)); // (the forward paddles: Boat.controlBoat's own 0.04 a tick, which only a rider's client runs)
+            b.setPaddleState(true, true); g.setYRot(b.getYRot()); g.setYHeadRot(b.getYRot());
+        } else {
+            g.setYRot(net.minecraft.util.Mth.approachDegrees(g.getYRot(), want, 20f)); g.setYHeadRot(g.getYRot()); g.setXRot(0);
+            g.getNavigation().stop(); g.rideForward = Math.abs(net.minecraft.util.Mth.wrapDegrees(want - g.getYRot())) < 60 ? 1f : 0.2f; // (the forward key: a saddled mount goes where its rider faces)
+        }
+        if (ticks % 100 == 0) { // (5 s with under 2 blocks made: the way is shut for it)
+            if (v.position().distanceTo(rideFrom) < 2) { g.rideForward = 0; if (v instanceof net.minecraft.world.entity.vehicle.Boat b) b.setPaddleState(false, false);
+                return com.claudemod.director.Hands.done(g, "failed: the " + what + " is stuck at " + v.blockPosition().toShortString() + ", " + (int) d + " short of " + t.to().toShortString() + " (it goes in a straight line: ride in legs round what's in the way, or get off and walk)"); }
+            rideFrom = v.position();
+        }
         return false;
     }
 

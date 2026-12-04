@@ -218,6 +218,7 @@ public final class Controls {
           if (onMagma && !p.isShiftKeyDown()) { p.setShiftKeyDown(true); MAGMA_SNEAK.add(p.getUUID()); if (p instanceof com.claudemod.entity.ClaudeEntity ce2 && ce2.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude move] on magma at {}: sneaking, it doesn't burn a sneaking player (Controls.apply)", p.blockPosition().toShortString()); }
           else if (!onMagma && MAGMA_SNEAK.remove(p.getUUID()) && p.isShiftKeyDown()) p.setShiftKeyDown(false); }
         p.xxa = 0; p.zza = 0;
+        if (p instanceof com.claudemod.entity.ClaudeEntity rc && rc.rideForward != 0) { if (p.isPassenger()) p.zza = rc.rideForward; rc.rideForward = 0; } // (mounted: the forward key his ride holds, read by the mount under him)
         { var lc = com.claudemod.entity.nav.Leaps.control(p); // a drop or a jump running (Leaps.tick): its hands this tick, exactly, no lip guard, no auto sprint-jump, no path
           if (lc != null) {
               if (lc.walk() != null && lc.walk().lengthSqr() > 1e-6) { double yaw = p.getYRot() * Mth.DEG_TO_RAD; double fx = -Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = Math.sin(yaw); float sc = (float) Mth.clamp(lc.scale(), 0.0, 1.0);

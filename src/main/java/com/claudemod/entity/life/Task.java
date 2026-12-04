@@ -65,5 +65,7 @@ public sealed interface Task {
     /** Blaze rods the way players farm a spawner (WorkGoal.doPocket): walled into the cell beside the cage (FortressFight.pocketAt), the blazes hit as they come to the window over it, till {@code goal} rods are on him. */
     record Pocket(BlockPos spawner, BlockPos cell, int goal, int maxTicks) implements Task {}
     /** A right-click the way a player makes one (WorkGoal.doUse): on a block from in reach and sight of it (pos), on a creature from beside it (entity), or in the air (neither), with that item in hand (null: an empty hand), {@code times} over; what came of it goes to Hands.done for the step that asked. */
-    record Use(BlockPos pos, UUID entity, Item item, int times) implements Task {}
+    record Use(BlockPos pos, UUID entity, Item item, int times, boolean sneak) implements Task { public Use(BlockPos pos, UUID entity, Item item, int times) { this(pos, entity, item, times, false); } }
+    /** Riding what he's mounted on (a boat, a saddled horse, a pig, a strider, a camel) to a spot: steered straight at it with a rider's own inputs. */
+    record Ride(BlockPos to) implements Task {}
 }

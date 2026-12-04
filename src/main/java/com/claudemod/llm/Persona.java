@@ -106,6 +106,18 @@ public final class Persona {
                 """;
 
     /** Claude plans his own play like a real player: the live part, after LIFE_GUIDE (situation, goals, skills open now), the ask last. */
+    /** Added to the plan turn when this block has a way that worked before (Lessons): his own earlier answer, his to take again or not. */
+    public static String lessonTurn(String blocked, String why, String steps, String worked) {
+        return """
+
+                YOU HAVE BEEN BLOCKED LIKE THIS BEFORE, AND GOT PAST IT
+                What failed: %s
+                What you worked out then: %s
+                The steps that worked (%s time(s)): %s
+                If the facts in YOUR SITUATION still fit, take that way again, with today's places and counts. If they do not fit, say in "why" what is different and plan from the facts.
+                """.formatted(blocked, why, worked, steps);
+    }
+
     /** Added to the plan turn when a step failed twice the same way: the think-through. It names no trick: what he finds is his own. */
     public static String blockedTurn(String blocked) {
         return """

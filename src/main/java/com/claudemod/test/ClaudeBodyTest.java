@@ -35372,6 +35372,21 @@ public final class ClaudeBodyTest {
             check(said.contains("use entity villager fletcher") && said.contains("thought it through"), "the line to them doesn't say he thought it through first: \"" + said + "\"");
             { long h0 = 7_200_000L; String a = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0), b2 = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0 + 1000), c3 = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0 + 2000), d4 = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0 + 3_600_001L), e5 = com.claudemod.llm.ClaudeApi.thinkModel("", "cheap", 2, h0 + 3_600_002L); // (the stronger model's hourly cap; these stamps are hours old to any real call)
               check(a.equals("strong") && b2.equals("strong") && c3.equals("cheap") && d4.equals("strong") && e5.equals("cheap"), "the think model's cap of 2 an hour gave " + a + ", " + b2 + ", " + c3 + ", then an hour on " + d4 + ", none set " + e5); }
+            { var id = c.getUUID(); String b1 = "fight skeleton -> failed: no skeleton within 24 blocks of you or them (2 times in 5 s)", b9 = "fight skeleton -> failed: no skeleton within 16 blocks of you or them (3 times in 41 s)"; // (the lessons loop: a thought-out way on trial, judged by how it ran, kept in a file, taken again while it works)
+              com.claudemod.director.Lessons.clearTest();
+              check(com.claudemod.director.Lessons.worked(b1) == null, "a lesson before any think");
+              com.claudemod.director.Lessons.onTrial(id, b1, "the skeleton is 39 east: walk there first", "go_to 54 70 -66 x1; fight skeleton x3", "think", 2, true);
+              com.claudemod.director.Lessons.stepRan(id, "go_to 54 70 -66", "heading over there"); com.claudemod.director.Lessons.judge(id);
+              check(com.claudemod.director.Lessons.worked(b1) == null, "a way cut short after 1 of 2 steps was counted as working");
+              com.claudemod.director.Lessons.onTrial(id, b1, "the skeleton is 39 east: walk there first", "go_to 54 70 -66 x1; fight skeleton x3", "think", 2, true);
+              com.claudemod.director.Lessons.stepRan(id, "go_to 54 70 -66", "heading over there"); com.claudemod.director.Lessons.stepRan(id, "fight skeleton", "fighting the skeleton"); com.claudemod.director.Lessons.judge(id);
+              com.claudemod.director.Lessons.reloadTest(); // (a relaunch: read back from the file)
+              String[] w = com.claudemod.director.Lessons.worked(b9);
+              check(w != null && w[1].contains("fight skeleton x3") && w[2].equals("1"), "a way that ran clean isn't his after a relaunch, for the same block with other numbers: " + (w == null ? null : String.join(" | ", w)));
+              check(com.claudemod.llm.Persona.lessonTurn(b9, w[0], w[1], w[2]).contains("go_to 54 70 -66 x1; fight skeleton x3"), "the planner's turn doesn't carry the way that worked");
+              for (int i = 0; i < 2; i++) { com.claudemod.director.Lessons.onTrial(id, b9, w[0], w[1], "plan", 2, false); com.claudemod.director.Lessons.stepRan(id, "fight skeleton", "failed: no skeleton within 24 blocks of you or them"); com.claudemod.director.Lessons.judge(id); }
+              check(com.claudemod.director.Lessons.worked(b1) == null && com.claudemod.director.Lessons.failedWay(b1) != null && com.claudemod.director.Lessons.failedWay(b1).contains("fight skeleton x3"), "a way that failed twice after working once is still handed out (worked " + java.util.Arrays.toString(com.claudemod.director.Lessons.worked(b1)) + ", failed way " + com.claudemod.director.Lessons.failedWay(b1) + ")");
+              com.claudemod.director.Lessons.clearTest(); }
             c.failCount.clear(); c.failReason.clear(); com.claudemod.entity.life.Watchdog.reset(c);
             pass(stage, t, "twice-failed: his to think through, no skip, nobody asked; failed again after: skipped and told \"" + said + "\"");
         }

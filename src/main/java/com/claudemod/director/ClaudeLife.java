@@ -200,6 +200,7 @@ public final class ClaudeLife {
                 g.nextPlanTick = result.startsWith("failed") ? Math.max(g.tickCount, g.planStartTick + PLAN_GAP_TICKS) : g.tickCount;
             }
             try { com.claudemod.entity.life.Watchdog.quickReturn(g, line); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude watchdog] quickReturn threw", e); }
+            Lessons.stepRan(g.getUUID(), step.skill() + (step.target() == null || step.target().isBlank() ? "" : " " + step.target()), result);
             try { com.claudemod.entity.life.Watchdog.skillRan(g, step, result); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude watchdog] skillRan threw on {}", line, e); } // the same failure again with nothing changed: the next way, then them told
             return;
         }
@@ -1921,13 +1922,16 @@ public final class ClaudeLife {
         String sit;
         try { sit = situation(g, player); } catch (RuntimeException e) { g.planning = false; ClaudeMod.LOGGER.error("[Claude plan] the plan's prompt hit an error: no plan asked (ClaudeLife.startPlan)", e); planFallback(g, player, "the plan's prompt hit an error"); return; } // (08:31 11-04 a MindLog parse error here, every plan for 25 min)
         for (String ln : sit.split("\n")) if (ln.startsWith("you see: ") || ln.startsWith("you hear: ")) ClaudeMod.LOGGER.info("[Claude plan] the plan was told: {} (ClaudeLife.startPlan)", ln); // (review-190: a plan read "four endermen in view" with none within 48; what it was given goes on the log)
+        Lessons.judge(g.getUUID()); // (a way on trial: its steps ran clean and it worked, one failed and it did not)
         final String blocked = g.blockedOn; g.blockedOn = null; // (one think-through a block, asked now whatever comes back; the same failure again is the watchdog's next rung)
-        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + (blocked == null ? "" : Persona.blockedTurn(blocked)); // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
+        final String[] known = blocked == null ? null : Lessons.worked(blocked); // (a way of his own that worked for this block before: the everyday planner takes it again, no think needed)
+        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + (blocked == null ? "" : known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked) + (Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
         final int planStarted = g.tickCount;
         java.util.concurrent.CompletableFuture<com.google.gson.JsonObject> ask;
         try {
-            ask = blocked != null ? ClaudeApi.think(player, turn) : ClaudeApi.plan(player, turn, simpleToPlan(g, player));
-            g.thinkingThrough = blocked != null;
+            ask = blocked != null && known == null ? ClaudeApi.think(player, turn) : ClaudeApi.plan(player, turn, simpleToPlan(g, player));
+            g.thinkingThrough = blocked != null && known == null;
+            if (known != null) ClaudeMod.LOGGER.info("[Claude learn] blocked on \"{}\": a way of his that worked {} time(s) before goes to the planner, no think ({}) (ClaudeLife.startPlan)", blocked.replace(" -> failed: ", ": "), known[2], known[1]);
         } catch (RuntimeException e) { // a request that can't even be sent: never leaves him "thinking"
             g.planning = false;
             ClaudeMod.LOGGER.warn("[Claude] planning couldn't start: {}", e.toString());
@@ -1949,7 +1953,9 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.info("[Claude plan] dropped: they changed things while it was being made");
                 return;
             }
-            if (blocked != null) { g.failCount.clear(); ClaudeMod.LOGGER.info("[Claude think] thought through \"{}\" in {} s: {} (ClaudeLife.startPlan)", blocked, (g.tickCount - planStarted) / 20, d.get("why").getAsString()); } // (the thought-out way starts clean: a verb skipped for failing may be the right one now)
+            if (blocked != null) { g.failCount.clear(); if (known == null) ClaudeMod.LOGGER.info("[Claude think] thought through \"{}\" in {} s: {} (ClaudeLife.startPlan)", blocked.replace(" -> failed: ", ": "), (g.tickCount - planStarted) / 20, d.get("why").getAsString()); // (no "-> failed" in the line: the incident filer read it as a failed skill)
+              StringBuilder ws = new StringBuilder(); int wn = 0; for (var el : d.getAsJsonArray("steps")) { var o = el.getAsJsonObject(); ws.append(wn++ == 0 ? "" : "; ").append(o.get("skill").getAsString()).append(" ").append(o.get("target").getAsString()).append(" x").append(o.get("count").getAsInt()); }
+              Lessons.onTrial(g.getUUID(), blocked, d.get("why").getAsString(), ws.toString(), known == null ? "think" : "plan", wn, known == null); } // (the thought-out way starts clean: a verb skipped for failing may be the right one now)
             g.goal = d.get("goal").getAsString();
             String signature = d.getAsJsonArray("steps").toString();
             g.planRepeats = signature.equals(g.lastPlan) ? g.planRepeats + 1 : 0;

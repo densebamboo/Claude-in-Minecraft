@@ -596,7 +596,7 @@ public final class FarSight {
         Vec3 at = g.position();
         if (kind.equals("*")) { Look l = look(g); if (l != null && l.seen() && l.cell() != null && g.tickCount - l.tick() <= 20 * 600) { ClaudeMod.LOGGER.info("[Claude walk] go_to \"{}\": the {} they pointed to at {} (FarSight.goTarget)", target, l.label(), l.cell().toShortString()); return l.cell(); } }
         Perception.Sighting s = Perception.nearestLandmark(g, kind);
-        if (s == null) return null;
+        if (s == null || weight(g, s) < 0) return null; // (only the building by his own chests on record: his own place, nothing to go and look at)
         BlockPos c = s.nearestCell(at);
         ClaudeMod.LOGGER.info("[Claude walk] go_to \"{}\": {} he saw ({}), its nearest seen block {} ({} blocks) (FarSight.goTarget)", target, kindName(s.id()), s.block(), c.toShortString(), (int) Math.sqrt(c.distToCenterSqr(at)));
         return c;

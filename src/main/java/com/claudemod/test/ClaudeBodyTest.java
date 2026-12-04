@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35523,6 +35523,34 @@ public final class ClaudeBodyTest {
             check(stick != null && stick.contains("a fletcher (novice) gives 1 emerald for 32 stick"), "a stick's card doesn't say who pays for sticks: " + stick);
             check(dirt != null && !dirt.contains("Villagers trade it"), "dirt's card talks of villager trades: " + dirt);
             pass(stage, t, "villager trades and job blocks read off the game's tables: on the arrow's, the stick's and the fletching table's cards");
+        }
+        return true;
+    }
+
+    /** Stage 1847: the dragon run doesn't stand waiting for the night. Live 15:24-15:31 and again from 15:40 12-04: the eyes made, the bow on him, 9 arrows of 32, by day: "the arrows wait for the night's skeletons", and he stood doing nothing with the stronghold still to find (57 h of his 405 were spent idle). Arrows that can only come by night are no gate by day: the run's next step is the stronghold search, which needs none of them; at night it is the arrows again. */
+    private static com.claudemod.entity.life.Skills.Step s1847Day; private static String s1847Path;
+    private static boolean st1847(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c); // (the kit first, as stage 265 sets it)
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 9));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c); // (an eye on him: the kit is the dragon's now)
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(200000, 0, 0)); // (his portal stands, out of sight)
+            level.setDayTime(6000);
+        }
+        if (t[0] == 20) { s1847Day = com.claudemod.director.ClaudeLife.dragonNext(c, level); s1847Path = com.claudemod.director.ClaudeLife.dragonPath(c, level); level.setDayTime(15000); } // (the day and the night each read on a tick of their own: day is told by the sky's light, set once a tick)
+        if (t[0] == 30) {
+            var day = s1847Day; String pathDay = s1847Path;
+            var night = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            level.setDayTime(1000); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent();
+            hEnd(c, level, o);
+            check(night != null && night.skill().equals("obtain") && night.target().equals("arrow"), "setup: at night with 9 arrows of 32 the run's next step is " + night + ", not the arrows; the path by day: " + pathDay);
+            check(day != null && day.skill().equals("find_stronghold"), "by day, the arrows only to be had at night, the run's next step is " + day + ", not the stronghold search");
+            check(pathDay.contains("NEXT: the stronghold"), "by day the planner's NEXT isn't the stronghold: " + pathDay);
+            pass(stage, t, "by day the run goes on to the stronghold while the arrows wait for the night; at night the arrows");
         }
         return true;
     }

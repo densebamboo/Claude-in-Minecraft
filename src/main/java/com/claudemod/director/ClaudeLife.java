@@ -9451,6 +9451,7 @@ public final class ClaudeLife {
     /** Moving on (his next walk takes him away): pick up the temporary workstations he's leaving behind. */
     private static void pickUpTempStations(ClaudeEntity g, ServerLevel level) {
         g.tempStations.removeIf(p -> {
+            if (!level.isLoaded(p)) return false; // (far off, its chunk not loaded: left unread, still his to pick up when he is by it; reading it loads the chunk on the server thread, the freeze of 12:09 12-02, stage 1828)
             var s = level.getBlockState(p);
             // (a station he couldn't get to stays on his list: never forgotten, another go when he's by it again; the user: a table or furnace left out in the world is a bug, and "giving up on it" is how two tables stayed out for good)
             if (new Task.Break(p).equals(g.currentTask) || g.tasks.contains(new Task.Break(p))) return false; // he's on his way to take it
@@ -9458,7 +9459,7 @@ public final class ClaudeLife {
         });
         // Dirt pillars he towered up on: once the work's done, take them down and pick the dirt back up.
         if (!g.pillarBlocks.isEmpty() && !g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && g.getHealth() >= 10 && com.claudemod.director.ClaudeLife.dayHere(level)) { // (by day only: at night the pillar or the lid beside him IS his cover; taking it down right after a relaunch opened his hole, and a spider got him)
-            g.pillarBlocks.removeIf(p -> level.getBlockState(p).isAir() || g.distanceToSqr(Vec3.atCenterOf(p)) > 48 * 48);
+            g.pillarBlocks.removeIf(p -> g.distanceToSqr(Vec3.atCenterOf(p)) > 48 * 48 || level.getBlockState(p).isAir());
             if (!g.pillarBlocks.isEmpty() && g.pillarBlocks.stream().anyMatch(p -> p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY())) { // (only a pillar under him: his hole's cover blocks round him are the tidy pass's, and Pillar(-1) did nothing with them, queued again every few ticks)
                 ClaudeMod.LOGGER.info("[Claude life] cleaning up: taking down his pillar ({} blocks)", g.pillarBlocks.size());
                 g.tasks.add(new Task.Pillar(-1));

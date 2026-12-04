@@ -10664,6 +10664,7 @@ public final class ClaudeBodyTest {
             case 1825: return st1825(stage, t, c, h, level, mock);
             case 1826: return st1826(stage, t, c, h, level, mock);
             case 1827: return st1827(stage, t, c, h, level, mock);
+            case 1828: return st1828(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35002,6 +35003,35 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+    private static int s1828Seen;
+    /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
+    private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), far1 = o.offset(4000, 0, 0), far2 = o.offset(0, 0, 4000);
+        if (t[0] == 1) { scenarioReset(c); s1828Seen = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            flatBox(h);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.BEEF, 4));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f);
+            level.setDayTime(6000);
+            c.tempStations.add(far1); c.myStations.add(far2);
+        }
+        if (t[0] > 10) {
+            if (t[0] % 45 == 0) com.claudemod.director.Kit.foodAsk(c);
+            if (level.getChunkSource().hasChunk(far1.getX() >> 4, far1.getZ() >> 4)) s1828Seen |= 1;
+            if (level.getChunkSource().hasChunk(far2.getX() >> 4, far2.getZ() >> 4)) s1828Seen |= 2;
+            if (t[0] == 110) {
+                boolean kept = c.tempStations.contains(far1);
+                c.tempStations.remove(far1); c.myStations.remove(far2); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+                check((s1828Seen & 1) == 0, "his station pickup loaded the chunk of a temp station 4000 blocks off on the server thread (the 12-02 freeze)");
+                check((s1828Seen & 2) == 0, "his food ask loaded the chunk of a station of his 4000 blocks off on the server thread (the 1.6 s lag ticks)");
+                check(kept, "the temp station 4000 off dropped from his list unseen");
+                pass(stage, t, "stations in unloaded chunks left unread: no chunk loaded, the temp station kept");
+            }
+        }
+        return true;
+    }
+
     /** Stage 1813 (live 02:24:48-02:41 11-29 World 17, his mine by the aquifer at -45,15,-753): floating at the top of a 1x1 flooded shaft (water y9..y15, air over it), the gravel beside his top cell dug by hand at 0.002 a tick (under water and no floor: 25x), he sank to the bottom, came up for air at 119, the crack started over: 16+ min, "the dig itself ran 199 of 200 ticks, crack 0.93". Here: the shaft and the gravel beside its top: it's out in player time, no dive for air. */
     private static BlockPos s1813O; private static int s1813Low = 9999;
     private static boolean st1813(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

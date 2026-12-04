@@ -106,6 +106,22 @@ public final class Persona {
                 """;
 
     /** Claude plans his own play like a real player: the live part, after LIFE_GUIDE (situation, goals, skills open now), the ask last. */
+    /** Added to the plan turn when a step failed twice the same way: the think-through. It names no trick: what he finds is his own. */
+    public static String blockedTurn(String blocked) {
+        return """
+
+                YOU ARE BLOCKED, AND THIS ONE IS YOURS TO THINK THROUGH
+                What failed: %s
+                Before any step, think it through the way the best player you know would:
+                1. What is really going on? The failure line and YOUR SITUATION are evidence. Ask why the thing was missing: the wrong place, the wrong time, something not there yet, or something that was never what you took it for (what did you actually see of it, and what would you see if it were real?).
+                2. What was the step for? The end you are after, not the step. The step was one way to it.
+                3. Every way a player could get to that end, from everything you know of this game, well beyond the usual way: another source of it; making or setting up yourself what is missing; a mechanic of the game that produces it; somewhere else that has it; a different order. Where the world lacks what you need, a good player creates the conditions for it. Your hands reach anything a player's do (place_at, dig_at, use_on, use_entity, gui, craft, find, look_up), so a way is open to you if a player could do it.
+                4. Weigh each against the facts: what you carry and have in your chests, what you have seen and where, how far, how long, how risky. Take the quickest that will really work. If a fact you need is missing, the first steps are the looking (find, look_up, a walk to where it can be seen), and you plan again from what they show.
+                Do not plan the failed step again unchanged. Do not drop the end for some other job unless every way to it truly waits on something, and then say in "why" what it waits on.
+                In "why": what you worked out was going on, and why this way beats the others you weighed.
+                """.formatted(blocked);
+    }
+
     public static String lifeTurn(String playerName, String situation, List<String> skills, String goal, String theirGoal) {
         return """
                 You are playing Minecraft in %s's world. Plan what you do next, the way HOW TO PLAN (at the top) says.

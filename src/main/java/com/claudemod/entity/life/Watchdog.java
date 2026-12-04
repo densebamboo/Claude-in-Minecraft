@@ -315,6 +315,13 @@ public final class Watchdog {
             ClaudeMod.LOGGER.info("[Claude watchdog] TRIP {}: \"{}\" {} times: the {} it lacks first (collect {}), then the step again (Watchdog.skillRan)", sk, result, e[0], lacks, gat);
             return;
         }
+        if (r == 0) { // the first time round it is his to think through: what is going on, what the step was for, every way a player could get there (live 14:20 12-04: use_entity villager fletcher refused twice in 8 s where he took three planks for a village; skipped, "could you help with that?" said 28 s into the job, the trade dropped for good two minutes on)
+            g.blockedOn = sk + " -> " + result + " (" + e[0] + " times in " + Math.max(1, (now(g) - e[1]) / 20) + " s)";
+            g.nextPlanTick = Math.min(g.nextPlanTick, g.tickCount);
+            ClaudeMod.LOGGER.info("[Claude watchdog] TRIP {}: \"{}\" {} times: his to think through (the next plan is asked what is going on and for every way to what the step was for); no skip, nobody asked (Watchdog.skillRan)", sk, result, e[0]);
+            s.skills.remove(k);
+            return;
+        }
         g.failCount.put(fk, 3); // (the plan runner skips a step at 3: the planner picks another way)
         String line = sk.replace('_', ' ') + " keeps failing: " + result.substring(result.indexOf(':') + 1).trim() + " (" + e[0] + " times in " + Math.max(1, (now(g) - e[1]) / 20) + " s"
                 + (r > 0 ? ", " + triedFirst(step.skill(), lacks) + " and it still failed" : "") + "). doing something else for now, could you help with that?";
@@ -331,7 +338,7 @@ public final class Watchdog {
     /** What a collect step gets for it (the same words the craft skill's own gather uses), or null. */
     /** What rung 0 did before this trip, said as it was (live 03:41: "got more null first" when it had gone to obtain the iron). */
     static String triedFirst(String skill, String lacks) {
-        return gatherable(lacks) != null ? "got more " + gatherable(lacks) + " first" : "craft".equals(skill) && lacks != null ? "went for the " + lacks.replace('_', ' ') + " first" : "tried another way first";
+        return gatherable(lacks) != null ? "got more " + gatherable(lacks) + " first" : "craft".equals(skill) && lacks != null ? "went for the " + lacks.replace('_', ' ') + " first" : "thought it through and tried another way first";
     }
     static String gatherable(String lacks) {
         if (lacks == null) return null;

@@ -287,7 +287,7 @@ public final class ClaudeLife {
             if (g.tickCount % 20 == 11 && foodToEat(g, true) == null) eatIfHungry(g, player); // ponytail: the user 16:50, nothing to eat in the Nether: hoglins in the crimson forest, cooked into porkchops (this branch never ran the hunt)
             if (g.tickCount % 200 == 77) netherFood(g, (ServerLevel) g.level()); // the food trip away from home too: eatIfHungry only takes an animal in sight with no monster within 16, never true here (live 04:00-04:23 11-07: 6 meals in, 45 min on the highway, starved to 0 and a magma cube finished him)
             mlg(g, (ServerLevel) g.level());
-            if (g.planning && g.tickCount - g.planStartTick > 20 * 45) g.planning = false;
+            if (g.planning && g.tickCount - g.planStartTick > planWait(g)) g.planning = false;
             if (g.tickCount % 200 == 3) logWhere(g, player, g.level() == player.level() ? g.distanceTo(player) : -1);
             if (g.tickCount % 1200 == 9) ClaudeMod.LOGGER.info("[Claude life] away in {} at {} (health {}, food {})", g.level().dimension().location(), g.blockPosition().toShortString(), (int) g.getHealth(), g.getFoodData().getFoodLevel());
             if (g.tickCount % 20 == 13) com.claudemod.entity.life.TempLedger.tick(g, (ServerLevel) g.level()); // his blocks put down for now, away too: this branch returned before it, nothing in the Nether came back up (the user 11-10, 1868 blocks; stage 1393)
@@ -498,7 +498,7 @@ public final class ClaudeLife {
             if (!g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) g.nextPlanTick = g.tickCount; // and then their request again
             ClaudeMod.LOGGER.info("[Claude life] respawned: going back for his things first");
         }
-        if (g.planning && g.tickCount - g.planStartTick > 20 * 45) { // an answer that never came back (timeout, a dropped callback): he stops waiting for it
+        if (g.planning && g.tickCount - g.planStartTick > planWait(g)) { // an answer that never came back (timeout, a dropped callback): he stops waiting for it
             g.planning = false;
             ClaudeMod.LOGGER.warn("[Claude] a plan asked for 45s ago never came back: going on without it");
             planFallback(g, player, "the plan never came back"); // (08:31-09:03 11-04: 25 min idle, 14 of these, nothing in the gap)
@@ -1897,7 +1897,7 @@ public final class ClaudeLife {
 
     private static void startPlan(ClaudeEntity g, ServerPlayer player) {
         g.planning = true;
-        g.planStartTick = g.tickCount;
+        g.planStartTick = g.tickCount; g.thinkingThrough = false;
         g.nextPlanTick = g.tickCount + PLAN_GAP_TICKS;
 
         List<String> skills = availableSkills(g, player);
@@ -1921,11 +1921,13 @@ public final class ClaudeLife {
         String sit;
         try { sit = situation(g, player); } catch (RuntimeException e) { g.planning = false; ClaudeMod.LOGGER.error("[Claude plan] the plan's prompt hit an error: no plan asked (ClaudeLife.startPlan)", e); planFallback(g, player, "the plan's prompt hit an error"); return; } // (08:31 11-04 a MindLog parse error here, every plan for 25 min)
         for (String ln : sit.split("\n")) if (ln.startsWith("you see: ") || ln.startsWith("you hear: ")) ClaudeMod.LOGGER.info("[Claude plan] the plan was told: {} (ClaudeLife.startPlan)", ln); // (review-190: a plan read "four endermen in view" with none within 48; what it was given goes on the log)
-        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal); // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
+        final String blocked = g.blockedOn; g.blockedOn = null; // (one think-through a block, asked now whatever comes back; the same failure again is the watchdog's next rung)
+        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + (blocked == null ? "" : Persona.blockedTurn(blocked)); // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
         final int planStarted = g.tickCount;
         java.util.concurrent.CompletableFuture<com.google.gson.JsonObject> ask;
         try {
-            ask = ClaudeApi.plan(player, turn, simpleToPlan(g, player));
+            ask = blocked != null ? ClaudeApi.think(player, turn) : ClaudeApi.plan(player, turn, simpleToPlan(g, player));
+            g.thinkingThrough = blocked != null;
         } catch (RuntimeException e) { // a request that can't even be sent: never leaves him "thinking"
             g.planning = false;
             ClaudeMod.LOGGER.warn("[Claude] planning couldn't start: {}", e.toString());
@@ -1947,6 +1949,7 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.info("[Claude plan] dropped: they changed things while it was being made");
                 return;
             }
+            if (blocked != null) { g.failCount.clear(); ClaudeMod.LOGGER.info("[Claude think] thought through \"{}\" in {} s: {} (ClaudeLife.startPlan)", blocked, (g.tickCount - planStarted) / 20, d.get("why").getAsString()); } // (the thought-out way starts clean: a verb skipped for failing may be the right one now)
             g.goal = d.get("goal").getAsString();
             String signature = d.getAsJsonArray("steps").toString();
             g.planRepeats = signature.equals(g.lastPlan) ? g.planRepeats + 1 : 0;
@@ -13877,6 +13880,8 @@ public final class ClaudeLife {
      * A plain job with nothing going wrong, so the fast model can plan it: no recent failures, they're
      * not in danger, and the goal is short and single ("get wood", not "get iron then build a house and...").
      */
+    /** How long he waits on the planner: 45 s for a plan, 250 s for a think-through (120 s a try, one retry). */
+    static int planWait(ClaudeEntity g) { return g.thinkingThrough ? 20 * 250 : 20 * 45; }
     private static boolean simpleToPlan(ClaudeEntity g, ServerPlayer player) {
         if (!g.failCount.isEmpty() || inDanger(g, player)) return false;
         String goal = (g.playerGoal.isBlank() ? g.goal : g.playerGoal).toLowerCase();
@@ -14433,7 +14438,7 @@ public final class ClaudeLife {
         StringBuilder sb = new StringBuilder();
         g.failCount.forEach((skill, n) -> {
             if (n >= 2) sb.append("\n").append(skill).append(" failed ").append(n).append("x in a row (")
-                    .append(g.failReason.get(skill)).append("): don't plan it again until you fix that reason; do something else");
+                    .append(g.failReason.get(skill)).append("): the same step unchanged fails the same way; fix that reason first, or get to what the step was for another way");
         });
         return sb.length() == 0 ? "" : "\nKEEPS FAILING:" + sb;
     }
@@ -14833,7 +14838,7 @@ public final class ClaudeLife {
         }
         String seen = on + " arrows on me, " + (spot == null ? "none in my chests" : spot.count() + " in my chest " + spot.dist() + " blocks off") + ", no skeleton about" + (prey != null ? " I'm fit for" : "") + (flintWhy != null ? ", " + flintWhy : "") + (featherWhy != null ? ", " + featherWhy : "");
         if (dry) return seen;
-        String fletch = ""; { var vil = knownVillage(g, 600, s0 -> true); if (vil != null) { BlockPos vc = vil.nearestCell(g.position()); fletch = "; or trade for them: a village's fletcher sells 16 arrows an emerald and pays an emerald for 32 sticks (the village you saw is " + (int) Math.sqrt(vc.distToCenterSqr(g.position())) + " blocks off at " + vc.toShortString() + ": go_to village, then find villager, use_entity villager fletcher, gui trade <n>)"; } } // (a player's other way to a quiver, said where the usual ones run dry: his to weigh)
+        String fletch = ""; { var vil = knownVillage(g, 600, s0 -> s0.sure()); final boolean vSure = vil != null; if (vil == null) vil = knownVillage(g, 600, s0 -> true); /* (a village by its bell first; buildings alone are said as buildings: live 14:15 12-04 stairs and planks seen in passing were "the village you saw", and he walked 600 blocks between three such spots with never a villager in sight, stage 1841) */ if (vil != null) { BlockPos vc = vil.nearestCell(g.position()); fletch = "; or trade for them: a village's fletcher sells 16 arrows an emerald and pays an emerald for 32 sticks (" + (vSure ? "the village you saw is " : "buildings you saw that may be a village, with no bell and no villager seen there yet, are ") + (int) Math.sqrt(vc.distToCenterSqr(g.position())) + " blocks off at " + vc.toShortString() + (vSure ? ": go_to village, then find villager, use_entity villager fletcher, gui trade <n>)" : ": a look there first, find villager says who is about)"); } } // (a player's other way to a quiver, said where the usual ones run dry: his to weigh)
         String waitDay = arrowsWaitDay(g, level, hard, seen); if (waitDay != null) return waitDay + fletch;
         ClaudeMod.LOGGER.info("[Claude life] get_arrows: nothing to get arrows from right now ({}): the want waits, the plan moves on (ClaudeLife.getArrows)", seen);
         return "done: no arrows to be had right now (" + seen + "): skeletons at night, flint from gravel, feathers off chickens" + (hard ? "; the bow row is the run's next must" : "") + fletch;

@@ -120,6 +120,15 @@ public final class ClaudeApi {
                    "where": {"type": "string", "enum": ["near_you", "near_them", "looked_at", "exact_them", "exact"]}}}}}}
             """).getAsJsonObject();
 
+    private static final JsonObject THINK_SCHEMA = PLAN_SCHEMA.deepCopy(); // (a plan's shape; its own object so the call gets the long timeout and the room to reason)
+    /** A blocked need thought through (Persona.blockedTurn in the turn): a plan back from the think model, 16000 tokens and 120 s for it. */
+    public static CompletableFuture<JsonObject> think(ServerPlayer player, String turn) {
+        String model = Config.THINK_MODEL.get().isBlank() ? Config.PLAN_MODEL.get() : Config.THINK_MODEL.get();
+        ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {} (ClaudeApi.think)", model);
+        return complete(Persona.systemPrompt(player.getGameProfile().getName()), Persona.LIFE_GUIDE, contextFor(player, "", turn), THINK_SCHEMA, "high", model)
+                .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
+    }
+
     /** Rewrites Claude's long-term notes about the player from what they have done. */
     public static CompletableFuture<JsonObject> observe(String notesPrompt) {
         return complete(Persona.OBSERVER_SYSTEM, notesPrompt, READ_SCHEMA, "medium", Config.PLAN_MODEL.get())
@@ -229,10 +238,10 @@ public final class ClaudeApi {
     public static java.nio.file.Path captureDir() { return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("claude-capture"); }
     static boolean capturing() { return java.nio.file.Files.isDirectory(captureDir()) && CAPTURED.get() < 120; }
     /** The review runs in the background with nothing waiting on it and took 14-19 s when it got through (live 11-05: every call after 03:04 hit the shared 20 s limit), so it gets 120 s. */
-    static long timeoutMs(JsonObject schema) { return schema == REVIEW_SCHEMA ? 120_000 : Config.REQUEST_TIMEOUT_MS.get(); }
+    static long timeoutMs(JsonObject schema) { return schema == REVIEW_SCHEMA || schema == THINK_SCHEMA ? 120_000 : Config.REQUEST_TIMEOUT_MS.get(); }
 
     public static String kindOf(JsonObject schema, String effort) {
-        return schema == PLAN_SCHEMA ? "plan-" + effort : schema == SPEECH_SCHEMA ? "chat" : schema == LINE_SCHEMA ? "line" : schema == READ_SCHEMA ? "notes" : schema == REVIEW_SCHEMA ? "review" : "other";
+        return schema == PLAN_SCHEMA ? "plan-" + effort : schema == THINK_SCHEMA ? "think" : schema == SPEECH_SCHEMA ? "chat" : schema == LINE_SCHEMA ? "line" : schema == READ_SCHEMA ? "notes" : schema == REVIEW_SCHEMA ? "review" : "other";
     }
     /** Saves one request body (no key: that's a header) while capturing; a failure never touches the call. */
     public static void capture(String kind, JsonObject body) {
@@ -281,7 +290,7 @@ public final class ClaudeApi {
         body.add("messages", messages);
         body.add("output_config", effort);
         // Thinking counts toward max_tokens; reply length is held by the prompt and cleanReply's cap.
-        body.addProperty("max_tokens", schema == REVIEW_SCHEMA ? 16000 : 4096); // room for thinking plus the answer; only used tokens are billed (a review of 5 minutes ran past 4096)
+        body.addProperty("max_tokens", schema == REVIEW_SCHEMA || schema == THINK_SCHEMA ? 16000 : 8192); // (8192: live 12-04 a plan's thinking took all 4096 and no plan came back) // room for thinking plus the answer; only used tokens are billed (a review of 5 minutes ran past 4096)
         return body;
     }
 
@@ -290,10 +299,10 @@ public final class ClaudeApi {
             throw new RuntimeException("Claude HTTP " + response.statusCode() + ": " + errorMessage(response.body()));
         }
         JsonObject root = JsonParser.parseString(response.body()).getAsJsonObject();
-        if (Config.DEBUG_LOGGING.get() && root.has("usage")) {
+        if (root.has("usage")) { // (always: what each call cost is read off the log, not guessed)
             JsonObject u = root.getAsJsonObject("usage");
-            ClaudeMod.LOGGER.info("[Claude] tokens: in={} cached={} cache_write={} out={}",
-                    u.get("input_tokens"), u.get("cache_read_input_tokens"), u.get("cache_creation_input_tokens"), u.get("output_tokens"));
+            ClaudeMod.LOGGER.info("[Claude] tokens ({}): in={} cached={} cache_write={} out={}",
+                    root.get("model"), u.get("input_tokens"), u.get("cache_read_input_tokens"), u.get("cache_creation_input_tokens"), u.get("output_tokens"));
         }
         String stop = root.has("stop_reason") && !root.get("stop_reason").isJsonNull() ? root.get("stop_reason").getAsString() : "";
         if (stop.equals("refusal")) {

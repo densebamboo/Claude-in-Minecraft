@@ -10674,6 +10674,8 @@ public final class ClaudeBodyTest {
             case 1835: return st1835(stage, t, c, h, level, mock);
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
+            case 1840: return st1840(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35340,6 +35342,63 @@ public final class ClaudeBodyTest {
             check(gone, "setup: his record wasn't cleared for the relaunch");
             check(was.equals(is), "the village he saw (" + was + ") came back from his save as " + is);
             pass(stage, t, "a village he saw is still on his record after a relaunch");
+        }
+        return true;
+    }
+
+    /** Stage 1840: a step that fails twice the same way is his to think through first (live 14:20 12-04: use_entity villager fletcher refused twice in 8 s; the step was skipped, "could you help with that?" was said 28 s into the job and the trade dropped two minutes on). The second failure sets blockedOn (the step, its reason, the count) for the next plan's think-through, with no skip and nobody told; the turn's block names what failed and no trick. The same failure twice more after that: now the skip, and the line to them says he thought it through. */
+    private static boolean st1840(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Watchdog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            c.blockedOn = null; c.failCount.clear();
+            var st = new com.claudemod.entity.life.Skills.Step("use_entity", "villager fletcher", 1);
+            String r = "failed: use_entity villager fletcher: no villager in sight or earshot within 24 (go where they are first)", told0 = com.claudemod.entity.life.Watchdog.lastTold(c);
+            com.claudemod.entity.life.Watchdog.skillRan(c, st, r);
+            check(c.blockedOn == null, "one failure is already a block: " + c.blockedOn);
+            com.claudemod.entity.life.Watchdog.skillRan(c, st, r);
+            String b = c.blockedOn;
+            check(b != null && b.contains("use_entity villager fletcher") && b.contains("no villager in sight") && b.contains("2 times"), "the second identical failure didn't become his to think through (blockedOn " + b + ")");
+            check(c.failCount.getOrDefault("use_entity villager fletcher", 0) < 3, "the step was skipped before he thought about it (failCount " + c.failCount + ")");
+            check(com.claudemod.entity.life.Watchdog.lastTold(c).equals(told0), "they were asked for help before he thought about it: \"" + com.claudemod.entity.life.Watchdog.lastTold(c) + "\"");
+            String turn = com.claudemod.llm.Persona.blockedTurn(b);
+            check(turn.contains("YOU ARE BLOCKED") && turn.contains(b), "the think-through's turn doesn't say what failed: " + turn);
+            check(!turn.toLowerCase().contains("fletch") || turn.indexOf(b) >= 0 && !turn.replace(b, "").toLowerCase().contains("fletch"), "the think-through's turn hands him a way (it names fletching outside the failure line)");
+            c.blockedOn = null; // (the plan took it; the thought-out way fails the same way)
+            com.claudemod.entity.life.Watchdog.skillRan(c, st, r); com.claudemod.entity.life.Watchdog.skillRan(c, st, r);
+            String said = com.claudemod.entity.life.Watchdog.lastTold(c);
+            check(c.blockedOn == null, "a second think-through of the same block: " + c.blockedOn);
+            check(c.failCount.getOrDefault("use_entity villager fletcher", 0) >= 3, "after the think-through failed too the step isn't skipped (failCount " + c.failCount + ")");
+            check(said.contains("use entity villager fletcher") && said.contains("thought it through"), "the line to them doesn't say he thought it through first: \"" + said + "\"");
+            c.failCount.clear(); c.failReason.clear(); com.claudemod.entity.life.Watchdog.reset(c);
+            pass(stage, t, "twice-failed: his to think through, no skip, nobody asked; failed again after: skipped and told \"" + said + "\"");
+        }
+        return true;
+    }
+
+    /** Stage 1841: three planks are not a village. Building blocks in view put a "maybe village" on his record; the arrows skill's trade line must say what he saw (buildings that may be a village, nobody and no bell seen), never "the village you saw" (live 14:15-14:23 12-04: oak stairs and planks seen in passing were "the village" to his planner, which walked 600 blocks between three of them for a fletcher; no villager was ever in sight). With a bell seen it is a village, said plainly. */
+    private static boolean st1841(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); com.claudemod.entity.life.Perception.reset(c); for (int z = 7; z <= 9; z++) level.setBlock(h.absolutePos(new BlockPos(7, 2, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+        if (t[0] >= 50 && t[0] <= 120) {
+            c.tasks.clear(); c.dropCurrent = true; c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setXRot(0);
+            com.claudemod.entity.life.Perception.scanStructures(c, level);
+            var v = com.claudemod.director.ClaudeLife.knownVillage(c, 600, s -> true);
+            if (v == null && t[0] < 120) return true;
+            String maybe = v == null ? null : com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "get_arrows", "arrow", 32);
+            boolean unsure = v != null && !v.sure();
+            level.setBlock(h.absolutePos(new BlockPos(7, 3, 8)), Blocks.BELL.defaultBlockState(), 3); // (a new cell: one already on the sighting is not looked at again)
+            for (int i = 0; i < 3; i++) com.claudemod.entity.life.Perception.scanStructures(c, level);
+            var v2 = com.claudemod.director.ClaudeLife.knownVillage(c, 600, s -> s.sure());
+            String sure = v2 == null ? null : com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "get_arrows", "arrow", 32);
+            com.claudemod.entity.life.Perception.reset(c); c.saveMine(mock[0]);
+            hEnd(c, level, o);
+            check(unsure, "setup: three planks in view put no unsure village on his record (" + (v == null ? "none" : "sure " + v.sure()) + ")");
+            check(maybe != null && maybe.contains("fletcher") && !maybe.contains("the village you saw") && maybe.contains("may be a village"), "three planks were called a village in the trade line: " + maybe);
+            check(sure != null && sure.contains("the village you saw"), "setup: with its bell seen the trade line doesn't name the village: " + sure);
+            pass(stage, t, "buildings seen: \"may be a village\"; its bell seen: \"the village you saw\"");
         }
         return true;
     }

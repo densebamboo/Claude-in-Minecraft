@@ -158,6 +158,8 @@ public class ClaudeEntity extends ServerPlayer {
     }  // "this is your mine": the staircase there becomes his       // the job he was on when they said "follow me" (picked back up on "continue")
     public int playerGoalTick = -100000;
     public String lastSkillLine = "";
+    @Nullable public String blockedOn; // a step that failed twice the same way, with its reason: the next plan is a think-through of it (Watchdog.skillRan sets it, ClaudeLife.startPlan takes it)
+    public boolean thinkingThrough; // that think-through is out: he waits longer for it than for a plan
     public Skills.Step lastStep = null;
     public String lastPlan = "";
     /** Why he's doing what he's doing: the reasoning behind his current plan (or "they asked: ..."). */

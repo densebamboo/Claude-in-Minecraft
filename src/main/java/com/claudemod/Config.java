@@ -22,6 +22,10 @@ public class Config {
             .comment("Model for his hard reasoning: multi-step plans with something to work out, and his notes on you.")
             .define("planModel", "claude-sonnet-5-5");
 
+    public static final ModConfigSpec.ConfigValue<String> THINK_MODEL = BUILDER
+            .comment("Model for thinking a blocked need through: a step that failed twice the same way gets one deliberate think (what is going on, every way a player could get there) with room to reason. A few calls an hour. Empty: the plan model.")
+            .define("thinkModel", "");
+
     public static final ModConfigSpec.IntValue REQUEST_TIMEOUT_MS = BUILDER
             .comment("HTTP timeout for Claude requests, milliseconds.")
             .defineInRange("requestTimeoutMs", 60000, 1000, 180000); // (high-effort plans can think past 20 s; a timeout re-sends the whole call)

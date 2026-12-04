@@ -443,19 +443,33 @@ public final class FarSight {
         Vec3 eye = g.getEyePosition(), c = Vec3.atCenterOf(cell); Vec3 v = c.subtract(eye);
         return "about " + about(v.length()) + " blocks " + words(new Vec3(v.x, 0, v.z)) + vert(v.y);
     }
-    /** For truthFor: the structures and landmarks he has seen in this dimension, nearest first. */
+    /** How much a sighting says "this is one": 1 a sign of the thing itself (a bell, a dirt path, nether brick), 0 only the blocks any building is made of, -1 such a building by his own chests or stations (his own place, or theirs). */
+    public static int weight(ClaudeEntity g, Perception.Sighting s) {
+        if (s.block() == null || !s.block().endsWith("(a building)")) return 1;
+        for (BlockPos p : g.storageChests) if (s.near(p, 16)) return -1;
+        for (BlockPos p : g.myStations) if (s.near(p, 16)) return -1;
+        return 0;
+    }
+    /** For truthFor and his planner: the structures and landmarks he has seen in this dimension: the best of each kind (the stronger sign, then the nearer), then the nearest others, each with how much of it he saw. */
     public static String seenLine(ClaudeEntity g) {
         List<Perception.Sighting> l = new ArrayList<>(Perception.landmarks(g)); if (l.isEmpty()) return "none yet";
         Vec3 eye = g.getEyePosition();
-        l.sort(java.util.Comparator.comparingDouble(s -> Vec3.atCenterOf(s.nearestCell(eye)).distanceTo(eye)));
+        java.util.Comparator<Perception.Sighting> byDist = java.util.Comparator.comparingDouble(s -> Vec3.atCenterOf(s.nearestCell(eye)).distanceTo(eye));
+        l.sort(byDist);
+        java.util.Map<String, Perception.Sighting> bestOf = new java.util.LinkedHashMap<>(); // (the best of each kind is always said: a village's paths 280 off were crowded out by the six things nearest his base)
+        for (Perception.Sighting s : l) { Perception.Sighting b = bestOf.get(s.id()); if (b == null || weight(g, s) > weight(g, b)) bestOf.put(s.id(), s); }
+        List<Perception.Sighting> pick = new ArrayList<>(bestOf.values());
+        for (Perception.Sighting s : l) { if (pick.size() >= 8) break; if (!pick.contains(s)) pick.add(s); }
+        pick.sort(byDist);
         List<String> out = new ArrayList<>();
-        for (Perception.Sighting s : l) {
-            if (out.size() >= 6) break;
+        for (Perception.Sighting s : pick) {
             BlockPos n = s.nearestCell(eye); int ago = Math.max(0, (g.tickCount - s.tick()) / 20);
-            out.add(s.block() + " (" + (s.sure() ? "" : "maybe ") + kindName(s.id()) + ") " + where(g, n) + " (seen " + (ago < 120 ? ago + " s" : ago / 60 + " min") + " ago; nearest block of it you saw " + n.getX() + " " + n.getY() + " " + n.getZ() + ")");
+            out.add(s.block() + " (" + (s.sure() ? "" : "maybe ") + kindName(s.id()) + (weight(g, s) < 0 ? ", by your own chests: your own place or theirs" : "") + ") " + where(g, n) + " (" + s.size() + " block(s) of it seen, last " + (ago < 120 ? ago + " s" : ago / 60 + " min") + " ago; nearest block of it you saw " + n.getX() + " " + n.getY() + " " + n.getZ() + ")");
         }
         return String.join("; ", out) + ". To go to one: go_to with its kind (\"fortress\") or those coordinates";
     }
+    /** For his planner: what he has seen far off ("" with nothing on record). */
+    public static String planLine(ClaudeEntity g) { String s = seenLine(g); return s.equals("none yet") ? "" : "SEEN FAR (on your record, by your own eyes; a \"maybe\" is a sign of one, not a sure one yet: a look there settles it): " + s + "\n"; }
     /** For truthFor: what his eyes met on his last look. */
     public static String viewLine(ClaudeEntity g) {
         View v = view(g); if (v.tick < -1000 || v.tick > g.tickCount) return "not looked yet";
@@ -575,6 +589,8 @@ public final class FarSight {
     }
 
     /** go_to with a kind ("fortress", "village", "landmark"): the nearest cell he saw of the nearest one, or null (none seen; or not a kind word). */
+    /** For a stage: a block he has just seen, put on his record as his own eyes would. */
+    public static Perception.Sighting testSaw(ClaudeEntity g, ServerLevel level, BlockPos p) { return addSeen(g, level, p, level.getBlockState(p), Math.sqrt(p.distToCenterSqr(g.position())), "a stage"); }
     public static BlockPos goTarget(ClaudeEntity g, String target) {
         String kind = kindWord(target); if (kind == null || target.matches(".*-?\\d+[ ,_]+-?\\d+[ ,_]+-?\\d+.*")) return null;
         Vec3 at = g.position();

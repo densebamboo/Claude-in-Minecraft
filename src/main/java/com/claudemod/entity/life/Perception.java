@@ -527,6 +527,8 @@ public final class Perception {
         public String block() { return block; }
         /** A sure sign (nether brick, a bell), not a maybe (mossy cobblestone, obsidian). */
         public boolean sure() { return sure; }
+        /** How many blocks of it he has seen. */
+        public int size() { return cells.size(); }
         public java.util.Collection<BlockPos> cells() { return java.util.Collections.unmodifiableCollection(cells); }
         /** The box of the cells he saw. */
         public net.minecraft.world.level.levelgen.structure.BoundingBox seen() { return new net.minecraft.world.level.levelgen.structure.BoundingBox(minX, minY, minZ, maxX, maxY, maxZ); }
@@ -546,7 +548,8 @@ public final class Perception {
     /** The nearest one of a kind he has seen here ("fortress", "bastion_remnant", "temple", "portal", "*" any), by its nearest seen cell; null: none seen. */
     public static Sighting nearestLandmark(ClaudeEntity g, String kind) {
         Sighting best = null; double bd = Double.MAX_VALUE; Vec3 at = g.getEyePosition();
-        for (Sighting s : landmarks(g)) { if (!FarSight.kindMatches(kind, s.id)) continue; double d = s.nearestCell(at).distToCenterSqr(at); if (d < bd) { bd = d; best = s; } }
+        int bw = Integer.MIN_VALUE; // (the stronger sign first, then the nearer: the planks by his own chests were "the village" 9 blocks off while a village's dirt paths sat on his record 280 off, live 15:24 12-04, stage 1845)
+        for (Sighting s : landmarks(g)) { if (!FarSight.kindMatches(kind, s.id)) continue; int w = FarSight.weight(g, s); double d = s.nearestCell(at).distToCenterSqr(at); if (w > bw || w == bw && d < bd) { bw = w; bd = d; best = s; } }
         return best;
     }
     /** Each second: the structure blocks close by in his view (FarSight.nearScan). */

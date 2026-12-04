@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35378,6 +35378,9 @@ public final class ClaudeBodyTest {
               com.claudemod.director.Lessons.onTrial(id, b1, "the skeleton is 39 east: walk there first", "go_to 54 70 -66 x1; fight skeleton x3", "think", 2, true);
               com.claudemod.director.Lessons.stepRan(id, "go_to 54 70 -66", "heading over there"); com.claudemod.director.Lessons.judge(id);
               check(com.claudemod.director.Lessons.worked(b1) == null, "a way cut short after 1 of 2 steps was counted as working");
+              com.claudemod.director.Lessons.onTrial(id, b1, "the skeleton is 39 east: walk there first", "go_to 54 70 -66 x1; fight skeleton x3", "think", 2, true); // (live 15:24 12-04: the first step broke into three of its own, their results counted as the way's steps)
+              com.claudemod.director.Lessons.stepRan(id, "go_to 54 70 -66", "heading over there"); com.claudemod.director.Lessons.stepRan(id, "collect beef", "no cow in sight: walking south"); com.claudemod.director.Lessons.stepRan(id, "collect beef", "done: the kit's food is on me"); com.claudemod.director.Lessons.judge(id);
+              check(com.claudemod.director.Lessons.worked(b1) == null, "a way whose last step never ran was counted as working off the steps its first step broke into");
               com.claudemod.director.Lessons.onTrial(id, b1, "the skeleton is 39 east: walk there first", "go_to 54 70 -66 x1; fight skeleton x3", "think", 2, true);
               com.claudemod.director.Lessons.stepRan(id, "go_to 54 70 -66", "heading over there"); com.claudemod.director.Lessons.stepRan(id, "fight skeleton", "fighting the skeleton"); com.claudemod.director.Lessons.judge(id);
               com.claudemod.director.Lessons.reloadTest(); // (a relaunch: read back from the file)
@@ -35386,6 +35389,11 @@ public final class ClaudeBodyTest {
               check(com.claudemod.llm.Persona.lessonTurn(b9, w[0], w[1], w[2]).contains("go_to 54 70 -66 x1; fight skeleton x3"), "the planner's turn doesn't carry the way that worked");
               for (int i = 0; i < 2; i++) { com.claudemod.director.Lessons.onTrial(id, b9, w[0], w[1], "plan", 2, false); com.claudemod.director.Lessons.stepRan(id, "fight skeleton", "failed: no skeleton within 24 blocks of you or them"); com.claudemod.director.Lessons.judge(id); }
               check(com.claudemod.director.Lessons.worked(b1) == null && com.claudemod.director.Lessons.failedWay(b1) != null && com.claudemod.director.Lessons.failedWay(b1).contains("fight skeleton x3"), "a way that failed twice after working once is still handed out (worked " + java.util.Arrays.toString(com.claudemod.director.Lessons.worked(b1)) + ", failed way " + com.claudemod.director.Lessons.failedWay(b1) + ")");
+              String b2 = "smelt iron_ingot -> failed: no fuel (2 times in 9 s)";
+              com.claudemod.director.Lessons.onTrial(id, b2, "charcoal first", "smelt charcoal x4; smelt iron_ingot x8", "think", 2, true); com.claudemod.director.Lessons.stepRan(id, "smelt iron_ingot", "smelting"); com.claudemod.director.Lessons.judge(id);
+              check(com.claudemod.director.Lessons.worked(b2) != null, "setup: the way that ran clean is not on record as working");
+              com.claudemod.director.Lessons.cameBack(b2);
+              check(com.claudemod.director.Lessons.worked(b2) == null, "the same block straight back after a way \"worked\", and the way is still handed out as working");
               com.claudemod.director.Lessons.clearTest(); }
             c.failCount.clear(); c.failReason.clear(); com.claudemod.entity.life.Watchdog.reset(c);
             pass(stage, t, "twice-failed: his to think through, no skip, nobody asked; failed again after: skipped and told \"" + said + "\"");
@@ -35463,6 +35471,41 @@ public final class ClaudeBodyTest {
             check(third.isEmpty(), "the same diamond was a split twice: " + third);
             check(com.claudemod.entity.life.Splits.clock(20L * 3725).equals("1:02:05"), "the clock reads " + com.claudemod.entity.life.Splits.clock(20L * 3725) + " for 3725 s of play");
             pass(stage, t, "his run's clock: a first is a split once, read as h:mm:ss of play");
+        }
+        return true;
+    }
+
+    /** Stage 1845: the village he saw far off is the one he thinks of, not the planks by his own chests. Live 15:13-15:30 12-04: his record held a village's dirt paths (164 of them, 280 off) and another's 200 off, yet "go_to village" walked 9 blocks to the oak planks at his own base, his planner was told only the three structures nearest him, and his think-through wrote villages off ("the village was never real"). The stronger sign wins over the nearer maybe, a building at his own base is no village, and his situation names what he has seen far off, with how much of it. */
+    private static boolean st1845(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), chest = o.offset(3, 0, 3), path = o.offset(60, -1, 0);
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            com.claudemod.entity.life.Perception.reset(c);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); c.storageChests.add(chest);
+            for (int i = 0; i < 4; i++) level.setBlock(chest.offset(1 + i, 0, 1), Blocks.OAK_PLANKS.defaultBlockState(), 3); // (the wall of his own place, by his chest)
+            for (int i = 0; i < 4; i++) level.setBlock(path.offset(0, 0, i), Blocks.DIRT_PATH.defaultBlockState(), 3); // (a village's path, 60 off)
+            for (int k = 0; k < 4; k++) level.setBlock(o.offset(-6 - 2 * k, 0, 6), Blocks.OBSIDIAN.defaultBlockState(), 3); // (other things nearer than the path, as round his base)
+        }
+        if (t[0] == 20) {
+            for (int i = 0; i < 4; i++) com.claudemod.entity.life.FarSight.testSaw(c, level, chest.offset(1 + i, 0, 1));
+            for (int k = 0; k < 4; k++) com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(-6 - 2 * k, 0, 6));
+            for (int i = 0; i < 4; i++) com.claudemod.entity.life.FarSight.testSaw(c, level, path.offset(0, 0, i));
+            var near = com.claudemod.entity.life.Perception.nearestLandmark(c, "village"); BlockPos go = com.claudemod.entity.life.FarSight.goTarget(c, "village");
+            var known = com.claudemod.director.ClaudeLife.knownVillage(c, 600, s0 -> true); String sit = com.claudemod.director.ClaudeLife.situation(c, mock[0]);
+            int seen = com.claudemod.entity.life.Perception.landmarks(c).size();
+            level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3); c.storageChests.remove(chest);
+            for (int i = 0; i < 4; i++) { level.setBlock(chest.offset(1 + i, 0, 1), Blocks.AIR.defaultBlockState(), 3); level.setBlock(path.offset(0, 0, i), Blocks.DIRT.defaultBlockState(), 3); }
+            for (int k = 0; k < 4; k++) level.setBlock(o.offset(-6 - 2 * k, 0, 6), Blocks.AIR.defaultBlockState(), 3);
+            com.claudemod.entity.life.Perception.reset(c);
+            hEnd(c, level, o);
+            check(seen >= 3, "setup: " + seen + " sightings on his record, the planks, the obsidian and the path wanted");
+            check(near != null && "dirt path".equals(near.block()), "the village he thinks of is " + (near == null ? "none" : near.block() + " at " + near.saw().toShortString()) + ", not the dirt path 60 off");
+            check(go != null && go.closerThan(path, 6), "go_to village heads for " + (go == null ? "nowhere" : go.toShortString()) + ", not the dirt path at " + path.toShortString());
+            check(known != null && "dirt path".equals(known.block()), "the village skills' village is " + (known == null ? "none" : known.block()) + ", not the dirt path");
+            check(sit.contains("dirt path"), "his situation never names the dirt path he saw 60 off: the planner can't think of it");
+            pass(stage, t, "the stronger sign wins: the dirt path 60 off is his village, the planks by his chest are his own place; the planner hears of it");
         }
         return true;
     }

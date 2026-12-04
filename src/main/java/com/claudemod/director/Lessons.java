@@ -21,8 +21,8 @@ import net.neoforged.fml.loading.FMLPaths;
  */
 public final class Lessons {
     private Lessons() {}
-    static final class Lesson { String key, blocked, why, steps, model, lastFail = ""; int worked, failed; }
-    static final class Trial { String key; int left; String fail; }
+    static final class Lesson { String key, blocked, why, steps, model, lastFail = ""; int worked, failed; long wonAt; }
+    static final class Trial { String key, last; boolean reached; String fail; }
     private static Map<String, Lesson> all;
     private static final Map<UUID, Trial> trials = new java.util.HashMap<>();
 
@@ -49,20 +49,26 @@ public final class Lessons {
     public static void onTrial(UUID who, String blocked, String why, String steps, String model, int n, boolean fromThink) {
         String k = key(blocked); Lesson l = all().get(k);
         if (fromThink && (l == null || l.failed >= l.worked)) { boolean fresh = l == null; if (fresh) { l = new Lesson(); l.key = k; all().put(k, l); } else if (!steps.equals(l.steps)) { l.worked = 0; l.failed = 0; } l.blocked = blocked; l.why = why; l.steps = steps; l.model = model; save(); }
-        Trial t = new Trial(); t.key = k; t.left = Math.max(1, n); trials.put(who, t);
+        Trial t = new Trial(); t.key = k; t.last = steps.substring(steps.contains("; ") ? steps.lastIndexOf("; ") + 2 : 0).replaceAll(" x[0-9]+$", "").trim(); trials.put(who, t); // (the way's own last step: what it was for)
         ClaudeMod.LOGGER.info("[Claude learn] on trial for \"{}\": {} ({} step(s); {}) (Lessons.onTrial)", say(k), steps, n, fromThink ? "thought through just now" : "a way that worked before");
     }
     /** Each plan step's result while a way is on trial. */
     public static void stepRan(UUID who, String step, String result) {
         Trial t = trials.get(who); if (t == null || result == null) return;
-        if (result.startsWith("failed") && !result.contains("it's night") && !result.contains("it's day,")) { if (t.fail == null) t.fail = step + " -> " + result; } else t.left--;
+        if (result.startsWith("failed") && !result.contains("it's night") && !result.contains("it's day,")) { if (t.fail == null) t.fail = step + " -> " + result; } else if (step.equals(t.last)) t.reached = true; // (its own last step got its turn: the steps a step breaks into are not the way's steps; live 15:24 12-04 four of those counted as the four, "worked" with the arrows never crafted)
     }
-    /** The next plan is asked for: the way on trial is judged. Worked: its steps all ran and none failed. Failed: one did. Cut short (an order, a danger): no verdict. */
+    /** The next plan is asked for: the way on trial is judged. Worked: its last step got its turn and nothing failed. Failed: a step did. Cut short before its last step (an order, a danger, a replan): no verdict. */
     public static void judge(UUID who) {
         Trial t = trials.remove(who); if (t == null) return; Lesson l = all().get(t.key); if (l == null) return;
-        if (t.fail != null) { l.failed++; l.lastFail = t.fail; } else if (t.left <= 0) l.worked++; else { ClaudeMod.LOGGER.info("[Claude learn] the way on trial for \"{}\" was cut short ({} step(s) not run): no verdict (Lessons.judge)", say(t.key), t.left); return; }
+        if (t.fail != null) { l.failed++; l.lastFail = t.fail; } else if (t.reached) { l.worked++; l.wonAt = System.currentTimeMillis(); } else { ClaudeMod.LOGGER.info("[Claude learn] the way on trial for \"{}\" was cut short (its last step, {}, never ran): no verdict (Lessons.judge)", say(t.key), t.last); return; }
         save();
         ClaudeMod.LOGGER.info("[Claude learn] the way for \"{}\" {}: worked {} time(s), failed {} ({}) (Lessons.judge)", say(t.key), t.fail != null ? "did not work (" + say(t.fail) + ")" : "worked", l.worked, l.failed, l.steps);
+    }
+    /** The same block again within 10 minutes of a way "working" for it: it did not hold, the win is taken back. */
+    public static void cameBack(String blocked) {
+        Lesson l = all().get(key(blocked)); if (l == null || l.wonAt == 0 || System.currentTimeMillis() - l.wonAt > 600_000L) return;
+        l.wonAt = 0; l.worked = Math.max(0, l.worked - 1); l.failed++; l.lastFail = "the same block came back within minutes of it"; save();
+        ClaudeMod.LOGGER.info("[Claude learn] \"{}\" is back within minutes of the way that \"worked\": it did not hold, the win is taken back (worked {}, failed {}) (Lessons.cameBack)", say(l.key), l.worked, l.failed);
     }
     /** A way that has worked for this block more often than it failed: {why, steps, worked}; null with none. */
     public static String[] worked(String blocked) { Lesson l = all().get(key(blocked)); return l == null || l.worked <= l.failed ? null : new String[] {l.why, l.steps, String.valueOf(l.worked)}; }

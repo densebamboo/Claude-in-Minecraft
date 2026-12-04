@@ -226,6 +226,7 @@ public final class ClaudeLife {
 
     /** Where he is and what he's up to, every 10 s, in any dimension and state (a silent path is a bug). */
     static void logWhere(ClaudeEntity g, ServerPlayer player, double dist) {
+            com.claudemod.entity.life.Splits.look(g); // (his run's clock: anything first reached since the last look)
             BlockPos headed = g.currentTask instanceof Task.GoTo go ? go.pos() : g.getNavigation().getPath() != null ? g.getNavigation().getPath().getTarget() : null;
             ClaudeMod.LOGGER.info("[Claude where] (live build) at {}{} ({}, health " + (int) g.getHealth() + " food " + g.getFoodData().getFoodLevel()
                     + ", carrying logs " + g.inventory.count(s -> s.is(ItemTags.LOGS)) + " planks " + g.inventory.count(s -> s.is(ItemTags.PLANKS)) + " cobble " + g.inventory.count(s -> s.is(Items.COBBLESTONE)) + " deepslate " + g.inventory.count(s -> s.is(Items.COBBLED_DEEPSLATE))

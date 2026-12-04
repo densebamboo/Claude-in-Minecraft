@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35416,6 +35416,53 @@ public final class ClaudeBodyTest {
             check(maybe != null && maybe.contains("fletcher") && !maybe.contains("the village you saw") && maybe.contains("may be a village"), "three planks were called a village in the trade line: " + maybe);
             check(sure != null && sure.contains("the village you saw"), "setup: with its bell seen the trade line doesn't name the village: " + sure);
             pass(stage, t, "buildings seen: \"may be a village\"; its bell seen: \"the village you saw\"");
+        }
+        return true;
+    }
+
+    /** Stage 1843: an eye of ender thrown while afloat. find_stronghold's throw spot came out in open water (live 04:10 11-17, 02:10, 03:01 and 04:11 12-02: "landing first, then the throw" over and over till the plan runner stopped it as a circle; his 12 eyes sat unthrown from 11-14 on): afloat is as good as landed, the eye is in the air inside 15 s. */
+    private static boolean st1843(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), pool = h.absolutePos(new BlockPos(8, 1, 8));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.EyeHunt.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y >= -2; y--) level.setBlock(pool.offset(x, y, z), Blocks.WATER.defaultBlockState(), 3); // (3 deep: he floats, no bottom under his feet)
+            c.getInventory().items.set(0, new ItemStack(Items.ENDER_EYE, 2));
+            com.claudemod.entity.life.EyeHunt.testStronghold = g0 -> pool.offset(400, 0, 0);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(pool.getX() + 0.5, pool.getY(), pool.getZ() + 0.5);
+        }
+        if (t[0] == 40) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "", 1));
+        if (t[0] > 40) {
+            int eyes = c.inventory.count(x -> x.is(Items.ENDER_EYE)); boolean flying = !level.getEntitiesOfClass(net.minecraft.world.entity.projectile.EyeOfEnder.class, c.getBoundingBox().inflate(32)).isEmpty();
+            if (eyes < 2 || flying || t[0] >= 40 + 20 * 15) {
+                String last = c.lastSkillLine; boolean wet = c.isInWater(), ground = c.onGround();
+                com.claudemod.entity.life.EyeHunt.testStronghold = null; com.claudemod.entity.life.EyeHunt.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.EyeOfEnder.class, c.getBoundingBox().inflate(64))) e.discard();
+                for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y >= -2; y--) level.setBlock(pool.offset(x, y, z), Blocks.DIRT.defaultBlockState(), 3);
+                hEnd(c, level, o);
+                check(eyes < 2 || flying, "afloat (in water " + wet + ", on ground " + ground + ") he threw no eye in 15 s; last: " + last);
+                pass(stage, t, "an eye thrown while afloat (in water " + wet + ")");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1844: his run's clock. The first look in a world lists what he has as reached before the clock; a diamond in his pack after that is one new split, once; the clock reads as h:mm:ss of play. */
+    private static boolean st1844(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            c.getInventory().clearContent(); com.claudemod.entity.life.Splits.resetTest(c);
+            var first = com.claudemod.entity.life.Splits.look(c);
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND, 2));
+            var second = com.claudemod.entity.life.Splits.look(c); var third = com.claudemod.entity.life.Splits.look(c);
+            c.getInventory().clearContent();
+            check(first.stream().anyMatch(k -> k.startsWith("in ")), "the first look didn't list where he is: " + first);
+            check(second.equals(java.util.List.of("minecraft:diamond")), "a diamond in his pack was not the one new split: " + second);
+            check(third.isEmpty(), "the same diamond was a split twice: " + third);
+            check(com.claudemod.entity.life.Splits.clock(20L * 3725).equals("1:02:05"), "the clock reads " + com.claudemod.entity.life.Splits.clock(20L * 3725) + " for 3725 s of play");
+            pass(stage, t, "his run's clock: a first is a split once, read as h:mm:ss of play");
         }
         return true;
     }

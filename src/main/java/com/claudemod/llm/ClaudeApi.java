@@ -123,10 +123,22 @@ public final class ClaudeApi {
     private static final JsonObject THINK_SCHEMA = PLAN_SCHEMA.deepCopy(); // (a plan's shape; its own object so the call gets the long timeout and the room to reason)
     /** A blocked need thought through (Persona.blockedTurn in the turn): a plan back from the think model, 16000 tokens and 120 s for it. */
     public static CompletableFuture<JsonObject> think(ServerPlayer player, String turn) {
-        String model = Config.THINK_MODEL.get().isBlank() ? Config.PLAN_MODEL.get() : Config.THINK_MODEL.get();
-        ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {} (ClaudeApi.think)", model);
-        return complete(Persona.systemPrompt(player.getGameProfile().getName()), Persona.LIFE_GUIDE, contextFor(player, "", turn), THINK_SCHEMA, "high", model)
-                .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
+        final String plan = Config.PLAN_MODEL.get(), model = thinkModel(Config.THINK_MODEL.get(), plan, Config.THINK_PER_HOUR.get(), System.currentTimeMillis());
+        final String sys = Persona.systemPrompt(player.getGameProfile().getName()), ctx = contextFor(player, "", turn);
+        ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {}{} (ClaudeApi.think)", model, !Config.THINK_MODEL.get().isBlank() && model.equals(plan) && !plan.equals(Config.THINK_MODEL.get()) ? " (the think model has had its " + Config.THINK_PER_HOUR.get() + " this hour)" : "");
+        CompletableFuture<String> call = complete(sys, Persona.LIFE_GUIDE, ctx, THINK_SCHEMA, "high", model);
+        if (!model.equals(plan)) call = call.exceptionallyCompose(ex -> { // (the stronger model refused, timed out or isn't there for this key: the think still happens)
+            ClaudeMod.LOGGER.warn("[Claude think] the think model {} failed ({}): the same think on the plan model {} (ClaudeApi.think)", model, ex.getMessage(), plan);
+            return complete(sys, Persona.LIFE_GUIDE, ctx, THINK_SCHEMA, "high", plan); });
+        return call.thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
+    }
+    private static final java.util.ArrayDeque<Long> thinks = new java.util.ArrayDeque<>(); // when the think model was used, for its hourly cap
+    /** The model a think-through goes to now: the think model at most perHour times in any hour; past that, or with none set, the plan model. */
+    public static synchronized String thinkModel(String think, String plan, int perHour, long now) {
+        if (think == null || think.isBlank()) return plan;
+        while (!thinks.isEmpty() && now - thinks.peekFirst() > 3_600_000L) thinks.pollFirst();
+        if (thinks.size() >= perHour) return plan;
+        thinks.addLast(now); return think;
     }
 
     /** Rewrites Claude's long-term notes about the player from what they have done. */

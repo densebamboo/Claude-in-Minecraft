@@ -35370,6 +35370,8 @@ public final class ClaudeBodyTest {
             check(c.blockedOn == null, "a second think-through of the same block: " + c.blockedOn);
             check(c.failCount.getOrDefault("use_entity villager fletcher", 0) >= 3, "after the think-through failed too the step isn't skipped (failCount " + c.failCount + ")");
             check(said.contains("use entity villager fletcher") && said.contains("thought it through"), "the line to them doesn't say he thought it through first: \"" + said + "\"");
+            { long h0 = 7_200_000L; String a = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0), b2 = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0 + 1000), c3 = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0 + 2000), d4 = com.claudemod.llm.ClaudeApi.thinkModel("strong", "cheap", 2, h0 + 3_600_001L), e5 = com.claudemod.llm.ClaudeApi.thinkModel("", "cheap", 2, h0 + 3_600_002L); // (the stronger model's hourly cap; these stamps are hours old to any real call)
+              check(a.equals("strong") && b2.equals("strong") && c3.equals("cheap") && d4.equals("strong") && e5.equals("cheap"), "the think model's cap of 2 an hour gave " + a + ", " + b2 + ", " + c3 + ", then an hour on " + d4 + ", none set " + e5); }
             c.failCount.clear(); c.failReason.clear(); com.claudemod.entity.life.Watchdog.reset(c);
             pass(stage, t, "twice-failed: his to think through, no skip, nobody asked; failed again after: skipped and told \"" + said + "\"");
         }

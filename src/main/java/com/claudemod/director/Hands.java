@@ -1,0 +1,348 @@
+package com.claudemod.director;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.context.PlayerProfile;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Perception;
+import com.claudemod.entity.life.Skills;
+import com.claudemod.entity.life.Task;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+
+/**
+ * His hands on anything (the user 12-04: "fully capable of anything a human can do", "universal mod support"). A player's whole
+ * game beyond digging and placing is the right-click and the window it opens; these plan steps are that, general, for when no
+ * skill fits: find <thing> and look_up <thing> (what he sees, what the game's own data says), use_on <block> [item], use_entity
+ * <mob> [item], use_item <item> (Task.Use: the click itself, in reach and sight), and gui <take|put|button|trade|name|close> on
+ * the window a click opened (the same slot clicks a player's mouse makes: menu.clicked). Nothing in here knows a block, mob or
+ * menu by name, so another mod's machine, animal or trader works the same as vanilla's; what each click did (a state changed,
+ * his pack changed, a window with these slots) is the step's result, for his planner to go on from.
+ */
+public final class Hands {
+    private Hands() {}
+
+    static final Pattern AT = Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)(?:[ ,]+(?:with[ ,]+)?([a-z0-9_.:/-]+))?");
+    static final String DONE = "#used"; // the step back on once its clicks are made: its result is what they did
+
+    /** What his clicks came to (for the step that asked), and when his window was last worked. */
+    static final class S { final List<String> out = new ArrayList<>(); int guiTick; }
+    private static Map<UUID, S> states; // (static, made on first use: fields added live start null)
+    static S s(ClaudeEntity g) { if (states == null) states = new HashMap<>(); return states.computeIfAbsent(g.getUUID(), k -> new S()); }
+
+    /** WorkGoal.doUse's word on a click (or why there was none). True: the task is over. */
+    public static boolean done(ClaudeEntity g, String result) { s(g).out.add(result); ClaudeMod.LOGGER.info("[Claude hands] {} (Hands.done)", result); return true; }
+
+    public static boolean windowOpen(ClaudeEntity g) { return g.containerMenu != g.inventoryMenu; }
+
+    /** A window left open a minute with no click on it is closed, like a player walking on (called each life tick). */
+    public static void tick(ClaudeEntity g) {
+        S s = s(g);
+        if (!windowOpen(g)) { s.guiTick = 0; return; }
+        if (s.guiTick == 0) s.guiTick = g.tickCount;
+        if (g.tickCount - s.guiTick > 20 * 60) { ClaudeMod.LOGGER.info("[Claude hands] his window ({}) open 60 s with no click: closed (Hands.tick)", menuName(g.containerMenu)); g.closeContainer(); s.guiTick = 0; }
+    }
+
+    /** A step of his plan that is one of these (null: not ours). */
+    public static String step(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        switch (st.skill()) {
+            case "use_on": return useOn(g, player, st);
+            case "use_entity": return useEntity(g, player, st);
+            case "use_item": return useItem(g, player, st);
+            case "gui": return gui(g, player, st);
+            case "find": return find(g, player, st);
+            case "look_up": return lookUp(g, st);
+            default: return null;
+        }
+    }
+
+    static String refuse(String method, String what, String why) { ClaudeMod.LOGGER.info("[Claude hands] {}: refused, {} (Hands.{})", what, why, method); return "failed: " + what + ": " + why; }
+    static String target(Skills.Step st) { return st.target() == null ? "" : st.target().trim().toLowerCase(); }
+    /** The words of a target that name things ("the lever with a stick" -> lever, stick). */
+    static List<String> words(String t) { List<String> out = new ArrayList<>(); for (String w : t.split("[ ,]+")) if (!w.isEmpty() && !List.of("with", "on", "the", "a", "an", "my", "that", "this", "at", "it", "using").contains(w)) out.add(w); return out; }
+    /** On a job of theirs (their order running, or their goal still open): what's theirs is his to use for it. */
+    static boolean theirJob(ClaudeEntity g) { return g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done"); }
+
+    /** The step's clicks are made: what they came to, as its result. */
+    static String result(ClaudeEntity g, String what) {
+        S s = s(g);
+        if (s.out.isEmpty()) return refuse("result", what, "the click was never made (something else took the task off first)");
+        boolean bad = false; List<String> parts = new ArrayList<>();
+        for (String r : s.out) { if (r.startsWith("failed: ")) { bad = true; parts.add(r.substring(8)); } else parts.add(r); }
+        s.out.clear();
+        return (bad ? "failed: " : "") + String.join("; ", parts);
+    }
+    static String asked(String t) { return t.replace(DONE, "").trim(); }
+
+    /** That block where he sees it (or it's his own), nearest first. */
+    static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, Block b, int r, int max) {
+        BlockPos me = g.blockPosition(); List<BlockPos> out = new ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r)))
+            if (level.isLoaded(q) && level.getBlockState(q).is(b) && (ClaudeLife.canSee(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable());
+        out.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
+        return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
+    }
+
+    /** use_on <x y z | block> [item]: a right-click on that block, with that item in hand (none: an empty hand), count times. */
+    public static String useOn(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        ServerLevel level = (ServerLevel) g.level(); String t = target(st);
+        if (t.endsWith(DONE)) return result(g, "use_on " + asked(t));
+        Matcher m = AT.matcher(t); BlockPos p; String itemName;
+        if (m.find()) { p = Primitives.coords(m); itemName = m.group(4); }
+        else {
+            List<String> w = words(t);
+            if (w.isEmpty()) return refuse("useOn", "use_on " + t, "use_on takes x y z or a block's name, then the item to use on it if any");
+            Block b = Knowledge.block(w.get(0));
+            if (b == null) return refuse("useOn", "use_on " + t, "no block called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
+            List<BlockPos> near = seen(g, level, b, 16, 1);
+            if (near.isEmpty()) return refuse("useOn", "use_on " + t, "no " + Knowledge.id(b) + " in sight within 16 (go where one is first)");
+            p = near.get(0); itemName = w.size() > 1 ? w.get(1) : null;
+        }
+        String what = "use_on " + Primitives.xyz(p) + (itemName == null ? "" : " " + itemName);
+        if (!level.isLoaded(p)) return refuse("useOn", what, "that spot isn't loaded (too far off to know it)");
+        if (Primitives.knownHow(g, player, level, p) == null) return refuse("useOn", what, "I can't know what's there: never seen it, not one of my builds, and nobody told me of it");
+        BlockState bs = level.getBlockState(p);
+        if (bs.isAir()) return refuse("useOn", what, "nothing there to click (it's air)");
+        Item item = null;
+        if (itemName != null) {
+            item = ClaudeLife.item(itemName);
+            if (item == null) return refuse("useOn", what, "no item called '" + itemName + "' in this game" + Knowledge.like(itemName));
+            final Item it = item; if (g.inventory.count(x -> x.is(it)) == 0) return refuse("useOn", what, "no " + Knowledge.id(item) + " on me (get it first)");
+        }
+        if (player != null && (bs.hasBlockEntity() || bs.getMenuProvider(level, p) != null) && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !theirJob(g))
+            return refuse("useOn", what, "the " + Primitives.name(bs) + " is theirs: I open their things only on a job they gave me (ask first)");
+        s(g).out.clear();
+        g.tasks.add(new Task.Use(p.immutable(), null, item, Math.max(1, Math.min(64, st.count()))));
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
+        ClaudeMod.LOGGER.info("[Claude hands] {}: the {}, the click queued{} (Hands.useOn)", what, Primitives.name(bs), item == null ? "" : " with " + Knowledge.id(item));
+        return "to the " + Primitives.name(bs) + " at " + Primitives.xyz(p) + " to " + (item == null ? "click it" : "use " + Knowledge.id(item) + " on it");
+    }
+
+    /** use_entity <mob> [item]: a right-click on the nearest of them he knows of (count: that many different ones), with that item in hand. */
+    public static String useEntity(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        String t = target(st);
+        if (t.endsWith(DONE)) return result(g, "use_entity " + asked(t));
+        List<String> w = words(t);
+        if (w.isEmpty()) return refuse("useEntity", "use_entity " + t, "use_entity takes a mob's name, then the item to use on it if any");
+        EntityType<?> type = Knowledge.entity(w.get(0));
+        if (type == null) return refuse("useEntity", "use_entity " + t, "no mob called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
+        Item item = null;
+        if (w.size() > 1) {
+            item = ClaudeLife.item(w.get(1));
+            if (item == null) return refuse("useEntity", "use_entity " + t, "no item called '" + w.get(1) + "' in this game" + Knowledge.like(w.get(1)));
+            final Item it = item; if (g.inventory.count(x -> x.is(it)) == 0) return refuse("useEntity", "use_entity " + t, "no " + Knowledge.id(item) + " on me (get it first)");
+        }
+        List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(24), e -> e.getType() == type && e.isAlive() && e != g));
+        if (es.isEmpty()) return refuse("useEntity", "use_entity " + t, "no " + Knowledge.id(type) + " in sight or earshot within 24 (go where they are first)");
+        if (!theirJob(g)) es.removeIf(e -> e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerUUID() != null && !o.getOwnerUUID().equals(g.getUUID()));
+        if (es.isEmpty()) return refuse("useEntity", "use_entity " + t, "the " + Knowledge.id(type) + " here is someone's pet: theirs, not mine to handle unasked");
+        es.sort(Comparator.<Entity>comparingInt(e -> e instanceof net.minecraft.world.entity.AgeableMob a && a.isBaby() ? 2 : e instanceof net.minecraft.world.entity.animal.Animal a && !a.canFallInLove() ? 1 : 0).thenComparingDouble(g::distanceToSqr)); // (grown ones, ready ones first: the fed pair is the one that breeds)
+        int n = Math.max(1, Math.min(st.count(), es.size()));
+        s(g).out.clear();
+        for (int i = 0; i < n; i++) { Entity e = es.get(i);
+            if (g.distanceTo(e) > 6) g.tasks.add(new Task.GoTo(e.blockPosition(), 3));
+            g.tasks.add(new Task.Use(null, e.getUUID(), item, 1)); }
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
+        ClaudeMod.LOGGER.info("[Claude hands] use_entity {}: {} of the {} {} he knows of, the click{} queued{} (Hands.useEntity)", t, n, es.size(), Knowledge.id(type), n > 1 ? "s" : "", item == null ? "" : " with " + Knowledge.id(item));
+        return "to " + (n > 1 ? n + " " : "the ") + Knowledge.id(type) + " " + (int) g.distanceTo(es.get(0)) + " off to " + (item == null ? "click it" : "use " + Knowledge.id(item) + " on it");
+    }
+
+    /** use_item <item>: a right-click in the air with it (drunk, thrown, blown, drawn and loosed), count times; it goes the way he looks. */
+    public static String useItem(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        String t = target(st);
+        if (t.endsWith(DONE)) return result(g, "use_item " + asked(t));
+        List<String> w = words(t);
+        Item item = w.isEmpty() ? null : ClaudeLife.item(w.get(0));
+        if (item == null) return refuse("useItem", "use_item " + t, w.isEmpty() ? "use_item takes the item to use" : "no item called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
+        if (g.inventory.count(x -> x.is(item)) == 0) return refuse("useItem", "use_item " + t, "no " + Knowledge.id(item) + " on me (get it first)");
+        s(g).out.clear();
+        g.tasks.add(new Task.Use(null, null, item, Math.max(1, Math.min(64, st.count()))));
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
+        return "using the " + Knowledge.id(item);
+    }
+
+    /** find <thing>: where the block is in his sight, the mob he knows of, the item on him or lying about (within 24). */
+    public static String find(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        ServerLevel level = (ServerLevel) g.level(); List<String> w = words(target(st));
+        if (w.isEmpty()) return refuse("find", "find", "find takes a block's, mob's or item's name");
+        String name = w.get(0); Block b = Knowledge.block(name); EntityType<?> et = Knowledge.entity(name); Item it = ClaudeLife.item(name);
+        if (b == null && et == null && it == null) return refuse("find", "find " + name, "nothing called that in this game" + Knowledge.like(name));
+        List<String> parts = new ArrayList<>();
+        if (b != null) { List<BlockPos> ps = seen(g, level, b, 24, 5);
+            if (!ps.isEmpty()) { StringBuilder sb = new StringBuilder(Knowledge.id(b) + " in sight at "); for (int i = 0; i < ps.size(); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(ps.get(i))).append(" (").append((int) Math.sqrt(ps.get(i).distSqr(g.blockPosition()))).append(" off)"); parts.add(sb.toString()); } }
+        if (et != null) { List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(32), e -> e.getType() == et && e.isAlive() && e != g)); es.sort(Comparator.comparingDouble(g::distanceToSqr));
+            if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + Knowledge.id(et) + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(es.get(i).blockPosition())).append(" (").append((int) g.distanceTo(es.get(i))).append(" off)"); parts.add(sb.toString()); } }
+        if (it != null) { int on = g.inventory.count(x -> x.is(it)); if (on > 0) parts.add(on + " " + Knowledge.id(it) + " on me");
+            List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> e.getItem().is(it));
+            if (!lying.isEmpty()) parts.add(Knowledge.id(it) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
+        if (parts.isEmpty()) return refuse("find", "find " + name, "none in sight within 24 (look_up " + name + " says what it's made from or what drops it; else explore)");
+        ClaudeMod.LOGGER.info("[Claude hands] find {}: {} (Hands.find)", name, parts);
+        return String.join("; ", parts);
+    }
+
+    /** look_up <thing>: what the game's own data says of it (Knowledge.card). */
+    public static String lookUp(ClaudeEntity g, Skills.Step st) {
+        List<String> w = words(target(st));
+        if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes an item's, block's or mob's name");
+        String card = Knowledge.card((ServerLevel) g.level(), w.get(0));
+        if (card == null) return refuse("lookUp", "look_up " + w.get(0), "nothing called that in this game" + Knowledge.like(w.get(0)));
+        ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", w.get(0), card);
+        return card;
+    }
+
+    // ------------------------------------------------------------------ the window a click opened
+
+    static String menuName(AbstractContainerMenu menu) { try { var k = BuiltInRegistries.MENU.getKey(menu.getType()); return k == null ? "window" : Knowledge.id(k); } catch (UnsupportedOperationException e) { return "window"; } }
+    static String stack(ItemStack in) { return in.getCount() + " " + Knowledge.id(in.getItem()) + (in.isEnchanted() ? " (enchanted)" : "") + (in.isDamaged() ? " (" + (in.getMaxDamage() - in.getDamageValue()) + " uses left)" : ""); }
+
+    /** The window he has open, as a player reads it: each of its slots, its trades or buttons, and the gui steps that work it. "" when none is open. */
+    public static String describe(ClaudeEntity g) {
+        AbstractContainerMenu menu = g.containerMenu; if (menu == g.inventoryMenu) return "";
+        List<String> all = new ArrayList<>(), full = new ArrayList<>(); int own0 = -1, own1 = -1, n = 0;
+        for (int i = 0; i < menu.slots.size(); i++) { Slot sl = menu.getSlot(i);
+            if (sl.container == g.getInventory()) { if (own0 < 0) own0 = i; own1 = i; continue; }
+            n++; ItemStack in = sl.getItem(); all.add(i + ": " + (in.isEmpty() ? "empty" : stack(in))); if (!in.isEmpty()) full.add(i + ": " + stack(in)); }
+        StringBuilder sb = new StringBuilder("WINDOW OPEN (" + menuName(menu) + "), its slots: ");
+        sb.append(n <= 12 ? String.join(" | ", all) : full.isEmpty() ? "all " + n + " empty" : String.join(" | ", full) + " (the other " + (n - full.size()) + " of " + n + " empty)");
+        if (own0 >= 0) sb.append("; your own pack is slots ").append(own0).append("-").append(own1);
+        if (menu instanceof net.minecraft.world.inventory.MerchantMenu mm) { sb.append(". TRADES: "); int i = 1;
+            for (var o : mm.getOffers()) sb.append(i > 1 ? "; " : "").append(i++).append(") ").append(stack(o.getCostA())).append(o.getCostB().isEmpty() ? "" : " + " + stack(o.getCostB())).append(" -> ").append(stack(o.getResult())).append(o.isOutOfStock() ? " (sold out)" : ""); }
+        if (menu instanceof net.minecraft.world.inventory.EnchantmentMenu em) for (int i = 0; i < 3; i++) if (em.costs[i] > 0) sb.append(". button ").append(i).append(": needs level ").append(em.costs[i]).append(", costs ").append(i + 1).append(" level(s) and ").append(i + 1).append(" lapis (slot 1)");
+        if (menu instanceof net.minecraft.world.inventory.StonecutterMenu sm) for (int i = 0; i < Math.min(sm.getNumRecipes(), 24); i++) sb.append(i == 0 ? ". CUTS: " : ", ").append("button ").append(i).append(" -> ").append(stack(sm.getRecipes().get(i).value().getResultItem(g.level().registryAccess())));
+        if (menu instanceof net.minecraft.world.inventory.AnvilMenu am && am.getCost() > 0) sb.append(". costs ").append(am.getCost()).append(" level(s)");
+        sb.append(". You have ").append(g.experienceLevel).append(" level(s). Work it with gui: take <slot>, put <item> <slot>, button <n>").append(menu instanceof net.minecraft.world.inventory.MerchantMenu ? ", trade <n>" : "").append(menu instanceof net.minecraft.world.inventory.AnvilMenu ? ", name <text>" : "").append(", close.");
+        return sb.toString();
+    }
+
+    /** What's on him, by item (for what a click took or gave). */
+    public static Map<Item, Integer> counts(ClaudeEntity g) { Map<Item, Integer> m = new HashMap<>(); for (ItemStack it : g.getInventory().items) if (!it.isEmpty()) m.merge(it.getItem(), it.getCount(), Integer::sum); for (ItemStack it : g.getInventory().offhand) if (!it.isEmpty()) m.merge(it.getItem(), it.getCount(), Integer::sum); return m; }
+    public static String delta(Map<Item, Integer> before, ClaudeEntity g) {
+        Map<Item, Integer> now = counts(g); java.util.Set<Item> all = new java.util.LinkedHashSet<>(before.keySet()); all.addAll(now.keySet()); StringBuilder sb = new StringBuilder();
+        for (Item i : all) { int d = now.getOrDefault(i, 0) - before.getOrDefault(i, 0); if (d != 0) sb.append(sb.length() == 0 ? "" : ", ").append(d > 0 ? "+" : "").append(d).append(' ').append(Knowledge.id(i)); }
+        return sb.length() == 0 ? "" : " (my pack: " + sb + ")";
+    }
+    /** How a block changed under a click: another block, or its properties (a lever's powered false -> true). */
+    public static String change(BlockState before, BlockState after) {
+        if (before == null || before == after) return "";
+        if (before.getBlock() != after.getBlock()) return ": it's " + (after.isAir() ? "gone" : Knowledge.id(after.getBlock())) + " now";
+        StringBuilder sb = new StringBuilder();
+        for (var p : before.getProperties()) if (!before.getValue(p).equals(after.getValue(p))) sb.append(sb.length() == 0 ? "" : ", ").append(p.getName()).append(' ').append(before.getValue(p)).append(" -> ").append(after.getValue(p));
+        return sb.length() == 0 ? "" : ": " + sb;
+    }
+
+    /** A plain click is an empty hand's (what's held would be placed, poured or lit on a block that takes no click): a free hotbar slot picked, else the held stack moved to a free pack slot. */
+    public static boolean emptyHand(ClaudeEntity g) {
+        Inventory inv = g.getInventory(); if (inv.getSelected().isEmpty()) return true;
+        for (int i = 0; i < 9; i++) if (inv.items.get(i).isEmpty()) { inv.selected = i; return true; }
+        for (int i = 9; i < inv.items.size(); i++) if (inv.items.get(i).isEmpty()) { inv.items.set(i, inv.items.get(inv.selected)); inv.items.set(inv.selected, ItemStack.EMPTY); return true; }
+        return false;
+    }
+
+    /** What's on his cursor goes into his own slots (stacks of it first, then a free one); no room: dropped at his feet, as closing a window does. */
+    static void stow(ClaudeEntity g, AbstractContainerMenu menu) {
+        for (int pass = 0; pass < 2 && !menu.getCarried().isEmpty(); pass++)
+            for (int i = 0; i < menu.slots.size() && !menu.getCarried().isEmpty(); i++) { Slot sl = menu.getSlot(i); ItemStack in = sl.getItem();
+                if (sl.container != g.getInventory() || !sl.mayPlace(menu.getCarried())) continue;
+                if (pass == 0 ? !in.isEmpty() && ItemStack.isSameItemSameComponents(in, menu.getCarried()) && in.getCount() < in.getMaxStackSize() : in.isEmpty()) menu.clicked(i, 0, ClickType.PICKUP, g); }
+        if (!menu.getCarried().isEmpty()) { g.drop(menu.getCarried(), false); menu.setCarried(ItemStack.EMPTY); }
+    }
+
+    static String take(ClaudeEntity g, AbstractContainerMenu menu, int idx, int n) {
+        if (idx < 0 || idx >= menu.slots.size()) return "failed: no slot " + idx + " in this window (it has 0-" + (menu.slots.size() - 1) + ")";
+        Slot sl = menu.getSlot(idx); ItemStack in = sl.getItem();
+        if (in.isEmpty()) return "failed: slot " + idx + " is empty";
+        if (!sl.mayPickup(g)) return "failed: slot " + idx + " can't be taken from right now (its cost isn't met)";
+        String nm = Knowledge.id(in.getItem()); int had = in.getCount(); Item item = in.getItem();
+        if (!sl.mayPlace(in)) { // a result slot (a craft, a cut, a smelt, a trade): a click takes what it made; 64 asked is the shift-click, all it can make
+            if (n >= 64) menu.clicked(idx, 0, ClickType.QUICK_MOVE, g);
+            else for (int k = 0, got = 0; got < n && k < 64 && sl.getItem().is(item) && sl.mayPickup(g); k++) { got += sl.getItem().getCount(); menu.clicked(idx, 0, ClickType.PICKUP, g); stow(g, menu); }
+        } else if (n >= had) menu.clicked(idx, 0, ClickType.QUICK_MOVE, g); // all of it: the shift-click
+        else { menu.clicked(idx, 0, ClickType.PICKUP, g); for (int i = 0; i < had - n; i++) menu.clicked(idx, 1, ClickType.PICKUP, g); } // some of it: picked up, the rest put back one by one
+        stow(g, menu);
+        return "took " + nm + " from slot " + idx;
+    }
+
+    static String put(ClaudeEntity g, AbstractContainerMenu menu, Item item, int idx, int n) {
+        if (idx < 0 || idx >= menu.slots.size()) return "failed: no slot " + idx + " in this window (it has 0-" + (menu.slots.size() - 1) + ")";
+        Slot to = menu.getSlot(idx);
+        if (to.container == g.getInventory()) return "failed: slot " + idx + " is my own pack; the window's own slots are the ones to put things in";
+        int left = n, moved = 0;
+        for (int guard = 0; guard < 6 && left > 0; guard++) {
+            int src = -1; for (int i = 0; i < menu.slots.size(); i++) { Slot sl = menu.getSlot(i); if (sl.container == g.getInventory() && sl.getItem().is(item) && sl.mayPickup(g)) { src = i; break; } }
+            if (src < 0) break;
+            ItemStack probe = menu.getSlot(src).getItem(); int k = probe.getCount();
+            if (!to.mayPlace(probe)) return moved > 0 ? "put " + moved + " " + Knowledge.id(item) + " in slot " + idx : "failed: slot " + idx + " doesn't take " + Knowledge.id(item);
+            int before = to.getItem().is(item) ? to.getItem().getCount() : 0;
+            menu.clicked(src, 0, ClickType.PICKUP, g); // the stack on his cursor
+            if (left >= k) menu.clicked(idx, 0, ClickType.PICKUP, g); else for (int j = 0; j < left; j++) menu.clicked(idx, 1, ClickType.PICKUP, g); // all of it, or one at a time
+            if (!menu.getCarried().isEmpty()) menu.clicked(src, 0, ClickType.PICKUP, g); // the rest back where it was
+            stow(g, menu);
+            int went = (to.getItem().is(item) ? to.getItem().getCount() : 0) - before;
+            if (went <= 0) break;
+            left -= went; moved += went;
+        }
+        if (moved == 0) return "failed: couldn't put " + Knowledge.id(item) + " in slot " + idx + " (" + (g.inventory.count(x -> x.is(item)) == 0 ? "none in my pack" : "the slot is full or holds something else") + ")";
+        return "put " + moved + " " + Knowledge.id(item) + " in slot " + idx;
+    }
+
+    static String trade(ClaudeEntity g, AbstractContainerMenu menu, int n, int times) {
+        if (!(menu instanceof net.minecraft.world.inventory.MerchantMenu mm)) return "failed: this window has no trades";
+        var offers = mm.getOffers(); int i = n - 1;
+        if (i < 0 || i >= offers.size()) return "failed: no trade " + n + " (it has 1-" + offers.size() + ")";
+        var o = offers.get(i); String cost = stack(o.getCostA()) + (o.getCostB().isEmpty() ? "" : " + " + stack(o.getCostB()));
+        if (o.isOutOfStock()) return "failed: trade " + n + " is sold out for now (it restocks when the villager works)";
+        int made = 0;
+        for (int k = 0; k < times; k++) {
+            mm.setSelectionHint(i); mm.tryMoveItems(i); // (what a player's click on the trade does: his payment into its slots)
+            if (mm.getSlot(2).getItem().isEmpty()) break;
+            mm.clicked(2, 0, ClickType.PICKUP, g); stow(g, mm); made++;
+        }
+        for (int k = 0; k < 2; k++) if (!mm.getSlot(k).getItem().isEmpty()) mm.clicked(k, 0, ClickType.QUICK_MOVE, g); // (payment left in its slots comes back to his pack: his pack's count stays true while the window is open)
+        if (made == 0) return "failed: can't pay for trade " + n + " (" + cost + ")";
+        return "made trade " + n + " (" + cost + " -> " + stack(o.getResult()) + ") " + made + " time(s)";
+    }
+
+    /** gui <take slot | put item slot | button n | trade n | name text | close>: the window he has open, worked with a player's own clicks; count is how many (items, or trades; 64 = all of it). */
+    public static String gui(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        AbstractContainerMenu menu = g.containerMenu; String t = target(st); String[] w = t.split("[ ,]+"); String what = "gui " + t;
+        if (menu == g.inventoryMenu) return refuse("gui", what, "no window is open (use_on the block or use_entity the villager first: that opens it)");
+        s(g).guiTick = g.tickCount; Map<Item, Integer> had = counts(g); int levels = g.experienceLevel; String did;
+        try {
+            switch (w[0]) {
+                case "close": g.closeContainer(); ClaudeMod.LOGGER.info("[Claude hands] gui close: the {} closed (Hands.gui)", menuName(menu)); return "closed the window";
+                case "take": did = take(g, menu, Integer.parseInt(w[1]), Math.max(1, st.count())); break;
+                case "put": { Item item = ClaudeLife.item(w[1]); if (item == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1])); did = put(g, menu, item, Integer.parseInt(w[2]), Math.max(1, st.count())); break; }
+                case "button": { int b = Integer.parseInt(w[1]); did = menu.clickMenuButton(g, b) ? "pressed button " + b : "failed: button " + b + " did nothing (no such button, or what it costs isn't there)"; break; }
+                case "trade": did = trade(g, menu, Integer.parseInt(w[1]), Math.max(1, st.count())); break;
+                case "name": { if (!(menu instanceof net.minecraft.world.inventory.AnvilMenu am)) return refuse("gui", what, "only an anvil's window names things"); String nm = st.target().trim().substring(4).trim(); did = am.setItemName(nm) ? "named it " + nm + " (take slot 2 for the result)" : "failed: the anvil wouldn't take that name (an item goes in slot 0 first)"; break; }
+                default: return refuse("gui", what, "gui takes: take <slot>, put <item> <slot>, button <n>, trade <n>, name <text>, close");
+            }
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) { return refuse("gui", what, "gui takes: take <slot>, put <item> <slot>, button <n>, trade <n>, name <text>, close (slots and buttons are numbers)"); }
+        if (did.startsWith("failed: ")) return refuse("gui", what, did.substring(8) + ". " + describe(g));
+        menu.broadcastChanges();
+        String out = did + delta(had, g) + (g.experienceLevel != levels ? " (levels " + levels + " -> " + g.experienceLevel + ")" : "") + ". " + describe(g);
+        ClaudeMod.LOGGER.info("[Claude hands] {}: {} (Hands.gui)", what, out);
+        return out;
+    }
+}

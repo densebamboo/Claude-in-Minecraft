@@ -249,6 +249,7 @@ public final class ClaudeLife {
         return pick != null && pick.name().equals("take it up");
     }
     public static void tick(ClaudeEntity g, ServerPlayer player) {
+        Hands.tick(g); // (a window left open with no click on it is closed)
         { String ongoing = g.prefs.get("ongoing_job"); if (ongoing != null && g.tickCount % 20 == 15) { var um = java.util.regex.Pattern.compile("until ([0-9]+) (.+)$").matcher(ongoing.toLowerCase()); boolean uf = um.find(); Item ui = uf ? itemNamedIn(um.group(2)) : null; if (ui == null && uf) ui = itemNamedIn(um.group(2).replaceAll("s( |$)", "$1")); if (ui != null && g.inventory.items.countItem(ui) >= Integer.parseInt(um.group(1))) { ClaudeMod.LOGGER.info("[Claude plan] their job \"{}\" is done: {} {} on him (ClaudeLife tick)", ongoing, g.inventory.items.countItem(ui), Crafting.name(ui)); g.prefs.remove("ongoing_job"); g.playerGoal = "done: " + ongoing; } } } // ponytail: a job with a count ends at the count; live 22:0x 12 pearls on him and "fight hostile next" kept firing
         if (g.justRespawned) respawnTicks().put(g.getUUID(), g.tickCount); // (before anything below clears the flag)
         if (g.tickCount % 100 == 47 && g.level() instanceof ServerLevel clockLevel) { com.claudemod.entity.life.Clocks.pile(g, clockLevel); com.claudemod.entity.life.DeathLog.tick(g, clockLevel); } // his pile's clock kept current, in every dimension: up top, since the Nether branch below returns early (his Nether piles were never looked at, so a despawned one stayed "pending": 12:22 "his drops are gone")
@@ -2037,7 +2038,7 @@ public final class ClaudeLife {
     /** A skill whose every queued job the no-progress gate refused (each ended last time with nothing changed) comes back failed, with why: the plan decides, not asks again. */
     private static String runSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         int ref0 = com.claudemod.entity.life.Gate.refused(g), q0 = g.tasks.size();
-        String r = runSkill0(g, player, st);
+        String r = Hands.step(g, player, st); if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
         if (com.claudemod.entity.life.Gate.refused(g) > ref0 && g.tasks.size() <= q0 && (r == null || !r.startsWith("failed"))) {
             String why = com.claudemod.entity.life.Gate.LAST_WHY.get(g.getUUID());
             ClaudeMod.LOGGER.info("[Claude gate] {} {}: all it queued was refused ({}); was going to say \"{}\" (ClaudeLife.runSkill)", st.skill(), st.target(), why, r);
@@ -9234,9 +9235,10 @@ public final class ClaudeLife {
         rest0.addAll(fd); return rest0;
     }
     static Item item(String t) {
-        var rl = t == null ? null : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)
+        var rl = t == null ? null : t.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(t) : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; /* (another mod's item by its full id, "create:shaft") */ // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)
         var it = BuiltInRegistries.ITEM.getOptional(rl);
         if (it.isPresent() && it.get() != Items.AIR) return it.get();
+        if (!t.contains(":")) { Item m0 = Knowledge.item(t); if (m0 != null) return m0; } // (or by its bare name, when no vanilla item has it: the user 12-04, any mod's things)
         if (t != null && t.startsWith("raw_") && t.length() > 4) { Item r0 = item(t.substring(4)); if (r0 != null && r0.components().get(net.minecraft.core.component.DataComponents.FOOD) != null) return r0; } // (raw fish is plain "cod"/"salmon": "smelt raw_cod: no such item" tripped 11:08 11-02)
         if (t != null && t.startsWith("gold_") && !t.equals("gold_ingot") && !t.equals("gold_nugget") && !t.equals("gold_block") && !t.equals("gold_ore")) return item("golden_" + t.substring(5)); /* the name players say: "gold boots" is golden_boots (live 01:14: "no such item 'gold_boots'") */
         return null;
@@ -14107,6 +14109,9 @@ public final class ClaudeLife {
     private static void reportBack(ClaudeEntity g, ServerPlayer player) {
         g.commandActive = false;
         String results = String.join("; ", g.commandResults);
+        if (Hands.windowOpen(g) && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) { // their order's steps ran out with a window still open (the villager's trades, a machine's slots: what's in it wasn't known when the steps were written): the job goes on from what the window shows, his planner's next steps (stage 1832)
+            ClaudeMod.LOGGER.info("[Claude command] steps ran out with his window still open ({}): the job goes on from what it shows (ClaudeLife.reportBack)", results);
+            g.commandResults.clear(); g.nextPlanTick = g.tickCount; return; }
         // Something went wrong along the way: that's not the job being done, and not worth narrating. He keeps at
         // their request (the planner picks it up now); he only speaks when it's finished or he truly needs them.
         if ((results.contains("failed") || results.contains("round in circles") || results.contains("stopping that")) && g.prefs.get("ongoing_job") == null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) {
@@ -14122,7 +14127,8 @@ public final class ClaudeLife {
             g.nextPlanTick = g.tickCount;
         } else if (!g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) {
             Item wanted = itemNamedIn(g.playerGoal);
-            boolean delivered = wanted == null || g.inventory.count(t -> t.is(wanted)) > 0 || g.lastGiven.containsKey(wanted);
+            boolean asked = !results.isEmpty() && java.util.Arrays.stream(results.split("; ")).allMatch(l -> l.startsWith("look_up ") || l.startsWith("find ")); /* (a look-up or a find was the whole ask: its answer is the job, said to them; the item it names isn't owed) */
+            boolean delivered = asked || wanted == null || g.inventory.count(t -> t.is(wanted)) > 0 || g.lastGiven.containsKey(wanted);
             if (g.playerGoal.toLowerCase().contains("dragon")) delivered = false; // ponytail: "beat the dragon" is never done by a leg of it running out (the gear steps are its first leg); done only when they say so, until a real dragon-kill check exists
             if (!delivered) { // the steps ran out but what they asked for isn't made or given yet: not done, he keeps going
                 ClaudeMod.LOGGER.info("[Claude command] steps ran out but there's no {} yet: keeping at \"{}\"", wanted == null ? "end to it" : Crafting.name(wanted), g.playerGoal);
@@ -14877,6 +14883,8 @@ public final class ClaudeLife {
     /** Whether the dragon was ever beaten in this world, from the End's own fight record: news that "the dragon's beaten" is checked against it (live 16:45 11-07: "beat the ender dragon", an order, read as their report, "dragon's beaten, so the job's done"). */
     public static String dragonFact(ClaudeEntity g) { var end = g.getServer() == null ? null : g.getServer().getLevel(net.minecraft.world.level.Level.END); var f = end == null ? null : end.getDragonFight();
         return "THE DRAGON: " + (f != null && f.hasPreviouslyKilledDragon() ? "beaten before in this world" : "never beaten in this world (nobody has won the End fight here)") + "\n"; }
+    /** His open window as he reads it, and the mods in the game (their things are his to look up and use). */
+    static String handsFacts(ClaudeEntity g) { String w = Hands.describe(g), m = Knowledge.modsLine(); return (w.isEmpty() ? "" : w + "\n") + (m == null ? "" : m); }
     public static String situation(ClaudeEntity g, ServerPlayer player) {
         BlockPos bed = bed(player);
         BlockPos home = PlayerProfile.baseOrigin(player);
@@ -14899,7 +14907,7 @@ public final class ClaudeLife {
         String onFort = com.claudemod.entity.life.FortressScout.onFortress(g) ? "YOU ARE STANDING ON THE NETHER FORTRESS (nether bricks under your feet): you're at the fortress, never say you're short of it.\n" : "";
         String goldNote = ""; if (g.level().dimension() == net.minecraft.world.level.Level.NETHER) for (var sl0 : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) { ItemStack w0 = g.getItemBySlot(sl0); if (w0.getItem() instanceof net.minecraft.world.item.ArmorItem a0 && a0.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) { goldNote = "YOUR GOLD PIECE: the " + w0.getHoverName().getString().toLowerCase() + " you wear is what keeps piglins calm (without gold on, every piglin attacks you; brutes attack anyway).\n"; break; } } if (goldNote.isEmpty() && g.level().dimension() == net.minecraft.world.level.Level.NETHER) for (int gi = 0; gi < g.inventory.items.getContainerSize(); gi++) { ItemStack gc = g.inventory.items.getItem(gi); if (gc.getItem() instanceof net.minecraft.world.item.ArmorItem a1 && a1.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) { goldNote = "NO GOLD ON: every piglin attacks you on sight; the " + gc.getHoverName().getString().toLowerCase() + " in your pack would keep them calm (wear it)." + (char) 10; break; } } // what a player knows about it, his call what to do with it (live 11:17 11-05: "changing it up", his plan swapped his gold boots for iron not knowing, the piglins shot him to 6 HP)
         String biomeNow = onFort + "YOUR BIOME (exact, what F3 shows you; never guess one from the ground): " + g.level().getBiome(g.blockPosition()).unwrapKey().map(k -> k.location().getPath().replace('_', ' ')).orElse("unknown") + ".\n"; /* the user: he should be able to tell which biome he is in (00:04: he planned an enderman hunt off a guessed biome) */
-        return facing + biomeNow + goldNote + urgent + Kit.foodLine(g) + dragonFact(g) + own + bedNote + com.claudemod.entity.life.MindLog.recent() + com.claudemod.entity.life.OwnEvents.describe(g) + Primitives.describe(g) + dragonPath(g, (ServerLevel) g.level()) + com.claudemod.entity.life.Clocks.describe(g, (ServerLevel) g.level()) + Senses.describe(g) + nookLine(g, (ServerLevel) g.level()) + Structures.describe(g, (ServerLevel) g.level()) + com.claudemod.entity.life.FortressFight.mobFacts(g, g.playerGoal) + com.claudemod.entity.life.PortalMap.describe(g) + com.claudemod.entity.life.Highway.describe(g) + com.claudemod.entity.life.MineStairs.describe(g) + com.claudemod.entity.life.FortressScout.describe(g, (ServerLevel) g.level()) + com.claudemod.entity.life.TempLedger.describe(g, (ServerLevel) g.level())
+        return facing + biomeNow + goldNote + urgent + Kit.foodLine(g) + dragonFact(g) + own + bedNote + com.claudemod.entity.life.MindLog.recent() + com.claudemod.entity.life.OwnEvents.describe(g) + Primitives.describe(g) + handsFacts(g) + dragonPath(g, (ServerLevel) g.level()) + com.claudemod.entity.life.Clocks.describe(g, (ServerLevel) g.level()) + Senses.describe(g) + nookLine(g, (ServerLevel) g.level()) + Structures.describe(g, (ServerLevel) g.level()) + com.claudemod.entity.life.FortressFight.mobFacts(g, g.playerGoal) + com.claudemod.entity.life.PortalMap.describe(g) + com.claudemod.entity.life.Highway.describe(g) + com.claudemod.entity.life.MineStairs.describe(g) + com.claudemod.entity.life.FortressScout.describe(g, (ServerLevel) g.level()) + com.claudemod.entity.life.TempLedger.describe(g, (ServerLevel) g.level())
                 + "your weapon: " + (weapon.isEmpty() ? "NONE (a stone sword is 2 cobblestone + 1 stick; make one before any fight, cave or dungeon, you won't fight bare-handed)" : Crafting.name(weapon.getItem())) + "\n"
                 + "where they are: " + com.claudemod.entity.life.Whereabouts.describe(g, player) + (com.claudemod.entity.life.Whereabouts.seesNow(g, player) ? "; they can see you: " + (g.targetIsFacingMe() ? "yes" : "no") : "") + "\n"
                 + "your place: " + (home == null ? "you have not started one" : (int) Math.sqrt(home.distSqr(g.blockPosition())) + " blocks from you") + "\n"

@@ -1,0 +1,8 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:ruby"}],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [" R ", "RSR", " R "],
+  "key": {"R": {"item": "othermod:ruby"}, "S": {"item": "minecraft:stick"}},
+  "result": {"id": "othermod:ruby_gear", "count": 1}
+}

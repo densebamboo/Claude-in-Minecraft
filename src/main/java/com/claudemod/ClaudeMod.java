@@ -26,6 +26,7 @@ public class ClaudeMod {
 
     public ClaudeMod(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::commonSetup);
+        if (System.getProperty("claude.startStage") != null) com.claudemod.test.OtherMod.register(modEventBus); // a stand-in "other mod" for the stages (1830), test runs only
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.addListener(ClaudeCommands::register);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onDamage); // fight telemetry: his hits, kills, shots at him

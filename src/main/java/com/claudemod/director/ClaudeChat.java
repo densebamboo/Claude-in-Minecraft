@@ -275,6 +275,7 @@ public final class ClaudeChat {
             case com.claudemod.entity.life.Task.Till tl -> "tilling the ground for crops";
             case com.claudemod.entity.life.Task.UseDoor u -> (u.open() ? "opening" : "closing") + " a door";
             case com.claudemod.entity.life.Task.Leap l -> (l.kind() == com.claudemod.entity.nav.Leaps.DROP ? "dropping " + l.down() + " down to " : "jumping across to ") + l.land().toShortString() + " (" + com.claudemod.entity.nav.Leaps.fmt(l.hp()) + " HP)";
+            case com.claudemod.entity.life.Task.Use u -> { String with = u.item() == null ? "" : " with my " + com.claudemod.entity.life.Crafting.name(u.item()).replace('_', ' '); var e = u.entity() != null && level instanceof ServerLevel sl ? sl.getEntity(u.entity()) : null; yield u.pos() != null ? "right-clicking the " + block.apply(u.pos()) + " at " + u.pos().toShortString() + with : u.entity() != null ? "right-clicking " + (e == null ? "a creature" : "the " + e.getType().toShortString().replace('_', ' ')) + with : "using" + (with.isEmpty() ? " what I hold" : with.substring(5)); }
         };
     }
 

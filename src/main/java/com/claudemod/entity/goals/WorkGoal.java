@@ -716,6 +716,7 @@ public class WorkGoal extends Goal {
                 case Task.CheckForCave t -> doCheckForCave();
                 case Task.Fish t -> doFish(t);
                 case Task.Leap t -> doLeap(t);
+                case Task.Use t -> doUse(t);
                 case Task.Dragon t -> com.claudemod.entity.life.DragonFight.tick(g, this, ticks) || ticks >= t.maxTicks();
             };
         } catch (RuntimeException e) {
@@ -8113,6 +8114,78 @@ public class WorkGoal extends Goal {
 
     private void shieldDown() {
         if (g.isUsingItem() && g.getUsedItemHand() == InteractionHand.OFF_HAND) g.stopUsingItem();
+    }
+
+    private int useN, useAim; private java.util.Map<net.minecraft.world.item.Item, Integer> useHad; private BlockState useBefore;
+    /**
+     * A right-click like a player's (Task.Use; the user 12-04: anything a human can do): on a block from in reach and sight of it,
+     * on a creature from beside it, or in the air with what he holds. Through the game's own code (useItemOn, interactAt/interactOn,
+     * useItem), so a lever, a bone-mealed crop, a villager's trades, a cow's milk or another mod's machine all answer as they do to
+     * a player. What came of it (a window opened, the block's state changed, his pack changed, nothing) is Hands.done's to keep
+     * for the step's result.
+     */
+    private boolean doUse(Task.Use t) {
+        ServerLevel level = (ServerLevel) g.level();
+        if (ticks == 1) { useN = 0; useAim = 0; useHad = com.claudemod.director.Hands.counts(g); useBefore = null; }
+        String with = t.item() == null ? "an empty hand" : itemName(new ItemStack(t.item()));
+        if (t.pos() != null) {
+            BlockState s = level.getBlockState(t.pos()); String what = name(s) + " at " + t.pos().toShortString();
+            if (s.isAir()) return com.claudemod.director.Hands.done(g, "failed: nothing at " + t.pos().toShortString() + " to click (it's air now)");
+            { Boolean reach = reachFor(t.pos()); if (reach != null) { if (reach && !g.tasks.contains(t)) com.claudemod.director.Hands.done(g, "failed: couldn't get in reach and sight of the " + what + (exitWhy == null ? "" : " (" + exitWhy + ")")); return reach; } }
+            g.getNavigation().stop();
+            if (t.item() != null ? !g.hold(x -> x.is(t.item())) : !com.claudemod.director.Hands.emptyHand(g) && !com.claudemod.entity.ClaudeEntity.usableBlock(level, t.pos()))
+                return com.claudemod.director.Hands.done(g, t.item() != null ? "failed: no " + with + " on me" : "failed: my pack is full, no free slot to empty my hand for a plain click on the " + what);
+            Vec3 eye = g.getEyePosition(), hit = null; Direction face = null; // the face his crosshair meets
+            for (Vec3 aim : aims(Vec3.atCenterOf(t.pos()))) { var r = level.clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+                if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && r.getBlockPos().equals(t.pos())) { hit = r.getLocation(); face = r.getDirection(); break; } }
+            if (hit == null) { hit = Vec3.atCenterOf(t.pos()); face = Direction.getNearest(eye.x - hit.x, eye.y - hit.y, eye.z - hit.z); }
+            g.getLookControl().setLookAt(hit);
+            if (useAim++ < 5) return false; // (the look settles on it, like a player lining up)
+            if (useBefore == null) useBefore = s;
+            boolean ok = g.useOnAt(t.pos(), face, false, hit); useN++;
+            if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
+            String came = com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g);
+            if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);
+            if (useN < t.times()) { useAim = 1; return false; }
+            return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + (useN > 1 ? " " + useN + " times" : "") + came);
+        }
+        if (t.entity() != null) {
+            net.minecraft.world.entity.Entity e = level.getEntity(t.entity());
+            if (e == null || !e.isAlive()) return com.claudemod.director.Hands.done(g, "failed: it's gone (dead, or out of the loaded world)");
+            String what = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath() + " at " + e.blockPosition().toShortString();
+            double d = Math.sqrt(e.getBoundingBox().distanceToSqr(g.getEyePosition()));
+            if (d > 2.8 || !g.hasLineOfSight(e)) { // a player's reach on a creature is 3 from his eyes to its hit box, with a clear line
+                if (ticks > 20 * 20) { g.getNavigation().stop(); return com.claudemod.director.Hands.done(g, "failed: couldn't get up to the " + what + " in 20 s (" + (int) d + " off" + (g.hasLineOfSight(e) ? "" : ", no clear line to it") + ")"); }
+                if (ticks % 10 == 1) g.getNavigation().moveTo(e.getX(), e.getY(), e.getZ(), 1.0); // shortcut: the plain walk for the last stretch (the step sends a GoTo first when it's far); a dug or bridged way to a creature when one needs it
+                useAim = 0; return false;
+            }
+            g.getNavigation().stop();
+            if (t.item() == null) com.claudemod.director.Hands.emptyHand(g); else if (!g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, "failed: no " + with + " on me");
+            Vec3 at = e.getBoundingBox().getCenter(); g.getLookControl().setLookAt(at);
+            if (useAim++ < 4) return false;
+            boolean sneak = g.isShiftKeyDown(); g.setShiftKeyDown(false);
+            var cancel = net.neoforged.neoforge.common.CommonHooks.onInteractEntityAt(g, e, at.subtract(e.position()), InteractionHand.MAIN_HAND); // (the click a player's client sends: at the spot on it first, armor stands and the like, then the plain one)
+            net.minecraft.world.InteractionResult r = cancel != null ? cancel : e.interactAt(g, at.subtract(e.position()), InteractionHand.MAIN_HAND);
+            if (!r.consumesAction()) r = g.interactOn(e, InteractionHand.MAIN_HAND);
+            g.setShiftKeyDown(sneak);
+            if (r.consumesAction()) g.swing(InteractionHand.MAIN_HAND);
+            if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
+            if (!r.consumesAction()) return com.claudemod.director.Hands.done(g, "failed: right-clicking the " + what + " with " + with + " did nothing");
+            String now = g.getVehicle() == e ? ": riding it now (move dismount gets off)" : e instanceof net.minecraft.world.entity.animal.Animal an && an.isInLove() ? ": it's in love (another fed one beside it and they breed)" : e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isOwnedBy(g) ? ": it's tame, mine" : "";
+            return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + now + com.claudemod.director.Hands.delta(useHad, g));
+        }
+        if (g.isUsingItem()) { // held down, like a player's right button: food and drink finish themselves; a bow, trident or crossbow is let go once drawn
+            g.getNavigation().stop(); ItemStack u = g.getUseItem(); int dur = u.getUseDuration(g);
+            if (dur > 200 ? g.getTicksUsingItem() >= 25 : u.getItem() instanceof net.minecraft.world.item.CrossbowItem && g.getTicksUsingItem() >= dur - 2) g.releaseUsingItem();
+            return false;
+        }
+        if (useN >= t.times()) return com.claudemod.director.Hands.done(g, "used the " + with + (useN > 1 ? " " + useN + " times" : "") + com.claudemod.director.Hands.delta(useHad, g));
+        if (useAim-- > 0) return false;
+        if (t.item() == null || !g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, useN == 0 ? "failed: no " + with + " on me" : "used the " + with + " " + useN + " time(s), then ran out" + com.claudemod.director.Hands.delta(useHad, g));
+        g.getNavigation().stop();
+        boolean ok = g.useHeld(); useN++; useAim = 4;
+        if (!ok && !g.isUsingItem()) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking with the " + with + " did nothing" : "used the " + with + " " + (useN - 1) + " time(s), the next did nothing" + com.claudemod.director.Hands.delta(useHad, g));
+        return false;
     }
 
     private boolean doTill(Task.Till t) {

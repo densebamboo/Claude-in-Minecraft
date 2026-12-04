@@ -1,0 +1,246 @@
+package com.claudemod.director;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.claudemod.ClaudeMod;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootTable;
+
+/**
+ * What a thing is and where it comes from, read from the game itself (its registries, recipes, loot tables and tags), never from a
+ * list in here: so it holds for another mod's items, blocks and mobs the same as for vanilla's (the user 12-04: "universal mod
+ * support"). A name is found in any namespace; a card is what a player looks up in a recipe book or a wiki, for his planner to plan
+ * from; a raw thing no recipe makes is traced to the block that drops it and the pick that block takes (Procure's last resort).
+ */
+public final class Knowledge {
+    private Knowledge() {}
+
+    /** A name as they or his planner say it: "create:shaft" as given; "oak_log" vanilla's first; else the one thing of that name any mod has. */
+    static <T> T find(Registry<T> reg, String name) {
+        if (name == null) return null;
+        String t = name.trim().toLowerCase().replace(' ', '_');
+        if (t.isEmpty()) return null;
+        ResourceLocation rl = t.contains(":") ? ResourceLocation.tryParse(t) : ResourceLocation.tryBuild("minecraft", t);
+        if (rl == null) return null;
+        if (reg.containsKey(rl)) return reg.get(rl);
+        if (t.contains(":") || !modded()) return null; // (no other mod's things in the game: a bare name is vanilla's or nothing)
+        for (ResourceLocation k : reg.keySet()) if (k.getPath().equals(t)) return reg.get(k); // (another mod's: its path alone names it)
+        return null;
+    }
+    private static Boolean modded;
+    /** Another mod's things are in this game (so a bare name may be one of theirs). */
+    static boolean modded() {
+        if (modded == null) { boolean m = false; for (Registry<?> r : List.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE)) for (ResourceLocation k : r.keySet()) if (!k.getNamespace().equals("minecraft") && !k.getNamespace().equals(ClaudeMod.MODID)) { m = true; break; } modded = m; }
+        return modded;
+    }
+    /** Names in the game with that word in them (for "nothing called X": what they may have meant). */
+    static String like(String name) {
+        String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_'); if (t.contains(":")) t = t.substring(t.indexOf(':') + 1);
+        List<String> out = new ArrayList<>(); if (t.length() < 3) return "";
+        for (Registry<?> r : List.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE)) for (ResourceLocation k : r.keySet()) if (k.getPath().contains(t) && !out.contains(id(k)) && out.size() < 8) out.add(id(k));
+        return out.isEmpty() ? "" : " (names with that in them: " + String.join(", ", out) + ")";
+    }
+    public static Item item(String name) { Item i = find(BuiltInRegistries.ITEM, name); return i == Items.AIR ? null : i; }
+    public static Block block(String name) { Block b = find(BuiltInRegistries.BLOCK, name); return b == Blocks.AIR ? null : b; }
+    public static EntityType<?> entity(String name) { return find(BuiltInRegistries.ENTITY_TYPE, name); }
+
+    /** The name his steps use: vanilla's bare ("oak_log"), another mod's with its namespace ("create:shaft"). */
+    static String id(ResourceLocation k) { return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
+    public static String id(Item i) { return id(BuiltInRegistries.ITEM.getKey(i)); }
+    public static String id(Block b) { return id(BuiltInRegistries.BLOCK.getKey(b)); }
+    public static String id(EntityType<?> e) { return id(BuiltInRegistries.ENTITY_TYPE.getKey(e)); }
+    static String mod(ResourceLocation k) {
+        if (k.getNamespace().equals("minecraft")) return "vanilla";
+        return net.neoforged.fml.ModList.get().getModContainerById(k.getNamespace()).map(c -> c.getModInfo().getDisplayName()).orElse(k.getNamespace());
+    }
+
+    /** The mods whose things are in this game, for his situation (null: vanilla only). */
+    public static String modsLine() {
+        Map<String, Integer> n = new java.util.TreeMap<>();
+        for (ResourceLocation k : BuiltInRegistries.ITEM.keySet()) if (!k.getNamespace().equals("minecraft") && !k.getNamespace().equals(ClaudeMod.MODID)) n.merge(k.getNamespace(), 1, Integer::sum);
+        if (n.isEmpty()) return null;
+        StringBuilder sb = new StringBuilder("MODS in this game (their items, blocks, mobs and machines are real things here like any other: look_up <name> tells you how one is made or where it drops; name them with the mod's id in front, like create:shaft): ");
+        int i = 0; for (var e : n.entrySet()) sb.append(i++ > 0 ? ", " : "").append(mod(ResourceLocation.fromNamespaceAndPath(e.getKey(), "x"))).append(" (").append(e.getKey()).append(", ").append(e.getValue()).append(" items)");
+        return sb.append("\n").toString();
+    }
+
+    // ------------------------------------------------------------------ what drops what (every loot table, read once per data load)
+
+    private static Object indexedFor; private static Map<Item, List<Block>> fromBlocks = Map.of(); private static Map<Item, List<EntityType<?>>> fromMobs = Map.of();
+    private static Map<Block, Set<Item>> blockDrops = Map.of(); private static Map<EntityType<?>, Set<Item>> mobDrops = Map.of();
+
+    private static void index(ServerLevel level) {
+        var regs = level.getServer().reloadableRegistries();
+        if (indexedFor == regs) return;
+        long t0 = System.nanoTime();
+        var ops = regs.get().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
+        Map<Item, List<Block>> fb = new HashMap<>(); Map<Item, List<EntityType<?>>> fm = new HashMap<>(); Map<Block, Set<Item>> bd = new HashMap<>(); Map<EntityType<?>, Set<Item>> md = new HashMap<>();
+        for (Block b : BuiltInRegistries.BLOCK) {
+            var key = b.getLootTable(); if (key == BuiltInLootTables.EMPTY) continue;
+            Set<Item> d = drops(regs.getLootTable(key), ops); if (d.isEmpty()) continue;
+            bd.put(b, d); for (Item i : d) fb.computeIfAbsent(i, k -> new ArrayList<>()).add(b);
+        }
+        for (EntityType<?> e : BuiltInRegistries.ENTITY_TYPE) {
+            var key = e.getDefaultLootTable(); if (key == BuiltInLootTables.EMPTY) continue;
+            Set<Item> d = drops(regs.getLootTable(key), ops); if (d.isEmpty()) continue;
+            md.put(e, d); for (Item i : d) fm.computeIfAbsent(i, k -> new ArrayList<>()).add(e);
+        }
+        fromBlocks = fb; fromMobs = fm; blockDrops = bd; mobDrops = md; indexedFor = regs;
+        ClaudeMod.LOGGER.info("[Claude knowledge] read {} block and {} mob loot tables in {} ms (Knowledge.index)", bd.size(), md.size(), (System.nanoTime() - t0) / 1_000_000);
+    }
+
+    /** Every item a loot table can give, read off its own data (its item and tag entries, however nested). */
+    static Set<Item> drops(LootTable table, com.mojang.serialization.DynamicOps<JsonElement> ops) {
+        Set<Item> out = new LinkedHashSet<>();
+        try { LootTable.DIRECT_CODEC.encodeStart(ops, table).result().ifPresent(j -> walk(j, out)); } catch (RuntimeException e) { /* a table that won't write itself out: nothing known of it */ }
+        return out;
+    }
+    private static void walk(JsonElement j, Set<Item> out) {
+        if (j.isJsonArray()) { for (JsonElement e : j.getAsJsonArray()) walk(e, out); return; }
+        if (!j.isJsonObject()) return;
+        JsonObject o = j.getAsJsonObject();
+        if (o.has("type") && o.has("name") && o.get("type").isJsonPrimitive() && o.get("name").isJsonPrimitive()) {
+            String ty = o.get("type").getAsString(), nm = o.get("name").getAsString();
+            if (ty.equals("minecraft:item")) { Item i = item(nm); if (i != null) out.add(i); }
+            else if (ty.equals("minecraft:tag")) { ResourceLocation rl = ResourceLocation.tryParse(nm); if (rl != null) BuiltInRegistries.ITEM.getTag(TagKey.create(Registries.ITEM, rl)).ifPresent(hs -> hs.forEach(h -> out.add(h.value()))); }
+        }
+        for (var e : o.entrySet()) walk(e.getValue(), out);
+    }
+
+    /** The pick a block takes, as Procure counts them (0 wood, 1 stone, 2 iron, 3 diamond); -1: none needed, or no pick's job. */
+    public static int pickTier(BlockState s) {
+        if (!s.is(BlockTags.MINEABLE_WITH_PICKAXE)) return -1;
+        if (s.is(BlockTags.NEEDS_DIAMOND_TOOL)) return 3;
+        if (s.is(BlockTags.NEEDS_IRON_TOOL)) return 2;
+        if (s.is(BlockTags.NEEDS_STONE_TOOL)) return 1;
+        return s.requiresCorrectToolForDrops() ? 0 : -1;
+    }
+    private static final Item[] PICKS = {Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE};
+    static String tool(BlockState s) {
+        int t = pickTier(s);
+        if (t >= 0) return (t == 2 ? "an " : "a ") + new String[] {"wooden", "stone", "iron", "diamond"}[t] + " pickaxe or better";
+        String kind = s.is(BlockTags.MINEABLE_WITH_PICKAXE) ? "pickaxe" : s.is(BlockTags.MINEABLE_WITH_AXE) ? "axe" : s.is(BlockTags.MINEABLE_WITH_SHOVEL) ? "shovel" : s.is(BlockTags.MINEABLE_WITH_HOE) ? "hoe" : null;
+        return kind == null ? "any tool or a bare hand" : "any tool (" + (kind.matches("[aeiou].*") ? "an " : "a ") + kind + " is quickest)";
+    }
+
+    /** Broken with a plain tool of the kind it takes (no silk touch), does this block give the item? Tried a few times: some drops are a chance. */
+    static boolean givesPlain(ServerLevel level, Block b, Item item) {
+        BlockState s = b.defaultBlockState(); int t = pickTier(s);
+        ItemStack tool = new ItemStack(t >= 0 ? PICKS[t] : s.is(BlockTags.MINEABLE_WITH_AXE) ? Items.IRON_AXE : s.is(BlockTags.MINEABLE_WITH_SHOVEL) ? Items.IRON_SHOVEL : s.is(BlockTags.MINEABLE_WITH_HOE) ? Items.IRON_HOE : Items.IRON_PICKAXE);
+        try { for (int k = 0; k < 24; k++) for (ItemStack d : Block.getDrops(s, level, BlockPos.ZERO, null, null, tool)) if (d.is(item)) return true; } catch (RuntimeException e) { return false; }
+        return false;
+    }
+
+    /** Where a raw thing comes from when no recipe makes it: the block to dig up (its name as collect takes it) and the pick it takes. Null: no block gives it. */
+    public record Raw(String skill, String target, int tier, String how) {}
+    public static Raw source(ServerLevel level, Item item) {
+        index(level);
+        List<Block> cands = new ArrayList<>(fromBlocks.getOrDefault(item, List.of()));
+        if (item instanceof BlockItem bi) { cands.remove(bi.getBlock()); if (level.getRecipeManager().getRecipes().stream().noneMatch(h -> h.value().getResultItem(level.registryAccess()).is(item))) cands.add(0, bi.getBlock()); } // (the thing itself, dug up, first; never a block some recipe makes: a block of rubies isn't found lying about, and "9 rubies from a ruby block you collect" is no way to rubies)
+        for (Block b : cands) {
+            if (b.defaultDestroyTime() < 0 || !givesPlain(level, b, item)) continue;
+            return new Raw("collect", BuiltInRegistries.BLOCK.getKey(b).getPath(), pickTier(b.defaultBlockState()), id(b) + " dug up with " + tool(b.defaultBlockState()));
+        }
+        for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) return new Raw("fight", BuiltInRegistries.ENTITY_TYPE.getKey(e).getPath(), -1, "dropped by " + id(e)); // (no block gives it: the mob that drops it)
+        return null;
+    }
+
+    // ------------------------------------------------------------------ the card
+
+    private static String ings(List<Ingredient> list) {
+        Map<String, Integer> n = new LinkedHashMap<>();
+        for (Ingredient ing : list) {
+            if (ing.isEmpty()) continue;
+            ItemStack[] opts = ing.getItems(); if (opts.length == 0) continue;
+            String k = id(opts[0].getItem()); if (opts.length > 1) k += " (or " + id(opts[1].getItem()) + (opts.length > 2 ? " and " + (opts.length - 2) + " more kinds" : "") + ")";
+            n.merge(k, 1, Integer::sum);
+        }
+        StringBuilder sb = new StringBuilder(); for (var e : n.entrySet()) sb.append(sb.length() == 0 ? "" : " + ").append(e.getValue()).append(' ').append(e.getKey());
+        return sb.toString();
+    }
+
+    /** What a player looks up: what it is, how it's made, what gives it, what it takes to dig, what it's used for. Null: nothing by that name in the game. */
+    public static String card(ServerLevel level, String name) {
+        Item item = item(name); Block block = block(name); EntityType<?> mob = entity(name);
+        if (item == null && block != null && block.asItem() != Items.AIR) item = block.asItem();
+        if (block == null && item instanceof BlockItem bi) block = bi.getBlock();
+        if (item == null && block == null && mob == null) return null;
+        index(level);
+        StringBuilder sb = new StringBuilder();
+        if (item != null) {
+            ItemStack st = new ItemStack(item); var key = BuiltInRegistries.ITEM.getKey(item);
+            sb.append(id(item)).append(": an item (").append(mod(key)).append("), stacks to ").append(st.getMaxStackSize());
+            var food = st.get(DataComponents.FOOD); if (food != null) sb.append(", food (").append(food.nutrition()).append(" hunger)");
+            if (st.getMaxDamage() > 0) sb.append(", ").append(st.getMaxDamage()).append(" uses");
+            int burn = st.getBurnTime(RecipeType.SMELTING); if (burn > 0) sb.append(", fuel (smelts ").append(String.format("%.1f", burn / 200.0)).append(")");
+            sb.append(". ");
+            int made = 0; List<String> uses = new ArrayList<>();
+            for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) {
+                ItemStack res; try { res = h.value().getResultItem(level.registryAccess()); } catch (RuntimeException e) { continue; }
+                String type = id(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()));
+                if (res.is(item)) { if (made++ < 5) { String in = ings(h.value().getIngredients()); sb.append("Made by ").append(type).append(in.isEmpty() ? "" : " from " + in).append(res.getCount() > 1 ? " (makes " + res.getCount() + ")" : "").append(". "); } continue; }
+                if (res.isEmpty() || uses.size() >= 8) continue;
+                for (Ingredient ing : h.value().getIngredients()) if (ing.test(st)) { String u = id(res.getItem()); if (!uses.contains(u)) uses.add(u); break; }
+            }
+            if (made > 5) sb.append("(").append(made - 5).append(" more ways.) ");
+            if (made == 0) sb.append("No recipe makes it. ");
+            List<String> from = new ArrayList<>(); for (Block b : fromBlocks.getOrDefault(item, List.of())) if (b != block && from.size() < 5 && givesPlain(level, b, item)) from.add(id(b) + " (" + tool(b.defaultBlockState()) + ")");
+            if (!from.isEmpty()) sb.append("Drops from the block ").append(String.join(", ", from)).append(". ");
+            List<String> mobs = new ArrayList<>(); for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) if (mobs.size() < 6) mobs.add(id(e));
+            if (!mobs.isEmpty()) sb.append("Dropped by ").append(String.join(", ", mobs)).append(". ");
+            if (!uses.isEmpty()) sb.append("Used to make ").append(String.join(", ", uses)).append(". ");
+        }
+        if (block != null) {
+            BlockState s = block.defaultBlockState();
+            sb.append(item == null ? id(block) + ": a block (" + mod(BuiltInRegistries.BLOCK.getKey(block)) + "). " : "As a block: ");
+            sb.append(block.defaultDestroyTime() < 0 ? "can't be broken" : "dug with " + tool(s));
+            Set<Item> d = blockDrops.getOrDefault(block, Set.of()); List<String> dn = new ArrayList<>(); for (Item i : d) if (dn.size() < 5 && givesPlain(level, block, i)) dn.add(id(i));
+            if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn));
+            if (block instanceof net.minecraft.world.level.block.EntityBlock) sb.append("; it holds something or does work: use_on it to see what it opens");
+            sb.append(". ");
+        }
+        if (mob != null) {
+            sb.append(id(mob)).append(": a ").append(mob.getCategory() == MobCategory.MONSTER ? "hostile mob" : mob.getCategory() == MobCategory.MISC ? "thing in the world" : "creature (" + mob.getCategory().getName() + ")").append(" (").append(mod(BuiltInRegistries.ENTITY_TYPE.getKey(mob))).append(")");
+            try { @SuppressWarnings("unchecked") EntityType<? extends LivingEntity> lt = (EntityType<? extends LivingEntity>) mob;
+                if (DefaultAttributes.hasSupplier(mob)) { var sup = DefaultAttributes.getSupplier(lt); sb.append(", ").append((int) sup.getValue(Attributes.MAX_HEALTH)).append(" health"); if (sup.hasAttribute(Attributes.ATTACK_DAMAGE)) sb.append(", hits for ").append((int) sup.getValue(Attributes.ATTACK_DAMAGE)); }
+            } catch (RuntimeException e) { /* not a living thing */ }
+            List<String> dn = new ArrayList<>(); for (Item i : mobDrops.getOrDefault(mob, Set.of())) if (dn.size() < 6) dn.add(id(i));
+            if (!dn.isEmpty()) sb.append(", drops ").append(String.join(", ", dn));
+            sb.append(". ");
+        }
+        return sb.toString().trim();
+    }
+}

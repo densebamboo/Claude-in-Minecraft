@@ -277,6 +277,7 @@ public final class Primitives {
     public static String move(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         ServerLevel level = (ServerLevel) g.level();
         String t = (st.target() == null ? "" : st.target()).toLowerCase().trim(); String what = "move " + t;
+        if (t.matches(".*\\b(dismount|get off|get out|hop off|hop out)\\b.*")) { var v = g.getVehicle(); if (v == null) return refuse("move", what, "I'm not riding anything"); g.stopRiding(); ClaudeMod.LOGGER.info("[Claude prim] {}: off the {} (Primitives.move)", what, v.getType().toShortString()); return "got off the " + v.getType().toShortString(); }
         if (t.matches(".*\\b(crouch|sneak|shift)\\b.*")) { CROUCH.add(g.getUUID()); g.setShiftKeyDown(true); ClaudeMod.LOGGER.info("[Claude prim] {}: crouching (held till they say stand) (Primitives.move)", what); return "crouching at " + xyz(g.blockPosition()); }
         if (t.matches(".*\\b(stand|uncrouch|unsneak)\\b.*")) { CROUCH.remove(g.getUUID()); g.setShiftKeyDown(false); ClaudeMod.LOGGER.info("[Claude prim] {}: standing up (Primitives.move)", what); return "standing up at " + xyz(g.blockPosition()); }
         if (t.startsWith("look")) {

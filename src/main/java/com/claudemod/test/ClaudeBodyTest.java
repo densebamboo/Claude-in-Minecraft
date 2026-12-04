@@ -10665,6 +10665,11 @@ public final class ClaudeBodyTest {
             case 1826: return st1826(stage, t, c, h, level, mock);
             case 1827: return st1827(stage, t, c, h, level, mock);
             case 1828: return st1828(stage, t, c, h, level, mock);
+            case 1829: return st1829(stage, t, c, h, level, mock);
+            case 1830: return st1830(stage, t, c, h, level, mock);
+            case 1831: return st1831(stage, t, c, h, level, mock);
+            case 1832: return st1832(stage, t, c, h, level, mock);
+            case 1833: return st1833(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35003,6 +35008,198 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+    // ---- stages 1829-1833: his general hands (Hands, Knowledge; the user 12-04: "fully capable of anything a human can do", "universal mod support")
+    private static com.google.gson.JsonArray hSteps(Object... st) { var a = new com.google.gson.JsonArray(); for (int i = 0; i + 2 < st.length; i += 3) { var o = new com.google.gson.JsonObject(); o.addProperty("skill", (String) st[i]); o.addProperty("target", (String) st[i + 1]); o.addProperty("count", (Integer) st[i + 2]); o.addProperty("where", "near_you"); a.add(o); } return a; }
+    private static void hStart(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
+        flatBox(h); c.getInventory().clearContent(); if (c.containerMenu != c.inventoryMenu) c.closeContainer();
+        c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.commandResults.clear(); c.playerGoal = ""; c.goal = ""; c.failCount.clear(); c.failReason.clear(); c.lastSkillLine = ""; c.prefs.put("stay_close", "no"); c.staying = false;
+        mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+    }
+    private static void hEnd(ClaudeEntity c, ServerLevel level, BlockPos o) {
+        if (c.containerMenu != c.inventoryMenu) c.closeContainer();
+        c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.commandResults.clear(); c.playerGoal = ""; c.goal = "";
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(24), e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+    }
+    private static boolean hIdle(ClaudeEntity c) { return !c.commandActive && c.skillQueue.isEmpty() && c.tasks.isEmpty() && c.currentTask == null; }
+
+    private static boolean s1829Said;
+    /** Stage 1829: use_on, the general right-click on a block. A lever 4 off is flipped with an empty hand (the cobblestone he was holding is not put down on it), and the wheat sprout by it takes his bone meal; each result says what changed (the lever's "powered false -> true", his pack's bone meal). In 20 s. */
+    private static boolean st1829(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), lever = h.absolutePos(new BlockPos(6, 2, 8)), crop = h.absolutePos(new BlockPos(5, 2, 11));
+        if (t[0] == 1) { scenarioReset(c); s1829Said = false; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            level.setBlock(lever, Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 3);
+            level.setBlock(crop.below(), Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(crop, Blocks.WHEAT.defaultBlockState(), 3);
+            c.getInventory().items.set(0, new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().selected = 0; c.getInventory().items.set(1, new ItemStack(Items.BONE_MEAL, 3));
+        }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "lever", 1, "use_on", com.claudemod.entity.life.OwnEvents.xyz(crop) + " bone_meal", 2), "flip the lever and bone meal the wheat");
+        if (t[0] > 30) {
+            boolean on = level.getBlockState(lever).is(Blocks.LEVER) && level.getBlockState(lever).getValue(net.minecraft.world.level.block.LeverBlock.POWERED);
+            int age = level.getBlockState(crop).is(Blocks.WHEAT) ? level.getBlockState(crop).getValue(net.minecraft.world.level.block.CropBlock.AGE) : -1;
+            if (c.lastSkillLine != null && c.lastSkillLine.contains("powered false -> true")) s1829Said = true;
+            if (on && age > 0 && hIdle(c) || t[0] >= 30 + 20 * 20) {
+                int cobble = c.inventory.count(x -> x.is(Items.COBBLESTONE)), meal = c.inventory.count(x -> x.is(Items.BONE_MEAL)); String last = c.lastSkillLine; boolean said = s1829Said;
+                hEnd(c, level, o);
+                check(on, "the lever was never flipped (use_on lever); last: " + last);
+                check(cobble == 16, "a plain click put down the cobblestone he was holding (" + cobble + " of 16 left)");
+                check(age > 0, "the wheat took no bone meal (age " + age + "); last: " + last);
+                check(meal < 3, "no bone meal left his pack; last: " + last);
+                check(said, "the lever's result never said what changed (powered false -> true); last: " + last);
+                check(t[0] < 30 + 20 * 20, "flipping a lever and bone-mealing a sprout 4 off took over 20 s");
+                pass(stage, t, "use_on: the lever flipped with an empty hand, the wheat bone-mealed, each result saying what changed");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1830: another mod's things (the test stand-in OtherMod: othermod:ruby_ore drops othermod:ruby, 4 of them and a stick craft othermod:ruby_gear). Nothing in him names them: the bare name is found in its namespace, look_up reads the recipe, the drop and the pick off the game's own data, and "obtain ruby_gear" digs the ore in sight with the iron pick its tags ask and crafts the gear. In 90 s. */
+    private static boolean st1830(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int i = 0; i < 5; i++) level.setBlock(h.absolutePos(new BlockPos(7 + i, 2, 8)), OtherMod.RUBY_ORE.get().defaultBlockState(), 3);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().items.set(1, new ItemStack(Items.STICK, 4)); c.getInventory().items.set(2, new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().items.set(3, new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().items.set(4, new ItemStack(Items.IRON_SWORD));
+        }
+        if (t[0] == 30) {
+            var ore = OtherMod.RUBY_ORE.get().defaultBlockState();
+            check(com.claudemod.director.Knowledge.item("ruby") == OtherMod.RUBY.get(), "the bare name \"ruby\" didn't find another mod's item");
+            check(com.claudemod.director.Knowledge.item("othermod:ruby_gear") == OtherMod.RUBY_GEAR.get(), "the full id othermod:ruby_gear didn't find the item");
+            check(com.claudemod.director.Knowledge.pickTier(ore) == 2, "the ore's pick read off its tags as tier " + com.claudemod.director.Knowledge.pickTier(ore) + ", not 2 (iron)");
+            var raw = com.claudemod.director.Knowledge.source(level, OtherMod.RUBY.get());
+            check(raw != null && raw.skill().equals("collect") && raw.target().equals("ruby_ore") && raw.tier() == 2, "the ruby's source off the loot tables: " + raw);
+            String card = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "ruby", 1);
+            check(card.contains("othermod:ruby_ore") && card.contains("iron pickaxe") && card.contains("othermod:ruby_gear"), "look_up ruby didn't say what drops it, the pick it takes and what it makes: " + card);
+            String gear = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod:ruby_gear", 1);
+            check(gear.contains("4 othermod:ruby") && gear.contains("1 stick"), "look_up ruby_gear didn't read its recipe: " + gear);
+            String found = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "find", "ruby_ore", 1);
+            check(found.contains("in sight at") && found.contains(com.claudemod.entity.life.OwnEvents.xyz(h.absolutePos(new BlockPos(7, 2, 8)))), "find ruby_ore didn't give the ore in sight with its spot: " + found);
+            String none = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "rubyy", 1);
+            check(none.startsWith("failed"), "look_up of a name that isn't in the game didn't fail: " + none);
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("obtain", "ruby_gear", 1), "make a ruby gear");
+        }
+        if (t[0] > 30) {
+            int gears = c.inventory.count(x -> x.is(OtherMod.RUBY_GEAR.get()));
+            if (gears > 0 || t[0] >= 30 + 20 * 90) {
+                String last = c.lastSkillLine; int rubies = c.inventory.count(x -> x.is(OtherMod.RUBY.get()));
+                hEnd(c, level, o);
+                check(gears > 0, "no ruby gear made from another mod's ore in 90 s (" + rubies + " rubies on him); last: " + last);
+                pass(stage, t, "another mod's ore dug with the pick its tags ask and crafted by its recipe, all read off the game's data");
+            }
+        }
+        return true;
+    }
+
+    private static java.util.List<net.minecraft.world.entity.animal.Cow> s1831Cows; private static int s1831Love;
+    /** Stage 1831: use_entity, the general right-click on a creature: "use_entity cow wheat" count 2 feeds the two cows 4 off (each in love: they breed), 2 wheat spent. In 25 s. */
+    private static boolean st1831(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s1831Love = 0; s1831Cows = new java.util.ArrayList<>(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int i = 0; i < 2; i++) { var cow = EntityType.COW.spawn(level, h.absolutePos(new BlockPos(6 + i, 2, 7 + 2 * i)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); s1831Cows.add(cow); }
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.WHEAT, 4));
+        }
+        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "cow wheat", 2), "breed the cows");
+        if (t[0] > 50) {
+            for (int i = 0; i < s1831Cows.size(); i++) if (s1831Cows.get(i).isInLove()) s1831Love |= 1 << i;
+            boolean calf = !level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(o).inflate(24), net.minecraft.world.entity.AgeableMob::isBaby).isEmpty();
+            if ((s1831Love == 3 || calf) && hIdle(c) || t[0] >= 50 + 20 * 25) {
+                int wheat = c.inventory.count(x -> x.is(Items.WHEAT)); String last = c.lastSkillLine; boolean alive = s1831Cows.stream().allMatch(net.minecraft.world.entity.LivingEntity::isAlive);
+                hEnd(c, level, o);
+                check(alive, "a cow he was to feed is dead");
+                check(s1831Love == 3 || calf, "the two cows weren't both fed into love mode (bits " + s1831Love + "); last: " + last);
+                check(wheat == 2, "feeding two cows should spend 2 of his 4 wheat; he has " + wheat);
+                check(t[0] < 50 + 20 * 25, "feeding two cows 4 off took over 25 s");
+                pass(stage, t, "use_entity: both cows fed into love mode with his wheat");
+            }
+        }
+        return true;
+    }
+
+    private static String s1832Seen; private static int s1832Phase;
+    /** Stage 1832: a villager's trades through its window. "use_entity villager" opens it (the result and WINDOW OPEN list the trades); gui trade 1 twice (40 wheat -> 2 emeralds) and gui trade 2 once (1 emerald -> 6 bread) with a player's own clicks, then gui close. Then the order "trade with the villager" as one step: its steps run out with the window open, and the job is not called done (his planner goes on from what the window shows). In 40 s. */
+    private static boolean st1832(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s1832Seen = null; s1832Phase = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            var v = EntityType.VILLAGER.spawn(level, h.absolutePos(new BlockPos(6, 2, 8)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.setNoAi(true);
+            var offers = new net.minecraft.world.item.trading.MerchantOffers();
+            offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.WHEAT, 20), new ItemStack(Items.EMERALD), 16, 2, 0.05f));
+            offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 1), new ItemStack(Items.BREAD, 6), 16, 1, 0.05f));
+            v.setOffers(offers);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.WHEAT, 40));
+        }
+        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "villager", 1, "gui", "trade 1", 2, "gui", "trade 2", 1, "gui", "close", 1), "trade my wheat for emeralds and bread");
+        if (t[0] > 50 && s1832Phase == 0) {
+            if (s1832Seen == null && com.claudemod.director.Hands.windowOpen(c)) s1832Seen = com.claudemod.director.Hands.describe(c);
+            int em = c.inventory.count(x -> x.is(Items.EMERALD)), bread = c.inventory.count(x -> x.is(Items.BREAD)), wheat = c.inventory.count(x -> x.is(Items.WHEAT));
+            if (bread > 0 && hIdle(c) || t[0] >= 50 + 20 * 25) {
+                String last = c.lastSkillLine; boolean open = com.claudemod.director.Hands.windowOpen(c);
+                if (!(s1832Seen != null && bread == 6 && em == 1 && wheat == 0 && !open && t[0] < 50 + 20 * 25)) hEnd(c, level, o);
+                check(s1832Seen != null, "the villager's window never opened (use_entity villager); last: " + last);
+                check(s1832Seen.contains("TRADES: 1) 20 wheat -> 1 emerald; 2) 1 emerald -> 6 bread"), "the open window didn't list its trades: " + s1832Seen);
+                check(wheat == 0 && em == 1 && bread == 6, "two wheat trades and one bread trade should leave 0 wheat, 1 emerald, 6 bread; he has " + wheat + ", " + em + ", " + bread + "; last: " + last);
+                check(!open, "gui close left the window open");
+                check(t[0] < 50 + 20 * 25, "three trades with a villager 4 off took over 25 s");
+                s1832Phase = 1; t[0] = 1000;
+                com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_entity", "villager", 1), "trade with the villager for more bread");
+            }
+            return true;
+        }
+        if (s1832Phase == 1) {
+            boolean open = com.claudemod.director.Hands.windowOpen(c);
+            if (open && !c.commandActive || t[0] >= 1000 + 20 * 15) {
+                String goal = c.playerGoal;
+                hEnd(c, level, o);
+                check(open, "the villager's window never opened on the second order");
+                check(!goal.startsWith("done"), "their order's one step ran out with the window open and the job was called done: " + goal);
+                pass(stage, t, "a villager's trades made through its window with a player's clicks; an order that ends on an open window goes on");
+            }
+        }
+        return true;
+    }
+
+    private static int s1833Phase;
+    /** Stage 1833: a machine's window he has no skill for (a stonecutter): use_on opens it, gui put stone in slot 0, the window then lists its cuts, gui button on the stone bricks cut, gui take the result slot (64: all it makes), gui close. 4 stone in, 4 stone bricks out. In 30 s. */
+    private static boolean st1833(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), cutter = h.absolutePos(new BlockPos(6, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s1833Phase = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            level.setBlock(cutter, Blocks.STONECUTTER.defaultBlockState(), 3);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.STONE, 4));
+        }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "stonecutter", 1, "gui", "put stone 0", 4), "cut my stone into stone bricks");
+        if (t[0] > 30 && s1833Phase == 0) {
+            String w = com.claudemod.director.Hands.describe(c);
+            var m = java.util.regex.Pattern.compile("button (\\d+) -> 1 stone_bricks").matcher(w);
+            if (m.find()) { s1833Phase = 1; com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("gui", "button " + m.group(1), 1, "gui", "take 1", 64, "gui", "close", 1), "cut my stone into stone bricks"); }
+            else if (t[0] >= 30 + 20 * 15) { String last = c.lastSkillLine; hEnd(c, level, o); check(false, "the stonecutter's window with his stone in it never listed the stone bricks cut: \"" + w + "\"; last: " + last); }
+            return true;
+        }
+        if (s1833Phase == 1) {
+            int bricks = c.inventory.count(x -> x.is(Items.STONE_BRICKS));
+            if (bricks > 0 && hIdle(c) || t[0] >= 30 + 20 * 30) {
+                int stone = c.inventory.count(x -> x.is(Items.STONE)); boolean open = com.claudemod.director.Hands.windowOpen(c); String last = c.lastSkillLine;
+                hEnd(c, level, o);
+                check(bricks == 4 && stone == 0, "4 stone through the stonecutter should be 4 stone bricks; he has " + bricks + " bricks, " + stone + " stone; last: " + last);
+                check(!open, "gui close left the stonecutter's window open");
+                check(t[0] < 30 + 20 * 30, "cutting 4 stone at a stonecutter 4 off took over 30 s");
+                pass(stage, t, "a stonecutter worked through its window: stone in, the cut picked from what the window listed, the bricks taken");
+            }
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

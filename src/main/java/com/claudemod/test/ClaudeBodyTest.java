@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35586,6 +35586,60 @@ public final class ClaudeBodyTest {
                 check(next != null && next.skill().equals("find_stronghold"), "setup: by day the run's next step is " + next + ", not the stronghold search (kit: " + kit + ")");
                 check(on, "8 s into a clock wait by day, the run's next step the stronghold search, he isn't on it; last: " + last);
                 pass(stage, t, "the clock holds the arrows, not him: on the stronghold search within 8 s");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1849: an eye is thrown under a tree. Live 16:33-16:38 12-04, the second throw spot in a mangrove swamp: "from under a roof at -1207, 68, -395: up to open sky at -1207, 69, -395 first", 42 times, on the ground already with only leaves over him; stopped as a circle, and the plan after it walked him 1150 blocks home to throw on open plains. Leaves are no roof: within 10 s the eye is thrown. */
+    private static boolean st1849(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.EyeHunt.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(o.offset(x, 5, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 3);
+            c.getInventory().items.set(0, new ItemStack(Items.ENDER_EYE, 2));
+            com.claudemod.entity.life.EyeHunt.testStronghold = g0 -> o.offset(400, 0, 0);
+        }
+        if (t[0] == 60) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "", 1));
+        if (t[0] > 60) {
+            int eyes = c.inventory.count(x -> x.is(Items.ENDER_EYE)); boolean flying = !level.getEntitiesOfClass(net.minecraft.world.entity.projectile.EyeOfEnder.class, c.getBoundingBox().inflate(32)).isEmpty();
+            if (eyes < 2 || flying || t[0] >= 60 + 20 * 10) {
+                String last = c.lastSkillLine; boolean sky = level.canSeeSky(c.blockPosition().above());
+                com.claudemod.entity.life.EyeHunt.testStronghold = null; com.claudemod.entity.life.EyeHunt.reset(c); c.skillQueue.clear(); c.tasks.clear();
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.EyeOfEnder.class, c.getBoundingBox().inflate(64))) e.discard();
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(64))) e.discard();
+                for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) level.setBlock(o.offset(x, 5, z), Blocks.AIR.defaultBlockState(), 3);
+                hEnd(c, level, o);
+                check(!sky, "setup: he stood under open sky, not under the leaves");
+                check(eyes < 2 || flying, "on the ground under leaves he threw no eye in 10 s; last: " + last);
+                pass(stage, t, "an eye thrown from under the leaves");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1850: two throws cross for a far stronghold. Live 16:27-16:35 12-04: the second throw 141 blocks off the first line, the stronghold over 2000 off: the headings 4 degrees apart, "estimate none yet" (lines under 5 degrees apart were taken for the same line), and from there an eye thrown every 200 blocks along it: 6 throws, 12 eyes down to 8, no estimate. A heading is read off the eye itself, exact: lines half a degree apart cross true. Here the same shape small: the second throw 24 off (17 off the line), the stronghold 400 on: 2.4 degrees. After the second throw his estimate is within 8 blocks of it. */
+    private static boolean st1850(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), sh = o.offset(400, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.EyeHunt.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); c.getInventory().items.set(0, new ItemStack(Items.ENDER_EYE, 6)); com.claudemod.entity.life.EyeHunt.testStronghold = g0 -> sh; }
+        if (t[0] == 60) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "", 24));
+        if (t[0] > 60) {
+            int n = com.claudemod.entity.life.EyeHunt.throwCount(c);
+            if (n >= 2 || t[0] >= 60 + 20 * 60) {
+                BlockPos est = com.claudemod.entity.life.EyeHunt.estimateOf(c); String last = c.lastSkillLine;
+                double off = est == null ? -1 : Math.hypot(est.getX() - sh.getX(), est.getZ() - sh.getZ());
+                com.claudemod.entity.life.EyeHunt.testStronghold = null; com.claudemod.entity.life.EyeHunt.reset(c); c.skillQueue.clear(); c.tasks.clear();
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.EyeOfEnder.class, c.getBoundingBox().inflate(64))) e.discard();
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(64))) e.discard();
+                hEnd(c, level, o);
+                check(n >= 2, "no second throw in 60 s (" + n + " made); last: " + last);
+                check(est != null, "two throws 17 blocks off each other's line, the stronghold 400 on (2.4 degrees apart): no estimate; last: " + last);
+                check(off <= 8, "his estimate " + est.toShortString() + " is " + (int) off + " blocks from the stronghold at " + sh.toShortString());
+                pass(stage, t, "two throws 2.4 degrees apart cross " + String.format("%.1f", off) + " blocks from the stronghold");
             }
         }
         return true;

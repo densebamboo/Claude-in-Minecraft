@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
  * <li>A throw is his right click with an eye in hand (vanilla EnderEyeItem): he watches where it flies; 25 ticks on, the heading from
  * where he threw it to where it is, and whether it rose (the stronghold far off) or went down (within 12: vanilla's eye flies to it).
  * It drops back 80% of the time; he picks it up.</li>
- * <li>Two headings from throws ~200 blocks apart (the second off the first heading by 45 degrees, so the lines cross well) give the
+ * <li>Two headings from throws ~200 blocks apart (the second off the first heading by 45 degrees; read exactly, half a degree between them is enough) give the
  * spot where they cross (the speedrunner's triangulation). He walks there and throws again; when the eye goes down he's on it.</li>
  * <li>There, a staircase down (never straight down: one step down per block along, three cells cut each step, turned away from any
  * fluid) till he sees stone bricks, mossy, cracked or infested stone, or iron bars beside a cell he opened. Then he stops and says so.</li>
@@ -61,6 +61,7 @@ public final class EyeHunt {
     public static Throw lastThrow(ClaudeEntity g) { var h = hunt(g); return h.throwsMade.isEmpty() ? null : h.throwsMade.get(h.throwsMade.size() - 1); }
     public static int throwCount(ClaudeEntity g) { return hunt(g).throwsMade.size(); }
     public static BlockPos found(ClaudeEntity g) { return hunt(g).found; }
+    public static BlockPos estimateOf(ClaudeEntity g) { return estimate(hunt(g)); }
 
     public static String skill(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
         Hunt h = hunt(g);
@@ -201,13 +202,14 @@ public final class EyeHunt {
     static double horiz(Vec3 a, Vec3 b) { double dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(dx * dx + dz * dz); }
     static BlockPos surface(ServerLevel level, BlockPos p) { return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p); }
 
-    /** Where the last two rising throws' lines cross, ahead of both; null with fewer than two, or lines within 5 degrees of each other. */
+    /** Where two rising throws' lines cross, ahead of both: of all his throws the pair whose lines cross widest. A heading is read off the eye itself (exact: vanilla flies it straight at the stronghold), so lines half a degree apart cross true; throws along one line don't. Null with fewer than two, or none half a degree apart. (Was the last two, 5 degrees: a second throw 141 off the line reads under 5 for any stronghold past 1600 blocks, live 12-04: "estimate none yet" 6 throws running, an eye at risk each; stage 1850.) */
     static BlockPos estimate(Hunt h) {
         List<Throw> up = new ArrayList<>(); for (Throw t : h.throwsMade) if (!t.down()) up.add(t);
-        if (up.size() < 2) return null;
-        Throw a = up.get(up.size() - 2), b = up.get(up.size() - 1);
+        Throw a = null, b = null; double widest = Math.sin(Math.toRadians(0.5));
+        for (int i = 0; i < up.size(); i++) for (int j = i + 1; j < up.size(); j++) { double d = Math.abs(Math.sin(up.get(j).angle() - up.get(i).angle())); if (d >= widest) { widest = d; a = up.get(i); b = up.get(j); } }
+        if (a == null) return null;
         double ax = Math.cos(a.angle()), az = Math.sin(a.angle()), bx = Math.cos(b.angle()), bz = Math.sin(b.angle());
-        double den = ax * bz - az * bx; if (Math.abs(den) < Math.sin(Math.toRadians(5))) return null;
+        double den = ax * bz - az * bx;
         double wx = b.from().x - a.from().x, wz = b.from().z - a.from().z;
         double ta = (wx * bz - wz * bx) / den, tb = (wx * az - wz * ax) / den;
         if (ta < 0 || tb < 0) return null; // (they cross behind him: not where the eyes went)
@@ -223,7 +225,7 @@ public final class EyeHunt {
 
     static String throwEye(ClaudeEntity g, ServerLevel level, Hunt h, Skills.Step again, String which) {
         if (!g.onGround() && !g.isInWater()) { g.tasks.add(new Task.Wait(10, false)); g.skillQueue.addFirst(again); return "landing first, then the throw"; } // (mid-jump only: afloat he never lands, and a player throws an eye treading water; live 12-02 the throw spot was open water and the wait ran till it was stopped as a circle, stage 1843)
-        if (!level.canSeeSky(g.blockPosition().above())) { BlockPos up = surface(level, g.blockPosition()); g.tasks.add(new Task.GoTo(up, 2.0)); g.skillQueue.addFirst(again); ClaudeMod.LOGGER.info("[Claude eye] {} from under a roof at {}: up to open sky at {} first, where he can watch it fly (EyeHunt)", which, g.blockPosition().toShortString(), up.toShortString()); return "up to the surface first, an eye's thrown under open sky"; } // (the user: "he threw an eye from inside of his mine")
+        if (!level.canSeeSky(g.blockPosition().above()) && surface(level, g.blockPosition()).getY() > g.blockPosition().getY() + 1) { BlockPos up = surface(level, g.blockPosition()); g.tasks.add(new Task.GoTo(up, 2.0)); g.skillQueue.addFirst(again); ClaudeMod.LOGGER.info("[Claude eye] {} from under a roof at {}: up to open sky at {} first, where he can watch it fly (EyeHunt)", which, g.blockPosition().toShortString(), up.toShortString()); return "up to the surface first, an eye's thrown under open sky"; } // (the user: "he threw an eye from inside of his mine"; a roof is ground over him: on the ground with only leaves above he throws, as a player under a tree does, the eye flies through them. Live 12-04 16:33 a mangrove canopy: "up to open sky" at his own feet 42 times, stage 1849)
         g.getNavigation().stop();
         if (!g.hold(s -> s.is(Items.ENDER_EYE))) return "failed: couldn't get an eye in hand";
         g.setXRot(-20f);

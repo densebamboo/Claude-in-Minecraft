@@ -59,7 +59,7 @@ public final class DragonFight {
             g.skillQueue.addFirst(again);
             if (!bow) { g.skillQueue.addFirst(new Skills.Step("obtain", "bow", 1)); return "packing for the dragon: a bow first"; }
             if (arrows < 32) { g.skillQueue.addFirst(new Skills.Step("obtain", "arrow", 64 - arrows)); return "packing for the dragon: arrows (" + arrows + " on me)"; }
-            if (blocks < 128) { g.skillQueue.addFirst(new Skills.Step("obtain", "cobblestone", 128 - blocks)); return "packing for the dragon: blocks to pillar (" + blocks + " on me)"; }
+            if (blocks < 128) { g.skillQueue.addFirst(new Skills.Step("obtain", "cobblestone", count(g, s -> s.is(Items.COBBLESTONE)) + 128 - blocks)); /* (the total: obtain counts what is on him, and "obtain cobblestone 6" at 122 came back "done: already have 122" for this step to ask again, live 13:26 12-05, stage 1897) */ return "packing for the dragon: blocks to pillar (" + blocks + " on me)"; }
             if (!stonePick) { g.skillQueue.addFirst(new Skills.Step("obtain", "stone_pickaxe", 1)); return "packing for the dragon: a stone pickaxe for the pillars"; }
             g.skillQueue.pollFirst(); return "failed: short for the dragon: " + String.join(", ", miss);
         }

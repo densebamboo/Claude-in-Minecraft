@@ -10692,6 +10692,7 @@ public final class ClaudeBodyTest {
             case 1894: return st1894(stage, t, c, h, level, mock);
             case 1895: return st1895(stage, t, c, h, level, mock);
             case 1896: return st1896(stage, t, c, h, level, mock);
+            case 1897: return st1897(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37024,6 +37025,32 @@ public final class ClaudeBodyTest {
                 check(arrows == 30, "the dragon run at 30 of its 32 arrows: " + (30 - arrows) + " shot at a zombie on a ledge 5 up that can't reach him (" + doing + ")");
                 pass(stage, t, "a zombie on a ledge 5 up and 7 off: the 30 arrows kept for 15 s (" + doing + ")");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1897: the dragon pack's last six blocks. Live 13:26 12-05 World 17, the kit whole and 35 arrows, 122 of the 128 blocks to pillar on him: fight_dragon "packing for the dragon: blocks to pillar (122 on me)" asked "obtain cobblestone 6" (six more, it meant), obtain counts the total on him and came back "done: already have 122 cobblestone", and fight_dragon asked again; the plan saw the stall and went after sand, which is no pillar block. The ask is for the total: more than he has, and obtain goes and gets them. */
+    private static boolean st1897(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon";
+            c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 35)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 58)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 26)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 20) {
+            c.tasks.clear(); c.skillQueue.clear();
+            String s = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "fight_dragon", "ender_dragon", 1);
+            var ask = c.skillQueue.stream().filter(x -> x.skill().equals("obtain")).findFirst().orElse(null); String q = String.valueOf(c.skillQueue);
+            c.skillQueue.clear(); c.tasks.clear();
+            String got = ask == null ? "" : com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", ask.target(), ask.count());
+            c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null;
+            hEnd(c, level, o);
+            check(s.contains("blocks to pillar") && ask != null, "set up: 122 blocks of 128 and no ask for the rest: " + s + " | " + q);
+            check(!got.startsWith("done: already"), "122 of the 128 blocks to pillar: fight_dragon's ask '" + ask.skill() + " " + ask.target() + " " + ask.count() + "' came back '" + got + "', and the step asks again");
+            pass(stage, t, "122 of 128 blocks: the ask is " + ask.target() + " " + ask.count() + " -> " + (got.length() > 70 ? got.substring(0, 70) : got));
         }
         return true;
     }

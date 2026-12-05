@@ -227,6 +227,8 @@ public final class DragonFight {
         return best;
     }
     public static boolean breathOn(ClaudeEntity g) { if (g.level().dimension() != Level.END) return false; for (AreaEffectCloud c : g.level().getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(8), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH)) if (c.position().distanceTo(g.position()) <= c.getRadius() + 2.0) return true; return false; } // (a block wider than the cloud: he steers off it before he's in it, live 03:45 walked into two)
+    /** A dragon's breath cloud lies over a climb up the column at {@code col} between y0 and y1 (its disc a block wider, as breathOn): it lingers half a minute where a fireball lit, 6 a second inside it. */
+    static boolean breathOver(ServerLevel level, BlockPos col, int y0, int y1) { for (AreaEffectCloud c : level.getEntitiesOfClass(AreaEffectCloud.class, new AABB(col.getX() - 12, y0, col.getZ() - 12, col.getX() + 13, y1 + 1, col.getZ() + 13), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH)) if (Math.hypot(c.getX() - (col.getX() + 0.5), c.getZ() - (col.getZ() + 0.5)) <= c.getRadius() + 2.0) return true; return false; }
     static boolean upHisPillar(ClaudeEntity g, St s, int by) { BlockPos fe = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); for (BlockPos pb : new BlockPos[] {s.cageBase, s.base}) if (pb != null && fe.getY() - pb.getY() >= by && Math.abs(fe.getX() - pb.getX()) <= 1 && Math.abs(fe.getZ() - pb.getZ()) <= 1) return true; return false; }
     /** An open side to step off with 4+ under it (a pillar beside a tower, a ledge). */
     static boolean openDrop(ServerLevel level, ClaudeEntity g) { BlockPos f = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos sd = f.relative(d); if (!level.getBlockState(sd).getCollisionShape(level, sd).isEmpty() || !level.getBlockState(sd.above()).getCollisionShape(level, sd.above()).isEmpty()) continue; int k = 0; BlockPos q = sd.below(); while (k < 6 && level.getBlockState(q).getCollisionShape(level, q).isEmpty()) { q = q.below(); k++; } if (k >= 4) return true; } return false; }
@@ -242,6 +244,7 @@ public final class DragonFight {
         crystals(g, (ServerLevel) g.level(), s, List.of(c), 1);
         BlockPos to = null; for (Task t : g.tasks) if (t instanceof Task.GoTo gt) { to = gt.pos(); break; }
         g.tasks.clear(); reset(g); return to; }
+    public static boolean cageForTest(ClaudeEntity g, EndCrystal c) { return cage(g, (ServerLevel) g.level(), st(g), c); } // (tests: the caged crystal's step, stage 1889)
     public static BlockPos breathExitForTest(ClaudeEntity g) { ServerLevel level = (ServerLevel) g.level();
         for (AreaEffectCloud c : level.getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(5), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH)) { if (c.position().distanceTo(g.position()) > c.getRadius() + 2.0) continue; return outOf(level, g, c); }
         return null; }
@@ -356,7 +359,7 @@ public final class DragonFight {
             ClaudeMod.LOGGER.info("[Claude dragon] the caged crystal at {} hit from under its rim ({} off): {} (DragonFight.cage)", cb.toShortString(), String.format("%.1f", reach), c.isAlive() ? "still there" : "gone");
             return false;
         }
-        if (onPillar) { int more = want - fe.getY(); g.tasks.add(new Task.Pillar(more)); again(g, false); say(g, s, "pillaring up", "on up " + more + " to just under the cage at " + cb.toShortString()); return true; }
+        if (onPillar) { int more = want - fe.getY(); if (breathOver(level, fe, fe.getY() + 1, want + 3)) { say(g, s, "waiting out the breath", "a breath cloud over the rest of my climb to the cage at " + cb.toShortString() + ": not up into it"); return false; } g.tasks.add(new Task.Pillar(more)); again(g, false); say(g, s, "pillaring up", "on up " + more + " to just under the cage at " + cb.toShortString()); return true; }
         if (s.cageBase != null && fe.getY() > s.cageBase.getY() + 2) s.cageBase = null;
         // to the foot of its tower, then up
         BlockPos foot = null; double bd = Double.MAX_VALUE;
@@ -368,6 +371,7 @@ public final class DragonFight {
         if (foot.distSqr(fe) > 2) { again(g, true); g.tasks.addFirst(new Task.GoTo(foot, 0.4)); say(g, s, "to the caged crystal's tower", "its foot at " + foot.toShortString()); return true; }
         if (g.getHealth() < 16 && g.getFoodData().getFoodLevel() < 20) { var food = com.claudemod.director.ClaudeLife.foodToEat(g, false); if (food != null) { again(g, true); g.tasks.addFirst(new Task.Eat(food)); say(g, s, "eating before the climb", "health " + (int) g.getHealth()); return true; } }
         if (g.isUsingItem()) g.stopUsingItem();
+        if (breathOver(level, foot, foot.getY() + 3, want + 3)) { say(g, s, "waiting out the breath", "a breath cloud over my climb to the cage at " + cb.toShortString() + ": not up into it"); return false; } // (off his pillar for the breath, then straight back up the same climb into the cloud: 14 -> 0 in 2 s, stage 563 03:47 12-05; stage 1889) shortcut: he waits at the foot, another crystal meanwhile would save up to 30 s
         s.cageBase = foot;
         int up = want - foot.getY();
         g.tasks.add(new Task.Pillar(up)); again(g, false);

@@ -10684,6 +10684,8 @@ public final class ClaudeBodyTest {
             case 1885: return st1885(stage, t, c, h, level, mock);
             case 1886: return st1886(stage, t, c, h, level, mock);
             case 1887: return st1887(stage, t, c, h, level, mock);
+            case 1888: return st1888(stage, t, c, h, level, mock);
+            case 1889: return st1889(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36725,6 +36727,74 @@ public final class ClaudeBodyTest {
             check(full.contains("NEXT: the End") && fullNext != null && fullNext.skill().equals("fight_dragon"), "the End portal lit, the bow and 32 arrows on him: the next isn't the End, fight_dragon (" + fullNext + "): " + full);
             check(unlit.contains("NEXT: Nether prep") || unlit.contains("NEXT: blaze rods"), "no End portal lit and 1 eye on him: the rods for the eyes aren't asked for: " + unlit);
             pass(stage, t, "the End portal lit: the Nether, rods, pearls, eyes and stronghold behind him, the bow row then the End");
+        }
+        return true;
+    }
+
+    private static int s1888At = -1;
+    /** Stage 1888: the night he waited for. Live 03:38-03:48 12-05: the End portal lit, 17 arrows of the 32, the bow row the run's next must; by day "wait for the night ~172 s (then the night's skeletons)", at dusk into a bed and asleep till morning, then "wait for the night ~597 s": round and round, ten minutes a turn. Geared for the night as for string, the arrows short and the run's next must: he stays up for the skeletons. His bed 6 off, dusk: not asleep 25 s on, no sleep step queued. */
+    private static boolean st1888(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.blueprint = null; c.nook = null; c.house = null; c.myStations.clear(); s1888At = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(40))) m.discard();
+        var pm = com.claudemod.entity.life.PortalMap.net(c);
+        if (t[0] == 10) {
+            flatBox(h); bed(h, new BlockPos(3, 2, 3)); c.myStations.add(h.absolutePos(new BlockPos(3, 2, 3)));
+            BlockPos me = h.absolutePos(new BlockPos(9, 2, 3)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); if (c.currentTask != null) c.dropCurrent = true; c.prefs.put("stay_close", "no");
+            level.setDayTime(12600); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c); com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 1)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 21)); c.getInventory().add(new ItemStack(Items.STRING, 3)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 26)); // (26 meals as live: fed for the night)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), me.offset(1800, 0, 0)); pm.endPortal = me.offset(500, -40, 0); pm.endWayIn = me.offset(490, -30, 0); btKit(c); // (the eye on him makes it the dragon kit: whole from this tick, or the kit row is the next and his own tick beds him before the check)
+        }
+        if (t[0] >= 20 && s1888At < 0) { BlockPos me = h.absolutePos(new BlockPos(9, 2, 3)); if (c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(me)) > 0.6) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); check(t[0] < 200, "set up: not 6 off his bed at the night check: " + c.position()); return true; }
+            btKit(c); String card = com.claudemod.director.ClaudeLife.dragonPath(c, level); check(card.contains("NEXT: a bow and 32 arrows"), "set up: the bow row isn't the run's next: " + card);
+            s1888At = t[0]; com.claudemod.director.ClaudeLife.sleepIfNightTest(c); }
+        if (s1888At > 0) {
+            boolean asleep = c.isSleeping(), step = c.skillQueue.stream().anyMatch(s -> s.skill().equals("sleep")) || c.lastStep != null && c.lastStep.skill().equals("sleep");
+            if (asleep || step || t[0] - s1888At >= 500) {
+                int took = t[0] - s1888At; String q = c.currentTask + " " + c.tasks.stream().limit(4).toList();
+                if (asleep) c.stopSleeping(); c.tasks.clear(); c.skillQueue.clear(); level.setDayTime(6000); c.playerGoal = null; c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
+                com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); pm.endPortal = null; pm.endWayIn = null;
+                check(!asleep && !step, "the night's skeletons are what the run waits for (21 arrows of 32, the bow row next): " + (asleep ? "asleep" : "a sleep step queued") + " " + took + " ticks into the night (" + q + ")");
+                pass(stage, t, "dusk, the bow row the run's next must, 21 arrows: up for the skeletons, not to bed");
+            }
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.boss.enderdragon.EndCrystal s1889C; private static boolean s1889Up1; private static String s1889Seen = "";
+    /** Stage 1889: no climb into the dragon's breath. Stage 563, 03:47 12-05 (and the live deaths of 11-02): up his pillar beside a caged crystal's tower a fireball's cloud lit on him; off the pillar with his water (20 -> 14), and the caged crystal's step sent him straight back up the same climb into the cloud, which lingers 30 s: 14 -> 8 -> 3 -> dead, 2 crystals left. A tower of obsidian on end stone, a caged crystal on it, him at its foot, a breath cloud over the climb: no pillar up into it; the cloud gone, up he goes. */
+    private static boolean st1889(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(9500, 120, 9300), foot = o.offset(2, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); s1889C = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] >= 10 && t[0] % 5 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(foot), 3, foot); // (the test server runs only the chunks a ticket holds: a cloud put in before his tickets caught up wasn't in the level's lookup, 04:21 12-05)
+        if (t[0] == 10) { level.setBlock(foot.below(), Blocks.END_STONE.defaultBlockState(), 2); c.setNoGravity(false); c.teleportTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); if (c.currentTask != null) c.dropCurrent = true; }
+        if (t[0] == 30) {
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) level.setBlock(o.offset(x, -1, z), Blocks.END_STONE.defaultBlockState(), 2);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { for (int y = 0; y <= 11; y++) level.setBlock(o.offset(x, y, z), Blocks.OBSIDIAN.defaultBlockState(), 2); if (x != 0 || z != 0) for (int y = 12; y <= 13; y++) level.setBlock(o.offset(x, y, z), Blocks.IRON_BARS.defaultBlockState(), 2); }
+            s1889C = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(level, o.getX() + 0.5, o.getY() + 12, o.getZ() + 0.5); s1889C.setShowBottom(false); level.addFreshEntity(s1889C);
+            c.teleportTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 50) {
+            c.tasks.clear(); com.claudemod.entity.life.DragonFight.reset(c);
+            { var bc = new net.minecraft.world.entity.AreaEffectCloud(level, foot.getX() + 0.5, foot.getY() + 10, foot.getZ() + 0.5); bc.setRadius(4.0f); bc.setDuration(600); bc.setParticle(net.minecraft.core.particles.ParticleTypes.DRAGON_BREATH); level.addFreshEntity(bc); }
+            c.teleportTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5); com.claudemod.entity.life.DragonFight.cageForTest(c, s1889C);
+            s1889Up1 = c.tasks.stream().anyMatch(x -> x instanceof Task.Pillar); c.tasks.clear(); s1889Seen = ""; for (var cl : level.getEntitiesOfClass(net.minecraft.world.entity.AreaEffectCloud.class, new net.minecraft.world.phys.AABB(o).inflate(24))) s1889Seen += " cloud at " + cl.position() + " r " + cl.getRadius() + " " + cl.getParticle().getType() + " removed " + cl.isRemoved() + ";"; s1889Seen += " he at " + c.position() + ", crystal " + s1889C.blockPosition() + " alive " + s1889C.isAlive();
+            for (var cl : level.getEntitiesOfClass(net.minecraft.world.entity.AreaEffectCloud.class, new net.minecraft.world.phys.AABB(o).inflate(24))) cl.discard();
+        }
+        if (t[0] == 60) {
+            c.tasks.clear(); com.claudemod.entity.life.DragonFight.reset(c);
+            c.teleportTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5); com.claudemod.entity.life.DragonFight.cageForTest(c, s1889C);
+            boolean up2 = c.tasks.stream().anyMatch(x -> x instanceof Task.Pillar); String q = c.tasks.toString(); c.tasks.clear(); com.claudemod.entity.life.DragonFight.reset(c);
+            s1889C.discard(); for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) for (int y = -1; y <= 13; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); BlockPos home = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            check(s1889Seen.contains("cloud at"), "set up: the breath cloud isn't in the level's lookup at the ask (" + s1889Seen + ")");
+            check(!s1889Up1, "a breath cloud (radius 4) over his climb to the caged crystal: pillaring up into it (" + s1889Seen + ")");
+            check(up2, "the cloud gone: no pillar up to the cage (" + q + ";" + s1889Seen + ")");
+            pass(stage, t, "no climb into the breath over the cage's pillar; up once it's gone");
         }
         return true;
     }

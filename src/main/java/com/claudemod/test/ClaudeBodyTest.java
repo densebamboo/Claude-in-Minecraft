@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35670,6 +35670,37 @@ public final class ClaudeBodyTest {
             check(roofed, "setup: the near pile isn't under the leaves");
             check(!r2.contains("pickaxe"), "a pile on the ground under a tree's leaves, no pickaxe on him: " + r2);
             pass(stage, t, "no pickaxe first for a pile in the open: far (" + r1 + ") and under leaves (" + r2 + ")");
+        }
+        return true;
+    }
+
+    /** Stage 1852: a gap is held against what comes through it, not under arrows with a creeper walking up. Death 16:46 12-04 (a mangrove swamp at dawn, armor 12, a diamond sword, health 18): through a 1-wide gap, "holding the gap: one at a time as they come through", a skeleton 10 off and a bogged 5 off shooting him where he stood, a creeper among those after him: 18 -> 12 by arrows, its blast 12 -> 2, an arrow, dead. The hold's price left the shooters out and took the creeper for a 3-HP swing. Priced with them, the same hold is "run on"; against two zombies alone it is still a hold. */
+    private static boolean st1852(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(18000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0;
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            c.setHealth(18); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 20) {
+            java.util.List<net.minecraft.world.entity.Mob> two = new java.util.ArrayList<>(), all = new java.util.ArrayList<>();
+            for (int k = 0; k < 2; k++) { var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 6.5 + k, o.getY(), o.getZ() + 0.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); two.add(z); }
+            all.add(two.get(0));
+            var sk = EntityType.SKELETON.create(level); sk.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 10.5, 0, 0); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); sk.setNoAi(true); sk.setPersistenceRequired(); level.addFreshEntity(sk); sk.setTarget(c); all.add(sk);
+            var bg = EntityType.SKELETON.create(level); bg.moveTo(o.getX() - 5.5, o.getY(), o.getZ() + 0.5, 0, 0); bg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); bg.setNoAi(true); bg.setPersistenceRequired(); level.addFreshEntity(bg); bg.setTarget(c); all.add(bg);
+            var cr = EntityType.CREEPER.create(level); cr.moveTo(o.getX() + 0.5, o.getY(), o.getZ() - 10.5, 0, 0); cr.setNoAi(true); cr.setPersistenceRequired(); level.addFreshEntity(cr); cr.setTarget(c); all.add(cr);
+            String zombies = c.work.gapHoldForTest(two), swamp = c.work.gapHoldForTest(all); int armor = c.getArmorValue();
+            for (var m : two) m.discard(); for (var m : all) m.discard();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().clearContent(); c.setHealth(20); level.setDayTime(1000);
+            hEnd(c, level, o);
+            check(zombies.equals("hold"), "two zombies single file, a diamond sword, armor " + armor + ", health 18: not a hold (" + zombies + ")");
+            check(swamp.startsWith("run on"), "a zombie through the gap, two archers with a line on him 5 and 10 off, a creeper after him, health 18, armor " + armor + ": the gap is held (" + swamp + ")");
+            pass(stage, t, "the gap: held against two zombies; with two archers and a creeper on him, " + swamp);
         }
         return true;
     }

@@ -5864,17 +5864,24 @@ public class WorkGoal extends Goal {
     /** Holding a gap (escape.gap_hold): they come through one at a time, so each lands its hits only while it is the one he's killing (its swings, fight.swing_s each, hitsToKill), priced at his health by hpS; against running on: flee.run_s, the hits breaking off from those within 4, then the same mobs met again at full health or kept away from (flee.avoid_s). Null: hold; else why not, with both prices. */
     private String gapHoldNo(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
         double swing = w("fight.swing_s", 0.6), rate = w("fight.mob_hits_per_s", 0.8) * (armed() ? w("fight.knockback_hits_factor", 0.35) : 1), cool = w("fight.mob_cooldown_s", 1.0);
-        double t = 0, hits = 0, hp = 0, offHp = 0; int most = 0, n = 0;
-        for (var m : mobs) { if (!m.isAlive() || m.getTarget() != g || m.distanceTo(g) > 24 || shoots(m)) continue; n++;
+        double t = 0, hits = 0, hp = 0, offHp = 0; int most = 0, n = 0, ns = 0; java.util.List<net.minecraft.world.entity.Mob> shooters = new java.util.ArrayList<>();
+        for (var m : mobs) { if (!m.isAlive() || m.getTarget() != g || m.distanceTo(g) > 24) continue;
+            if (shoots(m)) { shooters.add(m); continue; }
+            if (m instanceof net.minecraft.world.entity.monster.Creeper) { // (it walks up to where he stands and blows: its blast as a fight prices it, never a 3-HP swing)
+                double blast = com.claudemod.entity.life.Decide.throughArmor(g, w("creeper.blast_hp", 22)), pf = armed() && !weakFighter() ? w("creeper.blast_chance_armed", 0.45) : w("creeper.blast_chance_unarmed", 0.8);
+                n++; t += hitsToKill(m) * swing; hits += pf; hp += pf * blast; most += 1; offHp += w("creeper.blast_chance_run", 0.05) * blast; continue; }
+            n++;
             int k = hitsToKill(m); double tm = k * swing, h = tm * rate, dmg = mobHit(m); t += tm; hits += h; hp += h * dmg; most += (int) Math.ceil(tm / cool);
             if (m.distanceTo(g) < 4) offHp += w("flee.hits_breaking_off", 0.7) * dmg; }
-        if (n == 0) return null;
+        { double stand = Math.max(t, w("escape.gap_hold_min_s", 5)), sf = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) ? w("fight.shield_arrow_factor", 0.25) : 1; // (a gap stops what walks through it, not an arrow: shooters with a line on him shoot for as long as he stands there; running on, a shot each on the way out of their sight. Death 16:46 12-04: held under a skeleton and a bogged with a creeper walking up, 18 -> 0; stage 1852)
+          for (var m : shooters) { if (!m.hasLineOfSight(g)) continue; ns++; double dmg = mobHit(m), h = stand * w("fight.shooter_shots_per_s", 0.5) * w("fight.shooter_hit_chance", 0.7) * sf; hits += h; hp += h * dmg; most += (int) Math.ceil(h); offHp += w("fight.shooter_hit_chance", 0.7) * sf * dmg; } }
+        if (n == 0 && ns == 0) return null;
         double perHit = hits > 0 ? hp / hits : 3;
         double hold = t + com.claudemod.entity.life.Decide.hpS(g, g.getHealth(), 0, hp, perHit, most);
         double run = w("flee.run_s", 20) + com.claudemod.entity.life.Decide.hpS(g, 0, offHp, perHit) + Math.min(t + com.claudemod.entity.life.Decide.hpS(g, g.getMaxHealth(), 0, hp, perHit, most), w("flee.avoid_s", 180));
         if (hold <= run) return null;
-        com.claudemod.entity.life.Decide.choose(g, "escape.gap_hold", n + " after him single file, health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(
-            com.claudemod.entity.life.Decide.Option.of("hold", hold, "one at a time, ~" + String.format("%.1f", hp) + " HP"), com.claudemod.entity.life.Decide.Option.of("run on", run, "~" + String.format("%.1f", offHp) + " HP breaking off")));
+        com.claudemod.entity.life.Decide.choose(g, "escape.gap_hold", n + " after him single file" + (ns > 0 ? ", " + ns + " shooting him where he stands" : "") + ", health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(
+            com.claudemod.entity.life.Decide.Option.of("hold", hold, "one at a time" + (ns > 0 ? ", their arrows the while" : "") + ", ~" + String.format("%.1f", hp) + " HP"), com.claudemod.entity.life.Decide.Option.of("run on", run, "~" + String.format("%.1f", offHp) + " HP breaking off")));
         return "holding ~" + Math.round(hold) + " s against running on ~" + Math.round(run) + " s";
     }
     /** Cells round him a melee mob can stand in to hit him (floor, two clear): how many can be on him at once. */
@@ -6166,6 +6173,7 @@ public class WorkGoal extends Goal {
     }
     /** (tests) A run under way whose end is where he stands: the next flee tick is the run's end. */
     public Task.Pillar towerCoverForTest(BlockPos base, int high, Task.Wait wait) { Task.Pillar p = new Task.Pillar(high); digInAt = base.immutable(); digInTick = g.tickCount; digInRise = high; digInTasks = new java.util.ArrayList<>(java.util.List.of(p, wait)); g.tasks.addFirst(wait); return p; }
+    public String gapHoldForTest(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) { String no = gapHoldNo(mobs); return no == null ? "hold" : "run on: " + no; }
     public void runEndForTest() { setEscape("run", g.blockPosition().immutable(), null); }
     public String escapeHoldForTest(BlockPos at) { return escapeHoldForTest(at, "hide"); }
     public String escapeHoldForTest(BlockPos at, String kind) { if (at != null) { setEscape(kind, at, null); escapeHeld = true; } return escapeKind + "@" + (escapeAt == null ? "-" : escapeAt.toShortString()) + (escapeHeld ? " held" : ""); } // (tests: a hide he holds; what his escape is now)

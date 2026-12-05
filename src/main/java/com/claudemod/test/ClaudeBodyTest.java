@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35705,6 +35705,30 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** Stage 1853 (D2D, live 17:16:44 12-04 at his pile, -864, 61, -154: 2 moss carpets walked over filled his last slot, "pack full and nothing junk in it: dropping the 14 arrow to make room": the dragon run's arrows, a day and a half in the getting, scored as odds and ends under his mud, moss carpet and mangrove roots (any block stack went last, of use or not)). The 17:16 pack as live: the arrows stay, a stack worth nothing to him goes. */
+    private static boolean st1853(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) it.discard(); }
+        if (t[0] == 5) {
+            var inv = c.getInventory(); inv.clearContent();
+            ItemStack[] pack = { new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.ACACIA_LOG, 9), new ItemStack(Items.BIRCH_LOG, 14), new ItemStack(Items.BOW), new ItemStack(Items.BREAD, 4), new ItemStack(Items.COAL, 56), new ItemStack(Items.COBBLESTONE, 41), new ItemStack(Items.COOKED_COD, 7),
+                new ItemStack(Items.CRAFTING_TABLE, 2), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.ENDER_EYE, 9), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_PICKAXE),
+                new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.MANGROVE_LOG, 8), new ItemStack(Items.MANGROVE_ROOTS, 3), new ItemStack(Items.MOSS_CARPET, 7), new ItemStack(Items.MUD, 24), new ItemStack(Items.MUDDY_MANGROVE_ROOTS, 4), new ItemStack(Items.OAK_LOG, 6),
+                new ItemStack(Items.OAK_PLANKS, 3), new ItemStack(Items.SPRUCE_LOG, 3), new ItemStack(Items.STRING, 7), new ItemStack(Items.TORCH, 17), new ItemStack(Items.WARPED_STEM, 6), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.WHEAT_SEEDS), new ItemStack(Items.CARROT),
+                new ItemStack(Items.ARROW, 14), new ItemStack(Items.IRON_AXE), new ItemStack(Items.SHEARS), new ItemStack(Items.IRON_SHOVEL) };
+            for (int i = 0; i < pack.length && i < inv.items.size(); i++) inv.items.set(i, pack[i]); inv.selected = 0; c.skillQueue.clear();
+            String err = null; int full0 = 0; for (var st : inv.items) if (!st.isEmpty()) full0++;
+            try { com.claudemod.director.ClaudeLife.dumpJunkTest(c); } catch (Exception e) { err = "dumpJunk threw " + e; }
+            int arrows = 0, free = 0; for (var st : inv.items) { if (st.isEmpty()) free++; else if (st.is(Items.ARROW)) arrows += st.getCount(); }
+            StringBuilder out = new StringBuilder(); for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) { out.append(it.getItem().getCount()).append(' ').append(it.getItem().getItem()).append(' '); it.discard(); }
+            inv.clearContent();
+            check(err == null, err == null ? "" : err);
+            check(full0 == inv.items.size(), "the pack wasn't full to start: " + full0 + " of " + inv.items.size());
+            check(arrows == 14, "his arrows thrown to make room: " + arrows + " of 14 left (out went: " + out.toString().trim() + ")");
+            check(free >= 1, "no room made: " + free + " free");
+            pass(stage, t, "room made, the 14 arrows kept (out went: " + out.toString().trim() + ")");
+        }
+        return true;
+    }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

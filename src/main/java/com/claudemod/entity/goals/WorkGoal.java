@@ -613,6 +613,10 @@ public class WorkGoal extends Goal {
             }
             if (g.tickCount - lastFightTick().getOrDefault(g.urgentAttacker, -100000) < 20 && g.tickCount >= lastFightTick().getOrDefault(g.urgentAttacker, -100000)) { sdSay("rearm", "[Claude life] hit by the {} again {} ticks after squaring up to it, doing {}: no new fight armed this tick (WorkGoal.tick)", foe.getType().getDescription().getString(), g.tickCount - lastFightTick().get(g.urgentAttacker), current == null ? "nothing" : current.getClass().getSimpleName()); g.urgentAttacker = null; return; } // (the same fight re-armed every 5 ticks: once a second is plenty) // ponytail: the map is static and his tickCount restarts on respawn: a stamp from his last body read "-51758 ticks ago", so no fight was ever armed (he died walking to a nook, enderman 20 -> 0, 17:18)
             lastFightTick().put(g.urgentAttacker, g.tickCount);
+            if (!(current instanceof Task.Attack) && pileRunsOn(foe)) { // (stage 1875)
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} {} off on him on the run to his pile, its clock running: running on for it, no fight and no run away, doing {} (fight.pile; WorkGoal.tick)", foe.getType().getDescription().getString(), (int) foe.distanceTo(g), current == null ? "nothing" : current.getClass().getSimpleName());
+                if (current instanceof Task.Flee) { current = null; g.currentTask = null; } // (a run away under way: the walk to his pile again, re-queued when the run was armed)
+                g.urgentAttacker = null; return; }
             boolean walling = cfBoxAt != null && (current instanceof Task.Place || g.tasks.stream().anyMatch(x -> x instanceof Task.Place)); // (his blaze box going up is his cover as a dig-in is: the retreat dropped its 8 blocks and held him in the open, 8 -> 0, stage 1714)
             boolean retreat = shouldFlee(foe) && !diggingIn() && !walling && backAmongS(hostilesNear(16).size()) > w("flee.job_drop_s", 60); // (priced: going back to the job among them, against dropping it; was "health under 10") // (never the escape itself: it threw away the tower he'd just queued and three husks killed him) // running at a few hearts: the job he was on is where the mobs are; it isn't resumed after the run (the queue walked him back to two zombies at 5 health)
             if (retreat && (current != null || !g.tasks.isEmpty())) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] retreating at health {}: the job there ({} tasks) is dropped, not walked back into (back among {} ~{} s against flee.job_drop_s {})", (int) g.getHealth(), g.tasks.size(), hostilesNear(16).size(), Math.round(backAmongS(hostilesNear(16).size())), Math.round(w("flee.job_drop_s", 60))); com.claudemod.director.ClaudeLife.clearTasks(g); }
@@ -937,6 +941,7 @@ public class WorkGoal extends Goal {
     /** Digging is a move only in or by his mine, underground (no sky over him, not in his house), or on a walk the plan keeps sending him. */
     private boolean mayDig(BlockPos pos) {
         if (pos.equals(forceDigAt)) return true;
+        if (stairOn(pos)) return true; // (the stair the cutter began for this spot: the planner digs it on, sky over him or not. Gravel over his cut fell in and left him under open sky 6 down: "no digging on this walk", no way, stage 1877)
         if (com.claudemod.director.ClaudeLife.inHisMine(g, pos) || com.claudemod.director.ClaudeLife.touchesMine(g, pos)) return true;
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         boolean inHouse = com.claudemod.director.ClaudeLife.houseMode(g) && g.house != null && g.house.touches(feet);
@@ -960,7 +965,12 @@ public class WorkGoal extends Goal {
 
     /** In his mine or within walk.out_mine_near (6) of it: a row of its blueprint (branches too), a step of its stairs, a nook. A pocket off his own tunnel walks home through the mine, never out through some cave (D2D, his smelting pocket 2 up from a branch end). */
     /** Past the planner's 28, underground by his mine: no hop (the surface's) and no way out (away from his mine only) covers the walk, so the planner plans it (live 10:41 11-22: 2 down in a pit off his lake mine, his junk chest 29-31 off, "path stops" for 30 min; stage 1795). */
+    private int raceTick; private boolean raceNow;
+    /** On the run to his pile with its clock running and under a minute to spare on it (ClaudeLife.pileLostToWaitS): the seconds are what a choice costs then, not the wear on a pick. Read once a second. */
+    private boolean pileRace() { if (raceTick == 0 || g.tickCount - raceTick >= 20) { raceTick = g.tickCount; raceNow = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), w("tools.race_spare_s", 60)) > 0; } return raceNow; }
     private boolean plansFar() { return !g.level().canSeeSky(g.blockPosition()) && nearHisMine(g.blockPosition()); }
+    /** The stair down the cutter began for this spot in the last 30 s (descendStep, with its guards). */
+    private boolean stairOn(BlockPos pos) { return pos.equals(stepDownFor) && g.tickCount - stepDownAt < 20 * 30; }
     private boolean nearHisMine(BlockPos p) {
         if (com.claudemod.director.ClaudeLife.inHisMine(g, p)) return true;
         double r2 = Math.pow(com.claudemod.entity.life.Weights.w("walk.out_mine_near", 6), 2);
@@ -1175,7 +1185,7 @@ public class WorkGoal extends Goal {
         }
         // In water, headed somewhere not down under it: swim like a player. Space held to stay up, facing where he's going,
         // straight at the next point of his route (no spinning on the spot).
-        boolean dive = g.isInWater() && pos.getY() < feetCell.getY() && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) && d > within; // (a water cell below his feet: he dives for it, and the head-up jump below stands down: bobbing at 13.85-14.06 over a waypoint at 13, both ran and the jump swam him back up, 10 h over a flooded notch, live 02:22-12:10 11-15, stage 1345)
+        boolean dive = g.isInWater() && pos.getY() < feetCell.getY() && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) && d > within && com.claudemod.entity.body.Controls.diveReach(g, pos); // (a water cell below his feet: he dives for it, and the head-up jump below stands down: bobbing at 13.85-14.06 over a waypoint at 13, both ran and the jump swam him back up, 10 h over a flooded notch, live 02:22-12:10 11-15, stage 1345)
         if (g.isInWater() && !com.claudemod.entity.body.Controls.wading(g) && pos.getY() >= g.getBlockY() - 1 && d > within && !dive) {
             var path = g.getNavigation().getPath();
             Vec3 next = path != null && !path.isDone() ? Vec3.atBottomCenterOf(path.getNextNodePos()) : Vec3.atBottomCenterOf(pos);
@@ -1251,7 +1261,7 @@ public class WorkGoal extends Goal {
                     for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) if (path.getNode(i).asBlockPos().distSqr(m.blockPosition()) < 9) { onRoute++; blockers.add(m); break; }
                 }
                 int crowd = !armed() || weakKit() ? 1 : 2;
-                if (onRoute >= crowd && pos.distSqr(g.blockPosition()) > 4) {
+                if (onRoute >= crowd && pos.distSqr(g.blockPosition()) > 4 && !(!blockers.isEmpty() && pileRunsOn(blockers.get(0)))) { // (the pile race: past them at a run, priced; stage 1875)
                     g.getNavigation().stop();
                     // a way round keeps 3 off where they stand now: a melee mob already after him and close walks after him onto it, so no way round those; clearing them or waiting is priced below (D2D review 093356-38, death 75: 2 wither skeletons 3 off, "going round them (51 walks)", 15 -> 10 in a hit, twice; stage 1451)
                     net.minecraft.world.entity.Mob chaser = blockers.stream().filter(m -> m.getTarget() == g && !shoots(m) && m.distanceTo(g) < w("walk.round_chaser_r", 6)).findFirst().orElse(null);
@@ -1274,7 +1284,7 @@ public class WorkGoal extends Goal {
                             var pick = com.claudemod.entity.life.Decide.choose(g, "walk.blocked", onRoute + " hostile(s) on the way to " + pos.toShortString() + " and no way round them, health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(
                                 com.claudemod.entity.life.Decide.Option.of("clear them", fightS, "the fight as fight.flee prices it" + (fightOdds == null ? "" : " (" + fightOdds + ")") + ", then on"),
                                 chaser != null ? com.claudemod.entity.life.Decide.Option.out("wait", "the " + chaser.getType().getDescription().getString() + " " + (int) chaser.distanceTo(g) + " off is after him: it comes to him, it doesn't move off his way") // (D2D 114522-51, death 76: "wait" for 2 cave spiders on him, 6 legs refused in half a second, never fought; stage 1460)
-                                    : com.claudemod.entity.life.Decide.Option.of("wait", w("walk.blocked_wait_s", 90), "for them to move off his way; the walk written off till then"),
+                                    : com.claudemod.entity.life.Decide.Option.of("wait", w("walk.blocked_wait_s", 90) + com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), w("walk.blocked_wait_s", 90)), "for them to move off his way; the walk written off till then"), // (the pile race: a wait its clock can't spare costs the pile)
                                 com.claudemod.entity.life.Decide.Option.of("turn back", Double.isNaN(pricedRunS) ? w("flee.run_s", 20) : pricedRunS, "the run as fight.flee prices it, the walk written off; what is after him is fight.flee's next call"))); /* (with one after him "wait" is out and "clear them" was all there was, whatever it cost: D2D death 22:46:06 11-12, three wither skeletons in a fortress, 20 -> 7 in two seconds; stage 1702) */
                             if (pick != null && pick.name().equals("clear them")) {
                                 g.tasks.addFirst(new Task.GoTo(pos.immutable(), within));
@@ -2921,7 +2931,8 @@ public class WorkGoal extends Goal {
         BlockPos under = standingOn(), feet = under.above();
         BlockState us = level.getBlockState(under);
         boolean natural = us.is(net.minecraft.tags.BlockTags.LEAVES) || us.is(net.minecraft.tags.BlockTags.LOGS) || g.pillarBlocks.contains(under)
-                || us.is(net.minecraft.world.level.block.Blocks.DIRT) || us.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) || us.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD);
+                || us.is(net.minecraft.world.level.block.Blocks.DIRT) || us.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) || us.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+                || us.is(net.minecraft.tags.BlockTags.OVERWORLD_CARVER_REPLACEABLES); // (the game's own list of natural ground: gravel, sand, sandstone, terracotta, calcite, all dirt. On gravel no step was cut: rehearsal 12-04 23:40, 8 s stood at -288, 67, 48 over his pile 31 down, "couldn't get to", the eyes despawned; stage 1877)
         boolean theirs = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o
                 && (com.claudemod.context.PlayerProfile.placedBy(o).contains(under) || com.claudemod.director.ClaudeLife.protectedBlock(g, o, under));
         boolean tree = us.is(net.minecraft.tags.BlockTags.LEAVES) || us.is(net.minecraft.tags.BlockTags.LOGS) || g.pillarBlocks.contains(under) || spire(under); // (a 1x1 column of placed blocks under him is a pillar of his, on record or not)
@@ -2934,6 +2945,7 @@ public class WorkGoal extends Goal {
                 return true;
             }
         }
+        if (!natural && !tree) com.claudemod.director.ClaudeLife.nookSay(g, "descendGround", "[Claude walk] no step cut down toward " + dest.toShortString() + " from " + feet.toShortString() + ": " + us.getBlock().getName().getString() + " under him is no natural ground (WorkGoal.descendStep)");
         // Ground under him and the way is down: never a hole straight down (no player does that: lava, a pit he can't climb out of).
         // A step forward and down toward it instead, cut like a staircase; the walk then carries on from the new step.
         if (natural && !tree && !theirs) {
@@ -5653,8 +5665,9 @@ public class WorkGoal extends Goal {
         for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy)) {
             if (shoots(m) && m.hasLineOfSight(g)) buildHp += build * w("flee.shots_per_s", 0.5) * w("flee.shot_hit_chance", 0.7) * mobHit(m);
             else if (m.distanceTo(g) < 4) buildHp += build * w("fight.mob_hits_per_s", 0.8) * mobHit(m); }
-        double on = backAmongS(n), cover = build + com.claudemod.entity.life.Decide.hpS(g, 0, buildHp, perHit) + w("cover.wait_out_s", 60);
-        var opts = new java.util.ArrayList<>(java.util.List.of(com.claudemod.entity.life.Decide.Option.of("cover", cover, "build " + build + " s (~" + String.format("%.1f", buildHp) + " HP while he does), wait it out ~" + Math.round(w("cover.wait_out_s", 60)) + " s"),
+        double pileLost = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), build + w("cover.wait_out_s", 60)); // (on the run to his pile with its clock running: a cover's wait the clock can't spare costs the pile; weak-kit cover won "~63 s" under a skeleton's arrows 26 short of 11 eyes with 30 s on them, stage 1875)
+        double on = backAmongS(n), cover = build + com.claudemod.entity.life.Decide.hpS(g, 0, buildHp, perHit) + w("cover.wait_out_s", 60) + pileLost;
+        var opts = new java.util.ArrayList<>(java.util.List.of(com.claudemod.entity.life.Decide.Option.of("cover", cover, "build " + build + " s (~" + String.format("%.1f", buildHp) + " HP while he does), wait it out ~" + Math.round(w("cover.wait_out_s", 60)) + " s" + (pileLost > 0 ? ": his pile's clock runs out in it (~" + Math.round(pileLost) + " s to get what's in it again)" : "")),
             com.claudemod.entity.life.Decide.Option.of("carry on", on, "~" + String.format("%.1f", onHp) + " HP to expect out here over " + Math.round(w("cover.look_ahead_s", 10)) + " s")));
         if (!coverToBeHad()) opts.removeIf(o -> o.name().equals("cover")); // (no cover he can make here: underground with 2 gravel and no pick it won "build 2.5 s" under a skeleton's arrows and he ran for it till dead, live 02:42 11-10, stage 1363)
         // the fight itself, as fight.flee prices it (a shield's share of the arrows, the swings, the HP): a lone skeleton with a shield on him is an 8 s fight, not a cover to wait out all night with it camped round it (D2D 1059, live 20:29-20:33 11-07: cover won "~77 s" against "carry on" alone, three covers under its arrows, dead)
@@ -5681,7 +5694,7 @@ public class WorkGoal extends Goal {
     /** Fight or run: hurt, unarmed against a crowd, or a creeper about to blow means run. */
     private net.minecraft.world.phys.Vec3 fleeFrom;
     private int backoffLookTick = -100, backoffSaid = -100; // (atEscape: a hide looked for from his back-off once a second; the shield line once in 2 s)
-    private int cornerUntil, noWayOutTick = -100000; private double pricedFightS, pricedRunS; // (noWayOutTick: when pickEscape last found every way out goes past them)
+    private int cornerUntil, noWayOutTick = -100000; private double pricedFightS, pricedRunS, pricedFightT; // (pricedFightT: the fight's own seconds, without its hits)  // (noWayOutTick: when pickEscape last found every way out goes past them)
 
     /** A crowd he'd run from with a wither skeleton in it, and a 2-high gap it can't reach into (FortressFight's wither cover): that wither skeleton, fought from the gap (the chokepoint: one at a time, the tall ones can't follow in). Null: run as before. Live 13:59 11-04: four escape runs, each blocked by a wither skeleton, 20 -> 0 in 10 s; the same kind of gap had held one off a minute before. */
     private net.minecraft.world.entity.LivingEntity gapFoe() {
@@ -5703,7 +5716,7 @@ public class WorkGoal extends Goal {
     private boolean shouldFlee(net.minecraft.world.entity.Entity foe) { return shouldFlee(foe, false); }
     /** The fight doAttack would break off at once (its own fight-or-run price, unspoken), with its odds; null: one he'd fight. For the fights started elsewhere (on sight), so they start only what doAttack keeps. */
     public String breaksOff(net.minecraft.world.entity.Entity foe) { return shouldFlee(foe, false) ? fightOdds : null; }
-    private boolean shouldFlee(net.minecraft.world.entity.Entity foe, boolean say) { pricedFightS = Double.NaN; pricedRunS = Double.NaN; // (each call prices afresh: the cornered choice read a blaze fight left over from the last zombie as "~0 s", 775)
+    private boolean shouldFlee(net.minecraft.world.entity.Entity foe, boolean say) { pricedFightS = Double.NaN; pricedRunS = Double.NaN; pricedFightT = Double.NaN; // (each call prices afresh: the cornered choice read a blaze fight left over from the last zombie as "~0 s", 775)
         if (foe instanceof net.minecraft.world.entity.LivingEntity l0 && outOfItsReach(l0)) return false; // it can't get him up there: no reason to run (an iron golem under his 3-high tower read as a lost fight)
         if (com.claudemod.entity.life.FortressFight.coverMob(foe) && g.getHealth() > 6 && foe instanceof net.minecraft.world.entity.LivingEntity lf && com.claudemod.entity.life.FortressFight.coverFor(g, (ServerLevel) g.level(), lf) != null) { fightOdds = "from cover"; return false; } // a blaze or wither skeleton with cover at hand: the cover fight backs into it itself (running in the open from fireballs is how it goes wrong)
         if (foe instanceof net.minecraft.world.entity.monster.Blaze) { // blazes: fight or run, priced; the fight by Big Picture's FortressFight.fightS (kill time, the fireballs that land, a shield's share), the run by their fireballs on his back while they keep pace (they fly). Was "never flee: fought", audit WG shouldFlee
@@ -5820,7 +5833,7 @@ public class WorkGoal extends Goal {
         double run = w("flee.run_s", 20) + com.claudemod.entity.life.Decide.hpS(g, 0, runHits - blastHR, perHitNB) + blastRS + later + (g.tickCount < cornerUntil ? w("flee.cornered_run_s", 30) : 0);
         // (cornered a moment ago, the run is dearer by the dead ends it already found: priced, not a 10 s lock that kept him fighting whatever came; audit WG shouldFlee)
         if (g.tickCount - noWayOutTick < 200) run = Double.MAX_VALUE / 4; // (a getaway he just saw isn't there: live 14:30 11-07 the run kept winning, he held 30 s and died; stage 1052)
-        pricedFightS = fightNow + (pile ? w("recovery.fight_s", 600) : 0); pricedRunS = run; // (the cornered choice reads them)
+        pricedFightS = fightNow + (pile ? w("recovery.fight_s", 600) : 0); pricedRunS = run; pricedFightT = t; // (the cornered choice reads them)
         String what = them.size() == 1 ? them.get(0).getType().getDescription().getString() : them.size() + " on him";
         String unpriced = ""; if (say) for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && shoots(m) && !them.contains(m) && g.hasLineOfSight(m))) unpriced += (unpriced.isEmpty() ? "" : ", ") + m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + " off (" + (m.getTarget() == g ? "on him" : m.getTarget() == null ? "no target" : "on " + m.getTarget().getType().getDescription().getString()) + ")"; // (a shooter with a line on him left out of the price: World 17 09:11, 09:41; the log first, the cause unproven)
         String countedNow = them.stream().map(m -> m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + (g.hasLineOfSight(m) ? "" : " unseen") + (m == foe ? " (asked for)" : "")).collect(java.util.stream.Collectors.joining(", ")); // (the set priced, on the decision line too: two prices 2 ticks apart counted 2 then 3, fight then break-off, live 05:42:11 and 05:58:57 11-11, D2D reviews 90/36, and which mob came in and why was never logged)
@@ -5831,6 +5844,20 @@ public class WorkGoal extends Goal {
         return pick != null && pick.name().equals("run");
     }
 
+    private int pileOnTick = -100000; private boolean pileOnNow;
+    /** On the run to his pile with its clock running, something on him or on his way: the fight and the run away from it are waits (the fight its own time; the run out and the way back, flee.run_s each), and where the clock can't spare one the pile's worth rides on it (ClaudeLife.pileLostToWaitS), against running on for the pile under their hits (cover.pile's price). One choice (fight.pile), held a second. A skeleton's arrow in the lake, 34 s left on 11 eyes 41 off: fight.flee's "run ~426 s", 30 s held out of its sight, the eyes gone (stage 1875 with the skeleton's chunk ticking). */
+    private boolean pileRunsOn(net.minecraft.world.entity.Entity foe) {
+        if (g.tickCount - pileOnTick < 20 && g.tickCount >= pileOnTick) return pileOnNow; pileOnTick = g.tickCount; pileOnNow = false;
+        double runWait = 2 * w("flee.run_s", 20), lostRun = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), runWait);
+        if (lostRun <= 0) return false; // (no pile race on, or its clock spares a run out and back)
+        shouldFlee(foe, false); if (Double.isNaN(pricedFightS) || Double.isNaN(pricedRunS)) return false;
+        double fightT = Double.isNaN(pricedFightT) ? 0 : pricedFightT, lostFight = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), fightT); int n = Math.max(1, hostilesNear(16).size()); double on = backAmongS(n);
+        var pick = com.claudemod.entity.life.Decide.choose(g, "fight.pile", fightOdds + ", health " + (int) g.getHealth() + ", armor " + g.getArmorValue() + ", on the run to his pile with its clock running", true, java.util.List.of(
+            com.claudemod.entity.life.Decide.Option.of("run on", on, "~" + String.format("%.1f", onHp(n)) + " HP to expect on the way over " + Math.round(w("cover.look_ahead_s", 10)) + " s, " + n + " on him"),
+            com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS + lostFight, "~" + Math.round(fightT) + " s of it" + (lostFight > 0 ? ": his pile's clock runs out in it (~" + Math.round(lostFight) + " s to get what's in it again)" : ", the clock spares it")),
+            com.claudemod.entity.life.Decide.Option.of("run", pricedRunS + lostRun, "~" + Math.round(runWait) + " s out and back: his pile's clock runs out in it (~" + Math.round(lostRun) + " s to get what's in it again)")));
+        return pileOnNow = pick != null && pick.name().equals("run on");
+    }
     private String fightOdds = ""; // the last sizing-up, for the log
     private String wayFightOdds = ""; // the last fight walk.blocked priced (fightOdds is the hazard's every tick)
 
@@ -6663,6 +6690,15 @@ public class WorkGoal extends Goal {
         java.util.List<net.minecraft.world.entity.Mob> phantoms = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(32), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Phantom);
         boolean desperate = g.getHealth() <= 4 && com.claudemod.director.ClaudeLife.foodToEat(g, true) == null && !enemiesNear(24).isEmpty(); // no health to spare and no way to get it back: cover first
         if ((shooters.isEmpty() && !swarmed && phantoms.isEmpty() && !desperate && !desperateNow) || g.isInWater()) return noCover(g.isInWater() ? "in the water" : "nothing calls for it (no shooter on him, " + crowd + " hostile(s) within 14, no phantoms)");
+        if (!desperate && !desperateNow && !diggingIn()) { // (a cover is a wait, and on the run to his pile with its clock running the wait has that price: cover.pile, stage 1875)
+            double waitS = w("cover.wait_out_s", 60), lostS = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level, waitS);
+            if (lostS > 0) { int n = Math.max(1, Math.max(crowd, shooters.size()) + phantoms.size()); double on = backAmongS(n);
+                var pick = com.claudemod.entity.life.Decide.choose(g, "cover.pile", n + " hostile(s) on him, health " + (int) g.getHealth() + ", armor " + g.getArmorValue() + ", on the run to his pile", false, java.util.List.of(
+                    com.claudemod.entity.life.Decide.Option.of("cover", waitS + lostS, "wait it out ~" + Math.round(waitS) + " s: his pile's clock runs out in it (~" + Math.round(lostS) + " s to get what's in it again)"),
+                    com.claudemod.entity.life.Decide.Option.of("run on", on, "~" + String.format("%.1f", onHp(n)) + " HP to expect out here over " + Math.round(w("cover.look_ahead_s", 10)) + " s")));
+                if (pick != null && pick.name().equals("run on")) return noCover("on the run to his pile with its clock running: a cover's wait (~" + Math.round(waitS) + " s) loses it (~" + Math.round(lostS) + " s to get again), running on ~" + Math.round(on) + " s (" + n + " on him, health " + (int) g.getHealth() + "; cover.pile)");
+            }
+        }
         boolean diamondChest = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE) || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE); // (worn, not "diamond stage": that counts a deep mine too, and the dig-in stage died fleeing three husks)
         boolean shieldKit = prepared() && g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD); // (iron, a sword, food and a shield: a lone skeleton is blocked and killed, not hidden from; World 15 04:13, kitted, he dug in from one and sat out the night: the pearl hunt's window)
         if ((diamondChest || shieldKit) && armed() && g.getHealth() >= 10 && phantoms.isEmpty() && !swarmed && !desperate && !desperateNow) return noCover((diamondChest ? "a diamond chestplate" : "iron, a shield") + " and a sword: no hole, he fights or keeps on home"); // diamond gear: no hole for a skeleton or a crowd, he fights or keeps on home (the user: hiding is for the early game; with a diamond chestplate he runs to his bed or mine; he sat in a hole 2 minutes on the way home)
@@ -8654,21 +8690,22 @@ public class WorkGoal extends Goal {
         // Pickaxe work: the cheapest pickaxe that still gets the drop (stone for stone, coal, iron; iron only for diamonds,
         // gold, redstone; diamond only for obsidian), so the good one isn't worn down on plain rock. Wooden only if it's all he has.
         if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) {
-            ItemStack pick = ItemStack.EMPTY; float pickSpeed = Float.MAX_VALUE; boolean pickWooden = true;
+            ItemStack pick = ItemStack.EMPTY; float pickSpeed = Float.MAX_VALUE; boolean pickWooden = true, race = pileRace(); // (race: on the run to his pile with its clock running the seconds are the price, not the wear: his fastest pick, none made; stage 1876)
             for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
                 ItemStack s = g.inventory.items.getItem(i);
                 if (!(s.getItem() instanceof net.minecraft.world.item.PickaxeItem) || !s.isCorrectToolForDrops(state)) continue;
                 boolean wooden = s.is(net.minecraft.world.item.Items.WOODEN_PICKAXE);
                 float sp = s.getDestroySpeed(state);
-                if (pick.isEmpty() || (pickWooden && !wooden) || (wooden == pickWooden && sp < pickSpeed)) { pick = s; pickSpeed = sp; pickWooden = wooden; }
+                if (pick.isEmpty() || (pickWooden && !wooden) || (wooden == pickWooden && (race ? sp > pickSpeed : sp < pickSpeed))) { pick = s; pickSpeed = sp; pickWooden = wooden; }
             }
             // only the good pick left for plain rock (the stone one broke): make a stone one rather than wear the iron down
             if (!pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !pickWooden && g.tickCount % 200 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude tool] rock {} with {}: stone pick does it {}, since retool {}t, materials {}", state.getBlock().getName().getString(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(pick.getItem()).getPath(), new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state), g.tickCount - g.retoolTick, g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS))); // (why the iron pick is on rock: the 01:57 stone pick broke and no new one came)
             if (!pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !pickWooden
-                    && new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state)) { // no timer: each dig asks again, and the answer follows the state (a table in reach: craft; none: the walk to one goes first, see doBreak) // (a table in reach: craft now, whatever the timer: he walked to the nook table, stood 1 block from it inside the 30 s and walked back on the iron pick)
+                    && !race && new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state)) { // no timer: each dig asks again, and the answer follows the state (a table in reach: craft; none: the walk to one goes first, see doBreak) // (a table in reach: craft now, whatever the timer: he walked to the nook table, stood 1 block from it inside the 30 s and walked back on the iron pick)
                 g.retoolTick = g.tickCount;
                 if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; } // (a stone pick only: one waiting on a table is no reason for a diamond one)
             }
+            if (race && !pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE)) com.claudemod.director.ClaudeLife.nookSay(g, "racePick", "[Claude tool] on the run to his pile with its clock running: his fastest pick on rock, the " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(pick.getItem()).getPath() + ", no stone one made for it (WorkGoal.equipBestTool)");
             if (!pick.isEmpty()) { g.hold(pick); return; }
         }
         ItemStack best = ItemStack.EMPTY;

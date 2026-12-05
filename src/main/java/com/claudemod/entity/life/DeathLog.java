@@ -84,6 +84,9 @@ public final class DeathLog {
         for (Death d : of(g)) {
             if (!d.pending() || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at)) continue;
             d.loadedTicks += 100;
+            var lost = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i) && d.what.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath())); // (what the death on file says fell there)
+            int again = com.claudemod.director.ClaudeLife.ownAgain(g, lost);
+            if (again > 0) { Clocks.Pile p = Clocks.read(g, level, lost); ClaudeMod.LOGGER.info("[Claude deaths] {} stack(s) lying where he died at {} are what he lost there: his own again, {} left on their clock, his to read (which things were his wasn't kept over a restart; DeathLog.tick)", again, d.at.toShortString(), Clocks.fmt(p.left())); }
             boolean near = g.blockPosition().distSqr(d.at) <= 10 * 10;
             int left = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).size();
             if (left == 0) d.status = near || d.wasNear ? "collected" : d.loadedTicks >= 6000 ? "gone (despawned)" : "gone (nothing left there)";

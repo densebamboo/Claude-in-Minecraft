@@ -37,6 +37,9 @@ public final class Clocks {
     private static Map<UUID, Pile> piles; // (static, lazily made: a field added live starts null)
     private static Map<UUID, Pile> piles() { if (piles == null) piles = new HashMap<>(); return piles; }
 
+    /** Tests: what a restart of the game forgets (his last reading of the pile). */
+    public static void forgetForTest(ClaudeEntity g) { piles().remove(g.getUUID()); }
+
     /** "45s", "2m05s". */
     public static String fmt(int ticks) {
         int s = Math.max(0, ticks) / 20;
@@ -45,6 +48,14 @@ public final class Clocks {
 
     /** Ticks left before an item entity despawns (items last 6000 ticks, aging only while their chunk ticks). */
     public static int left(ItemEntity i) { return i.lifespan - i.getAge(); }
+
+    /** His pile read off these item entities of his, and kept as his last reading of it (DeathLog.tick reads one further off than pile()'s own look round him: the death on file says where). */
+    static Pile read(ClaudeEntity g, ServerLevel level, List<ItemEntity> own) {
+        ItemEntity far = own.get(0); for (ItemEntity i : own) if (left(i) > left(far)) far = i; // the pile lasts as long as its youngest stack
+        Pile p = new Pile(far.blockPosition().immutable(), own.size(), left(far), level.isPositionEntityTicking(far.blockPosition()));
+        piles().put(g.getUUID(), p);
+        return p;
+    }
 
     /**
      * His own pile right now: read off the item entities when they're there to read, else the last reading (frozen: items in a
@@ -55,12 +66,7 @@ public final class Clocks {
         List<ItemEntity> own = new ArrayList<>(ClaudeLife.ownDropsNear(g, level, 160));
         if (own.isEmpty() && last != null && level.isLoaded(last.at()))
             own = level.getEntitiesOfClass(ItemEntity.class, new AABB(last.at()).inflate(16), i -> i.isAlive() && ClaudeLife.ownDrop(g, i));
-        if (!own.isEmpty()) {
-            ItemEntity far = own.get(0); for (ItemEntity i : own) if (left(i) > left(far)) far = i; // the pile lasts as long as its youngest stack
-            Pile p = new Pile(far.blockPosition().immutable(), own.size(), left(far), level.isPositionEntityTicking(far.blockPosition()));
-            piles().put(g.getUUID(), p);
-            return p;
-        }
+        if (!own.isEmpty()) return read(g, level, own);
         if (last == null) return null;
         if (level.isPositionEntityTicking(last.at()) || last.left() <= 0) { piles().remove(g.getUUID()); return new Pile(last.at(), 0, 0, true); } // there to see, and nothing of it left
         return new Pile(last.at(), last.stacks(), last.left(), false); // ponytail: frozen at the last reading (the ticks it aged between that reading and its chunk unloading aren't counted)

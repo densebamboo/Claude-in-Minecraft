@@ -1374,6 +1374,10 @@ public final class ClaudeLife {
     private static java.util.Map<java.util.UUID, Integer> ownDrops; // item entities that are his (fell out of his pockets when he died), and when (static: fields added live start null)
     private static java.util.Map<java.util.UUID, Integer> ownDrops() { if (ownDrops == null) ownDrops = new java.util.HashMap<>(); return ownDrops; }
 
+    /** Tests: what a restart of the game forgets (the map lives in memory only). */
+    public static void forgetOwnDropsForTest() { if (ownDrops != null) ownDrops.clear(); }
+    /** Things lying where a death of his on file left them: his own again, how many of them he no longer knew as his (the map above lives in memory only, so a restart of the game forgot them and their clock with them: rehearsal 5, 23:52 12-04; stage 1878). */
+    public static int ownAgain(ClaudeEntity g, List<net.minecraft.world.entity.item.ItemEntity> there) { int n = 0; for (var i : there) if (ownDrops().putIfAbsent(i.getUUID(), g.tickCount) == null) n++; return n; }
     /** Right after he died: every item just spawned around him is his. */
     public static void markOwnDrops(ClaudeEntity g) {
         if (!(g.level() instanceof ServerLevel level)) return;
@@ -7106,6 +7110,13 @@ public final class ClaudeLife {
         return spare >= swordS;
     }
     /** What a wait for dawn loses while the run for his pile is on (running or queued): the pile's worth, when its clock is running and runs out before dawn. 0 otherwise (a pile in a chunk nobody is near keeps). */
+    /** What a wait of waitS costs in his pile: on the run for it, its clock running, and less to spare on that clock after the run from here (Clocks.spare) than the wait takes: what lies there, as the time to get it again (recovery.trip's worth); else 0. Rehearsal 12-04 23:06: 62 s in a hole from one skeleton's arrows with 106 s left on 11 eyes 200 off, gone with him 33 short (stage 1875). */
+    public static double pileLostToWaitS(ClaudeEntity g, ServerLevel level, double waitS) {
+        if (!(g.lastStep != null && g.lastStep.skill().equals("recover_drops")) && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) return 0;
+        var p = com.claudemod.entity.life.Clocks.pile(g, level);
+        if (p == null || p.stacks() == 0 || !p.ticking() || com.claudemod.entity.life.Clocks.spare(g, level, p.at()) >= waitS) return 0;
+        return carryWorth(g, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(p.at()).inflate(16), i -> i.isAlive() && ownDrop(g, i))) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3);
+    }
     static double pileGoneByDawnS(ClaudeEntity g, ServerLevel level, double toDawn) {
         if (!(g.lastStep != null && g.lastStep.skill().equals("recover_drops")) && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) return 0;
         String dim = level.dimension().location().getPath(); var dn = com.claudemod.entity.life.DeathLog.next(g, dim);
@@ -9722,6 +9733,7 @@ public final class ClaudeLife {
             if (state.requiresCorrectToolForDrops() && !t.isCorrectToolForDrops(state)) continue; // too weak for this block
             if (only != null && kinds[i] != only) continue;
             if (!hasToolMaterials(g, kinds[i])) continue;
+            if ((kinds[i] == Items.DIAMOND_AXE || kinds[i] == Items.DIAMOND_SHOVEL) && diamondsFree(g, level) < (kinds[i] == Items.DIAMOND_AXE ? 3 : 1)) { nookSay(g, "diaTool", "[Claude tool] no " + Crafting.name(kinds[i]) + " for " + state.getBlock().getName().getString() + " from his " + haveFor(g, level, Items.DIAMOND) + " diamond(s): no diamond pickaxe his yet, the first 3 are its (ClaudeLife.craftToolNow)"); continue; }
             int q0 = g.tasks.size();
             boolean table = ensureCraftingTable(g, level, kinds[i]);
             if (!table && Crafting.needsTable(level, kinds[i]) && (g.tasks.size() > q0 || tableOnItsWay(g, level))) { // a table on its way (the walk to one, or one going in): the tool's made there; no other kind meanwhile (it went on to a diamond pick for rock, and a second table down beside the first one's walk)
@@ -13309,6 +13321,8 @@ public final class ClaudeLife {
 
     /** Before a fight: make the best sword he can from what he carries (no detours; a fight can't wait). */
     /** Diamonds are theirs while they've asked for diamonds or diamond gear; otherwise, on his own, he spends them like any player. */
+    /** His diamonds past what his pickaxe takes: with no diamond pickaxe his (pack or chests in sight), the first 3 are its, as a player's first diamonds are (it mines everything, obsidian too). Rehearsal 12-04: 3 diamonds on him for the pick his pile's run needed, 2 gone to "a diamond_sword for the fight" 2 s after he joined and a diamond axe for an oak log queued; the run went with a wooden pick (stage 1874). */
+    public static int diamondsFree(ClaudeEntity g, ServerLevel level) { return haveFor(g, level, Items.DIAMOND) - (haveFor(g, level, Items.DIAMOND_PICKAXE) > 0 ? 0 : 3); }
     public static boolean diamondsReserved(ClaudeEntity g) {
         if (Errand.diamondsOwed(g)) return true; // they asked for them, not handed over yet (20:30 the order read as done, and 11 of the 28 went into his armor)
         String whose = g.prefs.get("diamonds_for"); // read from their order's context by the planner (the user 11-06: "it should be context based")
@@ -13352,6 +13366,7 @@ public final class ClaudeLife {
             Item sword = SWORDS[i];
             if (SWORDS.length - 1 - i <= haveTier || !beats.test(sword)) return;
             if (sword == Items.DIAMOND_SWORD && diamondsReserved(g)) continue; // they asked for diamonds: those are theirs, not his sword
+            if (sword == Items.DIAMOND_SWORD && diamondsFree(g, level) < 2) { if (g.inventory.count(s -> s.is(Items.DIAMOND)) >= 2) nookSay(g, "diaSword", "[Claude skill] no diamond sword from his " + haveFor(g, level, Items.DIAMOND) + " diamond(s): no diamond pickaxe his yet, the first 3 are its (ClaudeLife.craftSwordIfCan)"); continue; }
             if (Crafting.craft(level, g.inventory, sword, 1, table).made() == 0) continue;
             ClaudeMod.LOGGER.info("[Claude skill] made a {} for the fight", Crafting.name(sword));
             // the plan's own step for this sword is done now (live 11:00-11:04 11-11: it walked 413 blocks for the ingots of a second one, D2D review 86, stage 863)

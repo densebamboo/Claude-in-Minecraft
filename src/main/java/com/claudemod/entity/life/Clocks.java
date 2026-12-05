@@ -82,12 +82,18 @@ public final class Clocks {
     public static String race(ClaudeEntity g, ServerPlayer player, ServerLevel level, BlockPos spot) {
         Pile p = pile(g, level);
         if (p == null || p.stacks() == 0) return null; // no clock of his on it: recover_drops' own look decides
-        double eta = eta(g.blockPosition(), spot);
+        double eta = eta(g.blockPosition(), spot); String needs = "";
+        if (p.ticking() && !level.dimensionType().hasCeiling() && Decide.underGround(level, spot)) { // (its chunk is loaded: the ground over it is there to read) what the run needs is on the same clock: a pick to make when he has none, and the way down to it. Live 20:53 12-04: 124 s left, 327 off and 33 under ground, no pick: "can make it" by the ~78 s run alone (stage 1870)
+            int down = Math.min(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot).getY() - spot.getY(), Math.max(0, g.getBlockY() - spot.getY()));
+            boolean pick = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
+            eta += (pick ? 0 : Weights.w("recovery.pick_s", 40)) + down * Weights.w("recovery.down_s_per_block", 1.0); // ponytail: flat estimates (a pick from a log and his stock; a block down a second, dug or walked), not the planned way
+            needs = (pick ? "" : ", a pick to make first") + (down > 0 ? ", " + down + " blocks down through the ground" : "");
+        }
         double runOnClock = p.ticking() ? eta : Math.min(eta, 128 * 1.25 / SPRINT); // ponytail: a frozen pile starts aging when its chunk ticks again, taken as the last 128 blocks of the run
         if (p.left() / 20.0 >= runOnClock + MARGIN) return null;
-        ClaudeMod.LOGGER.info("[Claude life] his drops at {}: {} left on them, the run there ~{}s: gone before he gets there", spot.toShortString(), fmt(p.left()), (int) eta);
-        com.claudemod.director.ClaudeChat.say(player, "my stuff despawns in " + fmt(p.left()) + " and it's a ~" + (int) Math.ceil(eta) + "s run, it'll be gone before i get there", "drop race");
-        return "done: my things at " + spot.toShortString() + " despawn in " + fmt(p.left()) + " and the run there is ~" + (int) Math.ceil(eta) + "s: gone before I get there, leaving them";
+        ClaudeMod.LOGGER.info("[Claude life] his drops at {}: {} left on them, getting to them ~{}s (the run{}): gone before he gets there (Clocks.race)", spot.toShortString(), fmt(p.left()), (int) eta, needs);
+        com.claudemod.director.ClaudeChat.say(player, "my stuff despawns in " + fmt(p.left()) + " and it's ~" + (int) Math.ceil(eta) + "s to get to it" + (needs.isEmpty() ? "" : " (the run" + needs + ")") + ", it'll be gone before i get there", "drop race");
+        return "done: my things at " + spot.toShortString() + " despawn in " + fmt(p.left()) + " and getting to them is ~" + (int) Math.ceil(eta) + "s (the run" + needs + "): gone before I get there, leaving them";
     }
 
     /**

@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock); case 1865: return st1865(stage, t, c, h, level, mock); case 1866: return st1866(stage, t, c, h, level, mock); case 1867: return st1867(stage, t, c, h, level, mock); case 1868: return st1868(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock); case 1865: return st1865(stage, t, c, h, level, mock); case 1866: return st1866(stage, t, c, h, level, mock); case 1867: return st1867(stage, t, c, h, level, mock); case 1868: return st1868(stage, t, c, h, level, mock); case 1869: return st1869(stage, t, c, h, level, mock); case 1870: return st1870(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36156,6 +36156,93 @@ public final class ClaudeBodyTest {
             hEnd(c, level, o);
             check(last.contains("failed") && last.contains("in the way at " + hs) && !last.contains("in the way at " + fs) && last.toLowerCase().contains("stone"), "a stone at head height over an open cell: the refusal doesn't name the stone at " + hs + " (the open cell under it is " + fs + "); it said: " + last);
             pass(stage, t, "the step refused with the block that is in the way, at its own cell: " + last);
+        }
+        return true;
+    }
+
+    private static int s1869Go = -1;
+    /** Stage 1869: the race for his pile isn't held for dawn, and the pick for it is the one his stock makes. Live 20:20:18 12-04: drowned at -288, 36, 49 with 11 eyes of ender and his diamond kit on him, respawned bare at night 285 off, the pile's 5-min clock running (a player stood near it). His chest 11 off held 9 diamonds: "diamond in his chest at -12, 68, -29 (11 off): not out to it tonight ... wait for first light" (night.out: go now ~200 s against wait ~115 s, the pile's loss by dawn in neither price), "collect logs -> failed: it's night", and recover_drops' own "stone_pickaxe first" failed for cobblestone three times in 9 s (CONFLICT 20:53:25). 171 s later he was still at a tree by his spawn. Here: night, bare, his pile 25 off inside a mound with its clock running, 9 diamonds in his chest 5 off, his table by it, a tree 9 off: the eyes back in his pack inside 60 s. */
+    private static boolean st1869(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19300, 140, 19500), chest = o.offset(4, 0, 3), table = o.offset(5, 0, 3), tree = o.offset(9, 0, -3), pile = o.offset(25, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1869Go = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard(); // (the night's own spawns on the stage's ground: the race is the test, not a fight)
+        if (t[0] == 10) {
+            for (int x = -5; x <= 32; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -2, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int y = 0; y <= 2; y++) level.setBlock(tree.above(y), Blocks.OAK_LOG.defaultBlockState(), 2);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.setBlock(tree.offset(x, 3, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 2);
+            for (int x = 22; x <= 28; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(pile, Blocks.AIR.defaultBlockState(), 2); level.setBlock(pile.above(), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ce) ce.setItem(0, new ItemStack(Items.DIAMOND, 9));
+            c.myStations.add(chest); c.myStations.add(table); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); c.gatherForCraftTick = -100000; c.expandTicks.clear(); c.failCount.clear();
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(15240);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] >= 30 && s1869Go < 0 && (level.isPositionEntityTicking(pile) || t[0] >= 200)) {
+            c.teleportTo(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 0f, 0f); // (where he died: what falls there this tick is his)
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.ENDER_EYE, 11), new ItemStack(Items.DIAMOND_CHESTPLATE)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); it.setPickUpDelay(40); level.addFreshEntity(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            check(com.claudemod.entity.life.DeathLog.next(c, "overworld") != null, "setup: the pile isn't on his death list");
+            check(com.claudemod.director.ClaudeLife.nightGearNo(c, level, c.blockPosition()) != null, "setup: night and bare in the open isn't the night rule's case here (sky light " + level.getBrightness(net.minecraft.world.level.LightLayer.SKY, c.blockPosition()) + ")");
+            check(level.isPositionEntityTicking(pile) && com.claudemod.entity.life.Decide.underGround(level, pile), "setup: the pile isn't on a running clock under ground (ticking " + level.isPositionEntityTicking(pile) + ")");
+            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s1869Go = t[0];
+        }
+        if (s1869Go > 0 && t[0] > s1869Go) {
+            int eyes = c.getInventory().countItem(Items.ENDER_EYE); boolean late = t[0] >= s1869Go + 20 * 60;
+            if (eyes >= 11 || late) {
+                String last = c.lastSkillLine, doing = String.valueOf(c.currentTask), q = String.valueOf(c.skillQueue), at = c.blockPosition().toShortString(); boolean pick = c.getInventory().contains(net.minecraft.tags.ItemTags.PICKAXES); float hp = c.getHealth(); int took = (t[0] - s1869Go) / 20;
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.myStations.clear(); c.storageChests.clear(); c.prefs.remove("stay_close"); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.ChestLedger.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+                for (int x = -5; x <= 32; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                level.setDayTime(1000); nsHome(c, h, level);
+                check(eyes >= 11, "60 s on and his 11 eyes are still in the pile 25 off (a pick on him: " + pick + ", at " + at + ", health " + hp + ", doing " + doing + ", queue " + q + "); last: " + last);
+                pass(stage, t, "the pile's race run at night: a pick from his own stock, in through the rock, the eyes back in " + took + " s");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1870: the race for his pile counts what the run needs. Live 20:53 12-04: 124 s left on his pile 327 off and 33 blocks under ground, no pickaxe on him: "can make it" by the run alone (~78 s), and off he went for a pick on a race already lost (the same count would have sent him out bare at night for it). Here, his pile 25 off, 12 down in the rock: no pick and 50 s left is lost (a pick to make, the way down), a pick and 18 s left is lost (the way down), a pick and 60 s is on, no pick and 200 s is a pick first. */
+    private static boolean st1870(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19300, 140, 19100), pile = o.offset(25, -12, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 3, o);
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = -5; x <= 32; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 22; x <= 28; x++) for (int z = -3; z <= 3; z++) for (int y = -14; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(pile, Blocks.AIR.defaultBlockState(), 2); level.setBlock(pile.above(), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] >= 30 && (level.isPositionEntityTicking(pile) || t[0] >= 200)) {
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> fell = new java.util.ArrayList<>();
+            c.teleportTo(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 0f, 0f); // (where he died: what falls there this tick is his)
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.ENDER_EYE, 11), new ItemStack(Items.DIAMOND_CHESTPLATE)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); it.setPickUpDelay(200); level.addFreshEntity(it); fell.add(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            boolean ticking = level.isPositionEntityTicking(pile), under = com.claudemod.entity.life.Decide.underGround(level, pile);
+            String[] r = new String[4]; int[] leftS = {50, 18, 60, 200}; boolean[] pick = {false, true, true, false};
+            for (int i = 0; i < 4; i++) {
+                c.getInventory().clearContent(); if (pick[i]) c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+                for (var it : fell) it.lifespan = it.getAge() + 20 * leftS[i];
+                r[i] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            }
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : fell) it.discard();
+            for (int x = -5; x <= 32; x++) for (int z = -6; z <= 6; z++) for (int y = -14; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(ticking && under, "setup: the pile isn't on a running clock under ground (ticking " + ticking + ", under ground " + under + ")");
+            check(r[0].contains("gone before I get there"), "no pick, 50 s left, his pile 25 off and 12 down in the rock: not called lost: " + r[0]);
+            check(r[1].contains("gone before I get there"), "a pick on him, 18 s left, the pile 12 down in the rock: not called lost: " + r[1]);
+            check(!r[2].contains("gone before"), "a pick on him and 60 s left: called lost: " + r[2]);
+            check(r[3].contains("pickaxe first"), "no pick and 200 s left: not a pick first: " + r[3]);
+            pass(stage, t, "the race counts the pick and the way down: \"" + (r[0].length() > 150 ? r[0].substring(0, 150) : r[0]) + "\"");
         }
         return true;
     }

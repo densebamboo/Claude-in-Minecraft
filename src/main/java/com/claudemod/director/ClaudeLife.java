@@ -4429,8 +4429,8 @@ public final class ClaudeLife {
                     return "waiting: " + guard.size() + " mob(s) still standing over my things at " + spot.toShortString() + (properSword ? "" : " and I've nothing proper to fight with") + "; trying again in a bit";
                 }
                 if (g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 && com.claudemod.entity.life.Decide.underGround(level, spot)) { // (ground over it, never leaves: "no sky seen" called a pile under mangrove leaves "in the rock" a second after the run's kit said "no pick needed (an open way)", 5 min of iron and sticks first, live 16:46 12-04, stage 1851) // in the rock and no pick: the way there may need digging (live 07:11 11-05: two minutes of "no way" 20 under his pile, then it despawned)
-                    String pk = haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe";
-                    g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", pk, 1));
+                    String pk = haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; // (the best his stock makes: its head is on hand, only sticks to get. 9 diamonds 11 off and "stone_pickaxe first" failed for cobblestone 3 times in 9 s, live 20:20 and 20:53 12-04, stage 1869)
+                    g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", pk, 1)); // (obtain: the whole chain from nothing, tools first, or the pick itself out of his chest)
                     ClaudeMod.LOGGER.info("[Claude life] his drops at {} are in the rock and he has no pickaxe: {} first (ClaudeLife recover_drops)", spot.toShortString(), pk);
                     return "my things at " + spot.toShortString() + " are underground and I've no pickaxe: making a " + pk.replace('_', ' ') + " first, then going for them";
                 }
@@ -7076,7 +7076,8 @@ public final class ClaudeLife {
         double tripS = outS >= 0 ? outS : 2 * Math.sqrt(at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30);
         double hp = com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesKnown(g));
         var go = com.claudemod.entity.life.Decide.Option.of("go now", nightOutS(g, level, at, tripS), "~" + Math.round(tripS) + " s out, ~" + String.format("%.1f", hp) + " HP of hits expected");
-        var wait = com.claudemod.entity.life.Decide.Option.of("wait for first light", toDawn * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25), Math.round(toDawn) + " s to dawn");
+        double pileS = pileGoneByDawnS(g, level, toDawn); // (the run for his pile is on and its clock runs out before dawn: the wait costs the pile. Live 20:20 12-04: 11 eyes and his diamond kit 285 off on a running clock, "diamond in his chest (11 off): not out to it tonight", "collect logs -> failed: it's night"; stage 1869)
+        var wait = com.claudemod.entity.life.Decide.Option.of("wait for first light", toDawn * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileS, Math.round(toDawn) + " s to dawn" + (pileS > 0 ? ", his pile gone by then (~" + Math.round(pileS) + " s to get it again)" : ""));
         String k = "nightPrice:" + at.asLong(); Integer t0 = g.attempts.counters.get(k); boolean say = t0 == null || g.tickCount - t0 >= 20 * 30 || g.tickCount < t0; if (say) g.attempts.counters.put(k, g.tickCount);
         var pick = com.claudemod.entity.life.Decide.choose(g, "night.out", at.toShortString() + " " + (int) Math.sqrt(at.distSqr(g.blockPosition())) + " off, " + no.substring(no.indexOf('(') + 1, no.indexOf(')')) + ", health " + (int) g.getHealth(), say, java.util.List.of(go, wait));
         return pick == go ? null : no;
@@ -7093,6 +7094,14 @@ public final class ClaudeLife {
         double tripS = outS >= 0 ? outS : 2 * Math.sqrt(at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30);
         double hp = com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesKnown(g));
         return com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp())) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
+    }
+    /** What a wait for dawn loses while the run for his pile is on (running or queued): the pile's worth, when its clock is running and runs out before dawn. 0 otherwise (a pile in a chunk nobody is near keeps). */
+    static double pileGoneByDawnS(ClaudeEntity g, ServerLevel level, double toDawn) {
+        if (!(g.lastStep != null && g.lastStep.skill().equals("recover_drops")) && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) return 0;
+        String dim = level.dimension().location().getPath(); var dn = com.claudemod.entity.life.DeathLog.next(g, dim);
+        if (dn == null || !dn.dim.equals(dim) || !level.isPositionEntityTicking(dn.at)) return 0;
+        var p = com.claudemod.entity.life.Clocks.pile(g, level); double left = p != null && p.stacks() > 0 ? p.left() / 20.0 : 300;
+        return left < toDawn ? com.claudemod.entity.life.DeathLog.worthS(dn.what) : 0;
     }
     /** A far cell let through by the night rule's light checks, logged (World 17 21:45:41: village_iron walked him 139 blocks out of his lit mine at tick ~13620, ungeared, the rule at the village's cell passing, which way unknown; 20 -> 2 HP). */
     private static void nightPass(ClaudeEntity g, ServerLevel level, BlockPos at, String why) {

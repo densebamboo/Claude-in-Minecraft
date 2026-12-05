@@ -14476,7 +14476,7 @@ public final class ClaudeLife {
 
     /** The run's rows, in order: [done ("x") or not, what, how (for the planner), the rules' step for it ("skill target count", "" none)]. */
     private static String[][] dragonRun(ClaudeEntity g, ServerLevel level) {
-        var st0 = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? stored(g, level) : java.util.Map.<Item, Integer>of();
+        var st0 = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? stored(g, level) : com.claudemod.entity.life.ChestLedger.otherDims(g, level, it -> it == Items.BLAZE_ROD || it == Items.BLAZE_POWDER || it == Items.ENDER_EYE || it == Items.ENDER_PEARL); // (away: the run's own takings banked at home still count, his kit there doesn't. Live 12-04 18:32, World 17: 7 rods at home read "blaze rods: 2 (0 now)" in the Nether and he set off 480 blocks for a fortress; stage 1857)
         java.util.function.ToIntFunction<Item> have = it -> g.inventory.count(s -> s.is(it)) + st0.getOrDefault(it, 0);
         boolean away = level.dimension() != net.minecraft.world.level.Level.OVERWORLD;
         var missing = new java.util.HashMap<>(Kit.missing(g, true)); missing.remove(Items.BOW); missing.remove(Items.ARROW); // the bow is no part of this step's kit: a want for the Nether, a must before the End (its own row; no spiders about: gear_up looped at the nook for half an hour, and live 13:05 a daylight explore for them while the portal waited)

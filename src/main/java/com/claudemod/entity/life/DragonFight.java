@@ -156,6 +156,10 @@ public final class DragonFight {
             say(g, s, "out of the breath", "a dragon's breath cloud " + String.format("%.1f", c.distanceTo(g)) + " off, radius " + String.format("%.1f", c.getRadius()));
             return false;
         }
+        // the dragon coming at him low: out of its line, off to the side
+        { Vec3 side = dragon == null ? null : outOfPath(g);
+          if (side != null) { if (g.isUsingItem()) g.stopUsingItem(); g.setSprinting(true); g.getNavigation().moveTo(side.x, side.y, side.z, 1.3);
+              say(g, s, "out of its path", "the dragon " + (int) dragon.distanceTo(g) + " off coming at him low: to " + BlockPos.containing(side).toShortString() + ", off to the side of its line"); return false; } }
         // his clutch water first: an empty bucket and water in reach (the bow drawn at once left it behind, and the next fall had none)
         if (g.onGround() || g.isInWater()) { boolean empty = count(g, x -> x.is(Items.BUCKET)) > 0; /* (any empty bucket: a full one beside it is no reason to leave his water, live 03:48) */
             if (empty) { boolean near = false; for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-3, -2, -3), g.blockPosition().offset(3, 1, 3))) if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(q).isSource()) { near = true; break; }
@@ -164,7 +168,8 @@ public final class DragonFight {
                     for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-16, -24, -16), g.blockPosition().offset(16, 8, 16))) if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(q).isSource() && (w == null || q.distSqr(g.blockPosition()) < w.distSqr(g.blockPosition()))) w = q.immutable();
                     if (w != null && !breathOn(g)) { again(g, true); g.tasks.removeIf(t -> t instanceof Task.GoTo || t instanceof Task.Pillar || t instanceof Task.Leap); g.tasks.addFirst(new Task.GoTo(w, 2.0)); say(g, s, "to my water", "an empty bucket and my clutch's water at " + w.toShortString() + ", " + (int) Math.sqrt(w.distSqr(g.blockPosition())) + " off"); return true; } } } }
         // hurt: eat (a meal on hand) before anything else
-        if (g.getHealth() <= 10 && g.onGround() && g.getFoodData().getFoodLevel() < 20) { var food = com.claudemod.director.ClaudeLife.foodToEat(g, g.getHealth() <= 6);
+        boolean calm = dragon == null || !dragon.getPhaseManager().getCurrentPhase().isSitting() && dragon.distanceTo(g) > 40; // (in flight and far off: a meal whenever he is short of full, so he heals between its passes; under hunger 18 nothing heals: he stood at 17 health, hunger 16, for a minute, then died at its next pass, stage 563 12-04)
+        if ((g.getHealth() <= 10 || g.getHealth() < 20 && calm) && g.onGround() && g.getFoodData().getFoodLevel() < 20) { var food = com.claudemod.director.ClaudeLife.foodToEat(g, g.getHealth() <= 6);
             if (food != null) { if (g.isUsingItem()) g.stopUsingItem(); again(g, true); g.tasks.addFirst(new Task.Eat(food)); say(g, s, "eating", "health " + (int) g.getHealth()); return true; } }
         // off the spawn platform: onto the main island (end stone, toward its middle)
         double fromMid = Math.sqrt(g.getX() * g.getX() + g.getZ() * g.getZ());
@@ -193,6 +198,34 @@ public final class DragonFight {
     /** The hitter is the dragon (its body, a part of it, its fireball or breath) and his End fight is on. */
     public static boolean dragonsHit(ClaudeEntity g, UUID who) { if (sts == null || !sts.containsKey(g.getUUID()) || g.level().dimension() != Level.END) return false; var e = ((ServerLevel) g.level()).getEntity(who); return e instanceof EnderDragon || e instanceof net.minecraft.world.entity.boss.EnderDragonPart || e instanceof net.minecraft.world.entity.projectile.DragonFireball || e instanceof AreaEffectCloud; }
     /** In the End, a breath cloud on him (within its radius and a block). */
+    /**
+     * The flying dragon is coming at him low: where to stand instead, 14 to the side of its line, or null (it isn't, or he is up his pillar). Its wings toss and
+     * hurt what is within 10 blocks of its line (each wing 4 wide, 4.5 out, reaching 4 past that), its head hurts, and its fireball lands where he stood with
+     * the dragon flying on over the spot: stood still he took 14 body hits in one fight and was thrown back into its breath twice (stage 563, 12-04).
+     */
+    public static Vec3 outOfPath(ClaudeEntity g) {
+        if (!active(g) || !g.onGround()) return null;
+        ServerLevel level = (ServerLevel) g.level(); St s = st(g);
+        EnderDragon d = level.getDragons().stream().filter(EnderDragon::isAlive).findFirst().orElse(null);
+        if (d == null || upHisPillar(g, s, 2) || onColumn(level, g)) return null;
+        var ph = d.getPhaseManager().getCurrentPhase();
+        if (ph.isSitting() || ph.getPhase() == net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.LANDING || ph.getPhase() == net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase.DYING) return null;
+        Vec3 v = d.getDeltaMovement(); double hs = Math.sqrt(v.x * v.x + v.z * v.z); if (hs < 0.05) return null;
+        double rx = g.getX() - d.getX(), rz = g.getZ() - d.getZ(), dist = Math.sqrt(rx * rx + rz * rz);
+        double along = (rx * v.x + rz * v.z) / hs, side = (rx * v.z - rz * v.x) / hs; // ahead of it along its line, and off to the side of that line
+        double t = along / hs, dy = d.getY() + v.y * t - g.getY(); // ticks till it is level with him, and how high over him then
+        if (dist > 48 || along <= 0 || Math.abs(side) >= 13 || t > 60 || dy > 8 || dy < -12) return null;
+        double px = v.z / hs, pz = -v.x / hs, lx = d.getX() + v.x / hs * along, lz = d.getZ() + v.z / hs * along; // (lx, lz): the point of its line beside him
+        Vec3 best = null; double bd = Double.MAX_VALUE;
+        for (int sg = -1; sg <= 1; sg += 2) { double cx = lx + px * 14 * sg, cz = lz + pz * 14 * sg;
+            BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, BlockPos.containing(cx, 0, cz));
+            if (top.getY() > g.getY() + 3 || top.getY() < g.getY() - 6) continue; // (a tower there, or the island's edge)
+            boolean breath = false; for (AreaEffectCloud c : level.getEntitiesOfClass(AreaEffectCloud.class, new AABB(cx - 12, top.getY() - 4, cz - 12, cx + 12, top.getY() + 4, cz + 12), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH)) if (Math.hypot(c.getX() - cx, c.getZ() - cz) <= c.getRadius() + 3) breath = true;
+            if (breath) continue;
+            double run = Math.hypot(cx - g.getX(), cz - g.getZ()); if (run < bd) { bd = run; best = new Vec3(cx, top.getY(), cz); } }
+        if (best != null && g.tickCount % 10 == 0) ClaudeMod.LOGGER.info("[Claude dragon] the dragon coming at him: {} off, {} ticks out at {} a tick, its line {} to his side, {} over him then: to {} (DragonFight.outOfPath)", (int) dist, (int) t, String.format("%.2f", hs), String.format("%.1f", Math.abs(side)), String.format("%.1f", dy), BlockPos.containing(best).toShortString());
+        return best;
+    }
     public static boolean breathOn(ClaudeEntity g) { if (g.level().dimension() != Level.END) return false; for (AreaEffectCloud c : g.level().getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(8), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH)) if (c.position().distanceTo(g.position()) <= c.getRadius() + 2.0) return true; return false; } // (a block wider than the cloud: he steers off it before he's in it, live 03:45 walked into two)
     static boolean upHisPillar(ClaudeEntity g, St s, int by) { BlockPos fe = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); for (BlockPos pb : new BlockPos[] {s.cageBase, s.base}) if (pb != null && fe.getY() - pb.getY() >= by && Math.abs(fe.getX() - pb.getX()) <= 1 && Math.abs(fe.getZ() - pb.getZ()) <= 1) return true; return false; }
     /** An open side to step off with 4+ under it (a pillar beside a tower, a ledge). */
@@ -203,12 +236,23 @@ public final class DragonFight {
     static BlockPos columnFoot(ServerLevel level, ClaudeEntity g) { BlockPos q = BlockPos.containing(g.getX(), g.getY() - 0.2, g.getZ()); while (q.getY() > level.getMinBuildHeight() + 1 && level.getBlockState(q).is(Blocks.COBBLESTONE)) q = q.below(); return q.above(); }
     static boolean headRoom(ServerLevel level, ClaudeEntity g) { BlockPos f = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); for (int k = 2; k <= 3; k++) if (!level.getBlockState(f.above(k)).getCollisionShape(level, f.above(k)).isEmpty()) return false; return true; }
     /** The nearest cell he can walk to, out of the cloud by a block and a half (searched over the ground round him, never "straight away" into rock or void). */
+    /** For stage 1856: the cell the breath escape in tick walks him to from where he stands (the first cloud on him, as tick takes it), or null. */
+    /** Test hook (stage 1858): the crystals step run once with his shot spot set to that cell; where the walk it queued goes, null for none. */
+    public static BlockPos shotSpotWalkForTest(ClaudeEntity g, EndCrystal c, BlockPos spot) { St s = st(g); s.vantage = spot; s.vantageUp = 0; s.base = null; s.cageBase = null;
+        crystals(g, (ServerLevel) g.level(), s, List.of(c), 1);
+        BlockPos to = null; for (Task t : g.tasks) if (t instanceof Task.GoTo gt) { to = gt.pos(); break; }
+        g.tasks.clear(); reset(g); return to; }
+    public static BlockPos breathExitForTest(ClaudeEntity g) { ServerLevel level = (ServerLevel) g.level();
+        for (AreaEffectCloud c : level.getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(5), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH)) { if (c.position().distanceTo(g.position()) > c.getRadius() + 2.0) continue; return outOf(level, g, c); }
+        return null; }
     static BlockPos outOf(ServerLevel level, ClaudeEntity g, AreaEffectCloud c) {
+        List<AreaEffectCloud> clouds = level.getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(24, 6, 24), a -> a.getParticle().getType() == ParticleTypes.DRAGON_BREATH);
         BlockPos f = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); ArrayDeque<BlockPos> q = new ArrayDeque<>(); Set<Long> seen = new HashSet<>(); q.add(f); seen.add(f.asLong());
         while (!q.isEmpty()) { BlockPos p = q.poll();
-            if (Vec3.atCenterOf(p).distanceTo(c.position()) > c.getRadius() + 1.5) return p;
+            boolean clear = true; for (AreaEffectCloud o : clouds) if (Vec3.atCenterOf(p).distanceTo(o.position()) <= o.getRadius() + 1.5) { clear = false; break; } // (clear of every cloud about, not only the one he is leaving: out of the one into the next he stood at 6 a second, 20 -> 0 in 4 s, stages 563 and 1856)
+            if (clear) return p;
             for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = p.relative(d).offset(0, dy, 0);
-                if (n.distSqr(f) > 12 * 12 || !seen.add(n.asLong())) continue;
+                if (n.distSqr(f) > 16 * 16 || !seen.add(n.asLong())) continue;
                 if (level.getBlockState(n).getCollisionShape(level, n).isEmpty() && level.getBlockState(n.above()).getCollisionShape(level, n.above()).isEmpty() && !level.getBlockState(n.below()).getCollisionShape(level, n.below()).isEmpty()) q.add(n); } }
         return null;
     }
@@ -264,6 +308,7 @@ public final class DragonFight {
             if (s.base != null && fe.getY() - s.base.getY() > 2) return down(g, s, "to the caged crystal at " + c.blockPosition().toShortString()); return cage(g, level, s, c); } // (off his shooting pillar first: a cage is climbed from its tower's foot) // (an opened cage: shot like the rest, from a spot in line with its gap)
         // none in sight: a spot on the island with a clear line to it, from the ground or a few blocks up a pillar there (a tall tower's rim hides its crystal from close by), the cheapest walk and climb
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
+        if (s.vantage != null && s.base == null && !level.getBlockState(s.vantage).getCollisionShape(level, s.vantage).isEmpty()) { ClaudeMod.LOGGER.info("[Claude dragon] the shot spot at {} is built up now ({} there, a pillar he left for the breath): another spot (DragonFight.crystals)", s.vantage.toShortString(), level.getBlockState(s.vantage).getBlock().getName().getString()); s.vantage = null; } // (stage 563, 12-04: off a 7-high pillar for the breath, then 6,096 walks into the cell it stands in, each ended at once, till the 900 s ran out)
         if (s.vantage == null || ticks % 600 == 0 || s.vantage.distSqr(g.blockPosition()) > 200 * 200) { // (the Overworld's frame spot carried into the End: live 03:43, "a clear shot from -859, 22, 1687")
             s.vantage = null; double bd = Double.MAX_VALUE;
             for (int r = 16; r <= 64; r += 6) for (int a = 0; a < 24; a++) { double ang = a * Math.PI / 12; int x = (int) Math.floor(c.getX() + Math.cos(ang) * r), z = (int) Math.floor(c.getZ() + Math.sin(ang) * r);

@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35785,6 +35785,79 @@ public final class ClaudeBodyTest {
             check(two.contains("NEXT: ender pearls: 3 (2 now)"), "9 eyes, 2 pearls, the rods in hand: the run's NEXT isn't the 3 pearls for the eyes left: " + two);
             check(one.contains("[ ] blaze rods: 2 (1 now)"), "9 eyes and 1 rod (2 powders for 3 eyes): the rods row should ask 2: " + one);
             pass(stage, t, "the run's rows ask for the eyes still to make: 2 rods cover 3 eyes, the pearls next, 3 of them; 1 rod is one short");
+        }
+        return true;
+    }
+
+    /** Stage 1856 (stage 563's deaths, 12-04: two of the dragon's breath clouds overlapping, he stepped out of the one into the other and stood there, 6 a second, 20 -> 0 in 4 s): the way out of the breath is clear of every cloud. Two clouds 6 apart, radius 4.5, him between them in both: the cell he steps to is outside both. */
+    private static boolean st1856(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(9, 2, 8)), a = h.absolutePos(new BlockPos(6, 2, 8)), b = h.absolutePos(new BlockPos(12, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int x = 1; x <= 17; x++) for (int z = 1; z <= 15; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.STONE.defaultBlockState(), 3); for (int y = 2; y <= 4; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 3); }
+            for (BlockPos p : new BlockPos[] {a, b}) { var cl = new net.minecraft.world.entity.AreaEffectCloud(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5); cl.setRadius(4.5f); cl.setDuration(400); cl.setParticle(net.minecraft.core.particles.ParticleTypes.DRAGON_BREATH); level.addFreshEntity(cl); }
+        }
+        if (t[0] == 30) {
+            BlockPos to = com.claudemod.entity.life.DragonFight.breathExitForTest(c);
+            double da = to == null ? -1 : Math.hypot(to.getX() - a.getX(), to.getZ() - a.getZ()), db = to == null ? -1 : Math.hypot(to.getX() - b.getX(), to.getZ() - b.getZ());
+            for (var cl : level.getEntitiesOfClass(net.minecraft.world.entity.AreaEffectCloud.class, new net.minecraft.world.phys.AABB(o).inflate(20))) cl.discard();
+            hEnd(c, level, o);
+            check(to != null, "between two breath clouds: no way out found");
+            check(da > 4.5 && db > 4.5, "between two breath clouds (radius 4.5, 6 apart): his way out, " + to.toShortString() + ", is " + String.format("%.1f", da) + " from the one and " + String.format("%.1f", db) + " from the other: out of one into the other");
+            pass(stage, t, "the way out of the breath is clear of both clouds (" + String.format("%.1f", da) + " and " + String.format("%.1f", db) + " from them)");
+        }
+        return true;
+    }
+
+    private static BlockPos s1857C;
+    /** Stage 1857 (live 12-04 18:25-18:32, World 17: 9 eyes made, 2 pearls on him, 7 rods banked at home; in the Nether after the last pearl the run's card read "NEXT: Nether prep" and "blaze rods: 2 (0 now)", the plan "the next gap is blaze rods off a fortress's blazes" and he set off 480 blocks for a fortress: dragonRun counted his chests in the overworld only). 7 rods in his overworld chest, 9 eyes and 2 pearls on him, the card read from the Nether: the rods row done, NEXT the 3 pearls. */
+    private static boolean st1857(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            s1857C = h.absolutePos(new BlockPos(6, 2, 8)); level.setBlock(s1857C, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(s1857C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.setItem(0, new ItemStack(Items.BLAZE_ROD, 7));
+            c.storageChests.add(s1857C); com.claudemod.entity.life.ChestLedger.look(c, level, s1857C);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 9)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c); // (an eye on him: the kit is the dragon's now)
+        }
+        if (t[0] == 20) {
+            String path = com.claudemod.director.ClaudeLife.dragonPath(c, level.getServer().getLevel(net.minecraft.world.level.Level.NETHER));
+            c.playerGoal = null; c.getInventory().clearContent();
+            if (level.getBlockEntity(s1857C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.clearContent();
+            level.setBlock(s1857C, Blocks.AIR.defaultBlockState(), 3); c.storageChests.remove(s1857C); com.claudemod.entity.life.ChestLedger.look(c, level, s1857C);
+            hEnd(c, level, o);
+            check(path.contains("[done] blaze rods"), "7 rods banked at home, 9 eyes made, read in the Nether: the rods row still open: " + path);
+            check(path.contains("NEXT: ender pearls: 3 (2 now)"), "7 rods banked at home, read in the Nether: the run's NEXT isn't the 3 pearls for the eyes left: " + path);
+            pass(stage, t, "in the Nether the run's card counts the rods banked at home: the rods row done, the pearls next");
+        }
+        return true;
+    }
+
+    /** Stage 1858 (stage 563 12-04, two runs of four: up a 12-high pillar for a clear shot at the tall tower's crystal the breath came, he went off its side 7 up, and the fight walked him back to the same spot, the cell his pillar now stands in: 6,096 walks ended at once till the 900 s ran out, 3 crystals left). His shot spot's cell holds a block and the crystal is out of sight: the fight never walks him into that cell. */
+    private static boolean st1858(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), spot = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int z = 5; z <= 11; z++) for (int y = 2; y <= 8; y++) level.setBlock(h.absolutePos(new BlockPos(10, y, z)), Blocks.STONE.defaultBlockState(), 2); // (a wall: the crystal out of sight)
+            level.setBlock(spot, Blocks.COBBLESTONE.defaultBlockState(), 2); // (the pillar he left on his shot spot)
+        }
+        if (t[0] == 20) {
+            BlockPos at = h.absolutePos(new BlockPos(16, 2, 8));
+            var cr = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5); cr.setShowBottom(false); level.addFreshEntity(cr);
+            BlockPos to = com.claudemod.entity.life.DragonFight.shotSpotWalkForTest(c, cr, spot);
+            cr.discard(); level.setBlock(spot, Blocks.AIR.defaultBlockState(), 2);
+            for (int z = 5; z <= 11; z++) for (int y = 2; y <= 8; y++) level.setBlock(h.absolutePos(new BlockPos(10, y, z)), Blocks.AIR.defaultBlockState(), 2);
+            hEnd(c, level, o);
+            check(to == null || !to.equals(spot), "his shot spot at " + spot.toShortString() + " holds a block (the pillar he left) and the fight still walks him into that cell");
+            pass(stage, t, "a shot spot built up since is dropped: no walk into its cell (" + (to == null ? "no spot here, said" : "to " + to.toShortString()) + ")");
         }
         return true;
     }

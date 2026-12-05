@@ -4856,7 +4856,7 @@ public final class ClaudeLife {
             else if (prey instanceof net.minecraft.world.entity.animal.Chicken) cooked = "cooked_chicken";
         }
         int logMin = (g.inventory.count(s -> s.is(Items.CRAFTING_TABLE)) > 0 ? 0 : 1) + (light ? 0 : 6) + 2; // (the trip's essentials: a table, torches, sticks)
-        if (logShort > 0 && logs >= logMin && woodNightNo(g, level) != null) { ClaudeMod.LOGGER.info("[Claude skill] packing at night: {} logs on him cover the trip's essentials (need {}); the rest of the half stack waits for first light, the night rule holds the trees (ClaudeLife.packForTrip)", logs, logMin); logShort = 0; } // (live 07:43 11-09, review 56: packing sent him for 15 logs the night rule refused, strip_mine packed again each tick, then 5 min idle on the clock hold with 17 logs on him)
+        if (logShort > 0 && logs >= logMin && packWoodNightNo(g, level) != null) { ClaudeMod.LOGGER.info("[Claude skill] packing at night: {} logs on him cover the trip's essentials (need {}); the rest of the half stack waits for first light, the night rule holds the trees (ClaudeLife.packForTrip)", logs, logMin); logShort = 0; } // (live 07:43 11-09, review 56: packing sent him for 15 logs the night rule refused, strip_mine packed again each tick, then 5 min idle on the clock hold with 17 logs on him)
         if (logShort > 0) {
             int fromChests = 0; java.util.List<Task> fetch = new ArrayList<>();
             for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(ItemTags.LOGS))) { if (fromChests >= logShort || sp.dist() > 48) break; int n0 = Math.min(logShort - fromChests, sp.count()); fetch.add(new Task.GoTo(sp.pos(), 2)); fetch.add(new Task.Chest(sp.pos(), true, sp.item(), n0)); fromChests += n0; }
@@ -7062,6 +7062,14 @@ public final class ClaudeLife {
     static String woodNightNo(ClaudeEntity g, ServerLevel level) {
         String no = nightOutsideNo(g, level, g.blockPosition());
         return no != null ? no : nightOutsideNo(g, level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition()));
+    }
+    /** The night rule for the pack's logs: collect's first asks (woodNightNo), then its last, at the tree it would send him to. His own light or cover where he stands says nothing of a tree 31 off in the dark: live 14:39 12-05 the pack asked for 4 logs with 28 on him, collect refused them at the tree, and the pack asked again (stage 1898). */
+    static String packWoodNightNo(ClaudeEntity g, ServerLevel level) {
+        String no = woodNightNo(g, level); if (no != null) return no;
+        long tod = level.getDayTime() % 24000; if ((tod < 12500 || tod >= 23460) && !level.isThundering()) return null; // (by day no look for a tree: nightOutsideNo's own clock)
+        BlockPos tree = findAll(level, g.blockPosition(), 44, s -> s.is(BlockTags.LOGS), 400).stream().filter(q -> treeLog(g, level, q)).findFirst().orElse(null); // (nearest first, collect's widest look near him)
+        if (tree == null) tree = reachableTreetops(g, level, 100); // (none near: the one its far look walks him to)
+        return tree == null ? null : nightOutsideNo(g, level, tree);
     }
     /** An explore step ahead of a fight/collect step: that step's quarry in sight within 24 ends the search and the plan goes on to it (live 16:40-17:45 11-22: explore meadow ahead of fight chicken walked on past chickens 22 off for an hour, his trip food eaten on the way, night out at 4 HP; stage 1796). */
     private static String exploreQuarry(ClaudeEntity g, ServerLevel level, Skills.Step st) {

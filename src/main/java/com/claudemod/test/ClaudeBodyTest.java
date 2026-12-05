@@ -10693,6 +10693,7 @@ public final class ClaudeBodyTest {
             case 1895: return st1895(stage, t, c, h, level, mock);
             case 1896: return st1896(stage, t, c, h, level, mock);
             case 1897: return st1897(stage, t, c, h, level, mock);
+            case 1898: return st1898(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37051,6 +37052,43 @@ public final class ClaudeBodyTest {
             check(s.contains("blocks to pillar") && ask != null, "set up: 122 blocks of 128 and no ask for the rest: " + s + " | " + q);
             check(!got.startsWith("done: already"), "122 of the 128 blocks to pillar: fight_dragon's ask '" + ask.skill() + " " + ask.target() + " " + ask.count() + "' came back '" + got + "', and the step asks again");
             pass(stage, t, "122 of 128 blocks: the ask is " + ask.target() + " " + ask.count() + " -> " + (got.length() > 70 ? got.substring(0, 70) : got));
+        }
+        return true;
+    }
+
+    /** Stage 1898 (live 14:39:00 12-05, World 18's first nightfall, day time ~13300, no armor, by his mine's top at -42, 72, -9 with 28 logs): strip_mine packed for the trip "4 logs short (need 32)" and asked "collect logs x16"; collect refused them for the night at the tree 31 off ("night.out ... wait for first light"), strip_mine packed again, six times in a second, "skipped strip_mine: failed 3 times in a row", and three plans went round it. The pack's night waiver asked the rule where he stood (which passed: no "packing at night" line), collect asks it at the tree. Which pass held where he stood is not in the log; here it is his own torchlight. A torch by him on open ground, a tree 31 off in the dark, 28 logs: the pack asks for no logs collect would refuse. */
+    private static boolean st1898(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(9820, 80, 9940), tree = at.offset(31, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) m.discard(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(at).inflate(64))) m.discard();
+        if (t[0] == 10) {
+            for (int x = -6; x <= 38; x++) for (int z = -6; z <= 6; z++) for (int y = -6; y <= 8; y++) level.setBlock(at.offset(x, y, z), (y < -1 ? Blocks.STONE : y == -1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(at.offset(1, 0, 0), Blocks.TORCH.defaultBlockState(), 3); level.setBlock(at.offset(-1, 0, 0), Blocks.TORCH.defaultBlockState(), 3);
+            for (int y = 0; y <= 4; y++) level.setBlock(tree.above(y), Blocks.OAK_LOG.defaultBlockState(), 3);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 3; y <= 5; y++) if (level.getBlockState(tree.offset(x, y, z)).isAir()) level.setBlock(tree.offset(x, y, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 3);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            for (var it : new ItemStack[] {new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_AXE), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.OAK_LOG, 28), new ItemStack(Items.COBBLESTONE, 36), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_BEEF, 24)}) c.getInventory().add(it);
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            level.setDayTime(13300);
+        }
+        if (t[0] > 10) level.setDayTime(13300);
+        if (t[0] > 10 && t[0] < 40 && c.blockPosition().distSqr(at) > 1) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 40) {
+            int lit = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, c.blockPosition());
+            String here = com.claudemod.director.ClaudeLife.nightOutsideNo(c, level, c.blockPosition()), there = com.claudemod.director.ClaudeLife.nightOutsideNo(c, level, tree.above(1));
+            c.tasks.clear(); c.skillQueue.clear();
+            String r = com.claudemod.director.ClaudeLife.packNow(c, level, new com.claudemod.entity.life.Skills.Step("strip_mine", "coal_ore", 32, ""));
+            var ask = c.skillQueue.stream().filter(x -> x.skill().equals("collect") && x.target().contains("log")).findFirst().orElse(null); String q = String.valueOf(c.skillQueue);
+            c.skillQueue.clear(); c.tasks.clear();
+            String got = ask == null ? "" : com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", ask.target(), ask.count());
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); level.setDayTime(1000);
+            for (int x = -6; x <= 38; x++) for (int z = -6; z <= 6; z++) for (int y = -6; y <= 8; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(lit >= 8 && here == null, "set up: no light or the night rule holding where he stands (block light " + lit + ", " + here + ")");
+            check(there != null, "set up: the night rule lets him out to the tree 31 off");
+            check(ask == null || !got.startsWith("failed: it's night"), "the pack sent him for " + (ask == null ? 0 : ask.count()) + " logs ('" + r + "') and collect refused them for the night ('" + (got.length() > 90 ? got.substring(0, 90) : got) + "'): pack, refused, pack again (queue " + q + ")");
+            pass(stage, t, "night, his own light where he stands, 28 logs, a tree 31 off in the dark: " + (r == null ? "the trip goes with what he has" : r + " | " + got));
         }
         return true;
     }

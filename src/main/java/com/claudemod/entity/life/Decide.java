@@ -290,7 +290,8 @@ public final class Decide {
         if (!dn.dim.equals(level.dimension().location().getPath())) { double bd = Double.MAX_VALUE; for (var p : PortalMap.net(g).portals) if (dn.dim.equals(p.dim) && "lit".equals(p.state) && p.at.distSqr(dn.at) < bd) { bd = p.at.distSqr(dn.at); from = p.at; fromName = "his portal at " + p.where(); } }
         int runS = fromName.equals("here") && !dn.dim.equals(level.dimension().location().getPath()) ? -1 : (int) (Math.sqrt(from.distSqr(dn.at)) / sprint());
         java.util.List<Skills.Step> first = new java.util.ArrayList<>(); java.util.List<String> said = new java.util.ArrayList<>();
-        if (digs && !pick) { first.add(new Skills.Step("craft", cobble >= 3 ? "stone_pickaxe" : "wooden_pickaxe", 1)); said.add("a pick first (the way digs: " + (nether ? "the Nether" : "under the ground") + "; the rock gives the blocks)"); }
+        String pk = com.claudemod.director.ClaudeLife.pilePick(g, level); boolean stock = !pk.equals("stone_pickaxe"); // (the pick his stock makes, as the running clock's branch picks it: 9 diamonds in his chest and "a pick first" was a wooden one for a 33-block dig, stage 1872)
+        if (digs && !pick) { first.add(stock ? new Skills.Step("obtain", pk, 1) : new Skills.Step("craft", cobble >= 3 ? "stone_pickaxe" : "wooden_pickaxe", 1)); said.add("a pick first" + (stock ? ", the " + pk.replace('_', ' ') + " his stock makes" : "") + " (the way digs: " + (nether ? "the Nether" : "under the ground") + "; the rock gives the blocks)"); }
         else said.add(digs ? "his pick does (the rock gives the blocks)" : "no pick needed (an open way)");
         if (food <= 6 && meals == 0) { first.add(new Skills.Step("gear_up", "basic", 1)); said.add("food first (food " + food + ": no sprinting, nothing to eat)"); }
         else said.add("food " + food + (meals > 0 ? ", " + meals + " meal(s)" : "") + " does");

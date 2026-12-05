@@ -7096,7 +7096,7 @@ public final class ClaudeLife {
         return com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp())) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
     }
     /** The pick made before a run to a pile under ground: the best his stock makes (its head is on hand, only sticks to get). */
-    static String pilePick(ClaudeEntity g, ServerLevel level) { return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }
+    public static String pilePick(ClaudeEntity g, ServerLevel level) { return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }
     /** A stone sword before the run to his pile: on a running clock only when its making fits in what the clock spares after the way there (Clocks.spare). The dry run of the pile at -288, 36, 49, stage 1871: a pick and cobble on him, no stick, "making a stone sword first" -> collect logs, off for a tree, the eyes despawned 7 blocks from him. */
     static boolean pileSwordFits(ClaudeEntity g, ServerLevel level, BlockPos spot) {
         if (haveFor(g, level, Items.COBBLESTONE) + haveFor(g, level, Items.COBBLED_DEEPSLATE) < 2) return false; // (nothing to make its blade from)

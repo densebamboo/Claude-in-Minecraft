@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35763,6 +35763,32 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+    private static String s1855Path;
+    /** Stage 1855 (live 12-04, World 17: 9 eyes of ender made, 2 pearls, 7 rods banked; the run's rows still asked "blaze rods: 7" and "ender pearls: 12 (2 now)", a Nether trip and ten pearls for the three eyes left to make): the rows ask only for the eyes still to make. 9 eyes, 2 pearls, 2 rods on him: the rods row done, the Nether prep behind him, NEXT the pearls, 3 of them; with 1 rod (2 powders for 3 eyes) the rods row open again, 2 asked. */
+    private static boolean st1855(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 9)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2)); c.getInventory().add(new ItemStack(Items.BLAZE_ROD, 2));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c); // (an eye on him: the kit is the dragon's now)
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(200000, 0, 0)); // (his portal stands, out of sight)
+        }
+        if (t[0] == 20) { s1855Path = com.claudemod.director.ClaudeLife.dragonPath(c, level); for (ItemStack s : c.getInventory().items) if (s.is(Items.BLAZE_ROD)) s.shrink(1); }
+        if (t[0] == 30) {
+            String two = s1855Path, one = com.claudemod.director.ClaudeLife.dragonPath(c, level);
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent();
+            hEnd(c, level, o);
+            check(two.contains("[done] blaze rods"), "9 eyes made, 2 rods on him (4 powders for the 3 eyes left): the rods row still open: " + two);
+            check(two.contains("NEXT: ender pearls: 3 (2 now)"), "9 eyes, 2 pearls, the rods in hand: the run's NEXT isn't the 3 pearls for the eyes left: " + two);
+            check(one.contains("[ ] blaze rods: 2 (1 now)"), "9 eyes and 1 rod (2 powders for 3 eyes): the rods row should ask 2: " + one);
+            pass(stage, t, "the run's rows ask for the eyes still to make: 2 rods cover 3 eyes, the pearls next, 3 of them; 1 rod is one short");
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

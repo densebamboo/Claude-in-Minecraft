@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35551,6 +35551,42 @@ public final class ClaudeBodyTest {
             check(day != null && day.skill().equals("find_stronghold"), "by day, the arrows only to be had at night, the run's next step is " + day + ", not the stronghold search");
             check(pathDay.contains("NEXT: the stronghold"), "by day the planner's NEXT isn't the stronghold: " + pathDay);
             pass(stage, t, "by day the run goes on to the stronghold while the arrows wait for the night; at night the arrows");
+        }
+        return true;
+    }
+
+    /** Stage 1848: a clock wait is no standstill for the dragon run. Live 16:09-16:16 12-04: the arrows refused twice by day set a clock wait of 424 s; the rules said "the dragon path's next step: find_stronghold", and he stood at a furnace: "the clock holds his step (424 s left), no work meanwhile (no filler)". The run's own next step that the clock doesn't hold is the work: within 8 s he is on the stronghold search. */
+    private static boolean st1848(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.EyeHunt.reset(c); c.failReason.clear(); c.failCount.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals"); }
+        if (t[0] < 20) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 9));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(200000, 0, 0));
+            com.claudemod.entity.life.EyeHunt.testStronghold = g0 -> o.offset(400, 0, 0);
+            level.setDayTime(6000); c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 20) { // (the clock wait as two refusals by day leave it: ClaudeLife.runWork's nightRefusal)
+            c.failReason.put("get_arrows", "failed: it's day, the arrows wait for the night's skeletons");
+            c.attempts.counters.put("timeWait", c.tickCount + 20 * 400); c.attempts.counters.put("timeWaitRefusals", 2); c.attempts.counters.put("timeWaitDay", 0);
+            c.nextPlanTick = c.tickCount;
+        }
+        if (t[0] > 20) {
+            boolean on = c.lastStep != null && c.lastStep.skill().equals("find_stronghold") || c.skillQueue.stream().anyMatch(s -> s.skill().equals("find_stronghold"));
+            if (on || t[0] >= 20 + 20 * 8) {
+                String last = c.lastSkillLine, kit = com.claudemod.director.Kit.describe(com.claudemod.director.Kit.missing(c, true)); var next = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+                com.claudemod.entity.life.EyeHunt.testStronghold = null; com.claudemod.entity.life.EyeHunt.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.EyeOfEnder.class, c.getBoundingBox().inflate(64))) e.discard();
+                c.skillQueue.clear(); c.tasks.clear(); c.failReason.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals");
+                com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent(); level.setDayTime(1000);
+                hEnd(c, level, o);
+                check(next != null && next.skill().equals("find_stronghold"), "setup: by day the run's next step is " + next + ", not the stronghold search (kit: " + kit + ")");
+                check(on, "8 s into a clock wait by day, the run's next step the stronghold search, he isn't on it; last: " + last);
+                pass(stage, t, "the clock holds the arrows, not him: on the stronghold search within 8 s");
+            }
         }
         return true;
     }

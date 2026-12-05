@@ -1008,6 +1008,7 @@ public class WorkGoal extends Goal {
 
     /** A walk farther than his walker plans, or between the surface and his mine: the whole way planned into legs (Route) and put in its place. */
     private boolean routeOut(Task.GoTo t) {
+        { Integer hop = hopsTried.get(t.pos()); if (hop != null && Math.abs(g.tickCount - hop) >= 20 * 60 && g.level().canSeeSky(g.blockPosition().above())) { hopsTried.remove(t.pos()); com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ({} off): his own hop/way out there is {} s old and he's out under the sky: over, a new go, routed again (WorkGoal.routeOut)", t.pos().toShortString(), (int) Math.sqrt(t.pos().distSqr(g.blockPosition())), Math.abs(g.tickCount - hop) / 20); } } // (the mark never ended: one left on his chest under an overhang kept the walk from his own door, 7 min on, off his route: overland to the same lake again, live 17:38:28 12-04, stage 1854)
         if (hopsTried.containsKey(t.pos())) { if (Math.sqrt(t.pos().distSqr(g.blockPosition())) > 28) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ({} off): no route, his own hop/way out there {} s ago, the walker's (WorkGoal.routeOut)", t.pos().toShortString(), (int) Math.sqrt(t.pos().distSqr(g.blockPosition())), (g.tickCount - hopsTried.get(t.pos())) / 20); return false; } // a hop or a way out of his own: the walker's (a route from underground to his staircase's top went back down it, stage 903)
         if (Math.sqrt(BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()).distSqr(t.pos())) <= t.within()) return false; // there already: the walk ends, no route (live 21:19: "to -16, 68, -20 (0 blocks off): 3 legs", planned 12 times standing on it)
         java.util.List<Task> legs; com.claudemod.entity.nav.NetherRoute.capped = true; try { legs = com.claudemod.entity.nav.Route.expand(g, level(), t.pos(), t.within()); } finally { com.claudemod.entity.nav.NetherRoute.capped = false; } // (a time cap on his walks' Nether searches, stage 1430)
@@ -6173,6 +6174,9 @@ public class WorkGoal extends Goal {
     }
     /** (tests) A run under way whose end is where he stands: the next flee tick is the run's end. */
     public Task.Pillar towerCoverForTest(BlockPos base, int high, Task.Wait wait) { Task.Pillar p = new Task.Pillar(high); digInAt = base.immutable(); digInTick = g.tickCount; digInRise = high; digInTasks = new java.util.ArrayList<>(java.util.List.of(p, wait)); g.tasks.addFirst(wait); return p; }
+    /** Test hooks (stage 1854): a way-out mark of an age on a spot, and whether a walk there is routed (legs queued) or left to his walker. */
+    public void hopMarkForTest(BlockPos p, int ageTicks) { hopsTried.put(p.immutable(), g.tickCount - ageTicks); }
+    public boolean routeOutForTest(BlockPos p, double within) { return routeOut(new Task.GoTo(p, within)); }
     public String gapHoldForTest(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) { String no = gapHoldNo(mobs); return no == null ? "hold" : "run on: " + no; }
     public void runEndForTest() { setEscape("run", g.blockPosition().immutable(), null); }
     public String escapeHoldForTest(BlockPos at) { return escapeHoldForTest(at, "hide"); }

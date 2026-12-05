@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35726,6 +35726,40 @@ public final class ClaudeBodyTest {
             check(arrows == 14, "his arrows thrown to make room: " + arrows + " of 14 left (out went: " + out.toString().trim() + ")");
             check(free >= 1, "no room made: " + free + " free");
             pass(stage, t, "room made, the 14 arrows kept (out went: " + out.toString().trim() + ")");
+        }
+        return true;
+    }
+    /** Stage 1854 (D2D, live 17:38:28 12-04 at his base, -21, 66, -3: "the walk to -429, -58, 126 (459 off): no route, his own hop/way out there 406 s ago, the walker's": the mark his way out left on that chest at 17:31:38, under an overhang by the lake over it, never ended, so from his own door 7 minutes later the walk was never routed and his walker took him back overland to the same lake, 3.5 min stuck there the first time). Him at his mine's door under the sky, his chest by the far end of his 150-block row 23 down, a way-out mark on it 406 s old: the walk is routed (in by his door). A mark 5 s old is still his walker's. */
+    private static BlockPos s1854C;
+    private static boolean st1854(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(17400, 70, 11900); BlockPos chest = s1854C;
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.prefs.put("mine_model", "blueprint"); level.setDayTime(3000); }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int k = -16; k <= 176; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        if (t[0] == 10) {
+            for (int x = -8; x <= 165; x++) for (int z = -8; z <= 8; z++) for (int y = -28; y <= 6; y++) level.setBlock(o.offset(x, y, z), y <= -2 ? Blocks.STONE.defaultBlockState() : y == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            var b = new com.claudemod.entity.life.MineBlueprint(o, net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 4;
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, o.offset(4, -24, 0), net.minecraft.core.Direction.EAST, 147, null));
+            chest = null; for (int dz : new int[] {-1, 1, 2, -2}) { BlockPos q = o.offset(150, -24, dz); if (!b.isWalk(q) && !b.isWalk(q.above()) && !b.isWalk(q.below())) { chest = q; break; } } s1854C = chest; // (beside his row, not in it)
+            for (int x = 4; x <= 150; x++) for (int y = -24; y <= -23; y++) for (int dz = -1; dz <= 1; dz++) if (b.isWalk(o.offset(x, y, dz))) level.setBlock(o.offset(x, y, dz), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
+            c.blueprint = b; c.nook = null; c.nooks.clear(); c.stairStart = o;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            BlockPos me = b.outside();
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+        }
+        if (t[0] == 60) {
+            boolean sky = level.canSeeSky(c.blockPosition().above()); int off = (int) Math.sqrt(c.blockPosition().distSqr(chest));
+            c.work.hopMarkForTest(chest, 20 * 406); c.tasks.clear();
+            boolean old = c.work.routeOutForTest(chest, 1.0); int legsOld = c.tasks.size(); c.tasks.clear();
+            c.work.hopMarkForTest(chest, 20 * 5);
+            boolean fresh = c.work.routeOutForTest(chest, 1.0); c.tasks.clear();
+            c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.stairStart = null; c.getInventory().clearContent(); c.prefs.remove("mine_model"); c.prefs.remove("stay_close");
+            for (int x = -8; x <= 165; x++) for (int z = -8; z <= 8; z++) for (int y = -28; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(sky, "setup: he isn't under the open sky at his door");
+            check(old, "at his door under the sky, his chest " + off + " off down his mine, his own way out there 406 s old: the walk not routed, his walker's alone");
+            check(!fresh, "a way out 5 s old: the walk routed, not left to his walker");
+            pass(stage, t, "a way out 406 s old is over once he's out under the sky: the walk routed (" + legsOld + " legs); one 5 s old is still his walker's");
         }
         return true;
     }

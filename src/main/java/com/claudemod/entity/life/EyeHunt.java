@@ -50,6 +50,26 @@ public final class EyeHunt {
     private static Map<UUID, Hunt> hunts; // per bot (static: fields added live start null)
     static Hunt hunt(ClaudeEntity g) { if (hunts == null) hunts = new HashMap<>(); return hunts.computeIfAbsent(g.getUUID(), k -> new Hunt()); }
     public static void reset(ClaudeEntity g) { if (hunts != null) hunts.remove(g.getUUID()); }
+    /** The hunt across a relaunch, saved with his mine: the throws (so the estimate), the Nether leg, the eye's spot, the staircase, the stronghold once found. An eye in the air is not kept. Live 02:15 12-05: memory only, so a relaunch on the Nether leg would have forgotten where the stronghold was (stage 1885). */
+    public static net.minecraft.nbt.CompoundTag save(ClaudeEntity g) {
+        Hunt h = hunt(g); var t = new net.minecraft.nbt.CompoundTag(); var tw = new net.minecraft.nbt.ListTag();
+        for (Throw w : h.throwsMade) { var c = new net.minecraft.nbt.CompoundTag(); c.putDouble("fx", w.from().x); c.putDouble("fy", w.from().y); c.putDouble("fz", w.from().z); c.putDouble("angle", w.angle()); c.putDouble("ax", w.at().x); c.putDouble("ay", w.at().y); c.putDouble("az", w.at().z); c.putBoolean("down", w.down()); tw.add(c); }
+        t.put("throws", tw);
+        java.util.function.BiConsumer<String, BlockPos> pos = (k, v) -> { if (v != null) t.putLong(k, v.asLong()); };
+        pos.accept("second", h.second); pos.accept("digAt", h.digAt); pos.accept("found", h.found); pos.accept("spot", h.spot); pos.accept("via", h.via); pos.accept("stepAt", h.stepAt);
+        if (h.dig != null) t.putString("dig", h.dig.getName());
+        t.putInt("steps", h.steps); t.putInt("shore", h.shore); t.putInt("tunnelY", h.tunnelY); t.putBoolean("viaTried", h.viaTried); t.putBoolean("viaKit", h.viaKit);
+        return t;
+    }
+    public static void load(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) {
+        reset(g); Hunt h = hunt(g);
+        for (var e : t.getList("throws", 10)) { var c = (net.minecraft.nbt.CompoundTag) e; h.throwsMade.add(new Throw(new Vec3(c.getDouble("fx"), c.getDouble("fy"), c.getDouble("fz")), c.getDouble("angle"), new Vec3(c.getDouble("ax"), c.getDouble("ay"), c.getDouble("az")), c.getBoolean("down"))); }
+        java.util.function.Function<String, BlockPos> pos = k -> t.contains(k) ? BlockPos.of(t.getLong(k)) : null;
+        h.second = pos.apply("second"); h.digAt = pos.apply("digAt"); h.found = pos.apply("found"); h.spot = pos.apply("spot"); h.via = pos.apply("via"); h.stepAt = pos.apply("stepAt");
+        h.dig = t.contains("dig") ? Direction.byName(t.getString("dig")) : null;
+        h.steps = t.getInt("steps"); h.shore = t.getInt("shore"); h.tunnelY = t.getInt("tunnelY"); h.viaTried = t.getBoolean("viaTried"); h.viaKit = t.getBoolean("viaKit");
+        if (!h.throwsMade.isEmpty() || h.found != null) ClaudeMod.LOGGER.info("[Claude eye] the hunt read back after a relaunch: {} throws, estimate {}, Nether leg {}, stronghold {} (EyeHunt.load)", h.throwsMade.size(), estimate(h) == null ? "none" : estimate(h).toShortString(), h.via == null ? "none" : h.via.toShortString(), h.found == null ? "not found yet" : h.found.toShortString());
+    }
     static long now(ClaudeEntity g) { return g.getServer() == null ? g.tickCount : g.getServer().getTickCount(); }
 
     /**

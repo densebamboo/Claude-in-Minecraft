@@ -10681,6 +10681,8 @@ public final class ClaudeBodyTest {
             case 1882: return st1882(stage, t, c, h, level, mock);
             case 1883: return st1883(stage, t, c, h, level, mock);
             case 1884: return st1884(stage, t, c, h, level, mock);
+            case 1885: return st1885(stage, t, c, h, level, mock);
+            case 1886: return st1886(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36633,6 +36635,63 @@ public final class ClaudeBodyTest {
             check(known, "setup: the skeleton 5 off in front of him isn't in his senses");
             check(with != null && with.skill().equals("obtain") && with.target().equals("arrow"), "at night with a skeleton 5 off in his sight the run's next step is " + with + ", not the arrows");
             pass(stage, t, "by night the run goes on to the stronghold while there's no way to the arrows; a skeleton in sight and they are the step");
+        }
+        return true;
+    }
+
+    /** Stage 1885: the eye hunt across a relaunch. Live 02:15 12-05: two throws made, the estimate 1871 off, his diamond pick on him, in by his portal on the Nether way to it. The hunt (EyeHunt.Hunt) was kept in memory only: a relaunch on that leg would have had find_stronghold fail "strongholds are in the Overworld", and back out both eyes thrown again (one in five breaks). Saved with his mine and read back: the throws and their estimate, and the Nether leg he was on. */
+    private static boolean st1885(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) {
+            scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.tasks.clear(); c.skillQueue.clear();
+            com.claudemod.entity.life.EyeHunt.reset(c);
+            BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, me.offset(20, 0, 0), "him", "lit");
+            net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(me.getX(), me.getY(), me.getZ() - 100), b = new net.minecraft.world.phys.Vec3(me.getX(), me.getY(), me.getZ() + 100);
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(a, Math.atan2(100, 1200), a, false)); // (both lines cross 1,200 east of him, stage 614's way)
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(b, Math.atan2(-100, 1200), b, false));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 4)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); // (his pick, as live: by hand the Nether's rock prices the way out, NetherRoute.offRoad)
+            var st = new com.claudemod.entity.life.Skills.Step("find_stronghold", "", 1);
+            String in = com.claudemod.entity.life.EyeHunt.skill(c, mock[0], level, st); // (in by his portal: the Nether leg is on)
+            BlockPos est = com.claudemod.entity.life.EyeHunt.estimateOf(c);
+            c.tasks.clear(); c.skillQueue.clear();
+            c.saveMine(mock[0]); com.claudemod.entity.life.EyeHunt.reset(c); c.loadMineTest(mock[0]); // (a relaunch: saved, memory gone, read back)
+            int n2 = com.claudemod.entity.life.EyeHunt.throwCount(c); BlockPos est2 = com.claudemod.entity.life.EyeHunt.estimateOf(c);
+            String leg = com.claudemod.entity.life.EyeHunt.skill(c, mock[0], level.getServer().getLevel(net.minecraft.world.level.Level.NETHER), st); // (the step as it runs in the Nether on that leg)
+            c.tasks.clear(); c.skillQueue.clear(); com.claudemod.entity.life.EyeHunt.reset(c); c.getInventory().clearContent();
+            check(in != null && in.contains("through my portal") && est != null, "setup: the estimate 1,200 off, his lit portal 20 off, the kit on him: not in by the portal: \"" + in + "\" (estimate " + est + ")");
+            check(n2 == 2 && est.equals(est2), "two throws and the estimate " + est.toShortString() + " before the relaunch; after it " + n2 + " throws, the estimate " + (est2 == null ? "none" : est2.toShortString()));
+            check(leg != null && leg.startsWith("through the Nether to"), "in the Nether on the leg after the relaunch: \"" + leg + "\"");
+            pass(stage, t, "the hunt kept across a relaunch: 2 throws, the estimate " + est.toShortString() + ", \"" + leg + "\"");
+        }
+        return true;
+    }
+
+    /** Stage 1886: a hop is not hopped to. Live 02:18-02:33 12-05, the Nether leg to the stronghold: the route gave no legs 172 off the goal, the walker picked a hop by sight ("long walk to -252, 59, -68 (172 blocks): hopping to -108, 41, -92 first"), found no way to it over the lava, and 2 s on picked a hop toward that hop ("long walk to -108, 41, -92 (36 blocks): hopping to -90, 69, -120 first"), then one toward that. Each is up to 80 degrees off the one before, so the stack pointed every way, the old ones walked back to after: 25 blocks of headway in 15 min, in circles over lava with 12 eyes on him. Here: a lava room in the Nether, his hop 36 east on an island, another island 40 degrees off it: he makes for his hop (his blocks bridge the lava), and no hop toward it is queued. */
+    private static int s1886K, s1886At;
+    private static net.minecraft.world.level.block.state.BlockState s1886Block(int x, int y, int z) {
+        if (y == 66 || y == 74 || x == -5 || x == 41 || z == -5 || z == 18) return Blocks.NETHERRACK.defaultBlockState();
+        boolean pad = Math.abs(x) <= 1 && Math.abs(z) <= 1 || Math.abs(x - 36) <= 2 && Math.abs(z) <= 2 || Math.abs(x - 15) <= 2 && Math.abs(z - 13) <= 2;
+        return y == 67 ? (pad ? Blocks.NETHERRACK.defaultBlockState() : Blocks.LAVA.defaultBlockState()) : Blocks.AIR.defaultBlockState();
+    }
+    private static boolean st1886(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        final int ox = 9400, oz = 9400; BlockPos me = new BlockPos(ox, 68, oz), hop = new BlockPos(ox + 36, 68, oz), other = new BlockPos(ox + 15, 68, oz + 13);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s1886K = -1; s1886At = -1; c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nether, me.getX() + 0.5, 95, me.getZ() + 0.5, 0, 0); c.setNoGravity(true); }
+        if (t[0] >= 10 && t[0] < 10 + 47) { int x = t[0] - 10 - 5; for (int z = -5; z <= 18; z++) for (int y = 66; y <= 74; y++) nether.setBlock(new BlockPos(ox + x, y, oz + z), s1886Block(x, y, z), 2 | 16); }
+        if (t[0] == 70) { c.setNoGravity(false); c.teleportTo(nether, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); }
+        if (t[0] > 70) for (var m : nether.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(ox - 20, 0, oz - 20, ox + 60, 128, oz + 40))) m.discard();
+        if (t[0] == 80) { c.work.hopMarkForTest(hop, 0); c.tasks.add(new Task.GoTo(hop, 4)); } // (as the walker leaves it: "long walk to <the goal>: hopping to <hop> first")
+        if (t[0] > 80 && s1886K < 0) { boolean toOther = c.currentTask instanceof Task.GoTo g0 && g0.pos().distSqr(other) <= 16; for (Task k : c.tasks) if (k instanceof Task.GoTo g1 && g1.pos().distSqr(other) <= 16) toOther = true; if (toOther) s1886K = t[0]; }
+        if (t[0] > 80 && s1886At < 0 && c.onGround() && Math.hypot(c.getX() - hop.getX() - 0.5, c.getZ() - hop.getZ() - 0.5) <= 4.5) s1886At = t[0];
+        if (t[0] > 80 && (s1886At > 0 || s1886K > 0 || t[0] == 80 + 20 * 60)) {
+            String at = c.blockPosition().toShortString(), doing = String.valueOf(c.currentTask);
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent();
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, mock[0].getX(), mock[0].getY(), mock[0].getZ(), 0, 0);
+            check(s1886K < 0, "his hop 36 off over the lava, no way to it: " + (s1886K - 80) / 20.0 + " s on a hop toward that hop was queued, to the island at " + other.toShortString() + " (the hops stack and point every way)");
+            check(s1886At > 0, "his hop 36 off over the lava: not there in 60 s (at " + at + ", doing " + doing + ")");
+            pass(stage, t, "at his hop over the lava in " + (s1886At - 80) / 20 + " s, no hop toward it");
         }
         return true;
     }

@@ -750,6 +750,7 @@ public class ClaudeEntity extends ServerPlayer {
         }
         if (mine != null && mine.contains("deaths")) ClaudeLife.loadDeathSpots(this, mine.getLongArray("deaths"));
         if (mine != null && mine.contains("whereabouts")) com.claudemod.entity.life.Whereabouts.load(this, mine.getCompound("whereabouts"));
+        if (mine != null && mine.contains("eyeHunt")) com.claudemod.entity.life.EyeHunt.load(this, mine.getCompound("eyeHunt"));
         if (mine != null && mine.contains("atlas")) com.claudemod.entity.life.Atlas.load(this, mine.getCompound("atlas"));
         if (mine != null && mine.contains("seenOre")) for (long l0 : mine.getLongArray("seenOre")) ClaudeLife.seenOre(this).add(BlockPos.of(l0));
         if (mine != null && mine.contains("signs")) com.claudemod.entity.life.Perception.loadSigns(this, mine.getCompound("signs"));
@@ -844,6 +845,7 @@ public class ClaudeEntity extends ServerPlayer {
         { BlockPos np = ClaudeLife.netherPortal.get(getUUID()); if (np != null) mine.putLong("netherPortal", np.asLong()); } mine.put("portalMap", com.claudemod.entity.life.PortalMap.save(this)); // the lava he saw and his portal: the dragon run's memory across a relaunch
         mine.put("atlas", com.claudemod.entity.life.Atlas.save(this)); // the biomes he has seen, the ground he has covered
         mine.put("whereabouts", com.claudemod.entity.life.Whereabouts.save(this)); // where people were last seen, kept across a relaunch
+        mine.put("eyeHunt", com.claudemod.entity.life.EyeHunt.save(this)); // his eye throws, the estimate and the Nether leg to it, kept across a relaunch (stage 1885)
         mine.putLongArray("seenOre", ClaudeLife.seenOre(this).stream().mapToLong(BlockPos::asLong).toArray()); // ore he saw (and maybe sealed behind a patch), kept across a relaunch
         mine.put("sightings", com.claudemod.entity.life.Perception.saveSightings(this)); // the villages, fortresses and temples he saw, kept across a relaunch (live 12-04: a village two minutes behind him forgotten)
         mine.put("signs", com.claudemod.entity.life.Perception.saveSigns(this)); // the hazards he saw (spawners, the deep dark...), kept across a relaunch

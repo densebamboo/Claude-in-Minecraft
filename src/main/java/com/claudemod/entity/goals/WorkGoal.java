@@ -8643,10 +8643,10 @@ public class WorkGoal extends Goal {
         return null;
     }
     private static boolean inBox(net.minecraft.world.entity.Entity b, BlockPos sp) { return Math.abs(b.getX() - sp.getX() - 0.5) <= 4.5 && Math.abs(b.getZ() - sp.getZ() - 0.5) <= 4.5 && Math.abs(b.getY() - sp.getY()) <= 4.5; } // (a spawner spawns no more with 6 of its kind in its 9x9x9 box: those first keep it spawning beside him)
-    /** The arrows the dragon run still needs (its 32) are kept off a foe the sword meets: live 12-01/02 World 17, 74 skeleton arrows picked up and 72 shot at zombies, creepers, skeletons and spiders, the 32 never made, so the run went 5000 blocks out after gravel (stage 1827). A blaze, a ghast or a foe up out of reach still gets them; in the End they're the fight's. */
+    /** The arrows the dragon run still needs (its 32) are kept off a foe the sword meets: live 12-01/02 World 17, 74 skeleton arrows picked up and 72 shot at zombies, creepers, skeletons and spiders, the 32 never made, so the run went 5000 blocks out after gravel (stage 1827). A blaze, a ghast or a foe that shoots from up out of reach still gets them; in the End they're the fight's. */
     private boolean arrowsKept(net.minecraft.world.entity.LivingEntity mob) {
         if (g.playerGoal == null || !g.playerGoal.toLowerCase().contains("dragon") || g.level().dimension() == net.minecraft.world.level.Level.END) return false;
-        if (mob instanceof net.minecraft.world.entity.monster.Blaze || mob instanceof net.minecraft.world.entity.monster.Ghast || !(mob instanceof net.minecraft.world.entity.monster.Phantom) && mob.getY() - g.getY() > 3) return false;
+        if (mob instanceof net.minecraft.world.entity.monster.Blaze || mob instanceof net.minecraft.world.entity.monster.Ghast || !(mob instanceof net.minecraft.world.entity.monster.Phantom) && mob.getY() - g.getY() > 3 && shoots(mob)) return false; // (up out of reach: only one that shoots from there. A zombie up a bank can't hurt him and meets the sword when it comes down: live 12:46 12-05, 13 of the run's 32 arrows at one 4 up, stage 1896)
         return g.inventory.count(s -> s.is(net.minecraft.world.item.Items.ARROW)) <= 32;
     }
     private boolean shootAt(net.minecraft.world.entity.LivingEntity mob) {

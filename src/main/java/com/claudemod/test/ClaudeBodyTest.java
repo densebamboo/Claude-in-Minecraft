@@ -10691,6 +10691,7 @@ public final class ClaudeBodyTest {
             case 1893: return st1893(stage, t, c, h, level, mock);
             case 1894: return st1894(stage, t, c, h, level, mock);
             case 1895: return st1895(stage, t, c, h, level, mock);
+            case 1896: return st1896(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36986,6 +36987,43 @@ public final class ClaudeBodyTest {
             check(onHill, "set up: the leg's end isn't in the hill's columns (hill at " + hill.toShortString() + "): " + s + " | " + q);
             check(!under, "the leg toward his way in ends " + (top - step.getY()) + " under the ground's top at " + step.toShortString() + ": " + s);
             pass(stage, t, "346 from his way in, a hill 12 high where the leg ends: the leg's end " + step.toShortString() + " is on it (top " + top + "): " + (s.length() > 70 ? s.substring(0, 70) : s));
+        }
+        return true;
+    }
+
+    /** Stage 1896 (live 12:46:37-50 12-05 World 17, the walk to the lit End portal with the run's 32 arrows on him): 13 arrows in 13 s at a zombie 7 off and 4 up a bank ("shot at a Zombie 7 blocks off (look -2/-31 ...)"), which the kept rule let through as "a foe up out of reach"; with 4 more at spiders he came to the portal with 24 of the 32 and the plan went off after gravel. A zombie up there can't hurt him, and the sword meets it when it comes down: only a foe that shoots from up there is worth the run's arrows. Here: the dragon goal, a bow and 30 arrows, a zombie held on a ledge 5 up and 7 off: 15 s on, the 30 are kept. */
+    private static net.minecraft.world.entity.monster.Zombie s1896Z; private static int s1896T;
+    private static boolean st1896(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1896Z = null; s1896T = -1; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) if (e != s1896Z) e.discard();
+        if (t[0] == 10) {
+            flatBox(h);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.BOW)); c.getInventory().items.set(2, new ItemStack(Items.ARROW, 30)); c.getInventory().items.set(3, new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().selected = 0;
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            c.playerGoal = "beat the ender dragon";
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(6, 4, -1), o.offset(8, 4, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 3);
+            level.setDayTime(6000);
+        }
+        if (t[0] == 20) {
+            s1896Z = EntityType.ZOMBIE.create(level); s1896Z.moveTo(o.getX() + 7.5, o.getY() + 5, o.getZ() + 0.5, 90, 0); s1896Z.setPersistenceRequired(); s1896Z.setNoAi(true); s1896Z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); level.addFreshEntity(s1896Z); s1896Z.setTarget(c);
+            c.tasks.add(new Task.Attack(s1896Z.getUUID(), 20 * 60)); s1896T = t[0];
+        }
+        if (s1896T > 0 && t[0] > s1896T) {
+            c.getFoodData().setFoodLevel(20);
+            int arrows = c.getInventory().countItem(Items.ARROW);
+            if (arrows < 30 || t[0] > s1896T + 20 * 15) {
+                String doing = c.blockPosition().subtract(o).toShortString() + " from the start, doing " + c.currentTask + ", " + c.tasks.size() + " queued";
+                s1896Z.discard(); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(30))) e.discard();
+                for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); if (c.isUsingItem()) c.stopUsingItem(); c.playerGoal = "";
+                for (BlockPos q : BlockPos.betweenClosed(o.offset(6, 4, -1), o.offset(8, 4, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+                check(arrows == 30, "the dragon run at 30 of its 32 arrows: " + (30 - arrows) + " shot at a zombie on a ledge 5 up that can't reach him (" + doing + ")");
+                pass(stage, t, "a zombie on a ledge 5 up and 7 off: the 30 arrows kept for 15 s (" + doing + ")");
+            }
         }
         return true;
     }

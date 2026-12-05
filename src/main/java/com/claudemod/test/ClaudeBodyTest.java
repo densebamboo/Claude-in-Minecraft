@@ -10694,6 +10694,7 @@ public final class ClaudeBodyTest {
             case 1896: return st1896(stage, t, c, h, level, mock);
             case 1897: return st1897(stage, t, c, h, level, mock);
             case 1898: return st1898(stage, t, c, h, level, mock);
+            case 1899: return st1899(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37089,6 +37090,54 @@ public final class ClaudeBodyTest {
             check(there != null, "set up: the night rule lets him out to the tree 31 off");
             check(ask == null || !got.startsWith("failed: it's night"), "the pack sent him for " + (ask == null ? 0 : ask.count()) + " logs ('" + r + "') and collect refused them for the night ('" + (got.length() > 90 ? got.substring(0, 90) : got) + "'): pack, refused, pack again (queue " + q + ")");
             pass(stage, t, "night, his own light where he stands, 28 logs, a tree 31 off in the dark: " + (r == null ? "the trip goes with what he has" : r + " | " + got));
+        }
+        return true;
+    }
+
+    /** Stage 1899 (live 14:59:46-15:05 12-05, World 18's second night, day time ~13500): down his mine at y 16 in an iron chestplate, helmet and boots (armor 10) with a stone sword, 4 meals, hunger 20, the kit short of leggings, an iron sword, a shield, coal and 10 cooked beef. "kit.food: as he is out (4 meals, under the 6 ...); search for animals ~232 s: search for animals -> 10 cooked_beef", "collect beef x10 -> heading up my stairs and out of the mine for cow", five search legs 190 blocks out in the dark, 14 arrows from strays and skeletons, 20 -> 6 HP, his 4 meals eaten, no cow found; starving by 15:12. The search's night ask was made where he stood (under ground: no night there) and past the early game a chestplate with a stone sword passed as geared. The user's night rule: a hunt in the dark takes iron or better armor and sword, and food. Here: under rock at night, that gear, 4 meals, no animal about: the kit's food is no search in the dark, gear_up queues no hunt, a collect beef goes nowhere, and the kit check before his mining queues no hunt (down there or up top) and no shelter step that past the early game is done at once. */
+    private static String[] s1899A;
+    private static boolean st1899(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(21000, 80, 19700);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); c.commandActive = false; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64))) m.discard();
+        if (t[0] == 10) {
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) { level.setBlock(o.offset(x, -2, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) level.setBlock(o.offset(x, y, z), (Math.abs(x) == 8 || Math.abs(z) == 8 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); level.setBlock(o.offset(x, 3, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 4, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 12, z), Blocks.STONE.defaultBlockState(), 2); } // (a room under rock, the ground 13 over him: no sky on him, as down his mine)
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 4)); c.getInventory().add(new ItemStack(Items.TORCH, 21)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 19)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.blueprint = null; c.nook = null; level.setDayTime(13500); c.playerGoal = "beat the ender dragon";
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true; c.lastStep = null;
+        }
+        if (t[0] > 10) level.setDayTime(13500);
+        if (t[0] == 30) {
+            int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, c.blockPosition());
+            var fa = com.claudemod.director.Kit.foodAsk(c); String pick = com.claudemod.director.Kit.foodPick(c), said = com.claudemod.director.Kit.foodSaidTest(c);
+            c.tasks.clear(); c.skillQueue.clear();
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gear_up", "", 1); String q = c.skillQueue.toString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null;
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 10); String q2 = c.skillQueue + ", " + c.tasks.size() + " task(s)";
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null; c.gearTick = -100000;
+            String r3 = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 22), false); String q3 = c.skillQueue.toString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null; c.gearTick = -100000;
+            s1899A = new String[] { "" + sky, pick, (fa == null ? "none" : fa.count() + " " + fa.item()) + ": " + said, r + " / " + q, r2 + " / " + q2, r3 + " / " + q3 };
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 13, o.getZ() + 0.5, 0f, 0f); // (then the same up top, in the open)
+        }
+        if (t[0] == 40) {
+            int sky4 = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, c.blockPosition());
+            String r4 = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 22), false); String q4 = c.skillQueue.toString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.playerGoal = ""; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(1000);
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            String[] a = s1899A; java.util.function.UnaryOperator<String> cut = s -> s.length() > 260 ? s.substring(0, 260) : s;
+            check(Integer.parseInt(a[0]) < 4 && sky4 >= 12, "set up: sky on him under the rock (" + a[0] + ") or none up top (" + sky4 + ")");
+            check(!"search for animals".equals(a[1]), "night, under ground, an iron chestplate and a stone sword, 4 meals: the kit's food is a search for animals up in the dark (" + cut.apply(a[2]) + ")");
+            check(!a[3].contains("target=beef") && !a[3].contains("target=cooked_beef"), "night, that gear, 4 meals: gear_up queues a hunt: " + cut.apply(a[3]));
+            check(a[4].startsWith("failed: it's night"), "night, under ground, that gear: collect beef is not held for first light: " + cut.apply(a[4]));
+            check(!a[5].contains("beef"), "night, under ground, that gear: the kit check before his mining queues a hunt: " + cut.apply(a[5]));
+            check(!q4.contains("beef") && !q4.contains("skill=shelter"), "night, up top, that gear: the kit check before his mining queues a hunt or a shelter step that is done at once: " + cut.apply(r4 + " / " + q4));
+            pass(stage, t, "night, a chestplate and a stone sword, 4 meals: no search in the dark from the kit, gear_up, collect or the kit check (" + cut.apply(a[2]) + ")");
         }
         return true;
     }

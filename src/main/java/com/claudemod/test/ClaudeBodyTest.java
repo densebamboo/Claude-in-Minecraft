@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35925,6 +35925,74 @@ public final class ClaudeBodyTest {
                 check(no <= 3, "down there, but the queue's gate said no " + no + " times on the way");
                 pass(stage, t, "the dig refused under him goes in from the cell beside it: down at the spot in " + took / 20.0 + " s, the gate's no " + no + " time(s)");
             }
+        }
+        return true;
+    }
+
+    private static int s1861Plan;
+    /** Stage 1861: two steps of one plan held by the clock are one refusal, and the planner gets its say. Live 19:20:50 12-04: by day ender_pearls and get_arrows both refused in the same tick ("waits for dusk"), counted as "refused by the clock twice": the hold meant for a planner that re-plans the same step. 9.5 min stood in daylight ("the clock holds his step (567 s left), no work meanwhile (no filler)"), the arrows' own refusal naming the village fletcher 79 off, the planner never asked. Passes: within 30 s of the plan's start a new plan is asked for. */
+    private static boolean st1861(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.failReason.clear(); c.failCount.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals"); s1861Plan = 0; }
+        if (t[0] < 20) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 9)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2)); c.getInventory().add(new ItemStack(Items.BOW));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); // (no portal of his: no warped forest by day, the hunt is the night's)
+            level.setDayTime(6000); c.skillQueue.clear(); c.tasks.clear();
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard();
+        }
+        if (t[0] == 20) { // (one plan, its two steps both the night's)
+            c.planning = false; c.planStartTick = c.tickCount; s1861Plan = c.planStartTick; c.nextPlanTick = c.tickCount;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("ender_pearls", "ender_pearl", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("get_arrows", "arrow", 32));
+        }
+        if (t[0] > 20) {
+            int wait = (c.attempts.counters.getOrDefault("timeWait", 0) - c.tickCount) / 20, refusals = c.attempts.counters.getOrDefault("timeWaitRefusals", 0);
+            boolean asked = c.planStartTick > s1861Plan;
+            if (asked || t[0] >= 20 + 20 * 30) {
+                String last = c.lastSkillLine, why = String.valueOf(c.failReason.keySet());
+                c.planning = false; c.skillQueue.clear(); c.tasks.clear(); c.failReason.clear(); c.failCount.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals"); c.attempts.counters.remove("timeWaitPlan");
+                com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent(); level.setDayTime(1000); c.nextPlanTick = c.tickCount + 20 * 600;
+                hEnd(c, level, o);
+                check(wait > 60, "setup: by day the pearl hunt and the arrows set no clock wait (" + wait + " s; last: " + last + "; refused: " + why + ")");
+                check(asked, "two steps of one plan refused by the clock (" + refusals + " counted, refused: " + why + "), " + wait + " s to dusk: the planner not asked in 30 s, he stands and waits; last: " + last);
+                pass(stage, t, "the clock held two steps of one plan: the planner asked once, both waits in view");
+            }
+        }
+        return true;
+    }
+
+    private static int s1862Runs;
+    /** Stage 1862: waiting on the clock costs nothing. Live 19:21-19:31 12-04: in a clock hold with no filler, every tick worked out the run's card twice over (the filler's rules and the run's next step: his chests, his furnaces, each chest's way through his mine): 8 of 10 samples of the server's thread were in it, the game at half speed ("Running 12705ms or 254 ticks behind" every 27 s), dusk itself held back. Passes: 5 s of hold work the card out 12 times at most. */
+    private static boolean st1862(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.failReason.clear(); c.failCount.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals"); }
+        if (t[0] < 20) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 9)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2)); c.getInventory().add(new ItemStack(Items.BOW));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+            level.setDayTime(6000); c.skillQueue.clear(); c.tasks.clear();
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard();
+        }
+        if (t[0] == 20) { // (the hold as two plans' refusals by day leave it, the run's own next step out too: nothing to do but wait)
+            c.failReason.put("ender_pearls", "failed: it's day, endermen spawn in the dark: the pearl hunt waits for dusk"); c.failReason.put("get_arrows", "failed: it's day, the arrows wait for the night's skeletons");
+            c.attempts.counters.put("timeWait", c.tickCount + 20 * 400); c.attempts.counters.put("timeWaitRefusals", 2); c.attempts.counters.put("timeWaitDay", 0);
+            var next = com.claudemod.director.ClaudeLife.dragonNext(c, level); if (next != null) c.failCount.put(next.skill() + (next.target().isBlank() ? "" : " " + next.target()), 3);
+            c.planning = false; c.nextPlanTick = c.tickCount; s1862Runs = com.claudemod.director.ClaudeLife.dragonRuns;
+        }
+        if (t[0] == 20 + 100) {
+            int runs = com.claudemod.director.ClaudeLife.dragonRuns - s1862Runs, wait = (c.attempts.counters.getOrDefault("timeWait", 0) - c.tickCount) / 20; boolean idle = c.skillQueue.isEmpty() && c.currentTask == null; String last = c.lastSkillLine;
+            c.planning = false; c.skillQueue.clear(); c.tasks.clear(); c.failReason.clear(); c.failCount.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals");
+            c.playerGoal = null; c.getInventory().clearContent(); level.setDayTime(1000); c.nextPlanTick = c.tickCount + 20 * 600;
+            hEnd(c, level, o);
+            check(wait > 300 && idle, "setup: not waiting in the hold (wait " + wait + " s, idle " + idle + "; last: " + last + ")");
+            check(runs <= 12, "5 s waiting on the clock worked the run's card out " + runs + " times (twice a tick: the server's thread spent on it)");
+            pass(stage, t, "the clock hold weighs its filler once a second: the card worked out " + runs + " times in 5 s");
         }
         return true;
     }

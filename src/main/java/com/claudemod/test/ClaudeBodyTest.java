@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock); case 1865: return st1865(stage, t, c, h, level, mock); case 1866: return st1866(stage, t, c, h, level, mock); case 1867: return st1867(stage, t, c, h, level, mock); case 1868: return st1868(stage, t, c, h, level, mock); case 1869: return st1869(stage, t, c, h, level, mock); case 1870: return st1870(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock); case 1865: return st1865(stage, t, c, h, level, mock); case 1866: return st1866(stage, t, c, h, level, mock); case 1867: return st1867(stage, t, c, h, level, mock); case 1868: return st1868(stage, t, c, h, level, mock); case 1869: return st1869(stage, t, c, h, level, mock); case 1870: return st1870(stage, t, c, h, level, mock); case 1871: return st1871(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36243,6 +36243,49 @@ public final class ClaudeBodyTest {
             check(!r[2].contains("gone before"), "a pick on him and 60 s left: called lost: " + r[2]);
             check(r[3].contains("pickaxe first"), "no pick and 200 s left: not a pick first: " + r[3]);
             pass(stage, t, "the race counts the pick and the way down: \"" + (r[0].length() > 150 ? r[0].substring(0, 150) : r[0]) + "\"");
+        }
+        return true;
+    }
+
+    private static int s1871Go = -1; private static java.util.List<net.minecraft.world.entity.item.ItemEntity> s1871Fell;
+    /** Stage 1871: the last leg of a pile run, on the clock. His pile lies where he drowned at -288, 36, 49 (live 20:20 12-04): on the magma of a 2-cell bubble column in a flooded pocket, 33 blocks under the surface, 124 s left on it, its clock running once he is within 12 chunks (~45 s of sprint out). Here that shaft 33 down in solid rock, him on the surface 26 off with a diamond pickaxe, 80 s on the pile's clock: the eyes back in his pack, alive, before it runs out. */
+    private static boolean st1871(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19300, 180, 18700), at = o.offset(26, -33, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(at), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1871Go = -1; s1871Fell = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64))) m.discard();
+        if (t[0] == 10) {
+            for (int x = -5; x <= 33; x++) for (int z = -7; z <= 7; z++) { for (int y = -37; y <= -2; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            s1866Scene(level, at, false);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] >= 60 && s1871Go < 0 && (level.isPositionEntityTicking(at) || t[0] >= 240)) {
+            s1871Fell = new java.util.ArrayList<>();
+            c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); // (where he died: what falls there this tick is his)
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.ENDER_EYE, 11), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.WATER_BUCKET)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); it.setPickUpDelay(40); level.addFreshEntity(it); s1871Fell.add(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(300); c.clearFire();
+            for (var it : s1871Fell) it.lifespan = it.getAge() + 20 * 80;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.BREAD, 4));
+            check(level.getBlockState(at).is(Blocks.BUBBLE_COLUMN), "setup: no bubble column at the pile's cell (" + level.getBlockState(at) + ")");
+            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s1871Go = t[0];
+        }
+        if (s1871Go > 0 && t[0] > s1871Go) {
+            int eyes = c.getInventory().countItem(Items.ENDER_EYE); boolean late = t[0] >= s1871Go + 20 * 85, dead = !c.isAlive() || c.getHealth() <= 0;
+            if ((t[0] - s1871Go) % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("ST1871 {} s: at {} health {} air {} doing {} queue {} line {}", (t[0] - s1871Go) / 20, c.blockPosition().toShortString(), c.getHealth(), c.getAirSupply(), c.currentTask, c.skillQueue, c.lastSkillLine);
+            if (eyes >= 11 || late || dead) {
+                String last = c.lastSkillLine, doing = String.valueOf(c.currentTask), q = String.valueOf(c.skillQueue), where = c.blockPosition().toShortString(); float hp = c.getHealth(); int took = (t[0] - s1871Go) / 20, air = c.getAirSupply();
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.DeathLog.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(64))) e.discard();
+                for (int x = -5; x <= 33; x++) for (int z = -7; z <= 7; z++) for (int y = -37; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                c.setHealth(20); c.setAirSupply(300); c.clearFire(); nsHome(c, h, level);
+                check(!dead, "dead on the last leg to his pile after " + took + " s (at " + where + ", air " + air + ", doing " + doing + "); last: " + last);
+                check(eyes >= 11, "80 s on the pile's clock and his 11 eyes never came back (at " + where + " of pile " + at.toShortString() + ", health " + hp + ", air " + air + ", doing " + doing + ", queue " + q + "); last: " + last);
+                pass(stage, t, "the last leg: 26 across, 33 down into the flooded magma shaft, the eyes back in " + took + " s (health " + hp + ")");
+            }
         }
         return true;
     }

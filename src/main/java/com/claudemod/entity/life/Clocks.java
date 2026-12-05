@@ -72,6 +72,22 @@ public final class Clocks {
         return (Math.sqrt(dx * dx + dz * dz) * 1.25 + Math.abs(a.getY() - b.getY())) / SPRINT;
     }
 
+    /** Seconds to get to a loaded pile of his: the run, and what the run needs on the same clock: a pick to make when he has none and it lies under ground, and the way down to it (needs: those, for his line). Live 20:53 12-04: 124 s left, 327 off and 33 under ground, no pick: "can make it" by the ~78 s run alone (stage 1870). */
+    static double reachS(ClaudeEntity g, ServerLevel level, BlockPos spot, StringBuilder needs) {
+        double eta = eta(g.blockPosition(), spot);
+        if (level.dimensionType().hasCeiling() || !Decide.underGround(level, spot)) return eta;
+        int down = Math.min(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot).getY() - spot.getY(), Math.max(0, g.getBlockY() - spot.getY()));
+        boolean pick = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
+        needs.append(pick ? "" : ", a pick to make first").append(down > 0 ? ", " + down + " blocks down through the ground" : "");
+        return eta + (pick ? 0 : Weights.w("recovery.pick_s", 40)) + down * Weights.w("recovery.down_s_per_block", 1.0); // ponytail: flat estimates (a pick from a log and his stock; a block down a second, dug or walked), not the planned way
+    }
+
+    /** Seconds his pile's running clock spares once he has got to it (reachS and MARGIN off what's left): what a detour before the run may cost. A clock that isn't running (no pile of his, or its chunk not ticking) spares all he likes. */
+    public static double spare(ClaudeEntity g, ServerLevel level, BlockPos spot) {
+        Pile p = pile(g, level);
+        return p == null || p.stacks() == 0 || !p.ticking() ? Double.MAX_VALUE : p.left() / 20.0 - reachS(g, level, spot, new StringBuilder()) - MARGIN;
+    }
+
     /** A pile of his he can get to before it despawns (the idle pickup and the hole's break-out read this, as recover_drops does). */
     public static boolean canMake(ClaudeEntity g, ItemEntity i) { return left(i) / 20.0 >= eta(g.blockPosition(), i.blockPosition()) + MARGIN; }
 
@@ -82,13 +98,7 @@ public final class Clocks {
     public static String race(ClaudeEntity g, ServerPlayer player, ServerLevel level, BlockPos spot) {
         Pile p = pile(g, level);
         if (p == null || p.stacks() == 0) return null; // no clock of his on it: recover_drops' own look decides
-        double eta = eta(g.blockPosition(), spot); String needs = "";
-        if (p.ticking() && !level.dimensionType().hasCeiling() && Decide.underGround(level, spot)) { // (its chunk is loaded: the ground over it is there to read) what the run needs is on the same clock: a pick to make when he has none, and the way down to it. Live 20:53 12-04: 124 s left, 327 off and 33 under ground, no pick: "can make it" by the ~78 s run alone (stage 1870)
-            int down = Math.min(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot).getY() - spot.getY(), Math.max(0, g.getBlockY() - spot.getY()));
-            boolean pick = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
-            eta += (pick ? 0 : Weights.w("recovery.pick_s", 40)) + down * Weights.w("recovery.down_s_per_block", 1.0); // ponytail: flat estimates (a pick from a log and his stock; a block down a second, dug or walked), not the planned way
-            needs = (pick ? "" : ", a pick to make first") + (down > 0 ? ", " + down + " blocks down through the ground" : "");
-        }
+        StringBuilder nb = new StringBuilder(); double eta = p.ticking() ? reachS(g, level, spot, nb) : eta(g.blockPosition(), spot); String needs = nb.toString();
         double runOnClock = p.ticking() ? eta : Math.min(eta, 128 * 1.25 / SPRINT); // ponytail: a frozen pile starts aging when its chunk ticks again, taken as the last 128 blocks of the run
         if (p.left() / 20.0 >= runOnClock + MARGIN) return null;
         ClaudeMod.LOGGER.info("[Claude life] his drops at {}: {} left on them, getting to them ~{}s (the run{}): gone before he gets there (Clocks.race)", spot.toShortString(), fmt(p.left()), (int) eta, needs);

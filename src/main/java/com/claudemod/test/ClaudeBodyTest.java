@@ -10690,6 +10690,7 @@ public final class ClaudeBodyTest {
             case 1892: return st1892(stage, t, c, h, level, mock);
             case 1893: return st1893(stage, t, c, h, level, mock);
             case 1894: return st1894(stage, t, c, h, level, mock);
+            case 1895: return st1895(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36951,6 +36952,40 @@ public final class ClaudeBodyTest {
             check(off >= 0 && off <= 100, "360 off his trail: no leg of 100 or less toward his way in (first walk " + (int) off + " off): " + s + " | " + q);
             check(ch1 - ch0 <= 4, "360 off his trail: " + (ch1 - ch0) + " chunks loaded for one step, " + ms + " ms");
             pass(stage, t, "360 off the lit portal and its trail: " + (s.length() > 90 ? s.substring(0, 90) : s) + " (first walk " + (int) off + " off, " + (ch1 - ch0) + " chunks loaded, " + ms + " ms)");
+        }
+        return true;
+    }
+
+    /** Stage 1895: the legs to his way in go over the ground. Live 12:31 12-05 (ac821d78): 1997 from his way in and standing 25 down a stair of his own, the leg of 96 was a point on the straight line to it at his own height, 29 under the ground where it ended. The land plan gives no legs to a spot under the ground ("Route gave no legs, the walker's alone"), and at the leg's end he dug a stair down to it, 20 deep in 50 s before the game was closed; every leg after would have ended the same. A hill 12 high where the leg ends: the leg's end is on the hill, not inside it. */
+    private static boolean st1895(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), hill = o.offset(80, 0, 53);
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        var pm = com.claudemod.entity.life.PortalMap.net(c);
+        if (t[0] == 5 || t[0] == 25) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos p = hill.offset(cx * 16, 0, cz * 16); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(p), 3, p); }
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon";
+            for (BlockPos q : BlockPos.betweenClosed(hill.offset(-5, -2, -5), hill.offset(5, 12, 5))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            pm.endPortal = o.offset(300, -40, 200); pm.endWayIn = o.offset(290, 0, 190);
+            pm.endTrail = new java.util.ArrayList<>(java.util.List.of(o.offset(290, 0, 190), o.offset(292, -20, 194), o.offset(296, -40, 198), o.offset(299, -40, 200)));
+            com.claudemod.entity.life.StrongholdRoom.reset(c);
+            c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 30) {
+            c.tasks.clear(); c.skillQueue.clear();
+            String s = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "light_end_portal", "", 1);
+            BlockPos step = c.tasks.stream().filter(x -> x instanceof Task.GoTo).map(x -> ((Task.GoTo) x).pos()).findFirst().orElse(null);
+            boolean onHill = step != null && level.isLoaded(step) && Math.abs(step.getX() - hill.getX()) <= 5 && Math.abs(step.getZ() - hill.getZ()) <= 5;
+            int top = step == null ? 0 : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, step).getY();
+            boolean under = step != null && com.claudemod.entity.nav.Route.under(level, step);
+            String q = c.tasks.stream().limit(3).toList() + " " + c.skillQueue;
+            c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null; pm.endPortal = null; pm.endWayIn = null; pm.endTrail = new java.util.ArrayList<>(); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (BlockPos b : BlockPos.betweenClosed(hill.offset(-5, -2, -5), hill.offset(5, 12, 5))) level.setBlock(b, Blocks.AIR.defaultBlockState(), 2);
+            hEnd(c, level, o);
+            check(onHill, "set up: the leg's end isn't in the hill's columns (hill at " + hill.toShortString() + "): " + s + " | " + q);
+            check(!under, "the leg toward his way in ends " + (top - step.getY()) + " under the ground's top at " + step.toShortString() + ": " + s);
+            pass(stage, t, "346 from his way in, a hill 12 high where the leg ends: the leg's end " + step.toShortString() + " is on it (top " + top + "): " + (s.length() > 70 ? s.substring(0, 70) : s));
         }
         return true;
     }

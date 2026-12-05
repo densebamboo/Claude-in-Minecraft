@@ -3393,7 +3393,7 @@ public final class ClaudeLife {
                 final Item item = item0;
                 if (item == Items.BUCKET && count <= 1 && g.inventory.count(s -> s.is(Items.WATER_BUCKET) || s.is(Items.LAVA_BUCKET)) > 0) return "done: my bucket's full, that's my bucket (the obsidian at the lava wants it full of water; empty is one pour away)"; // (a water bucket read as no bucket: an iron, beef and coal trip to craft a second one)
                 int haveN = g.inventory.count(s -> s.is(item));
-                if (haveN >= count) return "done: already have " + haveN + " " + target;
+                { String od = obtainHave(g, level, item, target, count, haveN, st.where()); if (od != null) return od; } // (what he has of it already, and what that makes of the ask: out of this method, which is at the class file's size limit)
                 if (count <= 1 && item instanceof net.minecraft.world.item.ArmorItem && Kit.has(g, item)) return "done: already wearing something as good as " + target; // (a diamond chestplate on him and the plan still said mine 8 iron for an iron one)
                 if (!com.claudemod.entity.life.ChestLedger.furnacesWith(g, level, s -> s.is(item)).isEmpty()) { String inFurnace = fromMyChests(g, level, s -> s.is(item), st); if (inFurnace != null) return inFurnace; } // done in a furnace of his: the plan doesn't count furnaces, it would cook a fresh lot (live 03:27 11-08)
                 Procure.Plan plan = Procure.plan(g, level, item, count); // (the total: the solver counts his pocket itself; count - haveN took it off twice)
@@ -14625,6 +14625,24 @@ public final class ClaudeLife {
     }
 
     /** Fit to pick a fight for a drop (not self-defence): a proper sword, health, food to heal on after, and at night geared for the open (the night-work rule). Null: fit; else why not. */
+    /** obtain's look at what he has of the thing already: the ask met ("done"), the plan's "N more" arrows read as that on the dragon run (the plan's "obtain arrow 10" for ten more came back done at 22, live 05:04 and 05:07 12-05), flint drawn from the gravel on him before any is looked for in the world (stage 1893). Null: on with the plan. */
+    static String obtainHave(ClaudeEntity g, ServerLevel level, Item item, String target, int count, int haveN, String where) {
+        if (item == Items.ARROW && haveN >= count && haveN < 32 && g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon") && g.inventory.count(s -> s.is(Items.BOW)) > 0) { g.skillQueue.addFirst(new Skills.Step("obtain", "arrow", 32, where)); ClaudeMod.LOGGER.info("[Claude skill] obtain arrow {}: {} on him already; the run's ask before the End is 32, and the plan meant {} more: obtain arrow 32 (ClaudeLife.obtainHave)", count, haveN, 32 - haveN); return haveN + " arrows on me already (obtain counts the total): the run's ask before the End is 32, getting the " + (32 - haveN) + " more"; }
+        if (haveN >= count) return "done: already have " + haveN + " " + target;
+        if (item == Items.FLINT) return flintFromPocket(g, level, new Skills.Step("obtain", "flint", count, where), false);
+        return null;
+    }
+    /** Gravel in his pocket is flint: set down beside him and broken again, four goes, then {@code again}; one break in ten drops the flint and the rest comes back for the next go. Null: no gravel on him or no free cell beside him. Live 04:31 12-05: 17 gravel on him, "no flint, no gravel in sight", the 17 thrown out as junk 8 s on (stage 1892); 05:05: 40 taken out of his chests for it and "obtain flint" still went looking for gravel in the rock (stage 1893). */
+    static String flintFromPocket(ClaudeEntity g, ServerLevel level, Skills.Step again, boolean dry) {
+        int pocket = g.inventory.count(s -> s.is(Items.GRAVEL)); if (pocket == 0) return null;
+        BlockPos fe0 = g.blockPosition(), put = null;
+        for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos c0 = fe0.relative(d0); if (level.getBlockState(c0).canBeReplaced() && level.getFluidState(c0).isEmpty() && !level.getBlockState(c0.below()).getCollisionShape(level, c0.below()).isEmpty() && level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(c0)).isEmpty()) { put = c0.immutable(); break; } }
+        if (put == null) return null; if (dry) return "";
+        int n = Math.min(pocket, 4); for (int q = 0; q < n; q++) { g.tasks.add(new Task.Place(put, Items.GRAVEL)); g.tasks.add(new Task.Break(put)); g.tasks.add(new Task.Pickup(40)); }
+        g.skillQueue.addFirst(again); com.claudemod.entity.life.MindLog.drawCycleUntil = System.currentTimeMillis() + 20_000;
+        ClaudeMod.LOGGER.info("[Claude life] {}: no flint, {} gravel in his pocket: set down at {} and broken again, {} goes, till the flint drops (ClaudeLife.flintFromPocket)", again.skill() + " " + again.target(), pocket, put.toShortString(), n);
+        return "breaking my own gravel for flint: set down and dug again (" + pocket + " on me; about one in ten drops it, the rest comes back)";
+    }
     /** The dragon's arrows short with the bow on him and no flint: gravel on him is what the flint comes from (getArrows sets it down and breaks it again), not junk. */
     static boolean flintWanted(ClaudeEntity g) { return g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon") && g.inventory.count(s -> s.is(Items.BOW)) > 0 && g.inventory.count(s -> s.is(Items.ARROW)) < 32 && g.inventory.count(s -> s.is(Items.FLINT)) == 0; }
     /** Why he stays up tonight for arrows (null: he sleeps). The bow row is the dragon run's next open row, its 32 arrows short with the bow on him, overworld, and he is geared for a night fight as for string: the night's skeletons are what the run waited the day for. Live 03:38-03:48 12-05: "wait for the night ~172 s" by day, into a bed at dusk, "wait for the night ~597 s" in the morning, round and round, ten minutes a turn (stage 1888). */
@@ -14918,15 +14936,7 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.info("[Claude life] get_arrows: flint for the arrows in his chest at {}, {} blocks off: getting {} (ClaudeLife.getArrows)", fs.pos().toShortString(), fs.dist(), take);
                 return "my flint is in my chest at " + fs.pos().toShortString() + " (" + fs.dist() + " blocks off), getting " + take + " for the arrows";
             }
-            int pocket = g.inventory.count(s -> s.is(Items.GRAVEL));
-            if (pocket > 0) { BlockPos fe0 = g.blockPosition(), put = null; // gravel in his pocket is flint: set down and broken again, one in ten drops it and the rest comes back for the next go (live 04:31 12-05: 17 gravel on him, "no flint, no gravel in sight", and the 17 thrown out as junk 8 s on; stage 1892)
-                for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos c0 = fe0.relative(d0); if (level.getBlockState(c0).canBeReplaced() && level.getFluidState(c0).isEmpty() && !level.getBlockState(c0.below()).getCollisionShape(level, c0.below()).isEmpty() && level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(c0)).isEmpty()) { put = c0.immutable(); break; } }
-                if (put != null) { if (dry) return null;
-                    int n = Math.min(pocket, 4); for (int q = 0; q < n; q++) { g.tasks.add(new Task.Place(put, Items.GRAVEL)); g.tasks.add(new Task.Break(put)); g.tasks.add(new Task.Pickup(40)); }
-                    g.skillQueue.addFirst(again); com.claudemod.entity.life.MindLog.drawCycleUntil = System.currentTimeMillis() + 20_000;
-                    ClaudeMod.LOGGER.info("[Claude life] get_arrows: no flint, {} gravel in his pocket: set down at {} and broken again, {} goes, till the flint drops (ClaudeLife.getArrows)", pocket, put.toShortString(), n);
-                    return "breaking my own gravel for flint: set down and dug again (" + pocket + " on me; about one in ten drops it, the rest comes back)";
-                } }
+            { String fp = flintFromPocket(g, level, again, dry); if (fp != null) return dry ? null : fp; } // (gravel in his pocket is flint: stage 1892)
             List<BlockPos> gravel = findAll(level, g.blockPosition(), 16, b -> b.is(Blocks.GRAVEL), 32); gravel.removeIf(p -> !canSee(g, level, p));
             if (!gravel.isEmpty()) { if (dry) return null;
                 int n = Math.min(gravel.size(), 8);

@@ -10688,6 +10688,7 @@ public final class ClaudeBodyTest {
             case 1889: return st1889(stage, t, c, h, level, mock);
             case 1891: return st1891(stage, t, c, h, level, mock);
             case 1892: return st1892(stage, t, c, h, level, mock);
+            case 1893: return st1893(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36875,6 +36876,39 @@ public final class ClaudeBodyTest {
                 tidy.run();
                 check(arrows >= 26, "5 gravel set down and broken again for 4 game minutes: no arrows made (" + arrows + " on him, " + gl + " gravel, " + fl + " flint; last: " + last + ")");
                 pass(stage, t, "the gravel kept from the junk toss, set down and broken till the flint dropped: " + arrows + " arrows in " + took / 20 + " s");
+            }
+        }
+        return true;
+    }
+
+    private static int s1893At = -1;
+    /** Stage 1893: the plan's own words for the last arrows. Live 05:04-05:08 12-05, 22 arrows of the 32 and 40 gravel taken out of his chests for flint: "obtain arrow 10" (ten more, it meant) came back "done: already have 22 arrow", and "obtain flint 3" went looking for gravel in the rock ("collect gravel 3 -> failed: no gravel lying open within 44 blocks") with the 40 in his pocket; four plans on, strip_mine and explore. obtain arrow 10 at 22 with the run's 32 short is the 10 more (obtain arrow 32 queued); obtain flint with gravel on him sets it down and breaks it till the flint drops (4 game minutes at most for the first). */
+    private static boolean st1893(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s1893At = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        Runnable tidy = () -> { c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null; for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(3, 1, 3))) if (level.getBlockState(q).is(Blocks.GRAVEL)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o); };
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon";
+            c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 22)); c.getInventory().add(new ItemStack(Items.GRAVEL, 5)); c.getInventory().add(new ItemStack(Items.STONE_SHOVEL));
+            c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 20) {
+            String ar = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", "arrow", 10);
+            boolean more = c.skillQueue.stream().anyMatch(s -> s.skill().equals("obtain") && s.target().equals("arrow") && s.count() == 32); String q0 = c.skillQueue.toString(); c.tasks.clear(); c.skillQueue.clear();
+            String fl = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", "flint", 1);
+            boolean cyc = c.tasks.stream().anyMatch(x -> x instanceof Task.Place pl && pl.item() == Items.GRAVEL) && c.tasks.stream().anyMatch(x -> x instanceof Task.Break);
+            if (!more || !cyc) { String q = c.tasks.stream().limit(4).toList() + " " + c.skillQueue; tidy.run(); check(more, "22 arrows and a bow on the dragon run, obtain arrow 10: not read as the 10 more to the run's 32: " + ar + " | " + q0); check(false, "5 gravel in his pocket, obtain flint 1: not set down and broken for it: " + fl + " | " + q); return true; }
+            s1893At = t[0];
+        }
+        if (s1893At > 0 && t[0] > s1893At) {
+            int fl = c.inventory.count(s -> s.is(Items.FLINT));
+            if (fl >= 1 || t[0] - s1893At >= 20 * 240) {
+                int took = t[0] - s1893At, gl = c.inventory.count(s -> s.is(Items.GRAVEL)); String last = c.lastSkillLine;
+                tidy.run();
+                check(fl >= 1, "5 gravel set down and broken again for 4 game minutes by obtain flint: no flint (" + gl + " gravel left; last: " + last + ")");
+                pass(stage, t, "obtain arrow 10 at 22 read as the 10 more; obtain flint drew it from his pocket's gravel in " + took / 20 + " s");
             }
         }
         return true;

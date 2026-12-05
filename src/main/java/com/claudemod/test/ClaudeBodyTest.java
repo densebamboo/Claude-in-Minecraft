@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36029,6 +36029,34 @@ public final class ClaudeBodyTest {
                 check(fresh, "40 s of gear_up with 7 diamonds and a table on him: no fresh leggings; last: " + last);
                 pass(stage, t, "leggings about to break: named by the kit, fresh ones made (" + last + ")");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1864: the pearl hunt gathers the throws' spares, and a spare pearl is made an eye. Live 19:58 12-04: the card called 12 pearls and eyes enough ("ender_pearls 12") while his own pearl rule is 12 for the frame and 2 spares for the throws that break (pearlsWanted); with exactly 12 eyes the second throw broke one, and it was back to a night's hunt for a single pearl. First 11 eyes and no pearl: the hunt asked for is to 14. Then 12 eyes, 2 pearls and a blaze rod: the eyes row is open at 14, only an eye can be thrown. */
+    private static boolean st1864(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.BLAZE_ROD, 1));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c); com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(40, 0, 0)); // (his portal stands: the rows past it are the run's)
+        }
+        if (t[0] == 20) {
+            String short1 = com.claudemod.director.ClaudeLife.dragonPath(c, level.getServer().getLevel(net.minecraft.world.level.Level.NETHER)); // (read past the portal, as in the Nether: stage 1857's way)
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 1)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2));
+            String spare = com.claudemod.director.ClaudeLife.dragonPath(c, level.getServer().getLevel(net.minecraft.world.level.Level.NETHER));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 2)); // (no powder to hand: no eye asked for)
+            String dry = com.claudemod.director.ClaudeLife.dragonPath(c, level);
+            c.playerGoal = null; c.getInventory().clearContent(); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+            hEnd(c, level, o);
+            check(short1.contains("NEXT: ender pearls: 1 (0 now)") && short1.contains("ender_pearls 14"), "11 eyes, no pearl: the hunt the card asks for isn't to 14 (12 and the 2 spares): " + short1);
+            check(spare.contains("[ ] eyes of ender: 14 (12 now"), "12 eyes, 2 spare pearls and a rod on him: the eyes row isn't open at 14: " + spare);
+            check(spare.contains("NEXT: eyes of ender: 14"), "12 eyes, 2 spare pearls and a rod: the run's NEXT isn't the eyes: " + spare);
+            check(dry.contains("[done] eyes of ender: 12"), "12 eyes, 2 pearls and no blaze powder anywhere: the eyes row isn't done at 12 (no eye can be made): " + dry);
+            pass(stage, t, "the hunt to 14, and the spare pearls made eyes while the powder's to hand");
         }
         return true;
     }

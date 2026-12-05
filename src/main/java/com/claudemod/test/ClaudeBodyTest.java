@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35641,6 +35641,35 @@ public final class ClaudeBodyTest {
                 check(off <= 8, "his estimate " + est.toShortString() + " is " + (int) off + " blocks from the stronghold at " + sh.toShortString());
                 pass(stage, t, "two throws 2.4 degrees apart cross " + String.format("%.1f", off) + " blocks from the stronghold");
             }
+        }
+        return true;
+    }
+
+    private static String s1851Far; private static net.minecraft.world.entity.item.ItemEntity s1851Eyes;
+    /** Stage 1851: a pile out in the open needs no pickaxe. Live 16:46 12-04: dead at -861, 64, -152 on a swamp's mud under mangrove leaves, 794 off, his kit and 8 eyes of ender in the pile. The run's own kit said "no pick needed (an open way)" (Decide.runKit), and a second later the next check called the same pile "in the rock" (no sky seen over it: the leaves) and sent him down his mine for iron and up again for sticks first, 5 min. One answer: under ground is ground over it, never leaves. */
+    private static boolean st1851(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(1, 2, 1)), far = new BlockPos(me.getX() + 300, 70, me.getZ()), near = h.absolutePos(new BlockPos(10, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); flatBox(h); c.nextPlanTick = c.tickCount + 12000; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 10) {
+            level.setDayTime(6000);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.currentTask = null; c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent(); c.myStations.clear();
+            com.claudemod.entity.life.DeathLog.died(c, level, far, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(level, far.getX(), far.getY(), far.getZ(), new ItemStack(Items.ENDER_EYE, 8)), new net.minecraft.world.entity.item.ItemEntity(level, far.getX(), far.getY(), far.getZ(), new ItemStack(Items.DIAMOND_PICKAXE))));
+            check(!level.isPositionEntityTicking(far), "setup: the far pile must be in an unloaded chunk");
+            s1851Far = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            c.tasks.clear(); c.skillQueue.clear(); com.claudemod.entity.life.DeathLog.reset(c);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) level.setBlock(near.offset(x, 4, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 3); // (a tree's leaves over the near pile; the light settles by the next ticks)
+        }
+        if (t[0] == 50) {
+            s1851Eyes = new net.minecraft.world.entity.item.ItemEntity(level, near.getX() + 0.5, near.getY(), near.getZ() + 0.5, new ItemStack(Items.ENDER_EYE, 8)); level.addFreshEntity(s1851Eyes);
+            com.claudemod.entity.life.DeathLog.died(c, level, near, java.util.List.of(s1851Eyes));
+            boolean roofed = !level.canSeeSky(near.above());
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1), r1 = s1851Far;
+            c.tasks.clear(); c.skillQueue.clear(); com.claudemod.entity.life.DeathLog.reset(c); s1851Eyes.discard(); c.getInventory().clearContent();
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) level.setBlock(near.offset(x, 4, z), Blocks.AIR.defaultBlockState(), 3);
+            check(!r1.contains("pickaxe"), "a pile 300 off at y 70, out of sight, no pickaxe on him: " + r1);
+            check(roofed, "setup: the near pile isn't under the leaves");
+            check(!r2.contains("pickaxe"), "a pile on the ground under a tree's leaves, no pickaxe on him: " + r2);
+            pass(stage, t, "no pickaxe first for a pile in the open: far (" + r1 + ") and under leaves (" + r2 + ")");
         }
         return true;
     }

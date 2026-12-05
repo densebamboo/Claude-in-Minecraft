@@ -4427,7 +4427,7 @@ public final class ClaudeLife {
                     g.skillQueue.addFirst(st);
                     return "waiting: " + guard.size() + " mob(s) still standing over my things at " + spot.toShortString() + (properSword ? "" : " and I've nothing proper to fight with") + "; trying again in a bit";
                 }
-                if (g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 && !level.canSeeSky(spot.above())) { // in the rock and no pick: the way there may need digging (live 07:11 11-05: two minutes of "no way" 20 under his pile, then it despawned)
+                if (g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 && com.claudemod.entity.life.Decide.underGround(level, spot)) { // (ground over it, never leaves: "no sky seen" called a pile under mangrove leaves "in the rock" a second after the run's kit said "no pick needed (an open way)", 5 min of iron and sticks first, live 16:46 12-04, stage 1851) // in the rock and no pick: the way there may need digging (live 07:11 11-05: two minutes of "no way" 20 under his pile, then it despawned)
                     String pk = haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe";
                     g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", pk, 1));
                     ClaudeMod.LOGGER.info("[Claude life] his drops at {} are in the rock and he has no pickaxe: {} first (ClaudeLife recover_drops)", spot.toShortString(), pk);

@@ -269,6 +269,9 @@ public final class Decide {
         g.skillQueue.addFirst(new Skills.Step("sleep", "", 1)); return "night: " + best + " at " + to.toShortString() + ", " + off + " blocks off: going to sleep in it";
     }
 
+    /** Ground over a spot (a cave, a mine, the Nether): the no-leaves height over it, so a tree's leaves are no roof (ClaudeLife recover_drops, stage 1851). */
+    public static boolean underGround(ServerLevel level, BlockPos p) { return level.dimensionType().hasCeiling() || level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p).getY() > p.getY() + 1; }
+
     /** What a run back to a pile in an unloaded chunk needs first (empty: go now), and the reasons, priced. */
     public record RunKit(java.util.List<Skills.Step> first, String why) {}
     /**

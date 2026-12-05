@@ -10683,6 +10683,7 @@ public final class ClaudeBodyTest {
             case 1884: return st1884(stage, t, c, h, level, mock);
             case 1885: return st1885(stage, t, c, h, level, mock);
             case 1886: return st1886(stage, t, c, h, level, mock);
+            case 1887: return st1887(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36692,6 +36693,38 @@ public final class ClaudeBodyTest {
             check(s1886K < 0, "his hop 36 off over the lava, no way to it: " + (s1886K - 80) / 20.0 + " s on a hop toward that hop was queued, to the island at " + other.toShortString() + " (the hops stack and point every way)");
             check(s1886At > 0, "his hop 36 off over the lava: not there in 60 s (at " + at + ", doing " + doing + ")");
             pass(stage, t, "at his hop over the lava in " + (s1886At - 80) / 20 + " s, no hop toward it");
+        }
+        return true;
+    }
+
+    /** Stage 1887: the run's card once the End portal is lit. Live 03:19 12-05: 11 eyes in the frames, 1 left on him, the kit's food made up. The card counted the eyes on him (1 of 12), so "Nether prep", "blaze rods: 6" and "ender pearls: 11" read open again, the plan said "get the blaze rods and ender pearls in the Nether" and he ran 480 blocks for his portal home with the lit portal behind him. A lit End portal he knows of puts the Nether, the rods, the pearls, the eyes and the stronghold behind him: the bow row and the End are what's left. */
+    private static boolean st1887(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c); com.claudemod.entity.life.EyeHunt.reset(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 1)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 14));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+        }
+        if (t[0] == 20) {
+            var P = com.claudemod.director.ClaudeLife.hisPortal; var net = com.claudemod.entity.life.PortalMap.net(c);
+            P.put(c.getUUID(), o.offset(1800, 0, 0)); // (his portal home, 1800 off as live)
+            BlockPos was = net.endPortal, wasIn = net.endWayIn; net.endPortal = o.offset(40, -40, 0); net.endWayIn = o.offset(30, -30, 0);
+            String lit = com.claudemod.director.ClaudeLife.dragonPath(c, level); var litNext = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            c.getInventory().add(new ItemStack(Items.ARROW, 18));
+            String full = com.claudemod.director.ClaudeLife.dragonPath(c, level); var fullNext = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            net.endPortal = null;
+            String unlit = com.claudemod.director.ClaudeLife.dragonPath(c, level);
+            net.endPortal = was; net.endWayIn = wasIn;
+            c.playerGoal = null; c.getInventory().clearContent(); P.remove(c.getUUID()); com.claudemod.entity.life.EyeHunt.reset(c);
+            hEnd(c, level, o);
+            check(lit.contains("NEXT: a bow and 32 arrows") && litNext != null && litNext.skill().equals("obtain") && litNext.target().equals("arrow"), "the End portal lit, 1 eye and 14 arrows on him: the card's next isn't the bow row (" + litNext + "): " + lit);
+            check(!lit.contains("[ ] blaze rods") && !lit.contains("[ ] ender pearls") && !lit.contains("[ ] eyes of ender") && !lit.contains("[ ] Nether prep") && !lit.contains("[ ] the stronghold"), "the End portal lit: rows behind him read open: " + lit);
+            check(full.contains("NEXT: the End") && fullNext != null && fullNext.skill().equals("fight_dragon"), "the End portal lit, the bow and 32 arrows on him: the next isn't the End, fight_dragon (" + fullNext + "): " + full);
+            check(unlit.contains("NEXT: Nether prep") || unlit.contains("NEXT: blaze rods"), "no End portal lit and 1 eye on him: the rods for the eyes aren't asked for: " + unlit);
+            pass(stage, t, "the End portal lit: the Nether, rods, pearls, eyes and stronghold behind him, the bow row then the End");
         }
         return true;
     }

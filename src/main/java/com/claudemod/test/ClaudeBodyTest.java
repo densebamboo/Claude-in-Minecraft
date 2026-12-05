@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35858,6 +35858,73 @@ public final class ClaudeBodyTest {
             hEnd(c, level, o);
             check(to == null || !to.equals(spot), "his shot spot at " + spot.toShortString() + " holds a block (the pillar he left) and the fight still walks him into that cell");
             pass(stage, t, "a shot spot built up since is dropped: no walk into its cell (" + (to == null ? "no spot here, said" : "to " + to.toShortString()) + ")");
+        }
+        return true;
+    }
+
+    private static int s1859T = -1;
+    /** Stage 1859 (live 12-04 18:26:22-18:30:24, the_nether -69, 56, 3, hunting hoglins off a pillar over lava: his made way down read [walk -69,56,2; walk -69,55,3; dig -69,55,2; walk -69,52,2]; the walk to -69,55,3 ended with him still up on the edge of the block at -69,55,2, the dig of it was refused ("a block he put down to climb by, still under him"), the refusal held 2 min at a time and the same way was made again 2,387 times, ten a second, 4 min 4 s on the spot). The same shape over lava: on his own block B, a step down beside it onto his pole, B dug, down its column to the spot under it: there in 12 s. */
+    private static boolean st1859(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos b = h.absolutePos(new BlockPos(4, 6, 4)), spot = h.absolutePos(new BlockPos(4, 3, 4));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1859T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = 0; x <= 8; x++) for (int z = 1; z <= 9; z++) for (int y = 1; y <= 12; y++) { boolean rim = x == 0 || x == 8 || z == 1 || z == 9;
+                level.setBlock(h.absolutePos(new BlockPos(x, y, z)), y == 1 || y == 12 || rim && y <= 3 ? Blocks.NETHERRACK.defaultBlockState() : y == 2 ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); } // (a lava floor in a rim, under a roof: no drop off his blocks is a way)
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            level.setBlock(h.absolutePos(new BlockPos(4, 2, 4)), Blocks.NETHERRACK.defaultBlockState(), 2); // (the spot's floor, an island in the lava)
+            java.util.List<BlockPos> his = new java.util.ArrayList<>(); for (int y = 2; y <= 5; y++) his.add(h.absolutePos(new BlockPos(4, y, 5))); his.add(b); his.add(h.absolutePos(new BlockPos(3, 6, 4))); // (his pole, the block beside its top, the one he stands on)
+            for (BlockPos q : his) { var was = level.getBlockState(q); var put = (q.equals(b) || q.getY() == b.getY() ? Blocks.NETHERRACK : Blocks.COBBLESTONE).defaultBlockState(); level.setBlock(q, put, 2); com.claudemod.entity.life.TempLedger.placed(c, level, q, put, was); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            BlockPos me = h.absolutePos(new BlockPos(3, 7, 4)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+        }
+        if (t[0] == 15) { c.tasks.clear(); c.tasks.add(new Task.GoTo(b.above().immutable(), 0.9)); c.tasks.add(new Task.GoTo(h.absolutePos(new BlockPos(4, 6, 5)).immutable(), 0.9)); c.tasks.add(new Task.Break(b.immutable())); c.tasks.add(new Task.GoTo(spot.immutable(), 0.9)); s1859T = t[0]; } // (the made way's own steps, as live)
+        if (s1859T > 0) {
+            boolean there = c.onGround() && BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()).equals(spot);
+            if (there || t[0] - s1859T >= 20 * 12 || c.isInLava() || !c.isAlive()) {
+                String at = String.format("%.2f, %.2f, %.2f", c.getX(), c.getY(), c.getZ()), now = c.currentTask + ", tasks " + c.tasks, bNow = level.getBlockState(b).getBlock().getName().getString(); boolean lava = c.isInLava() || !c.isAlive(); int took = t[0] - s1859T;
+                c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent();
+                BlockPos out = h.absolutePos(new BlockPos(2, 2, -2)); c.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5); c.clearFire(); c.setHealth(20);
+                for (int x = 0; x <= 8; x++) for (int z = 1; z <= 9; z++) for (int y = 12; y >= 2; y--) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 2);
+                check(!lava, "into the lava off his own blocks (at " + at + ")");
+                check(there, "12 s and not down at the spot under his block (at " + at + " (the block's level " + b.getY() + "), his block there now " + bNow + ", now " + now + ")");
+                pass(stage, t, "off his own block, it dug, down its column to the spot under it in " + took / 20.0 + " s");
+            }
+        }
+        return true;
+    }
+
+    private static int s1860T = -1, s1860R;
+    /** Stage 1860 (live 12-04 18:28:25-18:30:24, the second half of stage 1859's loop: down on his pole beside the block at last, its dig was still turned away at the queue for 2 min, "ended with nothing changed, and nothing has since", his one-cell step off it no change to the gate, and the way through that dig made and dropped ten times a second). The dig of his block refused while he stands on it; he steps down beside it; the walk to the spot under it: its dig goes in, he's down there in 10 s, the gate saying no at most 3 times. */
+    private static boolean st1860(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos b = h.absolutePos(new BlockPos(4, 6, 4)), spot = h.absolutePos(new BlockPos(4, 3, 4)), pole = h.absolutePos(new BlockPos(4, 6, 5));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s1860T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = 0; x <= 8; x++) for (int z = 1; z <= 9; z++) for (int y = 1; y <= 12; y++) { boolean rim = x == 0 || x == 8 || z == 1 || z == 9;
+                level.setBlock(h.absolutePos(new BlockPos(x, y, z)), y == 1 || y == 12 || rim && y <= 3 ? Blocks.NETHERRACK.defaultBlockState() : y == 2 ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            level.setBlock(h.absolutePos(new BlockPos(4, 2, 4)), Blocks.NETHERRACK.defaultBlockState(), 2);
+            java.util.List<BlockPos> his = new java.util.ArrayList<>(); for (int y = 2; y <= 5; y++) his.add(h.absolutePos(new BlockPos(4, y, 5))); his.add(b);
+            for (BlockPos q : his) { var was = level.getBlockState(q); var put = (q.equals(b) ? Blocks.NETHERRACK : Blocks.COBBLESTONE).defaultBlockState(); level.setBlock(q, put, 2); com.claudemod.entity.life.TempLedger.placed(c, level, q, put, was); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.teleportTo(b.getX() + 0.5, b.getY() + 1, b.getZ() + 0.5); c.setYRot(0); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+        }
+        if (t[0] == 15) { c.tasks.clear(); c.tasks.add(new Task.Break(b.immutable())); } // (on it, over the drop: refused, rightly)
+        if (t[0] == 30) { c.tasks.clear(); c.tasks.add(new Task.GoTo(pole.immutable(), 0.9)); } // (the step down beside it)
+        if (t[0] == 70) { s1860R = com.claudemod.entity.life.Gate.refused(c); c.tasks.clear(); c.tasks.add(new Task.GoTo(spot.immutable(), 0.9)); s1860T = t[0]; }
+        if (s1860T > 0) {
+            boolean there = c.onGround() && BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()).equals(spot);
+            if (there || t[0] - s1860T >= 20 * 10 || c.isInLava() || !c.isAlive()) {
+                String at = String.format("%.2f, %.2f, %.2f", c.getX(), c.getY(), c.getZ()), now = c.currentTask + ", tasks " + c.tasks, bNow = level.getBlockState(b).getBlock().getName().getString(); boolean lava = c.isInLava() || !c.isAlive(); int took = t[0] - s1860T, no = com.claudemod.entity.life.Gate.refused(c) - s1860R;
+                c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent();
+                BlockPos out = h.absolutePos(new BlockPos(2, 2, -2)); c.teleportTo(out.getX() + 0.5, out.getY(), out.getZ() + 0.5); c.clearFire(); c.setHealth(20);
+                for (int x = 0; x <= 8; x++) for (int z = 1; z <= 9; z++) for (int y = 12; y >= 2; y--) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 2);
+                check(!lava, "into the lava off his own blocks (at " + at + ")");
+                check(there, "10 s and not down at the spot under his block (at " + at + " (the pole's top cell " + pole.toShortString() + ", the block's level " + b.getY() + "), his block there now " + bNow + ", the gate said no " + no + " time(s), now " + now + ")");
+                check(no <= 3, "down there, but the queue's gate said no " + no + " times on the way");
+                pass(stage, t, "the dig refused under him goes in from the cell beside it: down at the spot in " + took / 20.0 + " s, the gate's no " + no + " time(s)");
+            }
         }
         return true;
     }

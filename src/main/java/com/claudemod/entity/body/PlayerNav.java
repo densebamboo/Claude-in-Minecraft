@@ -113,7 +113,7 @@ public final class PlayerNav {
             Node n = path.getNextNode();
             double dx = n.x + 0.5 - pos.x, dz = n.z + 0.5 - pos.z;
             double r0 = p.isSprinting() ? 0.5 : 0.35; // (at a sprint he covers 0.28 a tick) // (at a sprint he covers 0.28 a tick: a 0.35 window was overshot and he turned back for it)
-            boolean there = dx * dx + dz * dz < r0 * r0 && Math.abs(n.y - pos.y) < 1.2;
+            boolean there = dx * dx + dz * dz < r0 * r0 && Math.abs(n.y - pos.y) < 1.2 && !(p.onGround() && pos.y - n.y > 0.6); // (standing a block over it, on the lip of the block beside: not there till he has stepped down. Live 12-04 18:26 the_nether -69, 56, 3: "there" 0.26 short of a pole top one down, his box still on his own block beside it, the dig of that block refused under him; stage 1859)
             // or already past it toward the one after (cutting a corner like a person)
             boolean passed = false;
             if (!there && path.getNextNodeIndex() + 1 < path.getNodeCount()) {

@@ -1204,7 +1204,7 @@ public class WorkGoal extends Goal {
             if (!chain) g.getNavigation().stop();
             return true;
         }
-        if (d <= 1.3 && within <= 1.0 && stuck > 10 && !onLeavesAbove && (g.onGround() || g.onClimbable())) { g.getNavigation().stop(); return true; } // next to it, standing, and not getting any nearer (grass in the cell, a corner): that is there (hanging in a flooded hole beside the step is not: stage 1436) (a log in the grass a block off had him "couldn't get to" every 8 s)
+        if (d <= 1.3 && within <= 1.0 && stuck > 10 && !onLeavesAbove && (g.onGround() || g.onClimbable())) { if (!feetCell.equals(pos)) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ends beside it: at {} (cell {}), {} off, {} ticks standing with no headway: that is there (WorkGoal.walkTo)", pos.toShortString(), String.format("%.2f, %.2f, %.2f", g.getX(), g.getY(), g.getZ()), feetCell.toShortString(), String.format("%.1f", d), stuck); g.getNavigation().stop(); return true; } // next to it, standing, and not getting any nearer (grass in the cell, a corner): that is there (hanging in a flooded hole beside the step is not: stage 1436) (a log in the grass a block off had him "couldn't get to" every 8 s)
         if (onLeavesAbove && ticks % 10 == 0) { // dig down through the canopy, then carry on
             g.tasks.addFirst(new Task.GoTo(pos, within));
             if (descendStep(pos)) return true;

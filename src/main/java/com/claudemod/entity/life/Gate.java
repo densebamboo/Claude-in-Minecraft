@@ -117,18 +117,29 @@ public final class Gate {
                 .map(f -> f.getDeclaringClass().getSimpleName() + "." + f.getMethodName() + ":" + f.getLineNumber()).orElse("?"));
     }
 
+    /** What has changed since that job ended with nothing changed; null: nothing, the record stands. */
+    private static String changedSince(ClaudeEntity g, BlockPos p, Rec r) {
+        Snap now0 = snap(g, p);
+        if (now(g) - r.tick() > MEMORY) return "2 min passed";
+        if (!now0.block().equals(r.at().block())) return "the block there changed";
+        if (now0.pack() != r.at().pack()) return "his pack changed";
+        if (now0.feet().distSqr(r.at().feet()) >= 4) return "he moved " + (int) Math.sqrt(now0.feet().distSqr(r.at().feet())) + " off";
+        if (!now0.feet().equals(r.at().feet()) && (now0.feet().distSqr(p) <= 2 || r.at().feet().distSqr(p) <= 2)) return "he stands in another cell by it"; // (a job on the cell under or beside him is ruled by where he stands: live 12-04 18:28 the dig of his block was refused while he stood on it, then for 2 min more from the cell beside it; stage 1860)
+        if (now0.foes() != r.at().foes()) return "the mobs after him changed";
+        return null;
+    }
+    /** The queue would turn a dig of this cell away now (it ended with nothing changed, and nothing has since): the route planner reads it, so no way is made through a dig that only gets refused (live 12-04 18:26: the same way made and dropped 2,387 times, ten a second; stage 1860). Asks only: nothing logged, nothing counted. */
+    public static boolean heldFromDig(ClaudeEntity g, BlockPos p) {
+        Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return false;
+        Rec r = bk.get(new Task.Break(p)); return r != null && changedSince(g, p, r) == null;
+    }
     public static boolean admits(ClaudeEntity g, Task t) {
         if ((t instanceof Task.Break || t instanceof Task.Place) && !referee(g, t)) return false;
         Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return true;
         Rec r = bk.get(t); if (r == null) return true;
         if (t.equals(g.currentTask)) return true;
         BlockPos p = target(t); if (p == null) return true;
-        Snap now0 = snap(g, p); String changed = null;
-        if (now(g) - r.tick() > MEMORY) changed = "2 min passed";
-        else if (!now0.block().equals(r.at().block())) changed = "the block there changed";
-        else if (now0.pack() != r.at().pack()) changed = "his pack changed";
-        else if (now0.feet().distSqr(r.at().feet()) >= 4) changed = "he moved " + (int) Math.sqrt(now0.feet().distSqr(r.at().feet())) + " off";
-        else if (now0.foes() != r.at().foes()) changed = "the mobs after him changed";
+        String changed = changedSince(g, p, r);
         if (changed != null) { bk.remove(t); return true; }
         String asker = asker();
         REFUSED.merge(g.getUUID(), 1, Integer::sum);

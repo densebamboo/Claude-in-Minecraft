@@ -59,13 +59,20 @@ public final class Kit {
     }
 
     /** Wearing something at least as good, or carrying the piece itself (it goes on at the next armor check). */
+    /** Under a tenth of its uses left (the Watchdog's own "worn" mark): it breaks on the trip, so it is no piece of the kit; a fresh one is. Live 12-04: his diamond helmet broke mid-Nether in the blaze fights (armor 18 -> 15) and his shield at 18:57, the kit having called both good; stage 1863. */
+    static boolean spent(ClaudeEntity g, ItemStack st) {
+        if (!st.isDamageableItem() || st.getMaxDamage() - st.getDamageValue() >= st.getMaxDamage() / 10) return false;
+        if (g.tickCount - spentSaid < 0 || g.tickCount - spentSaid > 600) { spentSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude gear] his {} has {} of {} uses left: about to break, no piece of the kit till a fresh one is on him (Kit.spent)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getMaxDamage() - st.getDamageValue(), st.getMaxDamage()); }
+        return true;
+    }
+    private static int spentSaid = -100000;
     static boolean has(ClaudeEntity g, Item armor) {
         ArmorItem a = (ArmorItem) armor;
         ItemStack worn = g.getItemBySlot(a.getEquipmentSlot());
-        if (worn.is(armor) || g.inventory.count(s -> s.is(armor)) > 0) return true;
+        if (worn.is(armor) && !spent(g, worn) || g.inventory.count(s -> s.is(armor) && !spent(g, s)) > 0) return true;
         if (java.util.Set.of(Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS).contains(armor)) return false; /* gold is wanted for itself (piglins), no better piece covers it: diamond boots on him and "already wearing something as good as golden_boots" */
-        return worn.getItem() instanceof ArmorItem w && w.getDefense() >= a.getDefense()
-            || g.inventory.count(s -> s.getItem() instanceof ArmorItem c && c.getEquipmentSlot() == a.getEquipmentSlot() && c.getDefense() >= a.getDefense()) > 0; // (a better one in his bag too: the diamond chestplate just crafted, not on yet, and obtain iron_chestplate planned 8 iron, live 17:24 11-04)
+        return worn.getItem() instanceof ArmorItem w && w.getDefense() >= a.getDefense() && !spent(g, worn)
+            || g.inventory.count(s -> s.getItem() instanceof ArmorItem c && c.getEquipmentSlot() == a.getEquipmentSlot() && c.getDefense() >= a.getDefense() && !spent(g, s)) > 0; // (a better one in his bag too: the diamond chestplate just crafted, not on yet, and obtain iron_chestplate planned 8 iron, live 17:24 11-04)
     }
 
     /** What gear_up's own kit would add to him (the same list, missing(g, true)): his armor with its pieces on, its food in meals, a shield. "Get ready first" is priced at this, never at an assumed kit (D2D 13:03-13:31 11-10: blaze.ready priced armor 15 and 16 meals; gear_up stopped at its 12-13 meals and made no armor; 3 trips home of ~10 min for nothing, stage 1461). */
@@ -99,7 +106,7 @@ public final class Kit {
     }
 
     static boolean shield(ClaudeEntity g) {
-        return g.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD) || g.inventory.count(s -> s.is(Items.SHIELD)) > 0;
+        ItemStack off = g.getItemBySlot(EquipmentSlot.OFFHAND); return off.is(Items.SHIELD) && !spent(g, off) || g.inventory.count(s -> s.is(Items.SHIELD) && !spent(g, s)) > 0;
     }
 
     /** A short walk for string (by route): his chest that near is on the way; farther, only when the bow is the dragon run's next must. */

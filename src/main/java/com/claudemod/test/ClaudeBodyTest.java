@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35993,6 +35993,42 @@ public final class ClaudeBodyTest {
             check(wait > 300 && idle, "setup: not waiting in the hold (wait " + wait + " s, idle " + idle + "; last: " + last + ")");
             check(runs <= 12, "5 s waiting on the clock worked the run's card out " + runs + " times (twice a tick: the server's thread spent on it)");
             pass(stage, t, "the clock hold weighs its filler once a second: the card worked out " + runs + " times in 5 s");
+        }
+        return true;
+    }
+
+    private static String s1863Miss; private static ItemStack[] s1863Was;
+    /** Stage 1863: a piece about to break is no piece of the kit. Live 12-04: his diamond helmet broke mid-Nether in the blaze fights (armor 18 -> 15), the kit having called it good at the portal, and his shield wore out at 18:57 the same way: Kit.has counted a piece whatever its wear. Here: the dragon kit on him, his leggings at 10 of 495 uses, 7 diamonds and a table in the pack. Passes: the kit names the leggings, and gear_up has fresh ones on him within 40 s. */
+    private static boolean st1863(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        var slots = new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET};
+        if (t[0] == 1) { scenarioReset(c); c.failReason.clear(); c.failCount.clear(); s1863Miss = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent();
+            s1863Was = new ItemStack[4]; for (int i = 0; i < 4; i++) s1863Was[i] = c.getItemBySlot(slots[i]).copy();
+            net.minecraft.world.item.Item[] dia = {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}; for (int i = 0; i < 4; i++) c.setItemSlot(slots[i], new ItemStack(dia[i]));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            c.getInventory().add(new ItemStack(Items.DIAMOND, 7)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE));
+            level.setDayTime(6000); c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 30) { // (the kit whole, then the wear: 10 uses left on the leggings)
+            ItemStack legs = c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS); legs.setDamageValue(legs.getMaxDamage() - 10);
+            com.claudemod.director.Kit.forgetFoodAsk(c); s1863Miss = com.claudemod.director.Kit.describe(com.claudemod.director.Kit.missing(c, true));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("gear_up", "", 1));
+        }
+        if (t[0] > 30) {
+            java.util.function.Predicate<ItemStack> good = s -> s.is(Items.DIAMOND_LEGGINGS) && s.getMaxDamage() - s.getDamageValue() >= s.getMaxDamage() / 10;
+            boolean fresh = good.test(c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS)) || c.inventory.count(good) > 0;
+            if (fresh && hIdle(c) || t[0] >= 30 + 20 * 40) {
+                String last = c.lastSkillLine, miss = s1863Miss;
+                c.skillQueue.clear(); c.tasks.clear(); c.failReason.clear(); c.failCount.clear(); c.playerGoal = null; c.getInventory().clearContent(); for (int i = 0; i < 4; i++) c.setItemSlot(slots[i], s1863Was[i]); level.setDayTime(1000);
+                hEnd(c, level, o);
+                check(miss.contains("diamond_leggings"), "the kit calls leggings with 10 of 495 uses left good (missing: " + (miss.isEmpty() ? "nothing" : miss) + ")");
+                check(fresh, "40 s of gear_up with 7 diamonds and a table on him: no fresh leggings; last: " + last);
+                pass(stage, t, "leggings about to break: named by the kit, fresh ones made (" + last + ")");
+            }
         }
         return true;
     }

@@ -88,6 +88,14 @@ public class WorkGoal extends Goal {
     private boolean noOpenAir; // breathingSpot's last answer was its own roof dig: nothing open in reach
     private boolean footing() { BlockPos b = g.blockPosition().below(); return g.onGround() || !g.level().getBlockState(b).getCollisionShape(g.level(), b).isEmpty(); } // standing, or in a cell with rock under it
     static boolean dragDown(net.minecraft.world.level.BlockGetter l, BlockPos p) { BlockState s = l.getBlockState(p); return s.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN); }
+    /** Bubbles he can breathe: his eyes have to be in them. A magma column drags him to its floor, so his eyes come to rest in its second cell up: a column one cell tall is bubbles at his feet and plain water at his eyes (the death at -288,36,49, live 20:20 12-04: "breathing: toward" his own cell for 26 s; stage 1867). */
+    static boolean bubbleAir(net.minecraft.world.level.BlockGetter l, BlockPos q) {
+        if (!l.getBlockState(q).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) return false;
+        if (!dragDown(l, q)) return true;
+        BlockPos foot = q; while (dragDown(l, foot.below())) foot = foot.below();
+        return dragDown(l, foot.above());
+    }
+    private int dragWayTick = -100000; // the dug way out of a magma column the breathing reflex last asked for
     /** Seconds to dig from the roof up to the first open cell, with his best tool, under water (5x) and floating (5x) as he is now. shortcut: no aqua affinity or efficiency, add them once he wears or uses them. */
     private double roofDigS(BlockPos roof) {
         var l = g.level(); double t = 0;
@@ -149,7 +157,7 @@ public class WorkGoal extends Goal {
         }
         // a flooded tunnel: the air is back along it (his stairs up out of the water), not above him; an open cell with its head out of the water, within 8 (he dug up through the roof underwater, 5x slow, and drowned three blocks from air)
         for (BlockPos q : BlockPos.betweenClosed(eye.offset(-8, -6, -8), eye.offset(8, 8, 8))) { // (down too: his mine's dry walkway under the flooded spot is the way out; he floated at the top and drowned with it below him)
-            if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) { cands.add(q.immutable()); dists.add(q.distSqr(eye)); continue; } /* bubbles: his air comes back in them, either way they flow */
+            if (bubbleAir(level, q)) { cands.add(q.immutable()); dists.add(q.distSqr(eye)); continue; } /* bubbles: his air comes back in them, either way they flow (where his eyes get into them) */
             if (!level.getFluidState(q).isEmpty() || !level.getBlockState(q).getCollisionShape(level, q).isEmpty()) continue;
             BlockPos under = q.below();
             if (level.getFluidState(under).isEmpty() && level.getBlockState(under).getCollisionShape(level, under).isEmpty()) continue; // midair: not somewhere to stand
@@ -177,7 +185,7 @@ public class WorkGoal extends Goal {
             if (start != null) { came.put(start, start); frontier.add(start); }
             while (!frontier.isEmpty() && goal == null && came.size() < (near == 2 ? 300 : 4000)) {
                 BlockPos q = frontier.poll(), qa = q.above();
-                if (q != start && (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) || !level.getFluidState(q).isEmpty() && level.getFluidState(qa).isEmpty() && level.getBlockState(qa).getCollisionShape(level, qa).isEmpty())) { goal = q; break; } /* (bubbles count: air comes back in them) */
+                if (q != start && (bubbleAir(level, q) || !level.getFluidState(q).isEmpty() && level.getFluidState(qa).isEmpty() && level.getBlockState(qa).getCollisionShape(level, qa).isEmpty())) { goal = q; break; } /* (bubbles count: air comes back in them) */
                 for (Direction d : Direction.values()) { BlockPos n = q.relative(d); if ((cells.contains(n) || near != 1 && swimCell(level, n)) && !came.containsKey(n) && (d != Direction.UP || !dragDown(level, n)) && (level.getBlockState(n.above()).getCollisionShape(level, n.above()).isEmpty() || d != Direction.UP && canSwim())) { /* (room over every cell for his head, not only going up, unless he can swim (a 0.6 swim box): standing, a 1-high cell is rock at his head; food 5, no sprint, no swim pose, he pressed into it 10 s and drowned, death 43 live 04:11 11-18, stage 1770) */ came.put(n, q); if (near == 0 && cells.contains(n)) frontier.addFirst(n); else frontier.add(n); } } // (his way first, open water after: a flood fill of a big flooded cave ran out at 4000 cells short of the air along his trail, death 41 live 17:52 11-17, stage 1767) // (up only with room over the cell for his head: live 00:56 11-05 the first step was up into his own head cell under rock, he jumped into it 10 s, health 20 -> 0.5) // (face to face: a diagonal past two rock corners is in sight but his body doesn't fit, 22:14 stage 650)
             } }
             if (goal == null && g.tickCount % 20 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no way back to air at {} (y {}): {} trail cells, {} cells round them, started from {}, searched {} cells; his cell {} (WorkGoal.breathingSpot)", g.blockPosition().toShortString(), String.format("%.2f", g.getY()), back.size(), cells.size(), start == null ? "none" : start.toShortString(), came.size(), level.getBlockState(g.blockPosition()).getBlock().getName().getString()); // (deaths 39/40 live 11-17: nothing found, the roof dug instead, and no line said why)
@@ -249,6 +257,9 @@ public class WorkGoal extends Goal {
         boolean underwater = g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         if (underwater && !eyesUnder) diveAir = g.getAirSupply(); eyesUnder = underwater; // (the air he went under with: a full breath that didn't get him there is the answer for that block)
         if (((underwater && g.getAirSupply() < 120) || (surfacing && g.getAirSupply() < 280 && g.isInWater())) && !com.claudemod.entity.life.Watchdog.airRoute(g)) { // (the watchdog's dug way to air, once the swim-up failed: its tasks run, not this)
+            { BlockPos fc = g.blockPosition(); if (g.level() instanceof ServerLevel slv && g.tickCount - dragWayTick > 100 && (dragDown(slv, fc) || dragDown(slv, fc.above())) && !slv.getBlockState(BlockPos.containing(g.getEyePosition())).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) { // in a magma column with no bubbles at his eyes: it drags him down harder than a held jump lifts, so no swim up out of it: the dug way to air at once, its magma out first (the death at -288,36,49, live 20:20 12-04; stage 1867)
+                dragWayTick = g.tickCount; BlockPos an = com.claudemod.entity.life.Watchdog.airNear(g, slv);
+                if (an != null && com.claudemod.entity.life.Watchdog.dugWayToAir(g, slv, an, "in a magma column that drags him down, no bubbles at his eyes (no swim up it)")) return false; } }
             BlockPos spot = breathingSpot();
             if (g.tickCount % 20 == 0 || spotSaid == null || spot.distSqr(spotSaid) > 16) { spotSaid = spot.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] breathing: toward {} ({}), air {}, at {} (WorkGoal.reflexes)", spot.toShortString(), spotWhy, g.getAirSupply(), String.format("%.2f %.2f %.2f", g.getX(), g.getY(), g.getZ())); } // (and whenever the aim jumps: a flip between two ways drowned him, death 581)
             boolean diggingRoof = roofDig(current) && noOpenAir; // Keep the same overhead dig when he sinks toward the floor. (only a dig for air: with air open in reach, a dig over his head is a step of his way on and waits; live 10:51 11-09 he mined one floating, sank out of reach and drowned with the air one cell over: stage 1258)
@@ -1307,6 +1318,12 @@ public class WorkGoal extends Goal {
                     g.tasks.addFirst(new Task.Break(w.immutable()));
                     return true;
                 }
+        }
+        // in a magma bubble column with the way on above him: each of its cells his body is in drags him down 0.03 a tick, a held jump lifts 0.04, so no walk goes up it. His planner's way at once (the magma dug out from under him, then the plain water swum up), not after 20 s on the magma and a tower that can't leave the floor (live 20:09-20:20 12-04, death at -288,36,49; stage 1865)
+        if (g.isInWater() && stuck == 5 && !walkNoDig && pos.getY() > g.getBlockY() && (dragDown(g.level(), g.blockPosition()) || dragDown(g.level(), g.blockPosition().above()))) {
+            g.tasks.addFirst(new Task.GoTo(pos, within));
+            if (com.claudemod.director.ClaudeLife.escapeStuck(g, (ServerLevel) g.level(), null)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] in a magma column at {}, the way to {} above him: it drags down harder than a held jump lifts, no swim up it: his planner's way out now (WorkGoal.walkTo)", g.blockPosition().toShortString(), pos.toShortString()); return true; }
+            g.tasks.pollFirst();
         }
         // stuck swimming in a flooded bit of his mine: block where the water comes in, then carry on
         if (g.isInWater() && !com.claudemod.entity.body.Controls.wading(g) && stuck == 30 && g.mineShape != null) {

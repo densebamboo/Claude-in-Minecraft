@@ -10363,6 +10363,7 @@ public final class ClaudeLife {
     public static void fillBucket(ClaudeEntity g, ServerLevel level) {
         if (portalSlots != null && !portalSlots.isEmpty()) return; // mid-cast the bucket's state is the cast's business
         if (g.inventory.count(s -> s.is(Items.BUCKET)) == 0 || g.isUsingItem() /* (a full one on him too is no reason to leave it: two buckets, the clutch's water stayed at -82,64,65 with his empty one in his pack, the user: "grab your water lol", live 00:02) */ || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;
+        if (level.getBlockState(BlockPos.containing(g.getEyePosition())).is(Blocks.BUBBLE_COLUMN)) return; // (his eyes in a bubble column: the bucket takes the first source on its ray, the cell his eyes are in, and the column ends at the cut: the bubbles he is breathing. Live 20:19:50 12-04 the refill took them in the magma shaft at -288,37,49, air 300 -> 0 in 15 s, drowned; stage 1866)
         if (g.fallDistance > 0.5f || !g.onGround() && !g.isInWater()) return; // (in the air: the water under him is his clutch; scooped back mid-fall, he died of the 28-block fall with it in his bucket)
         BlockPos best = null; double bd = 4.0 * 4.0;
         for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-3, -2, -3), g.blockPosition().offset(3, 1, 3))) {

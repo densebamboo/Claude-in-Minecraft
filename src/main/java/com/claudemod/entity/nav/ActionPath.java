@@ -603,6 +603,8 @@ public final class ActionPath {
         boolean floor(BlockPos feet) { return solid(feet.below()) || low(feet); }
         boolean tall(BlockPos p) { return !closed.contains(p) && bs(p).getCollisionShape(level, p).max(Direction.Axis.Y) > 1.0; }
         boolean water(BlockPos p) { return fs(p).is(net.minecraft.tags.FluidTags.WATER); }
+        /** A bubble column over magma: it drags down. */
+        boolean drag(BlockPos p) { BlockState s = bs(p); return s.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN); }
         /** How much slower a dig is from feet here (vanilla Player.getDigSpeed, no Aqua Affinity): eyes in water 5x, and 5x more floating off the ground (D2D urgent, live 04:08-04:35 11-12: the way to the ore was down a flooded shaft, every dig 25x, 482 "low on air" in 25 min; stage 1548). */
         double wetDig(BlockPos feet) { if (!water(feet.above())) return 1; return com.claudemod.entity.life.Weights.w("path.wet_dig_x", 5) * (floor(feet) ? 1 : com.claudemod.entity.life.Weights.w("path.float_dig_x", 5)); }
         /** Water he knows: a cell he saw, or one under the surface of water he saw (a player sees down through a pond; live 16:37 11-12, review 164147-15: the made way dug a staircase down a pond's bank, only its surface known, the pond came into the cut and he floated in it ~30 min; stage 1679). */
@@ -907,8 +909,13 @@ public final class ActionPath {
             }
             // up through water, a waterfall's falling water too: a player holds jump and swims up it (live 05:50 11-19: down a 1-wide waterfall into a pocket closed all round with no pick, and no move back up it; stage 1779)
             if (swimming && water(feet.above()) && passable(feet.above()) && head(feet.above(2)) && !hurts(feet.above())) {
-                List<Act> acts = new ArrayList<>(); acts.add(new Act.Walk(feet.above().immutable()));
-                out.add(new Move(feet.above().immutable(), 2.0 + failPenalty(feet.above()), acts));
+                List<Act> acts = new ArrayList<>(); double cost = 2.0; boolean ok = true;
+                if (drag(feet) || drag(feet.above())) { // a magma column: each of its cells his body is in drags him down 0.03 a tick, a held jump lifts 0.04: no swim up it. Its magma dug out from where he is ends the column, then the plain water is swum up (live 20:09-20:20 12-04, death at -288,36,49: 9 min on the magma, every way planned a swim up the column; stage 1865)
+                    BlockPos foot = feet; while (foot.getY() > feet.getY() - 3 && drag(foot.below())) foot = foot.below();
+                    BlockPos magma = foot.below(); double sec = bs(magma).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) ? digSeconds(magma) : -1; // (deeper than his reach, or kept: no move up from here; the column takes him to its foot)
+                    if (sec < 0) ok = false; else { cost += (sec * wetDig(feet) + com.claudemod.entity.life.Weights.w("path.dig_overhead_s", 0.05)) * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(magma) : 0) + 1.0; acts.add(new Act.Dig(magma.immutable())); }
+                }
+                if (ok) { acts.add(new Act.Walk(feet.above().immutable())); out.add(new Move(feet.above().immutable(), cost + failPenalty(feet.above()), acts)); }
             }
             // Solid footing and air above shallow water let his swim-jump clear the cell for a block.
             if (canPlace && (!swimming || floor(feet) && fs(feet.above()).isEmpty())) {

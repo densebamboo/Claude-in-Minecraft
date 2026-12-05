@@ -305,7 +305,7 @@ public final class Primitives {
         for (int i = 1; i <= n; i++) {
             BlockPos c = end.relative(d);
             if (!open(level, c) && open(level, c.above()) && open(level, c.above(2)) && open(level, end.above(2))) c = c.above(); // a block up: a step and a jump
-            if (!open(level, c) || !open(level, c.above())) { stop = "a block in the way at " + xyz(c); break; }
+            if (!open(level, c) || !open(level, c.above())) { BlockPos b = !open(level, c) ? c : c.above(); stop = level.getBlockState(b).getBlock().getName().getString().toLowerCase() + " in the way at " + xyz(b) + (b.equals(c) ? "" : " (at head height; " + xyz(c) + " under it is open)"); break; } // (the block that is in the way, at its own cell: "a block in the way at" the open cell under it had his planner dig, scoop and pour at water for a minute, live 20:18 12-04, stage 1868)
             if (lava(level, c) || lava(level, c.below())) { stop = "lava at " + xyz(lava(level, c) ? c : c.below()); break; }
             if (level.getBlockState(c.below()).getCollisionShape(level, c.below()).isEmpty() && level.getFluidState(c.below()).isEmpty()) {
                 int k = 1; while (k <= 4 && level.getBlockState(c.below(k + 1)).getCollisionShape(level, c.below(k + 1)).isEmpty() && level.getFluidState(c.below(k + 1)).isEmpty()) k++;

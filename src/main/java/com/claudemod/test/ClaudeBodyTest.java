@@ -10675,7 +10675,7 @@ public final class ClaudeBodyTest {
             case 1836: return st1836(stage, t, c, h, level, mock);
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
-            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock);
+            case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock); case 1865: return st1865(stage, t, c, h, level, mock); case 1866: return st1866(stage, t, c, h, level, mock); case 1867: return st1867(stage, t, c, h, level, mock); case 1868: return st1868(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36057,6 +36057,105 @@ public final class ClaudeBodyTest {
             check(spare.contains("NEXT: eyes of ender: 14"), "12 eyes, 2 spare pearls and a rod: the run's NEXT isn't the eyes: " + spare);
             check(dry.contains("[done] eyes of ender: 12"), "12 eyes, 2 pearls and no blaze powder anywhere: the eyes row isn't done at 12 (no eye can be made): " + dry);
             pass(stage, t, "the hunt to 14, and the spare pearls made eyes while the powder's to hand");
+        }
+        return true;
+    }
+
+    /** Stage 1865 (D2D, live 20:09-20:20 12-04 World 17, death at -288,36,49 with 11 eyes of ender on him): low on air in a flooded pocket he went to breathe in a magma bubble column, a 1-wide shaft 2 deep with the way out 2 up, and never came out of it: the column drags down harder than a held jump lifts, every way planned was a swim up it, 9 min, then he drowned. A player digs the magma out from under himself and swims up the plain water. Here: that shaft, a pick on him, a walk to the ledge 2 up: out in 20 s, no burn. */
+    private static float s1865Hp; private static int s1865Burns; private static boolean s1865Col;
+    private static boolean st1865(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(4, 6, 8)), to = at.offset(0, 2, -2);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1865Burns = 0; s1865Col = false; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : new BlockPos[] {at.offset(0, 2, 0), at.offset(0, 3, 0), at.offset(0, 2, -1), at.offset(0, 3, -1), at.offset(0, 2, -2), at.offset(0, 3, -2)}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); // the way out: the air over the shaft and a ledge north of it
+            level.setBlock(at, Blocks.WATER.defaultBlockState(), 3); level.setBlock(at.above(), Blocks.WATER.defaultBlockState(), 3);
+            level.setBlock(at.below(), Blocks.MAGMA_BLOCK.defaultBlockState(), 3); // (its tick turns the water over it to a bubble column that drags down)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 50) { c.teleportTo(at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); c.setAirSupply(300); s1865Hp = 20; } // (17: no regen to hide a burn)
+        if (t[0] < 50) return true;
+        if (c.getHealth() < s1865Hp && c.getLastDamageSource() != null && c.getLastDamageSource().is(net.minecraft.world.damagesource.DamageTypes.HOT_FLOOR)) s1865Burns++;
+        s1865Hp = c.getHealth();
+        if (t[0] == 70) { s1865Col = level.getBlockState(at).is(Blocks.BUBBLE_COLUMN) && level.getBlockState(at.above()).is(Blocks.BUBBLE_COLUMN); c.tasks.addFirst(new Task.GoTo(to, 0.9)); }
+        boolean there = t[0] > 72 && c.blockPosition().distSqr(to) <= 1 && !c.isInWater();
+        if (there || t[0] == 70 + 20 * 40 || !c.isAlive()) {
+            String got = "at " + String.format("%.2f %.2f %.2f", c.getX() - at.getX(), c.getY() - at.getY(), c.getZ() - at.getZ()) + " from the shaft's foot, task " + c.currentTask + ", queue " + c.tasks.size() + ", under him " + level.getBlockState(c.blockPosition().below()).getBlock().getName().getString() + ", the shaft's floor " + level.getBlockState(at.below()).getBlock().getName().getString() + ", health " + c.getHealth() + ", air " + c.getAirSupply(); int took = t[0] - 70;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.forget(com.claudemod.entity.life.Attempts.Kind.WALK, to);
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            BlockPos home = h.absolutePos(new BlockPos(4, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(300);
+            check(s1865Col, "the magma shaft: the bubble column never formed over the magma (the stage's own setup)");
+            check(there && took <= 20 * 20, "the magma shaft: not out of it onto the ledge 2 up in 20 s (the column drags down harder than a held jump lifts: the magma under him dug out, then the swim up): " + got + " after " + took + " ticks");
+            check(s1865Burns == 0, "the magma shaft: burned " + s1865Burns + " time(s) on the magma getting out (" + got + ")");
+            pass(stage, t, "out of the magma shaft in " + took + " ticks, no burn");
+        }
+        return true;
+    }
+
+    /** The live shaft of 20:09-20:20 12-04 (-288,36..38,49): magma, two cells of bubble column on it, flowing water over those fed from a source beside it under a stone roof, the way out a dry ledge beside the top cell. cut: the upper column cell's source taken (flowing water there, no bubbles). */
+    private static void s1866Scene(ServerLevel level, BlockPos at, boolean cut) {
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+        for (BlockPos q : new BlockPos[] {at.offset(0, 2, -1), at.offset(0, 3, -1), at.offset(0, 2, -2), at.offset(0, 3, -2)}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); // the dry ledge north of the shaft's top cell
+        level.setBlock(at.below(), Blocks.MAGMA_BLOCK.defaultBlockState(), 3); // (its tick turns the sources over it to a bubble column that drags down)
+        level.setBlock(at, Blocks.WATER.defaultBlockState(), 3); level.setBlock(at.above(), (cut ? Blocks.AIR : Blocks.WATER).defaultBlockState(), 3);
+        level.setBlock(at.above(2), Blocks.AIR.defaultBlockState(), 3); level.setBlock(at.offset(-1, 2, 0), Blocks.WATER.defaultBlockState(), 3); // the source beside the top cell: it runs into the top cell and falls down the shaft
+    }
+    /** Stage 1866 (D2D, live 20:19:50 12-04 World 17, the death at -288,36,49): shut in the magma shaft with the bubbles for air, he poured his bucket out and the refill reflex took the nearest source: the cell his own eyes were in, the column he was breathing. Flowing water ran in, no bubbles, air 300 -> 0 in 15 s, drowned. Here: in that shaft with an empty bucket, 10 s: the column at his eyes stands and his air is full. */
+    private static boolean st1866(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(4, 6, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) { s1866Scene(level, at, false); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 60) { c.teleportTo(at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(300); }
+        if (t[0] == 60 + 20 * 10 || t[0] > 60 && !c.isAlive()) {
+            boolean col = level.getBlockState(at.above()).is(Blocks.BUBBLE_COLUMN); int air = c.getAirSupply(), full = c.inventory.count(x -> x.is(Items.WATER_BUCKET)); String got = "at " + String.format("%.2f %.2f %.2f", c.getX() - at.getX(), c.getY() - at.getY(), c.getZ() - at.getZ()) + " from the shaft's foot, the cell at his eyes " + level.getBlockState(at.above()) + ", air " + air + ", health " + c.getHealth() + ", full buckets " + full;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            BlockPos home = h.absolutePos(new BlockPos(4, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.setAirSupply(300);
+            check(col && air >= 290, "the magma shaft, an empty bucket: he took the water at his own eyes, the bubbles he was breathing (" + got + ")");
+            pass(stage, t, "10 s in the magma shaft with an empty bucket: the column at his eyes stands, air " + air);
+        }
+        return true;
+    }
+    /** Stage 1867 (D2D, live 20:19:52-20:20:18 12-04 World 17, the death at -288,36,49): with the source at his eyes gone the column was one cell tall, bubbles at his feet and plain water at his eyes; the breathing reflex still read the bubbles under him as his air ("breathing: toward -288, 36, 49", his own cell) and held him there to the last half heart, a dry ledge two up beside him. Here: that shaft cut the same way, air 100: he is breathing on the ledge, never hurt. */
+    private static float s1867Hp; private static int s1867Drown;
+    private static boolean st1867(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(4, 6, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1867Drown = 0; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) { s1866Scene(level, at, true); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 60) { c.teleportTo(at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); c.setAirSupply(100); s1867Hp = 20; }
+        if (t[0] < 60) return true;
+        if (c.getHealth() < s1867Hp) s1867Drown++;
+        s1867Hp = c.getHealth();
+        boolean out = t[0] > 62 && !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.onGround() && c.getAirSupply() >= 100;
+        if (out || t[0] == 60 + 20 * 25 || !c.isAlive()) {
+            String got = "at " + String.format("%.2f %.2f %.2f", c.getX() - at.getX(), c.getY() - at.getY(), c.getZ() - at.getZ()) + " from the shaft's foot, feet " + level.getBlockState(at) + ", eyes' cell " + level.getBlockState(at.above()) + ", air " + c.getAirSupply() + ", health " + c.getHealth() + ", task " + c.currentTask + ", queue " + c.tasks.size(); int took = t[0] - 60;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            BlockPos home = h.absolutePos(new BlockPos(4, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(300);
+            check(out, "the cut magma shaft, air 100: not breathing on the dry ledge two up in 25 s (" + got + ")");
+            check(s1867Drown == 0, "the cut magma shaft, air 100: hurt " + s1867Drown + " time(s) before he breathed (" + got + ")");
+            pass(stage, t, "out of the cut magma shaft to air in " + took + " ticks, never hurt");
+        }
+        return true;
+    }
+
+    /** Stage 1868 (D2D, live 20:18:41-20:19:38 12-04 World 17, the magma shaft at -288,36,49): "move back 2 -> failed: can't step north: a block in the way at -288 36 48"; that cell was water, the block in his way was the one over it, at head height. His planner dug at the named cell ("it's water, not a block to dig"), scooped at it, poured on it: a minute on a cell that wasn't the one in his way. Here: an open cell north of him, a stone over it at head height: the refusal names the stone and its own cell. */
+    private static boolean st1868(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), head = o.offset(0, 1, -1), feet = o.offset(0, 0, -1);
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(head, Blocks.STONE.defaultBlockState(), 3); }
+        if (t[0] == 50) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("move", "north 1", 1), "step north");
+        if (t[0] > 70 && hIdle(c) || t[0] >= 50 + 20 * 10) {
+            String last = String.valueOf(c.lastSkillLine), hs = head.getX() + " " + head.getY() + " " + head.getZ(), fs = feet.getX() + " " + feet.getY() + " " + feet.getZ();
+            level.setBlock(head, Blocks.AIR.defaultBlockState(), 3);
+            hEnd(c, level, o);
+            check(last.contains("failed") && last.contains("in the way at " + hs) && !last.contains("in the way at " + fs) && last.toLowerCase().contains("stone"), "a stone at head height over an open cell: the refusal doesn't name the stone at " + hs + " (the open cell under it is " + fs + "); it said: " + last);
+            pass(stage, t, "the step refused with the block that is in the way, at its own cell: " + last);
         }
         return true;
     }

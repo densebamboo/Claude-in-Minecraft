@@ -67,7 +67,7 @@ public final class Procure {
         ore("redstone_ore", 2, Items.REDSTONE);
         ore("diamond_ore", 2, Items.DIAMOND);
         ore("emerald_ore", 2, Items.EMERALD);
-        hunt("cod", Items.COD); hunt("salmon", Items.SALMON); hunt("chicken", Items.CHICKEN, Items.FEATHER); // fish and chickens are food sources too: "no way to get cod" with 22 raw cod in his pack never got cooked
+        hunt("cod", Items.COD); hunt("salmon", Items.SALMON); hunt("chicken", Items.CHICKEN); hunt("feather", Items.FEATHER); /* (feathers are a feather hunt: asked as "collect chicken" it was a food hunt and took salmon for them, live 01:31 12-05, stage 1883) */ // fish and chickens are food sources too: "no way to get cod" with 22 raw cod in his pack never got cooked
         hunt("beef", Items.BEEF); hunt("leather", Items.LEATHER); hunt("porkchop", Items.PORKCHOP); hunt("mutton", Items.MUTTON);
         for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) hunt(c.getName() + "_wool", net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(c.getName() + "_wool"))); // any colour of wool comes off a sheep of that colour, never through a dye hunt("chicken", Items.CHICKEN); hunt("feather", Items.FEATHER);
         fight("spider", Items.SPIDER_EYE); fight("skeleton", Items.BONE); fight("zombie", Items.ROTTEN_FLESH);
@@ -87,7 +87,7 @@ public final class Procure {
     /** Several wants in one trip (a whole kit): the pickaxe, table and furnace are shared, the trips merged. */
     public static Plan planAll(ClaudeEntity g, ServerLevel level, Map<Item, Integer> wants) {
         if (!SOURCES.containsKey(Items.COD)) { hunt("cod", Items.COD); hunt("salmon", Items.SALMON); } // (live: the static block above doesn't re-run on a hot push)
-        if (!SOURCES.containsKey(Items.CHICKEN)) hunt("chicken", Items.CHICKEN, Items.FEATHER);
+        if (!SOURCES.containsKey(Items.CHICKEN)) hunt("chicken", Items.CHICKEN); hunt("feather", Items.FEATHER); /* (feathers are a feather hunt: asked as "collect chicken" it was a food hunt and took salmon for them, live 01:31 12-05, stage 1883) */
         if (SOURCES.get(Items.STRING) == null || !"get_string".equals(SOURCES.get(Items.STRING).skill())) SOURCES.put(Items.STRING, new Source("get_string", "string", -1, null)); // (live: the static block doesn't re-run on a hot push)
         if (SOURCES.get(Items.ARROW) == null || !"get_arrows".equals(SOURCES.get(Items.ARROW).skill())) SOURCES.put(Items.ARROW, new Source("get_arrows", "arrow", -1, null));
         if (SOURCES.get(Items.BLAZE_ROD) == null || !"blaze_rods".equals(SOURCES.get(Items.BLAZE_ROD).skill())) { SOURCES.put(Items.BLAZE_ROD, new Source("blaze_rods", "blaze_rod", -1, null)); SOURCES.put(Items.NETHER_WART, new Source("loot", "fortress", -1, null)); } if (SOURCES.get(Items.ENDER_PEARL) == null || !"ender_pearls".equals(SOURCES.get(Items.ENDER_PEARL).skill())) SOURCES.put(Items.ENDER_PEARL, new Source("ender_pearls", "ender_pearl", -1, null)); // (live: the static block doesn't re-run on a hot push)

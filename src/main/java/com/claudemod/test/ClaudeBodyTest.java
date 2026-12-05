@@ -10676,7 +10676,11 @@ public final class ClaudeBodyTest {
             case 1837: return st1837(stage, t, c, h, level, mock);
             case 1840: return st1840(stage, t, c, h, level, mock);
             case 1841: return st1841(stage, t, c, h, level, mock); case 1843: return st1843(stage, t, c, h, level, mock); case 1844: return st1844(stage, t, c, h, level, mock); case 1845: return st1845(stage, t, c, h, level, mock); case 1846: return st1846(stage, t, c, h, level, mock); case 1847: return st1847(stage, t, c, h, level, mock); case 1848: return st1848(stage, t, c, h, level, mock); case 1849: return st1849(stage, t, c, h, level, mock); case 1850: return st1850(stage, t, c, h, level, mock); case 1851: return st1851(stage, t, c, h, level, mock); case 1852: return st1852(stage, t, c, h, level, mock); case 1853: return st1853(stage, t, c, h, level, mock); case 1854: return st1854(stage, t, c, h, level, mock); case 1855: return st1855(stage, t, c, h, level, mock); case 1856: return st1856(stage, t, c, h, level, mock); case 1857: return st1857(stage, t, c, h, level, mock); case 1858: return st1858(stage, t, c, h, level, mock); case 1859: return st1859(stage, t, c, h, level, mock); case 1860: return st1860(stage, t, c, h, level, mock); case 1861: return st1861(stage, t, c, h, level, mock); case 1862: return st1862(stage, t, c, h, level, mock); case 1863: return st1863(stage, t, c, h, level, mock); case 1864: return st1864(stage, t, c, h, level, mock); case 1865: return st1865(stage, t, c, h, level, mock); case 1866: return st1866(stage, t, c, h, level, mock); case 1867: return st1867(stage, t, c, h, level, mock); case 1868: return st1868(stage, t, c, h, level, mock); case 1869: return st1869(stage, t, c, h, level, mock); case 1870: return st1870(stage, t, c, h, level, mock); case 1871: return st1871(stage, t, c, h, level, mock); case 1872: return st1872(stage, t, c, h, level, mock); case 1873: return st1873(stage, t, c, h, level, mock); case 1874: return st1874(stage, t, c, h, level, mock); case 1875: return st1875(stage, t, c, h, level, mock); case 1876: case 1877: case 1878: case 1879: return st1871(stage, t, c, h, level, mock);
+            case 1880: return st1880(stage, t, c, h, level, mock);
+            case 1881: return st1881(stage, t, c, h, level, mock);
             case 1882: return st1882(stage, t, c, h, level, mock);
+            case 1883: return st1883(stage, t, c, h, level, mock);
+            case 1884: return st1884(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -35528,7 +35532,7 @@ public final class ClaudeBodyTest {
         return true;
     }
 
-    /** Stage 1847: the dragon run doesn't stand waiting for the night. Live 15:24-15:31 and again from 15:40 12-04: the eyes made, the bow on him, 9 arrows of 32, by day: "the arrows wait for the night's skeletons", and he stood doing nothing with the stronghold still to find (57 h of his 405 were spent idle). Arrows that can only come by night are no gate by day: the run's next step is the stronghold search, which needs none of them; at night it is the arrows again. */
+    /** Stage 1847: the dragon run doesn't stand waiting for the night. Live 15:24-15:31 and again from 15:40 12-04: the eyes made, the bow on him, 9 arrows of 32, by day: "the arrows wait for the night's skeletons", and he stood doing nothing with the stronghold still to find (57 h of his 405 were spent idle). Arrows that can only come by night are no gate by day: the run's next step is the stronghold search, which needs none of them (the night's side: stage 1884). */
     private static com.claudemod.entity.life.Skills.Step s1847Day; private static String s1847Path;
     private static boolean st1847(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
@@ -35548,10 +35552,9 @@ public final class ClaudeBodyTest {
             var night = com.claudemod.director.ClaudeLife.dragonNext(c, level);
             level.setDayTime(1000); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent();
             hEnd(c, level, o);
-            check(night != null && night.skill().equals("obtain") && night.target().equals("arrow"), "setup: at night with 9 arrows of 32 the run's next step is " + night + ", not the arrows; the path by day: " + pathDay);
             check(day != null && day.skill().equals("find_stronghold"), "by day, the arrows only to be had at night, the run's next step is " + day + ", not the stronghold search");
             check(pathDay.contains("NEXT: the stronghold"), "by day the planner's NEXT isn't the stronghold: " + pathDay);
-            pass(stage, t, "by day the run goes on to the stronghold while the arrows wait for the night; at night the arrows");
+            pass(stage, t, "by day the run goes on to the stronghold while the arrows wait for the night");
         }
         return true;
     }
@@ -36458,6 +36461,64 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    private static int s1880Go = -1;
+    private static int h1880(int x) { int[] len = {4, 3, 2, 4, 3, 2, 3, 4, 2, 3, 2, 4, 3, 3, 2, 4, 3, 2, 4, 3, 4, 2, 3, 4, 3, 2, 4}, d = {0, 1, 1, -1, -1, -1, 1, 1, 1, 1, -1, -1, -1, 1, -1, -1, 1, 1, 1, -1, -1, 1, 1, -1, -1, 1, 0}; int y = 0, at = 0; for (int i = 0; i < len.length; i++) { y += d[i]; at += len[i]; if (x < at) return y; } return y; }
+    /** Stage 1880: his pace over rough open ground. Rehearsals 6 and 7 on the World 17 copy (00:10 and 00:15 12-05): the 200 blocks from the lake to his pile, a jungle hill of one-block ups and downs, run at 4.4 blocks a second with the sprint-jump on, where a flat sprint is 5.6 (and a "spin" every 60 blocks: 300 degrees round for a node he had hopped over). Here: 72 blocks of ground stepping one up or down every 2 to 4 blocks, the sprint-jump on as live: there in no longer than a sprint takes over flat ground (72 / 5.6 = 13 s). */
+    private static boolean st1880(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19300, 140, 16700), goal = o.offset(72, h1880(72), 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int x : new int[] {0, 32, 64}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, 0)), 3, o.offset(x, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); s1880Go = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.body.Controls.hopInTests = s1880Go > 0;
+        if (t[0] == 10) {
+            for (int x = -4; x <= 80; x++) for (int z = -5; z <= 5; z++) for (int y = -5; y <= 9; y++) level.setBlock(o.offset(x, y, z), (y < h1880(x) - 1 ? Blocks.STONE : y == h1880(x) - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); c.failCount.clear();
+            mock[0].teleportTo(level, o.getX() + 36.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 40) { check(c.onGround(), "setup: not on the ground at his start"); c.tasks.clear(); c.skillQueue.clear(); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 1.5)); s1880Go = t[0]; }
+        if (s1880Go > 0 && t[0] > s1880Go) {
+            if ((t[0] - s1880Go) % 20 == 0) com.claudemod.ClaudeMod.LOGGER.info("ST1880 {} s: at {} {} {} on ground {} sprinting {} doing {}", (t[0] - s1880Go) / 20, String.format("%.1f", c.getX() - o.getX()), String.format("%.1f", c.getY() - o.getY()), String.format("%.1f", c.getZ() - o.getZ()), c.onGround(), c.isSprinting(), c.currentTask);
+            boolean there = c.getX() >= o.getX() + 70, late = t[0] >= s1880Go + 20 * 30;
+            if (there || late) {
+                int ticks = t[0] - s1880Go; String at = String.format("%.1f, %.1f, %.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()), doing = String.valueOf(c.currentTask);
+                com.claudemod.entity.body.Controls.hopInTests = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close");
+                for (int x = -4; x <= 80; x++) for (int z = -5; z <= 5; z++) for (int y = -5; y <= 9; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                c.getFoodData().setFoodLevel(20); nsHome(c, h, level);
+                check(there, "30 s on and not over the 70 blocks of rough ground: at " + at + " from his start, doing " + doing);
+                check(ticks <= 20 * 13 + 10, "70 blocks of rough open ground took " + String.format("%.1f", ticks / 20.0) + " s, " + String.format("%.1f", 70 * 20.0 / ticks) + " blocks a second with the sprint-jump on: a sprint over flat ground is 5.6");
+                pass(stage, t, "70 blocks of rough open ground in " + String.format("%.1f", ticks / 20.0) + " s, " + String.format("%.1f", 70 * 20.0 / ticks) + " blocks a second");
+            }
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.item.ItemEntity s1881P; private static boolean s1881L;
+    /** Stage 1881: what he digs by his pile is not his pile. Lane run 01:04 12-05 (stage 832): boring to his pile in the Nether, the netherrack he dug 8 short of it and picked up was logged "an item off his pile at 9518, 64, 6400 left the world: air (picked up (or merged))", three at one block, and three alike filed a CONFLICT (DeathLog.onLeave took any item within 8 of a death on file; the rehearsals' logs had the line for the cobble he dug by the real pile). Here: a pile of his on file 5 off (iron), and three loose things that never were in it (netherrack, cobblestone, dirt) picked up at one block: no line for them, so no conflict. The pile's own things are still told (stage 1673). */
+    private static boolean st1881(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), pile = o.offset(5, 0, 0); var W = com.claudemod.entity.life.Watchdog.recentKinds;
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s1881L = com.claudemod.entity.life.Watchdog.linesInTests; com.claudemod.entity.life.Watchdog.linesInTests = true; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() - 3.5); // (off the loose things till all three lie there)
+            s1881P = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(Items.IRON_INGOT, 5), 0, 0, 0); s1881P.setPickUpDelay(32767); level.addFreshEntity(s1881P);
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, java.util.List.of(s1881P));
+        }
+        if (t[0] == 20) { W.clear(); for (var it0 : new net.minecraft.world.item.Item[] {Items.NETHERRACK, Items.COBBLESTONE, Items.DIRT}) level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, new ItemStack(it0, 2), 0, 0, 0)); }
+        if (t[0] == 30) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+        if (t[0] == 70) {
+            int got = c.getInventory().countItem(Items.NETHERRACK) + c.getInventory().countItem(Items.COBBLESTONE) + c.getInventory().countItem(Items.DIRT); boolean pileThere = s1881P != null && s1881P.isAlive(), conflict = W.contains("CONFLICT"); String kinds = String.valueOf(W);
+            if (s1881P != null) s1881P.discard(); s1881P = null; c.getInventory().clearContent(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Watchdog.linesInTests = s1881L; W.clear();
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(8))) e.discard();
+            check(got == 6, "setup: the three loose things weren't picked up (" + got + " of 6 on him)");
+            check(pileThere, "setup: his pile's iron is gone");
+            check(!conflict, "three things he picked up 5 off his pile, never in it, told as items off his pile: " + kinds);
+            pass(stage, t, "loose netherrack, cobblestone and dirt picked up 5 off his pile: none of it told as his pile's, no conflict");
+        }
+        return true;
+    }
+
     /** Stage 1882: the spares of his pearl rule, weighed. Live 01:25 12-05: in the warped forest by his portal with 11 eyes and one pearl the card's pearl row read done ("pearls + eyes >= 12"), its NEXT went to the eye, the plan asked ender_pearls 12 and he made for a stronghold 2000 off with exactly 12, where on 12-04 the second throw broke one of exactly 12. The row is done at what pays (ClaudeLife.pearlGoal, pearls.spares). By his portal's Nether side, 12 or 13 in hand and all the throws to go: the hunt goes on to his rule's 14. His portal 5000 off, the hunt's ground with it: he goes with the 12. With 14 the row is done, and with no powder or rod to make an eye of a pearl there is no spare to hunt. */
     private static boolean st1882(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
@@ -36489,6 +36550,89 @@ public final class ClaudeBodyTest {
             check(dry.contains("[done] ender pearls"), "12 eyes by the forest with no rod or powder to make an eye of a pearl: the spares still hunted: " + dry);
             check(far.contains("[done] ender pearls") && !far.contains("NEXT: ender pearls"), "12 eyes, his portal and the hunt 5000 off: not going with the 12: " + far);
             pass(stage, t, "the spares weighed: on to 14 by the forest, with the 12 when the hunt is 5000 off");
+        }
+        return true;
+    }
+
+    /** Stage 1883: the arrows' feathers and flint. Live 01:31-01:33 12-05, 12 arrows of the kit's 32, the plan "obtain feather 6, obtain flint 6, craft arrow 24": the feathers were asked as "collect chicken 6" (Procure), a food hunt, so "food is food: salmon is the kit's pick" and three salmon died for feathers; then the one flint off the gravel went out of a full pack ("dropping the 1 flint to make room (spare gear: flint)") under 3 rotten flesh and 64 sticks, "craft arrow x24 -> failed: missing flint", and six minutes stood waiting for the night's skeletons. Here: feathers are asked as a feather hunt; a feather hunt with a cow nearer than the chicken goes for the chicken alone; and the 01:32 pack as live, the arrows' craft queued, keeps its flint and gravel and makes room with what no step needs. */
+    private static boolean st1883(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.commandActive = false; c.attempts.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> !m.getUUID().equals(c.getUUID()))) m.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 64));
+            c.teleportTo(o.getX() - 3.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; level.setDayTime(1000);
+        }
+        if (t[0] == 20) {
+            var cow = EntityType.COW.create(level); cow.moveTo(o.getX() - 1.5, o.getY(), o.getZ() + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow);
+            var hen = EntityType.CHICKEN.create(level); hen.moveTo(o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 0, 0); hen.setNoAi(true); hen.setPersistenceRequired(); level.addFreshEntity(hen);
+        }
+        if (t[0] == 44) {
+            StringBuilder bad = new StringBuilder();
+            var cows = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(o).inflate(12)); var hens = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Chicken.class, new net.minecraft.world.phys.AABB(o).inflate(12));
+            boolean kitAsks = com.claudemod.director.Kit.foodAsk(c) != null;
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "feather", 2);
+            java.util.Set<java.util.UUID> hunted = new java.util.HashSet<>(); for (Task q : c.tasks) if (q instanceof Task.Attack a) hunted.add(a.target());
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            if (cows.size() != 1 || hens.size() != 1 || kitAsks) bad.append("setup: ").append(cows.size()).append(" cow(s), ").append(hens.size()).append(" chicken(s), the kit asking for food ").append(kitAsks).append("; ");
+            else { if (hunted.contains(cows.get(0).getUUID())) bad.append("a feather hunt went for the cow 2 off, nearer than the chicken (\"").append(r).append("\"); "); if (!hunted.contains(hens.get(0).getUUID())) bad.append("a feather hunt with a chicken 7 off didn't go for it (\"").append(r).append("\"); "); }
+            String plan = com.claudemod.director.Procure.describe(com.claudemod.director.Procure.plan(c, level, Items.FEATHER, 6).steps());
+            if (!plan.contains("collect feather")) bad.append("6 feathers asked for as: ").append(plan).append(" (not a feather hunt); ");
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> !m.getUUID().equals(c.getUUID()))) m.discard();
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) it.discard();
+            var inv = c.getInventory(); inv.clearContent();
+            ItemStack[] pack = { new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.ACACIA_LOG, 28), new ItemStack(Items.ARROW, 12), new ItemStack(Items.BIRCH_LOG, 12), new ItemStack(Items.BIRCH_PLANKS, 2), new ItemStack(Items.BOW), new ItemStack(Items.BREAD, 4), new ItemStack(Items.COAL, 22),
+                new ItemStack(Items.COBBLED_DEEPSLATE, 62), new ItemStack(Items.COBBLESTONE, 44), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COOKED_SALMON, 11), new ItemStack(Items.CRAFTING_TABLE, 2), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_PICKAXE),
+                new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.ENDER_EYE, 12), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FLINT, 1), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.MANGROVE_LOG, 8),
+                new ItemStack(Items.NETHERRACK, 3), new ItemStack(Items.OAK_PLANKS, 1), new ItemStack(Items.COOKED_BEEF, 3), new ItemStack(Items.SALMON, 3), new ItemStack(Items.SHIELD), new ItemStack(Items.STICK, 64), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE),
+                new ItemStack(Items.TORCH, 63), new ItemStack(Items.WARPED_STEM, 6), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.GRAVEL, 1) };
+            for (int i = 0; i < pack.length && i < inv.items.size(); i++) inv.items.set(i, pack[i]); inv.selected = 8; c.playerGoal = "beat the ender dragon"; // (as live: the deepslate he had just put under his feet in hand, so his cobble and netherrack are his two stacks of stone; his 3 rotten flesh, food for the short kit there and no junk, are cooked beef here)
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("collect", "gravel", 6); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "arrow", 24)); // (as live: the gravel dig running, the arrows' craft queued behind it)
+            int full0 = 0; for (var st : inv.items) if (!st.isEmpty()) full0++;
+            double short0 = com.claudemod.director.Kit.foodShort(c);
+            try { com.claudemod.director.ClaudeLife.dumpJunkTest(c); } catch (Exception e) { bad.append("dumpJunk threw ").append(e).append("; "); }
+            int flint = inv.countItem(Items.FLINT), gravel = inv.countItem(Items.GRAVEL), free = 0; for (var st : inv.items) if (st.isEmpty()) free++;
+            StringBuilder out = new StringBuilder(); for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) { out.append(it.getItem().getCount()).append(' ').append(it.getItem().getItem()).append(' '); it.discard(); }
+            inv.clearContent(); c.skillQueue.clear(); c.lastStep = null; c.playerGoal = ""; nsHome(c, h, level);
+            if (full0 != inv.items.size()) bad.append("setup: the pack wasn't full (").append(full0).append("); ");
+            if (flint != 1 || gravel != 1) bad.append("the arrows' craft queued, the gravel dig on: its flint or gravel thrown to make room (flint ").append(flint).append(", gravel ").append(gravel).append("; out went: ").append(out.toString().trim()).append("); ");
+            if (free < 1) bad.append("no room made in the full pack (out went: ").append(out.toString().trim()).append("); ");
+            check(bad.length() == 0, bad + "[the pack: out went " + out.toString().trim() + "; flint " + flint + ", gravel " + gravel + ", " + free + " free, the kit's food " + short0 + " short]");
+            pass(stage, t, "feathers asked as a feather hunt, the chicken hunted past the cow, the flint and gravel kept (out went: " + out.toString().trim() + ")");
+        }
+        return true;
+    }
+
+    /** Stage 1884: at night with no arrows to be had the run goes on. Live 01:39-01:48 12-05: night, 13 arrows of the kit's 32, no skeleton in reach of his senses, no flint, no feathers, no chicken known: the card's NEXT was the bow row all the same ("obtain arrow 32"), get_arrows answered "done: no arrows to be had right now" and the arrows were planned again, 25 plans in 9 minutes with the stronghold unfound. The bow row waits whenever there is no way to the arrows right now, by night as by day; with a skeleton in his sight that he is fit for, the arrows are the night's step. */
+    private static com.claudemod.entity.life.Skills.Step s1884None; private static String s1884Path;
+    private static boolean st1884(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 13));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(200000, 0, 0)); // (his portal stands, out of sight)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> !m.getUUID().equals(c.getUUID()))) m.discard();
+            level.setDayTime(15000);
+        }
+        if (t[0] == 30) { // (the night read on a tick of its own, as stage 1847's)
+            s1884None = com.claudemod.director.ClaudeLife.dragonNext(c, level); s1884Path = com.claudemod.director.ClaudeLife.dragonPath(c, level);
+            var sk = EntityType.SKELETON.create(level); sk.moveTo(o.getX() + 5.5, o.getY(), o.getZ() + 0.5, 90, 0); sk.setNoAi(true); sk.setPersistenceRequired(); level.addFreshEntity(sk); // (5 off the way he faces)
+        }
+        if (t[0] == 70) {
+            var none = s1884None; String path = s1884Path; var with = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            boolean known = !com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.AbstractSkeleton.class, c.getBoundingBox().inflate(24, 8, 24), e -> e.isAlive()).isEmpty();
+            level.setDayTime(1000); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent();
+            hEnd(c, level, o);
+            check(none != null && none.skill().equals("find_stronghold"), "at night, 13 arrows of 32 and no way to more right now, the run's next step is " + none + ", not the stronghold search: " + path);
+            check(known, "setup: the skeleton 5 off in front of him isn't in his senses");
+            check(with != null && with.skill().equals("obtain") && with.target().equals("arrow"), "at night with a skeleton 5 off in his sight the run's next step is " + with + ", not the arrows");
+            pass(stage, t, "by night the run goes on to the stronghold while there's no way to the arrows; a skeleton in sight and they are the step");
         }
         return true;
     }

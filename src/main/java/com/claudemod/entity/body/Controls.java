@@ -184,6 +184,24 @@ public final class Controls {
         return true;
     }
 
+    /**
+     * His sprint-jump from where he stands flown ahead along dir with the game's own numbers (0.42 up, gravity 0.08 and its 0.98; along: what he has, the sprint's 0.2 and the ground's push on the take-off tick, the ground's 0.546 after it, then the air's 0.026 and 0.91; each tick down first, then along, as the game moves him):
+     * 1 it comes down on ground no more than a block under his feet with nothing met on the way; -1 his box meets a block's face coming down, or there is no such ground under the arc; 0 it meets one going up (too near to clear, or a roof).
+     * A step up is cleared from about 1.2 to 2.9 short of its face: nearer he is against it before he is over it, further he comes down against it, stops dead and jumps again from a stand (70 of 321 ticks on rough open ground, stage 1880).
+     */
+    public static int hopArc(Player p, Vec3 dir, double input) {
+        var lvl = p.level(); var box = p.getBoundingBox(); Vec3 dm = p.getDeltaMovement();
+        double v = dm.x * dir.x + dm.z * dir.z + 0.2 + 0.13 * input, x = 0, y = 0, vy = 0.42;
+        for (int k = 0; k < 16; k++) {
+            double ny = y + vy;
+            if (!lvl.noCollision(p, box.move(dir.x * x, ny, dir.z * x))) return vy > 0 ? 0 : ny > -1.6 ? 1 : -1; // (a roof going up; ground coming down)
+            double nx = x + v;
+            if (!lvl.noCollision(p, box.move(dir.x * nx, ny, dir.z * nx))) return vy > 0 ? 0 : -1; // (a block's face)
+            x = nx; y = ny; v = v * (k == 0 ? 0.546 : 0.91) + 0.026 * input; vy = (vy - 0.08) * 0.98;
+        }
+        return -1;
+    }
+
     /** Space bar. */
     public static final class Jump {
         private final Player p;
@@ -375,10 +393,16 @@ public final class Controls {
             // a player sprints wherever he's going (the user: sprinting and sprint-jumping are the default), walks only for the last couple of blocks, sneaking, eating, a shield up, or an empty stomach
             var path = nav.getPath();
             double left = path != null && !path.isDone() ? Math.sqrt(p.blockPosition().distSqr(path.getEndNode().asBlockPos())) : move.wantedDist(); // (to where the path he is on ends, not to the place it was asked for: a path that stops short of a pile 33 under the ground read as "33 to go" at its last node, the sprint and the hop kept, and he hopped over that node and back for 23 s, rehearsal 5 23:52 12-04; stage 1879)
+            if (path != null && !path.isDone() && p instanceof com.claudemod.entity.ClaudeEntity ce && ce.currentTask instanceof com.claudemod.entity.life.Task.GoTo cur && ce.tasks.peek() instanceof com.claudemod.entity.life.Task.GoTo nx) { // (a leg of a longer way: what is left runs on into the next leg where that goes on ahead. At each 10-block leg's end he dropped the sprint 2.5 short and the hop 4 short, 12 ticks a leg at a walk; stage 1880)
+                var end = path.getEndNode().asBlockPos(); double ax = end.getX() + 0.5 - p.getX(), az = end.getZ() + 0.5 - p.getZ(), bx = nx.pos().getX() - end.getX(), bz = nx.pos().getZ() - end.getZ(), al = Math.hypot(ax, az), bl = Math.hypot(bx, bz);
+                if (end.distSqr(cur.pos()) <= 6.25 && bl > 1 && Math.abs(nx.pos().getY() - end.getY()) <= 2 && (al < 0.5 || (ax * bx + az * bz) / (al * bl) > 0.7)) left += bl;
+            }
             boolean sprint = (speed > 1.1 || left > 2.5 || p.isUnderWater()) && p.zza > 0.5f && !p.isShiftKeyDown() && p.getFoodData().getFoodLevel() > 6 && !p.isUsingItem()
                     && (!p.isInWater() || p.isUnderWater() || p.isSwimming()); // (vanilla's client: no sprint in water with his head out unless swimming; the server alone let him keep the sprint's water speed paddling at the surface)
             if (sprint != p.isSprinting()) p.setSprinting(sprint); // (under water always: a player sprint-swims, and only the swim pose fits a 1-high flooded gap; 11-04 17:35 and 17:37 he drowned twice at 535,13,117 pressed under one, standing, 2 cells from air)
-            if (sprint && left > 4 && p.onGround() && !p.isInWater() && !jumpNow && p.getFoodData().getFoodLevel() >= 10 && (!com.claudemod.entity.ClaudeSpawner.testing || hopInTests) && openGround(p, walk.normalize())) jumpNow = true; // (off in the test box: its stages are a few blocks each, and a hop at a stage's edge reads as the wrong move) // sprint-jumping on open ground: faster, at a hunger price he can afford
+            int arc = sprint && p.onGround() && !p.isInWater() && (!com.claudemod.entity.ClaudeSpawner.testing || hopInTests) ? hopArc(p, walk.normalize(), 0.98 * scale) : 0; // (his jump from here flown ahead, hopArc)
+            if (jumpNow && arc < 0 && nav.wantsJump() && !jump.pressed() && !p.horizontalCollision) jumpNow = false; // (a step up ahead and this jump comes down against its face: on at a run, the jump that lands on it is a tick or two off; against the face it is taken as ever)
+            if (sprint && left > 4 && arc > 0 && p.onGround() && !p.isInWater() && !jumpNow && p.getFoodData().getFoodLevel() >= 10 && (!com.claudemod.entity.ClaudeSpawner.testing || hopInTests) && openGround(p, walk.normalize())) jumpNow = true; // (off in the test box: its stages are a few blocks each, and a hop at a stage's edge reads as the wrong move) // sprint-jumping on open ground: faster, at a hunger price he can afford
             if (jumpNow) p.setJumping(true);
         } else if (p.isSprinting()) {
             p.setSprinting(false);

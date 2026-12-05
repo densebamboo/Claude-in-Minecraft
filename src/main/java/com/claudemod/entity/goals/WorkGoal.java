@@ -1168,7 +1168,7 @@ public class WorkGoal extends Goal {
             if (g.onGround() && g.getY() >= stepUpTo.y - 0.01) { // up on it: a fresh look for a route from here, and if there's none, the next step right away
                 stepUpTick = -100;
                 BlockPos aim = standSpotBeside(pos);
-                g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 0.9);
+                g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0);
                 var p = g.getNavigation().getPath();
                 routeReaches = reaches(p, aim, within);
                 lastDist = Math.sqrt(g.blockPosition().distSqr(pos)); stuck = 121; // (past every wait: the next step right away if there's still no route)
@@ -1243,7 +1243,7 @@ public class WorkGoal extends Goal {
             // Vanilla pathing turns a solid target (a log, ore in a wall) into "the first air above it": the treetop.
             // Aim for an open spot beside it instead.
             BlockPos aim = standSpotBeside(pos);
-            g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 0.9);
+            g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0); // (1.0: the walker's speed is his forward input, Controls.apply, and 0.9 had every walk a tenth slow, 5.05 blocks a second of a sprint's 5.6; stage 1880)
             var path = g.getNavigation().getPath();
             routeReaches = reaches(path, aim, within);
             if (routeReaches && path != null && torchTooFar(path.getNodeCount() - path.getNextNodeIndex())) { g.getNavigation().stop(); return false; }
@@ -1597,7 +1597,7 @@ public class WorkGoal extends Goal {
         if (pos.getY() - g.getBlockY() >= 2 && stuck > stepWait && (g.getNavigation().isDone() || !routeReaches || stepPath == null || stepPath.getNodeCount() <= 1) && g.onGround() && (!g.isInWater() || com.claudemod.entity.body.Controls.wading(g)) && !walkNoDig
                 && !(Math.abs(pos.getY() - g.getBlockY()) > 6 && com.claudemod.director.ClaudeLife.inHisMine(g, g.blockPosition()) && stuck <= 120)) { // (in his mine: out by his stairs, not a new hole up; unless no route turns up in 6s, then he cuts his way like anyone would)
             if (stepPath != null && stepPath.getNodeCount() >= 4 && !stepPath.isDone() && pathGetsCloser(stepPath, Vec3.atCenterOf(pos))) { // a route part of the way: walk that first, cut steps only where it ends
-                g.getNavigation().moveTo(stepPath, 0.9);
+                g.getNavigation().moveTo(stepPath, 1.0);
                 if (g.tickCount % 100 < 2 || stuck > stepWait + 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] stuck {} ticks at {} on the walk to {} ({} off): a route part of the way, node {}/{} ending {}, walked first, no steps cut yet (WorkGoal.walkTo step cutter)", stuck, g.blockPosition().toShortString(), pos.toShortString(), (int) d, stepPath.getNextNodeIndex(), stepPath.getNodeCount(), stepPath.getEndNode() == null ? "-" : stepPath.getEndNode().asBlockPos().toShortString()); // (D2D review 49/51, live 22:28 11-07: 2 min at -225,-34,-18 with a short path 2/44 he spun on, the cutter never ran; unproven which branch held it, this says)
                 stuck = 30;
                 return false;
@@ -2085,7 +2085,7 @@ public class WorkGoal extends Goal {
         boolean endsInReach = !(path != null && path.getNodeCount() <= 1 && Math.sqrt(g.blockPosition().distSqr(pos)) > REACH + 1); // (vanilla calls a 1-node path from where he stands "reached" for a block 6 off down a shaft: 4 walks to nowhere, then "gave up", the planned way never asked; stage 1548)
         if (path != null && path.canReach() && endsInReach && !bodyRefused && !roundabout && !wetSpot) {
             if (approachTries > 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] approach try {} to {}: the walk to {} ({} nodes, ends {}) again, the last one ended with him {} off it (WorkGoal.approach)", approachTries, pos.toShortString(), spot.toShortString(), path.getNodeCount(), path.getEndNode() == null ? "-" : path.getEndNode().asBlockPos().toShortString(), String.format("%.1f", Math.sqrt(g.blockPosition().distSqr(spot))));
-            g.getNavigation().moveTo(path, 0.9);
+            g.getNavigation().moveTo(path, 1.0);
             return false;
         }
         // Leaves in the way (a bushy tree, a low canopy): punch through them like a player, then try again.

@@ -65,6 +65,7 @@ public final class DeathLog {
     /** He just died and these items fell: a new pending entry. */
     public static void died(ClaudeEntity g, ServerLevel level, BlockPos at, List<ItemEntity> fell) {
         if (fell.isEmpty()) return;
+        com.claudemod.director.ClaudeLife.ownAgain(g, fell); // (what a death is filed with is his: live markOwnDrops has it already, a stage files one directly; onLeave tells only his own)
         Map<String, Integer> what = new TreeMap<>();
         for (ItemEntity i : fell) what.merge(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath(), i.getItem().getCount(), Integer::sum);
         StringBuilder sb = new StringBuilder(); what.forEach((k, v) -> sb.append(sb.length() == 0 ? "" : ", ").append(k).append(v > 1 ? " " + v : ""));
@@ -106,6 +107,7 @@ public final class DeathLog {
         if (!(e.getEntity() instanceof ItemEntity it) || !(e.getLevel() instanceof ServerLevel level)) return;
         var r = it.getRemovalReason();
         if (r == null || r == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK || r == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER || r == net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION) return;
+        if (!com.claudemod.director.ClaudeLife.ownDropId(it)) return; // (only what fell there is off his pile: what he digs and picks up within 8 of it was told as the pile's, three at one block a CONFLICT; stage 1881)
         String dim = level.dimension().location().getPath(); BlockPos p = it.blockPosition();
         if (all != null) for (var en : all.entrySet()) for (Death d : en.getValue()) if (d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= 8 * 8) {
             String why = it.getItem().isEmpty() ? "picked up (or merged)" : r == net.minecraft.world.entity.Entity.RemovalReason.KILLED ? "destroyed (fire, lava, cactus, explosion)" : it.getAge() >= it.lifespan ? "despawned" : "discarded (" + r + ")"; /* (lifespan: NeoForge's, 6000 unless a mod set it) */

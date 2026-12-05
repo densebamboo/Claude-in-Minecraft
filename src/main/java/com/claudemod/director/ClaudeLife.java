@@ -1397,6 +1397,7 @@ public final class ClaudeLife {
         return level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(r), i -> i.isAlive() && ownDrops.containsKey(i.getUUID()) && !g.isGift(i));
     }
     /** One of his own dropped things (he knows when it fell: its clock is his to read). */
+    public static boolean ownDropId(net.minecraft.world.entity.item.ItemEntity i) { return ownDrops != null && ownDrops.containsKey(i.getUUID()); } // (whose-ever he is: DeathLog.onLeave has the item, not him)
     public static boolean ownDrop(ClaudeEntity g, net.minecraft.world.entity.item.ItemEntity i) { return ownDrops != null && ownDrops.containsKey(i.getUUID()) && !g.isGift(i); }
 
     private static java.util.Set<BlockPos> litterSeen; static java.util.Set<BlockPos> litterSeen() { if (litterSeen == null) litterSeen = new java.util.HashSet<>(); if (litterSeen.size() > 500) litterSeen.clear(); return litterSeen; }
@@ -2101,8 +2102,7 @@ public final class ClaudeLife {
                     return runSkill(g, player, new Skills.Step("recover_drops", "", 1, st.where()));
                 }
                 // meat, leather, wool, feathers come from animals: hunt them instead of looking for blocks
-                String animal0 = java.util.Map.ofEntries(java.util.Map.entry("beef", "cow"), java.util.Map.entry("leather", "cow"), java.util.Map.entry("porkchop", "pig"), java.util.Map.entry("mutton", "sheep"), java.util.Map.entry("wool", "sheep"),
-                        java.util.Map.entry("chicken", "chicken"), java.util.Map.entry("feather", "chicken"), java.util.Map.entry("rabbit", "rabbit"), java.util.Map.entry("salmon", "salmon"), java.util.Map.entry("cod", "cod")).get(target.endsWith("_wool") ? "wool" : target.replace("raw_", "").replace("cooked_", ""));
+                String animal0 = preyOf(target);
                 String animal = "pig".equals(animal0) && level.dimensionType().ultraWarm() ? "hoglin" : animal0; // the Nether's pork
                 if (animal != null) {
                     if (g.getHealth() > 6) { String no = null; boolean upTop0 = level.canSeeSky(g.blockPosition()) || g.getBlockY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8;
@@ -2116,9 +2116,9 @@ public final class ClaudeLife {
                           int n = (int) Math.ceil(Kit.foodAsk(g).count() / com.claudemod.entity.life.Weights.w("kit.rod_food_share", 0.72));
                           g.skillQueue.addFirst(new Skills.Step("fish", "", n)); com.claudemod.ClaudeMod.LOGGER.info("[Claude skill] collect {}: the kit's food pick is a rod at the water, {} casts' worth of fish for it instead (ClaudeLife.collect)", target, n);
                           return "the kit's pick is a rod at the water: fishing instead of " + target; } }
-                    boolean kitSays = !g.commandActive && Kit.foodAsk(g) != null; // his own errand with the kit's priced pick: that animal is the hunt (live 23:17:52: "hunting 6 cow for beef", every kill a salmon, the smelt of cooked_beef with no beef, 3 rounds); no other food mob taken in, no swap that flips back (live 19:53:53)
+                    boolean kitSays = !g.commandActive && Kit.foodAsk(g) != null, foodHunt = Set.of("beef", "porkchop", "mutton", "chicken", "salmon", "cod").contains(target.replace("raw_", "").replace("cooked_", "")); /* (a hunt for feathers, leather or wool is for that animal alone: stage 1883) */ // his own errand with the kit's priced pick: that animal is the hunt (live 23:17:52: "hunting 6 cow for beef", every kill a salmon, the smelt of cooked_beef with no beef, 3 rounds); no other food mob taken in, no swap that flips back (live 19:53:53)
                     var herd = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, area, // (animals, and the fish in the river: a player with nothing hunts what's there)
-                            e -> e.isAlive() && !(e instanceof net.minecraft.world.entity.AgeableMob am0 && am0.isBaby()) && /* (no height or surface cut: the walk check below (preyWalk, as the kit prices) decides; a cow 10 below under an overhang, a 43 walk, was "no cow in sight" and he fished for beef, D2D 191949-60, stage 1644) */ (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(animal) || !kitSays && Set.of("cow", "pig", "sheep", "chicken", "salmon", "cod").contains(animal) && Set.of("cow", "pig", "sheep", "chicken", "salmon", "cod").contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath()) && !(e instanceof net.minecraft.world.entity.AgeableMob am && am.isBaby())) && (!(e instanceof net.minecraft.world.entity.animal.WaterAnimal) || shallowFish(level, e))); // food is food (the user): a cod hunt takes the salmon and chickens beside him too, nearest first // (deep fish only: the attack skips each one on sight, 13 "attacks" and no food)
+                            e -> e.isAlive() && !(e instanceof net.minecraft.world.entity.AgeableMob am0 && am0.isBaby()) && /* (no height or surface cut: the walk check below (preyWalk, as the kit prices) decides; a cow 10 below under an overhang, a 43 walk, was "no cow in sight" and he fished for beef, D2D 191949-60, stage 1644) */ (BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(animal) || !kitSays && foodHunt && Set.of("cow", "pig", "sheep", "chicken", "salmon", "cod").contains(animal) && Set.of("cow", "pig", "sheep", "chicken", "salmon", "cod").contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath()) && !(e instanceof net.minecraft.world.entity.AgeableMob am && am.isBaby())) && (!(e instanceof net.minecraft.world.entity.animal.WaterAnimal) || shallowFish(level, e))); // food is food (the user): a cod hunt takes the salmon and chickens beside him too, nearest first // (deep fish only: the attack skips each one on sight, 13 "attacks" and no food)
                     String product0 = target.replace("raw_", "").replace("cooked_", "");
                     java.util.Map<java.util.UUID, Double> walkMemo = new java.util.HashMap<>(); // the real walk to each animal, worked out once per look
                     java.util.function.ToDoubleFunction<net.minecraft.world.entity.Entity> walk0 = pe -> walkMemo.computeIfAbsent(pe.getUUID(), k0 -> preyWalk(g, level, pe));
@@ -5720,6 +5720,8 @@ public final class ClaudeLife {
      *  Stays on him: two of each pick (stone for rock, iron for ore), the best of every other tool or weapon kind, one gold armour piece (the Nether's), the best armour per slot, 64 logs, and all his kit.
      *  Null: keep it; else why it's spare. His chests count as his pack: a craft or a trip takes it back out. */
     /** A cheap spare to make room with when nothing on him is junk: what a player tosses first (D2D 11-11). Null when it isn't one. */
+    /** The animal a hunt for this drop is after (out of runSkill0, which is at the JVM's 64 KB a method: a line more there is "code too large"). */
+    private static String preyOf(String target) { return java.util.Map.ofEntries(java.util.Map.entry("beef", "cow"), java.util.Map.entry("leather", "cow"), java.util.Map.entry("porkchop", "pig"), java.util.Map.entry("mutton", "sheep"), java.util.Map.entry("wool", "sheep"), java.util.Map.entry("chicken", "chicken"), java.util.Map.entry("feather", "chicken"), java.util.Map.entry("rabbit", "rabbit"), java.util.Map.entry("salmon", "salmon"), java.util.Map.entry("cod", "cod")).get(target.endsWith("_wool") ? "wool" : target.replace("raw_", "").replace("cooked_", "")); }
     static String cheapSpare(ClaudeEntity g, net.minecraft.world.entity.player.Inventory inv, ItemStack st) {
         Item it = st.getItem();
         if (it == Items.BONE) return "bone";
@@ -5910,6 +5912,7 @@ public final class ClaudeLife {
                         || it == Items.TORCH || it == Items.COAL || it == Items.CHARCOAL || it == Items.STICK || it instanceof net.minecraft.world.item.BucketItem || it == Items.OBSIDIAN || it == Items.ENDER_PEARL || it == Items.BLAZE_ROD || it == Items.FLINT_AND_STEEL
                         || it == Items.CRAFTING_TABLE || it == Items.FURNACE || it == Items.CHEST || it == Items.COBBLESTONE || it == Items.COBBLED_DEEPSLATE
                         || id.contains("diamond") || id.contains("emerald") || id.contains("ingot") || id.startsWith("raw_") || id.endsWith("_ore") || id.contains("lapis") || id.contains("redstone");
+                if (need.computeIfAbsent(it, x -> neededByPlan(g, x))) continue; // (what a queued step needs is not the slot emptied, as it is never junk above: the 1 flint dug for the plan's arrows went under 3 rotten flesh and 64 sticks, "craft arrow -> missing flint", live 01:32 12-05; stage 1883)
                 if (com.claudemod.entity.life.Watchdog.valuable(st) || it == Items.BOW || it == Items.CROSSBOW || it == Items.SHIELD || it == Items.TRIDENT) continue; // never thrown, spare or not: his chest takes it on the next round, or it stays on him (stash-valuables rule; live 13:22 11-11 the spare iron leggings went, D2D THREW_VALUABLE 52; stage 1515)
                 String spare = spareGear(g, st, i); if (spare == null) spare = cheapSpare(g, inv, st); // cheap spares first: a wooden or stone tool he has better of, bone, rotten flesh or pufferfish with other food on him, flint, sticks with wood on him, a 2nd table or flint and steel (D2D review 65: his netherrack had gone first; stage 1508)
                 if (keep && spare == null) continue;
@@ -14536,7 +14539,7 @@ public final class ClaudeLife {
         int pearlGoal = pearlGoal(g, level, pearls + eyes, eyes + have.applyAsInt(Items.BLAZE_POWDER) + 2 * have.applyAsInt(Items.BLAZE_ROD)); // (the pearl row is done at what pays, not at the frame's 12: stage 1882)
         boolean prep = gold && food >= 16 && blocks >= 64 && fns > 0 && !bowToHand || rods >= rodsNeed; // (with no bow to be had the Nether goes ahead: a ghast's fireball can be hit back; with the rods for the eyes still to make in hand the Nether's must is behind him)
         int strIn = 0; for (var sp : strSpots) strIn += sp.count();
-        boolean arrowsWait = !endBow && bowsOn > 0 && !away && dayHere(level) && arrows == arrowsOn && !(feathers > 0 && have.applyAsInt(Items.FLINT) > 0) && eyes > 0 && com.claudemod.entity.life.PortalMap.endPortal(g) == null; // (the bow on him, none in his chests, nothing to craft them from, by day: arrows only the night's skeletons give are no gate now; the stronghold search needs none of them. Live 15:24-15:31 12-04 he stood doing nothing till dusk, the stronghold unfound: stage 1847)
+        boolean arrowsWait = !endBow && bowsOn > 0 && !away && (dayHere(level) ? arrows == arrowsOn && !(feathers > 0 && have.applyAsInt(Items.FLINT) > 0) : arrowsNoneNow(g, level)) /* (by night as by day: no way to them right now is no gate, stage 1884) */ && eyes > 0 && com.claudemod.entity.life.PortalMap.endPortal(g) == null; // (the bow on him, none in his chests, nothing to craft them from, by day: arrows only the night's skeletons give are no gate now; the stronghold search needs none of them. Live 15:24-15:31 12-04 he stood doing nothing till dusk, the stronghold unfound: stage 1847)
         String strHow = (strSpots.isEmpty() ? "" : strIn + " string in your chests (nearest " + strSpots.get(0).count() + " at " + strSpots.get(0).pos().toShortString() + ", " + strSpots.get(0).dist() + " blocks off); ") + "spiders at night, a mineshaft's cobwebs";
         return new String[][] {
             {missing.isEmpty() || Kit.behind(g) ? "x" : "", (Kit.behind(g) && !missing.isEmpty() ? "(behind you for now: the overworld's, finished when you're home) " : "") + (Kit.netherDone(g) ? "the dragon kit: full diamond armor and tools, a shield, a bucket" : (g.ironSetMade ? "the Nether kit: a diamond piece for each bare armor slot (your first iron set is made: no second iron set; a lava-blocked diamond face means another branch or a fresh tunnel, never iron armor), the diamond pick, a sword, a shield, a bucket (a gold piece if he has one)" : "the Nether kit: armor iron or better, the diamond pick, a sword, a shield, a bucket (a gold piece if he has one; never a wait for diamond armor)")) + (missing.isEmpty() ? "" : " (missing " + Kit.describe(missing) + ")"), "gear_up", "gear_up"},
@@ -14574,6 +14577,16 @@ public final class ClaudeLife {
         if (pick == null || !pick.name().equals("wait for the night")) return null;
         ClaudeMod.LOGGER.info("[Claude life] get_arrows: by day with nothing to get them from ({}): they wait for the night, no chicken search (ClaudeLife.getArrows)", seen);
         return "failed: it's day, the arrows wait for the night's skeletons (" + seen + "; a chicken search with none known ~" + (int) search + " s, not worth it now" + (hard ? "" : ": the bow isn't the run's must yet") + ")";
+    }
+    private static java.util.Map<java.util.UUID, Object[]> nightArrows; private static boolean nightArrowsIn; // {tick, none}: read once a second (static: fields added live start null)
+    /** By night: nothing to get arrows from right now (get_arrows asked dry: no skeleton in his senses he is fit for, none in his chests, no flint and feathers to be had), so the bow row waits as it does by day and the run goes on to what needs none of them. Live 01:39-01:48 12-05: night, 13 arrows of 32, the card's NEXT the bow row all the same, get_arrows "done: no arrows to be had right now", planned again: 25 plans in 9 minutes with the stronghold unfound (stage 1884). */
+    private static boolean arrowsNoneNow(ClaudeEntity g, ServerLevel level) {
+        if (nightArrowsIn) return false; // (get_arrows reads this card for its own reach, bowHard: that read takes the row as open)
+        if (nightArrows == null) nightArrows = new java.util.HashMap<>();
+        Object[] m = nightArrows.get(g.getUUID());
+        if (m != null && g.tickCount >= (int) m[0] && g.tickCount - (int) m[0] < 20) return (boolean) m[1];
+        boolean none; nightArrowsIn = true; try { none = arrowsNone(g, level, 32) != null; } finally { nightArrowsIn = false; }
+        nightArrows.put(g.getUUID(), new Object[] {g.tickCount, none}); return none;
     }
     /** The bow is the dragon run's next must (everything before it done): his string anywhere is worth the walk now. */
     public static boolean bowHard(ClaudeEntity g, ServerLevel level) {

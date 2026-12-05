@@ -10686,6 +10686,8 @@ public final class ClaudeBodyTest {
             case 1887: return st1887(stage, t, c, h, level, mock);
             case 1888: return st1888(stage, t, c, h, level, mock);
             case 1889: return st1889(stage, t, c, h, level, mock);
+            case 1891: return st1891(stage, t, c, h, level, mock);
+            case 1892: return st1892(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36795,6 +36797,85 @@ public final class ClaudeBodyTest {
             check(!s1889Up1, "a breath cloud (radius 4) over his climb to the caged crystal: pillaring up into it (" + s1889Seen + ")");
             check(up2, "the cloud gone: no pillar up to the cage (" + q + ";" + s1889Seen + ")");
             pass(stage, t, "no climb into the breath over the cage's pillar; up once it's gone");
+        }
+        return true;
+    }
+
+    /** Stage 1891: the arrows on the way, not by waiting. Live 12-05, the End portal lit, the bow row the run's next must with 21-23 arrows of 32: by day "wait for the night ~597 s" on the spot, by night "done: no arrows to be had right now" and the plan's next step a bed 1315 blocks the other way (04:31). Every step left of the run is at the stronghold, and what arrows come from (the night's skeletons, gravel for flint) is met on the way: the End portal's way in 300 off, by day and (geared) by night, get_arrows walks a stretch on toward it and asks again; within 64 of it it is as before. */
+    private static boolean st1891(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        var pm = com.claudemod.entity.life.PortalMap.net(c);
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon";
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 1)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 22)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 26));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            btKit(c); com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(1800, 0, 0)); pm.endPortal = o.offset(300, -40, 0); pm.endWayIn = o.offset(300, 0, 0);
+            c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 20) {
+            c.tasks.clear(); c.skillQueue.clear(); btKit(c);
+            String card = com.claudemod.director.ClaudeLife.dragonPath(c, level); int x0 = c.getBlockX();
+            String day = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "get_arrows", "arrow@32", 10);
+            boolean walk1 = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo gt && gt.pos().getX() >= x0 + 20), again1 = c.skillQueue.stream().anyMatch(s -> s.skill().equals("get_arrows")); String q1 = c.tasks.stream().limit(3).toList() + " " + c.skillQueue; c.tasks.clear(); c.skillQueue.clear();
+            level.setDayTime(18000);
+            String night = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "get_arrows", "arrow@32", 10);
+            boolean walk2 = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo gt && gt.pos().getX() >= x0 + 20) && c.skillQueue.stream().anyMatch(s -> s.skill().equals("get_arrows")); c.tasks.clear(); c.skillQueue.clear();
+            level.setDayTime(6000); pm.endPortal = o.offset(30, -40, 0); pm.endWayIn = o.offset(30, 0, 0);
+            String near = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "get_arrows", "arrow@32", 10); c.tasks.clear(); c.skillQueue.clear();
+            c.playerGoal = null; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); pm.endPortal = null; pm.endWayIn = null;
+            hEnd(c, level, o);
+            check(card.contains("NEXT: a bow and 32 arrows"), "set up: the bow row isn't the run's next: " + card);
+            check(walk1 && again1, "by day, the End portal's way in 300 off, 22 arrows of 32: no stretch on toward it with the arrows asked again: " + day + " | " + q1);
+            check(walk2, "by night, geared, the way in 300 off: no stretch on toward it: " + night);
+            check(!near.startsWith("on toward"), "30 off the way in: still walking on: " + near);
+            pass(stage, t, "the way in 300 off: on toward it by day and by night, the arrows asked again from there; 30 off: " + (near.length() > 60 ? near.substring(0, 60) : near));
+        }
+        return true;
+    }
+
+    private static int s1892At = -1;
+    /** Stage 1892: gravel in his pocket is flint. Live 04:31 12-05: 17 gravel on him from the patch he dug, feathers and sticks to hand, "no arrows to be had right now (no flint, no gravel in sight)", and 8 s on a full pack threw the 17 out as junk. A full pack with 5 gravel and 4 dirt, the arrows short and no flint: the dirt goes, the gravel stays; then get_arrows sets the gravel down and breaks it again till the flint drops, and the arrows are made (4 game minutes at most: one break in ten drops it). */
+    private static boolean st1892(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s1892At = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        var pm = com.claudemod.entity.life.PortalMap.net(c);
+        Runnable tidy = () -> { c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); pm.endPortal = null; pm.endWayIn = null; for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(3, 1, 3))) if (level.getBlockState(q).is(Blocks.GRAVEL) || level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o); };
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon";
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 1)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 22)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 26)); c.getInventory().add(new ItemStack(Items.FEATHER, 6)); c.getInventory().add(new ItemStack(Items.STICK, 8));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            btKit(c); com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(1800, 0, 0)); pm.endPortal = o.offset(20, -40, 0); pm.endWayIn = o.offset(20, 0, 0);
+            c.getInventory().add(new ItemStack(Items.GRAVEL, 5)); c.getInventory().add(new ItemStack(Items.DIRT, 4));
+            for (int i = 0; i < c.getInventory().items.size(); i++) if (c.getInventory().items.get(i).isEmpty()) c.getInventory().items.set(i, new ItemStack(Items.OAK_LOG, 64)); // (a full pack, as live)
+            c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 20) com.claudemod.director.ClaudeLife.dumpJunkTest(c);
+        if (t[0] == 50) {
+            int gravel = c.inventory.count(s -> s.is(Items.GRAVEL)), dirt = c.inventory.count(s -> s.is(Items.DIRT));
+            c.tasks.clear(); c.skillQueue.clear(); boolean log1 = false; for (int i = 0; i < c.getInventory().items.size(); i++) if (c.getInventory().items.get(i).is(Items.OAK_LOG)) { if (log1) c.getInventory().items.set(i, ItemStack.EMPTY); log1 = true; }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+            if (gravel < 5) { tidy.run(); check(false, "a full pack, the arrows short of flint: the gravel that is his flint thrown out as junk (" + gravel + " of 5 left, dirt " + dirt + " of 4)"); return true; }
+            btKit(c); String card = com.claudemod.director.ClaudeLife.dragonPath(c, level);
+            String ga = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "get_arrows", "arrow@32", 10);
+            boolean cyc = c.tasks.stream().anyMatch(x -> x instanceof Task.Place pl && pl.item() == Items.GRAVEL) && c.tasks.stream().anyMatch(x -> x instanceof Task.Break);
+            if (!cyc || !card.contains("NEXT: a bow and 32 arrows")) { String q = c.tasks.stream().limit(4).toList().toString(); tidy.run(); check(card.contains("NEXT: a bow and 32 arrows"), "set up: the bow row isn't the run's next: " + card); check(false, "5 gravel in his pocket, feathers and sticks, no flint: not set down and broken for it: " + ga + " | " + q); return true; }
+            s1892At = t[0];
+        }
+        if (s1892At > 0 && t[0] > s1892At) {
+            int arrows = c.inventory.count(s -> s.is(Items.ARROW));
+            if (arrows >= 26 || t[0] - s1892At >= 20 * 240) {
+                int took = t[0] - s1892At, gl = c.inventory.count(s -> s.is(Items.GRAVEL)), fl = c.inventory.count(s -> s.is(Items.FLINT)); String last = c.lastSkillLine;
+                tidy.run();
+                check(arrows >= 26, "5 gravel set down and broken again for 4 game minutes: no arrows made (" + arrows + " on him, " + gl + " gravel, " + fl + " flint; last: " + last + ")");
+                pass(stage, t, "the gravel kept from the junk toss, set down and broken till the flint dropped: " + arrows + " arrows in " + took / 20 + " s");
+            }
         }
         return true;
     }

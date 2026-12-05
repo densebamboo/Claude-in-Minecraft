@@ -5872,6 +5872,7 @@ public final class ClaudeLife {
             boolean cobble = st.is(Items.COBBLESTONE) || st.is(Items.COBBLED_DEEPSLATE) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE); // (blackstone: stone for his tools and furnaces, in the two stacks; netherrack too: his Nether building block, booths and bridges)
             if (st.is(Items.COBBLED_DEEPSLATE) && deepslateWanted(g)) { kept.merge(Items.COBBLESTONE, 1, Integer::sum); continue; } // the highway's block, his to lay (D2D reviews 943/125: a full pack threw out 53 of it as junk); and his stone too: cobble on top of it is spare (live 02:03 11-07: 645 deepslate and 2 stacks of cobble kept, 0 slots free, fishing with nowhere for the catch; the user: highway trips are deepslate only)
             if (cobble && kept.merge(Items.COBBLESTONE, 1, Integer::sum) <= 2) continue; // two stacks of stone all told, cobble and cobbled deepslate together, as a player keeps (live 10:18 World 15: two of each, 238 stone in 4 slots, and the sugar dropped and picked back up every 7 s instead)
+            if (st.is(Items.GRAVEL) && flintWanted(g)) continue; // (gravel is his flint while the arrows are short of it: 17 thrown out 8 s after "no flint", live 04:31:39 12-05, stage 1892)
             if (st.is(Items.ROTTEN_FLESH) && Kit.foodShort(g) > 0) continue; /* (short whatever the pick: "as he is" asks for none; live 22:06:57 11-12, 72 short, 29 thrown, D2D 220814-80, stage 1628) */ // food while his kit is short (D2D review 092303-39 11-07: 2 rotten flesh thrown out twice, 92 food points short)
             if (!cobble && need.getOrDefault(st.getItem(), false)) continue; // (a queued step needs it: never junk)
             if (!cobble && !junk.contains(st.getItem()) && !superseded(g, st, i)) continue;
@@ -14624,6 +14625,8 @@ public final class ClaudeLife {
     }
 
     /** Fit to pick a fight for a drop (not self-defence): a proper sword, health, food to heal on after, and at night geared for the open (the night-work rule). Null: fit; else why not. */
+    /** The dragon's arrows short with the bow on him and no flint: gravel on him is what the flint comes from (getArrows sets it down and breaks it again), not junk. */
+    static boolean flintWanted(ClaudeEntity g) { return g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon") && g.inventory.count(s -> s.is(Items.BOW)) > 0 && g.inventory.count(s -> s.is(Items.ARROW)) < 32 && g.inventory.count(s -> s.is(Items.FLINT)) == 0; }
     /** Why he stays up tonight for arrows (null: he sleeps). The bow row is the dragon run's next open row, its 32 arrows short with the bow on him, overworld, and he is geared for a night fight as for string: the night's skeletons are what the run waited the day for. Live 03:38-03:48 12-05: "wait for the night ~172 s" by day, into a bed at dusk, "wait for the night ~597 s" in the morning, round and round, ten minutes a turn (stage 1888). */
     public static String upForArrows(ClaudeEntity g, ServerLevel level) {
         if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || g.playerGoal == null || !g.playerGoal.toLowerCase().contains("dragon")) return null;
@@ -14915,6 +14918,15 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.info("[Claude life] get_arrows: flint for the arrows in his chest at {}, {} blocks off: getting {} (ClaudeLife.getArrows)", fs.pos().toShortString(), fs.dist(), take);
                 return "my flint is in my chest at " + fs.pos().toShortString() + " (" + fs.dist() + " blocks off), getting " + take + " for the arrows";
             }
+            int pocket = g.inventory.count(s -> s.is(Items.GRAVEL));
+            if (pocket > 0) { BlockPos fe0 = g.blockPosition(), put = null; // gravel in his pocket is flint: set down and broken again, one in ten drops it and the rest comes back for the next go (live 04:31 12-05: 17 gravel on him, "no flint, no gravel in sight", and the 17 thrown out as junk 8 s on; stage 1892)
+                for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos c0 = fe0.relative(d0); if (level.getBlockState(c0).canBeReplaced() && level.getFluidState(c0).isEmpty() && !level.getBlockState(c0.below()).getCollisionShape(level, c0.below()).isEmpty() && level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(c0)).isEmpty()) { put = c0.immutable(); break; } }
+                if (put != null) { if (dry) return null;
+                    int n = Math.min(pocket, 4); for (int q = 0; q < n; q++) { g.tasks.add(new Task.Place(put, Items.GRAVEL)); g.tasks.add(new Task.Break(put)); g.tasks.add(new Task.Pickup(40)); }
+                    g.skillQueue.addFirst(again); com.claudemod.entity.life.MindLog.drawCycleUntil = System.currentTimeMillis() + 20_000;
+                    ClaudeMod.LOGGER.info("[Claude life] get_arrows: no flint, {} gravel in his pocket: set down at {} and broken again, {} goes, till the flint drops (ClaudeLife.getArrows)", pocket, put.toShortString(), n);
+                    return "breaking my own gravel for flint: set down and dug again (" + pocket + " on me; about one in ten drops it, the rest comes back)";
+                } }
             List<BlockPos> gravel = findAll(level, g.blockPosition(), 16, b -> b.is(Blocks.GRAVEL), 32); gravel.removeIf(p -> !canSee(g, level, p));
             if (!gravel.isEmpty()) { if (dry) return null;
                 int n = Math.min(gravel.size(), 8);
@@ -14941,6 +14953,17 @@ public final class ClaudeLife {
             featherWhy = "no feathers" + (hens.isEmpty() ? ", no chicken about" : "") + (fe != null ? ", my feathers are " + fe.dist() + " blocks off" : "");
         }
         String seen = on + " arrows on me, " + (spot == null ? "none in my chests" : spot.count() + " in my chest " + spot.dist() + " blocks off") + ", no skeleton about" + (prey != null ? " I'm fit for" : "") + (flintWhy != null ? ", " + flintWhy : "") + (featherWhy != null ? ", " + featherWhy : "");
+        if (hard && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && com.claudemod.entity.life.PortalMap.endPortal(g) != null) { // the End portal lit and the arrows the run's last want: every step left is at the stronghold, and what arrows come from (the night's skeletons, gravel for flint, chickens) is met on the way there, not by standing: a stretch on toward it, then this again (live 04:31 12-05: "no arrows to be had right now", the plan's next a bed 1315 blocks the other way; by day "wait for the night ~597 s" on the spot; stage 1891)
+            var pn = com.claudemod.entity.life.PortalMap.net(g); BlockPos to = pn.endWayIn != null ? pn.endWayIn : com.claudemod.entity.life.PortalMap.endPortal(g); boolean night = !dayHere(level);
+            double dx = to.getX() + 0.5 - g.getX(), dz = to.getZ() + 0.5 - g.getZ(), d = Math.hypot(dx, dz);
+            if (d > 64 && (!night || upForArrows(g, level) != null)) { if (dry) return null;
+                List<Task> legs; com.claudemod.entity.nav.NetherRoute.capped = true; try { legs = com.claudemod.entity.nav.Route.expand(g, level, to, 3); } finally { com.claudemod.entity.nav.NetherRoute.capped = false; }
+                int k = 0; if (legs != null && !com.claudemod.entity.nav.Route.walkerTakes(legs)) for (Task leg : legs) { g.tasks.add(leg); k++; if (leg instanceof Task.GoTo gt && Math.hypot(gt.pos().getX() + 0.5 - g.getX(), gt.pos().getZ() + 0.5 - g.getZ()) >= 64) break; } // (his route's own legs, the first 64 blocks of them: the look for skeletons and gravel again from there)
+                if (k == 0) { BlockPos p = BlockPos.containing(g.getX() + dx / d * 40, g.getY(), g.getZ() + dz / d * 40); g.tasks.add(new Task.GoTo(level.isLoaded(p) ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p) : p, 3)); }
+                g.skillQueue.addFirst(again);
+                ClaudeMod.LOGGER.info("[Claude life] get_arrows: nothing to get arrows from here ({}); the End portal's way in at {} is {} blocks off and all that's left is there: a stretch on toward it ({}), then the look again (ClaudeLife.getArrows)", seen, to.toShortString(), (int) d, k > 0 ? k + " leg(s) of his route" : "40 blocks, no route");
+                return "on toward the End portal's way in at " + to.toShortString() + " (" + (int) d + " blocks off; all that's left of the run is there), taking what the way shows: " + (night ? "the night's skeletons" : "gravel for flint, chickens, and the night's skeletons once it's dark") + " (" + on + " of " + goal + " arrows on me)";
+            } }
         if (dry) return seen;
         String fletch = ""; { var vil = knownVillage(g, 600, s0 -> s0.sure()); final boolean vSure = vil != null; if (vil == null) vil = knownVillage(g, 600, s0 -> true); /* (a village by its bell first; buildings alone are said as buildings: live 14:15 12-04 stairs and planks seen in passing were "the village you saw", and he walked 600 blocks between three such spots with never a villager in sight, stage 1841) */ if (vil != null) { BlockPos vc = vil.nearestCell(g.position()); fletch = "; or trade for them. " + Knowledge.tradesOf(level, Items.ARROW).trim() + " (" + (vSure ? "the village you saw is " : "what you saw that may be a village (" + vil.block() + ", " + vil.size() + " block(s) of it), with no bell and no villager seen there yet, is ") + (int) Math.sqrt(vc.distToCenterSqr(g.position())) + " blocks off at " + vc.toShortString() + (vSure ? ": go_to village, then find villager, use_entity villager fletcher, gui trade <n>)" : ": a look there first, find villager says who is about)"); } } // (a player's other way to a quiver, said where the usual ones run dry: his to weigh)
         String waitDay = arrowsWaitDay(g, level, hard, seen); if (waitDay != null) return waitDay + fletch;

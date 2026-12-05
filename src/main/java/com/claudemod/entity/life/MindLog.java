@@ -60,7 +60,10 @@ public final class MindLog {
     private static final java.util.Map<String, java.util.ArrayDeque<Long>> seen = new java.util.HashMap<>();
     private static final java.util.List<String> pending = new java.util.ArrayList<>();
     private static String prev = "", prevKey = "";
+    /** Till when (wall ms) his flint draw runs: his own gravel set down and dug again, one go in ten the flint. The same spot and words each go by design: a draw, no fight (ClaudeLife.getArrows, stage 1892). */
+    public static volatile long drawCycleUntil;
     private static void watch(String m, long now) {
+        if (now < drawCycleUntil && m.toLowerCase().contains("gravel")) return;
         String key = m.replaceAll("\\([^()]*\\)", "").replaceAll("\\d+ ?s ago|after \\d+ ticks|\\d+ ticks|\\d+ s\\b|\\d+s\\b", "#").trim(); // (the timings and the "(he's at ...)" asides change; the spot and the words don't)
         if (!key.matches(".*-?\\d+, -?\\d+, -?\\d+.*")) return; // a conflict is about a spot: a line naming none (a fall waited out, "made a sword") is just the same news again
         if (m.contains("not counted (ended at once: paused for") || m.startsWith("[Claude dig]") && m.contains(" job(s) in reach at ") && m.contains(" done first, then the walk")) return; // a walk paused for the jobs in reach, done, and on: progress each time, not a fight (live 12:51 11-09, conflicts 70/71, stage 1277)

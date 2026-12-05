@@ -107,6 +107,7 @@ public final class StrongholdRoom {
             List<BlockPos> tr = PortalMap.endTrail(g);
             if (tr.size() >= 2) { // the way he walked there: the nearest point of it, then on along it toward the portal
                 int i = 0; double bd = Double.MAX_VALUE; for (int k = 0; k < tr.size(); k++) { double dd = tr.get(k).distSqr(f); if (dd < bd) { bd = dd; i = k; } }
+                if (bd <= 40 * 40) { // only on or near it (40, as his way in below): from far off its nearest point is no next step, and the door check's box no box to read (live 05:17 12-05, 1700 off: every block between read, a 17.5 s stall, and the walker sent at a stronghold door 50 under the ground; stage 1894)
                 BlockPos next = bd > 3 * 3 ? tr.get(i) : tr.get(Math.min(tr.size() - 1, i + 1));
                 if (bd <= 3 * 3 && i + 2 < tr.size() && tr.get(i + 2).distSqr(f) <= 8 * 8) next = tr.get(i + 2);
                 { BlockPos shut = null; // an iron door he pressed his way through on the way in has shut behind him: to it and its button again, as on the way in (stage 562: the walk on along his trail had no way, the gate refused it asked twice and the skill failed short of the lit portal)
@@ -118,6 +119,7 @@ public final class StrongholdRoom {
                       else { r.lastGo = side; r.lastFrom = f; r.going = null; g.tasks.add(new Task.GoTo(side, 0.5)); g.skillQueue.addFirst(again); ClaudeMod.LOGGER.info("[Claude stronghold] the way I came: the iron door at {} has shut again, to it first (StrongholdRoom)", shut.toShortString()); return "back to the lit end portal: to the iron door at " + shut.toShortString() + ", shut again"; } } }
                 if (!next.equals(r.lastGo) || !f.equals(r.lastFrom)) { r.lastGo = next; r.lastFrom = f; r.going = null; g.tasks.add(new Task.GoTo(next, 0.8)); g.skillQueue.addFirst(again); return "back to the lit end portal the way I came: on to " + next.toShortString() + " (" + (tr.size() - 1 - i) + " points to go)"; }
                 ClaudeMod.LOGGER.info("[Claude stronghold] the way I came: the walk to {} ended where it began, at {}: by my map from here (StrongholdRoom)", next.toShortString(), f.toShortString());
+                } else ClaudeMod.LOGGER.info("[Claude stronghold] the way I came: its nearest point {} is {} off, not walked from here: to my way in first (StrongholdRoom)", tr.get(i).toShortString(), (int) Math.sqrt(bd));
             }
             BlockPos in = PortalMap.endWayIn(g);
             if (level.isLoaded(lit)) look(g, level, r);

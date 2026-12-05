@@ -10689,6 +10689,7 @@ public final class ClaudeBodyTest {
             case 1891: return st1891(stage, t, c, h, level, mock);
             case 1892: return st1892(stage, t, c, h, level, mock);
             case 1893: return st1893(stage, t, c, h, level, mock);
+            case 1894: return st1894(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -36910,6 +36911,46 @@ public final class ClaudeBodyTest {
                 check(fl >= 1, "5 gravel set down and broken again for 4 game minutes by obtain flint: no flint (" + gl + " gravel left; last: " + last + ")");
                 pass(stage, t, "obtain arrow 10 at 22 read as the 10 more; obtain flint drew it from his pocket's gravel in " + took / 20 + " s");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1894: back to the lit portal from far off. Live 05:17 12-05, the End portal lit and his trail to it remembered, him 1700 blocks off in his mine: the trail walk took the trail's nearest point from there, its door check read every block of the box between him and that point (a 17.5 s server stall, every chunk of the box loaded), found a stronghold iron door inside the box and sent the walker at it, 2000 blocks off and 50 under the ground: "Route gave no legs, the walker's alone", and he dug a stair down from the surface where he stood. The portal 360 off with its trail, a shut iron door in the box between: the step is a leg toward his way in (no farther than 100 off), the door isn't asked for, and no chunk of the box is loaded for it. */
+    private static boolean st1894(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), door = o.offset(200, 0, 100);
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        var pm = com.claudemod.entity.life.PortalMap.net(c);
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon";
+            level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(door), 1, door);
+            level.setBlock(door.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(door, Blocks.IRON_DOOR.defaultBlockState(), 2);
+            level.setBlock(door.above(), Blocks.IRON_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+            pm.endPortal = o.offset(300, -40, 200); pm.endWayIn = o.offset(290, 0, 190);
+            pm.endTrail = new java.util.ArrayList<>(java.util.List.of(o.offset(290, 0, 190), o.offset(292, -20, 194), o.offset(296, -40, 198), o.offset(299, -40, 200)));
+            com.claudemod.entity.life.StrongholdRoom.reset(c);
+            c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 20) {
+            c.tasks.clear(); c.skillQueue.clear();
+            boolean doorUp = level.getBlockState(door).is(Blocks.IRON_DOOR);
+            int ch0 = level.getChunkSource().getLoadedChunksCount(); long ms = System.currentTimeMillis();
+            String s = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "light_end_portal", "", 1);
+            ms = System.currentTimeMillis() - ms; int ch1 = level.getChunkSource().getLoadedChunksCount();
+            BlockPos me = c.blockPosition();
+            Task go = c.tasks.stream().filter(x -> x instanceof Task.GoTo).findFirst().orElse(null);
+            double off = go instanceof Task.GoTo gt ? Math.sqrt(gt.pos().distSqr(me)) : -1;
+            String q = c.tasks.stream().limit(3).toList() + " " + c.skillQueue;
+            c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null; pm.endPortal = null; pm.endWayIn = null; pm.endTrail = new java.util.ArrayList<>(); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            level.setBlock(door.above(), Blocks.AIR.defaultBlockState(), 2); level.setBlock(door, Blocks.AIR.defaultBlockState(), 2); level.setBlock(door.below(), Blocks.AIR.defaultBlockState(), 2);
+            hEnd(c, level, o);
+            check(doorUp, "set up: no iron door at " + door.toShortString());
+            check(!s.contains("iron door"), "360 off his trail: sent at an iron door in the box between: " + s + " | " + q);
+            check(off >= 0 && off <= 100, "360 off his trail: no leg of 100 or less toward his way in (first walk " + (int) off + " off): " + s + " | " + q);
+            check(ch1 - ch0 <= 4, "360 off his trail: " + (ch1 - ch0) + " chunks loaded for one step, " + ms + " ms");
+            pass(stage, t, "360 off the lit portal and its trail: " + (s.length() > 90 ? s.substring(0, 90) : s) + " (first walk " + (int) off + " off, " + (ch1 - ch0) + " chunks loaded, " + ms + " ms)");
         }
         return true;
     }

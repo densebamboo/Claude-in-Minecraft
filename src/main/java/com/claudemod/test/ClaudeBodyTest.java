@@ -10695,6 +10695,7 @@ public final class ClaudeBodyTest {
             case 1897: return st1897(stage, t, c, h, level, mock);
             case 1898: return st1898(stage, t, c, h, level, mock);
             case 1899: return st1899(stage, t, c, h, level, mock);
+            case 1900: return st1900(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37138,6 +37139,43 @@ public final class ClaudeBodyTest {
             check(!a[5].contains("beef"), "night, under ground, that gear: the kit check before his mining queues a hunt: " + cut.apply(a[5]));
             check(!q4.contains("beef") && !q4.contains("skill=shelter"), "night, up top, that gear: the kit check before his mining queues a hunt or a shelter step that is done at once: " + cut.apply(r4 + " / " + q4));
             pass(stage, t, "night, a chestplate and a stone sword, 4 meals: no search in the dark from the kit, gear_up, collect or the kit check (" + cut.apply(a[2]) + ")");
+        }
+        return true;
+    }
+
+    /** Stage 1900 (live 15:42:07-15:42:40 12-05, World 18's fourth night, day time ~16000): by his mine's top in an iron chestplate, helmet and boots with a stone sword, 12 meals and 12 logs, strip_mine packed for the trip "18 logs short (need 32)", "collect logs x30 -> no trees close by; nearest ones are ~95 blocks south, heading there", and four stray arrows hit him in 18 s on the way (20 -> 17 each). Past the early game the gear rule passes a chestplate with any sword, a pass about holes; the user's night rule for chopping is iron or better chestplate and sword, and food, or a lit place. The 1899 gate, for wood. Here: his own torchlight where he stands, that gear, 12 logs (the trip's essentials and more), a tree 31 off in the dark: the pack asks for no logs, and a collect logs waits for first light. */
+    private static boolean st1900(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(9820, 80, 9940), tree = at.offset(31, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) m.discard(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(at).inflate(64))) m.discard();
+        if (t[0] == 10) {
+            for (int x = -6; x <= 38; x++) for (int z = -6; z <= 6; z++) for (int y = -6; y <= 8; y++) level.setBlock(at.offset(x, y, z), (y < -1 ? Blocks.STONE : y == -1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(at.offset(1, 0, 0), Blocks.TORCH.defaultBlockState(), 3); level.setBlock(at.offset(-1, 0, 0), Blocks.TORCH.defaultBlockState(), 3);
+            for (int y = 0; y <= 4; y++) level.setBlock(tree.above(y), Blocks.OAK_LOG.defaultBlockState(), 3);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = 3; y <= 5; y++) if (level.getBlockState(tree.offset(x, y, z)).isAir()) level.setBlock(tree.offset(x, y, z), Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1), 3);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            for (var it : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_AXE), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.OAK_LOG, 12), new ItemStack(Items.COBBLESTONE, 48), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_COD, 24)}) c.getInventory().add(it);
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            level.setDayTime(16000);
+        }
+        if (t[0] > 10) level.setDayTime(16000);
+        if (t[0] > 10 && t[0] < 40 && c.blockPosition().distSqr(at) > 1) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 40) {
+            int lit = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, c.blockPosition()), armor = c.getArmorValue();
+            c.tasks.clear(); c.skillQueue.clear();
+            String r = com.claudemod.director.ClaudeLife.packNow(c, level, new com.claudemod.entity.life.Skills.Step("strip_mine", "coal_ore", 32, ""));
+            var ask = c.skillQueue.stream().filter(x -> x.skill().equals("collect") && x.target().contains("log")).findFirst().orElse(null); String q = String.valueOf(c.skillQueue);
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.lastStep = null;
+            String got = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "logs", 30);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(1000);
+            for (int x = -6; x <= 38; x++) for (int z = -6; z <= 6; z++) for (int y = -6; y <= 8; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(lit >= 8 && armor >= 6, "set up: no light where he stands (block light " + lit + ") or not past the early game (armor " + armor + ")");
+            check(ask == null, "night, a chestplate and a stone sword, 12 logs on him: the pack sent him for " + (ask == null ? 0 : ask.count()) + " logs to a tree 31 off in the dark ('" + r + "', queue " + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+            check(got.startsWith("failed: it's night"), "night, that gear, no iron sword: collect logs is not held for first light: " + (got.length() > 160 ? got.substring(0, 160) : got));
+            pass(stage, t, "night, a chestplate and a stone sword, 12 logs, a tree 31 off in the dark: " + (r == null ? "the trip goes with what he has" : r) + "; collect logs: " + (got.length() > 110 ? got.substring(0, 110) : got));
         }
         return true;
     }

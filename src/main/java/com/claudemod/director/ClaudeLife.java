@@ -2193,7 +2193,7 @@ public final class ClaudeLife {
                         if (wet && g.tickCount - g.attempts.counters.getOrDefault("fishNoWater", -100000) > 20 * 300 && g.tickCount - g.attempts.counters.getOrDefault("fishFail", -100000) > 20 * 300) { g.skillQueue.addFirst(new Skills.Step("fish", "", count)); return "nothing to hunt in reach, but a rod and open water: fishing for it"; } // (the fishing skill wants more than "some water": two deep, open sky, water all round, a dry bank; when it says no, not again for 5 min)
                     }
                     if (herd.isEmpty()) {
-                        if (!g.commandActive && Set.of("beef", "porkchop", "mutton", "chicken", "salmon", "cod", "rabbit").contains(product0) && Kit.foodAsk(g) == null) return "done: no " + animal + " in sight, and the kit's food weighed from here says I go as I am: no search for it (Kit.foodAsk)"; // his own errand for food the kit no longer wants (D2D 091428-41, live 09:12:22 11-10: "as he is" with 224 points on him, and gear_up's collect chicken walked 4 search legs; stage 1457)
+                        if (!g.commandActive && Set.of("beef", "porkchop", "mutton", "chicken", "salmon", "cod", "rabbit").contains(product0) && Kit.foodAsk(g) == null && !Kit.foodHeld(g)) return "done: no " + animal + " in sight, and the kit's food weighed from here says I go as I am: no search for it (Kit.foodAsk)"; /* (a pick of "as he is" only: with every way to food out, the night holding the search, this said "I go as I am" and its "done" ended his plan; the night's own refusal below keeps the rest, stage 861) */ // his own errand for food the kit no longer wants (D2D 091428-41, live 09:12:22 11-10: "as he is" with 224 points on him, and gear_up's collect chicken walked 4 search legs; stage 1457)
                         if (!g.commandActive && Set.of("beef", "porkchop", "mutton", "chicken", "salmon", "cod", "rabbit").contains(product0)) { Kit.FoodAsk fa0 = Kit.foodAsk(g); // his own errand for food the kit now gets another way: a plan step from an older pick (D2D review 50, live 13:18:51 11-11: "cook his raw" the pick, the stale "obtain cooked_porkchop" walked 454 blocks to a crimson forest; stage 1556)
                             if (fa0 != null && !"search for animals".equals(Kit.foodPick(g)) && !Crafting.name(fa0.item()).replace("cooked_", "").equals(product0)) {
                                 g.skillQueue.removeIf(s1 -> s1.skill().equals("smelt") && s1.target().equals("cooked_" + product0)); // (its cooking goes with it: none of that meat is coming)
@@ -2448,7 +2448,7 @@ public final class ClaudeLife {
                 }
                 boolean heUnder = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) > g.getBlockY() + 3; // he's down in the ground
                 if (found.isEmpty() && wood && heUnder && (inHisMine(g, g.blockPosition()) || g.mineSpine.stream().anyMatch(sp -> sp.distSqr(g.blockPosition()) <= 48 * 48)) && routeOutOfMine(g, level) && !g.tasks.isEmpty()) { // up his own stairs, never digging a new way up
-                    { String dark = nightOutsideNo(g, level, level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition())); if (dark != null) return dark; } // the night where the trip ends, up top: checked down here it read "underground, not the open", he went up, and his bed walked him back down, round and round (World 15 02:05)
+                    { String dark = nightJobNo(g, level, level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition())); if (dark != null) return dark; } // the night where the trip ends, up top: checked down here it read "underground, not the open", he went up, and his bed walked him back down, round and round (World 15 02:05)
                     g.skillQueue.addFirst(st); // and look for trees once he's up top
                     return "heading up my stairs and out of the mine for wood";
                 }
@@ -2505,7 +2505,7 @@ public final class ClaudeLife {
                 if (count >= 4) upgradeToolFor(g, level, sample); // a real job: better tool first if he can make one
                 int queued = 0, reachLooked = 0;
                 java.util.Set<BlockPos> trees = new java.util.HashSet<>();
-                if (sample.is(BlockTags.LOGS)) { String no = nightOutsideNo(g, level, found.get(0)); if (no != null) return no; } // no chopping in the dark ungeared: a tree is where creepers find him
+                if (sample.is(BlockTags.LOGS)) { String no = nightJobNo(g, level, found.get(0)); if (no != null) return no; } // no chopping in the dark ungeared: a tree is where creepers find him
                 if (sample.is(BlockTags.LOGS)) found = routeTrees(level, found, g.blockPosition()); // tree to next-nearest tree, not back and forth
                 for (BlockPos b : found) {
                     if (queued >= count) break;
@@ -7061,9 +7061,11 @@ public final class ClaudeLife {
     /** The night rule for a search for animals, priced go now against first light (nightOutsideNo): asked up top over him, where the search is, the rock or torchlight where he stands passing nothing, and with the user's rule whole (iron or better chestplate and sword, and food). Live 14:59 12-05: asked at his feet down his mine it read "under ground", and past the early game a chestplate with a stone sword read "geared": up his stairs on a cow search with 4 meals, 14 arrows, 20 -> 6 HP, no cow, starving by 15:12 (stage 1899). The kit's food, collect and the kit check all ask this one. */
     public static String searchNightNo(ClaudeEntity g, ServerLevel level) { return nightOutsideNo(g, level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition()), com.claudemod.entity.life.Weights.w("kit.search_s", 120), false, true); }
     /** The night rule for wood: where he stands, then up top over him, where the trees are (collect's own check; packing asks it too). */
+    /** nightOutsideNo for a trip out for wood, with the user's rule whole (iron or better chestplate and sword, and food, or a lit place): "past the early game" is about holes and passes no trip. Live 15:42 12-05: a chestplate and a stone sword, 95 blocks out for logs at night, four stray arrows in 18 s (stage 1900). */
+    static String nightJobNo(ClaudeEntity g, ServerLevel level, BlockPos at) { return nightOutsideNo(g, level, at, -1, true, true); }
     static String woodNightNo(ClaudeEntity g, ServerLevel level) {
-        String no = nightOutsideNo(g, level, g.blockPosition());
-        return no != null ? no : nightOutsideNo(g, level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition()));
+        String no = nightJobNo(g, level, g.blockPosition());
+        return no != null ? no : nightJobNo(g, level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition()));
     }
     /** The night rule for the pack's logs: collect's first asks (woodNightNo), then its last, at the tree it would send him to. His own light or cover where he stands says nothing of a tree 31 off in the dark: live 14:39 12-05 the pack asked for 4 logs with 28 on him, collect refused them at the tree, and the pack asked again (stage 1898). */
     static String packWoodNightNo(ClaudeEntity g, ServerLevel level) {
@@ -7071,7 +7073,7 @@ public final class ClaudeLife {
         long tod = level.getDayTime() % 24000; if ((tod < 12500 || tod >= 23460) && !level.isThundering()) return null; // (by day no look for a tree: nightOutsideNo's own clock)
         BlockPos tree = findAll(level, g.blockPosition(), 44, s -> s.is(BlockTags.LOGS), 400).stream().filter(q -> treeLog(g, level, q)).findFirst().orElse(null); // (nearest first, collect's widest look near him)
         if (tree == null) tree = reachableTreetops(g, level, 100); // (none near: the one its far look walks him to)
-        return tree == null ? null : nightOutsideNo(g, level, tree);
+        return tree == null ? null : nightJobNo(g, level, tree);
     }
     /** An explore step ahead of a fight/collect step: that step's quarry in sight within 24 ends the search and the plan goes on to it (live 16:40-17:45 11-22: explore meadow ahead of fight chicken walked on past chickens 22 off for an hour, his trip food eaten on the way, night out at 4 HP; stage 1796). */
     private static String exploreQuarry(ClaudeEntity g, ServerLevel level, Skills.Step st) {

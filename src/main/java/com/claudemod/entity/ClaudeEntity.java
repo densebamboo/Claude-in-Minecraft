@@ -510,6 +510,7 @@ public class ClaudeEntity extends ServerPlayer {
                 res0 += " [burn ticks " + getRemainingFireTicks() + ", on fire " + isOnFire() + ", in " + in + " on " + under + "]";
             }
             ClaudeMod.LOGGER.info("[Claude hurt] {} damage from {}{} at {} (health {} before, hunger {}): " + res0, String.format("%.1f", amount), source.getMsgId(), source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + (source.getEntity() instanceof net.minecraft.world.entity.Mob mb ? (mb.getTarget() == this ? ", on him" : ", not targeting him") : "") + ")", blockPosition().toShortString(), (int) getHealth(), getFoodData().getFoodLevel());
+            if (source.getDirectEntity() instanceof net.minecraft.world.entity.AreaEffectCloud hc0) com.claudemod.entity.life.DragonFight.cloudHit(this, hc0); // (which cloud, and what his fight was doing)
             com.claudemod.entity.life.CombatLog.hitHim(this, source, amount, before0 - getHealth(), blocked0); // (his fight episode: the hit, from the enemy's side)
             if (source.is(net.minecraft.world.damagesource.DamageTypes.LAVA)) { // which way of his put him in the lava: the path's nodes round him as the planner typed them, and the fluid in each now (live 12:15-12:17 World 17: five touches on one lava fall's edge, no repro in stage 853)
                 var lp = nav.getPath(); StringBuilder nb = new StringBuilder();

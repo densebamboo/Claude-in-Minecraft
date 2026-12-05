@@ -89,6 +89,13 @@ public final class DragonFight {
     }
 
     // ------------------------------------------------------------------ the fight (ticked by WorkGoal)
+    /** A breath cloud's hit, with every cloud about and what the fight was doing: live 14:14:48-14:15:10 12-05 nine hits at one spot, 20 -> 3, while "to its head" and "out of the breath: a cloud 6.9 off, radius 5.0" swapped twice a second; which cloud hit him is not in that log. Logging only. */
+    public static void cloudHit(ClaudeEntity g, AreaEffectCloud hit) {
+        StringBuilder sb = new StringBuilder();
+        for (AreaEffectCloud a : g.level().getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(16))) sb.append(String.format(java.util.Locale.ROOT, " [%s%.1f, %.1f, %.1f radius %.1f, %.1f off flat, %.1f off, age %d%s]", a == hit ? "this one: " : "", a.getX(), a.getY(), a.getZ(), a.getRadius(), Math.hypot(a.getX() - g.getX(), a.getZ() - g.getZ()), a.distanceTo(g), a.tickCount, a.getParticle().getType() == ParticleTypes.DRAGON_BREATH ? "" : ", not breath particles"));
+        St s = sts == null ? null : sts.get(g.getUUID()); Vec3 v = g.getDeltaMovement();
+        ClaudeMod.LOGGER.info("[Claude dragon] a breath cloud's hit at {} (moving {}), doing \"{}\": clouds about{} (DragonFight.cloudHit)", String.format(java.util.Locale.ROOT, "%.1f, %.1f, %.1f", g.getX(), g.getY(), g.getZ()), String.format(java.util.Locale.ROOT, "%.2f, %.2f", v.x, v.z), s == null ? "-" : s.doing, sb);
+    }
     static void say(ClaudeEntity g, St s, String doing, String detail) { if (!doing.equals(s.doing) || g.tickCount - s.said > 200) { s.doing = doing; s.said = g.tickCount; ClaudeMod.LOGGER.info("[Claude dragon] {}: {} (DragonFight)", doing, detail); } }
     static boolean sees(ClaudeEntity g, Vec3 from, Vec3 to) {
         if (g.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, g)).getType() != HitResult.Type.MISS) return false;
@@ -153,7 +160,7 @@ public final class DragonFight {
             else if (count(g, DragonFight::block) > 0 && g.onGround() && !onColumn(level, g)) { // nowhere to step (a pocket): up two blocks, over its cloud (it's a disc half a block thick)
                 again(g, true); if (s.base == null && s.cageBase == null) s.base = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); g.tasks.addFirst(new Task.Pillar(2)); /* (the escape's own pillar: noted, so he comes back down it) */
                 say(g, s, "up out of the breath", "nowhere to step at " + g.blockPosition().toShortString() + ": two blocks up, over the cloud"); return true; }
-            say(g, s, "out of the breath", "a dragon's breath cloud " + String.format("%.1f", c.distanceTo(g)) + " off, radius " + String.format("%.1f", c.getRadius()));
+            say(g, s, "out of the breath", "a dragon's breath cloud " + String.format("%.1f", c.distanceTo(g)) + " off, radius " + String.format("%.1f", c.getRadius()) + ", to " + (to == null ? "nowhere clear" : to.toShortString()) + " from " + g.blockPosition().toShortString());
             return false;
         }
         // the dragon coming at him low: out of its line, off to the side

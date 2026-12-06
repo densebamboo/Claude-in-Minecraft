@@ -10711,6 +10711,7 @@ public final class ClaudeBodyTest {
             case 1913: return st1913(stage, t, c, h, level, mock);
             case 1914: return st1914(stage, t, c, h, level, mock);
             case 1915: return st1915(stage, t, c, h, level, mock);
+            case 1916: return st1916(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37755,6 +37756,39 @@ public final class ClaudeBodyTest {
             check(gone, "the branch run beside his tunnel is still on his plan (" + n + " segment(s)); the ask's answer: \"" + r + "\"");
             pass(stage, t, "the branch beside his tunnel came off the plan and the ask went on: " + r);
         }
+        return true;
+    }
+
+    /** Stage 1916 (live 21:25-21:56 12-05, World 18: 14 min of mining for 12 of food trips. 21:27 at his lake with a rod and 6 meals, 21:43 among pigs and sheep 170 blocks out with 6: each time gear_up put "strip_mine diamond_ore" ahead of the kit's food ("meals enough to work on": 6, the same 6 under which his mine sends him back up), the 4-minute walk down to y -58 ate a meal, and "5 meal(s) left partway through strip_mine: the dig waits, the food first" had him up the stairs again; 21:31 he was at his face one minute. The kit's own pick, priced, was the food both times. Here: 7 meals on him, his mine's face 130 down, cows 8 off, the kit short of food and a diamond pick: the food is planned before the trip down his mine. */
+    private static com.claudemod.entity.life.MineBlueprint s1916Bp; private static String s1916Mm;
+    private static boolean st1916(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18600, 80, 18500);
+        if (t[0] % 10 == 0) for (int k = -16; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); c.commandActive = false;
+            for (int x = -10; x <= 30; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 9)); c.getInventory().add(new ItemStack(Items.TORCH, 64)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5);
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o.offset(12, 0, 6), E, 2, 3); b.segments.get(0).n = 130; b.invalidate(); // his mine, its mouth 13 off, the face 130 down
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            s1916Bp = c.blueprint; s1916Mm = c.prefs.get("mine_model"); c.blueprint = b; c.prefs.put("mine_model", "blueprint");
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 5) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+        if (t[0] == 8) for (int k = 0; k < 3; k++) { var cow = net.minecraft.world.entity.EntityType.COW.create(level); cow.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5 - k, 0, 0); cow.setNoAi(true); level.addFreshEntity(cow); }
+        if (t[0] == 12) {
+            int meals = com.claudemod.director.Kit.food(c);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gear_up", "", 1);
+            java.util.List<String> q = c.skillQueue.stream().map(st -> st.skill() + " " + st.target()).toList();
+            int firstFood = -1, mine = -1;
+            for (int i = 0; i < q.size(); i++) { String tg = q.get(i).substring(q.get(i).indexOf(' ') + 1); boolean food = q.get(i).startsWith("fish") || tg.matches(".*(beef|porkchop|mutton|chicken|salmon|cod|bread|rabbit).*"); if (food && firstFood < 0) firstFood = i; if (mine < 0 && (q.get(i).startsWith("strip_mine") || q.get(i).startsWith("dig_down"))) mine = i; }
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+            for (int x = -10; x <= 30; x++) for (int z = -10; z <= 10; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.blueprint = s1916Bp; if (s1916Mm == null) c.prefs.remove("mine_model"); else c.prefs.put("mine_model", s1916Mm);
+            check(firstFood >= 0 && mine >= 0, "setup: gear_up didn't plan both food and a trip down his mine (" + meals + " meals): " + r + " queue " + q);
+            check(firstFood < mine, meals + " meals on him, his mine's face 130 down, cows 8 off: the trip down his mine planned ahead of the kit's food (the walk down eats into the " + meals + ", and under 6 the mine sends him back up for it): " + q);
+            nsHome(c, h, level); pass(stage, t, "the kit's food before the trip down his mine: " + q); }
         return true;
     }
 

@@ -9308,7 +9308,22 @@ public final class ClaudeLife {
         List<Skills.Step> fd = new ArrayList<>(), rest0 = new ArrayList<>();
         for (Skills.Step s1 : order) { Item it1 = item(s1.target()); (s1.skill().equals("fish") || it1 != null && it1.components().has(net.minecraft.core.component.DataComponents.FOOD) ? fd : rest0).add(s1); }
         if (fd.isEmpty() || rest0.isEmpty()) return order;
+        // a step ahead of the food that takes him down his mine: the walk there and back up burns food, and under the come-back line the mine sends him up again. The food waits past it only with twice that walk's food to spare over the line: more of it worked on than walked on (live 21:27 and 21:43 12-05: down to y -58 on 6 and 7 meals with the kit's own pick the food, one minute at his face, "5 meal(s) left partway through strip_mine: the food first", up again; 12 of 30 min on food trips; stage 1916)
+        double back = com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6), meal = com.claudemod.entity.life.Weights.w("food.meal_points", 20.8), walk = 0; Skills.Step trip = null;
+        for (Skills.Step s1 : rest0) if (s1.skill().equals("strip_mine") || s1.skill().equals("dig_down")) { double p1 = mineWalkPts(g, s1.target()); if (p1 > walk) { walk = p1; trip = s1; } }
+        double spare = (Kit.food(g) - back) * meal;
+        if (trip != null && spare < 2 * walk) { nookSay(g, "foodBeforeTrip", "[Claude life] the kit's food before " + trip.skill() + " " + trip.target() + ": " + Kit.food(g) + " meal(s) on him, " + (int) spare + " food point(s) over the " + (int) back + " that send him back up from his mine, and the walk down it and back up burns ~" + (int) Math.round(walk) + ": under twice that to work on, the food first (ClaudeLife.foodLast)"); return order; }
         rest0.addAll(fd); return rest0;
+    }
+    /** The food points the walk from here down his mine to that ore's level and back up to its mouth burns, as Food prices a sprint and the climb (0: no mine of his yet, or he's in it already: no walk to it). */
+    static double mineWalkPts(ClaudeEntity g, String target) {
+        MineBlueprint b = g.blueprint; if (b == null || b.isEmpty() || !bpMode(g) || inHisMine(g, g.blockPosition())) return 0;
+        BlockPos face = b.face(); if (face == null) return 0;
+        int deep = b.entrance.getY() - face.getY(); if (deep <= 0) return 0;
+        Integer lvl = target == null ? null : BEST_Y.get(target.replace("_ore", "").replace("raw_", "").replace("deepslate_", ""));
+        int levels = Math.min(deep, Math.max(0, b.entrance.getY() - (lvl == null ? face.getY() : lvl)));
+        double blocks = Math.sqrt(b.entrance.distSqr(g.blockPosition())) + 2.0 * routeDist(g, b.entrance, face) * levels / deep;
+        return com.claudemod.entity.life.Food.points(new com.claudemod.entity.life.Food.Stretch(blocks / com.claudemod.entity.life.Decide.sprint(), 0, 0, levels, 0, 0, 0, 0));
     }
     static Item item(String t) {
         var rl = t == null ? null : t.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(t) : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; /* (another mod's item by its full id, "create:shaft") */ // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)

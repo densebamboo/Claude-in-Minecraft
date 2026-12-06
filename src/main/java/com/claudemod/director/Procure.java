@@ -68,7 +68,7 @@ public final class Procure {
         ore("diamond_ore", 2, Items.DIAMOND);
         ore("emerald_ore", 2, Items.EMERALD);
         hunt("cod", Items.COD); hunt("salmon", Items.SALMON); hunt("chicken", Items.CHICKEN); hunt("feather", Items.FEATHER); /* (feathers are a feather hunt: asked as "collect chicken" it was a food hunt and took salmon for them, live 01:31 12-05, stage 1883) */ // fish and chickens are food sources too: "no way to get cod" with 22 raw cod in his pack never got cooked
-        hunt("beef", Items.BEEF); hunt("leather", Items.LEATHER); hunt("porkchop", Items.PORKCHOP); hunt("mutton", Items.MUTTON);
+        hunt("beef", Items.BEEF); hunt("leather", Items.LEATHER); hunt("porkchop", Items.PORKCHOP); hunt("mutton", Items.MUTTON); hunt("rabbit", Items.RABBIT); /* (the hunt knows rabbits, the kit cooks them: "obtain cooked_rabbit" was "no way to get rabbit" with rabbits round him and no cow for 350 blocks, live 20:16:57 and 20:21:33 12-05, stage 1911) */
         for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) hunt(c.getName() + "_wool", net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(c.getName() + "_wool"))); // any colour of wool comes off a sheep of that colour, never through a dye hunt("chicken", Items.CHICKEN); hunt("feather", Items.FEATHER);
         fight("spider", Items.SPIDER_EYE); fight("skeleton", Items.BONE); fight("zombie", Items.ROTTEN_FLESH);
         SOURCES.put(Items.STRING, new Source("get_string", "string", -1, null));

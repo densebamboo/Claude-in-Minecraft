@@ -10706,6 +10706,7 @@ public final class ClaudeBodyTest {
             case 1908: return st1908(stage, t, c, h, level, mock);
             case 1909: return st1909(stage, t, c, h, level, mock);
             case 1910: return st1910(stage, t, c, h, level, mock);
+            case 1911: return st1911(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37589,6 +37590,20 @@ public final class ClaudeBodyTest {
             check(near != null && said.contains("fish with a rod ~") && said.contains(pond), "the pond he fished " + (int) off + " blocks behind him, and the kit's rod: " + said);
             check(r != null && r.startsWith("fishing at") && go != null && near != null && go.equals(near[1]), "his own fish step " + (int) off + " blocks from the pond he knows: \"" + r + "\" (walk to " + (go == null ? "none" : go.toShortString()) + "; the bank at " + bank + " was to be it)");
             nsHome(c, h, level); pass(stage, t, "the pond he knows " + (int) off + " blocks off: the rod priced there, fish walks back: " + r);
+        }
+        return true;
+    }
+
+    /** Stage 1911 (live 20:16:57 and 20:21:33 12-05, World 18, 4 meals, no cow for 350 blocks any way, rabbits about (3 killed by "fight rabbit" at 20:17:27): his planner's "obtain cooked_rabbit x5": "failed: can't get cooked_rabbit yet: no way to get rabbit". The hunt knows rabbits (collect rabbit) and the kit cooks them; the table of where things come from had none). obtain cooked_rabbit plans the hunt and the cooking. */
+    private static boolean st1911(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); flatBox(h); level.setDayTime(3000); }
+        if (t[0] == 10) { c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getFoodData().setFoodLevel(20); c.setHealth(20); }
+        if (t[0] == 14) {
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", "cooked_rabbit", 5);
+            var q = new java.util.ArrayList<>(c.skillQueue);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            check(r != null && !r.startsWith("failed") && q.stream().anyMatch(x -> x.skill().equals("collect") && x.target().equals("rabbit")) && q.stream().anyMatch(x -> x.skill().equals("smelt") && x.target().equals("cooked_rabbit")), "obtain cooked_rabbit 5: \"" + r + "\" (queue " + q + "; the hunt for rabbit and its cooking were to be planned)");
+            pass(stage, t, "cooked rabbit planned: " + r);
         }
         return true;
     }

@@ -10708,6 +10708,8 @@ public final class ClaudeBodyTest {
             case 1910: return st1910(stage, t, c, h, level, mock);
             case 1911: return st1911(stage, t, c, h, level, mock);
             case 1912: return st1912(stage, t, c, h, level, mock);
+            case 1913: return st1913(stage, t, c, h, level, mock);
+            case 1914: return st1914(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37645,6 +37647,77 @@ public final class ClaudeBodyTest {
             check(b * 10 >= a * 6, "one chicken found, and his search for animals went from ~" + a + " s to ~" + b + " s: priced as one never tried, with all his empty legs behind him (a chicken is a tenth of the herd of cows the search prices; after \"" + said + "\")");
             check("fish with a rod".equals(pick), "his searches empty but for one chicken, a rod on him and a pond by him: the pick is " + pick + " (" + said + ")");
             pass(stage, t, "a lone chicken found leaves his search priced by what it has shown: ~" + a + " s -> ~" + b + " s, the rod the pick");
+        }
+        return true;
+    }
+
+    /** Stage 1913 (live 20:39:29-20:43:06 12-05, World 18, swimming in his lake among the ice with 3 raw salmon, 4 meals: "smelt cooked_salmon x3 -> no room for a furnace right here: over to open ground at -151, 64, -49 to set it down", the top of a packed-ice berg a block over the waterline, 3 off. No swim climbs that lip: "slow walk ... path=none under him Water", "stuck swimming ... a shore at -146, 63, -46", the flat ice 8 off, and from it the same walk again, 8 rounds, ice cut out from under his own shore 4 times; "in water 223.9 s, ended 12 blocks from where he went in". The spot for a station was the nearest dry cell by the straight line, never asked for a way to it. Here: deep water, a berg of packed ice a block over the waterline 7 off, a sheet of flat ice 9 off, a furnace and 8 raw salmon on him: 20 s after the ask a furnace of his is cooking, and no ice was dug for it. */
+    private static String s1913; private static BlockPos s1913At; private static boolean s1913Wet;
+    private static boolean st1913(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.myStations.clear(); s1913 = null; s1913At = null; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) m.discard(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 8 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 4, c.blockPosition());
+        if (t[0] == 10) {
+            BlockPos me = c.blockPosition(); s1913At = me.immutable();
+            for (int x = -21; x <= 21; x++) for (int z = -21; z <= 21; z++) { boolean rim = Math.abs(x) == 21 || Math.abs(z) == 21;
+                level.setBlock(me.offset(x, -6, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int y = -5; y <= -1; y++) level.setBlock(me.offset(x, y, z), (rim ? Blocks.STONE : Blocks.WATER).defaultBlockState(), 2); // a lake 5 deep, a stone bank round it 19 off
+                for (int y = 0; y <= 5; y++) level.setBlock(me.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 9; x <= 13; x++) for (int z = -2; z <= 2; z++) level.setBlock(me.offset(x, -1, z), Blocks.ICE.defaultBlockState(), 2); // a sheet of flat ice at the waterline
+            for (int x = -9; x <= -7; x++) for (int z = -1; z <= 1; z++) for (int y = -2; y <= 0; y++) level.setBlock(me.offset(x, y, z), Blocks.PACKED_ICE.defaultBlockState(), 2); // a berg, its top a block over the waterline
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(me.getX() + 0.5, me.getY() - 1, me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.FURNACE, 1)); c.getInventory().add(new ItemStack(Items.SALMON, 8)); c.getInventory().add(new ItemStack(Items.COAL, 8)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 2));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true; level.setDayTime(3000);
+        }
+        if (t[0] > 10) level.setDayTime(3000);
+        if (t[0] == 30) { s1913Wet = c.isInWater(); c.tasks.clear(); c.skillQueue.clear(); s1913 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "smelt", "cooked_salmon", 8); }
+        if (t[0] == 430 && s1913At != null) { // 20 s on
+            BlockPos me = s1913At, fur = null; int ice = 0;
+            for (int x = -21; x <= 21; x++) for (int z = -21; z <= 21; z++) for (int y = -2; y <= 3; y++) { var bs = level.getBlockState(me.offset(x, y, z)); if (bs.is(Blocks.ICE) || bs.is(Blocks.PACKED_ICE)) ice++; if (bs.is(Blocks.FURNACE)) fur = me.offset(x, y, z); }
+            boolean cooking = fur != null && level.getBlockEntity(fur) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f && (!f.getItem(0).isEmpty() || !f.getItem(2).isEmpty());
+            String where = c.blockPosition().offset(-me.getX(), -me.getY(), -me.getZ()).toShortString() + " from the lake's middle, " + (c.isInWater() ? "in the water" : "dry") + ", doing " + c.currentTask + ", " + c.tasks.size() + " more queued";
+            String r = s1913; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.myStations.clear(); c.attempts.clear();
+            check(s1913Wet, "set up: he's swimming when the smelt is asked");
+            check(cooking, "20 s after the ask no furnace of his is cooking (a player: the swim to the flat ice 9 off, up onto it, the furnace down, ~9 s): he is " + where + "; a furnace at " + (fur == null ? "none" : fur.offset(-me.getX(), -me.getY(), -me.getZ()).toShortString()) + "; the ask's answer: \"" + r + "\"");
+            check(ice == 25 + 27, "ice dug on the way to a spot for his furnace: " + ice + " of the 52 blocks of it left (the sheet's 25, the berg's 27)");
+            pass(stage, t, "swimming among the ice, the furnace went down where he has a way to: " + r);
+        }
+        return true;
+    }
+
+    /** Stage 1914 (live 20:48:03-20:52:54 12-05, World 18, night up top 100 blocks from his mine, full iron, a shield, an iron sword, a bow, 8 meals, health 20: a zombie killed in 3 s ("fight ~13 s (8 swings, ~5 HP of hits)" the priced pick), then "hit by a Zombie that isn't on him (3 blocks off, health 20): healing up, not running", "skeleton shooting at him in the open: digging in at -52, 68, -18 to wait it out", "a skeleton still on him (health 20): under cover before any healing", and "holding in his cover ... till the threat is gone" to dawn: 4 min 50 s in a hole, STUCK 180 s. The heal-up step took him under cover from a stray's line at full health, nothing to heal; a phantom about kept the kitted "no hole, he fights or keeps on home" out of it. The user: "Dig in to hide only in early phases ... Once geared, sleep, work in the lit mine, or fight instead." Here: the same kit at full health at night in the open, a stray 13 off with a line on him, a phantom overhead, the mob that hit him gone: 15 s on he has dug no cover. */
+    private static int s1914Y, s1914Cover; private static String s1914Was;
+    private static boolean st1914(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; flatBox(h); s1914Cover = -1; s1914Was = null; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(17600); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            BlockPos me = h.absolutePos(new BlockPos(4, 2, 10)); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 21)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIRT, 16)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); s1914Y = me.getY();
+        }
+        if (t[0] == 20) {
+            BlockPos me = c.blockPosition();
+            var stray = EntityType.STRAY.create(level); stray.moveTo(me.getX() + 13.5, me.getY(), me.getZ() + 0.5, 90, 0); stray.setNoAi(true); stray.setPersistenceRequired(); level.addFreshEntity(stray);
+            var ph = EntityType.PHANTOM.create(level); ph.moveTo(me.getX() + 6.5, me.getY() + 6, me.getZ() + 0.5, 0, 0); ph.setNoAi(true); ph.setPersistenceRequired(); level.addFreshEntity(ph);
+        }
+        if (t[0] == 40) { // the mob that hit him is gone (killed, as live): "healing up, not running"
+            var z = EntityType.ZOMBIE.create(level); z.moveTo(c.getX() - 3, c.getY(), c.getZ(), 0, 0); z.setNoAi(true); level.addFreshEntity(z); c.urgentAttacker = z.getUUID(); z.discard();
+        }
+        if (t[0] > 40 && t[0] <= 340 && s1914Cover < 0) { // in a hole, a lid over him, or a cover's long wait in his hands or next up
+            boolean wait = c.currentTask instanceof Task.Wait w0 && w0.ticks() >= 200 || c.tasks.stream().anyMatch(x -> x instanceof Task.Wait w1 && w1.ticks() >= 200);
+            boolean hole = c.getBlockY() < s1914Y || !level.getBlockState(c.blockPosition().above(2)).isAir();
+            if (wait || hole) { s1914Cover = t[0]; s1914Was = (hole ? "in a hole or under a lid at " : "a cover's wait queued at ") + c.blockPosition().toShortString() + ", doing " + c.currentTask + ", next " + c.tasks.stream().limit(4).toList(); }
+        }
+        if (t[0] == 340) {
+            int at = s1914Cover; String was = s1914Was;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close"); c.urgentAttacker = null;
+            for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(slot, ItemStack.EMPTY);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard(); level.setDayTime(3000);
+            check(at < 0, "full iron, a shield, a sword and 8 meals at health 20, a stray 13 off and a phantom overhead: " + (at - 40) / 20.0 + " s after the hit he is under cover (" + was + "); geared he fights or keeps on, no hole");
+            pass(stage, t, "kitted at full health under a stray's line and a phantom: no hole in 15 s");
         }
         return true;
     }

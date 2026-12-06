@@ -10726,6 +10726,7 @@ public final class ClaudeBodyTest {
             case 1928: return st1928(stage, t, c, h, level, mock);
             case 1929: return st1929(stage, t, c, h, level, mock);
             case 1930: return st1930(stage, t, c, h, level, mock);
+            case 1931: return st1931(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38278,6 +38279,35 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+
+    /** Stage 1931 (live 04:21-05:20 12-06, World 18: the pile-first rule (startPlan) queued recover_drops at every plan while the run's prep was out and not got, and recover_drops refused each time, "failed: the run to my things at -28, 64, -19 still needs obtain cooked_cod first, tried 254 s ago and not got", three a plan, a conflict burst every few minutes). Here: his pile pending in the Nether, the run's prep asked 200 s ago and not got (no food, hurt): the next plan isn't recover_drops; 11 min after the ask it is again. */
+    private static boolean st1931(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 9060), pile = o.offset(300, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = "beat the ender dragon";
+            c.setHealth(10); c.getFoodData().setFoodLevel(12); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.justRespawned = false; c.recoverPending = false; c.failCount.clear();
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.IRON_CHESTPLATE)), at.apply(new ItemStack(Items.SHIELD))));
+            c.attempts.counters.put("recoverGear", level.getServer().getTickCount() - 20 * 200); // (its prep asked 200 s ago, not got)
+        }
+        if (t[0] > 10 && t[0] < 60) c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 20) c.nextPlanTick = c.tickCount;
+        if (t[0] == 40) { s1931Q = c.skillQueue.toString() + " / " + c.lastStep; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.failCount.clear();
+            c.attempts.counters.put("recoverGear", level.getServer().getTickCount() - 20 * 660); c.nextPlanTick = c.tickCount; } // (11 min after the ask)
+        if (t[0] == 60) {
+            String q2 = c.skillQueue.toString() + " / " + c.lastStep;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.attempts.counters.remove("recoverGear"); c.nextPlanTick = c.tickCount + 20 * 900;
+            check(!s1931Q.contains("recover_drops"), "the run's prep asked 200 s ago and not got: the pile-first rule queued recover_drops again (it only refuses): " + s1931Q);
+            check(q2.contains("recover_drops"), "11 min after the ask: the run back first again, wanted: " + q2);
+            pass(stage, t, "200 s on: " + s1931Q + "; 11 min on: " + q2);
+        }
+        return true;
+    }
+    private static String s1931Q = "";
 
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

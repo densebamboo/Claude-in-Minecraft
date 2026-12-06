@@ -1929,6 +1929,7 @@ public final class ClaudeLife {
             return;
           } }
         if (!g.commandActive && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops")) && g.failCount.getOrDefault("recover_drops", 0) < 3) { var dn0 = com.claudemod.entity.life.DeathLog.next(g, ((ServerLevel) g.level()).dimension().location().getPath());
+            if (dn0 != null && runPrepPending(g, (ServerLevel) g.level(), dn0)) dn0 = null; // (its prep asked in the last 10 min and not got: recover_drops would refuse with the cause, the planner's to answer; stage 1931)
             if (dn0 != null) { g.planning = false; g.skillQueue.add(new Skills.Step("recover_drops", "", 1)); g.goal = "my things where I died, first";
                 ClaudeMod.LOGGER.info("[Claude plan] his things at {} in {} wait for him ({}): the run back first, by the rules, as at a respawn (ClaudeLife.startPlan)", dn0.at.toShortString(), dn0.dim, dn0.what.length() > 80 ? dn0.what.substring(0, 80) + "..." : dn0.what);
                 return; } } // (a relaunch after his death lost the respawn's "going back for his things first": the plan read NEXT, the whole kit, his kit lying in a frozen pile 25 off his portal. Live 02:19-02:20 12-06; the rehearsal on its copy 02:28; stage 1926)
@@ -9353,6 +9354,14 @@ public final class ClaudeLife {
         if (p2.problem() != null) return plan;
         nookSay(g, "foodBeforeFetch", "[Claude life] the kit's food before a chest fetch" + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, p2.fromChests()) + ": " + Kit.food(g) + " meal(s) on him, the walk there and back burns ~" + (int) Math.round(fetchW) + " food point(s): under twice that to spare over the " + (int) com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6) + " meals that send him back for food, the food first (ClaudeLife.foodBeforeFetch)");
         return p2;
+    }
+    /** The run back to that pile has its prep asked within the last 10 min (recover_drops' own window) and still not got: the pile-first rule stands aside, the planner gets the plan. Live 04:21-05:20 12-06: the rule queued recover_drops every plan, it refused each time ("still needs obtain cooked_cod first, tried 254 s ago and not got"), three a plan, a burst every few minutes; stage 1931. */
+    static boolean runPrepPending(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
+        Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
+        if (tried == null || nowT < tried || nowT - tried > 20 * 600 || dn.dim.equals(level.dimension().location().getPath()) && level.isPositionEntityTicking(dn.at)) return false;
+        var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); if (kit.first().isEmpty()) return false;
+        nookSay(g, "runPrepPending", "[Claude plan] his things at " + dn.at.toShortString() + ": the run's prep asked " + (nowT - tried) / 20 + " s ago and not got (" + kit.first().size() + " step(s)): the plan's to make, not the pile-first rule's (ClaudeLife.runPrepPending)");
+        return true;
     }
     /** A kit piece the plan draws whole from his chests (no craft of it to fetch for): a take_from_chest step for it, ahead of the rest, as gearFirst has it. Live 04:46:17 12-06: "gear_up run -> gearing up, missing iron_leggings:  (fetching from my chests: 1 iron_leggings at -89, -56, 110)", no step queued, and the run back to his pile refused at once, "tried 0 s ago and not got", three times a second; stage 1930. */
     static List<Skills.Step> chestWholes(List<Skills.Step> order, Procure.Plan plan, java.util.Map<Item, Integer> missing) {

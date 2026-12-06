@@ -440,7 +440,11 @@ public final class Controls {
     static boolean bottomReaches(Player p, net.minecraft.core.BlockPos b, double reach) {
         var lv = p.level(); net.minecraft.core.BlockPos q = p.blockPosition(); int n = 0;
         while (lv.getFluidState(q.below()).is(net.minecraft.tags.FluidTags.WATER) && lv.getBlockState(q.below()).getCollisionShape(lv, q.below()).isEmpty()) { if (++n > 16) return false; q = q.below(); }
-        return new Vec3(p.getX(), q.getY() + 1.62, p.getZ()).distanceTo(Vec3.atCenterOf(b)) <= reach;
+        if (new Vec3(p.getX(), q.getY() + 1.62, p.getZ()).distanceTo(Vec3.atCenterOf(b)) > reach) return false;
+        if (!lv.getFluidState(q.above()).is(net.minecraft.tags.FluidTags.WATER)) return true; // (a pool he stands in with his eyes out: the dig at full speed down there)
+        net.minecraft.core.BlockPos s = p.blockPosition(); int k = 0; while (lv.getFluidState(s).is(net.minecraft.tags.FluidTags.WATER)) { if (++k > 16) return true; s = s.above(); }
+        if (!lv.getBlockState(s).getCollisionShape(lv, s).isEmpty()) return true; // (rock over the water, a flooded tunnel: no surface to dig from, the bottom it is)
+        return new Vec3(p.getX(), s.getY() + 0.3, p.getZ()).distanceTo(Vec3.atCenterOf(b)) > reach; // (afloat at the surface his eyes are out: a fifth of the speed, no air spent; down there, eyes under, the same fifth and his air. Live 06:11-06:14+ 12-06: cobbled deepslate 2 under the surface, in reach from it, dug from 3 under, sinking, crack 0.002 a tick, up for air every 15 s and the dig lost each time; stage 1932)
     }
     /** The water's push on him this tick, flat, as vanilla works it out for a player (Entity.updateFluidHeightAndDoFluidPushing): the flows of the water cells his box is in, averaged, x0.014. */
     static Vec3 currentPush(Player p) {

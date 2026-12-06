@@ -10727,6 +10727,7 @@ public final class ClaudeBodyTest {
             case 1929: return st1929(stage, t, c, h, level, mock);
             case 1930: return st1930(stage, t, c, h, level, mock);
             case 1931: return st1931(stage, t, c, h, level, mock);
+            case 1932: return st1932(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38308,6 +38309,33 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static String s1931Q = "";
+
+    /** Stage 1932 (live 06:11-06:14+ 12-06, World 18: "still on the dig at 12, 60, -83 after 10 s: he's at 12, 58, -85 (cobbled deepslate), in reach true, wet true eyes under true ground false ... crack 0.75 at 0.002 a tick", up for air every 15 s, the dig lost each time, minutes on one block: open water, the surface at y 63, the block 2 under it at the water's edge, in reach from the surface; fix128's rule kept him down because the bottom reached it too, and the bottom is a fifth of the speed with his eyes under and his air spent). Here: a pool 7 deep under open sky, a cobbled deepslate block in its side 2 under the surface, he 3 under: the block is broken inside 15 s. */
+    private static int s1932T;
+    private static boolean st1932(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18900, 80, 18900), B = o.offset(2, -2, 0);
+        if (t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); lnReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); s1932T = -1;
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) { level.setBlock(o.offset(x, -8, z), Blocks.STONE.defaultBlockState(), 2); for (int y = -7; y <= 0; y++) level.setBlock(o.offset(x, y, z), (Math.abs(x) <= 1 && Math.abs(z) <= 1 ? Blocks.WATER : Blocks.STONE).defaultBlockState(), 2); for (int y = 1; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            level.setBlock(B, Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 3); // (the pool's side 2 under the surface; the surface at y o+1)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() - 3, o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply());
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 12) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new com.claudemod.entity.life.Task.Break(B.immutable())); s1932T = t[0]; }
+        if (s1932T > 0) {
+            boolean gone = level.getBlockState(B).isAir() || level.getFluidState(B).is(net.minecraft.tags.FluidTags.WATER);
+            if (gone || t[0] - s1932T >= 300) {
+                String at = String.format("%.2f %.2f %.2f", c.getX(), c.getY(), c.getZ()) + ", eyes under " + c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) + ", air " + c.getAirSupply() + ", now " + c.currentTask + " tasks " + c.tasks;
+                c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+                for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) for (int y = -8; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(gone, "a block in the pool's side 2 under the open surface, he 3 under: not broken in 15 s (from the surface: ~7 s with a stone pick); he at " + at);
+                pass(stage, t, "the block broken in " + (t[0] - s1932T) + " ticks");
+            }
+        }
+        return true;
+    }
 
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

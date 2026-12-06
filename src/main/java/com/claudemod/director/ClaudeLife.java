@@ -1928,6 +1928,10 @@ public final class ClaudeLife {
             ClaudeMod.LOGGER.info("[Claude plan] they said stop {} s ago (\"{}\") and asked nothing since: his own work by the rules ({}), no plan about them (ClaudeLife.startPlan)", (g.tickCount - hold[0]) / 20, stopWords().getOrDefault(g.getUUID(), "stop"), rule.skill() + (rule.target().isBlank() ? "" : " " + rule.target()));
             return;
           } }
+        if (!g.commandActive && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops")) && g.failCount.getOrDefault("recover_drops", 0) < 3) { var dn0 = com.claudemod.entity.life.DeathLog.next(g, ((ServerLevel) g.level()).dimension().location().getPath());
+            if (dn0 != null) { g.planning = false; g.skillQueue.add(new Skills.Step("recover_drops", "", 1)); g.goal = "my things where I died, first";
+                ClaudeMod.LOGGER.info("[Claude plan] his things at {} in {} wait for him ({}): the run back first, by the rules, as at a respawn (ClaudeLife.startPlan)", dn0.at.toShortString(), dn0.dim, dn0.what.length() > 80 ? dn0.what.substring(0, 80) + "..." : dn0.what);
+                return; } } // (a relaunch after his death lost the respawn's "going back for his things first": the plan read NEXT, the whole kit, his kit lying in a frozen pile 25 off his portal. Live 02:19-02:20 12-06; the rehearsal on its copy 02:28; stage 1926)
         if (!ClaudeEntity.brainDriven()) {
             g.planning = false;
             Skills.Step rule = ruleStep(g, player); // no planner: the rules' own next step (was a random skill, "wait" and "ask" among them)
@@ -3319,7 +3323,7 @@ public final class ClaudeLife {
             case "gear_up": { // the cave kit (iron armor, iron sword, shield, food), or "basic" (a sword and food), in one trip
                 if (Kit.behind(g)) return "done: through the portal now, the kit's behind me (" + Kit.food(g) + " meals on me): on with the trip"; // (the kit is the overworld's: live 12:30 World 15 in the Nether its food line sent him "up my stairs and out of the mine for cow" 9 times in 2 s)
                 boolean full = !target.equals("basic");
-                var missing = Kit.missing(g, full);
+                var missing = target.equals("run") ? Kit.runMissing(g, level) : Kit.missing(g, full); // ("run": the run back to a pile, from his stores: stage 1925)
                 if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) { missing = new java.util.LinkedHashMap<>(missing); missing.keySet().removeIf(it0 -> !it0.components().has(net.minecraft.core.component.DataComponents.FOOD)); } // (away from the overworld the kit is behind him but its food: a shield's iron is in his mine, and failing on it left him starving on build_highway in the Nether, stage 892)
                 pileDupNote(g, missing.keySet());
                 String arrowsWait = null; /* the arrows only when there's a way to them right now: get_arrows asked with none to be had was a step a replan, six in 20 min (live 17:30-17:51 11-12; stage 1682); the want stays the kit's (stage 1669) */
@@ -4353,6 +4357,7 @@ public final class ClaudeLife {
                 // his death checklist, not the game's last-death spot: a second death in the other dimension made him forget the fortress pile (11:53 "my drops are on this side")
                 String dimHere = level.dimension().location().getPath();
                 var dn = com.claudemod.entity.life.DeathLog.next(g, dimHere);
+                { String wj = dn == null || dn.dim.equals(dimHere) ? null : pileWithJob(g, dn); if (wj != null) return wj; } // (a frozen pile his job's trip goes to anyway: with that trip, before a run of its own; stage 1691)
                 if (dn != null && !(dn.dim.equals(dimHere) && level.isPositionEntityTicking(dn.at))) { // the pile's chunk not loaded (the other dimension, or far off): its 5-min despawn clock is stopped, so no going back unready to the place that killed him (World 15 12:40: back into the fortress with 0 meals, no pick, 0 blocks, fireballed)
                     var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)
                     ClaudeMod.LOGGER.info("[Claude decide] {} (Decide.runKit)", kit.why());

@@ -10720,6 +10720,8 @@ public final class ClaudeBodyTest {
             case 1922: return st1922(stage, t, c, h, level, mock);
             case 1923: return st1923(stage, t, c, h, level, mock);
             case 1924: return st1924(stage, t, c, h, level, mock);
+            case 1925: return st1925(stage, t, c, h, level, mock);
+            case 1926: return st1926(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38086,6 +38088,64 @@ public final class ClaudeBodyTest {
             check(q.stream().anyMatch(s0 -> s0.startsWith("blaze_rods")) && q.stream().noneMatch(s0 -> s0.startsWith("enter_portal")), "1 rod banked at home, obtain blaze_rod 7 in the Nether by the blazes: home through his portal first for the banked one (the blazes are here, the banked rod is the ask itself): " + said + " " + q);
             check(!q2.isEmpty() && q2.get(0).startsWith("enter_portal"), "obtain ender_eye 12 in the Nether, a rod for its powder at home: not home first: " + eyes + " " + q2);
             pass(stage, t, "obtain blaze_rod 7 with 1 banked: " + q + "; the eyes: " + q2);
+        }
+        return true;
+    }
+
+    /** Stage 1925 (live 02:19:55 12-06, World 18: slain by a wither skeleton by the Nether fortress at -34, 63, -20, 25 blocks from his Nether portal; respawned naked at the world spawn, and at once "recover_drops -> done: my things at -34, 63, -20 in the nether (... diamond_leggings, diamond_pickaxe, iron_chestplate, iron_sword, shield, bow ...) aren't worth the run from here (~2217 s to get them again, ~5923 s there and back: through his portal)", the plan "the Nether kit: missing diamond_sword, diamond_boots, diamond_helmet, ... diamond_leggings, diamond_chestplate": hours of diamonds with his own in a frozen pile by his portal. The pile's hits were priced through the armor he respawned in (none), and that price dropped the pile before the run's own prep (Decide.runKit: "gear up first") was ever asked; and that prep was the whole Nether kit, never the sword, shield and iron his chest's 47 ingots make). Here: naked in the overworld, 40 iron ingots and 16 logs in his chest 4 off, his pile in the Nether by a fortress on his atlas, its wither skeletons' hits on record: recover_drops keeps the pile and makes a run kit from his chest first (no ore mined for it). 5 birch logs pending there instead: not worth the run, as before. */
+    private static boolean st1925(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 8820), pile = o.offset(300, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)), ch = me.offset(4, 0, 0); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            level.setBlock(ch, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.IRON_INGOT, 40)); box.setItem(1, new ItemStack(Items.OAK_LOG, 16)); }
+            c.myStations.add(ch.immutable()); com.claudemod.entity.life.ChestLedger.look(c, level, ch);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.ironSetMade = true; c.playerGoal = "beat the ender dragon";
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5));
+        }
+        if (t[0] == 30) {
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.IRON_CHESTPLATE)), at.apply(new ItemStack(Items.IRON_HELMET)), at.apply(new ItemStack(Items.IRON_SWORD)), at.apply(new ItemStack(Items.SHIELD)), at.apply(new ItemStack(Items.BOW)), at.apply(new ItemStack(Items.COOKED_COD, 17))));
+            var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.get(dl.size() - 1); d.threat = 3; d.hit = 8; // (the wither skeletons round it when he died)
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); java.util.List<String> q = new java.util.ArrayList<>(); for (var s0 : c.skillQueue) q.add(s0.skill() + " " + s0.target());
+            c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); c.attempts.counters.remove("recoverGear");
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.BIRCH_LOG, 5))));
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.DeathLog.reset(c); c.attempts.counters.remove("recoverGear"); c.playerGoal = ""; c.ironSetMade = false;
+            BlockPos ch = h.absolutePos(new BlockPos(12, 2, 8)); if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.clearContent(); level.setBlock(ch, Blocks.AIR.defaultBlockState(), 3); c.myStations.remove(ch); com.claudemod.entity.life.ChestLedger.reset(c);
+            check(!r.contains("worth the run"), "naked at home, his diamond pick, diamond leggings, iron armor and sword in a frozen pile in the Nether by a fortress: dropped as not worth the run (its wither skeletons priced through no armor, the run's prep never asked): \"" + r + "\"");
+            check(q.contains("recover_drops ") && q.stream().anyMatch(s0 -> s0.startsWith("gear_up")) && q.indexOf("recover_drops ") > q.stream().filter(s0 -> s0.startsWith("gear_up")).map(q::indexOf).findFirst().orElse(99), "the run kit before the run back: " + q + " (\"" + r + "\")");
+            check(q.stream().noneMatch(s0 -> s0.equals("gear_up ")), "the whole Nether kit (diamonds) before a run to a pile that holds his kit: " + q);
+            check(r2.contains("worth the run"), "5 birch logs pending there: a run for them (\"" + r2 + "\")");
+            pass(stage, t, "the pile kept, the run kit first: " + q + " (\"" + r + "\"); 5 logs: \"" + r2 + "\"");
+        }
+        return true;
+    }
+
+    /** Stage 1926 (live 02:19:57 12-06, World 18: his respawn queued "recover_drops" ("respawned: going back for his things first"); the game closed at 02:20:10 to freeze his Nether pile, and on its copy loaded again (the rehearsal, 02:28:33) the rules' first step was "gear_up -> missing 14 cooked_beef, stone_sword, iron_pickaxe, diamond_sword, diamond_chestplate, ...", a cow hunt, a rod: the pending pile, his diamond pick, diamond leggings and iron kit 25 off his portal, never the run's target again. A relaunch loses the respawn's "his things first"; only the planner's prompt still listed the pile). Here: loaded, not respawned, nothing queued, his pile pending in the Nether (a diamond pick, diamond leggings, an iron kit): the next plan is the run back to it. */
+    private static boolean st1926(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 8880), pile = o.offset(300, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = "beat the ender dragon";
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.justRespawned = false; c.recoverPending = false;
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.IRON_CHESTPLATE)), at.apply(new ItemStack(Items.IRON_HELMET)), at.apply(new ItemStack(Items.IRON_BOOTS)), at.apply(new ItemStack(Items.IRON_SWORD)), at.apply(new ItemStack(Items.SHIELD))));
+        }
+        if (t[0] == 20) c.nextPlanTick = c.tickCount; // (his next plan now: nothing queued)
+        if (t[0] > 20 && t[0] <= 60 && !c.skillQueue.isEmpty() || t[0] == 60) {
+            String q = c.skillQueue.toString(), cur = String.valueOf(c.lastStep);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 900;
+            check(q.contains("recover_drops") || cur.contains("recover_drops"), "loaded with his pile pending in the Nether (a diamond pick, diamond leggings, an iron kit), nothing queued: his next plan isn't the run back to it: queue " + q + ", step " + cur);
+            pass(stage, t, "his next plan: " + q);
         }
         return true;
     }

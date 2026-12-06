@@ -36,6 +36,8 @@ public final class DeathLog {
         public boolean pending() { return status.equals("pending"); }
         /** What fell worth a run of its own from where he stands (worthS against tripS); a pile of planks and a wooden pick is picked up only on his way. */
         public boolean worth(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at); }
+        /** A frozen pile in the other world (its clock stopped while he's away): worth its run when what fell beats the walk there and back; the hits waiting at it are the run's prep (Decide.runKit), not priced through the armor he respawned in. Live 02:19:57 12-06: naked at the world spawn, his diamond pick, diamond leggings and iron kit 25 off his Nether portal read "~5923 s there and back", and the run's prep was never asked; stage 1925. */
+        public boolean worthWalk(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at) - pileS(g, dim, at); }
         String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit; }
     }
 
@@ -234,7 +236,7 @@ public final class DeathLog {
         Death best = null; double most = 0;
         for (Death d : of(g)) if (d.pending() && d.dim.equals(dim)) { double net = worthS(d.what) - tripS(g, d.dim, d.at); if (net > most) { most = net; best = d; } }
         if (best != null) return best;
-        for (Death d : of(g)) if (d.pending() && !d.dim.equals(dim) && d.worth(g)) best = d; // (newest: last on the list)
+        for (Death d : of(g)) if (d.pending() && !d.dim.equals(dim) && d.worthWalk(g)) best = d; // (newest: last on the list)
         return best;
     }
 

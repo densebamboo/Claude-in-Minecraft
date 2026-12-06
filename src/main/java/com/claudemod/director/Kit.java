@@ -126,6 +126,18 @@ public final class Kit {
     }
     /** missing() is the shortfall; Procure plans to a total held: what he holds goes back on (1 cooked cod short with 4 on him planned nothing, and enter_portal looped on an empty kit-first, live 03:45 11-08, stage 1032). */
     public static Map<Item, Integer> totals(ClaudeEntity g, Map<Item, Integer> shortfall) { Map<Item, Integer> m = new LinkedHashMap<>(); shortfall.forEach((k, v) -> m.put(k, v + g.inventory.count(s -> s.is(k)))); return m; }
+    /** The run back to a pile by a fortress (Decide.runKit): a sword, a shield and iron on his bare armor slots, only what his pack and chests make without a trip for ore (crafts, smelts, a few logs); the rest of his kit is in the pile. A player's re-gear after a death, from the iron he banked. Live 02:19:57 12-06, World 18: naked, 47 ingots in his chest, and the run's prep was the whole Nether kit (diamond pieces), hours of mining; stage 1925. */
+    public static Map<Item, Integer> runMissing(ClaudeEntity g, ServerLevel level) {
+        Map<Item, Integer> want = new LinkedHashMap<>();
+        if (!sword(g, false)) want.put(Items.IRON_SWORD, 1);
+        if (!shield(g)) want.put(Items.SHIELD, 1);
+        for (Item a : new Item[] {Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_HELMET, Items.IRON_BOOTS}) if (!has(g, a)) want.put(a, 1);
+        Map<Item, Integer> keep = new LinkedHashMap<>();
+        for (var e : want.entrySet()) { Map<Item, Integer> add = new LinkedHashMap<>(keep); add.put(e.getKey(), e.getValue());
+            Procure.Plan p = Procure.planAll(g, level, totals(g, add));
+            if (p.problem() == null && p.steps().stream().allMatch(s -> s.skill().equals("craft") || s.skill().equals("smelt") || s.skill().equals("collect") && s.target().contains("log"))) keep = add; }
+        return keep;
+    }
     /** What the kit still lacks (item -> count), in the order he'd make it. full: the whole cave kit; else just a sword and food. */
     // (the Nether trip's diamond pick is for a portal's obsidian: with a lit portal on record it isn't in that kit; the user, 14:06 World 15: "he already had the portal so that's not the right reasoning to mine for diamonds")
     public static Map<Item, Integer> missing(ClaudeEntity g, boolean full) {

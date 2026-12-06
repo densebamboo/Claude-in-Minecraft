@@ -31756,6 +31756,7 @@ public final class ClaudeBodyTest {
         {"a breeze, iron + shield", "open", "iron", "breeze@6,0,0"},
         {"two zombie villagers, stone sword", "open", "none", "zombie_villager@6,0,2;zombie_villager@6,0,-2"},
         {"two skeletons, iron + a bow", "open", "ironbow", "skeleton@8,0,6;skeleton@8,0,-6"},
+        {"three zombies, open, iron + shield in hand (stage 1123: live 11:01-11:02 12-06, World 18: 2 zombies and a spider at night, 66 s, 15 swings in 56 s of attacking, 24 blocked, the shield worn out; the bench's shield sat in his pack, never in hand)", "open", "ironsh", "zombie@6,0,0;zombie@6,0,3;zombie@5,0,-3", "14"},
     };
     private static boolean bench(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level) {
         if (!benchHooked) { benchHooked = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre e) -> { if (benchOn && !benchDied && e.getEntity() instanceof ClaudeEntity g && e.getNewDamage() >= g.getHealth()) { e.setNewDamage(0); benchDied = true; com.claudemod.entity.life.CombatLog.died(g, e.getSource()); } }); } // (the lethal hit scored as his death, never landed: a real death respawns him and voids every stage after it)
@@ -31780,6 +31781,7 @@ public final class ClaudeBodyTest {
             switch (b[2]) {
                 case "iron", "ironns" -> { c.setItemSlot(HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); if (b[2].equals("iron")) c.getInventory().add(new ItemStack(Items.SHIELD)); }
                 case "diamond" -> { c.setItemSlot(HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.SHIELD)); }
+                case "ironsh" -> { c.setItemSlot(HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); } // (the shield in hand, as he carries it)
                 case "ironbow" -> { c.setItemSlot(HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 32)); }
                 default -> c.getInventory().add(new ItemStack(Items.STONE_SWORD));
             }
@@ -31808,6 +31810,8 @@ public final class ClaudeBodyTest {
             for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard();
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); level.setDayTime(1000);
             for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            if (b.length > 4 && alive) check(left.isEmpty() && secs <= Double.parseDouble(b[4]), b[0] + ": " + secs + " s, " + left.size() + " left: over the " + b[4] + " s a player takes"); // (a pace bound: entries that carry one fail slow, not only dead)
             pass(stage, t, b[0] + (alive ? ": alive at " : ": DIED (scored, not failed) at ") + hp + " HP, " + left.size() + " left");
         }
         return true;

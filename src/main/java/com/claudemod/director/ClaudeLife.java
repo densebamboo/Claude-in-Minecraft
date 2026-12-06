@@ -14278,14 +14278,17 @@ public final class ClaudeLife {
         if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(16), m -> m.isAlive() && !((m instanceof net.minecraft.world.entity.NeutralMob || m instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin) && m.getTarget() != g)).isEmpty()) return; // (monsters about: not now; zombified piglins and gold-calmed piglins not after him don't count, or the Nether never hunts)
         if (food > 10 && g.getHealth() > 12) return; // a bit peckish isn't worth dropping the job for
         // badly hurt with nothing to eat and no mobs about: food is the only way health comes back, so a cow is the job now, not the mine
-        var animals = g.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, g.getBoundingBox().inflate(32, 12, 32),
+        var animals = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.animal.Animal.class, g.getBoundingBox().inflate(32, 12, 32), // (those he knows of, seen or heard: not the world's list through the ground)
                 a -> a.isAlive() && !a.isBaby() && (a instanceof net.minecraft.world.entity.animal.Cow || a instanceof net.minecraft.world.entity.animal.Pig
                         || a instanceof net.minecraft.world.entity.animal.Chicken || a instanceof net.minecraft.world.entity.animal.Sheep
                         || (a instanceof net.minecraft.world.entity.animal.Rabbit && food <= 6)
                         || (a instanceof net.minecraft.world.entity.monster.hoglin.Hoglin && g.getArmorValue() >= 15 && g.getHealth() > 10))); // the user: Nether food is hoglin pork (iron+ armor and 5 hearts: they hit for up to 8) // (rabbits run rings round you: only if starving)
         g.foodHuntTick = g.tickCount;
         if (animals.isEmpty()) return;
-        var prey = animals.stream().min(java.util.Comparator.comparingDouble(g::distanceToSqr)).get();
+        animals.sort(java.util.Comparator.comparingDouble(g::distanceToSqr)); net.minecraft.world.entity.animal.Animal prey = null; String passed = ""; // the nearest he can get to: a drop of 4+ with no path on foot is the one the fight leaves at once (live 08:38:40 12-06, World 18: a rabbit 7 below, "no way down on foot: leaving it", then "eat -> failed: no food"; stage 1936)
+        for (var a : animals.subList(0, Math.min(4, animals.size()))) { if (a.getY() - g.getY() > -4) { prey = a; break; } var np = g.getNavigation().createPath(a, 1); if (np != null && np.canReach()) { prey = a; break; } passed += (passed.isEmpty() ? "" : ", ") + a.getType().getDescription().getString() + " " + (int) (g.getY() - a.getY()) + " below"; }
+        if (!passed.isEmpty()) ClaudeMod.LOGGER.info("[Claude life] hungry (food {}): no way down on foot to the {}: {} (ClaudeLife.eatIfHungry)", food, passed, prey == null ? "none to hunt here" : "the " + prey.getType().getDescription().getString() + " " + (int) prey.distanceTo(g) + " off instead");
+        if (prey == null) return;
         g.tasks.addFirst(new Task.Pickup(60));
         g.tasks.addFirst(new Task.Attack(prey.getUUID(), 400));
         g.skillQueue.addFirst(new Skills.Step("eat", "", 1)); // then cook it (or eat it raw if starving)

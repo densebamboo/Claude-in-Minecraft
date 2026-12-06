@@ -30,7 +30,7 @@ public final class DeathLog {
     private DeathLog() {}
 
     public static final class Death {
-        public final String dim; public final BlockPos at; public final long time; public final String what;
+        public final String dim; public final BlockPos at; public final long time; public String what; // (what fell, less what was lost off it since: onLeave)
         public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers; public double hit; /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
         public boolean pending() { return status.equals("pending"); }
@@ -104,6 +104,13 @@ public final class DeathLog {
         if (changed) save(g);
     }
 
+    /** The list less n of id ("cooked_cod 16, bow" less cooked_cod 16 = "bow"); "nothing left" when empty. */
+    static String less(String what, String id, int n) {
+        StringBuilder sb = new StringBuilder();
+        for (String part : what.split(", ")) { String[] kv = part.split(" "); int c = kv.length > 1 ? Integer.parseInt(kv[kv.length - 1]) : 1; String k = kv.length > 1 ? part.substring(0, part.lastIndexOf(' ')) : part;
+            if (k.equals(id)) { c -= n; n = 0; } if (c > 0) sb.append(sb.length() == 0 ? "" : ", ").append(k).append(c > 1 ? " " + c : ""); }
+        return sb.length() == 0 ? "nothing left" : sb.toString();
+    }
     /** Logging only (11-10: his 7 rods' pile was "gone (nothing left there)" at 290 s counted, cause unproven): why an item off a pending pile left the world. */
     public static void onLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e) {
         if (!(e.getEntity() instanceof ItemEntity it) || !(e.getLevel() instanceof ServerLevel level)) return;
@@ -116,6 +123,7 @@ public final class DeathLog {
             var pl = level.getNearestPlayer(it, -1);
             ClaudeMod.LOGGER.info("[Claude deaths] an item off his pile at {} left the world: {} ({}), age {} ticks ({} s counted on the pile), at {} in {} on {}, nearest player {}", d.at.toShortString(), BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath(), why, it.getAge(), d.loadedTicks / 20, p.toShortString(), level.getBlockState(p).getBlock().getName().getString() + (level.getFluidState(p).isEmpty() ? "" : " / " + level.getFluidState(p).getType()), level.getBlockState(p.below()).getBlock().getName().getString(), pl == null ? "none" : pl.getName().getString() + " " + (int) pl.distanceTo(it) + " off");
             boolean lava = level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA), fire = level.getBlockState(p).is(net.minecraft.tags.BlockTags.FIRE);
+            if (!it.getItem().isEmpty() && !why.startsWith("picked")) { d.what = less(d.what, BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath(), it.getItem().getCount()); for (ServerLevel lv0 : level.getServer().getAllLevels()) if (lv0.getEntity(en.getKey()) instanceof ClaudeEntity g0) save(g0); } // (off the list: the run's worth and his words read what is still there; live 07:46:01 12-06 the cod, bow and arrows burnt and the pile still listed them, stage 1937)
             if (!it.getItem().isEmpty() && !why.startsWith("picked")) { // a job item lost off his pile: an incident of its own (D2D pass 143457, live 14:21:24 11-12: 2 blaze rods despawned 11 off him on the rods job, logged here only, no review named them; stage 1673)
                 String id = BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath();
                 for (ServerLevel lv : level.getServer().getAllLevels()) if (lv.getEntity(en.getKey()) instanceof ClaudeEntity g && jobItem(g, id)) {

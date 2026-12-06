@@ -10731,6 +10731,8 @@ public final class ClaudeBodyTest {
             case 1933: return st1933(stage, t, c, h, level, mock);
             case 1934: return st1934(stage, t, c, h, level, mock);
             case 1935: return st1935(stage, t, c, h, level, mock);
+            case 1936: return st1936(stage, t, c, h, level, mock);
+            case 1937: return st1937(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38424,6 +38426,56 @@ public final class ClaudeBodyTest {
             check(odds.startsWith("run"), "13 small magma cubes east of him on open ground, 19 health, his fights going ~2 s a swing (" + set + "): the fight, priced at the sword's ideal pace (" + odds + ")");
             check(set.equals("none") || ideal.startsWith("fight"), "control: the same crowd at the ideal 0.6 s a swing: not the fight (" + ideal + "), the price isn't following the pace");
             pass(stage, t, "at his pace: " + odds + "; at the ideal: " + ideal);
+        }
+        return true;
+    }
+
+    /** Stage 1936 (live 08:38:40-08:38:49 12-06, World 18: "hungry (food 6, health 20) with nothing to eat: hunting a Rabbit", 1 s later "the Rabbit is 7 below with no way down on foot: leaving it", then "eat -> failed: no food" and a planner rethink. The hunger hunt took the nearest animal in the world box, whether he knew of it or could get to it). Here: hungry at food 6, nothing to eat, on a 1-wide stone ledge 8 up; a rabbit on the ground below, nearer, no way down to it; a cow along the ledge, further: the cow is the hunt. */
+    private static net.minecraft.world.entity.animal.Rabbit s1936R; private static net.minecraft.world.entity.animal.Cow s1936C;
+    private static boolean st1936(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); if (s1936R != null) s1936R.discard(); if (s1936C != null) s1936C.discard(); flatBox(h); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            for (int x = 2; x <= 20; x++) level.setBlock(h.absolutePos(new BlockPos(x, 9, 8)), Blocks.STONE.defaultBlockState(), 2); // the ledge, 8 over the floor
+            BlockPos me = h.absolutePos(new BlockPos(4, 10, 8));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.foodHuntTick = -100000;
+            s1936R = EntityType.RABBIT.create(level); BlockPos rp = h.absolutePos(new BlockPos(6, 2, 10)); s1936R.moveTo(rp.getX() + 0.5, rp.getY(), rp.getZ() + 0.5, 0, 0); s1936R.setNoAi(true); s1936R.setPersistenceRequired(); level.addFreshEntity(s1936R);
+            s1936C = EntityType.COW.create(level); BlockPos cp = h.absolutePos(new BlockPos(16, 10, 8)); s1936C.moveTo(cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, 0, 0); s1936C.setNoAi(true); s1936C.setPersistenceRequired(); level.addFreshEntity(s1936C);
+            com.claudemod.entity.life.Perception.noteSeenTest(c, s1936R); com.claudemod.entity.life.Perception.noteSeenTest(c, s1936C);
+        }
+        if (t[0] == 14) {
+            check(c.distanceTo(s1936R) < c.distanceTo(s1936C), "setup: the rabbit isn't the nearer");
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getFoodData().setFoodLevel(6); c.foodHuntTick = -100000;
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("eatIfHungry", ClaudeEntity.class, ServerPlayer.class); m.setAccessible(true); m.invoke(null, c, mock[0]); } catch (ReflectiveOperationException e) { check(false, "eatIfHungry: " + e); }
+            java.util.UUID hunted = null; for (var q : c.tasks) if (q instanceof com.claudemod.entity.life.Task.Attack a) { hunted = a.target(); break; }
+            String who = hunted == null ? "none" : hunted.equals(s1936R.getUUID()) ? "the rabbit" : hunted.equals(s1936C.getUUID()) ? "the cow" : "something else";
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; s1936R.discard(); s1936C.discard(); s1936R = null; s1936C = null; c.getInventory().clearContent(); c.getFoodData().setFoodLevel(20);
+            for (int x = 2; x <= 20; x++) level.setBlock(h.absolutePos(new BlockPos(x, 9, 8)), Blocks.AIR.defaultBlockState(), 2);
+            check(who.equals("the cow"), "hungry at food 6 on a ledge 8 up: a rabbit below with no way down, a cow along the ledge: hunted " + who);
+            pass(stage, t, "hunted " + who);
+        }
+        return true;
+    }
+
+    /** Stage 1937 (live 07:46:01 12-06, World 18: cooked_cod, the bow and the arrows off his death-5 pile "left the world ... in Lava" 16 ticks after the death, and at 08:33:57 the pile still read "a pile still pending ... (arrow 14, ..., bow, ..., cooked_cod 16, ...)": the run back priced their worth, and the reviewer told him "a pile in the Nether with cooked cod was close" while he starved. The pile's list was what fell, never less what was lost off it). Here: a pile of 16 cooked cod, a bow and a diamond pickaxe; the cod and the bow discarded (as lava does): the pile lists the pickaxe only. */
+    private static net.minecraft.world.entity.item.ItemEntity[] s1937I;
+    private static boolean st1937(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), pile = o.offset(4, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.DeathLog.reset(c); flatBox(h); }
+        if (t[0] == 10) {
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            ItemStack[] st = {new ItemStack(Items.COOKED_COD, 16), new ItemStack(Items.BOW), new ItemStack(Items.DIAMOND_PICKAXE)};
+            s1937I = new net.minecraft.world.entity.item.ItemEntity[3];
+            for (int k = 0; k < 3; k++) { s1937I[k] = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5 + k, st[k]); s1937I[k].setPickUpDelay(32767); level.addFreshEntity(s1937I[k]); }
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, java.util.List.of(s1937I));
+        }
+        if (t[0] == 14) { s1937I[0].discard(); s1937I[1].discard(); }
+        if (t[0] == 20) {
+            var d = com.claudemod.entity.life.DeathLog.of(c).get(com.claudemod.entity.life.DeathLog.of(c).size() - 1); String what = d.what;
+            for (var it : s1937I) if (it.isAlive()) it.discard(); s1937I = null; com.claudemod.entity.life.DeathLog.reset(c);
+            check(!what.contains("cooked_cod") && !what.contains("bow") && what.contains("diamond_pickaxe"), "the cod and the bow off his pile gone (as lava takes them): the pile still reads " + what);
+            pass(stage, t, "the pile reads " + what);
         }
         return true;
     }

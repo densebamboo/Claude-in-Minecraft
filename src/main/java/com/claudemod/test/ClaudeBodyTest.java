@@ -10697,6 +10697,8 @@ public final class ClaudeBodyTest {
             case 1899: return st1899(stage, t, c, h, level, mock);
             case 1901: return st1901(stage, t, c, h, level, mock);
             case 1900: return st1900(stage, t, c, h, level, mock);
+            case 1902: return st1902(stage, t, c, h, level, mock);
+            case 1903: return st1903(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37219,6 +37221,94 @@ public final class ClaudeBodyTest {
             check(st1901Saw[2], "iron ore at " + st1901X.toShortString() + " in the cave beside his mine, 5 off in plain sight: not gone for");
             check(st1901Saw[3], "a step of his after copper ore: the copper ore at " + st1901X.toShortString() + " in the cave beside his mine not gone for");
             pass(stage, t, "cave ore beside his mine weighed by its worth to him: copper nothing wants left, his wall's copper mined, iron and wanted copper gone for");
+        }
+        return true;
+    }
+
+    /** Stage 1902 (live 17:03:57-17:13 12-05, World 18, at -40,-18,135 beside a zombie spawner his stairs ran into: up his own 2-block pillar, eight zombies after him 10 off that had no way to him and never moved. Every 15 s: "a Zombie 10.0 off is coming for him (heard, on him in ~1.9 s ...)", fight ~31 s against run ~52 s, "fighting back", an Attack that waited out its 300 ticks on his tower ("can hit false, walkable false, its way to him false, it moving false"), his dig put back in the queue each time: STUCK 180 s, FIGHT NO EFFECT, ten minutes at one spot. "On him in ~1.9 s" was its distance over its pace, whether or not it was getting any nearer. Here: up his own pillar at night in iron with sword and shield, three zombies after him penned in fences 10 off in plain sight, and a job of his queued (twenty one-second waits). A stand for one at first sight is fair; after that, no nearer than before, they are not coming: no fight or run armed again and again, his job gets done, and a walk of his own toward them (to 5 short of their pen) is no coming of theirs either. */
+    private static net.minecraft.world.entity.monster.Zombie[] s1902Z; private static int s1902T, s1902Arms; private static boolean s1902Was; private static double s1902D;
+    private static boolean st1902(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s1902Z = null; s1902Arms = 0; s1902Was = false; s1902T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (s1902Z == null || java.util.Arrays.stream(s1902Z).noneMatch(z -> z == e)) e.discard();
+        if (t[0] == 10) {
+            for (int x = -8; x <= 18; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 8; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (int x = 9; x <= 11; x++) for (int z = -2; z <= 2; z++) if (x != 10 || Math.abs(z) == 2) level.setBlock(o.offset(x, 0, z), Blocks.OAK_FENCE.defaultBlockState(), 3); // their pen: they see him and have no way out
+            c.pillarBlocks.clear(); for (int y = 0; y <= 2; y++) { level.setBlock(o.above(y), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2); c.pillarBlocks.addFirst(o.above(y).immutable()); } // his own pillar, him on top
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_COD, 16)); c.getInventory().items.set(2, new ItemStack(Items.COBBLED_DEEPSLATE, 56)); c.getInventory().items.set(3, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, -90f, 10f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5);
+            level.setDayTime(18000);
+        }
+        if (t[0] > 10) level.setDayTime(18000);
+        if (t[0] == 20) {
+            s1902Z = new net.minecraft.world.entity.monster.Zombie[3];
+            for (int k = 0; k < 3; k++) { var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 10.5, o.getY(), o.getZ() + k - 0.5, 90, 0); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s1902Z[k] = z; }
+            c.tasks.clear(); for (int k = 0; k < 20; k++) c.tasks.add(new Task.Wait(20, false)); s1902T = t[0];
+        }
+        if (s1902T > 0 && t[0] > s1902T) {
+            for (var z : s1902Z) if (z.isAlive() && z.getTarget() != c) z.setTarget(c); // after him the whole time, as live
+            boolean now = c.currentTask instanceof Task.Attack || c.currentTask instanceof Task.Flee;
+            if (now && !s1902Was) { s1902Arms++; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1902 t{}: armed {} ({}), {} task(s) queued, the nearest of them {} off", t[0] - s1902T, s1902Arms, c.currentTask.getClass().getSimpleName(), c.tasks.size(), String.format("%.1f", java.util.Arrays.stream(s1902Z).mapToDouble(z -> z.distanceTo(c)).min().orElse(-1))); }
+            s1902Was = now;
+            if (t[0] == s1902T + 20 * 40) { s1902D = java.util.Arrays.stream(s1902Z).mapToDouble(z -> z.distanceTo(c)).min().orElse(-1); c.tasks.add(new Task.GoTo(o.offset(4, 0, 0), 1.0)); } // then a walk of his own toward them, to 5 short of their pen: his steps, not theirs
+            if (t[0] == s1902T + 20 * 60) {
+                int left = (int) c.tasks.stream().filter(k -> k instanceof Task.Wait).count() + (c.currentTask instanceof Task.Wait ? 1 : 0), arms = s1902Arms, alive = (int) java.util.Arrays.stream(s1902Z).filter(z -> z.isAlive()).count();
+                double d = s1902D, off = Math.sqrt(c.distanceToSqr(o.getX() + 4.5, o.getY(), o.getZ() + 0.5)); float hp = c.getHealth();
+                for (var z : s1902Z) z.discard(); s1902Z = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(1000);
+                for (int x = -8; x <= 18; x++) for (int z = -8; z <= 8; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(alive == 3 && d > 6, "set up: " + alive + " of the 3 penned zombies left, the nearest " + String.format("%.1f", d) + " off (they were to stay penned 10 off)");
+                check(arms <= 1, "3 zombies after him penned " + (int) d + " off that never left their pen in 60 s: a fight or a run armed " + arms + " times");
+                check(left == 0, "his job waited on them the whole 60 s: " + left + " of his 20 one-second waits still queued");
+                check(off <= 2.5, "his own walk toward them, to 5 short of their pen, not made: " + String.format("%.1f", off) + " off its end");
+                pass(stage, t, "zombies after him that never come: " + arms + " stand for them, his job done, his walk toward them made, health " + (int) hp);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1903 (live 17:03:19-45 12-05, World 18, in the cavern his stairs broke into beside a zombie spawner: he killed the zombies that came at him behind his shield, and each time "the drops wait: a Zombie 13 off is still on him" took him on to the eight in the spawner room that had no way to him: "7 on him: fight ~633 s, run ~202 s", "8 on him: fight ~1068 s; run ~202 s: run", "retreating at health 20: the job there (205 tasks) is dropped", a skytower. Everything after him counted as on him, whether or not it could come. Here: on the ground at night in iron with sword and shield, a job of his queued (twenty one-second waits), seven zombies after him penned in fences 8 off in plain sight, and five seconds on one more that does come, from the other side. The one that comes is fought and killed; the seven he has watched not come are no crowd on him: no run, no tower, his job done. */
+    private static net.minecraft.world.entity.monster.Zombie[] s1903Z; private static net.minecraft.world.entity.monster.Zombie s1903F; private static int s1903T, s1903Flees, s1903Fights; private static boolean s1903WasF, s1903WasA; private static double s1903D;
+    private static boolean st1903(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s1903Z = null; s1903F = null; s1903Flees = 0; s1903Fights = 0; s1903WasF = false; s1903WasA = false; s1903T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (e != s1903F && (s1903Z == null || java.util.Arrays.stream(s1903Z).noneMatch(z -> z == e))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -12; x <= 14; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 8; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (int x = 7; x <= 9; x++) for (int z = -4; z <= 4; z++) if (x != 8 || Math.abs(z) == 4) level.setBlock(o.offset(x, 0, z), Blocks.OAK_FENCE.defaultBlockState(), 3); // their pen, one cell deep: they see him and have no way out
+            c.pillarBlocks.clear(); c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_COD, 16)); c.getInventory().items.set(2, new ItemStack(Items.COBBLED_DEEPSLATE, 56)); c.getInventory().items.set(3, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5);
+            level.setDayTime(18000);
+        }
+        if (t[0] > 10) level.setDayTime(18000);
+        if (t[0] == 20) {
+            s1903Z = new net.minecraft.world.entity.monster.Zombie[7];
+            for (int k = 0; k < 7; k++) { var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + k - 2.5, 90, 0); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s1903Z[k] = z; }
+            c.tasks.clear(); for (int k = 0; k < 20; k++) c.tasks.add(new Task.Wait(20, false)); s1903T = t[0];
+        }
+        if (s1903T > 0 && t[0] > s1903T) {
+            for (var z : s1903Z) if (z.isAlive() && z.getTarget() != c) z.setTarget(c); // after him the whole time, as live
+            if (t[0] == s1903T + 20 * 5) { s1903D = java.util.Arrays.stream(s1903Z).mapToDouble(z -> z.distanceTo(c)).min().orElse(-1); var z = EntityType.ZOMBIE.create(level); z.moveTo(c.getX() - 7, c.getY(), c.getZ(), -90, 0); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s1903F = z; } // the one that does come, from the other side
+            if (s1903F != null && s1903F.isAlive() && s1903F.getTarget() != c) s1903F.setTarget(c);
+            boolean flee = c.currentTask instanceof Task.Flee, att = c.currentTask instanceof Task.Attack;
+            if (flee && !s1903WasF) { s1903Flees++; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1903 t{}: run {} armed, {} task(s) queued, the nearest penned one {} off", t[0] - s1903T, s1903Flees, c.tasks.size(), String.format("%.1f", java.util.Arrays.stream(s1903Z).mapToDouble(z -> z.distanceTo(c)).min().orElse(-1))); }
+            if (att && !s1903WasA) s1903Fights++;
+            s1903WasF = flee; s1903WasA = att;
+            if (t[0] == s1903T + 20 * 45) {
+                int left = (int) c.tasks.stream().filter(k -> k instanceof Task.Wait).count() + (c.currentTask instanceof Task.Wait ? 1 : 0), flees = s1903Flees, fights = s1903Fights, alive = (int) java.util.Arrays.stream(s1903Z).filter(z -> z.isAlive()).count(), tower = c.pillarBlocks.size();
+                boolean came = s1903F != null, killed = came && !s1903F.isAlive(); double d = s1903D; float hp = c.getHealth();
+                for (var z : s1903Z) z.discard(); if (s1903F != null) s1903F.discard(); s1903Z = null; s1903F = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(1000);
+                for (int x = -12; x <= 14; x++) for (int z = -8; z <= 8; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(alive == 7 && d > 6 && came, "set up: " + alive + " of the 7 penned zombies left, the nearest " + String.format("%.1f", d) + " off (they were to stay penned 8 off), the eighth " + (came ? "came" : "never spawned"));
+                check(flees == 0, "7 zombies after him penned " + (int) d + " off that never left their pen and one that came: he ran " + flees + " time(s) (" + fights + " fight(s), the one that came " + (killed ? "killed" : "alive") + ", " + left + " of his 20 waits left, tower blocks " + tower + ")");
+                check(tower == 0, "a tower of " + tower + " block(s) for zombies that never left their pen");
+                check(killed, "the one zombie that did come at him is still alive after 40 s (" + fights + " fight(s))");
+                check(left == 0, "his job waited on them: " + left + " of his 20 one-second waits still queued after 45 s");
+                pass(stage, t, "seven penned and not coming, one that came: " + fights + " fight(s), it killed, no run, no tower, his job done, health " + (int) hp);
+            }
         }
         return true;
     }

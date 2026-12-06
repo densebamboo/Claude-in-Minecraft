@@ -10701,6 +10701,7 @@ public final class ClaudeBodyTest {
             case 1903: return st1903(stage, t, c, h, level, mock);
             case 1904: return st1904(stage, t, c, h, level, mock);
             case 1905: return st1905(stage, t, c, h, level, mock);
+            case 1906: return st1906(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37396,6 +37397,49 @@ public final class ClaudeBodyTest {
                 check(left == 0, "his job waited on it: " + left + " of his 20 one-second waits still queued after 45 s");
                 pass(stage, t, "a spider caged over his head, after him, no way down: no stand for it, his job done, health " + (int) hp);
             }
+        }
+        return true;
+    }
+
+    /** Stage 1906 (live 19:19-19:31 12-05, World 18, full iron, at his diamond face at -93,-58,120 with 0 of 3 diamonds: under 6 meals by day sent him up 122 blocks (the user's rule), dusk met him at the top, one meal of cod, the top-up cut for the night at "6" (5.8 rounded), back down, one cod eaten, and at 19:25:21 in the night "5 meal(s) left partway through strip_mine diamond_ore: the dig waits (6 task(s) set aside), the food first": up 122 blocks again, 95 s of fighting, "no cow in sight" three legs, one cod. 12 of 22 minutes on the stairs and the hunt. The user: "at night already in his mine: work on, food trip at dawn"; gearFirst kept that for the unarmored only, his iron sent him out. Here: at his mine's face in iron by night with 5 meals, a strip_mine's digs queued: the dig stays. The same by day: the food first (the user's rule stands). */
+    private static String s1906A = "";
+    private static String s1906Run(ClaudeEntity c, ServerLevel level, BlockPos o) {
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = new com.claudemod.entity.life.Skills.Step("strip_mine", "diamond_ore", 3, "near_you"); c.gearTick = c.tickCount; // a trip under way: its kit checked a moment ago, as it started
+        for (int k = 0; k < 40; k++) c.tasks.add(new Task.Break(o.offset(34, 0, 0).above(k % 3).relative(net.minecraft.core.Direction.SOUTH, k / 3 % 2)));
+        try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("tripFoodCheck", ClaudeEntity.class, ServerLevel.class); m.setAccessible(true); m.invoke(null, c, level); } catch (ReflectiveOperationException ex) { throw new RuntimeException(ex); }
+        boolean food = false; for (var st : c.skillQueue) { var fi = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(st.target().replace("minecraft:", "").replaceAll("[^a-z0-9_]", ""))); if (fi != null && (fi.components().has(net.minecraft.core.component.DataComponents.FOOD) || fi == Items.BEEF)) { food = true; break; } }
+        String q = c.skillQueue.toString();
+        return c.tasks.stream().filter(x -> x instanceof Task.Break).count() + " dig(s) still queued, food step " + food + ", queue " + (q.length() > 200 ? q.substring(0, 200) : q);
+    }
+    private static boolean st1906(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(20000, 80, 19200);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 48; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { lnReset(c); c.commandActive = false; s1906A = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = -4; x <= 36; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.DEEPSLATE.defaultBlockState(), 2);
+            var E = net.minecraft.core.Direction.EAST;
+            var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) level.setBlock(f.above(yy), Blocks.AIR.defaultBlockState(), 2);
+            BlockPos me = b.rows().get(28).first();
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.mineFace = b.rows().get(29).first(); c.mineIsTunnel = true; level.setDayTime(18000);
+            c.mineShape = new ClaudeEntity.MineShape(2, 3, 4, 8, 6, "right"); c.mineCells.clear(); for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) c.mineCells.add(f.above(yy).immutable());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COAL, 16)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true;
+        }
+        if (t[0] > 10 && t[0] < 40) { level.setDayTime(18000); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 40) { s1906A = s1906Run(c, level, o); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; } // by night, 5 meals
+        if (t[0] >= 40 && t[0] < 80) { level.setDayTime(3000); if (t[0] > 40) { c.tasks.clear(); c.skillQueue.clear(); } }
+        if (t[0] == 80) {
+            String night5 = s1906A, day5 = s1906Run(c, level, o); // by day, 5 meals
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.prefs.remove("mine_model"); c.mineFace = null; c.prefs.remove("stay_close"); c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(1000);
+            for (int x = -4; x <= 36; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(night5.startsWith("40 dig(s)") && night5.contains("food step false"), "5 meals at his mine's face in iron by night, partway through a strip_mine: " + night5 + " (the dig was to stay, the food trip at first light)");
+            check(day5.startsWith("0 dig(s)") && day5.contains("food step true"), "the same by day: " + day5 + " (back up for food under 6 meals: the user's rule)");
+            nsHome(c, h, level); pass(stage, t, "by night with 5 meals the dig stays; by day the food first");
         }
         return true;
     }

@@ -10734,6 +10734,7 @@ public final class ClaudeBodyTest {
             case 1936: return st1936(stage, t, c, h, level, mock);
             case 1937: return st1937(stage, t, c, h, level, mock);
             case 1938: return st1938(stage, t, c, h, level, mock);
+            case 1939: return st1939(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38501,6 +38502,32 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.myStations.remove(fp); level.setBlock(fp, Blocks.AIR.defaultBlockState(), 3); c.getInventory().clearContent();
             check(!a.startsWith("failed") && !b.startsWith("failed"), "his cod cooking in his furnace, 7 cooked cod and 3 cooked salmon on him: \"smelt raw_cod\" -> " + a + "; \"smelt salmon x3\" -> " + b);
             pass(stage, t, "raw_cod: " + a + "; salmon: " + b);
+        }
+        return true;
+    }
+
+    /** Stage 1939 (rehearsal 12:05:54-12:27 12-06 of the death-6 run back, World 18 copy: every pick was in the pile; down his mine for the diamonds in his chests, his way back up was one cobbled deepslate cell of his mine's shell, "bent: [his mine's shell; stone by hand (no tool for it, nothing drops) at -82, -57, 119]", then "just tried to re-tool: skip this block, don't loop (doBreak 1493)" every try, "no way at all", 20+ min in his nook. The bend's reasons are joined ("his mine's shell; stone by hand ..."), and the punch-by-hand mark went only on a reason that starts with it). Stage 1780's room (shut in rock, no tool, one wall between him and the tunnel), the wall his own build: he punches out through it, as in 1780. */
+    private static boolean st1939(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(1, 4, 8)), to = at.offset(4, 1, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); }
+        if (t[0] == 5) {
+            for (int x = -1; x <= 6; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 3; y++) { BlockPos q = at.offset(x, y, z);
+                boolean open = z == 0 && (y == 1 || y == 2) && (x == 0 || x >= 2 && x <= 5); // (his cell at x 0, the tunnel x 2..5, one stone wall between at x 1)
+                level.setBlock(q, (open ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2); }
+            com.claudemod.entity.life.TempLedger.builtCells(c).put(at.offset(1, 1, 0).immutable(), "test: his wall"); com.claudemod.entity.life.TempLedger.builtCells(c).put(at.offset(1, 2, 0).immutable(), "test: his wall"); // (the wall his own build: a bend of its own before the bare hands)
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        }
+        if (t[0] == 20) c.tasks.addFirst(new Task.GoTo(to, 0.9));
+        boolean there = t[0] > 22 && c.blockPosition().distSqr(to) <= 1;
+        if (there || t[0] == 20 + 20 * 90) {
+            String got = "at " + String.format("%.2f %.2f %.2f", c.getX() - at.getX(), c.getY() - at.getY(), c.getZ() - at.getZ()) + ", task " + c.currentTask + ", queue " + c.tasks.size() + ", wall " + level.getBlockState(at.offset(1, 1, 0)).getBlock().getName().getString() + "/" + level.getBlockState(at.offset(1, 2, 0)).getBlock().getName().getString(); int took = t[0] - 20;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.forget(com.claudemod.entity.life.Attempts.Kind.WALK, to);
+            com.claudemod.entity.life.TempLedger.builtCells(c).remove(at.offset(1, 1, 0)); com.claudemod.entity.life.TempLedger.builtCells(c).remove(at.offset(1, 2, 0));
+            for (int x = -1; x <= 6; x++) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 3; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.teleportTo(at.getX() + 0.5, at.getY() - 1, at.getZ() + 0.5);
+            check(there && took <= 20 * 45, "shut in with no tool, the one wall his own build: out through it by hand (2 blocks, ~15 s), not in 45 s: " + got + " after " + took + " ticks");
+            pass(stage, t, "punched out through his own wall in " + took + " ticks");
         }
         return true;
     }

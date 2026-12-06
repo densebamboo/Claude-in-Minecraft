@@ -2259,7 +2259,7 @@ public final class ClaudeLife {
                     }
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble));
                     if (g.getHealth() > 6) { String no = nightOutsideNo(g, level, herd.get(0).blockPosition()); if (no != null) return no; } // the night rule where the hunt is, not only where he stands (World 17 02:10 11-06: lit at his mine's mouth, out to the river for salmon in the dark)
-                    huntLegs().remove(g.getUUID()); huntDir().remove(g.getUUID()); g.attempts.counters.remove("searchFrom"); // found some: the search starts fresh next time
+                    if (herd.get(0) instanceof net.minecraft.world.entity.animal.Animal) { huntLegs().remove(g.getUUID()); huntDir().remove(g.getUUID()); g.attempts.counters.remove("searchFrom"); } // found some: the search starts fresh next time (land animals only: a school of cod, or a mob hunted for its drop, tells him nothing of the land he searched. Live 19:21-19:39 12-05: each cod hunt wiped the search, five searches begun in 18 min, each "(leg 1)" on a fresh heading, the kit's "search for animals ~200 s" never dearer; stage 1907)
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble)); // (by the walk, as picked)
                     int n = Math.min(16, herd.size()); // the whole herd in sight, not four of it (the user: "look how many animals are around him, he should kill all of them"): one trip stocks him up
                     if (herd.size() > n) animalsSeen().put(g.getUUID(), herd.get(n).blockPosition().immutable()); // a player remembers where animals are left (one he doesn't kill)

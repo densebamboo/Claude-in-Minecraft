@@ -2060,6 +2060,14 @@ public final class ClaudeLife {
     }
 
     /** For the game tests: one skill run, as the planner would. */
+    /** A smelt that names the raw ("smelt raw_cod", "smelt salmon") with none on him and nothing that smelts into it: what it cooks to, so the smelt counts the furnace's batch and the cooked ones on him; null otherwise (live 09:45-09:48 12-06, World 18: both FAILED and a rethink, 5 s after his one cod went into his furnace and with 3 cooked salmon on him; stage 1938). */
+    static Item smeltRawNamed(ServerLevel level, ClaudeEntity g, Item item, String target) {
+        if (smeltInput(level, g, item) != null || g.inventory.count(x -> x.is(item)) > 0) return null;
+        Item to = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(item)), level).map(rh -> rh.value().getResultItem(level.registryAccess()).getItem()).orElse(null);
+        if (to == null || to == item) return null;
+        ClaudeMod.LOGGER.info("[Claude skill] smelt {}: none on him and nothing smelts into it; it's the smelt into the {} it cooks to (ClaudeLife smelt)", target, Crafting.name(to));
+        return to;
+    }
     public static String testSkill(ClaudeEntity g, ServerPlayer player, String skill, String target, int count) { return runSkill(g, player, new Skills.Step(skill, target, count)); }
 
     /** A go_to target that means them (no place named): blank, you/them/the player, their name. */
@@ -2070,6 +2078,7 @@ public final class ClaudeLife {
     /** A skill whose every queued job the no-progress gate refused (each ended last time with nothing changed) comes back failed, with why: the plan decides, not asks again. */
     private static String runSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         int ref0 = com.claudemod.entity.life.Gate.refused(g), q0 = g.tasks.size();
+        if (st.skill().equals("smelt") && item(st.target()) instanceof Item it0) { Item to = smeltRawNamed((ServerLevel) g.level(), g, it0, st.target()); if (to != null) st = new Skills.Step("smelt", Crafting.name(to), st.count(), st.where()); } // (here, not in runSkill0: it's at the 64 KB method limit)
         String r = Hands.step(g, player, st); if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
         if (com.claudemod.entity.life.Gate.refused(g) > ref0 && g.tasks.size() <= q0 && (r == null || !r.startsWith("failed"))) {
             String why = com.claudemod.entity.life.Gate.LAST_WHY.get(g.getUUID());

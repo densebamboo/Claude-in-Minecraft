@@ -10733,6 +10733,7 @@ public final class ClaudeBodyTest {
             case 1935: return st1935(stage, t, c, h, level, mock);
             case 1936: return st1936(stage, t, c, h, level, mock);
             case 1937: return st1937(stage, t, c, h, level, mock);
+            case 1938: return st1938(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38476,6 +38477,26 @@ public final class ClaudeBodyTest {
             for (var it : s1937I) if (it.isAlive()) it.discard(); s1937I = null; com.claudemod.entity.life.DeathLog.reset(c);
             check(!what.contains("cooked_cod") && !what.contains("bow") && what.contains("diamond_pickaxe"), "the cod and the bow off his pile gone (as lava takes them): the pile still reads " + what);
             pass(stage, t, "the pile reads " + what);
+        }
+        return true;
+    }
+
+    /** Stage 1938 (live 09:45:31 and 09:48:46 12-06, World 18, the plan's food prep: "smelt salmon x3 -> failed: you have nothing that smelts into or from salmon" with cooked_salmon=3 on him, and "smelt raw_cod -> failed: you have nothing that smelts into or from raw_cod" 5 s after his one raw cod went into his furnace, 7 cooked cod on him; each a FAILED incident and a planner rethink. The smelt read the raw it names as the thing to make, and nothing smelts into a raw cod: the furnace's cod and the cooked ones on him never counted). Here: 7 cooked cod and 3 cooked salmon on him, no raw; his furnace 3 off with a cod cooking: "smelt raw_cod" and "smelt salmon x3" are no failures. */
+    private static boolean st1938(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)), fp = me.offset(3, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; flatBox(h); }
+        if (t[0] == 10) {
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getFoodData().setFoodLevel(20);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_COD, 7)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            level.setBlock(fp, Blocks.FURNACE.defaultBlockState(), 3); c.myStations.add(fp.immutable());
+            if (level.getBlockEntity(fp) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f) { f.setItem(0, new ItemStack(Items.COD, 1)); f.setItem(1, new ItemStack(Items.COAL, 1)); }
+        }
+        if (t[0] == 14) {
+            c.tasks.clear(); c.skillQueue.clear(); String a = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "smelt", "raw_cod", 1);
+            c.tasks.clear(); c.skillQueue.clear(); String b = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "smelt", "salmon", 3);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.myStations.remove(fp); level.setBlock(fp, Blocks.AIR.defaultBlockState(), 3); c.getInventory().clearContent();
+            check(!a.startsWith("failed") && !b.startsWith("failed"), "his cod cooking in his furnace, 7 cooked cod and 3 cooked salmon on him: \"smelt raw_cod\" -> " + a + "; \"smelt salmon x3\" -> " + b);
+            pass(stage, t, "raw_cod: " + a + "; salmon: " + b);
         }
         return true;
     }

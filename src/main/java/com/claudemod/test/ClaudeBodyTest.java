@@ -10715,6 +10715,7 @@ public final class ClaudeBodyTest {
             case 1917: return st1917(stage, t, c, h, level, mock);
             case 1918: return st1918(stage, t, c, h, level, mock);
             case 1919: return st1919(stage, t, c, h, level, mock);
+            case 1920: return st1920(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37888,6 +37889,49 @@ public final class ClaudeBodyTest {
                 check(!late, "20 s and still not in his pocket at " + P.toShortString() + " (he at " + at + ")");
                 pass(stage, t, "into his pocket against its current in " + (t[0] - 70) + " ticks");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1920 (live 00:17:22 12-06, World 18, his first portal: at the lava at y -55, 126 levels under his mine's mouth, "make_obsidian -> done: 19 obsidian on me", the Nether kit whole but for the two meals he ate making it: "kit.food (13 food points short of the trip's 259, 245 on him): as he is ~58 s (1 meal(s) short, found on the way); fish with a rod ~94 s; search for animals ~15 s (1 cows' worth): search for animals -> 2 cooked_beef", the roadmap's "NEXT: the Nether kit (missing 2 cooked_beef) -> gear_up", and he left the portal site: 90 s up his stairs, no cow for 350 blocks, salmon by hand, gold boots; 17 min on and no portal. A search for animals starts up top: its price held no way up from under ground, and none back). Here: 117 levels under the ground, one meal short of the trip, nothing to hunt in view: he goes as he is. The same up top, in the open: the search, as before. */
+    private static String[] s1920A;
+    private static boolean st1920(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(21200, 80, 19700);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); c.commandActive = false; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64).expandTowards(0, 120, 0))) m.discard();
+        if (t[0] == 10) {
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) { level.setBlock(o.offset(x, -2, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) level.setBlock(o.offset(x, y, z), (Math.abs(x) == 8 || Math.abs(z) == 8 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); level.setBlock(o.offset(x, 3, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 4, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 117, z), Blocks.STONE.defaultBlockState(), 2); } // (a room under rock, the ground 117 over him: as at his lava, deep under his mine's mouth)
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.blueprint = null; c.nook = null; c.playerGoal = "beat the ender dragon"; com.claudemod.entity.life.ChestLedger.reset(c);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 130, o.getZ() + 0.5, 0f, 0f);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true; c.lastStep = null;
+        }
+        if (t[0] == 20) { // one meal short of the trip: the trip's food with none on him, less a meal, in cooked beef
+            c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); com.claudemod.director.Kit.forgetFoodAsk(c);
+            double need = com.claudemod.director.Kit.foodShort(c); int beef = (int) Math.floor((need - 1) / 20.8);
+            c.getInventory().add(new ItemStack(Items.COOKED_BEEF, beef)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 19));
+        }
+        if (t[0] == 30) {
+            c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); com.claudemod.director.Kit.forgetFoodAsk(c);
+            int sky = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, c.blockPosition()); double shortP = com.claudemod.director.Kit.foodShort(c);
+            var fa = com.claudemod.director.Kit.foodAsk(c); String said = com.claudemod.director.Kit.foodSaidTest(c);
+            s1920A = new String[] { "" + sky, "" + shortP, fa == null ? "none" : fa.count() + " " + fa.item(), said };
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 118, o.getZ() + 0.5, 0f, 0f); // (then the same up top, in the open)
+        }
+        if (t[0] == 40) {
+            c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); com.claudemod.director.Kit.forgetFoodAsk(c);
+            int sky4 = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, c.blockPosition());
+            var fa4 = com.claudemod.director.Kit.foodAsk(c); String pick4 = com.claudemod.director.Kit.foodPick(c), said4 = com.claudemod.director.Kit.foodSaidTest(c);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.playerGoal = ""; c.getInventory().clearContent(); c.prefs.remove("stay_close"); com.claudemod.director.Kit.forgetFoodAsk(c);
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) { for (int y = -2; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); level.setBlock(o.offset(x, 117, z), Blocks.AIR.defaultBlockState(), 2); }
+            String[] a = s1920A; java.util.function.UnaryOperator<String> cut = s -> s.length() > 420 ? s.substring(0, 420) : s; double sp = Double.parseDouble(a[1]);
+            check(Integer.parseInt(a[0]) < 4 && sky4 >= 12, "set up: sky on him under the rock (" + a[0] + ") or none up top (" + sky4 + ")");
+            check(sp > 0 && sp <= 21 && a[3].contains("search for animals ~"), "set up: one meal short of the trip and a search for animals priced, wanted: " + a[1] + " food points short, " + cut.apply(a[3]));
+            check(a[2].equals("none"), "117 levels under the ground, one meal short of the trip, nothing to hunt in view: the kit's food is a trip up for " + a[2] + " (the search priced with no way up and none back down): " + cut.apply(a[3]));
+            check(fa4 != null && "search for animals".equals(pick4), "the same up top, in the open: the search for animals is no longer the pick (" + pick4 + "): " + cut.apply(said4));
+            pass(stage, t, "117 under the ground and a meal short: as he is (" + cut.apply(a[3]) + "); in the open: " + pick4);
         }
         return true;
     }

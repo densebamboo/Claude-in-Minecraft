@@ -11086,6 +11086,13 @@ public final class ClaudeLife {
     public static boolean obsOpening(ClaudeEntity g, BlockPos pos) { return (obsPending != null && obsPending.equals(pos) || com.claudemod.entity.life.LessonWords.techOpening(g, pos)) && g.inventory.count(s -> s.is(Items.WATER_BUCKET)) > 0; }
     static boolean diamondPick(ClaudeEntity g) { return g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0; }
     static boolean underground(ClaudeEntity g, ServerLevel level) { return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) > g.getBlockY() + 4; }
+    /** Seconds from where he stands under ground up to open ground and back down: along his mine to its mouth when he stands on it, else the rock over him; 0 in the open. A climb is slower than the flat, walk.stair_up_s a level on top of the sprint (live 00:17:29-00:18:59 12-06: 126 levels and ~200 blocks of his stairs in 90 s). What a trip up top for anything costs him from down here (Kit.foodAsk; stage 1920). */
+    public static double upAndBackS(ClaudeEntity g, ServerLevel level) {
+        if (!underground(g, level)) return 0;
+        BlockPos at = g.blockPosition(); MineBlueprint b = g.blueprint;
+        BlockPos up = b != null && !b.isEmpty() && bpMode(g) && nookAttach(g, b, at) != null ? b.entrance : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
+        return 2 * routeDist(g, at, up) / com.claudemod.entity.life.Decide.sprint() + Math.max(0, up.getY() - at.getY()) * com.claudemod.entity.life.Weights.w("walk.stair_up_s", 0.45);
+    }
     private static boolean lavaSrc(ServerLevel level, BlockPos p) { var f = level.getFluidState(p); return f.is(net.minecraft.tags.FluidTags.LAVA) && f.isSource(); }
     private static boolean lavaAt(ServerLevel level, BlockPos p) { return level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA); }
     /** A fluid source he can see: a ray from his eyes stops on it (sources only), like the lava search. */

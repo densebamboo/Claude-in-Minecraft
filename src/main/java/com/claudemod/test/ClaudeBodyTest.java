@@ -10735,6 +10735,7 @@ public final class ClaudeBodyTest {
             case 1937: return st1937(stage, t, c, h, level, mock);
             case 1938: return st1938(stage, t, c, h, level, mock);
             case 1939: return st1939(stage, t, c, h, level, mock);
+            case 1940: return st1940(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38528,6 +38529,36 @@ public final class ClaudeBodyTest {
             c.teleportTo(at.getX() + 0.5, at.getY() - 1, at.getZ() + 0.5);
             check(there && took <= 20 * 45, "shut in with no tool, the one wall his own build: out through it by hand (2 blocks, ~15 s), not in 45 s: " + got + " after " + took + " ticks");
             pass(stage, t, "punched out through his own wall in " + took + " ticks");
+        }
+        return true;
+    }
+
+    /** Stage 1940 (live 13:46:44-13:52:42 12-06, World 18, death 7: into the Nether for his death-6 pile by the fortress at health 20, hunger 12, no meal ("food 12 does" in the run's kit); four blaze fireballs and the fire after each, 20 -> 0 in 90 s, nothing healed (hunger under 18, nothing to eat), the last 30 s at under 1 HP still walking on to the pile. The run kit's food-first rule asked only at low health or hunger 6). Stage 1929's pile by a fortress, him up top at health 20, hunger 12, no meal: the run's first steps get food. */
+    private static boolean st1940(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(14100, 60, 9200), pile = o.offset(300, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5));
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.BLAZE_ROD, 1))));
+            var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.get(dl.size() - 1); d.threat = 3; d.hit = 8;
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0;
+        }
+        if (t[0] == 20) {
+            c.setHealth(20); c.getFoodData().setFoodLevel(12); c.getFoodData().setSaturation(0); c.skillQueue.clear(); c.tasks.clear(); c.attempts.counters.remove("recoverGear"); com.claudemod.director.Kit.forgetFoodAsk(c);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); String q = c.skillQueue.toString();
+            boolean food = false; for (var s0 : c.skillQueue) { if (s0.skill().equals("gear_up") && s0.target().equals("basic")) food = true; if (s0.skill().equals("obtain")) { var it0 = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(s0.target())); if (new ItemStack(it0).get(net.minecraft.core.component.DataComponents.FOOD) != null) food = true; } }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; c.ironSetMade = false; com.claudemod.entity.life.DeathLog.reset(c); c.attempts.counters.remove("recoverGear"); c.getFoodData().setFoodLevel(20);
+            check(food, "the run to his pile by a fortress at health 20, hunger 12, no meal on him: no food first (" + r + "; queue " + (q.length() > 300 ? q.substring(0, 300) : q) + ")");
+            pass(stage, t, "food first: " + (r.length() > 200 ? r.substring(0, 200) : r));
         }
         return true;
     }

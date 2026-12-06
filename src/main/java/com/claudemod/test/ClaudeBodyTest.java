@@ -10722,6 +10722,7 @@ public final class ClaudeBodyTest {
             case 1924: return st1924(stage, t, c, h, level, mock);
             case 1925: return st1925(stage, t, c, h, level, mock);
             case 1926: return st1926(stage, t, c, h, level, mock);
+            case 1927: return st1927(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38146,6 +38147,30 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 900;
             check(q.contains("recover_drops") || cur.contains("recover_drops"), "loaded with his pile pending in the Nether (a diamond pick, diamond leggings, an iron kit), nothing queued: his next plan isn't the run back to it: queue " + q + ", step " + cur);
             pass(stage, t, "his next plan: " + q);
+        }
+        return true;
+    }
+
+    /** Stage 1927 (the rehearsal of live 02:19 12-06's death, 02:57:32 on the copy: the run kit made, "recover_drops -> my things from dying in the nether are still at -34, 63, -20: through my portal for them", then "enter_portal -> kit first (missing 22 cooked_cod), then enter_portal: collect cod 22, smelt cooked_cod 22", 8 min of fishing and on, for a run 25 blocks past his Nether portal to a pile with 17 cooked cod in it. The trip kit's gate (gearFirst) read the portal as a trip's start). Here: up top, an iron sword, gold boots, 2 cooked cod, food 20, enter_portal with recover_drops after it: no kit first; with no recover_drops after it, the trip kit's food as before. */
+    private static boolean st1927(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2)); c.playerGoal = "beat the ender dragon";
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.gearTick = -100000;
+        }
+        if (t[0] == 20) {
+            c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); c.gearTick = -100000;
+            String r = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1), true);
+            c.tasks.clear(); c.skillQueue.clear(); c.gearTick = -100000;
+            String r2 = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1), true);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = "";
+            check(r == null, "the portal on the run back to his pile (recover_drops next), 2 cooked cod and food 20: the trip kit first: \"" + r + "\"");
+            check(r2 != null && r2.startsWith("kit first"), "set up: the same portal with no pile run after it: the trip kit first, wanted: \"" + r2 + "\"");
+            pass(stage, t, "the pile's run: no kit first; a trip: \"" + (r2.length() > 120 ? r2.substring(0, 120) : r2) + "\"");
         }
         return true;
     }

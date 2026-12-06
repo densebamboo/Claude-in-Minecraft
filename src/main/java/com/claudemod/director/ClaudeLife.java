@@ -3411,7 +3411,7 @@ public final class ClaudeLife {
                 if (plan.steps().isEmpty()) { g.skillQueue.addFirst(new Skills.Step(Crafting.recipesFor(level, item).isEmpty() ? "smelt" : "craft", target, count - haveN, st.where())); return "everything for the " + target + " is on hand (or in my furnace/chests): making it now"; } // (the parts counted from his furnace and chests left nothing to plan, and nothing made it: an empty "to get 1 bucket:" every 6 s)
                 int portalAt = -1; // a Nether source (a fortress's blazes, its wart) from out of the Nether: through his portal first, like a player (live 06:52 11-11: the plan said "obtain blaze_rod", no portal step, the blaze skill failed at once in the overworld; stage 1490)
                 if (level.dimension() != net.minecraft.world.level.Level.NETHER) for (int i = 0; i < plan.steps().size() && portalAt < 0; i++) { var ps = plan.steps().get(i); if (ps.skill().equals("blaze_rods") || ps.skill().equals("loot") && ps.target().equals("fortress")) portalAt = i; } // shortcut: knows the Nether's sources by skill name; a new Nether source skill goes on this list
-                if (portalAt < 0) portalAt = otherWorldFirst(g, level, plan); // (what it counts on sits in his chests in the other world: home through his portal first; live 18:25 11-29, stage 1824)
+                if (portalAt < 0) portalAt = otherWorldFirst(g, level, plan, item); // (what it counts on sits in his chests in the other world: home through his portal first; live 18:25 11-29, stage 1824)
                 for (int i = plan.steps().size() - 1; i >= 0; i--) { g.skillQueue.addFirst(plan.steps().get(i)); if (i == portalAt) g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1, st.where())); }
                 return "to get " + count + " " + target + ": " + Procure.describe(plan.steps()) + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, plan.fromChests());
             }
@@ -7803,10 +7803,10 @@ public final class ClaudeLife {
         return "done: " + haveN + " on me and " + banked + " banked in my chests in the other world (" + count + " wanted)";
     }
     /** A plan that draws on more from his chests than this world's hold (the other world's banked rods, stored()): through his portal first, 0; else -1. */
-    private static int otherWorldFirst(ClaudeEntity g, ServerLevel level, Procure.Plan plan) {
+    private static int otherWorldFirst(ClaudeEntity g, ServerLevel level, Procure.Plan plan, Item ask) {
         if (plan.fromChests() == null) return -1;
         var here = com.claudemod.entity.life.ChestLedger.totals(g, level);
-        for (var e : plan.fromChests().entrySet()) if (e.getValue() > here.getOrDefault(e.getKey(), 0)) {
+        for (var e : plan.fromChests().entrySet()) if (e.getKey() != ask && e.getValue() > here.getOrDefault(e.getKey(), 0)) { // (the ask itself banked there counts toward the total where it lies, no trip for it: live 02:02-02:03 12-06, 1 rod at home, "obtain blaze_rod x7" in the Nether sent him home, the blaze hunt failed there and sent him back, round and round; stage 1924)
             ClaudeMod.LOGGER.info("[Claude skill] the plan counts {} {} from his chests, {} of them in this world's: home through his portal first (ClaudeLife.otherWorldFirst)", e.getValue(), Crafting.name(e.getKey()), here.getOrDefault(e.getKey(), 0));
             return 0;
         }

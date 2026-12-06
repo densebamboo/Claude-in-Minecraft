@@ -3813,6 +3813,7 @@ public final class ClaudeLife {
                             portalCorner = portalCornerPick(g, level, 0, 0, 0); // (no slots: nothing of the frame to set, only its corners and the light)
                         } else if (pfPin != null) { String pfRes = portalAtPin(g, level, player, st, pfPin, count); if (pfRes != null) return pfRes; }
                         else {
+                        { String ob = portalObsFetch(g, level, st); if (ob != null) return ob; }
                         boolean carried = g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)) >= PORTAL_ORDER.length; // the frame's obsidian on him: any flat spot near him will do, no lava needed
                         BlockPos lava = carried ? null : nearestLavaSource(g, level, 32);
                         portalDirect = carried; portalDirectTries = 0; portalMaking = false; objectiveSync(g, level);
@@ -5807,7 +5808,7 @@ public final class ClaudeLife {
         if (dragonOpenMemo == null) dragonOpenMemo = new java.util.HashMap<>();
         Object[] m = dragonOpenMemo.get(g.getUUID()); if (m != null && (int) m[0] == g.tickCount) { @SuppressWarnings("unchecked") var l = (java.util.List<Skills.Step>) m[1]; return l; }
         java.util.List<Skills.Step> out = new java.util.ArrayList<>();
-        for (String[] row : dragonRun(g, level)) { if (!row[0].isEmpty() || row[3].isEmpty()) continue; String[] p = row[3].split(" "); if (p.length > 2) try { out.add(new Skills.Step(p[0], p[1], Integer.parseInt(p[2]))); } catch (NumberFormatException e) { } }
+        for (String[] row : dragonRun(g, level)) { if (!row[0].isEmpty() || row[3].isEmpty()) continue; String[] p = row[3].split(" "); if (p.length > 2) try { out.add(new Skills.Step(p[0], p[1], Integer.parseInt(p[2]))); } catch (NumberFormatException e) { } else if (p.length == 1) out.add(new Skills.Step(p[0], "", 1)); } // (a row that is one skill, "build_portal": an open step like the rest, stage 1921)
         dragonOpenMemo.put(g.getUUID(), new Object[] {g.tickCount, out}); return out;
     }
     public static boolean neededByPlan(ClaudeEntity g, Item it) { return neededByPlan(g, it, true); }
@@ -5816,7 +5817,8 @@ public final class ClaudeLife {
     private static boolean neededByPlan(ClaudeEntity g, Item it, boolean asTarget) {
         java.util.List<Skills.Step> steps = new java.util.ArrayList<>(g.skillQueue); if (g.lastStep != null) steps.add(g.lastStep); steps.addAll(dragonOpenSteps(g)); // (and the dragon run's open steps: the store put away the flint and iron its flint and steel needed, fetched 473 off 6 min later, D2D 202949-93, stage 1532)
         ItemStack probe = new ItemStack(it);
-        for (var s : steps) { Item t = item(s.target()); if (t == null) continue; if (t == it) { if (asTarget) return true; continue; }
+        for (var s : steps) { if (it == Items.OBSIDIAN && s.skill().equals("build_portal")) return true; // (the frame's obsidian, his portal queued or still to build on the dragon run: build_portal names no item. Live 00:31:49 12-06: 19 made at his lava, "inventory full in his mine: putting my loot in the stash chest", all 19 in; stage 1921)
+            Item t = item(s.target()); if (t == null) continue; if (t == it) { if (asTarget) return true; continue; }
             if (s.skill().equals("craft") || s.skill().equals("obtain")) { ItemStack smelted = g.level() instanceof ServerLevel sl0 ? sl0.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(probe), sl0).map(rh -> rh.value().getResultItem(sl0.registryAccess())).orElse(ItemStack.EMPTY) : ItemStack.EMPTY; for (var r : Crafting.recipesFor(g.level(), t)) for (var ing : r.value().getIngredients()) if (ing.test(probe) || !smelted.isEmpty() && ing.test(smelted)) return true; } // (and what its ingredients are smelted from: "craft iron_boots" queued, the store put his raw iron away and the boots' smelt fetched all 10 back 4 s on, live 06:54 11-09, D2D review 114, stage 1253)
             if (s.skill().equals("smelt") && g.level() instanceof ServerLevel sl && sl.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(probe), sl).map(rh -> rh.value().getResultItem(sl.registryAccess()).is(t)).orElse(false)) return true; } // (what a queued smelt cooks: the store put his raw iron away and the smelt fetched it back, review 73)
         return false;
@@ -11864,6 +11866,20 @@ public final class ClaudeLife {
         var seen = lavaSeen(g); for (BlockPos q : seen) if (q.distSqr(p) <= 8 * 8) return; // (one per pool)
         lavaNote(g, p, "seen");
         ClaudeMod.LOGGER.info("[Claude life] lava at {}: noted (for a portal)", p.toShortString());
+    }
+    /** The frame's obsidian in his chests is his too (the user: storage is inventory): short of a frame on him with his chests covering it, out of his chests first, then the frame; null when lava is right here and making the rest beats the walk to the chest. Live 00:36 12-06: the 19 he made stashed with a full pack ("his chest at 25, 16, 70: ... 19 obsidian"), then "build_portal -> no lava in sight and none I've seen: branching at my diamond level", the frame 70 blocks off in his own chest; stage 1921. */
+    static String portalObsFetch(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        int on = g.inventory.count(s -> s.is(Items.OBSIDIAN)), frame = PORTAL_ORDER.length; if (on >= frame) return null;
+        int boxed = 0; com.claudemod.entity.life.ChestLedger.Spot near = null;
+        for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(Items.OBSIDIAN))) { Integer f0 = g.attempts.any.get(sp.pos()); if (f0 != null && g.tickCount - f0 < 20 * 300) continue; boxed += sp.count(); if (near == null) near = sp; } // (a chest he couldn't get at a moment ago doesn't count)
+        if (near == null || on + boxed < frame) return null;
+        boolean lavaHere = diamondPick(g) && (nearestLavaSource(g, level, 32) != null || lavaSeen(g).stream().anyMatch(q -> q.distSqr(g.blockPosition()) <= 64 * 64));
+        double fetchS = near.dist() / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("kit.take_s", 3), makeS = (frame - on) * com.claudemod.entity.life.Weights.w("portal.obsidian_s", 15); // (made at the lava: the water, 9.4 s a block with the diamond pick, the pick-up)
+        ClaudeMod.LOGGER.info("[Claude life] portal: {} obsidian on him, {} in his chests (the nearest {} at {}, {} off): out of his chests ~{} s{} (ClaudeLife.portalObsFetch)", on, boxed, near.count(), near.pos().toShortString(), near.dist(), Math.round(fetchS), lavaHere ? ", the rest made at the lava here ~" + Math.round(makeS) + " s: " + (makeS <= fetchS ? "made here" : "out of his chests") : ", no lava here: out of his chests");
+        if (lavaHere && makeS <= fetchS) return null;
+        int take = Math.min(boxed, frame + 4 - on); // (the frame's 10 and its 4 corners)
+        g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("take_from_chest", "obsidian", take, st.where()));
+        return "the frame's obsidian is in my chest at " + near.pos().toShortString() + " (" + boxed + " in my chests, " + on + " on me): " + take + " out of it first, then the frame";
     }
     /** No lava in sight for the portal: back to the nearest he saw, or explore for one (3 goes). Null: nothing left to try. */
     static String goToLava(ClaudeEntity g, ServerLevel level, Skills.Step st) {

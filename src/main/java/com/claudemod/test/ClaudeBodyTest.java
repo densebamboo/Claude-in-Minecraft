@@ -10716,6 +10716,7 @@ public final class ClaudeBodyTest {
             case 1918: return st1918(stage, t, c, h, level, mock);
             case 1919: return st1919(stage, t, c, h, level, mock);
             case 1920: return st1920(stage, t, c, h, level, mock);
+            case 1921: return st1921(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37934,6 +37935,53 @@ public final class ClaudeBodyTest {
             pass(stage, t, "117 under the ground and a meal short: as he is (" + cut.apply(a[3]) + "); in the open: " + pick4);
         }
         return true;
+    }
+
+    /** Stage 1921 (live 00:31:49 and 00:36:10 12-06, World 18, his first portal: 19 obsidian made at his lava and on him, no portal yet, a side trip filled his pack: "inventory full in his mine: putting my loot in the stash chest", and the ledger read "his chest at 25, 16, 70: ... 10 gold_ingot, 19 obsidian". Then "build_portal -> no lava in sight and none I've seen: branching at my diamond level, lava's common down there (1 of 12)": the frame's obsidian 70 blocks off in his own chest, and he went mining for lava to make it again. The stash kept what a queued step's target or recipe names, and build_portal names no item; build_portal counted only the obsidian on him). Here, the dragon his goal and no portal of his: (a) a stash trip with 19 obsidian and 10 lapis on him: the lapis goes in, the obsidian stays on him; (b) the 19 in his chest 3 off, none on him, no lava anywhere: build_portal takes them out and the frame stands lit. */
+    private static int s1921T; private static String s1921A, s1921R;
+    private static boolean st1921(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)), a = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { pfReset(c); s1921T = -1; s1921A = null; s1921R = null; }
+        if (t[0] > 8 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 3, c.blockPosition());
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000); level.setBlock(a, Blocks.CHEST.defaultBlockState(), 3);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 19)); c.getInventory().add(new ItemStack(Items.LAPIS_LAZULI, 10)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 16)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.playerGoal = "beat the ender dragon"; c.commandActive = false; com.claudemod.entity.life.ChestLedger.reset(c);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear();
+            c.tasks.add(new com.claudemod.entity.life.Task.Deposit(a.immutable())); s1921T = t[0];
+        }
+        if (s1921T > 0 && s1921A == null) { // (a) the stash trip
+            int gold = 0, obs = 0; if (level.getBlockEntity(a) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) for (int k = 0; k < box.getContainerSize(); k++) { if (box.getItem(k).is(Items.LAPIS_LAZULI)) gold += box.getItem(k).getCount(); if (box.getItem(k).is(Items.OBSIDIAN)) obs += box.getItem(k).getCount(); }
+            if (gold > 0 && c.tasks.isEmpty() && c.currentTask == null) {
+                s1921A = obs + " of his 19 obsidian put in the chest with the " + gold + " lapis, " + c.getInventory().countItem(Items.OBSIDIAN) + " still on him";
+                // (b) the frame's obsidian in his chest, none on him
+                for (int k = 0; k < c.inventory.items.getContainerSize(); k++) if (c.inventory.items.getItem(k).is(Items.OBSIDIAN)) c.inventory.items.setItem(k, ItemStack.EMPTY);
+                if (level.getBlockEntity(a) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { for (int k = 0; k < box.getContainerSize(); k++) if (box.getItem(k).is(Items.OBSIDIAN)) box.setItem(k, ItemStack.EMPTY); box.setItem(20, new ItemStack(Items.OBSIDIAN, 19)); box.setChanged(); }
+                com.claudemod.entity.life.ChestLedger.book(c).put(a.immutable(), new com.claudemod.entity.life.ChestLedger.Entry("minecraft:overworld", new java.util.HashMap<>(java.util.Map.of(Items.OBSIDIAN, 19, Items.LAPIS_LAZULI, gold)), level.getGameTime()));
+                c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+                s1921R = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_portal", "", 1); s1921T = t[0];
+                ClaudeMod.LOGGER.info("[Claude test] stage 1921 (a) {}; (b) build_portal -> {} queue {}", s1921A, s1921R, c.skillQueue);
+                boolean hunt = s1921R.contains("no lava") || c.skillQueue.stream().anyMatch(q -> q.skill().equals("explore") || q.skill().equals("strip_mine"));
+                if (!s1921A.startsWith("0 of") || hunt) { String q = c.skillQueue.toString(); s1921Clean(c, level, a);
+                    check(s1921A.startsWith("0 of"), "the dragon his goal, no portal yet, a stash trip: the frame's obsidian went in the chest (" + s1921A + "); then, the 19 in his chest 3 off and none on him: build_portal -> \"" + s1921R + "\" queue " + q);
+                    check(!hunt, "19 obsidian in his chest 3 off, none on him, no lava about: build_portal goes looking for lava: \"" + s1921R + "\" queue " + q); }
+            } else if (t[0] - s1921T > 300) { s1921Clean(c, level, a); check(false, "set up: 15 s and the stash trip put no lapis in his chest (now " + c.currentTask + " tasks " + c.tasks + ")"); }
+        }
+        else if (s1921A != null) {
+            String fr = pfFrame(level, h.absolutePos(new BlockPos(-4, 1, -4)), h.absolutePos(new BlockPos(20, 10, 20)), Blocks.OBSIDIAN);
+            if (fr != null || t[0] - s1921T >= 2400) { String last = c.lastSkillLine + " now=" + c.currentTask + " tasks=" + c.tasks + " queue=" + c.skillQueue + " obsidian on him " + c.getInventory().countItem(Items.OBSIDIAN); int ticks = t[0] - s1921T; s1921Clean(c, level, a);
+                check(fr != null, "19 obsidian in his chest 3 off: no lit frame from it in 120 s: first \"" + s1921R + "\", last=" + last);
+                pass(stage, t, "the stash kept the frame's obsidian (" + s1921A + "); out of his chest and lit (" + fr + ") in " + ticks + " ticks: " + s1921R); }
+        }
+        return true;
+    }
+    private static void s1921Clean(ClaudeEntity c, ServerLevel level, BlockPos a) {
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.ChestLedger.reset(c); c.getInventory().clearContent();
+        if (level.getBlockEntity(a) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.clearContent(); level.setBlock(a, Blocks.AIR.defaultBlockState(), 2);
+        for (BlockPos q : BlockPos.betweenClosed(a.offset(-12, 0, -12), a.offset(16, 8, 16))) if (level.getBlockState(q).is(Blocks.OBSIDIAN) || level.getBlockState(q).is(Blocks.NETHER_PORTAL) || level.getBlockState(q).is(Blocks.COBBLED_DEEPSLATE)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
     }
 
     private static int s1828Seen;

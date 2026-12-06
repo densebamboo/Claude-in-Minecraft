@@ -10699,6 +10699,8 @@ public final class ClaudeBodyTest {
             case 1900: return st1900(stage, t, c, h, level, mock);
             case 1902: return st1902(stage, t, c, h, level, mock);
             case 1903: return st1903(stage, t, c, h, level, mock);
+            case 1904: return st1904(stage, t, c, h, level, mock);
+            case 1905: return st1905(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37308,6 +37310,91 @@ public final class ClaudeBodyTest {
                 check(killed, "the one zombie that did come at him is still alive after 40 s (" + fights + " fight(s))");
                 check(left == 0, "his job waited on them: " + left + " of his 20 one-second waits still queued after 45 s");
                 pass(stage, t, "seven penned and not coming, one that came: " + fights + " fight(s), it killed, no run, no tower, his job done, health " + (int) hp);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1904 (live 18:44-18:56 12-05, World 18, at -56,-28,129 in the cavern under his mine: a spider he had hurt hung on the cavern wall at its ceiling, 8 up over the floor, after him. The server's own answer at 18:55:45: OnGround 0b, Pos -55.7, -19.9, 129.0, Health 14: off the ground, pressed to the wall, no path of its own to ask for. Each time his walk up the slope brought him 5.5 under it: "a Spider 5.5 off is coming for him (heard, on him in ~0.4 s)", "fight ~2 s; run ~23 s: fight", a 15-s fight back down under it looking straight up with no hit ("FIGHT NO EFFECT"), his walk put back; 30+ times in 12 min. A spider hanging on a wall over his head comes down only by letting go: not on him while it hangs. Here: a spider after him in a closed glass shaft beside him, hung at its roof 4 up before he first looks at it (he is set down beside it once it hangs), a job of his queued (twenty one-second waits). No stand for it, his job done. */
+    private static net.minecraft.world.entity.monster.Spider s1904S; private static int s1904T, s1904Flees, s1904Fights; private static boolean s1904WasF, s1904WasA, s1904Hung; private static double s1904D;
+    private static boolean st1904(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s1904S = null; s1904Flees = 0; s1904Fights = 0; s1904WasF = false; s1904WasA = false; s1904Hung = false; s1904T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (e != s1904S) e.discard();
+        if (t[0] == 10) {
+            for (int x = -27; x <= 8; x++) for (int z = -5; z <= 5; z++) for (int y = -1; y <= 8; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (int x = 2; x <= 5; x++) for (int z = -1; z <= 2; z++) for (int y = 2; y <= 5; y++) if (y == 2 || y == 5 || x == 2 || x == 5 || z == -1 || z == 2) level.setBlock(o.offset(x, y, z), Blocks.GLASS.defaultBlockState(), 3); // its shaft beside him, closed: 2 by 2 inside, 2 high, its floor 3 up
+            c.pillarBlocks.clear(); c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_COD, 16)); c.getInventory().items.set(2, new ItemStack(Items.COBBLED_DEEPSLATE, 56)); c.getInventory().items.set(3, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() - 23.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5); // (24 off till it hangs: his first look at it is at one off the ground, as live after the restart)
+            level.setDayTime(18000);
+        }
+        if (t[0] > 10) level.setDayTime(18000);
+        if (t[0] == 20) { var s = EntityType.SPIDER.create(level); s.moveTo(o.getX() + 4.0, o.getY() + 3, o.getZ() + 1.0, 0, 0); s.setPersistenceRequired(); level.addFreshEntity(s); s.setTarget(c); s1904S = s; }
+        if (s1904S != null && s1904S.isAlive() && s1904S.getTarget() != c) s1904S.setTarget(c); // after him the whole time, as live
+        if (t[0] > 10 && t[0] < 20 + 20 * 8) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 20 + 20 * 8) {
+            s1904Hung = !s1904S.onGround() && s1904S.isClimbing();
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (int k = 0; k < 20; k++) c.tasks.add(new Task.Wait(20, false)); s1904T = t[0];
+        }
+        if (s1904T > 0 && t[0] > s1904T) {
+            if (t[0] == s1904T + 20 * 5) { s1904D = s1904S.getY() - c.getY(); s1904Hung &= !s1904S.onGround() && s1904S.isClimbing(); }
+            boolean flee = c.currentTask instanceof Task.Flee, att = c.currentTask instanceof Task.Attack;
+            if (flee && !s1904WasF) s1904Flees++;
+            if (att && !s1904WasA) { s1904Fights++; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1904 t{}: fight {} armed, {} task(s) queued, the spider {} up, {} off, on the ground {}, climbing {}", t[0] - s1904T, s1904Fights, c.tasks.size(), String.format("%.1f", s1904S.getY() - c.getY()), String.format("%.1f", s1904S.distanceTo(c)), s1904S.onGround(), s1904S.isClimbing()); }
+            s1904WasF = flee; s1904WasA = att;
+            if (t[0] == s1904T + 20 * 45) {
+                int left = (int) c.tasks.stream().filter(k -> k instanceof Task.Wait).count() + (c.currentTask instanceof Task.Wait ? 1 : 0), flees = s1904Flees, fights = s1904Fights, tower = c.pillarBlocks.size();
+                boolean alive = s1904S.isAlive(), hung = s1904Hung; double up = s1904D, off = s1904S.distanceTo(c); float hp = c.getHealth();
+                s1904S.discard(); s1904S = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(1000);
+                for (int x = -27; x <= 8; x++) for (int z = -5; z <= 5; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(alive && hung && up > 3.5 && up < 5, "set up: the spider " + (alive ? "alive" : "dead") + ", hung off the ground on its wall when he was set down and 5 s on: " + hung + ", " + String.format("%.1f", up) + " up at 5 s, " + String.format("%.1f", off) + " off at the end (it was to hang 4 up, out of his reach)");
+                check(fights == 0 && flees == 0, "a spider after him hung on a wall " + String.format("%.1f", up) + " up over his head, " + String.format("%.1f", off) + " off: " + fights + " fight(s) and " + flees + " run(s) armed for it in 45 s (" + left + " of his 20 waits left, tower blocks " + tower + ")");
+                check(left == 0, "his job waited on it: " + left + " of his 20 one-second waits still queued after 45 s");
+                pass(stage, t, "a spider hung on a wall over his head, after him: no stand for it, his job done, health " + (int) hp);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1905 (the family of stage 1904, not seen live: the spider over his head stands on a ledge instead of hanging on a wall, with no way down to him by its own pathfinder. On 18d2da4c the same "on him in ~0.3 s" by its pace, 4 fights armed in 45 s. A spider climbs up to him, so "no way" by its pathfinder says nothing of one below or level with him; one above his head comes down on foot or by a drop, which its pathfinder does know. Here: on the ground in iron with sword and shield, a job of his queued (twenty one-second waits), a spider after him caged in glass 5 up over his head. No stand for it, his job done. */
+    private static net.minecraft.world.entity.monster.Spider s1905S; private static int s1905T, s1905Flees, s1905Fights; private static boolean s1905WasF, s1905WasA; private static double s1905D;
+    private static boolean st1905(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s1905S = null; s1905Flees = 0; s1905Fights = 0; s1905WasF = false; s1905WasA = false; s1905T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (e != s1905S) e.discard();
+        if (t[0] == 10) {
+            for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) for (int y = -1; y <= 9; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { level.setBlock(o.offset(x, 4, z), Blocks.GLASS.defaultBlockState(), 3); level.setBlock(o.offset(x, 6, z), Blocks.GLASS.defaultBlockState(), 3); if (Math.max(Math.abs(x), Math.abs(z)) == 2) level.setBlock(o.offset(x, 5, z), Blocks.GLASS.defaultBlockState(), 3); } // its cage over his head, roofed: it sees him and has no way down
+            c.pillarBlocks.clear(); c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_COD, 16)); c.getInventory().items.set(2, new ItemStack(Items.COBBLED_DEEPSLATE, 56)); c.getInventory().items.set(3, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5);
+            level.setDayTime(18000);
+        }
+        if (t[0] > 10) level.setDayTime(18000);
+        if (t[0] == 20) {
+            var s = EntityType.SPIDER.create(level); s.moveTo(o.getX() + 0.5, o.getY() + 5, o.getZ() + 0.5, 0, 0); s.setPersistenceRequired(); level.addFreshEntity(s); s.setTarget(c); s1905S = s;
+            c.tasks.clear(); for (int k = 0; k < 20; k++) c.tasks.add(new Task.Wait(20, false)); s1905T = t[0];
+        }
+        if (s1905T > 0 && t[0] > s1905T) {
+            if (s1905S.isAlive() && s1905S.getTarget() != c) s1905S.setTarget(c); // after him the whole time, as live
+            if (t[0] == s1905T + 20 * 5) s1905D = s1905S.getY() - c.getY();
+            boolean flee = c.currentTask instanceof Task.Flee, att = c.currentTask instanceof Task.Attack;
+            if (flee && !s1905WasF) s1905Flees++;
+            if (att && !s1905WasA) { s1905Fights++; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1905 t{}: fight {} armed, {} task(s) queued, the spider {} up, {} off", t[0] - s1905T, s1905Fights, c.tasks.size(), String.format("%.1f", s1905S.getY() - c.getY()), String.format("%.1f", s1905S.distanceTo(c))); }
+            s1905WasF = flee; s1905WasA = att;
+            if (t[0] == s1905T + 20 * 45) {
+                int left = (int) c.tasks.stream().filter(k -> k instanceof Task.Wait).count() + (c.currentTask instanceof Task.Wait ? 1 : 0), flees = s1905Flees, fights = s1905Fights, tower = c.pillarBlocks.size();
+                boolean alive = s1905S.isAlive(); double up = s1905D, upNow = s1905S.getY() - c.getY(); float hp = c.getHealth();
+                s1905S.discard(); s1905S = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(1000);
+                for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) for (int y = 0; y <= 9; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(alive && up > 4 && up < 6, "set up: the caged spider " + (alive ? "alive" : "dead") + ", " + String.format("%.1f", up) + " up at 5 s, " + String.format("%.1f", upNow) + " up at the end (it was to stay caged 5 up over his head)");
+                check(fights == 0 && flees == 0, "a spider after him caged 5 up over his head with no way down to him: " + fights + " fight(s) and " + flees + " run(s) armed for it in 45 s (" + left + " of his 20 waits left, tower blocks " + tower + ")");
+                check(left == 0, "his job waited on it: " + left + " of his 20 one-second waits still queued after 45 s");
+                pass(stage, t, "a spider caged over his head, after him, no way down: no stand for it, his job done, health " + (int) hp);
             }
         }
         return true;

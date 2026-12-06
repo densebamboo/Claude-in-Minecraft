@@ -5870,15 +5870,16 @@ public class WorkGoal extends Goal {
     private boolean lureShot; // a shot from his tower to draw it in // since when he's been up his tower waiting for it to come in reach (this attack)
 
     /** A ground mob that can't reach him where he stands: his feet over the top of it (its swing reaches out, never up), and it can't climb, shoot, fly or blow up. */
-    /** A mob that gets at him only by walking up to him: not one that shoots, throws, blows up, teleports, climbs, hops or flies. */
+    /** A mob that gets at him only by walking up to him: not one that shoots, throws, blows up, teleports, climbs, hops or flies. A spider climbs up to him, which its pathfinder does not know; one above his head comes down on foot or by a drop, which it does, or by letting go of its wall: a walker there (stages 1904, 1905). */
     private boolean walker(net.minecraft.world.entity.Mob m) {
         return !(shoots(m) || m instanceof net.minecraft.world.entity.monster.RangedAttackMob || m instanceof net.minecraft.world.entity.monster.Creeper || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast || m instanceof net.minecraft.world.entity.monster.Phantom || m instanceof net.minecraft.world.entity.monster.EnderMan
-                || m instanceof net.minecraft.world.entity.monster.Guardian || m instanceof net.minecraft.world.entity.monster.Shulker || m instanceof net.minecraft.world.entity.monster.SpellcasterIllager || m instanceof net.minecraft.world.entity.monster.Spider || m instanceof net.minecraft.world.entity.monster.Slime || m.isNoGravity());
+                || m instanceof net.minecraft.world.entity.monster.Guardian || m instanceof net.minecraft.world.entity.monster.Shulker || m instanceof net.minecraft.world.entity.monster.SpellcasterIllager || m instanceof net.minecraft.world.entity.monster.Spider && m.getY() < g.getY() + g.getBbHeight() || m instanceof net.minecraft.world.entity.monster.Slime || m.isNoGravity());
     }
     /** Whether a mob has a way to him on foot, by its own pathfinder as outOfItsReach reads it, asked once a second a mob: 1 a way, 0 none, -1 not known yet (no answer while it is in the air or riding: his last answer stands, the next look asks again). */
     private int way(net.minecraft.world.entity.Mob m) {
         int[] a = wayAsked.get(m.getUUID());
         if (a == null) { a = new int[] {-100000, -1}; wayAsked.put(m.getUUID(), a); if (wayAsked.size() > 64) wayAsked.keySet().removeIf(u -> ((ServerLevel) g.level()).getEntity(u) == null); }
+        if (m instanceof net.minecraft.world.entity.monster.Spider sp && !m.onGround()) { if (sp.isClimbing()) a[1] = 0; return a[1]; } // (a spider over his head off the ground, the only spider asked: hung on a wall it comes down only by letting go, not on him while it hangs; let go, his last answer stands till it lands, a slip of half a block is no drop on him. Live 18:44-18:56 12-05: one hung at the cavern ceiling 8 up, OnGround 0b, a fight under it armed 30+ times; stage 1904)
         if (g.tickCount - a[0] >= 20) { var path = m.getNavigation().createPath(g, 1); if (path != null) { a[1] = path.canReach() ? 1 : 0; a[0] = g.tickCount; } }
         return a[1];
     }

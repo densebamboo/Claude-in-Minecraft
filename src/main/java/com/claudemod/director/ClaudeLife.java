@@ -393,6 +393,9 @@ public final class ClaudeLife {
             { BlockPos[] fs = fishSeen().get(g.getUUID()); // and the water he last found a fishing spot at (fishSpot; a relaunch 200 blocks from his lake left "no water to fish in within 48", live 20:19-20:23 12-05)
               if (fs == null && tag != null && tag.contains("fishWater") && tag.contains("fishStand")) { fishSeen().put(g.getUUID(), new BlockPos[] {BlockPos.of(tag.getLong("fishWater")), BlockPos.of(tag.getLong("fishStand"))}); ClaudeMod.LOGGER.info("[Claude life] the fishing spot {} back from his saved state", BlockPos.of(tag.getLong("fishWater")).toShortString()); }
               else if (fs != null && tag != null && (!tag.contains("fishWater") || tag.getLong("fishWater") != fs[0].asLong())) { tag.putLong("fishWater", fs[0].asLong()); tag.putLong("fishStand", fs[1].asLong()); PlayerProfile.setMine(player, tag); } }
+            if (tag != null) { var srch = g.attempts.counters; int srchT = srch.getOrDefault("searchT", 0), srchP = srch.getOrDefault("searchP", 0); // and what his searching for animals has shown (a relaunch priced the next search as one never tried, live 20:19 12-05)
+              if (searchBack.add(g.getUUID())) { if (tag.getInt("searchT") > 0) { srch.merge("searchT", tag.getInt("searchT"), Integer::sum); srch.merge("searchP", tag.getInt("searchP"), Integer::sum); ClaudeMod.LOGGER.info("[Claude life] his search for animals so far ({} s of legs, {} food points found) back from his saved state", tag.getInt("searchT") / 20, tag.getInt("searchP")); } }
+              else if (tag.getInt("searchT") != srchT || tag.getInt("searchP") != srchP) { tag.putInt("searchT", srchT); tag.putInt("searchP", srchP); PlayerProfile.setMine(player, tag); } }
             if (tag != null) { // and the bridges he's laid, so they come down even after a relaunch (two 40-block dirt lines across the sea were orphaned by one)
                 if (bridgeBlocks == null && tag.contains("bridges")) { for (long l : tag.getLongArray("bridges")) bridgeBlocks().add(BlockPos.of(l)); ClaudeMod.LOGGER.info("[Claude life] {} bridge block(s) back from his saved state", bridgeBlocks().size()); }
                 else if (bridgeBlocks != null) { long[] arr = bridgeBlocks().stream().mapToLong(BlockPos::asLong).sorted().toArray(); if (!java.util.Arrays.equals(arr, tag.getLongArray("bridges"))) { tag.putLongArray("bridges", arr); PlayerProfile.setMine(player, tag); } }
@@ -2217,7 +2220,7 @@ public final class ClaudeLife {
                         int groundY = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ());
                         if (groundY <= g.getBlockY() + 6 || (g.stairStart != null && g.stairStart.distSqr(g.blockPosition()) <= 6 * 6)) { // up top with nothing in sight (his mine's entrance counts: the arch over it read as ground, and the search never started: food 1 at the door): a leg outward and another look (a few legs, then it's a failure the planner hears about)
                             int legs = huntLegs().merge(g.getUUID(), 1, Integer::sum);
-                            g.attempts.counters.putIfAbsent("searchFrom", g.tickCount); // (his search for animals came up empty from here on: the kit prices the next one by it)
+                            searched(g); // (a leg of his search for animals: the kit prices the next search by what they have shown)
                             if (legs <= 8) { // one heading, kept leg after leg (a fresh random direction each leg just circled the same empty grass); 8 legs is ~350 blocks out
                                 Direction heading = huntDir().computeIfAbsent(g.getUUID(), k -> Direction.Plane.HORIZONTAL.getRandomDirection(g.getRandom()));
                                 if (g.stairStart != null && Math.sqrt(g.stairStart.distSqr(g.blockPosition())) > 220) { // far enough out: the search sweeps round HIS home (the mine), it doesn't march to the horizon (500 blocks out at 4 health, nothing found); never round where the user stands
@@ -2262,7 +2265,7 @@ public final class ClaudeLife {
                     }
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble));
                     if (g.getHealth() > 6) { String no = nightOutsideNo(g, level, herd.get(0).blockPosition()); if (no != null) return no; } // the night rule where the hunt is, not only where he stands (World 17 02:10 11-06: lit at his mine's mouth, out to the river for salmon in the dark)
-                    if (herd.get(0) instanceof net.minecraft.world.entity.animal.Animal) { huntLegs().remove(g.getUUID()); huntDir().remove(g.getUUID()); g.attempts.counters.remove("searchFrom"); } // found some: the search starts fresh next time (land animals only: a school of cod, or a mob hunted for its drop, tells him nothing of the land he searched. Live 19:21-19:39 12-05: each cod hunt wiped the search, five searches begun in 18 min, each "(leg 1)" on a fresh heading, the kit's "search for animals ~200 s" never dearer; stage 1907)
+                    if (herd.get(0) instanceof net.minecraft.world.entity.animal.Animal) { huntLegs().remove(g.getUUID()); huntDir().remove(g.getUUID()); searched(g); g.attempts.counters.remove("searchAt"); g.attempts.counters.merge("searchP", (int) Math.round(Math.min(16, herd.size()) * Kit.preyPts(herd.get(0))), Integer::sum); } // found some: the search starts fresh next time, and what it found goes on his record of searching (a chicken is a tenth of a herd of cows, not the end of two empty searches; stage 1912) (land animals only: a school of cod, or a mob hunted for its drop, tells him nothing of the land he searched. Live 19:21-19:39 12-05: each cod hunt wiped the search, five searches begun in 18 min, each "(leg 1)" on a fresh heading, the kit's "search for animals ~200 s" never dearer; stage 1907)
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble)); // (by the walk, as picked)
                     int n = Math.min(16, herd.size()); // the whole herd in sight, not four of it (the user: "look how many animals are around him, he should kill all of them"): one trip stocks him up
                     if (herd.size() > n) animalsSeen().put(g.getUUID(), herd.get(n).blockPosition().immutable()); // a player remembers where animals are left (one he doesn't kill)
@@ -15238,6 +15241,14 @@ public final class ClaudeLife {
                 if (m != null && m[1].distSqr(me) <= r * r && (!level.isLoaded(m[0]) || fishWater(level, m[0]))) return m; } }
         return best;
     }
+    /** His search for animals on his own record (Kit.foodAsk prices a herd by it): the ticks since his last leg go on it (he was on that leg; a minute at most, anything longer was something else), and past kit.search_memory_min of searching the record halves, finds and all, so new ground can change it. */
+    private static void searched(ClaudeEntity g) {
+        var c = g.attempts.counters; Integer at = c.get("searchAt");
+        if (at != null && g.tickCount > at && g.tickCount - at <= 1200) c.merge("searchT", g.tickCount - at, Integer::sum);
+        if (c.getOrDefault("searchT", 0) > 20 * 60 * com.claudemod.entity.life.Weights.w("kit.search_memory_min", 30)) { c.computeIfPresent("searchT", (k, v) -> v / 2); c.computeIfPresent("searchP", (k, v) -> v / 2); }
+        c.put("searchAt", g.tickCount);
+    }
+    private static final java.util.Set<java.util.UUID> searchBack = new java.util.HashSet<>(); // whose record of searching has been read back from his saved state this launch
     private static java.util.Map<java.util.UUID, BlockPos[]> fishSeen; // {water, stand} of the fishing spot he last found (static: fields added live start null)
     private static java.util.Map<java.util.UUID, BlockPos[]> fishSeen() { if (fishSeen == null) fishSeen = new java.util.HashMap<>(); return fishSeen; }
     private static boolean fishWater(ServerLevel level, BlockPos w) {

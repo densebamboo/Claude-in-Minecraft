@@ -288,6 +288,9 @@ public final class Kit {
     private static final java.util.Map<java.util.UUID, Double> foodShortP = new java.util.HashMap<>();
     /** Food points the trip is short as last weighed, whatever the pick ("as he is" asks for none and is still short). */
     public static double foodShort(ClaudeEntity g) { foodAsk(g); return foodShortP.getOrDefault(g.getUUID(), 0.0); }
+    static final Object[][] HERDS = {{Cow.class, Items.COOKED_BEEF, 2.0}, {Pig.class, Items.COOKED_PORKCHOP, 2.0}, {Sheep.class, Items.COOKED_MUTTON, 1.5}, {Chicken.class, Items.COOKED_CHICKEN, 1.0}}; // {animal, its meat cooked, how many it drops}
+    /** What one of these feeds him, cooked, in the kit's points (0 for an animal the kit has no line for). */
+    static double preyPts(net.minecraft.world.entity.Entity e) { for (Object[] hd : HERDS) if (((Class<?>) hd[0]).isInstance(e)) return (double) hd[2] * pts((Item) hd[1]); return 0; }
     public static FoodAsk foodAsk(ClaudeEntity g) {
         Object[] memo = foodAskMemo.get(g.getUUID()); if (memo != null && g.tickCount - (int) memo[0] >= 0 && g.tickCount - (int) memo[0] < 40) return (FoodAsk) memo[1];
         FoodAsk fa = foodAsk0(g); if (foodAskMemo.size() > 64) foodAskMemo.clear(); foodAskMemo.put(g.getUUID(), new Object[] {g.tickCount, fa}); return fa;
@@ -313,8 +316,9 @@ public final class Kit {
         final double homeS = home;
         // a search for cows: one kit.search_s a herd it has to find (7 cows is 3 herds, not one look round: live 02:51 World 17 five empty legs east, 4 sheep 2 off passed by; reviews 386/408)
         // a herd costs what his own searching shows: kit.search_s, or the time his search has gone without finding one, whichever is more (live 07:36-08:23 11-10: 47 min of legs and "no cow within 48" and every pick still "~472 s", 0 kills, food 4)
-        Integer sf = g.attempts.counters.get("searchFrom"); double emptyS = sf == null || g.tickCount < sf || g.tickCount - sf > 20 * 60 * w("kit.search_memory_min", 30) ? 0 : (g.tickCount - sf) / 20.0;
-        final double perHerd = Math.max(w("kit.search_s", 120), emptyS);
+        // his own record of it (ClaudeLife.searched): the ticks he has spent on its legs and the food points that came of them, kept through a find, a wait and a relaunch (a clock since his first empty leg before: wiped by any animal found, at 30 min and at a relaunch. Live 20:12-20:33 12-05: two 350-block searches empty, a chicken and 3 rabbits found, a relaunch, and every next search "~216 s" again, to 0 meals 180 blocks from his lake; stage 1912)
+        final int srchT = g.attempts.counters.getOrDefault("searchT", 0), srchP = g.attempts.counters.getOrDefault("searchP", 0);
+        final double perHerd = (w("kit.search_s", 120) + srchT / 20.0) / (1 + srchP / (w("kit.herd_cows", 3) * 2 * pts(Items.COOKED_BEEF))); // (kit.search_s the first guess: one herd found in that time, before he has searched at all)
         java.util.function.DoubleUnaryOperator searchS = p -> { if (p <= 0) return 0; double k = p / (2 * pts(Items.COOKED_BEEF)); return homeS + k / w("kit.herd_cows", 3) * perHerd + k * (kill + 2 * cook); }; // (by the food it must find, not whole cows and whole herds: a lone chicken, or one salmon 95 off, that took the need under a herd's line saved a whole herd's search and won; beef -> chicken -> salmon -> pork in 6 min, live 14:43-14:49 11-10, D2D reviews 63/83/84, stage 1432)
         // what an option leaves: a search for the rest after it, or the trip without it, whichever is less (charged as never found, the sheep beside him lost to the search)
         java.util.function.DoubleUnaryOperator rest = p -> p <= 0 ? 0 : Math.min(p / meal * shortS, searchS.applyAsDouble(p));
@@ -338,7 +342,7 @@ public final class Kit {
             for (var sp : com.claudemod.entity.life.ChestLedger.furnacesWith(g, level, x -> x.is(bi))) far = Math.min(far, sp.dist()); // (his furnaces from anywhere, as he last saw them)
             if (far < Double.MAX_VALUE) { int n = (int) Math.min(have, Math.ceil(shortP / pts(bi))); double left = Math.max(0, shortP - n * pts(bi));
               String nm = "his stores (" + Crafting.name(bi) + ")"; opts.add(com.claudemod.entity.life.Decide.Option.of(nm, far / sprint + w("kit.take_s", 3) + rest.applyAsDouble(left), have + " there, " + (int) far + " off")); asks.put(nm, new FoodAsk(bi, n)); } } }
-        Object[][] herds = {{Cow.class, Items.COOKED_BEEF, 2.0}, {Pig.class, Items.COOKED_PORKCHOP, 2.0}, {Sheep.class, Items.COOKED_MUTTON, 1.5}, {Chicken.class, Items.COOKED_CHICKEN, 1.0}};
+        Object[][] herds = HERDS;
         var box = g.getBoundingBox().inflate(w("kit.prey_range", 48));
         for (Object[] hd : herds) { @SuppressWarnings("unchecked") var cls = (Class<? extends net.minecraft.world.entity.animal.Animal>) hd[0]; Item item = (Item) hd[1]; double yield = (double) hd[2];
             var near = new java.util.ArrayList<>(level.getEntitiesOfClass(cls, box, a -> a.isAlive() && !a.isBaby())); if (near.isEmpty()) continue;
@@ -408,7 +412,7 @@ public final class Kit {
         if (inView) opts.add(com.claudemod.entity.life.Decide.Option.out("search for animals", "food in view to hunt first: the search is only for what that leaves, in its price"));
         else if (!nether && ClaudeLife.searchNightNo(g, level) != null) opts.add(com.claudemod.entity.life.Decide.Option.out("search for animals", "night: the collect's own night rule holds the search till first light")); // (the kit priced it bare, the collect refused it, strip_mine asked again each tick: live 07:43 11-09, reviews 54/56, stage 1255)
         else { int k = (int) Math.ceil(shortP / (2 * pts(Items.COOKED_BEEF)));
-          opts.add(com.claudemod.entity.life.Decide.Option.of("search for animals", searchS.applyAsDouble(shortP), k + " cows' worth" + (emptyS > w("kit.search_s", 120) ? ", a herd priced at the " + (int) emptyS + " s his search has gone without one" : "") + (nether ? ", through the portal and back ~" + Math.round(home) + " s" : ""))); asks.put("search for animals", new FoodAsk(Items.COOKED_BEEF, 2 * k)); }
+          opts.add(com.claudemod.entity.life.Decide.Option.of("search for animals", searchS.applyAsDouble(shortP), k + " cows' worth" + (srchT > 0 || srchP > 0 ? ", a herd priced at " + (int) perHerd + " s by his search so far (" + srchT / 20 + " s of legs, " + srchP + " food points found)" : "") + (nether ? ", through the portal and back ~" + Math.round(home) + " s" : ""))); asks.put("search for animals", new FoodAsk(Items.COOKED_BEEF, 2 * k)); }
         var pick = com.claudemod.entity.life.Decide.choose(g, "kit.food", "", false, opts);
         StringBuilder said = new StringBuilder(); for (var o : opts) said.append(said.length() == 0 ? "" : "; ").append(o.no() != null ? o.name() + " out (" + o.no() + ")" : o.name() + " ~" + Math.round(o.s()) + " s" + (o.detail().isEmpty() ? "" : " (" + o.detail() + ")"));
         FoodAsk fa = pick == null ? null : asks.get(pick.name()); foodPick.put(g.getUUID(), pick == null ? null : pick.name()); foodPickS.put(g.getUUID(), pick == null ? Double.NaN : pick.s());

@@ -10713,6 +10713,7 @@ public final class ClaudeBodyTest {
             case 1915: return st1915(stage, t, c, h, level, mock);
             case 1916: return st1916(stage, t, c, h, level, mock);
             case 1917: return st1917(stage, t, c, h, level, mock);
+            case 1918: return st1918(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37811,6 +37812,49 @@ public final class ClaudeBodyTest {
             check(!all.contains("strip_mine coal_ore"), "32 coal for his kit with 27 logs and a furnace on him: a strip mine for coal planned (coal lies thin at his mine's levels; charcoal out of logs does the same job in a few minutes): \"" + r + "\", queue " + q);
             check(all.contains("charcoal"), "32 coal planned with neither a coal mine nor charcoal in it: \"" + r + "\", queue " + q);
             pass(stage, t, "32 coal for his kit is charcoal out of logs: " + r);
+        }
+        return true;
+    }
+
+    /** Stage 1918 (live 23:52:04 12-05, World 18: up at his mine's mouth at night on a food hunt, 6 meals, the kit short a shield and 8 beef: "gearing up: making what I can right now first: craft oak_planks 8, craft shield 1 (fetching from my chests: 1 iron_ingot at -89, -58, 124, 184 blocks off)", 130 levels down his mine for the ingot, and 90 s later "collect beef x8 -> heading up my stairs and out of the mine for cow": fix121's thrash by another door, a chest fetch for a dig, and the "right now" crafts never priced the walk to the chest). Stage 1916's scene, the diamond pick on him, no shield: its iron in his chest by his mine's face 130 down, 6 meals, cows 8 off: the kit's food is queued ahead of the shield. The ingot in a chest 4 off: the shield first, as before. */
+    private static com.claudemod.entity.life.MineBlueprint s1918Bp; private static String s1918Mm;
+    private static boolean st1918(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18600, 80, 18700);
+        if (t[0] % 10 == 0) for (int k = -16; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); c.commandActive = false;
+            for (int x = -10; x <= 30; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 6)); c.getInventory().add(new ItemStack(Items.TORCH, 64)); c.getInventory().add(new ItemStack(Items.COAL, 32)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5);
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o.offset(12, 0, 6), E, 2, 3); b.segments.get(0).n = 130; b.invalidate(); // his mine, its mouth 13 off, the face 130 down
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            s1918Bp = c.blueprint; s1918Mm = c.prefs.get("mine_model"); c.blueprint = b; c.prefs.put("mine_model", "blueprint");
+            com.claudemod.entity.life.ChestLedger.reset(c);
+            com.claudemod.entity.life.ChestLedger.book(c).put(b.face().immutable(), new com.claudemod.entity.life.ChestLedger.Entry("minecraft:overworld", new java.util.HashMap<>(java.util.Map.of(Items.IRON_INGOT, 1)), level.getGameTime())); // the shield's iron: in his chest by the face
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 5) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+        if (t[0] == 8) for (int k = 0; k < 3; k++) { var cow = net.minecraft.world.entity.EntityType.COW.create(level); cow.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5 - k, 0, 0); cow.setNoAi(true); level.addFreshEntity(cow); }
+        if (t[0] == 12) {
+            int meals = com.claudemod.director.Kit.food(c); var miss = com.claudemod.director.Kit.missing(c, true);
+            c.gearTick = -100000;
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gear_up", "", 1);
+            java.util.List<String> q = c.skillQueue.stream().map(st -> st.skill() + " " + st.target()).toList();
+            int firstFood = -1, shield = -1;
+            for (int i = 0; i < q.size(); i++) { String tg = q.get(i).substring(q.get(i).indexOf(' ') + 1); boolean food = q.get(i).startsWith("fish") || tg.matches(".*(beef|porkchop|mutton|chicken|salmon|cod|bread|rabbit).*"); if (food && firstFood < 0) firstFood = i; if (shield < 0 && q.get(i).equals("craft shield")) shield = i; }
+            // the same kit, the ingot in a chest 4 off: right here, the shield first as ever
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.gearTick = -100000;
+            com.claudemod.entity.life.ChestLedger.reset(c);
+            com.claudemod.entity.life.ChestLedger.book(c).put(o.offset(4, 0, 0), new com.claudemod.entity.life.ChestLedger.Entry("minecraft:overworld", new java.util.HashMap<>(java.util.Map.of(Items.IRON_INGOT, 1)), level.getGameTime()));
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gear_up", "", 1);
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.ChestLedger.reset(c);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+            for (int x = -10; x <= 30; x++) for (int z = -10; z <= 10; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().clearContent(); c.blueprint = s1918Bp; if (s1918Mm == null) c.prefs.remove("mine_model"); else c.prefs.put("mine_model", s1918Mm);
+            check(meals == 6 && miss.containsKey(Items.SHIELD) && miss.keySet().stream().anyMatch(m -> m.components().has(net.minecraft.core.component.DataComponents.FOOD)), "setup: 6 meals and a kit short a shield and food wanted: " + meals + " meals, missing " + miss);
+            check(firstFood >= 0 && shield >= 0 && firstFood < shield, "6 meals on him, the shield's iron ingot in his chest 130 levels down his mine, cows 8 off: the fetch down his mine queued ahead of the kit's food (the walk down and back eats into the 6, and he is up again for the food): \"" + r + "\" queue " + q);
+            check(r2.contains("making what I can right now first") && r2.contains("craft shield"), "the ingot in a chest 4 blocks off: the shield wasn't made first: \"" + r2 + "\"");
+            pass(stage, t, "the kit's food before a chest fetch down his mine: " + q + "; the chest 4 off: " + r2);
         }
         return true;
     }

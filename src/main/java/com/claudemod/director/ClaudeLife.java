@@ -3335,6 +3335,7 @@ public final class ClaudeLife {
                     plan = Procure.planAll(g, level, Kit.totals(g, missing));
                 }
                 if (plan.problem() != null) return "failed: can't finish the kit: " + plan.problem();
+                Procure.Plan plan0 = plan; plan = foodBeforeFetch(g, level, missing, plan); boolean fetchLater = plan != plan0; // (the food planned ahead of a chest fetch that is a trip: stage 1918)
                 { // what he can make right now from what's on him goes first (4 diamonds and sticks on him, and the diamond pick queued behind 21 iron ore)
                     java.util.Map<Item, Integer> ready = new java.util.LinkedHashMap<>(); // the pieces that need nothing gathered: only crafting
                     for (var e : missing.entrySet()) {
@@ -3345,6 +3346,7 @@ public final class ClaudeLife {
                     }
                     List<Skills.Step> now = new ArrayList<>();
                     if (!ready.isEmpty() && ready.size() < missing.size()) { Procure.Plan pr = Procure.planAll(g, level, Kit.totals(g, ready)); boolean onlyCrafts = pr.problem() == null; if (onlyCrafts) for (Skills.Step s1 : pr.steps()) if (!s1.skill().equals("craft")) onlyCrafts = false; if (onlyCrafts) now.addAll(pr.steps()); } // (together they may need more than he has: then no shortcut) // one plan for those together (shared planks, one table); the whole kit craftable is just the plan below
+                    if (fetchLater && fetchWalkPts(g, Procure.planAll(g, level, Kit.totals(g, ready)).fromChests()) > 0) now.clear(); // (crafts that wait on that fetch are no "right now")
                     if (!now.isEmpty() && g.tickCount - g.gearTick > 20 * 60) { // (once a minute: a craft that can't happen falls through to the full plan, never a loop)
                         g.gearTick = g.tickCount;
                         g.skillQueue.addFirst(st); // then the rest of the kit, planned again
@@ -3354,7 +3356,7 @@ public final class ClaudeLife {
                 }
                 g.gearTick = g.tickCount;
                 List<Skills.Step> order = new ArrayList<>(plan.steps());
-                order = foodLast(g, order);
+                order = foodLast(g, order, fetchLater);
                 if (nightOutsideNo(g, level, g.blockPosition()) != null || nightOutsideNo(g, level, level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition())) != null) { List<Skills.Step> outdoor = new ArrayList<>(); for (Skills.Step s1 : order) if (s1.skill().equals("fight") || (s1.skill().equals("smelt") && s1.target().startsWith("cooked_")) || (s1.skill().equals("craft") && (s1.target().equals("bow") || s1.target().equals("arrow"))) || (s1.skill().equals("collect") && !s1.target().contains("ore") && !s1.target().equals("cobble") && !s1.target().equals("cobblestone"))) outdoor.add(s1); if (!outdoor.isEmpty() && outdoor.size() < order.size()) { order.removeAll(outdoor); order.addAll(outdoor); } } // night with no kit for the open: the mine work first (iron, diamonds), the hunts and fights after first light (he re-ran gear_up every 10 s at night, the beef hunt refused each time, the iron never started)
                 for (int i = order.size() - 1; i >= 0; i--) g.skillQueue.addFirst(order.get(i));
                 return "gearing up, missing " + Kit.describe(missing) + ": " + Procure.describe(plan.steps()) + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, plan.fromChests()) + (arrowsWait != null ? "; " + arrowsWait : "");
@@ -9309,7 +9311,8 @@ public final class ClaudeLife {
     }
 
     /** Meals enough to work on: the trip's food is the last of the kit, gathered as he sets off (food done first, then 6 min mining a bucket's iron ate it down again: the kit full at 16:41 and 16:48, back fishing at 16:54, live 11-10; stage 1395). */
-    static List<Skills.Step> foodLast(ClaudeEntity g, List<Skills.Step> order) {
+    static List<Skills.Step> foodLast(ClaudeEntity g, List<Skills.Step> order, boolean foodPlanned) {
+        if (foodPlanned) return order; // (gear_up planned the food ahead of a chest fetch the meals on him don't cover: it stays there)
         if (Kit.food(g) < com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6)) return order;
         List<Skills.Step> fd = new ArrayList<>(), rest0 = new ArrayList<>();
         for (Skills.Step s1 : order) { Item it1 = item(s1.target()); (s1.skill().equals("fish") || it1 != null && it1.components().has(net.minecraft.core.component.DataComponents.FOOD) ? fd : rest0).add(s1); }
@@ -9330,6 +9333,30 @@ public final class ClaudeLife {
         int levels = Math.min(deep, Math.max(0, b.entrance.getY() - (lvl == null ? face.getY() : lvl)));
         double blocks = Math.sqrt(b.entrance.distSqr(g.blockPosition())) + 2.0 * routeDist(g, b.entrance, face) * levels / deep;
         return com.claudemod.entity.life.Food.points(new com.claudemod.entity.life.Food.Stretch(blocks / com.claudemod.entity.life.Decide.sprint(), 0, 0, levels, 0, 0, 0, 0));
+    }
+    /** A chest fetch that is a trip ahead of the kit's food the meals on him don't cover: the kit planned again with its food first, the fetch with the rest (the plan as it is when there is no such fetch, or the meals cover it). Live 23:52 12-05: up at his mine's mouth on a hunt with 6 meals, "making what I can right now first: craft shield (fetching 1 iron_ingot ... 184 blocks off)", 130 levels down his mine, and 90 s later up again for the beef; stage 1918. */
+    static Procure.Plan foodBeforeFetch(ClaudeEntity g, ServerLevel level, java.util.Map<Item, Integer> missing, Procure.Plan plan) {
+        double fetchW = fetchWalkPts(g, plan.fromChests());
+        if (fetchW <= 0 || !walkUncovered(g, fetchW)) return plan;
+        var fed = new java.util.LinkedHashMap<Item, Integer>();
+        for (var e0 : missing.entrySet()) if (e0.getKey().components().has(net.minecraft.core.component.DataComponents.FOOD)) fed.put(e0.getKey(), e0.getValue());
+        if (fed.isEmpty() || fed.size() == missing.size()) return plan;
+        for (var e0 : missing.entrySet()) fed.putIfAbsent(e0.getKey(), e0.getValue());
+        Procure.Plan p2 = Procure.planAll(g, level, Kit.totals(g, fed));
+        if (p2.problem() != null) return plan;
+        nookSay(g, "foodBeforeFetch", "[Claude life] the kit's food before a chest fetch" + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, p2.fromChests()) + ": " + Kit.food(g) + " meal(s) on him, the walk there and back burns ~" + (int) Math.round(fetchW) + " food point(s): under twice that to spare over the " + (int) com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6) + " meals that send him back for food, the food first (ClaudeLife.foodBeforeFetch)");
+        return p2;
+    }
+    /** The meals on him over the come-back line don't cover twice that walk's food: more of it would be walked on than worked on (foodLast's rule). */
+    static boolean walkUncovered(ClaudeEntity g, double walkPts) { return (Kit.food(g) - com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6)) * com.claudemod.entity.life.Weights.w("food.meal_points", 20.8) < 2 * walkPts; }
+    /** The food points the walk to the farthest chest a plan draws on and back burns, as Food prices the sprint and the climb back up. Under trip.fetch_min_points it is right here: 0. */
+    static double fetchWalkPts(ClaudeEntity g, java.util.Map<Item, Integer> draw) {
+        if (draw == null || draw.isEmpty() || !(g.level() instanceof ServerLevel level)) return 0;
+        double walk = 0;
+        for (var d : draw.entrySet()) { int left = d.getValue();
+            for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(d.getKey()))) { if (left <= 0) break; left -= Math.min(left, sp.count());
+                walk = Math.max(walk, com.claudemod.entity.life.Food.points(new com.claudemod.entity.life.Food.Stretch(2.0 * sp.dist() / com.claudemod.entity.life.Decide.sprint(), 0, 0, Math.max(0, g.getBlockY() - sp.pos().getY()), 0, 0, 0, 0))); } }
+        return walk < com.claudemod.entity.life.Weights.w("trip.fetch_min_points", 5) ? 0 : walk;
     }
     static Item item(String t) {
         var rl = t == null ? null : t.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(t) : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; /* (another mod's item by its full id, "create:shaft") */ // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)

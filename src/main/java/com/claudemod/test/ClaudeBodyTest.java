@@ -10704,6 +10704,7 @@ public final class ClaudeBodyTest {
             case 1906: return st1906(stage, t, c, h, level, mock);
             case 1907: return st1907(stage, t, c, h, level, mock);
             case 1908: return st1908(stage, t, c, h, level, mock);
+            case 1909: return st1909(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37518,6 +37519,39 @@ public final class ClaudeBodyTest {
             check(k <= Math.ceil(p / 11.0), "the rod asked " + k + " fish for " + p + " food points: at a cooked cod's 11 (5 hunger, 6 saturation) " + (int) Math.ceil(p / 11.0) + " cover it (" + said + ")");
             check("fish with a rod".equals(pick), "his search for animals 8 min empty, a rod on him and a pond by him: the pick is " + pick + " (" + said + ")");
             pass(stage, t, "the rod priced by what a fish feeds him: " + k + " fish for " + p + " points, the pick over a search 8 min empty");
+        }
+        return true;
+    }
+
+    /** Stage 1909 (live 20:08:37-20:09:17 12-05, World 18, the night after 35ffab00 went live: 5 meals at his coal level at night, 8 coal on him: "kit food short before strip_mine at night down his mine ... working on", then every 10 s "5 meal(s) left partway through strip_mine coal_ore: the dig waits (42 task(s) set aside), the food first: kit first (missing 24 coal), then strip_mine: strip_mine coal_ore 32", 42, 21, 67, 48, 23 tasks set aside and the dig rebuilt. The food check under 6 meals asked gearFirst for the whole kit; with the food out of it for the night the coal came back, and was taken for the food). Stage 1906's scene with 4 coal on him: by night with 5 meals the digs stay. */
+    private static boolean st1909(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(20000, 80, 19300);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 48; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { lnReset(c); c.commandActive = false; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = -4; x <= 36; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.DEEPSLATE.defaultBlockState(), 2);
+            var E = net.minecraft.core.Direction.EAST;
+            var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) level.setBlock(f.above(yy), Blocks.AIR.defaultBlockState(), 2);
+            BlockPos me = b.rows().get(28).first();
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.mineFace = b.rows().get(29).first(); c.mineIsTunnel = true; level.setDayTime(18000);
+            c.mineShape = new ClaudeEntity.MineShape(2, 3, 4, 8, 6, "right"); c.mineCells.clear(); for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) c.mineCells.add(f.above(yy).immutable());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COAL, 4)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true;
+        }
+        if (t[0] > 10 && t[0] < 40) { level.setDayTime(18000); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 40) {
+            var miss = com.claudemod.director.Kit.missing(c, false);
+            String night = s1906Run(c, level, o); // by night, 5 meals, 4 coal
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.prefs.remove("mine_model"); c.mineFace = null; c.prefs.remove("stay_close"); c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(1000);
+            for (int x = -4; x <= 36; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(miss.keySet().stream().anyMatch(m -> m == Items.COAL || m == Items.CHARCOAL) && miss.keySet().stream().anyMatch(m -> m.components().has(net.minecraft.core.component.DataComponents.FOOD)), "set up: the kit was to be short of coal and of food: missing " + miss);
+            check(night.startsWith("40 dig(s)"), "5 meals and 4 coal at his mine's face by night, partway through a strip_mine: " + night + " (the digs were to stay: no food trip till first light, and the coal is not the food check's)");
+            nsHome(c, h, level); pass(stage, t, "by night with 5 meals and the coal short too, the dig stays: " + night);
         }
         return true;
     }

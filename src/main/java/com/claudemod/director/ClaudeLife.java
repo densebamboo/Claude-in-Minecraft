@@ -10092,10 +10092,17 @@ public final class ClaudeLife {
         tag.remove("animals"); PlayerProfile.setMine(player, tag); return true;
     }
 
+    /** Down his mine at night with a meal on him: his food trip waits for first light (the user: "at night already in his mine: work on, food trip at dawn"; by the clock, as the night rule reads it). Out of meals, the food is the job now. Stages 1906, 1909. */
+    private static boolean nightDownWithMeals(ClaudeEntity g, ServerLevel level) {
+        long tod = level.getDayTime() % 24000;
+        return !level.dimensionType().hasFixedTime() && tod >= 12500 && tod < 23460 && Kit.food(g) > 0 && g.getBlockY() < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 4;
+    }
+
     static void tripFoodCheck(ClaudeEntity g, ServerLevel level) {
         if (g.commandActive || g.lastStep == null || !java.util.Set.of("strip_mine", "dig_down").contains(g.lastStep.skill()) || g.tasks.isEmpty()) return;
         if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.FurnaceTake) return;
         if (Kit.food(g) >= com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6)) return;
+        if (nightDownWithMeals(g, level)) { nookSay(g, "nightFoodTrip", "[Claude life] " + Kit.food(g) + " meal(s) left partway through " + g.lastStep.skill() + " " + g.lastStep.target() + " at night down his mine: working on, the food trip at first light (ClaudeLife.tripFoodCheck)"); return; } // (and the rest of his kit is not this check's: with coal short too it came back as "the food first: kit first (missing 24 coal)", the dig set aside and rebuilt every 10 s, live 20:08:37-20:09:17 12-05; stage 1909)
         { String fr = g.failReason.get("collect"); int wait = g.attempts.counters.getOrDefault("timeWait", 0); // the hunt waits on the clock: no food trip till it can run, the dig carries on (live 20:49-20:56 11-12: every 10 s, 46 times, 121 tasks set aside, the hunt "failed: it's night ... waits for first light", the dig rebuilt; D2D 205251-72 / 210404-18, stage 1609)
           if (fr != null && fr.contains("it's night") && g.tickCount < wait) { if (g.tickCount - g.attempts.counters.getOrDefault("tripFoodWaitSaid", -100000) > 20 * 60) { g.attempts.counters.put("tripFoodWaitSaid", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} meal(s) left partway through {} {}: the hunt waits for first light ({} s), the dig goes on meanwhile (ClaudeLife.tripFoodCheck)", Kit.food(g), g.lastStep.skill(), g.lastStep.target(), (wait - g.tickCount) / 20); } return; } }
         // (no queued food counts as "on its way": every queued step runs after the job in hand ends; live 23:12 11-12, D2D 230922-52/231408-66, "collect beef x14" last behind six iron crafts, 0 meals, hunger 10 -> 8 mining on; stage 1333)
@@ -10129,7 +10136,7 @@ public final class ClaudeLife {
               if (had) ClaudeMod.LOGGER.info("[Claude life] kit food short before {} ({} meals on him): no top-up now ({}) (ClaudeLife.kitFirst)", st.skill(), Kit.food(g), !com.claudemod.director.ClaudeLife.dayHere(level) ? "it's night" : "mining in his own mine");
               if (missing.isEmpty()) return null; } }
         { long tod = level.getDayTime() % 24000; // down his mine at night under the trip's meals, with meals on him still: the work goes on down here, the food trip at first light (the user: "at night already in his mine: work on, food trip at dawn"; by the clock, as the night rule reads it). His iron lets him hunt in the dark; it does not make the dark the time to hunt: the same stairs either way, the hunt slower and fought over at night. Out of meals, the food is the job now (below). Live 19:25 12-05: 5 meals at his diamond face at y -58 at night, "the dig waits, the food first", 122 blocks up, 95 s of fighting, three empty legs for a cow, one cod; stage 1906
-          if (!hurt && !upTop && !level.dimensionType().hasFixedTime() && tod >= 12500 && tod < 23460 && Kit.food(g) > 0 && Kit.food(g) < 6 && (st.skill().equals("strip_mine") || st.skill().equals("dig_down"))) {
+          if (!hurt && nightDownWithMeals(g, level) && Kit.food(g) < 6 && (st.skill().equals("strip_mine") || st.skill().equals("dig_down"))) {
               boolean had = missing.keySet().removeIf(m -> m.components().has(net.minecraft.core.component.DataComponents.FOOD));
               if (had) nookSay(g, "nightFood", "[Claude life] kit food short before " + st.skill() + " at night down his mine (" + Kit.food(g) + " meal(s) on him, first light in ~" + ((23460 - tod) / 1200 + 1) + " min): working on, the food trip at first light (ClaudeLife.gearFirst)");
               if (missing.isEmpty()) return null; } }

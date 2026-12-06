@@ -10712,6 +10712,7 @@ public final class ClaudeBodyTest {
             case 1914: return st1914(stage, t, c, h, level, mock);
             case 1915: return st1915(stage, t, c, h, level, mock);
             case 1916: return st1916(stage, t, c, h, level, mock);
+            case 1917: return st1917(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37789,6 +37790,28 @@ public final class ClaudeBodyTest {
             check(firstFood >= 0 && mine >= 0, "setup: gear_up didn't plan both food and a trip down his mine (" + meals + " meals): " + r + " queue " + q);
             check(firstFood < mine, meals + " meals on him, his mine's face 130 down, cows 8 off: the trip down his mine planned ahead of the kit's food (the walk down eats into the " + meals + ", and under 6 the mine sends him back up for it): " + q);
             nsHome(c, h, level); pass(stage, t, "the kit's food before the trip down his mine: " + q); }
+        return true;
+    }
+
+    /** Stage 1917 (live 22:49-23:12 12-05, World 18: the kit short 32 coal, "obtain coal x32 -> to get 32 coal: strip_mine coal_ore 32", and 23 min of branches at y 16 with no coal at all, 23 torches burned, 27 logs on him and a forest over his mine's door the whole time; the 11 charcoal he made at 22:25 from his own logs took 30 s in his furnaces. Every ore was priced 3 s an item whatever it is and wherever it lies ("32 coal" ~156 s against charcoal's ~446), and the kit's coal went to the mine without charcoal weighed at all. Coal lies thin at y 16. Here: 27 logs, a furnace and no coal on him: 32 coal is planned as charcoal out of logs, no strip mine for coal. */
+    private static boolean st1917(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false; c.prefs.put("stay_close", "no"); flatBox(h); }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 27)); c.getInventory().add(new ItemStack(Items.FURNACE)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.TORCH, 40));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 20) {
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", "coal", 32);
+            java.util.List<String> q = c.skillQueue.stream().map(st -> st.skill() + " " + st.target() + " " + st.count()).toList();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close");
+            String all = r + " " + q;
+            check(!all.contains("strip_mine coal_ore"), "32 coal for his kit with 27 logs and a furnace on him: a strip mine for coal planned (coal lies thin at his mine's levels; charcoal out of logs does the same job in a few minutes): \"" + r + "\", queue " + q);
+            check(all.contains("charcoal"), "32 coal planned with neither a coal mine nor charcoal in it: \"" + r + "\", queue " + q);
+            pass(stage, t, "32 coal for his kit is charcoal out of logs: " + r);
+        }
         return true;
     }
 

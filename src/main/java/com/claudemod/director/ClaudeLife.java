@@ -9071,6 +9071,12 @@ public final class ClaudeLife {
     private static final java.util.Map<String, Integer> BEST_Y = java.util.Map.of(
             "diamond", -58, "redstone", -58, "gold", -16, "lapis", 0, "iron", 16, "copper", 48, "coal", 16, "emerald", 232); // coal at the iron level: one mine, coal off its walls and the stairs down (branches at y48 "not even close to y16", the user)
 
+    /** The level his mine works that ore at: his own table's, else where the game's ore features lay it thickest (another mod's ore), else 16. */
+    static int oreLevel(ServerLevel level, String target) {
+        Integer y = target.equals("cobbled_deepslate") ? BEST_Y.get("diamond") : BEST_Y.get(target.replace("_ore", "").replace("raw_", "").replace("deepslate_", ""));
+        if (y == null) { Integer ky = Knowledge.oreY(level, Knowledge.modBlock(target)); y = ky != null ? ky : 16; }
+        return y;
+    }
     /** His branch end at lava he noted when a branch hit it (his lava list: known without seeing it, kept over a restart; live 19:23 11-06 he walked out to each lava-cut branch to find it again, stage 874). */
     static boolean lavaListedAt(ClaudeEntity g, BlockPos past) { for (BlockPos q : lavaSeen(g)) { int dy = q.getY() - past.getY(); if (Math.abs(q.getX() - past.getX()) <= 1 && Math.abs(q.getZ() - past.getZ()) <= 1 && dy >= -1 && dy <= 3) return true; } return false; }
     private static boolean lavaNear(ClaudeEntity g, ServerLevel level, BlockPos p) { // lava he knows of: in sight, or touching his own mine's open cells (a player finds it when the dig opens it); never lava sealed in the rock, nor a structure he hasn't found (the user: his mine turned at the top for no reason he could have seen)

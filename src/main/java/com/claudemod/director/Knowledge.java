@@ -180,14 +180,22 @@ public final class Knowledge {
 
     // ------------------------------------------------------------------ where an ore lies (the game's own ore features)
 
-    private static Object oreYFor; private static final Map<Block, Integer> oreYs = new HashMap<>();
+    private static Object oreYFor; private static final Map<Block, Integer> oreYs = new HashMap<>(); private static final Map<Block, double[]> oreWs = new HashMap<>();
+    /** How thick it lies at that level, by the same count as oreY: the ore blocks a chunk holds per layer there (each try a vein of its size), the 7 layers round it averaged. 0: no ore feature puts it there. */
+    public static double orePerLayer(ServerLevel level, Block ore, int y) {
+        if (oreY(level, ore) == null) return 0;
+        double[] w = oreWs.get(ore); if (w == null) return 0;
+        int k = y - level.getMinBuildHeight(), n = 0; double v = 0;
+        for (int j = Math.max(0, k - 3); j <= Math.min(w.length - 1, k + 3); j++) { v += w[j]; n++; }
+        return n == 0 ? 0 : v / n / 400.0;
+    }
     /** The level a block lies thickest at in the rock, by the game's own ore features: each placed feature that puts it there has its placement rules run a few hundred times (how many tries a chunk, at what heights), each try weighted by the vein's size. The best y at or under 48 (a mine's levels; with none of it that low, the best anywhere), never down in the bedrock. Null: no ore feature places it. */
     public static Integer oreY(ServerLevel level, Block ore) { return oreY(level, level.getChunkSource().getGenerator(), ore); }
     /** (by the generator given: the level's own; in tests a real overworld's, the flat test world having no rock of its own) */
     public static Integer oreY(ServerLevel level, net.minecraft.world.level.chunk.ChunkGenerator gen, Block ore) {
         if (ore == null) return null;
         var reg = level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
-        if (oreYFor != gen) { oreYs.clear(); oreYFor = gen; }
+        if (oreYFor != gen) { oreYs.clear(); oreWs.clear(); oreYFor = gen; }
         if (oreYs.containsKey(ore)) return oreYs.get(ore);
         int minY = level.getMinBuildHeight(), h = level.getHeight(); double[] w = new double[h]; boolean any = false;
         var ctx = new net.minecraft.world.level.levelgen.placement.PlacementContext(level, gen, java.util.Optional.empty()); var biomes = gen.getBiomeSource().possibleBiomes();
@@ -211,7 +219,7 @@ public final class Knowledge {
             }
             y = Math.max(minY + 6, best + minY);
         }
-        oreYs.put(ore, y);
+        oreWs.put(ore, w); oreYs.put(ore, y);
         ClaudeMod.LOGGER.info("[Claude knowledge] {} lies thickest at y {} (Knowledge.oreY)", id(ore), y == null ? "nowhere in the rock: no ore feature places it" : y + " by its ore features");
         return y;
     }

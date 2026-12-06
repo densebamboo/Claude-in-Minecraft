@@ -213,6 +213,7 @@ public final class Procure {
             if (depth > 8 || path.contains(item)) return "no way to get " + Crafting.name(item);
             Set<Item> deeper = new HashSet<>(path);
             deeper.add(item);
+            if (item == Items.COAL && !coalEither && !path.contains(Items.CHARCOAL)) { coalEither = true; try { return needAny(Ingredient.of(Items.COAL, Items.CHARCOAL), n, path, depth); } finally { coalEither = false; } } // (coal for his kit, a torch or a furnace: charcoal does the same job, so the cheaper of the two in his time. The kit's "32 coal" went straight to a mine trip, charcoal never weighed: live 22:49 12-05, stage 1917)
             Source src = SOURCES.get(item);
             if (src != null) {
                 if (src.notYet() != null) return Crafting.name(item) + " comes from " + src.notYet();
@@ -317,7 +318,7 @@ public final class Procure {
                 boolean again = seen.stream().anyMatch(b -> b.skill().equals(st.skill()) && b.target().equals(st.target())); seen.add(st);
                 if (st.skill().equals("craft")) continue;
                 if (st.skill().equals("smelt")) { sec += st.count() * com.claudemod.entity.life.Weights.w("procure.smelt_s", 10); continue; }
-                sec += st.count() * com.claudemod.entity.life.Weights.w("procure.item_s", 3);
+                sec += st.count() * (st.skill().equals("strip_mine") ? mineItemS(st.target()) : com.claudemod.entity.life.Weights.w("procure.item_s", 3));
                 if (again) continue;
                 sec += st.skill().equals("strip_mine") ? com.claudemod.entity.life.Weights.w("procure.mine_s", 60) + (g.stairStart == null ? 0 : 2 * Math.sqrt(g.stairStart.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint())
                         : com.claudemod.entity.life.Weights.w("procure.trip_s", 30);
@@ -354,6 +355,17 @@ public final class Procure {
             return r;
         }
 
+        private boolean coalEither;
+        /** Seconds one of an ore costs him by strip mining at the level his mine works it: a block of branch (procure.branch_block_s) against the ore it shows him there, by how thick the game's own ore features lay it (Knowledge.orePerLayer: ore blocks a chunk holds per layer; procure.mine_shown cells of rock a block of branch shows him, a vein's reach in it). Never under procure.item_s; rock that is no ore is that. (Every ore was 3 s an item whatever it is and wherever it lies: 32 coal at y 16 "~156 s" against charcoal's ~446; live 22:49-23:12 12-05, 23 min of branches and no coal. Stage 1917) */
+        private double mineItemS(String target) {
+            double base = com.claudemod.entity.life.Weights.w("procure.item_s", 3);
+            var rl = net.minecraft.resources.ResourceLocation.tryParse(target);
+            net.minecraft.world.level.block.Block ore = rl == null ? Blocks.AIR : net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(rl);
+            if (ore == Blocks.AIR) ore = Knowledge.modBlock(target);
+            if (ore == null || ore == Blocks.AIR) return base;
+            double shown = Knowledge.orePerLayer(level, ore, ClaudeLife.oreLevel(level, target)) / 256.0 * com.claudemod.entity.life.Weights.w("procure.mine_shown", 42);
+            return shown <= 0 ? base : Math.max(base, com.claudemod.entity.life.Weights.w("procure.branch_block_s", 4) / shown);
+        }
         /** Coal from his pocket first (8 a piece); a small batch burns logs (1.5 each); a big one is worth mining coal for. */
         private String needFuel(int items, Set<Item> path, int depth) {
             int coal = have.getOrDefault(Items.COAL, 0) + have.getOrDefault(Items.CHARCOAL, 0);
@@ -364,6 +376,7 @@ public final class Procure {
                 have.merge(Items.CHARCOAL, -(wantCoal - fromCoal), Integer::sum);
                 return null;
             }
+            if (path.contains(Items.CHARCOAL)) return needAny(Ingredient.of(ItemTags.LOGS), (int) Math.ceil(items / 1.5), path, depth); // (the batch is charcoal itself: its fuel is the wood it is made of, never a coal trip to make charcoal)
             if (items > 16) return needAny(Ingredient.of(Items.COAL, Items.CHARCOAL), wantCoal, path, depth); // coal or charcoal, priced (never straight to a mine trip)
             return needAny(Ingredient.of(ItemTags.LOGS), (int) Math.ceil(items / 1.5), path, depth);
         }

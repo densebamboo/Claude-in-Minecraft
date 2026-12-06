@@ -191,8 +191,25 @@ public final class CombatLog {
         return out;
     }
 
+    private static final Map<UUID, Double> PACE = new HashMap<>(); // his seconds of attacking per swing, as his fights have gone (a running mean; seeded from combat.jsonl)
+    /** His own seconds per swing in a fight, from his recorded fights: the attack time over the swings (the walk in, the chase, the cover breaks), a running mean over fights of 3+ swings, seeded at the first ask from the last 30 in combat.jsonl. NaN: none on record. The fight's price runs at this pace (WorkGoal.fleePriced): at the sword's ideal 0.6 s it priced every fight 3-7x too short, and the hits he'd take with it (live World 18 12-06: 13 magma cubes "~6 HP of hits" at 19 health, 17.9 taken, dead; 4 archers "~7 HP", 28.8 taken, dead; a wither skeleton "~5 HP", 17.5 taken, dead). Stage 1935. */
+    public static double secsPerSwing(ClaudeEntity g) {
+        Double v = PACE.get(g.getUUID()); if (v != null) return v;
+        double sum = 0; int n = 0;
+        try { var p = g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
+            if (p != null && java.nio.file.Files.exists(p)) { var lines = java.nio.file.Files.readAllLines(p); for (int i = Math.max(0, lines.size() - 30); i < lines.size(); i++) { String l = lines.get(i);
+                var ma = java.util.regex.Pattern.compile("\"attackS\":([0-9.]+)").matcher(l); var ms = java.util.regex.Pattern.compile("\"swings\":([0-9]+)").matcher(l);
+                if (ma.find() && ms.find()) { double a = Double.parseDouble(ma.group(1)); int s = Integer.parseInt(ms.group(1)); if (s >= 3 && a > 0) { sum += Math.min(8, a / s); n++; } } } } }
+        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his pace from combat.jsonl: {}", e.toString()); }
+        double pace = n == 0 ? Double.NaN : sum / n; PACE.put(g.getUUID(), pace);
+        ClaudeMod.LOGGER.info("[Claude combat] his pace in a fight: {} s a swing ({} fight(s) of 3+ swings on record) (CombatLog.secsPerSwing)", n == 0 ? "none on record" : String.format("%.2f", pace), n);
+        return pace;
+    }
+    /** (tests) */
+    public static void paceForTest(ClaudeEntity g, double v) { PACE.put(g.getUUID(), v); }
     static void close(ClaudeEntity g, Fight f, String died) {
         OPEN.remove(g.getUUID()); if (CUR == f) CUR = null;
+        if (f.swings >= 3 && f.attackTicks > 0) { double one = Math.min(8, f.attackTicks / 20.0 / f.swings); Double was = PACE.get(g.getUUID()); PACE.put(g.getUUID(), was == null || was.isNaN() ? one : was * 0.8 + one * 0.2); } // (this fight's pace into his running mean)
         if (f.foes.isEmpty() && f.decs.isEmpty()) return;
         if (f.swings == 0 && f.landed == 0 && f.hitsOnHim == 0 && f.blocked == 0 && f.decs.isEmpty() && died == null) return; // (opened by a shot that missed and nothing more)
         int killed = 0; for (Foe o : f.foes.values()) if (o.killed) killed++;

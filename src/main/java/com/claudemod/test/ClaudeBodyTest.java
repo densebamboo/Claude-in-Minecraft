@@ -10730,6 +10730,7 @@ public final class ClaudeBodyTest {
             case 1932: return st1932(stage, t, c, h, level, mock);
             case 1933: return st1933(stage, t, c, h, level, mock);
             case 1934: return st1934(stage, t, c, h, level, mock);
+            case 1935: return st1935(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38398,6 +38399,31 @@ public final class ClaudeBodyTest {
             for (int x = -4; x <= 20; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 7; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(step && !waits, "a blaze in a brick room, its doorway on the far side, he 10 off the near wall: waited where he stood, no way toward where it's in sight (" + r + "; " + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
             nsHome(c, h, level); pass(stage, t, "toward its sight: " + r);
+        }
+        return true;
+    }
+
+    /** Stage 1935 (live 07:45:47 12-06, World 18, his fifth death: "fight.flee (13 on him (Magma Cube 1, ... Magma Cube 8), health 19, armor 17, underground): fight ~27 s (30 swings, ~6 HP of hits); run ~54 s (~4 HP getting away ...): fight", and under those fight picks 17.9 HP lost, then cornered at 6, dead. His record that fight: 21 swings in 41 s of attacking, ~2 s a swing; the price ran every swing at the sword's ideal 0.6 s, the fight 3x short and the hits he'd take with it. The same at 05:34 (4 archers, "~7 HP", 28.8 taken) and 02:19 (a wither skeleton, "~5 HP", 17.5 taken)). Here, open ground: 13 magma cubes of size 1 east of him, 1 to 8 off, the way west open, 19 health, diamond helmet and chestplate, an iron sword and a shield, his pace on record ~2 s a swing: the run. At the ideal pace, the same crowd: the fight (the price follows his pace, nothing else). */
+    private static final java.util.List<net.minecraft.world.entity.monster.MagmaCube> s1935M = new java.util.ArrayList<>();
+    private static String s1935Pace(ClaudeEntity c, double v) { try { var m = com.claudemod.entity.life.CombatLog.class.getMethod("paceForTest", ClaudeEntity.class, double.class); m.invoke(null, c, v); return "set"; } catch (ReflectiveOperationException e) { return "none"; } }
+    private static boolean st1935(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); for (var m : s1935M) m.discard(); s1935M.clear(); flatBox(h); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 16)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(19); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            int[][] at = {{1, 1}, {1, -1}, {2, 0}, {2, 1}, {2, -1}, {3, 0}, {4, 1}, {4, -1}, {5, 0}, {5, 1}, {5, -1}, {7, 0}, {8, 0}}; // (all east of him, 1 to 8 off as live: the way west is open, as live it was priced ~54 s)
+            for (int k = 0; k < at.length; k++) { var mc = EntityType.MAGMA_CUBE.create(level); mc.setSize(1, true); BlockPos sp = me.offset(at[k][0], 0, at[k][1]); mc.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 0, 0); mc.setNoAi(true); mc.setPersistenceRequired(); level.addFreshEntity(mc); mc.setTarget(c); s1935M.add(mc); com.claudemod.entity.life.Perception.noteSeenTest(c, mc); }
+        }
+        if (t[0] == 14) {
+            String set = s1935Pace(c, 2.0); String odds = c.work.fleeOddsForTest(s1935M.get(0));
+            s1935Pace(c, 0.6); String ideal = c.work.fleeOddsForTest(s1935M.get(0));
+            for (var m : s1935M) m.discard(); s1935M.clear(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); s1935Pace(c, Double.NaN);
+            check(odds.startsWith("run"), "13 small magma cubes east of him on open ground, 19 health, his fights going ~2 s a swing (" + set + "): the fight, priced at the sword's ideal pace (" + odds + ")");
+            check(set.equals("none") || ideal.startsWith("fight"), "control: the same crowd at the ideal 0.6 s a swing: not the fight (" + ideal + "), the price isn't following the pace");
+            pass(stage, t, "at his pace: " + odds + "; at the ideal: " + ideal);
         }
         return true;
     }

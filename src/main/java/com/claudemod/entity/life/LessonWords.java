@@ -313,6 +313,7 @@ public final class LessonWords {
         Pin pn = pins == null ? null : pins.get(g.getUUID());
         BlockPos c = pn != null ? pn.cell() : null;
         if (c == null && ownPockets != null) for (BlockPos q : ownPockets.getOrDefault(g.getUUID(), java.util.Set.of())) if (Math.abs(q.getX() + 0.5 - g.getX()) < 1.0 && Math.abs(q.getZ() + 0.5 - g.getZ()) < 1.0 && Math.abs(q.getY() - g.getY()) < 1.2) c = q; // (his own pocket, the user's way)
+        if (c == null && stepInAt != null && stepInTick != null) { Integer t0 = stepInTick.get(g.getUUID()); BlockPos q = stepInAt.get(g.getUUID()); if (t0 != null && q != null && g.tickCount - t0 <= 12) c = q; } // a step in under way (stepIn): carried each tick as a hold is. The move control spends a wanted position in one tick, and the hold takes his own pocket only within 1.0 of its middle: 1.2 off, pressed to the far side of his cell by the pocket's own current, four steps in were four ticks of input and "couldn't get into -81 -55 88" (live 00:10-00:12 12-06, five times, his first portal; stage 1919)
         if (c == null) return;
         if (g.currentTask instanceof Task.GoTo) return;
         if (!g.getNavigation().isDone()) { // (a break's approach from the pocket: every block he breaks there is in reach from the cell, no walk needed; the walk and the current took him into the hole he'd opened, stage 250)
@@ -331,6 +332,7 @@ public final class LessonWords {
     }
     private static Map<UUID, Integer> stepIns;
     private static Map<UUID, BlockPos> stepInAt;
+    private static Map<UUID, Integer> stepInTick;
     /** A cell beside him (or his own, off its middle): a step to its middle with the move control, full input against the current, a few ticks (a walk to a cell beside him "arrives" at once and never gets there). False: further off (a walk), or 40 steps already for it. */
     static boolean stepIn(ClaudeEntity g, BlockPos c) {
         double dx = c.getX() + 0.5 - g.getX(), dz = c.getZ() + 0.5 - g.getZ();
@@ -341,6 +343,8 @@ public final class LessonWords {
         if (!c.equals(stepInAt.put(g.getUUID(), c.immutable()))) stepIns.remove(g.getUUID()); // (the 40 count per cell: a whole job's steps added up refused the step down into the next layer's pocket, stage 415)
         int n = stepIns.merge(g.getUUID(), 1, Integer::sum);
         if (n > 40) { stepIns.remove(g.getUUID()); return false; }
+        if (stepInTick == null) stepInTick = new HashMap<>();
+        stepInTick.put(g.getUUID(), g.tickCount);
         g.getNavigation().stop(); g.getMoveControl().setWantedPosition(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 1.0); g.tasks.add(new Task.Wait(10, false));
         if (n == 1 || n % 10 == 0) ClaudeMod.LOGGER.info("[Claude lesson] a step back into {} ({} off its middle, step {}), not a walk (LessonWords.stepIn)", xyz(c), String.format("%.2f", Math.sqrt(dx * dx + dz * dz)), n);
         return true;

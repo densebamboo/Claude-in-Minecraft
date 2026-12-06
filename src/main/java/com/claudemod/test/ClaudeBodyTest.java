@@ -10714,6 +10714,7 @@ public final class ClaudeBodyTest {
             case 1916: return st1916(stage, t, c, h, level, mock);
             case 1917: return st1917(stage, t, c, h, level, mock);
             case 1918: return st1918(stage, t, c, h, level, mock);
+            case 1919: return st1919(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37855,6 +37856,38 @@ public final class ClaudeBodyTest {
             check(firstFood >= 0 && shield >= 0 && firstFood < shield, "6 meals on him, the shield's iron ingot in his chest 130 levels down his mine, cows 8 off: the fetch down his mine queued ahead of the kit's food (the walk down and back eats into the 6, and he is up again for the food): \"" + r + "\" queue " + q);
             check(r2.contains("making what I can right now first") && r2.contains("craft shield"), "the ingot in a chest 4 blocks off: the shield wasn't made first: \"" + r2 + "\"");
             pass(stage, t, "the kit's food before a chest fetch down his mine: " + q + "; the chest 4 off: " + r2);
+        }
+        return true;
+    }
+
+    /** Stage 1919 (live 00:10:31-00:12:12 12-06, World 18, his first portal: the first pocket at -81 -55 89 worked out, "the water into my pocket at -81 -55 88", "a step back into -81 -55 88 (1.16 off its middle, step 1), not a walk", then "in there first" tries 1-4 inside 2 s and "failed: couldn't get into -81 -55 88 to mine from it (I'm at -81 -55 89)", five times over, seven plans in 2.5 min. The trace: "want -80.50 -55.00 88.50" for one tick, then none, he pressed at z 89.70 by the current. A step in is one tick of input; it was his hold on the cell that carried it each tick, and the hold takes his own pocket only within 1.0 of its middle: the current had him 1.2 off, his head against the rock over the next cell). Here: a water source one cell north of him in a 1-wide run, the current pushing him to the far side of his cell: he steps into his pocket. */
+    private static com.claudemod.entity.life.MineBlueprint s1919Bp;
+    private static boolean st1919(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18600, 80, 18900), P = o, S = o.south();
+        if (t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { lnReset(c); s1919Bp = c.blueprint; c.blueprint = null; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.LessonWords.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; level.setDayTime(1000);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 10; z++) for (int y = -2; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.DEEPSLATE.defaultBlockState(), 2);
+            for (int z = 0; z <= 8; z++) { level.setBlock(o.offset(0, 0, z), Blocks.AIR.defaultBlockState(), 2); if (z != 2) level.setBlock(o.offset(0, 1, z), Blocks.AIR.defaultBlockState(), 2); } // a run 1 wide; over its third cell rock at head height: the current presses him there
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, S.getX() + 0.5, S.getY(), S.getZ() + 0.5, 180f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] < 70) { c.tasks.clear(); c.skillQueue.clear(); } // (no walk of his own: the current alone moves him)
+        if (t[0] == 10) level.setBlock(P, Blocks.WATER.defaultBlockState(), 3); // his pocket's water (set by the stage: his own pour is scooped back when no job of his holds it)
+        double d = Math.sqrt((P.getX() + 0.5 - c.getX()) * (P.getX() + 0.5 - c.getX()) + (P.getZ() + 0.5 - c.getZ()) * (P.getZ() + 0.5 - c.getZ()));
+        if (t[0] == 70) { check(level.getFluidState(P).isSource() && d >= 1.0 && c.blockPosition().equals(S), "setup: his pocket's water at " + P.toShortString() + " and he a cell on, pushed off by its current, wanted: source " + level.getFluidState(P).isSource() + ", he " + String.format("%.2f", d) + " off at " + c.blockPosition().toShortString()); c.tasks.clear(); c.currentTask = null; }
+        if (t[0] > 70) {
+            boolean in = c.blockPosition().equals(P) && d <= 0.6; String r = null;
+            if (!in && c.tasks.isEmpty() && c.currentTask == null) r = com.claudemod.entity.life.LessonWords.fromPlace(c, level, mock[0], 1, () -> {}, P);
+            boolean failed = r != null && r.startsWith("failed"), late = t[0] >= 400, walked = c.currentTask instanceof com.claudemod.entity.life.Task.GoTo;
+            if (in || failed || late || walked) {
+                String at = c.blockPosition().toShortString() + ", " + String.format("%.2f", d) + " off its middle";
+                c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.LessonWords.reset(c); c.getInventory().clearContent(); c.blueprint = s1919Bp; c.prefs.remove("stay_close");
+                for (int x = -3; x <= 3; x++) for (int z = -3; z <= 10; z++) for (int y = -2; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(!walked, "setup: a walk of his own running, not the step in: he at " + at);
+                check(!failed, "his own water pocket one cell from him, the current pressing him to the far side of his cell: he never got into it (\"" + r + "\", he at " + at + ")");
+                check(!late, "20 s and still not in his pocket at " + P.toShortString() + " (he at " + at + ")");
+                pass(stage, t, "into his pocket against its current in " + (t[0] - 70) + " ticks");
+            }
         }
         return true;
     }

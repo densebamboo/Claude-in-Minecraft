@@ -10717,6 +10717,7 @@ public final class ClaudeBodyTest {
             case 1919: return st1919(stage, t, c, h, level, mock);
             case 1920: return st1920(stage, t, c, h, level, mock);
             case 1921: return st1921(stage, t, c, h, level, mock);
+            case 1922: return st1922(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37460,7 +37461,7 @@ public final class ClaudeBodyTest {
     }
 
     /** Stage 1907 (live 19:21-19:39 12-05, World 18, up from his mine for food by a lake, no cow for hundreds of blocks: "no cow in sight: walking north a way to look for some (leg 1)", 7 s on "cod is the kit's pick from here", "hunting 2 cod"; the next search "(leg 1)" again, north, then east, east; cod; "(leg 1)" east; cod; "(leg 1)" north, east; cod; "(leg 1)" south. Five searches begun in 18 min, none past leg 3, each on a fresh heading, the kit's "search for animals ~180-213 s" never dearer, his rod never picked. The hunt's "found some: the search starts fresh next time" ran for any herd at all, a school of cod too. Here: a cow by him hunted (found some: his search's memory goes), then no animal about: leg 1; three cod in the pond by him hunted; then no animal about again: leg 2 on the same heading, the empty search's clock kept. */
-    private static String[] s1907 = new String[4]; private static String[] s1907Sf = new String[3]; private static String s1907Rec(ClaudeEntity c) { return c.attempts.counters.getOrDefault("searchT", 0) + " ticks, " + c.attempts.counters.getOrDefault("searchP", 0) + " points"; }
+    private static String[] s1907 = new String[4]; private static String[] s1907Sf = new String[3]; private static String s1907Rec(ClaudeEntity c) { return c.attempts.counters.getOrDefault("searchT", 0) + " ticks, " + c.attempts.counters.getOrDefault("searchF", 0) + " points"; }
     private static boolean st1907(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(12600, 100, 8300);
         if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s1907 = new String[4]; s1907Sf = new String[3]; }
@@ -37498,7 +37499,7 @@ public final class ClaudeBodyTest {
             String h1 = r1 == null ? "" : r1.replaceAll("(?s).*walking (\\w+) a way.*", "$1"), h3 = r3 == null ? "" : r3.replaceAll("(?s).*walking (\\w+) a way.*", "$1");
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); level.setDayTime(1000);
             for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) for (int y = -1; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
-            check(r0 != null && r0.contains("hunting") && "200 ticks, 42 points".equals(sf0), "a cow by him hunted: \"" + r0 + "\", his record of searching " + sf0 + " (the 200 ticks kept, the cow's 2 beef on it: 42 points)");
+            check(r0 != null && r0.contains("hunting") && "200 ticks, 0 points".equals(sf0), "a cow by him hunted: \"" + r0 + "\", his record of searching " + sf0 + " (the 200 ticks kept; a cow beside him with no leg walked is no find of his search: 0 points, stage 1922)");
             check(r1 != null && r1.contains("(leg 1)") && sf1 != null, "set up: no animal about, the first leg of a search: \"" + r1 + "\", his record " + sf1);
             check(r2 != null && r2.contains("hunting") && r2.contains("cod"), "set up: the 3 cod in the pond by him hunted: \"" + r2 + "\"");
             check(sf1 != null && sf1.equals(sf2), "3 cod hunted, and his record of searching the land changed: " + sf1 + " -> " + sf2 + " (a school of fish tells him nothing of the land)");
@@ -37982,6 +37983,45 @@ public final class ClaudeBodyTest {
         if (level.getBlockEntity(a) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.clearContent(); level.setBlock(a, Blocks.AIR.defaultBlockState(), 2);
         for (BlockPos q : BlockPos.betweenClosed(a.offset(-12, 0, -12), a.offset(16, 8, 16))) if (level.getBlockState(q).is(Blocks.OBSIDIAN) || level.getBlockState(q).is(Blocks.NETHER_PORTAL) || level.getBlockState(q).is(Blocks.COBBLED_DEEPSLATE)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
         com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+    }
+
+    /** Stage 1922 (live World 18, 12-05/06: his record of searching for animals read "550 s of legs, 406 food points found", and "search for animals ~157 s" stayed the kit's pick over his rod through three empty 350-block searches (00:20, 01:09, 01:18 12-06, "this land is empty of livestock"). The 406: 286 of them herds hunted beside him with no leg walked: 4 pigs at 21:42 12-05, 2 chickens at 23:21:35, 4 sheep at 23:23:33. Every herd of land animals hunted went on the record as the search's find). Here: 10 min of empty legs on his record; 4 cows beside him hunted with no search under way: his record and the search's price as they were. Then a leg of a search, and a cow found 3 s on: that one is the search's find. */
+    private static String[] s1922 = new String[6];
+    private static String s1922Rec(ClaudeEntity c) { return c.attempts.counters.getOrDefault("searchT", 0) / 20 + " s, " + c.attempts.counters.getOrDefault("searchF", 0) + " points"; }
+    private static boolean st1922(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); flatBox(h); s1922 = new String[6]; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(3000); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.attempts.counters.put("searchT", 20 * 600); // (10 min of legs that found nothing)
+        }
+        if (t[0] > 10 && t[0] != 105 && t[0] != 170 && t[0] != 230) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 60) { com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); s1922[0] = com.claudemod.director.Kit.foodSaidTest(c); s1922[1] = s1922Rec(c); }
+        if (t[0] == 62) for (int k = 0; k < 4; k++) { var cow = EntityType.COW.create(level); BlockPos at = h.absolutePos(new BlockPos(8, 2, 8 + k)); cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow); }
+        if (t[0] == 105) { s1922[2] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 8); } // 4 cows beside him, no search under way
+        if (t[0] == 106) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard(); }
+        if (t[0] == 160) { com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); s1922[3] = com.claudemod.director.Kit.foodSaidTest(c); s1922[4] = s1922Rec(c); }
+        if (t[0] == 170) { String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 8); s1922[5] = r; } // no animal about: a leg of a search
+        if (t[0] == 171) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 225) { var cow = EntityType.COW.create(level); BlockPos at = h.absolutePos(new BlockPos(8, 2, 10)); cow.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow); }
+        if (t[0] == 230) { // a cow 3 s after the leg: the search's find
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 8); String rec2 = s1922Rec(c);
+            String was = s1922[0], after = s1922[3];
+            var ma = java.util.regex.Pattern.compile("search for animals ~(\\d+) s").matcher(String.valueOf(was)); int a = ma.find() ? Integer.parseInt(ma.group(1)) : -1;
+            var mb = java.util.regex.Pattern.compile("search for animals ~(\\d+) s").matcher(String.valueOf(after)); int b = mb.find() ? Integer.parseInt(mb.group(1)) : -1;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close"); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            check(a > 0 && b > 0, "set up: the search priced before and after the cows: before \"" + was + "\"; after \"" + after + "\"");
+            check(s1922[2] != null && s1922[2].contains("hunting"), "set up: the 4 cows beside him hunted: \"" + s1922[2] + "\"");
+            check(s1922[5] != null && s1922[5].contains("(leg 1)"), "set up: no animal about, a leg of a search: \"" + s1922[5] + "\"");
+            check(s1922[4] != null && s1922[4].endsWith(", 0 points"), "4 cows beside him hunted with no search under way, and his record of searching for animals took them as the search's find: " + s1922[1] + " -> " + s1922[4]);
+            check(b * 10 >= a * 9, "4 cows beside him, no search under way, and the search's price fell from ~" + a + " s to ~" + b + " s: priced by herds that were simply there");
+            check(r2 != null && r2.contains("hunting") && !rec2.endsWith(", 0 points"), "a cow 3 s after a leg of his search: no find on his record (" + rec2 + "), \"" + r2 + "\"");
+            pass(stage, t, "herds by him leave his record of searching as it was (" + s1922[1] + " -> " + s1922[4] + ", search ~" + a + " s -> ~" + b + " s); a cow after a leg is the search's (" + rec2 + ")");
+        }
+        return true;
     }
 
     private static int s1828Seen;

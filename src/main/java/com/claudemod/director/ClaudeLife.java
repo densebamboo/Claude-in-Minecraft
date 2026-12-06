@@ -9823,7 +9823,7 @@ public final class ClaudeLife {
     /** No room right here for a station (a river bank, his walking line, over his mine): a few steps to open dry ground, like a player. Null if there's none within 8. */
     /** The nearest dry open ground a station can go down on (null: none within 16). */
     static BlockPos openGroundSpot(ClaudeEntity g, ServerLevel level) {
-        BlockPos roomy = null; double rd = Double.MAX_VALUE;
+        java.util.List<BlockPos> spots = new java.util.ArrayList<>(); java.util.Map<BlockPos, Double> far = new java.util.HashMap<>();
         for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-16, -4, -16), g.blockPosition().offset(16, 4, 16))) { // (16: a beach is mostly water and sand bars; 8 found nothing eight times)
             if (q.distSqr(g.blockPosition()) < 9 || !standable(level, q) || !level.getFluidState(q).isEmpty() || !level.getFluidState(q.below()).isEmpty() || isMineCell(g, q) || isMineCell(g, q.below())) continue;
             boolean overMine = false; for (int k = 1; k <= 8 && !overMine; k++) overMine = isMineCell(g, q.below(k)) || isMineCell(g, q.above(k)); /* over his mine or under it (02:45: the pit under his tunnel floor at -17, 12, -103 counted as open ground for a table; 14 digs under his mine to reach it) */
@@ -9834,15 +9834,27 @@ public final class ClaudeLife {
             int wet = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos n0 = q.relative(d0); if (!level.getFluidState(n0).isEmpty() || !level.getFluidState(n0.below()).isEmpty()) wet++; }
             if (wet > 0 && q.getY() <= level.getSeaLevel()) continue; // the user: never at sea level or below touching water (a furnace on a sand bar, worked standing in the water, a drowned on him)
             double d = q.distSqr(g.blockPosition()) + wet * 150; // and real land over the waterline
-            if (d < rd) { rd = d; roomy = q.immutable(); }
+            spots.add(q.immutable()); far.put(q.immutable(), d);
         }
-        return roomy;
+        spots.sort(Comparator.comparingDouble(far::get));
+        return firstWithWay(g, level, spots, 800);
+    }
+    /** The first of these spots, nearest first, that he has a way to with no block dug or put down: asked of his planner, not read off the straight line (live 20:39-20:43 12-05: from the water the nearest dry cell was a berg's top a block over the waterline; 224 s of swims at it and back, the flat ice 8 off never the spot; stage 1913). A spot with no way takes those within 3 of it with it (the same ledge); 6 asks at most. */
+    private static BlockPos firstWithWay(ClaudeEntity g, ServerLevel level, java.util.List<BlockPos> spots, int budget) {
+        java.util.List<BlockPos> no = new java.util.ArrayList<>(); BlockPos me = g.blockPosition();
+        for (BlockPos q : spots) {
+            if (no.stream().anyMatch(x -> x.distSqr(q) <= 9)) continue;
+            if (com.claudemod.entity.nav.ActionPath.plan(g, level, me, q, 1.0, false, budget, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount) != null) return q;
+            no.add(q); ClaudeMod.LOGGER.info("[Claude life] open ground at {}: no way to it from {} without digging or building, not the spot for a station ({} of {} spot(s) asked) (ClaudeLife.firstWithWay)", q.toShortString(), me.toShortString(), no.size(), spots.size());
+            if (no.size() >= 6) break;
+        }
+        return null;
     }
     private static String toOpenGround(ClaudeEntity g, ServerLevel level, Skills.Step st, String what) {
         BlockPos roomy = openGroundSpot(g, level);
         if (roomy == null && !level.canSeeSky(g.blockPosition()) && g.getBlockY() < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8) return null; // underground: no "shore" up top for a furnace
         if (roomy == null) { // nothing within 16 (out at sea: 9708 of 9708 spots water): to the nearest dry land, like a player swimming for the shore, then the station
-            BlockPos shore = null; double sd = Double.MAX_VALUE;
+            java.util.List<BlockPos> shores = new java.util.ArrayList<>(); java.util.Map<BlockPos, Double> sfar = new java.util.HashMap<>();
             for (int dx = -48; dx <= 48; dx += 2) for (int dz = -48; dz <= 48; dz += 2) {
                 int x = g.getBlockX() + dx, z = g.getBlockZ() + dz;
                 if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
@@ -9850,8 +9862,9 @@ public final class ClaudeLife {
                 if (!standable(level, top) || !level.getFluidState(top.below()).isEmpty()) continue;
                 int wet = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos n0 = top.relative(d0); if (!level.getFluidState(n0).isEmpty() || !level.getFluidState(n0.below()).isEmpty()) wet++; }
                 if (wet > 0 && top.getY() <= level.getSeaLevel()) continue; // (the same: a shore at sea level touching water isn't land)
-                double d = top.distSqr(g.blockPosition()) + wet * 150; if (d < sd) { sd = d; shore = top.immutable(); }
+                shores.add(top.immutable()); sfar.put(top.immutable(), top.distSqr(g.blockPosition()) + wet * 150.0);
             }
+            shores.sort(Comparator.comparingDouble(sfar::get)); BlockPos shore = firstWithWay(g, level, shores, 2500); // (the same: a shore he can get up onto)
             if (shore == null && g.stairStart != null && g.stairStart.distSqr(g.blockPosition()) > 48 * 48) shore = g.stairStart; // far out at sea, no land in 48: back to land he knows (his mine's entrance), not round the kit loop out here
             if (shore == null) return null;
             g.tasks.add(new Task.GoTo(shore, 2));

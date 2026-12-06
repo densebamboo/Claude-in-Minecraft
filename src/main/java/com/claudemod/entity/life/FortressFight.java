@@ -803,7 +803,11 @@ public final class FortressFight {
                 g.tasks.add(new Task.GoTo(q, 0.5)); g.skillQueue.addFirst(again);
                 ClaudeMod.LOGGER.info("[Claude fight] rods {}/{}: {} blaze(s) about, none in sight: a step to {} ({} off), where the one {} off is in view (FortressFight.blazeRods)", have, goal, bl.size(), q.toShortString(), (int) Math.sqrt(q.distSqr(me)), (int) b0.distanceTo(g));
                 return "blaze rods " + have + "/" + goal + ": a step to " + q.toShortString() + " to see the blaze " + (int) b0.distanceTo(g) + " off"; }
-              if (!looks.isEmpty()) ClaudeMod.LOGGER.info("[Claude fight] rods {}/{}: {} spot(s) within 8 see the blaze, none of the nearest 4 with a walk to it (FortressFight.blazeRods)", have, goal, looks.size()); }
+              if (!looks.isEmpty()) ClaudeMod.LOGGER.info("[Claude fight] rods {}/{}: {} spot(s) within 8 see the blaze, none of the nearest 4 with a walk to it (FortressFight.blazeRods)", have, goal, looks.size());
+              for (BlockPos q : looks) { if (g.attempts.within(Attempts.Kind.WALK, q, g.tickCount, 20 * 60)) continue; // (his own walker's way to the nearest he hasn't just failed to reach: vanilla's walk test can't step a fence, bridge a gap or dig; live 06:48-06:49 12-06, boxed in his cover slot by the fortress's bricks, "41-55 spot(s) within 8 see the blaze, none of the nearest 4 with a walk to it", 40 waits and the rods job failed; stage 1933)
+                g.tasks.add(new Task.GoTo(q, 0.5)); g.skillQueue.addFirst(again);
+                ClaudeMod.LOGGER.info("[Claude fight] rods {}/{}: no plain walk to the nearest spots that see the blaze: his own way to {} ({} off; steps, bridges and digs priced), where the one {} off is in view (FortressFight.blazeRods)", have, goal, q.toShortString(), (int) Math.sqrt(q.distSqr(me)), (int) b0.distanceTo(g));
+                return "blaze rods " + have + "/" + goal + ": my own way to " + q.toShortString() + " to see the blaze " + (int) b0.distanceTo(g) + " off"; } }
             g.tasks.add(new Task.Wait(40, false)); g.skillQueue.addFirst(again);
             ClaudeMod.LOGGER.info("[Claude fight] rods {}/{}: {} blaze(s) about, none in sight (all behind rock): waiting for one to come into view (FortressFight.blazeRods)", have, goal, bl.size());
             return "blaze rods " + have + "/" + goal + ": " + bl.size() + " blaze(s) behind the rock, waiting for one to come into sight";

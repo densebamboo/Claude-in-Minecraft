@@ -10728,6 +10728,7 @@ public final class ClaudeBodyTest {
             case 1930: return st1930(stage, t, c, h, level, mock);
             case 1931: return st1931(stage, t, c, h, level, mock);
             case 1932: return st1932(stage, t, c, h, level, mock);
+            case 1933: return st1933(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38333,6 +38334,37 @@ public final class ClaudeBodyTest {
                 check(gone, "a block in the pool's side 2 under the open surface, he 3 under: not broken in 15 s (from the surface: ~7 s with a stone pick); he at " + at);
                 pass(stage, t, "the block broken in " + (t[0] - s1932T) + " ticks");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1933 (live 06:48-06:49:47 12-06, World 18, the blaze rods at his fortress: boxed in his cover slot by the fortress's bricks and fences at -33, 66, -15, "41-55 spot(s) within 8 see the blaze, none of the nearest 4 with a walk to it", then "2 blaze(s) behind the rock, waiting for one to come into sight", 40 goes in 80 s standing still, "failed: 40 goes at the blazes since the last rod (0 of 7)". Vanilla's walk test can't step over a fence; his own walker can). Stage 1560's deck with nether brick fences round him: the blaze under the deck's side out of his sight: a walk of his own to where he sees it, not a wait. */
+    private static net.minecraft.world.entity.monster.Blaze s1933B;
+    private static boolean st1933(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(7240, 80, 6700);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); if (s1933B != null) s1933B.discard(); s1933B = null; }
+        if (t[0] > 10 && t[0] % 10 == 0 && c.level() == nl) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 3, c.blockPosition());
+        if (t[0] == 10) {
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = -12; y <= 6; y++) nl.setBlock(o.offset(x, y, z), (y == -1 && Math.abs(x) <= 3 && Math.abs(z) <= 3 || y == -12 ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2); // a 7x7 deck over a drop
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int y = 0; y <= 1; y++) nl.setBlock(o.relative(d).above(y), Blocks.NETHER_BRICK_FENCE.defaultBlockState(), 3); // his cover slot: fences round him at feet and head
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            nsKit(c); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 23)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 900; c.attempts.clear();
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 15) { var b = EntityType.BLAZE.create(nl); b.moveTo(o.getX() + 5.5, o.getY() - 4, o.getZ() + 0.5); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); nl.addFreshEntity(b); s1933B = b; }
+        if (t[0] == 40) {
+            check(!c.hasLineOfSight(s1933B), "setup: the blaze under the deck's side is in his sight from his slot");
+            c.skillQueue.clear(); c.tasks.clear(); c.setHealth(20);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "blaze_rods", "blaze_rod", 7);
+            boolean waits = c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.Wait), step = c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.GoTo || q instanceof com.claudemod.entity.life.Task.Break);
+            String q = c.tasks.toString(); c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true; s1933B.discard(); s1933B = null;
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int y = 0; y <= 1; y++) nl.setBlock(o.relative(d).above(y), Blocks.AIR.defaultBlockState(), 2);
+            check(step && !waits, "fences round him in his slot, the blaze under the deck's side out of his sight: waited where he stood, no way of his own to where he sees it (" + r + "; " + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
+            nsHome(c, h, level); pass(stage, t, "his own way to see it: " + r);
         }
         return true;
     }

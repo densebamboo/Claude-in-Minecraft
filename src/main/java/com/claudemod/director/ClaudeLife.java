@@ -390,6 +390,9 @@ public final class ClaudeLife {
             BlockPos seen = animalsSeen().get(g.getUUID());
             if (seen == null && tag != null && tag.contains("animals")) { animalsSeen().put(g.getUUID(), BlockPos.of(tag.getLong("animals"))); ClaudeMod.LOGGER.info("[Claude life] the animal spot {} back from his saved state", animalsSeen().get(g.getUUID()).toShortString()); }
             else if (seen != null && tag != null && (!tag.contains("animals") || tag.getLong("animals") != seen.asLong())) { tag.putLong("animals", seen.asLong()); PlayerProfile.setMine(player, tag); }
+            { BlockPos[] fs = fishSeen().get(g.getUUID()); // and the water he last found a fishing spot at (fishSpot; a relaunch 200 blocks from his lake left "no water to fish in within 48", live 20:19-20:23 12-05)
+              if (fs == null && tag != null && tag.contains("fishWater") && tag.contains("fishStand")) { fishSeen().put(g.getUUID(), new BlockPos[] {BlockPos.of(tag.getLong("fishWater")), BlockPos.of(tag.getLong("fishStand"))}); ClaudeMod.LOGGER.info("[Claude life] the fishing spot {} back from his saved state", BlockPos.of(tag.getLong("fishWater")).toShortString()); }
+              else if (fs != null && tag != null && (!tag.contains("fishWater") || tag.getLong("fishWater") != fs[0].asLong())) { tag.putLong("fishWater", fs[0].asLong()); tag.putLong("fishStand", fs[1].asLong()); PlayerProfile.setMine(player, tag); } }
             if (tag != null) { // and the bridges he's laid, so they come down even after a relaunch (two 40-block dirt lines across the sea were orphaned by one)
                 if (bridgeBlocks == null && tag.contains("bridges")) { for (long l : tag.getLongArray("bridges")) bridgeBlocks().add(BlockPos.of(l)); ClaudeMod.LOGGER.info("[Claude life] {} bridge block(s) back from his saved state", bridgeBlocks().size()); }
                 else if (bridgeBlocks != null) { long[] arr = bridgeBlocks().stream().mapToLong(BlockPos::asLong).sorted().toArray(); if (!java.util.Arrays.equals(arr, tag.getLongArray("bridges"))) { tag.putLongArray("bridges", arr); PlayerProfile.setMine(player, tag); } }
@@ -15229,7 +15232,7 @@ public final class ClaudeLife {
                 if (d < bestD) { bestD = d; best = new BlockPos[] {w, s0.immutable()}; }
             }
         }
-        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { // the spot he last found, kept: with no water in sight a player walks back to the lake he knows, its walk in the price (live 20:17:04 12-05: his planner's own "fish x10" 180 blocks from the lake he had stood by 4 min before: "failed: no water to fish in within 48", and the kit's rod "out" the same way all evening; stage 1910). shortcut: in memory only, gone on a restart; into his saved state when a restart away from water costs him
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { // the spot he last found, kept: with no water in sight a player walks back to the lake he knows, its walk in the price (live 20:17:04 12-05: his planner's own "fish x10" 180 blocks from the lake he had stood by 4 min before: "failed: no water to fish in within 48", and the kit's rod "out" the same way all evening; stage 1910). kept in his saved state with the animal spot
             if (best != null) fishSeen().put(g.getUUID(), best);
             else { BlockPos[] m = fishSeen().get(g.getUUID()); double r = com.claudemod.entity.life.Weights.w("kit.rod_memory_range", 256);
                 if (m != null && m[1].distSqr(me) <= r * r && (!level.isLoaded(m[0]) || fishWater(level, m[0]))) return m; } }

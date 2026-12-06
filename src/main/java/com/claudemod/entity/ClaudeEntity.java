@@ -853,6 +853,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.putLongArray("deaths", ClaudeLife.deathSpotsFor(this)); // where he's died: the den rules need it across a relaunch
         var ls = new net.minecraft.nbt.ListTag(); for (String l : ClaudeLife.lessonsFor(this)) ls.add(net.minecraft.nbt.StringTag.valueOf(l)); mine.put("lessons", ls); // and what he's learned
         var before = PlayerProfile.mine(owner); if (before != null && before.contains("animals")) mine.putLong("animals", before.getLong("animals"));
+        if (before != null && before.contains("fishWater") && before.contains("fishStand")) { mine.putLong("fishWater", before.getLong("fishWater")); mine.putLong("fishStand", before.getLong("fishStand")); } // and the water he fished (ClaudeLife keeps those keys up to date)
         if (before != null && before.contains("bridges")) mine.putLongArray("bridges", before.getLongArray("bridges")); // and his bridges still to take down (ClaudeLife keeps that key up to date) // and where the animals were (ClaudeLife keeps that key up to date)
         PlayerProfile.setMine(owner, mine);
         PlayerProfile.setInventory(owner, null); // ponytail: inventory now lives in his player data; just saves the profile

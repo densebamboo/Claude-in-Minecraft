@@ -3297,9 +3297,11 @@ public class WorkGoal extends Goal {
         // part of each vein close behind it, reachable through the opening. Out in a cave: whatever shows.
         // in his own mine: ore in its walls, plus ore he can plainly see off in a cave beside it that he can walk to (a player goes and
         // gets that, then comes back); never ore he'd have to tunnel after blind
+        final java.util.List<BlockPos> seen0 = java.util.List.copyOf(ores); // (the look as it stood: how much of an ore shows together)
         if (ownMine) ores.removeIf(o -> {
             for (Direction d : Direction.values()) { BlockPos nb = o.relative(d); if (com.claudemod.director.ClaudeLife.isMineCell(g, nb) || (g.blueprint != null && g.blueprint.isShell(nb) && level.getBlockState(nb).isAir())) return false; } // (showing through a hole in his own wall counts as his wall: the iron at 13, 18, -115 behind the hole at 13, 18, -114 was held for and never mined)
             if (!com.claudemod.director.ClaudeLife.canSee(g, level, o) && !com.claudemod.director.ClaudeLife.seenOre(g).contains(o)) { com.claudemod.director.ClaudeLife.nookSay(g, "oreSkip" + o.asLong(), "[Claude ore] skipping " + level.getBlockState(o).getBlock().getName().getString() + " at " + o.toShortString() + ": not in his mine's walls and he can't see it"); /* (once per ore, not every 5 ticks: 4,700 lines on 11-04) */ return true; }
+            { String no = com.claudemod.director.ClaudeLife.sideOreNo(g, level, o, (int) seen0.stream().filter(q -> q.distManhattan(o) <= 3 && level.getBlockState(q).is(level.getBlockState(o).getBlock())).count()); if (no != null) { com.claudemod.director.ClaudeLife.nookSay(g, "oreTrip" + o.asLong(), no); return true; } } // (off in the cave beside his mine: what it is worth to him against the walk there and back, stage 1901)
             if (o.distSqr(at) <= 6 * 6) return false;
             if (com.claudemod.director.ClaudeLife.seenOre(g).contains(o) && o.distSqr(at) <= 12 * 12) return false; // (ore he saw, sealed since: dug to from his tunnel, no walk to an open cell needed)
             for (Direction d : Direction.values()) { // a path to any open cell beside it (a path to the ore block itself aims at the air above it)

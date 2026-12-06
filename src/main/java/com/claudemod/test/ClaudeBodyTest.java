@@ -10695,6 +10695,7 @@ public final class ClaudeBodyTest {
             case 1897: return st1897(stage, t, c, h, level, mock);
             case 1898: return st1898(stage, t, c, h, level, mock);
             case 1899: return st1899(stage, t, c, h, level, mock);
+            case 1901: return st1901(stage, t, c, h, level, mock);
             case 1900: return st1900(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
@@ -37176,6 +37177,48 @@ public final class ClaudeBodyTest {
             check(ask == null, "night, a chestplate and a stone sword, 12 logs on him: the pack sent him for " + (ask == null ? 0 : ask.count()) + " logs to a tree 31 off in the dark ('" + r + "', queue " + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
             check(got.startsWith("failed: it's night"), "night, that gear, no iron sword: collect logs is not held for first light: " + (got.length() > 160 ? got.substring(0, 160) : got));
             pass(stage, t, "night, a chestplate and a stone sword, 12 logs, a tree 31 off in the dark: " + (r == null ? "the trip goes with what he has" : r) + "; collect logs: " + (got.length() > 110 ? got.substring(0, 110) : got));
+        }
+        return true;
+    }
+
+    /** Stage 1901 (live 16:22:31 and 16:29:30 12-05, World 18, strip mining coal in his mine at y 16 with 38 raw copper on him and nothing of his wanting copper): "6 ore in the walls at -59, 16, 70, 3 of them in his mine's walls": the other three were copper ore 9 up a cave wall beside his tunnel, queued from 14 off and run from 58 off ("no way to the copper ore at -49, 25, 66 on foot: made one (8 digs, 0 blocks put down, 79 walks)"), and one more at -15, 26, 63, 10 up. His ore look in his mine took any ore he could see in a cave beside it, whatever it was worth to him. Here: his mine, a hole in its wall onto a cave pocket with an ore in its far end, 5 off in plain sight, and a copper ore in his mine's own wall. Copper in the cave with nothing of his wanting it: left where it is (the wall's copper still mined: his mine stays clean). Iron there: gone for. Copper there with a step of his after copper ore: gone for. */
+    private static BlockPos st1901X, st1901W, st1901At; private static boolean[] st1901Saw;
+    private static boolean st1901(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { resetLoot(c, mock[0]); st1901Saw = new boolean[4]; }
+        if (t[0] == 10) {
+            buildStairs(h, 0);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.RAW_COPPER, 38)); c.getInventory().add(new ItemStack(Items.COAL, 32));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("mine_model", "blueprint"); c.prefs.put("torches_while_digging", "no");
+            var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 11; c.blueprint = b;
+            com.claudemod.director.ClaudeLife.bpSync(c);
+            BlockPos at = h.absolutePos(stairFeet(1, 6)); st1901At = at.immutable(); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            net.minecraft.core.Direction side = null; for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[] {net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH}) if (side == null && b.isShell(at.relative(d).above()) && !b.touches(at.relative(d, 2).above())) side = d;
+            check(side != null, "setup: no wall side at " + at.toShortString());
+            for (int k = 1; k <= 4; k++) for (int y = 0; y <= 1; y++) level.setBlock(at.relative(side, k).above(y), Blocks.AIR.defaultBlockState(), 2); // the hole in his wall and the cave pocket behind it
+            st1901X = at.relative(side, 5).above().immutable(); st1901W = h.absolutePos(stairFeet(2, 6)).relative(side).above().immutable();
+            check(b.isShell(st1901W) && !b.touches(st1901X) && !com.claudemod.director.ClaudeLife.touchesMine(c, st1901X), "setup: the wall ore at " + st1901W.toShortString() + " not in his wall, or the cave ore at " + st1901X.toShortString() + " on his mine");
+            level.setBlock(st1901X, Blocks.COPPER_ORE.defaultBlockState(), 2); level.setBlock(st1901W, Blocks.COPPER_ORE.defaultBlockState(), 2);
+        }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 25 || t[0] == 40) { // the same look again: iron there, then copper there with a step of his after copper ore
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.teleportTo(st1901At.getX() + 0.5, st1901At.getY(), st1901At.getZ() + 0.5);
+            level.setBlock(st1901W, Blocks.STONE.defaultBlockState(), 2); level.setBlock(st1901X, (t[0] == 25 ? Blocks.IRON_ORE : Blocks.COPPER_ORE).defaultBlockState(), 2);
+            c.lastStep = t[0] == 40 ? new com.claudemod.entity.life.Skills.Step("strip_mine", "copper_ore", 8) : null;
+        }
+        if (t[0] == 14 || t[0] == 29 || t[0] == 44) { c.tasks.clear(); c.tasks.add(new Task.MineVisibleOres(3)); }
+        if (t[0] > 14 && t[0] < 55) {
+            java.util.function.Predicate<BlockPos> queued = q -> c.currentTask instanceof Task.Break b0 && b0.pos().equals(q) || c.tasks.stream().anyMatch(k -> k instanceof Task.Break b1 && b1.pos().equals(q));
+            int ph = t[0] < 25 ? 0 : t[0] < 40 ? 2 : 3;
+            if (queued.test(st1901X)) st1901Saw[ph] = true;
+            if (ph == 0 && queued.test(st1901W)) st1901Saw[1] = true;
+        }
+        if (t[0] == 55) {
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent();
+            check(st1901Saw[1], "set up: the copper ore in his mine's own wall at " + st1901W.toShortString() + " was not queued (the look did not run, or his wall's ore is left in)");
+            check(!st1901Saw[0], "38 raw copper on him, nothing of his wanting copper: the copper ore at " + st1901X.toShortString() + " off in the cave beside his mine was queued all the same");
+            check(st1901Saw[2], "iron ore at " + st1901X.toShortString() + " in the cave beside his mine, 5 off in plain sight: not gone for");
+            check(st1901Saw[3], "a step of his after copper ore: the copper ore at " + st1901X.toShortString() + " in the cave beside his mine not gone for");
+            pass(stage, t, "cave ore beside his mine weighed by its worth to him: copper nothing wants left, his wall's copper mined, iron and wanted copper gone for");
         }
         return true;
     }

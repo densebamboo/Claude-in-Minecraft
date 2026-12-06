@@ -9683,6 +9683,18 @@ public final class ClaudeLife {
         for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) if (isMineCell(g, q) || g.blueprint != null && g.blueprint.touches(q)) return true;
         return false;
     }
+    /** A cave ore beside his mine, not in its walls: a side trip, weighed as a player would. Its worth to him in seconds (its drop at what it takes to get again: worthEach's points at recovery.trip_s_per_point, times the n of it showing together) against the walk there and back. The ore a step of his is after, one a step of his makes something of, and coal while he carries under his kit's 32 are the job itself: gone for at any walk in sight. null: he goes; else the line to say. Live 16:22-16:31 12-05 (World 18, strip mining coal at y 16, 38 raw copper on him, nothing of his wanting copper): three copper ore 9 up a cave wall queued from 14 off and run from 58 off (8 digs, 79 walks), one more 10 up at 16:29 (stage 1901). Ore in his mine's own walls is never asked here: that is always mined. shortcut: the walk priced as the straight Manhattan steps, a lower bound of the route; take a priced ActionPath once asking one per ore is cheap. */
+    public static String sideOreNo(ClaudeEntity g, ServerLevel level, BlockPos o, int n) {
+        net.minecraft.world.level.block.Block blk = level.getBlockState(o).getBlock(); Item drop = oreDrop(BuiltInRegistries.BLOCK.getKey(blk).getPath()); if (drop == null) return null; // (an ore he has no name for: gone for, as before)
+        java.util.List<Skills.Step> steps = new java.util.ArrayList<>(g.skillQueue); if (g.lastStep != null) steps.add(g.lastStep);
+        for (var s0 : steps) if (s0.target() != null && s0.target().endsWith("_ore") && oreDrop(s0.target()) == drop) return null;
+        if (drop == Items.COAL && g.inventory.count(c0 -> c0.is(Items.COAL) || c0.is(Items.CHARCOAL)) < 32 || neededByPlan(g, drop)) return null;
+        BlockPos at = g.blockPosition(); int of = Math.max(1, n); double each = worthEach(new ItemStack(drop)) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3), worthS = each * of, tripS = 2 * at.distManhattan(o) / com.claudemod.entity.life.Weights.w("move.walk_blocks_per_s", 4.3) + com.claudemod.entity.life.Weights.w("ore.side_dig_s", 1.5) * of;
+        if (worthS >= tripS) return null;
+        String name = blk.getName().getString(), id = BuiltInRegistries.ITEM.getKey(drop).getPath();
+        return worthS == 0 ? "[Claude ore] leaving " + name + " at " + o.toShortString() + " where it is, off in the cave beside his mine: no step of his is after it or makes something of " + id + ", and it is worth nothing to carry: no walk for it (ClaudeLife.sideOreNo)"
+                : "[Claude ore] leaving " + name + " at " + o.toShortString() + " where it is, off in the cave beside his mine: ~" + Math.round(tripS) + " s there and back from " + at.toShortString() + " for ~" + Math.round(worthS) + " s of worth (" + of + " of it showing, " + id + " at ~" + Math.round(each) + " s each to get again) (ClaudeLife.sideOreNo)";
+    }
     /** Touches his mine at all, a corner or an edge too (a stair's step edges only touch it diagonally). */
     public static boolean touchesMine(ClaudeEntity g, BlockPos q) {
         for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)

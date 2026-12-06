@@ -372,7 +372,7 @@ public final class Kit {
             if (!rod && string + chestStr < 2) opts.add(com.claudemod.entity.life.Decide.Option.out("fish with a rod", "no rod, and " + (string + chestStr) + " string on me and in my chests (a rod takes 2)"));
             else { BlockPos[] spot = ClaudeLife.fishSpot(g, level, (int) w("kit.rod_water_range", 48));
                 if (spot == null) opts.add(com.claudemod.entity.life.Decide.Option.out("fish with a rod", "no water to fish in within " + (int) w("kit.rod_water_range", 48)));
-                else { boolean sky = level.canSeeSky(spot[0].above()); double share = w("kit.rod_food_share", 0.72), perPt = 5.3; // (cod 5 and salmon 6 points cooked, 60:25)
+                else { boolean sky = level.canSeeSky(spot[0].above()); double share = w("kit.rod_food_share", 0.72), perPt = (60 * pts(Items.COOKED_COD) + 25 * pts(Items.COOKED_SALMON)) / 85; // (a fish caught, cooked, in the kit's own points, hunger and saturation as the need is counted: cod 11, salmon 15.6, 60:25. Was 5.3, their hunger alone: 24 fish asked where 13 feed him, the rod at twice its time, never the pick. Live 19:21 12-05 "157 food points short ... fish with a rod ~830 s (24 fish"; stage 1908)
                     double perCatch = w("kit.rod_catch_s", 20) * (sky ? 1 : 2) / share;
                     int k = (int) Math.min(w("kit.rod_max_fish", 24), Math.ceil(shortP / perPt)); double left = Math.max(0, shortP - k * perPt);
                     double walk = Math.sqrt(spot[1].distSqr(g.blockPosition())) / sprint;

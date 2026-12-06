@@ -10703,6 +10703,7 @@ public final class ClaudeBodyTest {
             case 1905: return st1905(stage, t, c, h, level, mock);
             case 1906: return st1906(stage, t, c, h, level, mock);
             case 1907: return st1907(stage, t, c, h, level, mock);
+            case 1908: return st1908(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37490,6 +37491,33 @@ public final class ClaudeBodyTest {
             check(sf1 != null && sf1.equals(sf2), "3 cod hunted, and his search of the land that came up empty is forgotten: searchFrom " + sf1 + " -> " + sf2 + " (the kit prices the next search as one never tried)");
             check(r3 != null && r3.contains("(leg 2)") && h3.equals(h1), "after the cod his search for cows begins again: \"" + r3 + "\" (before the cod: \"" + r1 + "\"; leg 2 on the same heading was to follow)");
             nsHome(c, h, level); pass(stage, t, "a cow found ends the search, cod found does not: leg 2 " + h3 + " after the cod, the empty search's clock kept");
+        }
+        return true;
+    }
+
+    /** Stage 1908 (live 19:21-19:39 12-05, World 18, a rod on him by a lake, no cow for hundreds of blocks: "kit.food (157 food points short of the trip's 257, 100 on him): ... fish with a rod ~830 s (24 fish at 36, 62, -96, 16 off); search for animals ~212 s (4 cows' worth)". The rod's line counted a fish as 5.3 points, its hunger alone ("cod 5 and salmon 6"), against a need counted in hunger and saturation (a cooked cod is 11, a salmon 15.6; his 5 beef read "100 on him"): 24 fish asked where 13 feed him, the rod at twice its time and never the pick; 18 min of empty legs and sword-fished cod instead. Here: a rod, a pond, no animal about, 5 cooked beef, his search for animals 8 min empty: the rod asks no more fish than cover the need at a cod's worth each, and is the pick. */
+    private static boolean st1908(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); flatBox(h); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 2); // a pond, one deep
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.attempts.counters.put("searchFrom", c.tickCount - 20 * 480); // (his search for animals 8 min empty already)
+        }
+        if (t[0] > 10 && t[0] < 70) { c.tasks.clear(); c.skillQueue.clear(); level.setDayTime(3000); }
+        if (t[0] == 70) { // (past the kit's 40-tick memo)
+            com.claudemod.director.Kit.foodAsk(c); String pick = String.valueOf(com.claudemod.director.Kit.foodPick(c)), said = com.claudemod.director.Kit.foodSaidTest(c);
+            var mp = java.util.regex.Pattern.compile("(\\d+) food points short").matcher(said); int p = mp.find() ? Integer.parseInt(mp.group(1)) : -1;
+            var mk = java.util.regex.Pattern.compile("fish with a rod ~(\\d+) s \\((\\d+) fish").matcher(said); int k = mk.find() ? Integer.parseInt(mk.group(2)) : -1;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close");
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.DIRT.defaultBlockState(), 2);
+            check(p > 0 && k > 0, "set up: the kit short and the rod priced: " + said);
+            check(k <= Math.ceil(p / 11.0), "the rod asked " + k + " fish for " + p + " food points: at a cooked cod's 11 (5 hunger, 6 saturation) " + (int) Math.ceil(p / 11.0) + " cover it (" + said + ")");
+            check("fish with a rod".equals(pick), "his search for animals 8 min empty, a rod on him and a pond by him: the pick is " + pick + " (" + said + ")");
+            pass(stage, t, "the rod priced by what a fish feeds him: " + k + " fish for " + p + " points, the pick over a search 8 min empty");
         }
         return true;
     }

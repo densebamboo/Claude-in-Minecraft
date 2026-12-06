@@ -10710,6 +10710,7 @@ public final class ClaudeBodyTest {
             case 1912: return st1912(stage, t, c, h, level, mock);
             case 1913: return st1913(stage, t, c, h, level, mock);
             case 1914: return st1914(stage, t, c, h, level, mock);
+            case 1915: return st1915(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37718,6 +37719,41 @@ public final class ClaudeBodyTest {
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard(); level.setDayTime(3000);
             check(at < 0, "full iron, a shield, a sword and 8 meals at health 20, a stray 13 off and a phantom overhead: " + (at - 40) / 20.0 + " s after the hit he is under cover (" + was + "); geared he fights or keeps on, no hole");
             pass(stage, t, "kitted at full health under a stray's line and a phantom: no hole in 15 s");
+        }
+        return true;
+    }
+
+    /** Stage 1915 (live 20:55:10 12-05, World 18, at his diamond level: "blueprint: his branch at -44, 16, 62 runs beside his tunnel: off the plan, the wall goes back", then "strip_mine diamond_ore x3 -> failed: IndexOutOfBoundsException", ClaudeLife.bpStripMine, ArrayList.get(27) of 27; his planner's prompt threw the same once. The branch came off the plan's list inside the loop, and the rows read for the branches after it still held the old list's numbers: the last segment's rows pointed one past the end. Here: a tunnel at y 16, a branch run beside it, then a branch with the plan's last branch alongside it, all dug: the strip-mine ask drops the first and throws nothing. */
+    private static com.claudemod.entity.life.MineBlueprint s1915Bp; private static String s1915, s1915Mm;
+    private static boolean st1915(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false; c.prefs.put("stay_close", "no"); s1915 = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            BlockPos a0 = h.absolutePos(new BlockPos(2, 2, 8)); int ax = a0.getX(), az = a0.getZ();
+            for (int x = -3; x <= 18; x++) for (int z = -3; z <= 9; z++) for (int y = 13; y <= 21; y++) level.setBlock(new BlockPos(ax + x, y, az + z), Blocks.STONE.defaultBlockState(), 2);
+            var E = net.minecraft.core.Direction.EAST; var S = net.minecraft.core.Direction.SOUTH; var KB = com.claudemod.entity.life.MineBlueprint.Kind.BRANCH;
+            var b = new com.claudemod.entity.life.MineBlueprint(new BlockPos(ax, 17, az), E, 1, 3); b.segments.get(0).n = 1;
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, new BlockPos(ax + 1, 16, az), E, 14, null));
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(KB, new BlockPos(ax + 3, 16, az + 1), E, 5, null)); // run beside his tunnel: the one that comes off the plan
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(KB, new BlockPos(ax + 10, 16, az + 1), S, 6, null));
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(KB, new BlockPos(ax + 11, 16, az + 3), S, 3, null)); // the plan's last, alongside the one before it
+            b.invalidate();
+            for (var r : b.rows()) for (BlockPos f : r.feet()) for (int y = 0; y < r.height(); y++) level.setBlock(f.above(y), Blocks.AIR.defaultBlockState(), 2);
+            s1915Bp = c.blueprint; s1915Mm = c.prefs.get("mine_model"); c.blueprint = b; c.prefs.put("mine_model", "blueprint"); com.claudemod.director.ClaudeLife.bpSync(c);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(ax + 2.5, 16, az + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); level.setDayTime(1000); c.tasks.clear(); c.skillQueue.clear(); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); try { s1915 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "strip_mine", "cobblestone", 64); } catch (RuntimeException e) { s1915 = "threw " + e; } }
+        if (t[0] == 40) {
+            var b = c.blueprint; String r = s1915; int n = b == null ? -1 : b.segments.size();
+            boolean gone = b != null && b.segments.stream().noneMatch(s0 -> s0.kind == com.claudemod.entity.life.MineBlueprint.Kind.BRANCH && s0.dir == net.minecraft.core.Direction.EAST);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close");
+            c.blueprint = s1915Bp; if (s1915Mm == null) c.prefs.remove("mine_model"); else c.prefs.put("mine_model", s1915Mm);
+            BlockPos up = h.absolutePos(new BlockPos(4, 2, 10)); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(up.getX() + 0.5, up.getY(), up.getZ() + 0.5);
+            check(r != null && !r.contains("IndexOutOfBounds") && !r.startsWith("threw"), "a branch beside his tunnel came off his plan and the strip-mine ask broke on the rows read after it: \"" + r + "\" (" + n + " segment(s) on the plan after)");
+            check(gone, "the branch run beside his tunnel is still on his plan (" + n + " segment(s)); the ask's answer: \"" + r + "\"");
+            pass(stage, t, "the branch beside his tunnel came off the plan and the ask went on: " + r);
         }
         return true;
     }

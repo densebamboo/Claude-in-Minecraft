@@ -12850,7 +12850,7 @@ public final class ClaudeLife {
                 for (int k = 0; k < s0.n; k++) { BlockPos q = s0.start.relative(s0.dir, k); boolean by = false;
                     for (Direction h : new Direction[] {s0.dir.getClockWise(), s0.dir.getCounterClockWise()}) { BlockPos w = q.relative(h); int ri = b.rowOf(w); if (ri >= 0 && b.isWalk(w) && b.segments.get(b.rows().get(ri).segment()).kind != MineBlueprint.Kind.BRANCH && b.segments.get(b.rows().get(ri).segment()) != s0) by = true; }
                     run = by ? run + 1 : 0; if (run >= 3) break; }
-                if (run >= 3) { it.remove(); dropped = true; ClaudeMod.LOGGER.info("[Claude life] blueprint: his branch at {} runs beside his tunnel: off the plan, the wall goes back", s0.start.toShortString()); }
+                if (run >= 3) { it.remove(); b.invalidate(); /* (the rows are numbered by the list as it was: read again before the next branch, or the last segment's rows point one past its end; live 20:55:10 12-05 "failed: IndexOutOfBoundsException", stage 1915) */ dropped = true; ClaudeMod.LOGGER.info("[Claude life] blueprint: his branch at {} runs beside his tunnel: off the plan, the wall goes back", s0.start.toShortString()); }
             }
             if (dropped) { b.invalidate(); bpSync(g); }
         }

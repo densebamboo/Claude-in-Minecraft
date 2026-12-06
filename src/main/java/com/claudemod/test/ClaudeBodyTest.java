@@ -10705,6 +10705,7 @@ public final class ClaudeBodyTest {
             case 1907: return st1907(stage, t, c, h, level, mock);
             case 1908: return st1908(stage, t, c, h, level, mock);
             case 1909: return st1909(stage, t, c, h, level, mock);
+            case 1910: return st1910(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -37552,6 +37553,42 @@ public final class ClaudeBodyTest {
             check(miss.keySet().stream().anyMatch(m -> m == Items.COAL || m == Items.CHARCOAL) && miss.keySet().stream().anyMatch(m -> m.components().has(net.minecraft.core.component.DataComponents.FOOD)), "set up: the kit was to be short of coal and of food: missing " + miss);
             check(night.startsWith("40 dig(s)"), "5 meals and 4 coal at his mine's face by night, partway through a strip_mine: " + night + " (the digs were to stay: no food trip till first light, and the coal is not the food check's)");
             nsHome(c, h, level); pass(stage, t, "by night with 5 meals and the coal short too, the dig stays: " + night);
+        }
+        return true;
+    }
+
+    /** Stage 1910 (live 20:13-20:17 12-05, World 18, a rod on him, no cow for 350 blocks any way: at 20:13:20 by the lake at his mine, at 20:17:04, 180 blocks inland after two empty searches, his planner's own "fish x10": "failed: no water to fish in within 48 (water on all sides of the cast's spot, a dry bank a cast off)", and the kit's "fish with a rod out (no water to fish in within 48)" beside "search for animals ~531 s". The water he had fished from was 3 minutes behind him and not in his head). Here: a rod, a pond he stands by and finds a spot at; then he is 95 blocks off on bare ground, the pond out of the rod's 48: the kit prices the rod at that pond with its walk, and fish goes there. */
+    private static BlockPos[] s1910Near;
+    private static boolean st1910(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); flatBox(h); s1910Near = null; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(3000); }
+        BlockPos pad = h.absolutePos(new BlockPos(-90, 1, 10));
+        if (t[0] % 10 == 0 || t[0] < 10) for (int k = -96; k <= 16; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(h.absolutePos(new BlockPos(k, 1, 10))), 3, h.absolutePos(new BlockPos(k, 1, 10)));
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(160))) e.discard();
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 2); // a pond, one deep
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) { level.setBlock(pad.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 1; y <= 4; y++) level.setBlock(pad.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // bare ground 100 blocks from the pond
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5, 0f, 0f);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+        }
+        if (t[0] > 10 && t[0] != 140) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 60) { // by the pond: a spot found, as the kit and the fish skill look for one
+            s1910Near = com.claudemod.director.ClaudeLife.fishSpot(c, level, 48);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, pad.getX() + 0.5, pad.getY() + 1, pad.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 140) { // (past the kit's 40-tick memo) 95 blocks from it
+            BlockPos[] near = s1910Near; double off = near == null ? -1 : Math.sqrt(near[0].distSqr(c.blockPosition())); String pond = near == null ? "none" : near[0].toShortString(), bank = near == null ? "none" : near[1].toShortString();
+            com.claudemod.director.Kit.foodAsk(c); String said = com.claudemod.director.Kit.foodSaidTest(c);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "fish", "", 10);
+            BlockPos go = null; for (var x : c.tasks) if (x instanceof Task.GoTo g0) go = g0.pos();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close");
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.DIRT.defaultBlockState(), 2);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) level.setBlock(pad.offset(x, 0, z), Blocks.AIR.defaultBlockState(), 2);
+            check(near != null && off > 60, "set up: a fishing spot found at the pond by him, then 95 blocks off: " + pond + ", " + (int) off + " off");
+            check(near != null && said.contains("fish with a rod ~") && said.contains(pond), "the pond he fished " + (int) off + " blocks behind him, and the kit's rod: " + said);
+            check(r != null && r.startsWith("fishing at") && go != null && near != null && go.equals(near[1]), "his own fish step " + (int) off + " blocks from the pond he knows: \"" + r + "\" (walk to " + (go == null ? "none" : go.toShortString()) + "; the bank at " + bank + " was to be it)");
+            nsHome(c, h, level); pass(stage, t, "the pond he knows " + (int) off + " blocks off: the rod priced there, fish walks back: " + r);
         }
         return true;
     }

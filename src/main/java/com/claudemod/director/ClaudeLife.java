@@ -15229,8 +15229,14 @@ public final class ClaudeLife {
                 if (d < bestD) { bestD = d; best = new BlockPos[] {w, s0.immutable()}; }
             }
         }
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { // the spot he last found, kept: with no water in sight a player walks back to the lake he knows, its walk in the price (live 20:17:04 12-05: his planner's own "fish x10" 180 blocks from the lake he had stood by 4 min before: "failed: no water to fish in within 48", and the kit's rod "out" the same way all evening; stage 1910). shortcut: in memory only, gone on a restart; into his saved state when a restart away from water costs him
+            if (best != null) fishSeen().put(g.getUUID(), best);
+            else { BlockPos[] m = fishSeen().get(g.getUUID()); double r = com.claudemod.entity.life.Weights.w("kit.rod_memory_range", 256);
+                if (m != null && m[1].distSqr(me) <= r * r && (!level.isLoaded(m[0]) || fishWater(level, m[0]))) return m; } }
         return best;
     }
+    private static java.util.Map<java.util.UUID, BlockPos[]> fishSeen; // {water, stand} of the fishing spot he last found (static: fields added live start null)
+    private static java.util.Map<java.util.UUID, BlockPos[]> fishSeen() { if (fishSeen == null) fishSeen = new java.util.HashMap<>(); return fishSeen; }
     private static boolean fishWater(ServerLevel level, BlockPos w) {
         var f = level.getFluidState(w); if (!f.is(net.minecraft.tags.FluidTags.WATER) || !f.isSource() || !level.getBlockState(w.above()).isAir()) return false;
         for (Direction d0 : Direction.Plane.HORIZONTAL) if (!level.getFluidState(w.relative(d0)).is(net.minecraft.tags.FluidTags.WATER)) return false;

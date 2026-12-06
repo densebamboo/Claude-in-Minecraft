@@ -130,6 +130,7 @@ public final class FortressFight {
     static boolean open(ServerLevel level, BlockPos p) { return level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getFluidState(p).isEmpty(); }
     static boolean floor(ServerLevel level, BlockPos p) { return !level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getFluidState(p).isEmpty(); }
     /** He can stand there: floor, two open cells, no fire, no lava. */
+    private static final Map<UUID, Integer> wideLook = new HashMap<>(); // (the wide search's last tick: once in 10 s)
     public static boolean stand(ServerLevel level, BlockPos feet) {
         return open(level, feet) && open(level, feet.above()) && floor(level, feet.below()) && !level.getBlockState(feet).is(BlockTags.FIRE)
                 && !level.getBlockState(feet.below()).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK);
@@ -798,6 +799,9 @@ public final class FortressFight {
             }
             { Blaze b0 = bl.stream().min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(g))).get(); BlockPos me = feet(g); List<BlockPos> looks = new ArrayList<>(); // a step to where he sees it, like a player to the deck's edge (D2D review 61, live 13:53:39-45 11-11: a blaze 6 under the bridge he stood on, 4 waits in 6 s; stage 1560)
               for (BlockPos q : BlockPos.betweenClosed(me.offset(-8, -6, -8), me.offset(8, 2, 8))) if (!q.equals(me) && b0.distanceToSqr(Vec3.atBottomCenterOf(q)) > 3 * 3 && stand(level, q) && sees(level, b0, q)) looks.add(q.immutable());
+              if (looks.isEmpty() && g.tickCount - wideLook.getOrDefault(g.getUUID(), -100000) >= 200) { wideLook.put(g.getUUID(), g.tickCount); BlockPos bz = b0.blockPosition(); // none within 8 of him sees it (a spawner room's walls between): the spots round the blaze itself that do, once in 10 s (live 07:33-07:38 12-06, World 18: "1 blaze(s) behind the rock, waiting for one to come into sight" 32 times, 40 goes, no rod; stage 1934)
+                for (BlockPos q : BlockPos.betweenClosed(bz.offset(-10, -8, -10), bz.offset(10, 3, 10))) if (!q.equals(me) && b0.distanceToSqr(Vec3.atBottomCenterOf(q)) > 3 * 3 && stand(level, q) && sees(level, b0, q)) looks.add(q.immutable());
+                ClaudeMod.LOGGER.info("[Claude fight] rods {}/{}: no spot within 8 of him sees the blaze {} off: {} spot(s) round it do (FortressFight.blazeRods)", have, goal, (int) b0.distanceTo(g), looks.size()); }
               looks.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(me)));
               for (BlockPos q : looks.subList(0, Math.min(4, looks.size()))) { var path = g.getNavigation().createPath(q, 0); if (path == null || !path.canReach()) continue;
                 g.tasks.add(new Task.GoTo(q, 0.5)); g.skillQueue.addFirst(again);

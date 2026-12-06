@@ -439,6 +439,12 @@ public final class Kit {
      * hurt with nothing to eat (eaten as it drops, no furnace wait first; raw chicken stays cooked: it can sicken him). Null when
      * the pricing says go as he is.
      */
+    /** The run back to his pile's food (Decide.runKit): the kit's priced pick, as many as make that many meals, never the trip's whole ask. Null: the kit asks none. The rehearsal of live 03:49 12-06: "gear_up basic -> missing 22 cooked_cod", 31 casts for a one-minute run; stage 1929. */
+    public static FoodAsk runFood(ClaudeEntity g, int meals) {
+        FoodAsk fa = foodAsk(g); if (fa == null) return null;
+        int n = (int) Math.ceil(meals * w("food.meal_points", 20.8) / Math.max(1, pts(fa.item())));
+        return new FoodAsk(fa.item(), Math.max(1, Math.min(fa.count(), n)));
+    }
     public static FoodAsk foodNow(ClaudeEntity g) {
         FoodAsk fa = foodAsk(g); if (fa == null || !(g.getHealth() <= 8 && food(g) == 0)) return fa;
         for (Item[] rc : RAW_COOKED) if (rc[1] == fa.item() && rc[0] != Items.CHICKEN) return new FoodAsk(rc[0], fa.count());

@@ -3360,7 +3360,7 @@ public final class ClaudeLife {
                 }
                 g.gearTick = g.tickCount;
                 List<Skills.Step> order = new ArrayList<>(plan.steps());
-                order = foodLast(g, order, fetchLater);
+                order = foodLast(g, chestWholes(order, plan, missing), fetchLater);
                 if (nightOutsideNo(g, level, g.blockPosition()) != null || nightOutsideNo(g, level, level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition())) != null) { List<Skills.Step> outdoor = new ArrayList<>(); for (Skills.Step s1 : order) if (s1.skill().equals("fight") || (s1.skill().equals("smelt") && s1.target().startsWith("cooked_")) || (s1.skill().equals("craft") && (s1.target().equals("bow") || s1.target().equals("arrow"))) || (s1.skill().equals("collect") && !s1.target().contains("ore") && !s1.target().equals("cobble") && !s1.target().equals("cobblestone"))) outdoor.add(s1); if (!outdoor.isEmpty() && outdoor.size() < order.size()) { order.removeAll(outdoor); order.addAll(outdoor); } } // night with no kit for the open: the mine work first (iron, diamonds), the hunts and fights after first light (he re-ran gear_up every 10 s at night, the beef hunt refused each time, the iron never started)
                 for (int i = order.size() - 1; i >= 0; i--) g.skillQueue.addFirst(order.get(i));
                 return "gearing up, missing " + Kit.describe(missing) + ": " + Procure.describe(plan.steps()) + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, plan.fromChests()) + (arrowsWait != null ? "; " + arrowsWait : "");
@@ -9354,6 +9354,13 @@ public final class ClaudeLife {
         nookSay(g, "foodBeforeFetch", "[Claude life] the kit's food before a chest fetch" + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, p2.fromChests()) + ": " + Kit.food(g) + " meal(s) on him, the walk there and back burns ~" + (int) Math.round(fetchW) + " food point(s): under twice that to spare over the " + (int) com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6) + " meals that send him back for food, the food first (ClaudeLife.foodBeforeFetch)");
         return p2;
     }
+    /** A kit piece the plan draws whole from his chests (no craft of it to fetch for): a take_from_chest step for it, ahead of the rest, as gearFirst has it. Live 04:46:17 12-06: "gear_up run -> gearing up, missing iron_leggings:  (fetching from my chests: 1 iron_leggings at -89, -56, 110)", no step queued, and the run back to his pile refused at once, "tried 0 s ago and not got", three times a second; stage 1930. */
+    static List<Skills.Step> chestWholes(List<Skills.Step> order, Procure.Plan plan, java.util.Map<Item, Integer> missing) {
+        if (plan.fromChests() == null) return order;
+        List<Skills.Step> out = new ArrayList<>(order);
+        for (var e0 : plan.fromChests().entrySet()) if (e0.getValue() > 0 && missing.containsKey(e0.getKey())) out.add(0, new Skills.Step("take_from_chest", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(e0.getKey()).getPath(), e0.getValue()));
+        return out;
+    }
     /** The meals on him over the come-back line don't cover twice that walk's food: more of it would be walked on than worked on (foodLast's rule). */
     static boolean walkUncovered(ClaudeEntity g, double walkPts) { return (Kit.food(g) - com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6)) * com.claudemod.entity.life.Weights.w("food.meal_points", 20.8) < 2 * walkPts; }
     /** The food points the walk to the farthest chest a plan draws on and back burns, as Food prices the sprint and the climb back up. Under trip.fetch_min_points it is right here: 0. */
@@ -10134,6 +10141,7 @@ public final class ClaudeLife {
         boolean starving = g.getFoodData().getFoodLevel() <= 6 && foodToEat(g, true) == null;
         int meals = Kit.food(g) + Kit.furnaceFood(g, level, 32); // (his furnace's food beside him counts: live 17:43 11-07 he left 6 porkchop cooking for a 594-block walk home, and died on it; stage 1058)
         if (g.commandActive || !starving && (meals >= com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6) || g.lastStep == null)) return;
+        if (!starving && g.lastStep.skill().equals("recover_drops")) { nookSay(g, "pileRunFood", "[Claude life] " + meals + " meal(s) in " + level.dimension().location().getPath() + " on the run back to his pile: its food was the run's to price (Decide.runKit), no trip home for it (ClaudeLife.netherFood)"); return; } // (live 03:46:51 12-06: through the portal for his pile, "0 meal(s) left in the_nether: home through his portal for food", back out, in again, the pile's clock running each lap; stage 1929)
         if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Eat || g.currentTask instanceof Task.FurnaceTake || g.tickCount - foodTripTick(g) < 20 * 300) return;
         // (no queued food counts as "on its way": every queued step runs after the job in hand ends; live 23:12 11-12, D2D 230922-52/231408-66, "collect beef x14" last behind six iron crafts, 0 meals, hunger 10 -> 8 mining on; stage 1333)
         { Item raw = null; int rawN = 0; // raw meat, a furnace and fuel on him: he cooks it here like a player, no walk home (live 20:19 11-09: home with 7 raw porkchop, 2 furnaces and 46 logs on him, review 189; stage 1358)

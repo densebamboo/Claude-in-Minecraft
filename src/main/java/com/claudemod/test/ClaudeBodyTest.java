@@ -10724,6 +10724,8 @@ public final class ClaudeBodyTest {
             case 1926: return st1926(stage, t, c, h, level, mock);
             case 1927: return st1927(stage, t, c, h, level, mock);
             case 1928: return st1928(stage, t, c, h, level, mock);
+            case 1929: return st1929(stage, t, c, h, level, mock);
+            case 1930: return st1930(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38203,9 +38205,76 @@ public final class ClaudeBodyTest {
             c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
             String r2 = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1), true);
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; c.ironSetMade = false; com.claudemod.entity.life.DeathLog.reset(c);
-            check(r != null && q.contains("gear_up"), "at the portal for his pile at 12 health, hunger 16, no meal on him (nothing heals him under hunger 18): in he goes: \"" + r + "\" queue " + q);
+            check(r != null && (q.contains("gear_up") || q.contains("obtain")), "at the portal for his pile at 12 health, hunger 16, no meal on him (nothing heals him under hunger 18): in he goes: \"" + r + "\" queue " + q);
             check(r2 == null, "at full health with 4 cooked cod: the portal held: \"" + r2 + "\"");
             pass(stage, t, "hurt with no meal: \"" + r + "\"; full with food: the portal");
+        }
+        return true;
+    }
+
+    /** Stage 1929 (live 03:46:41-03:47:03 12-06, World 18: through his portal on the run back to his pile, 0 meals, hunger 16: "0 meal(s) left in the_nether (food 16, health 12): home through his portal for food; then recover_drops", out and in again, the pile's clock running each lap; and the run's food (Decide.runKit) was gear_up basic, the trip's whole food: "gear_up basic -> missing 22 cooked_cod", 31 casts for a run of a minute, in the rehearsal of the same pile). Here: (a) in the Nether on his pile run, no meal, hunger 16: no trip home for food; (b) up top, hurt, no food, his pile by a fortress: the run's food first is a few meals, not the trip's. */
+    private static boolean st1929(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 9000), pile = o.offset(300, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5));
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.COOKED_COD, 17))));
+            var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.get(dl.size() - 1); d.threat = 3; d.hit = 8;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { // (a) in the Nether on the pile run
+            c.setHealth(16); c.getFoodData().setFoodLevel(16); c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1); c.skillQueue.clear(); c.tasks.clear();
+            com.claudemod.director.ClaudeLife.netherFoodTest(c, (ServerLevel) c.level()); String qa = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            nsHome(c, h, level); BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s1929A = qa;
+        }
+        if (t[0] == 40) { // (b) up top, hurt, no food: the run's food
+            c.setHealth(12); c.getFoodData().setFoodLevel(16); c.skillQueue.clear(); c.tasks.clear(); c.attempts.counters.remove("recoverGear"); com.claudemod.director.Kit.forgetFoodAsk(c);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); String qb = c.skillQueue.toString();
+            int ask = 0; for (var s0 : c.skillQueue) if (s0.skill().equals("obtain")) { var it0 = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(s0.target())); var f0 = new ItemStack(it0).get(net.minecraft.core.component.DataComponents.FOOD); if (f0 != null) ask = (int) Math.round(s0.count() * (f0.nutrition() + f0.saturation()) / 20.8); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; c.ironSetMade = false; com.claudemod.entity.life.DeathLog.reset(c); c.attempts.counters.remove("recoverGear");
+            check(!s1929A.contains("enter_portal"), "in the Nether on the run back to his pile, no meal, hunger 16: home through his portal for food: " + s1929A);
+            check(qb.contains("recover_drops") && !qb.contains("gear_up, target=basic") && ask > 0 && ask <= 4, "up top, hurt, no food, his pile by a fortress: the run's food first is the trip's (" + ask + " meal(s)): " + qb + " (\"" + r + "\")");
+            pass(stage, t, "the pile run in the Nether stays on (" + s1929A + "); the run's food: " + ask + " meal(s): " + qb);
+        }
+        return true;
+    }
+    private static String s1929A = "";
+
+    /** Stage 1930 (live 04:46:17 12-06, World 18, the run kit for the run back to his Nether pile: "gear_up run -> gearing up, missing iron_leggings:  (fetching from my chests: 1 iron_leggings at -89, -56, 110, 180 blocks off)" and no step queued, so recover_drops ran again at once: "failed: the run to my things ... still needs gear_up run first, tried 0 s ago and not got", three times in a second, a think-through on it. The plan drew the leggings whole from his chest; gear_up queued the plan's steps, and a piece taken whole has none). Here: everything of the run kit on him but the leggings, a spare pair in his chest 4 off: gear_up run queues the take. */
+    private static boolean st1930(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.ChestLedger.reset(c); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)), ch = me.offset(4, 0, 0); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            level.setBlock(ch, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.IRON_LEGGINGS));
+            c.myStations.add(ch.immutable()); com.claudemod.entity.life.ChestLedger.look(c, level, ch);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.gearTick = -100000;
+        }
+        if (t[0] == 20) {
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gear_up", "run", 1); String q = c.skillQueue.toString();
+            BlockPos ch = h.absolutePos(new BlockPos(12, 2, 8));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.clearContent(); level.setBlock(ch, Blocks.AIR.defaultBlockState(), 3); c.myStations.remove(ch); com.claudemod.entity.life.ChestLedger.reset(c);
+            check(r.contains("iron_leggings"), "set up: the run kit short of the leggings alone: \"" + r + "\"");
+            check(q.contains("take_from_chest") && q.contains("iron_leggings"), "the run kit's leggings whole in his chest 4 off: gear_up run queued nothing for them: \"" + r + "\" queue " + q);
+            pass(stage, t, "\"" + r + "\" queue " + q);
         }
         return true;
     }
@@ -41532,7 +41601,7 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); c.attempts.counters.remove("recoverGear"); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(4);
             String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
             var q2 = c.skillQueue.peekFirst();
-            check(q2 != null && (q2.skill().equals("craft") || q2.skill().equals("wooden")) && c.skillQueue.stream().anyMatch(st0 -> st0.skill().equals("gear_up") && st0.target().equals("basic")), "recovery, nothing on him and food 4: not a pick and food first (\"" + r2 + "\", queue " + c.skillQueue + ")");
+            check(q2 != null && (q2.skill().equals("craft") || q2.skill().equals("wooden")) && c.skillQueue.stream().anyMatch(st0 -> (st0.skill().equals("gear_up") && st0.target().equals("basic") || st0.skill().equals("obtain") && st0.target().startsWith("cooked"))), "recovery, nothing on him and food 4: not a pick and food first (\"" + r2 + "\", queue " + c.skillQueue + ")");
             c.skillQueue.clear(); c.tasks.clear(); c.attempts.counters.remove("recoverGear"); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(20); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 10)); // (20:49 live: a stone pick, meals, no armor, no gold)
             String r3 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
             var q3 = c.skillQueue.peekFirst();

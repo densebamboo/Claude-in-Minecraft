@@ -282,6 +282,11 @@ public final class Decide {
      * armor or full kit: what fell is what he's going for (a pile with his iron kit in it is the kit). Was: a sword, a non-wooden
      * pick, 4 meals and 32 blocks in the Nether, else gear_up's full iron kit first (World 17 20:41: all his iron was in the pile).
      */
+    /** The run's food step: recovery.run_meals of the kit's priced food (Kit.runFood), not the trip's whole ask; gear_up basic when the kit names none. Stage 1929. */
+    static Skills.Step runFoodStep(ClaudeEntity g) {
+        var rf = com.claudemod.director.Kit.runFood(g, (int) w("recovery.run_meals", 3));
+        return rf == null ? new Skills.Step("gear_up", "basic", 1) : new Skills.Step("obtain", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(rf.item()).getPath(), rf.count() + g.inventory.count(x -> x.is(rf.item())));
+    }
     public static RunKit runKit(ClaudeEntity g, ServerLevel level, DeathLog.Death dn) {
         boolean nether = dn.dim.contains("nether"), digs = nether || dn.at.getY() < w("recovery.digs_below_y", 50);
         boolean pick = g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
@@ -293,8 +298,8 @@ public final class Decide {
         String pk = com.claudemod.director.ClaudeLife.pilePick(g, level); boolean stock = !pk.equals("stone_pickaxe"); // (the pick his stock makes, as the running clock's branch picks it: 9 diamonds in his chest and "a pick first" was a wooden one for a 33-block dig, stage 1872)
         if (digs && !pick) { first.add(stock ? new Skills.Step("obtain", pk, 1) : new Skills.Step("craft", cobble >= 3 ? "stone_pickaxe" : "wooden_pickaxe", 1)); said.add("a pick first" + (stock ? ", the " + pk.replace('_', ' ') + " his stock makes" : "") + " (the way digs: " + (nether ? "the Nether" : "under the ground") + "; the rock gives the blocks)"); }
         else said.add(digs ? "his pick does (the rock gives the blocks)" : "no pick needed (an open way)");
-        if (food <= 6 && meals == 0) { first.add(new Skills.Step("gear_up", "basic", 1)); said.add("food first (food " + food + ": no sprinting, nothing to eat)"); }
-        else if (meals == 0 && g.getHealth() < g.getMaxHealth() - w("recovery.fortress_hp_keep", 6)) { first.add(new Skills.Step("gear_up", "basic", 1)); said.add("food first (health " + (int) g.getHealth() + ", hunger " + food + ", no meal on him: under hunger 18 nothing heals him, every hit on the run stays)"); } // (live 03:46:41 12-06: into the Nether for his pile at 12 health, hunger 16, no meal; "healing in cover" at 2 health for 13 s, healing nothing, a blaze's fireball; stage 1928)
+        if (food <= 6 && meals == 0) { first.add(runFoodStep(g)); said.add("food first (food " + food + ": no sprinting, nothing to eat)"); }
+        else if (meals == 0 && g.getHealth() < g.getMaxHealth() - w("recovery.fortress_hp_keep", 6)) { first.add(runFoodStep(g)); said.add("food first (health " + (int) g.getHealth() + ", hunger " + food + ", no meal on him: under hunger 18 nothing heals him, every hit on the run stays)"); } // (live 03:46:41 12-06: into the Nether for his pile at 12 health, hunger 16, no meal; "healing in cover" at 2 health for 13 s, healing nothing, a blaze's fireball; stage 1928)
         else said.add("food " + food + (meals > 0 ? ", " + meals + " meal(s)" : "") + " does");
         if (nether) { // piglins: a gold piece or the hits (the gold-piece rule: going without is a cost priced by the job; World 17 20:51, no gold, no armor, dead to piglins 20 -> 4 in 2 s on the run back)
             boolean gold = false; for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) if (g.getItemBySlot(sl).getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getMaterial().equals(net.minecraft.world.item.ArmorMaterials.GOLD)) gold = true;

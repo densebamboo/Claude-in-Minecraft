@@ -10718,6 +10718,7 @@ public final class ClaudeBodyTest {
             case 1920: return st1920(stage, t, c, h, level, mock);
             case 1921: return st1921(stage, t, c, h, level, mock);
             case 1922: return st1922(stage, t, c, h, level, mock);
+            case 1923: return st1923(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38020,6 +38021,34 @@ public final class ClaudeBodyTest {
             check(b * 10 >= a * 9, "4 cows beside him, no search under way, and the search's price fell from ~" + a + " s to ~" + b + " s: priced by herds that were simply there");
             check(r2 != null && r2.contains("hunting") && !rec2.endsWith(", 0 points"), "a cow 3 s after a leg of his search: no find on his record (" + rec2 + "), \"" + r2 + "\"");
             pass(stage, t, "herds by him leave his record of searching as it was (" + s1922[1] + " -> " + s1922[4] + ", search ~" + a + " s -> ~" + b + " s); a cow after a leg is the search's (" + rec2 + ")");
+        }
+        return true;
+    }
+
+    /** Stage 1923 (live 01:26:50-01:34:28 12-06, World 18: fishing done through a hole in a frozen lake, his own furnace set down on the ice beside it for 2 cod, "cleaning up: going back for his furnace at -66, 63, -23" from in the hole: "still on the dig at -66, 63, -23 after 10 s: he's at -68, 57, -23 (furnace), in reach true, wet true eyes under true ground false ... crack 0.48 at 0.002 a tick", "low on air (119): coming up to breathe", round and round for 7.5 min (incident SLOW: "digging 329.4 s (a player 2.4 s)"), then "2 raw food isn't worth a furnace out here". In reach from the water, the dig went on where he floated: a fifth of the speed, a twenty-fifth with his eyes under, and he sank off it). Here: a frozen pond, a 1x2 hole in its ice, he 3 down in the hole, his furnace on the ice 2 over, a stone pickaxe: the furnace is up in his pack inside 15 s. */
+    private static int s1923T;
+    private static boolean st1923(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18800, 80, 18900), F = o.offset(2, 1, 0);
+        if (t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); lnReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); s1923T = -1;
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -7, z), Blocks.STONE.defaultBlockState(), 2); for (int y = -6; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.WATER.defaultBlockState(), 2); level.setBlock(o.offset(x, 0, z), Blocks.ICE.defaultBlockState(), 2); for (int y = 1; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            level.setBlock(o, Blocks.WATER.defaultBlockState(), 2); level.setBlock(o.south(), Blocks.WATER.defaultBlockState(), 2); // the hole he fished through
+            level.setBlock(F, Blocks.FURNACE.defaultBlockState(), 3);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() - 3, o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply());
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tempStations.add(F.immutable()); }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(3000); }
+        if (t[0] == 12) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new com.claudemod.entity.life.Task.Break(F.immutable())); c.tasks.add(new com.claudemod.entity.life.Task.Pickup(60)); s1923T = t[0]; }
+        if (s1923T > 0) {
+            boolean gone = level.getBlockState(F).isAir(), inPack = c.getInventory().countItem(Items.FURNACE) > 0;
+            if (gone && inPack || t[0] - s1923T >= 300) {
+                String at = c.blockPosition().toShortString() + ", in water " + c.isInWater() + ", air " + c.getAirSupply() + ", now " + c.currentTask + " tasks " + c.tasks;
+                c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tempStations.remove(F); c.getInventory().clearContent(); c.prefs.remove("stay_close");
+                for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -7; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                check(gone && inPack, "his furnace on the ice beside his hole, he 3 down in the water: not up in his pack in 15 s (a player: out onto the ice and 1.3 s of digging); he at " + at);
+                pass(stage, t, "his furnace off the ice and in his pack in " + (t[0] - s1923T) + " ticks");
+            }
         }
         return true;
     }

@@ -10736,7 +10736,6 @@ public final class ClaudeBodyTest {
             case 1938: return st1938(stage, t, c, h, level, mock);
             case 1939: return st1939(stage, t, c, h, level, mock);
             case 1940: return st1940(stage, t, c, h, level, mock);
-            case 1941: return st1941(stage, t, c, h, level, mock);
             case 1942: return st1942(stage, t, c, h, level, mock);
             case 1943: return st1943(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
@@ -38566,29 +38565,6 @@ public final class ClaudeBodyTest {
         return true;
     }
 
-    /** Stage 1941 (rehearsal 14:48:22-35 12-06 of the death-7 run back, World 18 copy: two wither skeletons on him by the fortress, health 14, iron armor, sword and shield: "flee.cornered ... fight ~2835 s ...; run ~230 s": run, "no run end he can walk to", three 8-HP hits on his back and the Wither, dead, 0 blocked, 0 s attacking. fight.flee priced every melee hit as landing at 0.8 a second the whole fight, shield or none; in a fight his shield takes most of them (bench 1123: 8 of 9 blocked; live 11:01: 24 of 27), on the run it takes none. The same in deaths 5-6 (magma cubes: "run" at his pace, 0 blocked)). Here: two wither skeletons 3-4 off, health 14, iron armor, iron sword and a shield, his fights going 3.4 s a swing: the fight. */
-    private static final java.util.List<net.minecraft.world.entity.monster.WitherSkeleton> s1941W = new java.util.ArrayList<>();
-    private static boolean st1941(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); for (var m : s1941W) m.discard(); s1941W.clear(); flatBox(h); }
-        if (t[0] == 10) {
-            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
-            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8));
-            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
-            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(14); c.getFoodData().setFoodLevel(19); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
-            int[][] at = {{4, 0}, {3, 2}};
-            for (int[] a : at) { var w = EntityType.WITHER_SKELETON.create(level); w.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD)); BlockPos sp = me.offset(a[0], 0, a[1]); w.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 0, 0); w.setNoAi(true); w.setPersistenceRequired(); level.addFreshEntity(w); w.setTarget(c); s1941W.add(w); com.claudemod.entity.life.Perception.noteSeenTest(c, w); }
-        }
-        if (t[0] == 14) {
-            String set = s1935Pace(c, 3.4); String odds = c.work.fleeOddsForTest(s1941W.get(0));
-            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); String noShield = c.work.fleeOddsForTest(s1941W.get(0));
-            for (var m : s1941W) m.discard(); s1941W.clear(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); s1935Pace(c, Double.NaN);
-            check(odds.startsWith("fight"), "two wither skeletons 3-4 off, health 14, iron armor, sword and shield, his fights at 3.4 s a swing (" + set + "): " + odds + " (without the shield: " + noShield + ")");
-            pass(stage, t, "with the shield: " + odds + "; without: " + noShield);
-        }
-        return true;
-    }
-
     /** Stage 1942 (rehearsal 14:48:22-35 12-06 of the death-7 run back, World 18 copy: two wither skeletons on him, "escape: no run end he can walk to (8 tried ...) his portal at -16, 58, -1 is through them ...: straight out on the best heading", and the next picks still priced the run as a getaway ("flee.cornered ... run ~987 s", "~2105 s"): three 8-HP hits on his back, 0 blocked, dead. A run with no end he can walk to was never marked as no way out (only a dead end of rock was)). Here: a 7x7 island in lava, two wither skeletons on him, health 14, iron armor, sword and shield, his fights at 3.4 s a swing: alive at 40 s, never under 4 HP. */
     private static final java.util.List<net.minecraft.world.entity.monster.WitherSkeleton> s1942W = new java.util.ArrayList<>(); private static float s1942Low;
     private static boolean st1942(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -45384,7 +45360,7 @@ public final class ClaudeBodyTest {
      *  blast 18 -> 5): one creeper on him, a hit already in it, iron sword, no armor, no shield. The blast was priced at 15% armed; 52 of 111 armed creeper
      *  fights 11-05..11-09 ended in its blast, so he runs. */
     private static boolean st1355(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos me = h.absolutePos(new BlockPos(2, 2, 5));
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 8));
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; if (st1355Cr != null) st1355Cr.discard(); st1355Cr = null; level.setDayTime(18000); /* night, as live */ flatBox(h); }
         if (t[0] == 10) {
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();

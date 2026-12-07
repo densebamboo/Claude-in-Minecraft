@@ -10739,6 +10739,7 @@ public final class ClaudeBodyTest {
             case 1942: return st1942(stage, t, c, h, level, mock);
             case 1943: return st1943(stage, t, c, h, level, mock);
             case 1944: return st1944(stage, t, c, h, level, mock);
+            case 1945: return st1945(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38657,6 +38658,35 @@ public final class ClaudeBodyTest {
             com.claudemod.entity.life.DeathLog.reset(c); s1944D = null; s1944N = null; s1944At = null;
             check(next == d, "naked at night, the iron set's pile ~168 off in his dimension (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s: " + said + "; its record " + st0 + "), the Nether pile frozen: next is " + got);
             pass(stage, t, "the overworld pile (worth ~" + (int) worth + " s, run ~" + (int) trip + " s: " + said + ")");
+        }
+        return true;
+    }
+
+    /** Stage 1945 (rehearsal 21:24:11 12-06 of the run back after death 8, World 18 copy, fix150 in: "back for it now, before anything else", recover_drops going for the iron set's pile 168 off with 4m25s on it, and the same tick "2 iron and 0 diamonds on hand (pocket and chests): making craft iron_sword 1 now" went in front of it: the sword's smelt walked him down his mine to the raw in his chest, "no fuel", back up into strays at 7 HP, the pile despawned with the iron sword in it. ironPiecemeal counted his pocket and chests, never the pile his run back is for). Here: naked, 2 iron ingots on him, his pile (iron set, iron sword, pick, axe) 20 off with the run back queued: no iron piece made. */
+    private static BlockPos s1945At;
+    private static boolean st1945(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(3, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; flatBox(h); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 2));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(17); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            s1945At = me.offset(12, 0, 0);
+            for (var it : new net.minecraft.world.item.Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS, Items.IRON_SWORD, Items.IRON_PICKAXE, Items.IRON_AXE}) { var e = new net.minecraft.world.entity.item.ItemEntity(level, s1945At.getX() + 0.5, s1945At.getY() + 0.1, s1945At.getZ() + 0.5, new ItemStack(it)); e.setNeverPickUp(); e.setUnlimitedLifetime(); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); }
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance(level.dimension().location().getPath(), s1945At, level.getGameTime() - 20 * 60, "iron_axe, iron_boots, iron_chestplate, iron_helmet, iron_leggings, iron_pickaxe, iron_sword, torch 12", "pending", 0);
+                com.claudemod.entity.life.DeathLog.of(c).add(d); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); /* (the run back queued, as at his respawn) */
+        }
+        if (t[0] == 14) {
+            var next = com.claudemod.entity.life.DeathLog.next(c, level.dimension().location().getPath());
+            com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
+            String q = String.valueOf(c.skillQueue); boolean made = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().startsWith("iron_"));
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(s1945At).inflate(4))) e.discard();
+            com.claudemod.entity.life.DeathLog.reset(c); c.skillQueue.clear(); c.getInventory().clearContent(); s1945At = null;
+            check(next != null, "setup: his pile not the run's target (" + next + ")");
+            check(!made, "naked, 2 iron ingots on him, the run back to his pile 12 off queued (an iron sword and the iron set in it): his queue " + q);
+            pass(stage, t, "no iron piece made with the pile's own on the way: " + q);
         }
         return true;
     }

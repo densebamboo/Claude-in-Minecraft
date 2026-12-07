@@ -10738,6 +10738,7 @@ public final class ClaudeBodyTest {
             case 1940: return st1940(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
             case 1942: return st1942(stage, t, c, h, level, mock);
+            case 1943: return st1943(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38616,6 +38617,32 @@ public final class ClaudeBodyTest {
                 check(!dead && s1942Low > 4, "two wither skeletons on a 7x7 island in lava, health 14, iron armor, sword and shield: " + (dead ? "dead" : "alive") + ", low " + s1942Low + " (under 4: one hit off dead), " + left + " left");
                 pass(stage, t, "alive, low " + s1942Low + ", " + left + " wither skeleton(s) left");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1943 (live 11:49:22 12-06, World 18, the fortress: "fight.flee (Wither Skeleton (Wither Skeleton 13 (asked for)), health 20, armor 17, underground): fight ~445 s (4 swings, ~13 HP of hits); run ~200 s (~0 HP getting away, then keeping away from them): run"; 16 s on it caught him anyway 1.3 off and he fought it there behind his shield. The fight priced every melee mob's hits as one weight (fight.mob_hits_per_s) over the fight's length at his pace, whatever the mob and whether his shield was in hand; his record (World 18 combat.jsonl, foes he hit): wither skeletons with the shield in hand 18 hits on him in 61 of his on them (0.30 a hit of his), zombies with it 0.11, magma cubes with it 0.53, zombies with no shield 0.32; World 17 the same (0.32, 0.12, 0.30, 0.30)). Here: that record in the world's combat.jsonl (21 wither skeletons fought shield in hand, 18 hits on him in 61 of his), one wither skeleton 13 off, health 20, food 20, armor 17, iron sword and shield, his fights going 3.9 s a swing (his pace then: the 1.65 seeded at 11:01 run through the 14 fights closed 11:02-11:47 as CombatLog.close does): the fight. */
+    private static net.minecraft.world.entity.monster.WitherSkeleton s1943W;
+    private static boolean st1943(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); if (s1943W != null) s1943W.discard(); s1943W = null; flatBox(h); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            int[][] rec = {{0, 3}, {1, 3}, {2, 3}, {0, 3}, {2, 3}, {0, 1}, {3, 2}, {0, 4}, {0, 3}, {0, 3}, {2, 2}, {1, 3}, {0, 1}, {0, 3}, {2, 3}, {0, 3}, {0, 3}, {1, 3}, {3, 4}, {0, 4}, {1, 4}}; // (World 18's wither skeletons fought shield in hand: its hits on him, his on it)
+            StringBuilder sb = new StringBuilder(); int n = 0;
+            for (int[] r : rec) sb.append("{\"n\":").append(++n).append(",\"t\":0,\"secs\":10.00,\"outcome\":\"won\",\"hp0\":20.00,\"hp1\":20.00,\"hpMin\":16.00,\"armor\":17,\"weapon\":\"iron_sword\",\"offhand\":\"shield\",\"dim\":\"the_nether\",\"underground\":true,\"night\":false,\"dps\":9.60,\"dealt\":20.00,\"landed\":").append(r[1]).append(",\"swings\":").append(r[1]).append(",\"weakSwings\":0,\"taken\":0.00,\"hitsOnHim\":").append(r[0]).append(",\"blocked\":1,\"moves\":{},\"review\":[],\"decisions\":[],\"foes\":[{\"type\":\"wither_skeleton\",\"dist0\":4.00,\"minDist\":1.00,\"hp0\":20.00,\"hp1\":0.00,\"max\":20.00,\"killed\":true,\"hitsOnHim\":").append(r[0]).append(",\"dmgOnHim\":0.00,\"shots\":0,\"hitsTaken\":").append(r[1]).append(",\"dmgTaken\":20.00,\"crits\":0}]}\n");
+            try { var p = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve("combat.jsonl"); java.nio.file.Files.createDirectories(p.getParent()); java.nio.file.Files.writeString(p, sb.toString()); } catch (Exception e) { check(false, "couldn't write the record: " + e); }
+            try { com.claudemod.entity.life.CombatLog.class.getMethod("forgetHitsForTest", ClaudeEntity.class).invoke(null, c); } catch (ReflectiveOperationException e) { /* (unchanged code: no hit record read) */ }
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            var w = EntityType.WITHER_SKELETON.create(level); w.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD)); BlockPos sp = me.offset(13, 0, 0); w.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 90, 0); w.setNoAi(true); w.setPersistenceRequired(); level.addFreshEntity(w); w.setTarget(c); s1943W = w; com.claudemod.entity.life.Perception.noteSeenTest(c, w);
+        }
+        if (t[0] == 14) {
+            String set = s1935Pace(c, 3.9); String odds = c.work.fleeOddsForTest(s1943W);
+            s1943W.discard(); s1943W = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s1935Pace(c, Double.NaN);
+            check(odds.startsWith("fight"), "one wither skeleton 13 off, health 20, armor 17, iron sword and shield, his record 18 of its hits in 61 of his with the shield, his fights at 3.9 s a swing (" + set + "): " + odds);
+            pass(stage, t, odds);
         }
         return true;
     }

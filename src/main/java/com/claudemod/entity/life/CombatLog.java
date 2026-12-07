@@ -207,6 +207,26 @@ public final class CombatLog {
     }
     /** (tests) */
     public static void paceForTest(ClaudeEntity g, double v) { PACE.put(g.getUUID(), v); }
+    private static final Map<UUID, Map<String, int[]>> HITS = new HashMap<>(); // his record per foe type, shield in hand or not: {its hits on him, his hits on it}
+    /** The hits a foe of this type lands on him per hit he lands on it, as his fights have gone, with the shield in his hand or not: over the foes he hit (a run from one is no fight), the last 200 fights in combat.jsonl and each closed since. NaN under fight.record_min_swings of his hits on that type. The fight's price per melee mob (WorkGoal.fleePriced): one hit-rate weight over the fight's length at his pace priced a wither skeleton at full health, armor 17 and the shield in hand at ~13 HP and he ran (live 11:49:22 12-06); his record: wither skeletons with the shield 0.30 hits a hit of his, zombies 0.11, magma cubes 0.53, zombies with no shield 0.32 (World 17: 0.32, 0.12, 0.30, 0.30). Stage 1943. */
+    public static double hitsPerSwing(ClaudeEntity g, String type, boolean shield) {
+        int[] v = HITS.computeIfAbsent(g.getUUID(), k -> seedHits(g)).get(type + (shield ? "|shield" : "|bare"));
+        return v == null || v[1] < w("fight.record_min_swings", 20) ? Double.NaN : (double) v[0] / v[1];
+    }
+    private static Map<String, int[]> seedHits(ClaudeEntity g) {
+        Map<String, int[]> m = new HashMap<>();
+        try { var p = g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
+            if (p != null && java.nio.file.Files.exists(p)) { var lines = java.nio.file.Files.readAllLines(p);
+                var off = java.util.regex.Pattern.compile("\"offhand\":\"([a-z0-9_]+)\""); var foe = java.util.regex.Pattern.compile("\"type\":\"([a-z0-9_]+)\"[^{}]*?\"hitsOnHim\":([0-9]+)[^{}]*?\"hitsTaken\":([0-9]+)");
+                for (int i = Math.max(0, lines.size() - 200); i < lines.size(); i++) { var mo = off.matcher(lines.get(i)); String sh = mo.find() && mo.group(1).equals("shield") ? "|shield" : "|bare";
+                    var mf = foe.matcher(lines.get(i)); while (mf.find()) addHits(m, mf.group(1) + sh, Integer.parseInt(mf.group(2)), Integer.parseInt(mf.group(3))); } } }
+        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his hit record from combat.jsonl: {}", e.toString()); }
+        ClaudeMod.LOGGER.info("[Claude combat] his hit record (its hits on him / his on it): {} (CombatLog.hitsPerSwing)", m.isEmpty() ? "none" : String.join(", ", m.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e -> e.getKey() + " " + e.getValue()[0] + "/" + e.getValue()[1]).toList()));
+        return m;
+    }
+    private static void addHits(Map<String, int[]> m, String key, int its, int his) { if (his > 0) { int[] v = m.computeIfAbsent(key, k -> new int[2]); v[0] += its; v[1] += his; } }
+    /** (tests) his hit record read again from combat.jsonl at the next ask */
+    public static void forgetHitsForTest(ClaudeEntity g) { HITS.remove(g.getUUID()); }
     static void close(ClaudeEntity g, Fight f, String died) {
         OPEN.remove(g.getUUID()); if (CUR == f) CUR = null;
         if (f.swings >= 3 && f.attackTicks > 0) { double one = Math.min(8, f.attackTicks / 20.0 / f.swings); Double was = PACE.get(g.getUUID()); PACE.put(g.getUUID(), was == null || was.isNaN() ? one : was * 0.8 + one * 0.2); } // (this fight's pace into his running mean)
@@ -230,6 +250,7 @@ public final class CombatLog {
         if (!f.foeHurtBy.isEmpty()) rev.add("its other hurts: " + String.join(", ", f.foeHurtBy.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         if (!f.moves.isEmpty()) rev.add(0, "moves: " + String.join(", ", f.moves.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         ClaudeMod.LOGGER.info("[Claude combat review] fight #{} ({}): {} (CombatLog.review)", f.n, outcome, rev.isEmpty() ? "nothing an expert would have done better" : String.join(" | ", rev));
+        Map<String, int[]> hm = HITS.get(g.getUUID()); if (hm != null) for (Foe o : f.foes.values()) addHits(hm, o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); // (this fight into his hit record, as the line below writes it)
         try {
             var p = g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
             java.nio.file.Files.createDirectories(p.getParent());

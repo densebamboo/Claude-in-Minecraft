@@ -10745,6 +10745,7 @@ public final class ClaudeBodyTest {
             case 1948: return st1948(stage, t, c, h, level, mock);
             case 1949: return st1949(stage, t, c, h, level, mock);
             case 1950: return st1950(stage, t, c, h, level, mock);
+            case 1951: return st1951(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38861,6 +38862,28 @@ public final class ClaudeBodyTest {
             check(up, "nothing on him, his stairs' foot 2 up, his chest 4 off with 32 cobbled deepslate: not up the step in 25 s (" + taken + " cobbled deepslate on him)");
             check(secs <= 15, "up the step, but in " + secs + " s (a player: the chest and one block down, ~6 s)");
             pass(stage, t, "blocks out of his chest, up the step in " + secs + " s");
+        }
+        return true;
+    }
+
+    /** Stage 1951 (live 03:08 12-08: "couldn't read his death list: NumberFormatException: For input string: "0.0	0"": fix153 wrote dayGone as a 12th column, the reader split each line into 11, so every load since lost the whole list; death 15 at 03:27 saved the empty list over it and the Nether pile of death 14 (diamond boots, leggings, sword, 2 picks, a pearl, a rod) fell off his books). Here: a pending death with every column set, saved, his list dropped from memory and read back from the file: the same record. */
+    private static boolean st1951(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            String got;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", new BlockPos(-58, 68, 34), 2102566L, "diamond_boots, diamond_sword, ender_pearl", "pending", 0);
+                d.threat = 7; d.creepers = 1; d.hit = 5.5; d.dayGone = 2;
+                com.claudemod.entity.life.DeathLog.of(c).add(d);
+                var save = com.claudemod.entity.life.DeathLog.class.getDeclaredMethod("save", ClaudeEntity.class); save.setAccessible(true); save.invoke(null, c);
+                var all = com.claudemod.entity.life.DeathLog.class.getDeclaredField("all"); all.setAccessible(true); all.set(null, null); /* (his list out of memory: the next look reads the file, as at a restart) */
+                var back = com.claudemod.entity.life.DeathLog.of(c);
+                got = back.isEmpty() ? "an empty list" : back.size() + " record(s), the first " + back.get(0).dim + " " + back.get(0).at.toShortString() + " " + back.get(0).status + " [" + back.get(0).what + "] threat " + back.get(0).threat + " creepers " + back.get(0).creepers + " hit " + back.get(0).hit + " dayGone " + back.get(0).dayGone;
+                boolean ok = back.size() == 1 && back.get(0).pending() && back.get(0).what.equals("diamond_boots, diamond_sword, ender_pearl") && back.get(0).threat == 7 && back.get(0).creepers == 1 && back.get(0).hit == 5.5 && back.get(0).dayGone == 2;
+                com.claudemod.entity.life.DeathLog.reset(c);
+                check(ok, "a pending death saved and read back from his file: " + got);
+            } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            pass(stage, t, "his death list reads back what it saved: " + got);
         }
         return true;
     }

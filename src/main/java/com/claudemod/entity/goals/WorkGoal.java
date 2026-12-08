@@ -5131,7 +5131,9 @@ public class WorkGoal extends Goal {
                 mine.removeIf(i -> !com.claudemod.entity.life.Clocks.canMake(g, i)); // the ones his clock says he can still get to // (160: he respawns a good way from where he fell; 64 never saw the 17 piles 150 blocks off, and they vanished under the wait)
                 int worth = com.claudemod.director.ClaudeLife.dropsWorth(mine);
                 int goAt = worth >= 80 ? 20 * 90 : worth >= 30 ? 20 * 150 : 20 * 200; // the more it's worth, the sooner he breaks cover for it (five minutes and it's gone)
-                if (worth >= (weakNight ? 80 : 30) && !mine.isEmpty() && mine.stream().anyMatch(i -> i.getAge() > goAt) && (hostilesNear(6).isEmpty() || worth >= 80 && hostilesNear(4).isEmpty())) { // (a junk pile is not worth leaving cover for: iron or better only, the user's rule)
+                var pileD = mine.isEmpty() ? null : com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath());
+                if (pileD != null && pileD.at.distSqr(mine.get(0).blockPosition()) <= 16 * 16 && com.claudemod.entity.life.DeathLog.waitsForLight(g, pileD)) { if (ticks % 400 == 3) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his things at {}: the run is at first light, the hole holds till then ({}) (WorkGoal.doWait)", pileD.at.toShortString(), com.claudemod.entity.life.DeathLog.lastTripSaid); }
+                else if (worth >= (weakNight ? 80 : 30) && !mine.isEmpty() && mine.stream().anyMatch(i -> i.getAge() > goAt) && (hostilesNear(6).isEmpty() || worth >= 80 && hostilesNear(4).isEmpty())) { // (a junk pile is not worth leaving cover for: iron or better only, the user's rule)
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his things at {} are {}s from vanishing: out of the hole for them now", mine.get(0).blockPosition().toShortString(), com.claudemod.entity.life.Clocks.left(mine.get(0)) / 20);
                     g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
                     return true;

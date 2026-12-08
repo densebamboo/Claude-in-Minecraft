@@ -10742,6 +10742,7 @@ public final class ClaudeBodyTest {
             case 1945: return st1945(stage, t, c, h, level, mock);
             case 1946: return st1946(stage, t, c, h, level, mock);
             case 1947: return st1947(stage, t, c, h, level, mock);
+            case 1948: return st1948(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38755,6 +38756,45 @@ public final class ClaudeBodyTest {
             com.claudemod.entity.life.DeathLog.reset(c); s1947D = null; s1947N = null; s1947At = null;
             check(next == d, "naked, 35 s before dawn, his diamond pick and sword pile 58 off in his dimension (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s: " + said + "; its record " + st0 + "), the Nether pile frozen: next is " + got);
             pass(stage, t, "the overworld pile (worth ~" + (int) worth + " s, run ~" + (int) trip + " s: " + said + ")");
+        }
+        return true;
+    }
+
+    /** Stage 1948 (rehearsal 19:25 12-07 of the run back after death 13 with fix153 in: the pile at 185, 83, 22 now priced as the run at first light (35 s of wait, then the walk), and recover_drops went out at once, naked, 88 off at night, and died to zombies and skeletons 36 s in). Here: 1947's scene; recover_drops holds for first light, and goes once it's dawn. */
+    private static Object s1948D, s1948N; private static BlockPos s1948At;
+    private static boolean st1948(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; flatBox(h); com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            level.setDayTime(22760); /* (35 s to dawn, as at the rehearsal's login) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(16); c.getFoodData().setFoodLevel(14); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                s1948N = k.newInstance("the_nether", new BlockPos(-60, 72, -7), level.getGameTime() - 20 * 900, "arrow 7, basalt 10, blackstone 9, bone 2, bow, cobbled_deepslate 39, cooked_cod 10, cooked_salmon 2, crafting_table, diamond_boots, diamond_helmet, diamond_pickaxe, ender_pearl, fishing_rod 2, flint_and_steel, golden_boots, iron_chestplate, iron_leggings, iron_pickaxe, iron_sword, magma_block 5, oak_log 40, pufferfish 6, rotten_flesh, spider_eye, spruce_log 34, spruce_planks, stick 2, stone_axe, stone_pickaxe, stone_shovel, tipped_arrow, torch 10, tropical_fish, water_bucket", "pending", 0);
+                com.claudemod.entity.life.DeathLog.of(c).add((com.claudemod.entity.life.DeathLog.Death) s1948N); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            s1948At = me.offset(55, 0, 18); /* (58 off, as 130, 101, -5 to 185, 83, 22) */
+        }
+        if (t[0] == 180 && s1948At != null) { BlockPos at = s1948At; /* (the pile on the ground once its chunk runs, then his record of it, as after the death) */
+            if (!level.isPositionEntityTicking(at)) { com.claudemod.entity.life.DeathLog.reset(c); check(false, "setup: the pile's chunk at " + at.toShortString() + " not ticking"); return true; }
+            for (int y = -1; y <= 3; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setBlock(at.offset(x, y, z), (y == -1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            for (var it : new net.minecraft.world.item.Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_BOOTS, Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND}) { var e = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, new ItemStack(it)); e.setNeverPickUp(); e.setUnlimitedLifetime(); level.addFreshEntity(e); }
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                s1948D = k.newInstance(level.dimension().location().getPath(), at, level.getGameTime() - 20 * 300, "cobblestone, crafting_table, diamond, diamond_pickaxe, diamond_sword, dirt 2, iron_boots, iron_chestplate, iron_helmet, oak_planks 5, stick 2, wooden_axe, wooden_sword", "pending", 0);
+                var d8 = (com.claudemod.entity.life.DeathLog.Death) s1948D; d8.threat = 2; d8.creepers = 0; d8.hit = 4.0; /* (his record of it: the two strays that shot him there) */
+                com.claudemod.entity.life.DeathLog.of(c).add(d8); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; } }
+        if (t[0] >= 10 && t[0] < 260 && s1948At != null) { BlockPos at = s1948At; level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(at), 3, at); level.setDayTime(22760); } /* (the pile's chunk loaded and ticking, its clock running, as live: the test server runs only ticketed chunks) */
+        if (t[0] == 260) {
+            var d = (com.claudemod.entity.life.DeathLog.Death) s1948D;
+            String night = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            level.setDayTime(23470); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            String dawn = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at).inflate(4))) e.discard();
+            com.claudemod.entity.life.DeathLog.reset(c); c.tasks.clear(); c.skillQueue.clear(); s1948D = null; s1948N = null; s1948At = null;
+            check(String.valueOf(night).contains("first light"), "naked, 35 s before dawn, his pile 58 off on its clock, its run priced at first light: recover_drops said \"" + night + "\"");
+            check(!String.valueOf(dawn).contains("first light"), "at dawn the hold still on: \"" + dawn + "\"");
+            check(String.valueOf(dawn).contains(d.at.toShortString()), "at dawn the run is for another pile: \"" + dawn + "\"");
+            pass(stage, t, "night: " + night + " | dawn: " + dawn);
         }
         return true;
     }

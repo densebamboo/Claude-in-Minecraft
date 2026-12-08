@@ -2079,7 +2079,9 @@ public final class ClaudeLife {
     private static String runSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         int ref0 = com.claudemod.entity.life.Gate.refused(g), q0 = g.tasks.size();
         if (st.skill().equals("smelt") && item(st.target()) instanceof Item it0) { Item to = smeltRawNamed((ServerLevel) g.level(), g, it0, st.target()); if (to != null) st = new Skills.Step("smelt", Crafting.name(to), st.count(), st.where()); } // (here, not in runSkill0: it's at the 64 KB method limit)
-        String r = Hands.step(g, player, st); if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
+        String r = Hands.step(g, player, st);
+        if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
+        if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
         if (com.claudemod.entity.life.Gate.refused(g) > ref0 && g.tasks.size() <= q0 && (r == null || !r.startsWith("failed"))) {
             String why = com.claudemod.entity.life.Gate.LAST_WHY.get(g.getUUID());
             ClaudeMod.LOGGER.info("[Claude gate] {} {}: all it queued was refused ({}); was going to say \"{}\" (ClaudeLife.runSkill)", st.skill(), st.target(), why, r);
@@ -7142,6 +7144,15 @@ public final class ClaudeLife {
         double tripS = outS >= 0 ? outS : 2 * Math.sqrt(at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30);
         double hp = com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesKnown(g));
         return com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp())) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
+    }
+    /** recover_drops' hold for a pile whose run is priced at first light (DeathLog.waitsForLight): under cover first, then waits there till dawn; null: no hold. Rehearsal 19:25 12-07: that run went out at once, naked, 35 s before dawn, and died to the night 36 s in; stage 1948. */
+    static String lightHold(ClaudeEntity g, ServerLevel level, Skills.Step st, com.claudemod.entity.life.DeathLog.Death dn) {
+        if (dn == null || !dn.dim.equals(level.dimension().location().getPath()) || !level.isPositionEntityTicking(dn.at) || !com.claudemod.entity.life.DeathLog.waitsForLight(g, dn)) return null;
+        g.skillQueue.addFirst(st); long tod = level.getDayTime() % 24000; int toDawn = (int) Math.max(1, 23460 - tod);
+        Integer held = g.attempts.counters.get("lightHold"); boolean first = held == null || g.tickCount < held || g.tickCount - held > toDawn + 20 * 30;
+        if (first) { g.attempts.counters.put("lightHold", g.tickCount); g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); }
+        else g.tasks.add(new Task.Wait(Math.min(toDawn, 100), false));
+        return "my things at " + dn.at.toShortString() + " keep till first light (~" + toDawn / 20 + " s; " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): " + (first ? "under cover first" : "waiting in cover") + ", the run at dawn";
     }
     /** The pick made before a run to a pile under ground: the best his stock makes (its head is on hand, only sticks to get). */
     public static String pilePick(ClaudeEntity g, ServerLevel level) { return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }

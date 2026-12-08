@@ -10740,6 +10740,7 @@ public final class ClaudeBodyTest {
             case 1943: return st1943(stage, t, c, h, level, mock);
             case 1944: return st1944(stage, t, c, h, level, mock);
             case 1945: return st1945(stage, t, c, h, level, mock);
+            case 1946: return st1946(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38687,6 +38688,35 @@ public final class ClaudeBodyTest {
             check(next != null, "setup: his pile not the run's target (" + next + ")");
             check(!made, "naked, 2 iron ingots on him, the run back to his pile 12 off queued (an iron sword and the iron set in it): his queue " + q);
             pass(stage, t, "no iron piece made with the pile's own on the way: " + q);
+        }
+        return true;
+    }
+
+    /** Stage 1946 (live death 18:28:02 12-07, World 18, the fortress deck at -60, 72, -7: armor 15, an iron sword, his shield worn out 90 s before; 3 wither skeletons on him 2-3 off, a 2-high gap 8 off; FortressFight.standAndFight priced "fight it here" against the one it was asked about, never the others in reach: 7 swings in 14 s in the open, 20 -> 0, his diamond pieces in the pile). Here: the same kit on a flat floor, 3 wither skeletons 2-3 off, the gap 9.4 off: walk to the gap; one wither skeleton alone, the same gap: fought where he stands, as before. */
+    private static java.util.List<net.minecraft.world.entity.monster.WitherSkeleton> s1946W = new java.util.ArrayList<>();
+    private static Boolean s1946Crowd;
+    private static boolean st1946(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; flatBox(h); com.claudemod.entity.life.FortressFight.reset(c); level.setDayTime(6000); s1946W.clear(); s1946Crowd = null; }
+        if (t[0] == 6) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 10));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 10) { /* (the worn armor counts from the tick after it's put on) */
+            for (double[] at : new double[][] {{-2, 0}, {-2.5, 1.5}, {-1.5, -2.5}}) { var ws = net.minecraft.world.entity.EntityType.WITHER_SKELETON.create(level); ws.moveTo(me.getX() + 0.5 + at[0], me.getY(), me.getZ() + 0.5 + at[1], -90, 0); ws.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_SWORD)); ws.setNoAi(true); ws.setPersistenceRequired(); level.addFreshEntity(ws); ws.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, ws); s1946W.add(ws); } /* (live: all 3 in sight) */
+            BlockPos gap = me.offset(8, 0, 5); /* (~10 on foot: the live gap was 7-8 straight, more by his feet) */
+            s1946Crowd = com.claudemod.entity.life.FortressFight.standAndFight(c, s1946W.get(0), gap); /* (this tick, before his own reflexes move him) */
+            s1946W.get(1).discard(); s1946W.get(2).discard();
+            try { var f = com.claudemod.entity.life.FortressFight.class.getDeclaredField("standSaid"); f.setAccessible(true); ((java.util.Map<?, ?>) f.get(null)).remove(c.getUUID()); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); return true; }
+            boolean alone = com.claudemod.entity.life.FortressFight.standAndFight(c, s1946W.get(0), gap); String arm = "armor " + c.getArmorValue() + ", " + c.getMainHandItem() + ", offhand " + c.getOffhandItem();
+            for (var w : s1946W) w.discard(); s1946W.clear();
+            check(c.getArmorValue() == 15, "setup: armor " + c.getArmorValue() + ", not the live 15");
+            check(Boolean.FALSE.equals(s1946Crowd), "3 wither skeletons 2-3 off, no shield (" + arm + "), the gap 9.4 off: fight it here was picked (live 18:28 12-07: 7 swings in 14 s in the open, dead)");
+            check(alone, "one wither skeleton 2 off, the gap 9.4 off: the walk picked, where fight it here was the pick before (" + arm + ")");
+            pass(stage, t, "3 on him: to the gap; 1: fought where he stands");
         }
         return true;
     }

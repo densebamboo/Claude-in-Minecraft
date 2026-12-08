@@ -853,17 +853,22 @@ public final class FortressFight {
         if (mob.distanceTo(g) > reach) return false;
         if (standSaid == null) standSaid = new HashMap<>(); int[] last = standSaid.get(g.getUUID());
         if (last != null && g.tickCount - last[0] < 20 && g.tickCount >= last[0]) return last[1] == 1;
+        boolean fresh = last == null || g.tickCount - last[0] > 100 || g.tickCount < last[0]; /* (a new fight says its price: live 18:27 12-07 the pick matched one left from 16:30 and the whole fight's pricing went unlogged) */
         double far = walkBlocks(g, cover); // the way his feet take, not the crow's: live 07:20 11-09 (death 220) the gap was 2.2 off straight but 2 up with no step to it, so "near" skipped this pricing and he walked at it shield up, 0 swings, 13 -> 0
         if (far < Weights.w("wither.gap_near_blocks", 2.5)) { standSaid.put(g.getUUID(), new int[] {g.tickCount, 0}); return false; }
         double[] m = HuntPatrol.melee(g); double killS = Math.ceil(mob.getHealth() / m[0]) * m[1];
+        List<WitherSkeleton> crowd = new ArrayList<>(Perception.known(g, WitherSkeleton.class, g.getBoundingBox().inflate(Weights.w("wither.crowd_blocks", 6)), o -> o != mob && o.isAlive())); /* (the others about him hit too: live death 18:28 12-07, 3 on him 2-3 off, "fight it here" priced on the one, 7 swings in 14 s in the open, 20 -> 0; stage 1946) */
+        crowd.sort(java.util.Comparator.comparingDouble(o -> o.distanceTo(g)));
         double rate = Weights.w("wither.hits_per_s", 0.8), dmg = Weights.w("wither.hit_hp", 8), armor = g.getArmorValue(), tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
         double perHit = dmg * (1 - Math.min(20, Math.max(armor / 5, armor - dmg / (2 + tough / 4))) / 25) + Weights.w("wither.wither_hp", 2);
         boolean shield = g.getOffhandItem().is(Items.SHIELD) && !g.getCooldowns().isOnCooldown(Items.SHIELD);
         double walkS = far / Decide.sprint(), walkHits = Math.ceil(walkS * rate), hereHits = killS * rate * (shield ? Weights.w("wither.shield_factor", 0.5) : 1);
-        double walk = walkS + killS + Decide.hpS(g, g.getHealth(), 0, walkHits * perHit, perHit, (int) walkHits + 1), here = killS + Decide.hpS(g, g.getHealth(), 0, hereHits * perHit, perHit, (int) Math.ceil(hereHits) + 1);
-        var pick = Decide.choose(g, "wither.cover_walk", "a wither skeleton " + String.format("%.1f", mob.distanceTo(g)) + " off, his gap " + (far >= 64 ? "with no walk to it" : Math.round(far) + " off on foot") + ", health " + (int) g.getHealth(), last == null || last[1] != (here < walk ? 1 : 0), List.of(
+        double hereS = killS; for (var o : crowd) { hereS += Math.ceil(o.getHealth() / m[0]) * m[1]; hereHits += hereS * rate * (shield ? Weights.w("wither.shield_factor", 0.5) : 1); if (o.distanceTo(g) <= reach) walkHits += Math.ceil(walkS * rate); } // (each swings till it's down, killed nearest first; on the walk the ones in reach keep pace as this one does)
+        double fromGap = hereS - killS; /* (the rest killed from the gap too, out of their reach) */
+        double walk = walkS + killS + fromGap + Decide.hpS(g, g.getHealth(), 0, walkHits * perHit, perHit, (int) walkHits + 1), here = hereS + Decide.hpS(g, g.getHealth(), 0, hereHits * perHit, perHit, (int) Math.ceil(hereHits) + 1);
+        var pick = Decide.choose(g, "wither.cover_walk", "a wither skeleton " + String.format("%.1f", mob.distanceTo(g)) + " off" + (crowd.isEmpty() ? "" : " and " + crowd.size() + " more within " + Math.round(Weights.w("wither.crowd_blocks", 6))) + ", his gap " + (far >= 64 ? "with no walk to it" : Math.round(far) + " off on foot") + ", health " + (int) g.getHealth() + (shield ? ", shield" : ", no shield"), fresh || last[1] != (here < walk ? 1 : 0), List.of(
             Decide.Option.of("walk to the gap", walk, "~" + String.format("%.1f", walkS) + " s with it on his back, ~" + Math.round(walkHits) + " hit(s) of ~" + Math.round(perHit) + ", then the kill from the gap"),
-            Decide.Option.of("fight it here", here, "~" + Math.round(killS) + " s of swings" + (shield ? " behind his shield" : "") + ", ~" + String.format("%.1f", hereHits) + " hit(s) of ~" + Math.round(perHit))));
+            Decide.Option.of("fight it here", here, "~" + Math.round(hereS) + " s of swings" + (shield ? " behind his shield" : "") + ", ~" + String.format("%.1f", hereHits) + " hit(s) of ~" + Math.round(perHit))));
         boolean fight = pick != null && pick.name().equals("fight it here");
         standSaid.put(g.getUUID(), new int[] {g.tickCount, fight ? 1 : 0});
         return fight;

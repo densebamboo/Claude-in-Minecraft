@@ -7934,7 +7934,7 @@ public class WorkGoal extends Goal {
             cfSay("eating first", "a meal was waiting behind the fight (hunger " + g.getFoodData().getFoodLevel() + ", health " + (int) hp + "), no volley due" + (inCover ? ", in cover" : ""));
             return true;
         }
-        if (!blaze && !inCover && com.claudemod.entity.life.FortressFight.standAndFight(g, mob, cv.cover())) { cfHealing = false; cfSay("fighting it here", "the wither skeleton " + String.format("%.1f", mob.distanceTo(g)) + " off keeps pace, the gap " + Math.round(Math.sqrt(g.distanceToSqr(cv.cover().getX() + 0.5, cv.cover().getY(), cv.cover().getZ() + 0.5))) + " off: sword and shield where he stands, priced (wither.cover_walk)"); return null; } // (D2D death 14:28 11-08: sprinting 12 for the gap with it 1 off, 0 swings, 5 hits, dead)
+        if (!blaze && !inCover && com.claudemod.entity.life.FortressFight.standAndFight(g, mob, cv.cover())) { cfHealing = false; cfSay("fighting it here", "the wither skeleton " + String.format("%.1f", mob.distanceTo(g)) + " off keeps pace, the gap " + Math.round(Math.sqrt(g.distanceToSqr(cv.cover().getX() + 0.5, cv.cover().getY(), cv.cover().getZ() + 0.5))) + " off: " + (g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) ? "sword and shield" : "his sword, no shield,") + " where he stands, priced (wither.cover_walk)"); return null; } // (D2D death 14:28 11-08: sprinting 12 for the gap with it 1 off, 0 swings, 5 hits, dead)
         if (blaze && !backing) { // a blaze at arm's length (inside 2 it touches for 6 and sets him alight): hit it and keep it 2.4+ off; never his back to it, hurt or not
             var near = blazeInReach(level); if (near != null) { cfClose(level, near, due, shield); return false; }
         }

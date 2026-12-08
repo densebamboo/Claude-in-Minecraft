@@ -10749,6 +10749,8 @@ public final class ClaudeBodyTest {
             case 1952: return st1952(stage, t, c, h, level, mock);
             case 1954: return st1954(stage, t, c, h, level, mock);
             case 1955: return st1955(stage, t, c, h, level, mock);
+            case 1956: return st1956(stage, t, c, h, level, mock);
+            case 1957: return st1957(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38999,6 +39001,60 @@ public final class ClaudeBodyTest {
                 check(moved > 3, "hit by a blaze he can't get to: not walking on (" + String.format("%.1f", moved) + " blocks in 3 s)");
                 nsHome(c, h, level); pass(stage, t, "walked on " + String.format("%.1f", moved) + " blocks, no fight with a blaze out of his reach");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1956 (live 07:32:45 12-08, World 18, pile 16 at the_nether -56, 66, 20 by the fortress at -17, 57, -4: "~27 HP of its mobs' hits in armor 9, nothing more his stores make for it: on with what he has", 17 health, a wooden sword; the rehearsal from that save stepped out of his portal into 3 wither skeletons and 2 blazes, 20 -> 0 in 10 s). Here: the overworld, his Nether pile 40 off a fortress he knows of, him in armor 9 with a wooden sword and pick, 17 health, 3 cooked cod, no chests: the run's first step is gearing up, not straight in. */
+    private static boolean st1956(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            BlockPos fort = new BlockPos(9017, 57, 9004), pile = fort.offset(-39, 9, 24);
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", fort);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 3)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 11));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.CHAINMAIL_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.CHAINMAIL_LEGGINGS));
+            c.setHealth(17); c.getFoodData().setFoodLevel(9);
+        }
+        if (t[0] == 12) { /* (armor counts from the next tick) */
+            BlockPos fort = new BlockPos(9017, 57, 9004), pile = fort.offset(-39, 9, 24);
+            com.claudemod.entity.life.DeathLog.Death d;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", pile, nl.getGameTime() - 20 * 60, "blaze_rod, diamond_boots, diamond_leggings, diamond_pickaxe, diamond_sword, iron_chestplate, iron_helmet", "pending", 0); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            var rk = com.claudemod.entity.life.Decide.runKit(c, level, d); int armor = c.getArmorValue();
+            com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            check(armor == 9, "setup: armor " + armor);
+            check(rk.why().contains("fortress"), "the fortress by the pile isn't priced: " + rk.why());
+            check(rk.first().stream().anyMatch(s -> s.skill().equals("gear_up")), "by a fortress, ~its hits over his 17 health, armor 9 and a wooden sword, no run kit in his stores: straight in (" + rk.first() + "): " + rk.why());
+            pass(stage, t, rk.first() + " | " + rk.why());
+        }
+        return true;
+    }
+
+    /** Stage 1957 (rehearsals 07:34 and 07:40 12-08 of the live save closed 20 ticks into portal #5 at -45, 72, -10: he logged in standing in it, eating cooked cod, "20/40/60/80 ticks in the portal ... with no portal step", crossed 4 s on and died at the far side's fortress both times). Here: him in a lit portal in the overworld, eating, no step through it: he steps out of it, still in the overworld 5 s on. */
+    private static BlockPos s1957O;
+    private static boolean st1957(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); s1957O = h.absolutePos(new BlockPos(4, 1, 4)); /* (within 4 of the watching player: no follow walk takes him out) */ }
+        BlockPos o = s1957O;
+        if (t[0] == 5) {
+            for (int x = -2; x <= 6; x++) for (int z = -3; z <= 3; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 1; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            pfLitFrame(level, o, true);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 3));
+            c.setHealth(17); c.getFoodData().setFoodLevel(9);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(level, o.getX() + 1.5, o.getY() + 1, o.getZ() + 0.5, 0f, 0f);
+        }
+        if (t[0] == 7) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.addFirst(new Task.Eat(Items.COOKED_COD)); } /* (as live: a meal in hand in the portal) */
+        if (t[0] >= 8 && (c.level() != level || t[0] == 8 + 20 * 5)) {
+            boolean crossed = c.level() != level, inPortal = !crossed && c.level().getBlockState(c.blockPosition()).is(Blocks.NETHER_PORTAL);
+            String at = c.level().dimension().location().getPath() + " " + c.blockPosition().toShortString();
+            for (int x = 0; x <= 3; x++) for (int y = 0; y <= 4; y++) level.setBlock(o.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f);
+            check(!crossed, "in a lit portal eating, no step through it: taken through to " + at);
+            check(!inPortal, "in a lit portal eating, no step through it: still standing in it at " + at);
+            pass(stage, t, "stepped out, at " + at);
         }
         return true;
     }

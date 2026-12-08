@@ -199,7 +199,18 @@ public final class DeathLog {
     /** The time on the pile picking it up with the hostiles he knows were round it (what killed him there, until he's seen it since), as his time: through his armor and health now, so better gear makes the run worth it again. */
     static double pileS(ClaudeEntity g, String dim, BlockPos at) { return pileS(g, dim, at, -1); }
     /** The same priced at day time tod0 (-1: runTod's). */
-    static double pileS(ClaudeEntity g, String dim, BlockPos at, long tod0) {
+    static double pileS(ClaudeEntity g, String dim, BlockPos at, long tod0) { return Math.max(pileS0(g, dim, at, tod0), spawnerBlazesS(g, dim, at)); }
+    /** Blazes from a spawner he knows of by the pile: the spawner keeps them coming while he's there, so they're priced as fight.flee prices blazes (FortressFight.fightS: their fireballs, his kills, the risk to what he carries), not as a few plain hits. Rehearsals 04:21 and 04:35 12-08 of the run to pile 14 at -58, 68, 34, the blaze spawner at -57, 70, 40 6 off: dead there both times in an iron set with a shield, priced "go for them ~3170 s" against "leave them ~4128 s" while fight.flee read the same 5-7 blazes at ~8000-14000 s; stage 1954. */
+    static double spawnerBlazesS(ClaudeEntity g, String dim, BlockPos at) {
+        ServerLevel pl = null; for (ServerLevel l0 : g.getServer().getAllLevels()) if (l0.dimension().location().getPath().equals(dim)) pl = l0;
+        if (pl == null) return 0;
+        boolean near = false; for (BlockPos q : Atlas.spots(g, pl, "blaze_spawner")) if (q.distSqr(at) <= 16 * 16) near = true;
+        if (!near) return 0;
+        int th = 0; for (Death d : of(g)) if (d.at.equals(at) && d.dim.equals(dim)) th = d.threat - Math.min(d.creepers, d.threat);
+        boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || g.inventory.count(s -> s.is(net.minecraft.world.item.Items.SHIELD)) > 0;
+        return FortressFight.fightS(g, g.getHealth(), g.getArmorValue(), g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS), shield, com.claudemod.director.Kit.food(g) > 0, 0, Math.max(th, Weights.w("recovery.spawner_blazes", 4)));
+    }
+    static double pileS0(ClaudeEntity g, String dim, BlockPos at, long tod0) {
         int th = 0, cr = 0, dg = 0; double hit = 0; for (Death d : of(g)) if (d.at.equals(at) && d.dim.equals(dim)) { th = d.threat; cr = Math.min(d.creepers, d.threat); hit = d.hit; dg = Math.min(d.dayGone >= 0 ? d.dayGone : d.hit <= 5 ? th - cr : 0, th - cr); } if (th == 0) return 0; /* (a record from before kinds were kept: a mean hit of 5 or under rules out wither skeletons, read as undead and spiders. shortcut: a guess for old records only; gone once every pending pile's record is newer) */
         ServerLevel level = (ServerLevel) g.level();
         if (level.dimension().location().getPath().equals(dim) && level.isPositionEntityTicking(at) && level.getNearestPlayer(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 128, net.minecraft.world.entity.EntitySelector.NO_SPECTATORS) == null) return 0; /* (vanilla Mob.checkDespawn: a hostile with no player within 128 is gone at its next tick, so the ones he saw round the pile are gone while its chunk runs that far from any player; rehearsal 20:20 12-06: respawned naked, the iron set's pile 168 off with 4m25s on its clock and "at the pile 2858 s" for the strays that killed him there, the run left for the frozen Nether pile and the iron set despawned; stage 1944) */

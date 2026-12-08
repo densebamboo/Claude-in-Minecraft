@@ -2081,6 +2081,7 @@ public final class ClaudeLife {
         if (st.skill().equals("smelt") && item(st.target()) instanceof Item it0) { Item to = smeltRawNamed((ServerLevel) g.level(), g, it0, st.target()); if (to != null) st = new Skills.Step("smelt", Crafting.name(to), st.count(), st.where()); } // (here, not in runSkill0: it's at the 64 KB method limit)
         String r = Hands.step(g, player, st);
         if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
+        if (r == null && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
         if (com.claudemod.entity.life.Gate.refused(g) > ref0 && g.tasks.size() <= q0 && (r == null || !r.startsWith("failed"))) {
             String why = com.claudemod.entity.life.Gate.LAST_WHY.get(g.getUUID());
@@ -7153,6 +7154,20 @@ public final class ClaudeLife {
         if (first) { g.attempts.counters.put("lightHold", g.tickCount); g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); }
         else g.tasks.add(new Task.Wait(Math.min(toDawn, 100), false));
         return "my things at " + dn.at.toShortString() + " keep till first light (~" + toDawn / 20 + " s; " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): " + (first ? "under cover first" : "waiting in cover") + ", the run at dawn";
+    }
+    /** A pending pile in this world, loaded and a run away, that his list prices as not worth that run (DeathLog.next passed it over): left, with the same choice recovery.trip makes, instead of runSkill0's "his own drops within 64" fetching it anyway from a spot of "here" that never priced the run (stage 1954: the pile by the blaze spawner, the run ~11504 s against ~3195 s of worth, "going to get my stuff back"). */
+    static String pileNotWorth(ClaudeEntity g, ServerLevel level) {
+        String dim = level.dimension().location().getPath(); if (com.claudemod.entity.life.DeathLog.next(g, dim) != null) return null;
+        for (var d : com.claudemod.entity.life.DeathLog.of(g)) {
+            if (!d.pending() || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at) || g.blockPosition().distSqr(d.at) <= 12 * 12) continue;
+            double worth = com.claudemod.entity.life.DeathLog.worthS(d.what), trip = com.claudemod.entity.life.DeathLog.tripS(g, dim, d.at);
+            var pick = com.claudemod.entity.life.Decide.choose(g, "recovery.trip", "his pile at " + d.at.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(d.at)) + " off", true, List.of(
+                com.claudemod.entity.life.Decide.Option.of("go for them", trip, "the walk there and back, the hits on it (" + com.claudemod.entity.life.DeathLog.threatNote(g, dim, d.at) + ")"), com.claudemod.entity.life.Decide.Option.of("leave them", worth, "the time to get them again")));
+            if (pick == null || !pick.name().equals("leave them")) continue;
+            com.claudemod.entity.life.DeathLog.abandon(g, d, "looked: worth ~" + (int) worth + " s, the run ~" + (int) trip + " s");
+            return "done: what I dropped at " + d.at.toShortString() + " (~" + (int) worth + " s to get again) isn't worth the ~" + (int) trip + " s run there and back; leaving it";
+        }
+        return null;
     }
     /** The pick made before a run to a pile under ground: the best his stock makes (its head is on hand, only sticks to get). */
     public static String pilePick(ClaudeEntity g, ServerLevel level) { return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }

@@ -10747,6 +10747,7 @@ public final class ClaudeBodyTest {
             case 1950: return st1950(stage, t, c, h, level, mock);
             case 1951: return st1951(stage, t, c, h, level, mock);
             case 1952: return st1952(stage, t, c, h, level, mock);
+            case 1954: return st1954(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38920,6 +38921,44 @@ public final class ClaudeBodyTest {
                 check(low >= 10, "a creeper walking in on him in a dead end: alive, but down to " + low + " HP (a hit as it came in reach keeps its bang off him)");
                 pass(stage, t, "alive, low " + low + " HP, the creeper " + (crAlive ? "still about" : "gone") + " at " + secs + " s");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1954 (rehearsals 04:21 and 04:35 12-08 of the run to pile 14 at -58, 68, 34 from the save at his portal step: "recovery.trip (34 stack(s) ..., 55 off): go for them ~3170 s (..., 5 hostile(s) known there); leave them ~4128 s", then dead by the blaze spawner at -57, 70, 40 both times, in an iron set with a shield and an iron sword, the pile despawned; fight.flee read the same blazes at ~8000-14000 s. pileS priced the pile's 5 as plain hits over 15 s). Here: the Nether, pile 14's best (19 diamonds' worth) 6 off a blaze spawner he knows of, threat 5, him 46 off in an iron set, shield, iron sword: he leaves it. */
+    private static BlockPos s1954At;
+    private static boolean st1954(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos pad = new BlockPos(4500, 100, 4500);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] >= 5 && t[0] < 40) nether.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pad), 4, pad);
+        if (t[0] == 8) {
+            for (int x = -48; x <= 16; x++) for (int z = -8; z <= 16; z++) { nether.setBlockAndUpdate(pad.offset(x, -1, z), Blocks.NETHER_BRICKS.defaultBlockState()); for (int y = 0; y <= 4; y++) nether.setBlockAndUpdate(pad.offset(x, y, z), Blocks.AIR.defaultBlockState()); }
+            for (var e : nether.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(pad).inflate(64))) e.discard();
+            s1954At = pad.offset(6, 0, 6);
+            com.claudemod.entity.life.Atlas.note(c, nether, "blaze_spawner", pad.offset(6, 0, 0)); /* (the cage he fought by: on his map, not a block here) */
+            java.util.Map<java.util.UUID, Integer> own; try { var om = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("ownDrops"); om.setAccessible(true); @SuppressWarnings("unchecked") var m0 = (java.util.Map<java.util.UUID, Integer>) om.invoke(null); own = m0; } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; } /* (his own drops, as his death marks them live) */
+            for (var e : nether.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pad).inflate(64))) e.discard(); /* (strays from the cleared ground) */
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_BOOTS, Items.DIAMOND_LEGGINGS, Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.SHIELD, Items.ENDER_PEARL, Items.BLAZE_ROD, Items.IRON_HELMET}) { var e = new net.minecraft.world.entity.item.ItemEntity(nether, s1954At.getX() + 0.5, s1954At.getY() + 0.1, s1954At.getZ() + 0.5, new ItemStack(it)); e.setNeverPickUp(); e.setUnlimitedLifetime(); e.setDeltaMovement(0, 0, 0); nether.addFreshEntity(e); own.put(e.getUUID(), c.tickCount); }
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", s1954At, nether.getGameTime() - 20 * 60, "blaze_rod, diamond_boots, diamond_leggings, diamond_pickaxe 2, diamond_sword, ender_pearl, iron_helmet, shield", "pending", 0); d.threat = 5; d.hit = 6.0;
+                com.claudemod.entity.life.DeathLog.of(c).add(d); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 3));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(nether, pad.getX() - 40 + 0.5, pad.getY(), pad.getZ() + 6.5, -90f, 0f);
+        }
+        if (t[0] == 14) {
+            var dn0 = com.claudemod.entity.life.DeathLog.next(c, "the_nether"); double trip0 = com.claudemod.entity.life.DeathLog.tripS(c, "the_nether", s1954At), worth0 = com.claudemod.entity.life.DeathLog.worthS("blaze_rod, diamond_boots, diamond_leggings, diamond_pickaxe 2, diamond_sword, ender_pearl, iron_helmet, shield");
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1954: next {}, trip ~{} s, worth ~{} s, armor {}", dn0 == null ? "none" : dn0.at.toShortString(), (int) trip0, (int) worth0, c.getArmorValue());
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            int armor = c.getArmorValue(); String q = String.valueOf(c.tasks);
+            for (var e : nether.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(s1954At).inflate(6))) e.discard();
+            com.claudemod.entity.life.DeathLog.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f);
+            check(armor >= 15, "setup: armor " + armor + " (an iron set worn)");
+            check(r != null && r.contains("leaving it"), "pile 14's best 6 off a blaze spawner he knows of, threat 5, an iron set, a shield: " + r + " (his queue " + q + ")");
+            pass(stage, t, r);
         }
         return true;
     }

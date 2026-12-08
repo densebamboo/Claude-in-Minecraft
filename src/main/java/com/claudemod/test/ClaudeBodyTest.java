@@ -10757,6 +10757,7 @@ public final class ClaudeBodyTest {
             case 1971: return st1971(stage, t, c, h, level, mock);
             case 1972: return st1972(stage, t, c, h, level, mock);
             case 1973: return st1973(stage, t, c, h, level, mock);
+            case 1961: return st1961(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39281,6 +39282,29 @@ public final class ClaudeBodyTest {
                 check(home, "3 min at 6 HP with nothing to eat: not home to his portal 56 off past the blaze spawner (at " + where + ", doing " + doing + ", low " + low + ")"); check(low >= 5, "home at 6 HP with nothing to eat, but a fireball landed on the way past the blaze spawner: low " + low + " (death 18's walk, alive by luck)");
                 pass(stage, t, "home past the blaze spawner in " + (t[0] - s1973Start) / 20 + " s, low " + low);
             }
+        }
+        return true;
+    }
+
+    /** Stage 1961 (rehearsal 12:57 12-08 of live's 12:56 save: pile 18 at the_nether -64, 68, 29, 13 off the blaze spawner at -57, 70, 40; from the overworld "the run ... ~10 s straight from his portal ... he can take it", through portal #6 into the fortress exit, and only there "the run ~28901 s (12 hostile(s) known there, a blaze spawner by it keeps blazes coming)": abandoned and back out). Here: him in the overworld, a Nether pile 13 off a blaze spawner he knows of: next() in the overworld doesn't take it. */
+    private static boolean st1961(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos pile = new BlockPos(4664, 68, 4629), sp = pile.offset(7, 2, 11);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            com.claudemod.entity.life.Atlas.note(c, nether, "blaze_spawner", sp);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 11));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 14) {
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", pile, nether.getGameTime() - 20 * 60, "cobbled_deepslate 111, diamond_boots, diamond_leggings, iron_pickaxe 2, iron_sword, shield, water_bucket 2", "pending", 0); d.threat = 12;
+                com.claudemod.entity.life.DeathLog.of(c).add(d); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            var pick = com.claudemod.entity.life.DeathLog.next(c, "overworld"); double trip = com.claudemod.entity.life.DeathLog.tripS(c, "the_nether", pile), worth = com.claudemod.entity.life.DeathLog.worthS("cobbled_deepslate 111, diamond_boots, diamond_leggings, iron_pickaxe 2, iron_sword, shield, water_bucket 2");
+            com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            check(pick == null, "in the overworld, his Nether pile 13 off a blaze spawner he knows of (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s): next() took it through the portal");
+            pass(stage, t, "next: none (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s)");
         }
         return true;
     }

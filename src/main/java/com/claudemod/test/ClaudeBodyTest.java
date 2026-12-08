@@ -10746,6 +10746,7 @@ public final class ClaudeBodyTest {
             case 1949: return st1949(stage, t, c, h, level, mock);
             case 1950: return st1950(stage, t, c, h, level, mock);
             case 1951: return st1951(stage, t, c, h, level, mock);
+            case 1952: return st1952(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38884,6 +38885,41 @@ public final class ClaudeBodyTest {
                 check(ok, "a pending death saved and read back from his file: " + got);
             } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
             pass(stage, t, "his death list reads back what it saved: " + got);
+        }
+        return true;
+    }
+
+    /** Stage 1952 (death 15, live 03:27:52-58 12-08 at -70, 63, -16: a creeper 6 off, "fight.flee ... run", "every way out goes by the Creeper (12 through a mob): backing off to -71, 63, -16", "backed off ... as far from them as he gets: holding", 4.5 s stood still with a wooden sword, 0 swings, blown up 2 off, 20 -> 0: the back-off hold swings at nothing, and the cornered choice skips a creeper). Here: a dead-end corridor, his kit at death 15 (a wooden sword and axe, a diamond pick), no armor, health 20, a creeper walking in 6 off between him and the way out: he hits it as it comes in reach and lives. */
+    private static int s1952Start; private static float s1952Low; private static net.minecraft.world.entity.monster.Creeper s1952C;
+    private static boolean st1952(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1952Start = -1; s1952Low = 20; s1952C = null; }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (e != s1952C) e.discard();
+        if (t[0] == 10) {
+            for (int x = -24; x <= 16; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = -15; x <= 4; x++) for (int y = 0; y <= 3; y++) { level.setBlock(o.offset(x, y, -2), Blocks.BEDROCK.defaultBlockState(), 2); level.setBlock(o.offset(x, y, 2), Blocks.BEDROCK.defaultBlockState(), 2); }
+            for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(-15, y, z), Blocks.BEDROCK.defaultBlockState(), 2); /* (the corridor's dead end) */
+            level.setDayTime(6000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.WOODEN_AXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3)); /* (his kit at death 15) */ for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() - 5.5, o.getY(), o.getZ() + 0.5); c.setYRot(90); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.pillarBlocks.clear(); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5);
+        }
+        if (t[0] == 20) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null;
+            s1952C = EntityType.CREEPER.create(level); s1952C.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 90, 0); s1952C.setPersistenceRequired(); level.addFreshEntity(s1952C); s1952C.setTarget(c);
+            s1952Start = t[0]; }
+        if (s1952Start > 0) {
+            if (s1952C.isAlive() && s1952C.getTarget() != c) s1952C.setTarget(c);
+            s1952Low = Math.min(s1952Low, c.getHealth());
+            boolean done = t[0] - s1952Start >= 20 * 25 || !s1952C.isAlive() && t[0] - s1952Start >= 20 * 3;
+            if (!c.isAlive() || done) {
+                boolean alive = c.isAlive(); float low = s1952Low; boolean crAlive = s1952C.isAlive(); int secs = (t[0] - s1952Start) / 20;
+                s1952C.discard(); s1952C = null; c.setHealth(20); c.tasks.clear(); c.currentTask = null;
+                for (int x = -24; x <= 16; x++) for (int z = -10; z <= 10; z++) for (int y = -1; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                flatBox(h);
+                check(alive, "a creeper walking in on him in a dead end, a wooden sword, no armor: dead at " + secs + " s");
+                check(low >= 10, "a creeper walking in on him in a dead end: alive, but down to " + low + " HP (a hit as it came in reach keeps its bang off him)");
+                pass(stage, t, "alive, low " + low + " HP, the creeper " + (crAlive ? "still about" : "gone") + " at " + secs + " s");
+            }
         }
         return true;
     }

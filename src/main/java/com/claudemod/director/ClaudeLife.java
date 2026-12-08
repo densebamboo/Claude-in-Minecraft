@@ -7164,8 +7164,9 @@ public final class ClaudeLife {
             var pick = com.claudemod.entity.life.Decide.choose(g, "recovery.trip", "his pile at " + d.at.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(d.at)) + " off", true, List.of(
                 com.claudemod.entity.life.Decide.Option.of("go for them", trip, "the walk there and back, the hits on it (" + com.claudemod.entity.life.DeathLog.threatNote(g, dim, d.at) + ")"), com.claudemod.entity.life.Decide.Option.of("leave them", worth, "the time to get them again")));
             if (pick == null || !pick.name().equals("leave them")) continue;
-            com.claudemod.entity.life.DeathLog.abandon(g, d, "looked: worth ~" + (int) worth + " s, the run ~" + (int) trip + " s");
-            return "done: what I dropped at " + d.at.toShortString() + " (~" + (int) worth + " s to get again) isn't worth the ~" + (int) trip + " s run there and back; leaving it";
+            String why = com.claudemod.entity.life.DeathLog.threatNote(g, dim, d.at);
+            com.claudemod.entity.life.DeathLog.abandon(g, d, "looked: worth ~" + (int) worth + " s, the run ~" + (int) trip + " s (" + why + ")");
+            return "done: what I dropped at " + d.at.toShortString() + " (~" + (int) worth + " s to get again) isn't worth the ~" + (int) trip + " s run there and back (" + why + "); leaving it";
         }
         return null;
     }

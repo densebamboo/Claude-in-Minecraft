@@ -38953,12 +38953,15 @@ public final class ClaudeBodyTest {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1954: next {}, trip ~{} s, worth ~{} s, armor {}", dn0 == null ? "none" : dn0.at.toShortString(), (int) trip0, (int) worth0, c.getArmorValue());
             String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
             int armor = c.getArmorValue(); String q = String.valueOf(c.tasks);
+            String told = com.claudemod.entity.life.DeathLog.describe(c, nether), left; try { left = String.valueOf(com.claudemod.entity.life.Clocks.class.getMethod("leftWhy", ClaudeEntity.class, ServerLevel.class, BlockPos.class).invoke(null, c, nether, s1954At)); } catch (ReflectiveOperationException e) { left = "(no such note: " + e + ")"; } /* (what the planner reads: live 04:57 12-08 it read "a sprint there ~14s" and sent him back in) */
             for (var e : nether.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(s1954At).inflate(6))) e.discard();
             com.claudemod.entity.life.DeathLog.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f);
             check(armor >= 15, "setup: armor " + armor + " (an iron set worn)");
             check(r != null && r.contains("leaving it"), "pile 14's best 6 off a blaze spawner he knows of, threat 5, an iron set, a shield: " + r + " (his queue " + q + ")");
-            pass(stage, t, r);
+            check(r.contains("blaze spawner"), "the leave doesn't say why (the blaze spawner): " + r);
+            check(told.contains("blaze spawner") && left.contains("LEFT"), "the planner isn't told the pile was left for the blaze spawner: checklist [" + told + "], clocks [" + left + "]");
+            pass(stage, t, r + " | clocks: " + left);
         }
         return true;
     }

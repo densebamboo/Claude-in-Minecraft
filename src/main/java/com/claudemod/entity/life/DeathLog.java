@@ -193,7 +193,8 @@ public final class DeathLog {
     }
     /** What he knows waits at the pile, said for the trip's price line. */
     public static String threatNote(ClaudeEntity g, String dim, BlockPos at) {
-        for (Death d : of(g)) if (d.at.equals(at) && d.dim.equals(dim)) return d.threat == 0 ? "nothing known there" : d.threat + " hostile(s) known there" + (d.creepers > 0 ? ", " + d.creepers + " creeper(s)" : "");
+        double sp = spawnerBlazesS(g, dim, at); String spNote = sp <= 0 ? "" : ", a blaze spawner by it keeps blazes coming (their fight ~" + (int) sp + " s at your gear now)"; // (the planner read only "a 14 s sprint" and sent him back to it, live 04:57 12-08; stage 1954)
+        for (Death d : of(g)) if (d.at.equals(at) && d.dim.equals(dim)) return (d.threat == 0 ? "nothing known there" : d.threat + " hostile(s) known there" + (d.creepers > 0 ? ", " + d.creepers + " creeper(s)" : "")) + spNote;
         return "no death of his there";
     }
     /** The time on the pile picking it up with the hostiles he knows were round it (what killed him there, until he's seen it since), as his time: through his armor and health now, so better gear makes the run worth it again. */

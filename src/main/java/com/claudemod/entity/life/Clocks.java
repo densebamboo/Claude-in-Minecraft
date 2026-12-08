@@ -138,6 +138,12 @@ public final class Clocks {
         return line;
     }
 
+    /** A pile he looked at and left: why, for the planner reading the sprint there (live 04:57 12-08: "a sprint there ~14s" and nothing else, it sent him back into the blaze spawner's crowd the pile was left for; stage 1954). */
+    public static String leftWhy(ClaudeEntity g, ServerLevel level, BlockPos at) {
+        String dim = level.dimension().location().getPath();
+        for (var d : DeathLog.of(g)) if (d.dim.equals(dim) && d.at.distSqr(at) <= 12 * 12 && d.status.startsWith("abandoned")) return "; you LEFT it on purpose (" + d.status + "): no run back for it unless that changes";
+        return "";
+    }
     /** The CLOCKS block for his prompts: short, exact. */
     public static String describe(ClaudeEntity g, ServerLevel level) {
         StringBuilder sb = new StringBuilder("CLOCKS (exact, read from the game: quote these, never guess a timer): ");
@@ -155,7 +161,7 @@ public final class Clocks {
         Pile p = pile(g, level);
         if (p != null && p.stacks() > 0) sb.append("  your dropped things: ").append(p.stacks()).append(" stack(s) at ").append(p.at().toShortString())
                 .append(p.ticking() ? ", despawn in " + fmt(p.left()) : ", frozen while unloaded with " + fmt(p.left()) + " left")
-                .append(" (dropped items last 5 min, aging only while their chunk is loaded); a sprint there ~").append((int) Math.ceil(eta(g.blockPosition(), p.at()))).append("s.\n");
+                .append(" (dropped items last 5 min, aging only while their chunk is loaded); a sprint there ~").append((int) Math.ceil(eta(g.blockPosition(), p.at()))).append("s").append(leftWhy(g, level, p.at())).append(".\n");
         int n = 0;
         for (BlockPos f : g.myStations) {
             if (n >= 4 || !level.isLoaded(f) || !(level.getBlockEntity(f) instanceof AbstractFurnaceBlockEntity fb)) continue;

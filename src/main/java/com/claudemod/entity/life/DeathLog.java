@@ -253,7 +253,7 @@ public final class DeathLog {
         ServerLevel level = (ServerLevel) g.level();
         double s = 2 * Math.sqrt(g.blockPosition().distSqr(at)) / Decide.sprint(); // shortcut: straight there and back, not the walker's route
         long tod = runTod(level, at, s); int n = Decide.hostilesAlong(g, g.blockPosition(), at); double pass = Math.min(s, Weights.w("recovery.hostile_pass_s", 10)); // (a mob he knows of is passed or shaken off, not at his heels the whole 300 blocks: one zombie by him priced a run for his iron at certain death)
-        double cave = 0; if (level.isLoaded(at) && !level.canSeeSky(at)) { int light = 0; for (var d : net.minecraft.core.Direction.values()) { var q = at.relative(d); if (level.getBlockState(q).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(q)); } if (light < 8) cave = Decide.caveS(g, at, s, s / 2); } // a pile in a dark cave: Decide.caveS (D2D 2250death)
+        double cave = 0; if (level.isLoaded(at) && !level.canSeeSky(at)) { int light = 0; for (var d : net.minecraft.core.Direction.values()) { var q = at.relative(d); if (level.getBlockState(q).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(q)); } if (light < 8) cave = Decide.caveS(g, at, s, s / 2, true); } /* (true: the run to a pile under the ground makes a pick first (recover_drops), and a pick in the rock is a wall on demand: a fight he can end. Priced as he stood, unarmed with no blocks, it read "dark cave 3488 s" against ~918 s of his iron 130 off, and the frozen Nether pile was taken while this one's clock ran out; rehearsals 08:55 and 09:02 12-08, stage 1959) */ // a pile in a dark cave: Decide.caveS (D2D 2250death)
         double hp = Decide.hpS(g, Decide.danger(g, level, tod, s, 0) + Decide.danger(g, level, tod, pass, n) - Decide.danger(g, level, tod, pass, 0)), pile = pileS(g, dim, at);
         lastTripSaid = String.format("walk %.0f s, hits on the way %.0f s (%d hostiles known along it, at day time %d), at the pile %.0f s, dark cave %.0f s", s, hp, n, tod, pile, cave);
         double dawn = dawnWaitS(g, level, at, s); /* (or the run at first light, when its clock spares the wait: the cheaper of the two) */
@@ -275,9 +275,10 @@ public final class DeathLog {
         return null;
     }
     /** The pending pile to go for: the one worth most over its run in this dimension, else the newest worth its run elsewhere; null when none. A pile with nothing worth it (worthTrip, by what fell) is never the run's target, here or elsewhere: it's picked up only if it lies on his way (Day to Day 11-05: a wooden pick and planks in the Nether, newest, chosen over the iron set). */
+    private static int nextPassLog = -100000;
     public static Death next(ClaudeEntity g, String dim) {
         Death best = null; double most = 0;
-        for (Death d : of(g)) if (d.pending() && d.dim.equals(dim)) { double net = worthS(d.what) - tripS(g, d.dim, d.at); if (net > most) { most = net; best = d; } }
+        for (Death d : of(g)) if (d.pending() && d.dim.equals(dim)) { double w0 = worthS(d.what), t0 = tripS(g, d.dim, d.at), net = w0 - t0; if (net > most) { most = net; best = d; } else if (g.tickCount - nextPassLog > 200 || g.tickCount < nextPassLog) { nextPassLog = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude deaths] next: his pile at {} in {} passed over: worth ~{} s, the run ~{} s ({}), him at {} (DeathLog.next)", d.at.toShortString(), dim, (int) w0, (int) t0, lastTripSaid, g.blockPosition().toShortString()); } }
         if (best != null) return best;
         for (Death d : of(g)) if (d.pending() && !d.dim.equals(dim) && d.worthWalk(g)) best = d; // (newest: last on the list)
         return best;

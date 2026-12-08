@@ -10751,6 +10751,7 @@ public final class ClaudeBodyTest {
             case 1955: return st1955(stage, t, c, h, level, mock);
             case 1956: return st1956(stage, t, c, h, level, mock);
             case 1957: return st1957(stage, t, c, h, level, mock);
+            case 1959: return st1959(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39055,6 +39056,35 @@ public final class ClaudeBodyTest {
             check(!crossed, "in a lit portal eating, no step through it: taken through to " + at);
             check(!inPortal, "in a lit portal eating, no step through it: still standing in it at " + at);
             pass(stage, t, "stepped out, at " + at);
+        }
+        return true;
+    }
+
+    /** Stage 1959 (rehearsals 08:55 and 09:02 12-08 of death 17's save: his iron pile at 49, 14, 106 in a dark branch of his mine, its clock running, him respawned 130 off with nothing; "next: his pile ... passed over: worth ~918 s, the run ~3534 s (walk 47 s, ..., dark cave 3488 s)": priced as a dark cave walked unarmed with no blocks, so the frozen Nether pile was taken and this one lost). Here: his iron pile in a dark pocket under the ground 130 off, a Nether pile pending too, him with nothing: next() is the ticking pile under the ground. */
+    private static boolean st1959(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)), pile = me.offset(130, -3, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] >= 5 && t[0] < 40) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 2, pile);
+        if (t[0] == 10) {
+            for (int x = -2; x <= 2; x++) for (int y = -2; y <= 3; y++) for (int z = -2; z <= 2; z++) level.setBlock(pile.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(pile, Blocks.AIR.defaultBlockState(), 2); level.setBlock(pile.above(), Blocks.AIR.defaultBlockState(), 2); /* (a dark pocket in the rock: no sky, no light) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() - 150.5, me.getY() + 40, me.getZ() + 0.5); /* (as live at login: nobody within 128 of the pile, so the ones he saw there are gone; stage players near it price its creepers) */
+        }
+        if (t[0] == 30) {
+            var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var dn = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", new BlockPos(-56, 66, 20), nl.getGameTime() - 20 * 600, "blaze_rod, diamond_boots, diamond_leggings, diamond_pickaxe, diamond_sword, iron_chestplate, iron_helmet", "pending", 0);
+                var dw = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("overworld", pile, level.getGameTime() - 20 * 30, "andesite 2, arrow 5, bone, bow 2, cobbled_deepslate 6, cobblestone 10, cooked_cod 4, cooked_salmon, egg, fishing_rod 2, gravel, iron_boots, iron_helmet, iron_ingot, iron_leggings, iron_pickaxe, leather 5, oak_log 14, oak_planks, oak_sapling, pufferfish 4, rabbit_hide, rotten_flesh 2, shield, snowball 57, spruce_log 32, spruce_sapling, stick 2, stone_axe, stone_pickaxe 2, stone_sword, tipped_arrow 3, torch 19, wooden_axe", "pending", 0);
+                dw.threat = 2; dw.creepers = 2;
+                com.claudemod.entity.life.DeathLog.of(c).add(dn); com.claudemod.entity.life.DeathLog.of(c).add(dw); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            var pick = com.claudemod.entity.life.DeathLog.next(c, "overworld"); double trip = com.claudemod.entity.life.DeathLog.tripS(c, "overworld", pile); String said = com.claudemod.entity.life.DeathLog.lastTripSaid;
+            boolean dark = !level.canSeeSky(pile) && level.isLoaded(pile);
+            com.claudemod.entity.life.DeathLog.reset(c);
+            for (int x = -2; x <= 2; x++) for (int y = -2; y <= 3; y++) for (int z = -2; z <= 2; z++) level.setBlock(pile.offset(x, y, z), Blocks.DIRT.defaultBlockState(), 2);
+            check(dark, "setup: the pocket isn't dark under the ground and loaded");
+            check(pick != null && pick.at.equals(pile), "his iron pile in a dark pocket 130 off, its clock running, him with nothing: next() took " + (pick == null ? "none" : pick.dim + " " + pick.at.toShortString()) + " (the run ~" + (int) trip + " s: " + said + ")");
+            pass(stage, t, "next: the pile under the ground, the run ~" + (int) trip + " s: " + said);
         }
         return true;
     }

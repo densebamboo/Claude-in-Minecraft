@@ -38787,14 +38787,17 @@ public final class ClaudeBodyTest {
         if (t[0] == 260) {
             var d = (com.claudemod.entity.life.DeathLog.Death) s1948D;
             String night = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
-            level.setDayTime(23470); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            level.setDayTime(23600); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; /* (the sky still too dark to burn them: rehearsal 19:47 12-07, a skeleton shot him 16 -> 9 out at this hour) */
+            String early = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            level.setDayTime(24500); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
             String dawn = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at).inflate(4))) e.discard();
             com.claudemod.entity.life.DeathLog.reset(c); c.tasks.clear(); c.skillQueue.clear(); s1948D = null; s1948N = null; s1948At = null;
             check(String.valueOf(night).contains("first light"), "naked, 35 s before dawn, his pile 58 off on its clock, its run priced at first light: recover_drops said \"" + night + "\"");
+            check(String.valueOf(early).contains("first light"), "at 23600, the undead on record not burning yet: \"" + early + "\"");
             check(!String.valueOf(dawn).contains("first light"), "at dawn the hold still on: \"" + dawn + "\"");
             check(String.valueOf(dawn).contains(d.at.toShortString()), "at dawn the run is for another pile: \"" + dawn + "\"");
-            pass(stage, t, "night: " + night + " | dawn: " + dawn);
+            pass(stage, t, "night: " + night + " | 23600: " + early + " | dawn: " + dawn);
         }
         return true;
     }

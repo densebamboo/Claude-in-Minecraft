@@ -7148,7 +7148,7 @@ public final class ClaudeLife {
     /** recover_drops' hold for a pile whose run is priced at first light (DeathLog.waitsForLight): under cover first, then waits there till dawn; null: no hold. Rehearsal 19:25 12-07: that run went out at once, naked, 35 s before dawn, and died to the night 36 s in; stage 1948. */
     static String lightHold(ClaudeEntity g, ServerLevel level, Skills.Step st, com.claudemod.entity.life.DeathLog.Death dn) {
         if (dn == null || !dn.dim.equals(level.dimension().location().getPath()) || !level.isPositionEntityTicking(dn.at) || !com.claudemod.entity.life.DeathLog.waitsForLight(g, dn)) return null;
-        g.skillQueue.addFirst(st); long tod = level.getDayTime() % 24000; int toDawn = (int) Math.max(1, 23460 - tod);
+        g.skillQueue.addFirst(st); int toDawn = (int) Math.max(1, com.claudemod.entity.life.DeathLog.dawnWaitS(g, level, dn.at, 0) * 20);
         Integer held = g.attempts.counters.get("lightHold"); boolean first = held == null || g.tickCount < held || g.tickCount - held > toDawn + 20 * 30;
         if (first) { g.attempts.counters.put("lightHold", g.tickCount); g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); }
         else g.tasks.add(new Task.Wait(Math.min(toDawn, 100), false));

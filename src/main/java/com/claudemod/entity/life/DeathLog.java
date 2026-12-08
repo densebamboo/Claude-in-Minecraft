@@ -204,7 +204,7 @@ public final class DeathLog {
         ServerLevel level = (ServerLevel) g.level();
         if (level.dimension().location().getPath().equals(dim) && level.isPositionEntityTicking(at) && level.getNearestPlayer(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 128, net.minecraft.world.entity.EntitySelector.NO_SPECTATORS) == null) return 0; /* (vanilla Mob.checkDespawn: a hostile with no player within 128 is gone at its next tick, so the ones he saw round the pile are gone while its chunk runs that far from any player; rehearsal 20:20 12-06: respawned naked, the iron set's pile 168 off with 4m25s on its clock and "at the pile 2858 s" for the strays that killed him there, the run left for the frozen Nether pile and the iron set despawned; stage 1944) */
         long tod = tod0 >= 0 ? tod0 : runTod(level, at, 2 * Math.sqrt(g.blockPosition().distSqr(at)) / Decide.sprint()); double on = Weights.w("recovery.on_pile_s", 15);
-        if (dim.equals("overworld") && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && (tod < 12000 || tod >= 23460) /* (sunrise is day too: at 23470 the strays counted again, stage 1948) */ && level.canSeeSky(at)) { th -= dg; if (th <= 0) return 0; } /* (by day under the open sky the undead on record burn and spiders and endermen leave him be. Rehearsal 18:47 12-07: two strays on record priced the pile ~2512 s at night 35 s before dawn; stage 1947) */
+        if (dim.equals("overworld") && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && tod >= burnTod() && tod < 12000 /* (once the sun burns them: at 23460-24000 the sky is still too dark for it, a skeleton shot him 16 -> 9 at 23600, rehearsal 19:47 12-07, stage 1948) */ && level.canSeeSky(at)) { th -= dg; if (th <= 0) return 0; } /* (by day under the open sky the undead on record burn and spiders and endermen leave him be. Rehearsal 18:47 12-07: two strays on record priced the pile ~2512 s at night 35 s before dawn; stage 1947) */
         // a creeper is its blast, not a 3 HP hit: the chance one gets to him in his time on the pile (D2D 04:12 11-10: 3-4 creepers at the pile priced as hitters, armor 0, a run back into them)
         double lamC = cr * (1 - Math.exp(-Weights.w("recovery.creeper_blast_per_s", 0.05) * on));
         double per = Decide.throughArmor(g, hit > 0 ? hit : Decide.hitHp()), hp = (Decide.danger(g, level, tod, on, th - cr) - Decide.danger(g, level, tod, on, 0)) / Decide.throughArmor(g, Decide.hitHp()) * per; /* (their own hits: a wither skeleton's 8, a blaze's fireball, through his armor as vanilla takes it; a fortress pile priced as zombies sent him back into 7 of them, D2D death 22:46:06 11-12, stage 1700) */
@@ -216,12 +216,14 @@ public final class DeathLog {
         return level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !level.isPositionEntityTicking(at) && (tod < 1000 || tod + (long) (runS * 20) > 12000) ? 6000 : tod; // (a far pile keeps: he goes by day, and that holds for a run that would end in the dark too: begun at dusk, 11317, it was priced as a night run, 3485 s against 284 by day, and his full diamond kit left as "not worth the run", death 44 live 14:58 11-18, stage 1772)
     }
     /** Seconds to wait for first light before a run to a pile whose clock runs (its chunk loaded) in the overworld at night, when its clock spares the wait and the run after it (Clocks.spare); 0 otherwise. Rehearsal 18:47 12-07: 35 s to dawn, 190 s on the clock, the pile 58 off priced as a night run (~2746 s against ~1248 s of worth), and the run went for the frozen Nether pile instead; stage 1947. */
-    static double dawnWaitS(ClaudeEntity g, ServerLevel level, BlockPos at, double runS) {
-        long tod = level.getDayTime() % 24000;
-        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !level.isPositionEntityTicking(at) || tod < 12542 || tod >= 23460 || level.isThundering()) return 0;
-        double toDawn = (23460 - tod) / 20.0;
+    public static double dawnWaitS(ClaudeEntity g, ServerLevel level, BlockPos at, double runS) {
+        long tod = level.getDayTime() % 24000, b = burnTod();
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !level.isPositionEntityTicking(at) || tod >= b && tod < 12542 || level.isThundering()) return 0;
+        double toDawn = (tod >= 12542 ? 24000 - tod + b : b - tod) / 20.0;
         return toDawn + runS <= Clocks.spare(g, level, at) ? toDawn : 0;
     }
+    /** The day time the sun has the undead burning in the open: the sky bright enough at 0 (vanilla's sky darkening 0; 2-4 at 23460-23800, too dark for it), and recovery.undead_burn_tod after it for their fire to take them. Rehearsal 19:47 12-07: out at 23460, a skeleton still standing shot him 16 -> 9. */
+    static long burnTod() { return (long) Weights.w("recovery.undead_burn_tod", 400); }
     /** What the last tripS was made of, for the line that uses it. */
     public static String lastTripSaid = "";
     /** The last tripS priced the run at first light (its clock spares the wait, and that run is the cheaper). */
@@ -243,7 +245,7 @@ public final class DeathLog {
         double hp = Decide.hpS(g, Decide.danger(g, level, tod, s, 0) + Decide.danger(g, level, tod, pass, n) - Decide.danger(g, level, tod, pass, 0)), pile = pileS(g, dim, at);
         lastTripSaid = String.format("walk %.0f s, hits on the way %.0f s (%d hostiles known along it, at day time %d), at the pile %.0f s, dark cave %.0f s", s, hp, n, tod, pile, cave);
         double dawn = dawnWaitS(g, level, at, s); /* (or the run at first light, when its clock spares the wait: the cheaper of the two) */
-        if (dawn > 0) { double hpD = Decide.hpS(g, Decide.danger(g, level, 0, s, 0) + Decide.danger(g, level, 0, pass, n) - Decide.danger(g, level, 0, pass, 0)), pileD = pileS(g, dim, at, 0), later = dawn + s + hpD + pileD + cave;
+        if (dawn > 0) { double hpD = Decide.hpS(g, Decide.danger(g, level, burnTod(), s, 0) + Decide.danger(g, level, burnTod(), pass, n) - Decide.danger(g, level, burnTod(), pass, 0)), pileD = pileS(g, dim, at, burnTod()), later = dawn + s + hpD + pileD + cave;
             if (later < s + hp + pile + cave) { lastTripDawn = true; lastTripSaid = String.format("first light waited %.0f s (its clock spares it), then walk %.0f s, hits on the way %.0f s (%d hostiles known along it, by day), at the pile %.0f s, dark cave %.0f s", dawn, s, hpD, n, pileD, cave); return later; } }
         return s + hp + pile + cave;
     }

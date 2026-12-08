@@ -10741,6 +10741,7 @@ public final class ClaudeBodyTest {
             case 1944: return st1944(stage, t, c, h, level, mock);
             case 1945: return st1945(stage, t, c, h, level, mock);
             case 1946: return st1946(stage, t, c, h, level, mock);
+            case 1947: return st1947(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38717,6 +38718,43 @@ public final class ClaudeBodyTest {
             check(Boolean.FALSE.equals(s1946Crowd), "3 wither skeletons 2-3 off, no shield (" + arm + "), the gap 9.4 off: fight it here was picked (live 18:28 12-07: 7 swings in 14 s in the open, dead)");
             check(alone, "one wither skeleton 2 off, the gap 9.4 off: the walk picked, where fight it here was the pick before (" + arm + ")");
             pass(stage, t, "3 on him: to the gap; 1: fought where he stands");
+        }
+        return true;
+    }
+
+    /** Stage 1947 (rehearsal 18:47-18:50 12-07 of the run back after death 13, World 18 copy: respawned naked at night 35 s before dawn, his pile at 185, 83, 22 (diamond pick and sword, a diamond, iron chestplate, helmet, boots) 58 off with 3m10s on its clock and the two strays that shot him on record; recover_drops went for the frozen Nether pile instead ("first craft wooden_pickaxe, then gear_up basic, then gear_up run"), its prep refused three times in 12 s (CONFLICT), "out of the hole for them now" said twice meanwhile, and the overworld pile was picked up with ~12 s left on its items). Here: that, naked, health 16, 35 s to dawn, the pile 58 off ticking, the Nether pile pending: next is the overworld pile. */
+    private static Object s1947D, s1947N; private static BlockPos s1947At;
+    private static boolean st1947(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; flatBox(h); com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            level.setDayTime(22760); /* (35 s to dawn, as at the rehearsal's login) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(16); c.getFoodData().setFoodLevel(14); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                s1947N = k.newInstance("the_nether", new BlockPos(-60, 72, -7), level.getGameTime() - 20 * 900, "arrow 7, basalt 10, blackstone 9, bone 2, bow, cobbled_deepslate 39, cooked_cod 10, cooked_salmon 2, crafting_table, diamond_boots, diamond_helmet, diamond_pickaxe, ender_pearl, fishing_rod 2, flint_and_steel, golden_boots, iron_chestplate, iron_leggings, iron_pickaxe, iron_sword, magma_block 5, oak_log 40, pufferfish 6, rotten_flesh, spider_eye, spruce_log 34, spruce_planks, stick 2, stone_axe, stone_pickaxe, stone_shovel, tipped_arrow, torch 10, tropical_fish, water_bucket", "pending", 0);
+                com.claudemod.entity.life.DeathLog.of(c).add((com.claudemod.entity.life.DeathLog.Death) s1947N); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            s1947At = me.offset(55, 0, 18); /* (58 off, as 130, 101, -5 to 185, 83, 22) */
+        }
+        if (t[0] == 180 && s1947At != null) { BlockPos at = s1947At; /* (the pile on the ground once its chunk runs, then his record of it, as after the death) */
+            if (!level.isPositionEntityTicking(at)) { com.claudemod.entity.life.DeathLog.reset(c); check(false, "setup: the pile's chunk at " + at.toShortString() + " not ticking"); return true; }
+            for (int y = -1; y <= 3; y++) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setBlock(at.offset(x, y, z), (y == -1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            for (var it : new net.minecraft.world.item.Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_BOOTS, Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE, Items.DIAMOND}) { var e = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, new ItemStack(it)); e.setNeverPickUp(); e.setUnlimitedLifetime(); level.addFreshEntity(e); }
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                s1947D = k.newInstance(level.dimension().location().getPath(), at, level.getGameTime() - 20 * 300, "cobblestone, crafting_table, diamond, diamond_pickaxe, diamond_sword, dirt 2, iron_boots, iron_chestplate, iron_helmet, oak_planks 5, stick 2, wooden_axe, wooden_sword", "pending", 0);
+                var d8 = (com.claudemod.entity.life.DeathLog.Death) s1947D; d8.threat = 2; d8.creepers = 0; d8.hit = 4.0; /* (his record of it: the two strays that shot him there) */
+                com.claudemod.entity.life.DeathLog.of(c).add(d8); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; } }
+        if (t[0] >= 10 && t[0] < 200 && s1947At != null) { BlockPos at = s1947At; level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(at), 3, at); level.setDayTime(22760); } /* (the pile's chunk loaded and ticking, its clock running, as live: the test server runs only ticketed chunks) */
+        if (t[0] == 200) {
+            var d = (com.claudemod.entity.life.DeathLog.Death) s1947D; String dim = level.dimension().location().getPath(); String st0 = d.status;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at).inflate(4))) e.discard();
+            double worth = com.claudemod.entity.life.DeathLog.worthS(d.what), trip = com.claudemod.entity.life.DeathLog.tripS(c, d.dim, d.at); String said = com.claudemod.entity.life.DeathLog.lastTripSaid;
+            var next = com.claudemod.entity.life.DeathLog.next(c, dim);
+            String got = next == null ? "none" : next.dim + " " + next.at.toShortString();
+            com.claudemod.entity.life.DeathLog.reset(c); s1947D = null; s1947N = null; s1947At = null;
+            check(next == d, "naked, 35 s before dawn, his diamond pick and sword pile 58 off in his dimension (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s: " + said + "; its record " + st0 + "), the Nether pile frozen: next is " + got);
+            pass(stage, t, "the overworld pile (worth ~" + (int) worth + " s, run ~" + (int) trip + " s: " + said + ")");
         }
         return true;
     }

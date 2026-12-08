@@ -31,14 +31,14 @@ public final class DeathLog {
 
     public static final class Death {
         public final String dim; public final BlockPos at; public final long time; public String what; // (what fell, less what was lost off it since: onLeave)
-        public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers; public double hit; /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
+        public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
         public boolean pending() { return status.equals("pending"); }
         /** What fell worth a run of its own from where he stands (worthS against tripS); a pile of planks and a wooden pick is picked up only on his way. */
         public boolean worth(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at); }
         /** A frozen pile in the other world (its clock stopped while he's away): worth its run when what fell beats the walk there and back; the hits waiting at it are the run's prep (Decide.runKit), not priced through the armor he respawned in. Live 02:19:57 12-06: naked at the world spawn, his diamond pick, diamond leggings and iron kit 25 off his Nether portal read "~5923 s there and back", and the run's prep was never asked; stage 1925. */
         public boolean worthWalk(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at) - pileS(g, dim, at); }
-        String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit; }
+        String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit + "\t" + dayGone; }
     }
 
     private static Map<UUID, List<Death>> all; // (static, lazy: fields added live start null)
@@ -50,7 +50,7 @@ public final class DeathLog {
         return all.computeIfAbsent(g.getUUID(), k -> {
             List<Death> l = new ArrayList<>();
             try { Path f = file(g); if (Files.exists(f)) for (String s : Files.readAllLines(f, StandardCharsets.UTF_8)) { String[] p = s.split("\t", 11); if (p.length >= 8) { Death d0 =
-                new Death(p[0], new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])), Long.parseLong(p[4]), p[7], p[5], Integer.parseInt(p[6])); if (p.length >= 9) d0.threat = Integer.parseInt(p[8].trim()); if (p.length >= 10) d0.creepers = Integer.parseInt(p[9].trim()); if (p.length >= 11) d0.hit = Double.parseDouble(p[10].trim()); l.add(d0); } } }
+                new Death(p[0], new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])), Long.parseLong(p[4]), p[7], p[5], Integer.parseInt(p[6])); if (p.length >= 9) d0.threat = Integer.parseInt(p[8].trim()); if (p.length >= 10) d0.creepers = Integer.parseInt(p[9].trim()); if (p.length >= 11) d0.hit = Double.parseDouble(p[10].trim()); if (p.length >= 12) d0.dayGone = Integer.parseInt(p[11].trim()); l.add(d0); } } }
             catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude deaths] couldn't read his death list: {}", e.toString()); }
             if (l.isEmpty()) for (String[] s : com.claudemod.director.ClaudeLife.deathKitsOf(g.getUUID())) { // (first run, live: the deaths he remembers already; newest first in, so oldest first out)
                 var m = java.util.regex.Pattern.compile(" in (\\w+) at (-?\\d+), (-?\\d+), (-?\\d+)[^;]*; (.*)").matcher(s[1]);
@@ -74,7 +74,7 @@ public final class DeathLog {
         List<Death> l = of(g);
         boolean burnt = level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(at.above()).is(net.minecraft.tags.FluidTags.LAVA); // items in lava burn at once (Day to Day 11-05: after his 13:28 death in a lava sea he planned a trip back for a pile that was ash)
         Death nd = new Death(level.dimension().location().getPath(), at.immutable(), level.getGameTime(), sb.toString(), burnt ? "gone (burnt: he died in lava)" : "pending", 0);
-        int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.hit = hitAt(g, at, true); l.add(nd);
+        int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.hit = hitAt(g, at, true); l.add(nd);
         while (l.size() > 20) l.remove(0); // ponytail: the last 20 deaths
         save(g);
         ClaudeMod.LOGGER.info("[Claude deaths] died in {} at {}: {} on his list as pending ({})", level.dimension().location().getPath(), at.toShortString(), fell.size() + " stack(s)", sb);
@@ -98,7 +98,7 @@ public final class DeathLog {
             if (d.pending() && left > 0 && Math.sqrt(g.blockPosition().distSqr(d.at)) / 4.0 < (6000 - d.loadedTicks) / 20.0 && g.tickCount - backForTick > 20 * 30 && !g.skillQueue.stream().anyMatch(s -> s.skill().equals("recover_drops")) && !(g.lastStep != null && g.lastStep.skill().equals("recover_drops")) && next(g, dim) == d && !(g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Eat || g.tasks.stream().anyMatch(t -> t instanceof Task.Flee) || g.holdingCover() || g.buildingCover())) { // (deaths 25 and 26, live 21:05 and 22:05 11-10: an iron kit despawned 9 and 40 off him while he strip-mined round it; only the idle pickup read the clock)
                 backForTick = g.tickCount; g.tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(g); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); // (the work round it waits: a strip-mine's 168 queued tasks ran past the clock live)
                 ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} is loaded, its clock running ({} s counted of 300), he's {} off: back for it now, before {} (DeathLog.tick)", d.at.toShortString(), d.loadedTicks / 20, (int) Math.sqrt(g.blockPosition().distSqr(d.at)), g.lastStep == null ? "anything else" : g.lastStep.skill()); }
-            if (g.blockPosition().distSqr(d.at) <= 24 * 24) { int[] th = threatsAt(g, d.at, false); double hit = hitAt(g, d.at, false); if (th[0] != d.threat || th[1] != d.creepers || Math.abs(hit - d.hit) > 0.5) { d.threat = th[0]; d.creepers = th[1]; d.hit = hit; changed = true; } } // (seen there now: what's there now, not what was)
+            if (g.blockPosition().distSqr(d.at) <= 24 * 24) { int[] th = threatsAt(g, d.at, false); double hit = hitAt(g, d.at, false); if (th[0] != d.threat || th[1] != d.creepers || th[2] != d.dayGone || Math.abs(hit - d.hit) > 0.5) { d.threat = th[0]; d.creepers = th[1]; d.dayGone = th[2]; d.hit = hit; changed = true; } } // (seen there now: what's there now, not what was)
             if (!d.pending()) { changed = true; ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded)", d.at.toShortString(), dim, d.status, d.loadedTicks / 20); }
         }
         if (changed) save(g);
@@ -179,9 +179,11 @@ public final class DeathLog {
     static int[] threatsAt(ClaudeEntity g, BlockPos at, boolean dying) {
         var ms = new java.util.ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new AABB(at).inflate(16), m -> m.isAlive()));
         if (dying && g.getLastHurtByMob() instanceof net.minecraft.world.entity.monster.Monster k && k.isAlive() && k.blockPosition().distSqr(at) <= 24 * 24 && !ms.contains(k)) ms.add(k);
-        int c = 0; for (var m : ms) if (m instanceof net.minecraft.world.entity.monster.Creeper) c++;
-        return new int[] {ms.size(), c};
+        int c = 0, gone = 0; for (var m : ms) if (m instanceof net.minecraft.world.entity.monster.Creeper) c++; else if (dayGone(m)) gone++;
+        return new int[] {ms.size(), c, gone};
     }
+    /** A kind that leaves a pile be by day under the open sky: the undead that burn (not a husk, a zombified piglin or a wither skeleton), a phantom, spiders and endermen gone neutral. shortcut: a helmet keeps one from burning; not read. */
+    static boolean dayGone(net.minecraft.world.entity.Entity m) { return m instanceof net.minecraft.world.entity.monster.Zombie && !(m instanceof net.minecraft.world.entity.monster.Husk) && !(m instanceof net.minecraft.world.entity.monster.ZombifiedPiglin) || m instanceof net.minecraft.world.entity.monster.AbstractSkeleton && !(m instanceof net.minecraft.world.entity.monster.WitherSkeleton) || m instanceof net.minecraft.world.entity.monster.Phantom || m instanceof net.minecraft.world.entity.monster.Spider || m instanceof net.minecraft.world.entity.monster.EnderMan; }
     /** One hit of theirs before armor, the average over the hostiles he knows of round the pile (0: none known). */
     static double hitAt(ClaudeEntity g, BlockPos at, boolean dying) {
         var ms = new java.util.ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new AABB(at).inflate(16), m -> m.isAlive()));
@@ -195,11 +197,14 @@ public final class DeathLog {
         return "no death of his there";
     }
     /** The time on the pile picking it up with the hostiles he knows were round it (what killed him there, until he's seen it since), as his time: through his armor and health now, so better gear makes the run worth it again. */
-    static double pileS(ClaudeEntity g, String dim, BlockPos at) {
-        int th = 0, cr = 0; double hit = 0; for (Death d : of(g)) if (d.at.equals(at) && d.dim.equals(dim)) { th = d.threat; cr = Math.min(d.creepers, d.threat); hit = d.hit; } if (th == 0) return 0;
+    static double pileS(ClaudeEntity g, String dim, BlockPos at) { return pileS(g, dim, at, -1); }
+    /** The same priced at day time tod0 (-1: runTod's). */
+    static double pileS(ClaudeEntity g, String dim, BlockPos at, long tod0) {
+        int th = 0, cr = 0, dg = 0; double hit = 0; for (Death d : of(g)) if (d.at.equals(at) && d.dim.equals(dim)) { th = d.threat; cr = Math.min(d.creepers, d.threat); hit = d.hit; dg = Math.min(d.dayGone >= 0 ? d.dayGone : d.hit <= 5 ? th - cr : 0, th - cr); } if (th == 0) return 0; /* (a record from before kinds were kept: a mean hit of 5 or under rules out wither skeletons, read as undead and spiders. shortcut: a guess for old records only; gone once every pending pile's record is newer) */
         ServerLevel level = (ServerLevel) g.level();
         if (level.dimension().location().getPath().equals(dim) && level.isPositionEntityTicking(at) && level.getNearestPlayer(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 128, net.minecraft.world.entity.EntitySelector.NO_SPECTATORS) == null) return 0; /* (vanilla Mob.checkDespawn: a hostile with no player within 128 is gone at its next tick, so the ones he saw round the pile are gone while its chunk runs that far from any player; rehearsal 20:20 12-06: respawned naked, the iron set's pile 168 off with 4m25s on its clock and "at the pile 2858 s" for the strays that killed him there, the run left for the frozen Nether pile and the iron set despawned; stage 1944) */
-        long tod = runTod(level, at, 2 * Math.sqrt(g.blockPosition().distSqr(at)) / Decide.sprint()); double on = Weights.w("recovery.on_pile_s", 15);
+        long tod = tod0 >= 0 ? tod0 : runTod(level, at, 2 * Math.sqrt(g.blockPosition().distSqr(at)) / Decide.sprint()); double on = Weights.w("recovery.on_pile_s", 15);
+        if (dim.equals("overworld") && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && tod < 12000 && level.canSeeSky(at)) { th -= dg; if (th <= 0) return 0; } /* (by day under the open sky the undead on record burn and spiders and endermen leave him be. Rehearsal 18:47 12-07: two strays on record priced the pile ~2512 s at night 35 s before dawn; stage 1947) */
         // a creeper is its blast, not a 3 HP hit: the chance one gets to him in his time on the pile (D2D 04:12 11-10: 3-4 creepers at the pile priced as hitters, armor 0, a run back into them)
         double lamC = cr * (1 - Math.exp(-Weights.w("recovery.creeper_blast_per_s", 0.05) * on));
         double per = Decide.throughArmor(g, hit > 0 ? hit : Decide.hitHp()), hp = (Decide.danger(g, level, tod, on, th - cr) - Decide.danger(g, level, tod, on, 0)) / Decide.throughArmor(g, Decide.hitHp()) * per; /* (their own hits: a wither skeleton's 8, a blaze's fireball, through his armor as vanilla takes it; a fortress pile priced as zombies sent him back into 7 of them, D2D death 22:46:06 11-12, stage 1700) */
@@ -209,6 +214,13 @@ public final class DeathLog {
     static long runTod(ServerLevel level, BlockPos at, double runS) {
         long tod = level.getDayTime() % 24000;
         return level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !level.isPositionEntityTicking(at) && (tod < 1000 || tod + (long) (runS * 20) > 12000) ? 6000 : tod; // (a far pile keeps: he goes by day, and that holds for a run that would end in the dark too: begun at dusk, 11317, it was priced as a night run, 3485 s against 284 by day, and his full diamond kit left as "not worth the run", death 44 live 14:58 11-18, stage 1772)
+    }
+    /** Seconds to wait for first light before a run to a pile whose clock runs (its chunk loaded) in the overworld at night, when its clock spares the wait and the run after it (Clocks.spare); 0 otherwise. Rehearsal 18:47 12-07: 35 s to dawn, 190 s on the clock, the pile 58 off priced as a night run (~2746 s against ~1248 s of worth), and the run went for the frozen Nether pile instead; stage 1947. */
+    static double dawnWaitS(ClaudeEntity g, ServerLevel level, BlockPos at, double runS) {
+        long tod = level.getDayTime() % 24000;
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !level.isPositionEntityTicking(at) || tod < 12542 || tod >= 23460 || level.isThundering()) return 0;
+        double toDawn = (23460 - tod) / 20.0;
+        return toDawn + runS <= Clocks.spare(g, level, at) ? toDawn : 0;
     }
     /** What the last tripS was made of, for the line that uses it. */
     public static String lastTripSaid = "";
@@ -226,6 +238,9 @@ public final class DeathLog {
         double cave = 0; if (level.isLoaded(at) && !level.canSeeSky(at)) { int light = 0; for (var d : net.minecraft.core.Direction.values()) { var q = at.relative(d); if (level.getBlockState(q).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(q)); } if (light < 8) cave = Decide.caveS(g, at, s, s / 2); } // a pile in a dark cave: Decide.caveS (D2D 2250death)
         double hp = Decide.hpS(g, Decide.danger(g, level, tod, s, 0) + Decide.danger(g, level, tod, pass, n) - Decide.danger(g, level, tod, pass, 0)), pile = pileS(g, dim, at);
         lastTripSaid = String.format("walk %.0f s, hits on the way %.0f s (%d hostiles known along it, at day time %d), at the pile %.0f s, dark cave %.0f s", s, hp, n, tod, pile, cave);
+        double dawn = dawnWaitS(g, level, at, s); /* (or the run at first light, when its clock spares the wait: the cheaper of the two) */
+        if (dawn > 0) { double hpD = Decide.hpS(g, Decide.danger(g, level, 0, s, 0) + Decide.danger(g, level, 0, pass, n) - Decide.danger(g, level, 0, pass, 0)), pileD = pileS(g, dim, at, 0), later = dawn + s + hpD + pileD + cave;
+            if (later < s + hp + pile + cave) { lastTripSaid = String.format("first light waited %.0f s (its clock spares it), then walk %.0f s, hits on the way %.0f s (%d hostiles known along it, by day), at the pile %.0f s, dark cave %.0f s", dawn, s, hpD, n, pileD, cave); return later; } }
         return s + hp + pile + cave;
     }
 

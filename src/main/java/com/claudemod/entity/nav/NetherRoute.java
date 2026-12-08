@@ -385,6 +385,30 @@ public final class NetherRoute {
                 };
             });
         }
+        /**
+         * Blazes that would see him standing here: the ones he knows of, and each blaze spawner on his map as
+         * netherroute.spawner_blazes of them at its cage (it keeps them coming while he's by it), within 24 with a clear line to
+         * his head. Death 18 (live 10:57:28 12-08): at 6 HP with nothing to eat the route climbed out of the rock by the spawner at
+         * -57, 70, 40 and across the fortress deck, "13 blaze(s) on him on the way", dead in 5 s; the land was priced by its biome only.
+         */
+        java.util.List<net.minecraft.world.phys.Vec3> blazeEyes; final Map<Long, Integer> blazeMemo = new HashMap<>(); double perBlazeHpS = -1;
+        int blazesSee(int x, int y, int z) {
+            if (blazeEyes == null) { blazeEyes = new ArrayList<>();
+                for (var e : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(64), m -> m.isAlive())) blazeEyes.add(e.getEyePosition());
+                int per = (int) com.claudemod.entity.life.Weights.w("netherroute.spawner_blazes", 2);
+                for (BlockPos q : com.claudemod.entity.life.Atlas.spots(g, level, "blaze_spawner")) if (q.distSqr(g.blockPosition()) <= 128 * 128) for (int k = 0; k < per; k++) blazeEyes.add(net.minecraft.world.phys.Vec3.atCenterOf(q).add(0, 2, 0)); }
+            if (blazeEyes.isEmpty()) return 0;
+            return blazeMemo.computeIfAbsent(key(x, y, z), k -> { net.minecraft.world.phys.Vec3 head = new net.minecraft.world.phys.Vec3(x + 0.5, y + 1.62, z + 0.5); int n = 0; net.minecraft.world.phys.Vec3 last = null; boolean lastSaw = false;
+                for (var e : blazeEyes) { if (e.distanceToSqr(head) > 24 * 24) continue; if (!e.equals(last)) { last = e; lastSaw = level.clip(new net.minecraft.world.level.ClipContext(e, head, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; } if (lastSaw) n++; }
+                return n; });
+        }
+        /** A second in the sight of one blaze, as his time: its fireballs that land (blaze.shots_per_s x blaze.shot_hit_chance, 5 through his armor and the burning after, as FortressFight prices them) at his health and food now. */
+        double blazeSecS() {
+            if (perBlazeHpS < 0) { double armor = g.getArmorValue(), tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS), fb = com.claudemod.entity.life.Weights.w("blaze.fireball_hp", 5);
+                double perB = fb * (1 - Math.min(20, Math.max(armor / 5, armor - fb / (2 + tough / 4))) / 25) + (g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? 0 : com.claudemod.entity.life.Weights.w("blaze.fire_hp", 3));
+                perBlazeHpS = com.claudemod.entity.life.Weights.w("blaze.shots_per_s", 0.6) * com.claudemod.entity.life.Weights.w("blaze.shot_hit_chance", 0.5) * com.claudemod.entity.life.Decide.hpS(g, 0, perB, perB); }
+            return perBlazeHpS;
+        }
         double minRate() { return Math.min(com.claudemod.entity.life.Weights.w("netherroute.hits_s_warped", 0.001), com.claudemod.entity.life.Weights.w("netherroute.hits_s_wastes", 0.003)); }
         /** One expected hit (a hoglin's, through his armor) at his health and food now, the rods and pearls on him in its death price: a few seconds fed and whole, most of an hour at 5 HP with nothing to eat. */
         double hitS() { if (hitS < 0) hitS = com.claudemod.entity.life.Decide.hpS(g, 0, 1, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Weights.w("netherroute.hit_hp", 6))); return hitS; }
@@ -422,7 +446,7 @@ public final class NetherRoute {
             if (dy > 1) sec += (dy - 1) * CLIMB; // steps cut up or a pillar
             if (dy < -3) sec += (-dy - 3) * DESCEND; // steps dug down, or a drop he can take
             boolean flat = Math.abs(dy) <= 3;
-            int prevPy = y; double hits = 0, stepS = len * WALK / Math.max(1, steps);
+            int prevPy = y; double hits = 0, blazeS = 0, stepS = len * WALK / Math.max(1, steps);
             for (int i = 1; i <= steps; i++) {
                 boolean dugHere = false;
                 double f = (double) i / steps;
@@ -434,7 +458,7 @@ public final class NetherRoute {
                     if (d0 > 0) { sec += d0 + com.claudemod.entity.life.Weights.w("netherroute.dig_extra_s", 1.0); digs++; dugHere = true; } // (the swing, the pickup and the hole left: the user 11-06, "digging way too much unnecessarily")
                 }
                 prevPy = py;
-                if (!dugHere) hits += stepS * rate(px, py, pz); // (out in the land: what lives there; a tunnel's step is out of it)
+                if (!dugHere) { hits += stepS * rate(px, py, pz); blazeS += stepS * blazesSee(px, py, pz); } // (out in the land: what lives there, the blazes that see the step; a tunnel's step is out of it)
                 if (dy > 0 && i == 1) { double d2 = dig(x, y + 2, z); if (d2 < 0 && solid(x, y + 2, z)) { why = "no head room"; return null; } } // (head room over him to step or pillar up)
                 if (flat || i == steps) { // what's under him on the way
                     if (!solid(px, py - 1, pz)) {
@@ -456,7 +480,7 @@ public final class NetherRoute {
                 boolean sheer = true; for (int yy = ny + 1; yy <= y; yy++) if (solid(cx, yy, cz)) { sheer = false; break; }
                 if (sheer) { float hp = -dy - 3; if (Leaps.health(g) - hp < Leaps.margin(g)) { why = "a sheer fall of " + (-dy) + " past his HP margin"; return null; } sec += 1 + hp * 1.5 * Leaps.hpPrice(g); why = "a sheer fall of " + (-dy) + ", " + (int) hp + " HP at x" + String.format("%.1f", Leaps.hpPrice(g)); }
             }
-            sec += hits * hitS();
+            sec += hits * hitS() + (blazeS > 0 ? blazeS * blazeSecS() : 0);
             return new double[] {sec, digs, puts};
         }
     }

@@ -10753,6 +10753,10 @@ public final class ClaudeBodyTest {
             case 1957: return st1957(stage, t, c, h, level, mock);
             case 1959: return st1959(stage, t, c, h, level, mock);
             case 1960: return st1960(stage, t, c, h, level, mock);
+            case 1970: return st1970(stage, t, c, h, level, mock);
+            case 1971: return st1971(stage, t, c, h, level, mock);
+            case 1972: return st1972(stage, t, c, h, level, mock);
+            case 1973: return st1973(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39108,6 +39112,175 @@ public final class ClaudeBodyTest {
             com.claudemod.entity.life.DeathLog.reset(c); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
             check(said.contains("at the pile 0 s"), "the 2 creepers on record by his pile despawned while nobody was within 128; him 100 off now: " + said + " (~" + (int) trip + " s)");
             pass(stage, t, "100 off: " + said);
+        }
+        return true;
+    }
+
+    /** Stage 1970 (live 10:47-10:50 12-08 World 18, by the blaze spawner at -57, 70, 40: a 3-high skytower walled in on top at -61, 69, 36, health 6, food 15, nothing to eat (no regen), blazes heard round it, "staying in his cover" 3+ min; the priced tunnel-out (leaveCover) never ran, its gate took a walled box or a hole, never his tower; the planner then walked him out at 6 HP into 13 blazes, death 18). Here: the Nether, his hut-topped 3-high tower on a netherrack floor, a blaze spawner 5 off (on his map), three blazes about, health 6, food 15, no food; his portal 28 off down in the rock: out of the hold, down his tower and under the rock, home alive. */
+    private static int s1970Hold, s1970Out; private static float s1970Low;
+    private static boolean st1970(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17000, 64, 13000), portal = o.offset(1, -6, -28), cage = o.offset(4, 0, 4);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1970Hold = -1; s1970Out = -1; s1970Low = 20; com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -3; cx <= 3; cx++) for (int cz = -3; cz <= 3; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(70))) if (!(e instanceof net.minecraft.world.entity.monster.Blaze) || t[0] <= 20) e.discard(); /* (the spawner's blazes stay: they're the stage) */
+        if (t[0] > 4 && t[0] <= 22) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -30; x <= 30; x++) for (int z = -40; z <= 30; z++) for (int y = -12; y <= 14; y++) nl.setBlock(o.offset(x, y, z), y < 0 && !(x >= -1 && x <= 4 && z >= -30 && z <= -26 && y >= -6 && y <= -2) ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int x = 0; x <= 3; x++) for (int y = -7; y <= -2; y++) { boolean frame = x == 0 || x == 3 || y == -7 || y == -2; nl.setBlock(o.offset(x, y, -28), frame ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2); }
+            for (int k = 0; k <= 2; k++) nl.setBlock(o.above(k), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2); /* (his tower, 3 high) */
+            for (int k = 2; k <= 4; k++) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) nl.setBlock(o.above(k).relative(d), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2); /* (its hut's walls, as digInFromArrows puts them) */
+            nl.setBlock(o.above(5).north(), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2); nl.setBlock(o.above(5), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2); /* (and its lid) */
+            nl.setBlock(cage.below(), Blocks.NETHER_BRICKS.defaultBlockState(), 2); nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); if (nl.getBlockEntity(cage) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sb) sb.setEntityId(EntityType.BLAZE, nl.getRandom());
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage); /* (he fought by it: on his map) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, 0f, 0f); c.setHealth(6); c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear();
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, portal, "him", "lit");
+        }
+        if (t[0] == 20) {
+            com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.teleportTo(nl, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, 0f, 0f);
+            var tw = new Task.Wait(20 * 600, false); c.work.towerCoverForTest(o, 3, tw); c.tasks.add(new Task.GoTo(portal, 1.5)); /* (up his walled tower, on his way home to the portal behind it, as live) */
+            for (BlockPos q : new BlockPos[] {o.offset(5, 3, 3), o.offset(3, 5, 6), o.offset(-4, 4, 4)}) { var b = EntityType.BLAZE.create(nl); b.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); b.setPersistenceRequired(); nl.addFreshEntity(b); b.setTarget(c); }
+            s1970Hold = t[0];
+        }
+        if (t[0] < 20) c.setHealth(6);
+        if (s1970Hold > 0) {
+            c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0);
+            for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(70))) if (b.getTarget() != c && c.level() == nl) b.setTarget(c);
+            if (s1970Out < 0 && t[0] > s1970Hold + 40 && !c.work.holdingCover()) { s1970Out = t[0]; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1970: out of the hold after {} s at {}", (t[0] - s1970Hold) / 20, c.blockPosition().toShortString()); }
+            s1970Low = Math.min(s1970Low, c.getHealth());
+            boolean home = c.level() != nl || c.blockPosition().closerThan(portal, 3.5);
+            check(c.isAlive(), "dead at 6 HP with nothing to eat by the blaze spawner (out of the hold " + (s1970Out < 0 ? "never" : (s1970Out - s1970Hold) / 20 + " s in") + ")");
+            if (home || !c.isAlive() || t[0] - s1970Hold >= 20 * 120) {
+                String where = c.blockPosition().toShortString(), doing = String.valueOf(c.currentTask); boolean ok = home && c.isAlive(); int out = s1970Out; float low = s1970Low;
+                for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(80))) b.discard();
+                nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c);
+                nsHome(c, h, level); c.setHealth(20);
+                check(ok, "2 min at 6 HP with nothing to eat and no regen, up his tower by a blaze spawner: not home to his portal 28 off (at " + where + ", out of the hold " + (out < 0 ? "never" : (out - s1970Hold) / 20 + " s in") + ", doing " + doing + ")");
+                pass(stage, t, "home by his portal: out of the hold " + (out - s1970Hold) / 20 + " s in, " + (t[0] - s1970Hold) / 20 + " s all told, low " + low);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1971 (live 10:45:05 and 10:46:58 12-08 World 18, 5-6 blazes about the spawner at -57, 70, 40, nothing to eat, health 19 then 14: "cover.dig_in: cover ~63 s (build 2.5 s, wait it out ~60 s); carry on ~323 s: cover"; the second built a skytower 5 off the spawner, 14 -> 6 under its blazes' fire, then held there with no regen till the planner walked him out to death 18). Here: the Nether, a blaze spawner 5 off on his map, 3 blazes in sight, health 14, food 16, nothing to eat: no "wait it out" cover by the spawner (its blazes never leave); the same blazes with no spawner on his map: cover, as before. */
+    private static boolean st1971(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17300, 64, 13300), cage = o.offset(4, 0, 4);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 2; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 4 && t[0] <= 20 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) for (int y = -6; y <= 14; y++) nl.setBlock(o.offset(x, y, z), y < 0 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            nl.setBlock(cage.below(), Blocks.NETHER_BRICKS.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(14); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+        }
+        if (t[0] == 22) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null;
+            for (BlockPos q : new BlockPos[] {o.offset(7, 3, 5), o.offset(5, 5, 8), o.offset(8, 4, 2)}) { var b = EntityType.BLAZE.create(nl); b.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); b.setPersistenceRequired(); b.setNoAi(true); nl.addFreshEntity(b); } }
+        if (t[0] > 22 && t[0] < 80) { c.setHealth(14); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0); c.tasks.clear(); c.currentTask = null; c.getLookControl().setLookAt(o.getX() + 7, o.getY() + 4, o.getZ() + 5); }
+        if (t[0] == 60) {
+            String bare = c.work.coverPaysForTest("nothing to eat", 3); /* (no spawner on his map yet: the cover as it was) */
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            String bySpawner = c.work.coverPaysForTest("nothing to eat", 3);
+            int seen = com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Blaze.class, c.getBoundingBox().inflate(24), x -> x.isAlive()).size();
+            for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(40))) b.discard();
+            com.claudemod.entity.life.Atlas.reset(c); nsHome(c, h, level); c.setHealth(20);
+            check(seen >= 3, "setup: " + seen + " blaze(s) known to him");
+            check(bare.startsWith("cover"), "control, no spawner on his map: " + bare);
+            check(bySpawner.startsWith("no cover"), "health 14, nothing to eat, 3 blazes by a blaze spawner he knows of 5 off: a cover to wait out blazes that never leave (" + bySpawner + ")");
+            pass(stage, t, "by the spawner: " + bySpawner + " | no spawner: " + bare);
+        }
+        return true;
+    }
+
+    /** Stage 1972 (death 18, live 10:57:28-10:57:47 12-08 World 18: at 6 HP, food 15, nothing to eat, "enter_portal home" by the blaze spawner at -57, 70, 40; under the rock at -57, 62, 37 the Nether route's legs climbed back up to -65, 70, 37 and on across the fortress deck: "13 blaze(s) on him on the way", dead in 5 s; NetherRoute priced the open land by its biome only, never the blazes he knows of or the spawner on his map). Here: a flat netherrack deck, a blaze spawner on his map on the straight line 32 along, two blazes by it; at 6 HP with nothing to eat the route home keeps out of their sight (under the rock or round); at 20 HP fed it may go across. */
+    private static boolean st1972(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17600, 64, 13600), to = o.offset(64, 0, 0), cage = o.offset(32, 0, 4);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -16; mx <= 96; mx += 16) for (int mz = -48; mz <= 48; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] > 4 && t[0] <= 14 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(100))) e.discard();
+        if (t[0] == 12) {
+            for (int x = -8; x <= 76; x++) for (int z = -30; z <= 30; z++) for (int y = -12; y <= 16; y++) nl.setBlock(o.offset(x, y, z), y < 0 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); if (nl.getBlockEntity(cage) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sb) sb.setEntityId(EntityType.BLAZE, nl.getRandom());
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 15) { com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.Perception.reset(c);
+            for (int x = -8; x <= 76; x += 2) for (int z = -30; z <= 30; z += 2) for (int y = -1; y <= 4; y += 4) com.claudemod.entity.life.FarSight.sawCell(c, o.getX() + x, o.getY() + y, o.getZ() + z); /* (the deck and the air over it: ground he's seen, as live, where he'd fought all day) */
+            for (BlockPos q : new BlockPos[] {cage.offset(-2, 3, -1), cage.offset(2, 4, 2)}) { var b = EntityType.BLAZE.create(nl); b.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); b.setPersistenceRequired(); b.setNoAi(true); nl.addFreshEntity(b); } }
+        if (t[0] > 15 && t[0] < 40) { c.getLookControl().setLookAt(cage.getX() + 0.5, cage.getY() + 3, cage.getZ() + 0.5); c.tasks.clear(); c.currentTask = null; }
+        if (t[0] == 40) {
+            c.setHealth(6f); c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0f);
+            var weak = com.claudemod.entity.nav.NetherRoute.plan(c, nl, c.blockPosition(), to);
+            c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5f); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 16));
+            var well = com.claudemod.entity.nav.NetherRoute.plan(c, nl, c.blockPosition(), to);
+            net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atCenterOf(cage).add(0, 2, 0);
+            int[] seen = new int[2]; StringBuilder[] wk = {new StringBuilder(), new StringBuilder()}; int k = 0;
+            for (var pl : new com.claudemod.entity.nav.NetherRoute.Plan[] {weak, well}) { if (pl != null) { BlockPos prev = o; for (BlockPos l : pl.legs()) { for (int i = 1; i <= 8; i++) { net.minecraft.world.phys.Vec3 q = new net.minecraft.world.phys.Vec3(prev.getX() + 0.5 + (l.getX() - prev.getX()) * i / 8.0, prev.getY() + (l.getY() - prev.getY()) * i / 8.0 + 1.62, prev.getZ() + 0.5 + (l.getZ() - prev.getZ()) * i / 8.0); if (q.distanceTo(eye) <= 24 && nl.clip(new net.minecraft.world.level.ClipContext(eye, q, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) seen[k]++; } prev = l; wk[k].append(l.getX() - o.getX()).append(',').append(l.getY() - o.getY()).append(',').append(l.getZ() - o.getZ()).append(' '); } } k++; }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(100))) e.discard();
+            nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20f);
+            nsHome(c, h, level);
+            check(weak != null && well != null, "no route (weak " + (weak != null) + ", well " + (well != null) + ")");
+            check(seen[0] <= 2, "at 6 HP, nothing to eat: the route home goes " + seen[0] + " samples in the blaze spawner's sight (legs " + wk[0] + ", ~" + (int) weak.seconds() + " s, " + weak.digs() + " dug, " + weak.ms() + " ms)");
+            check(well.seconds() <= weak.seconds(), "at 20 HP fed the route (~" + (int) well.seconds() + " s) is dearer than at 6 HP (~" + (int) weak.seconds() + " s)");
+            pass(stage, t, "at 6 HP out of its sight (~" + (int) weak.seconds() + " s, " + weak.digs() + " dug, " + weak.ms() + " ms, legs " + wk[0] + "); at 20 HP fed ~" + (int) well.seconds() + " s, " + seen[1] + " samples in its sight, " + well.ms() + " ms");
+        }
+        return true;
+    }
+
+    /** Stage 1973 (death 18, live 10:57:13-10:57:47 12-08 World 18: out of his cover by the blaze spawner at -57, 70, 40 at 6 HP, food 15, nothing to eat, "enter_portal home" 59 off: down into the basalt, then the route's legs climbed back out to -65, 70, 37 and across the fortress deck in the spawner's sight, "13 blaze(s) on him on the way", dead in 5 s). Here: him in a pocket in the rock under a netherrack deck, a live blaze spawner on the deck 5 off (on his map) with three blazes, his portal on the deck 56 off: home alive. */
+    private static int s1973Start; private static float s1973Low;
+    private static boolean st1973(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17900, 64, 13900), portal = o.offset(56, 0, 0), cage = o.offset(4, 0, 4), me = o.offset(0, -3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1973Start = -1; s1973Low = 20; com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int mx = -16; mx <= 80; mx += 16) for (int mz = -32; mz <= 32; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 2, o.offset(mx, 0, mz));
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(90))) if (!(e instanceof net.minecraft.world.entity.monster.Blaze) || t[0] <= 20) e.discard();
+        if (t[0] > 4 && t[0] <= 22) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(90))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -12; x <= 72; x++) for (int z = -30; z <= 30; z++) for (int y = -14; y <= 16; y++) nl.setBlock(o.offset(x, y, z), y < 0 && !(x == 0 && z == 0 && (y == -3 || y == -2)) ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int x = 55; x <= 58; x++) for (int y = -1; y <= 4; y++) { boolean frame = x == 55 || x == 58 || y == -1 || y == 4; nl.setBlock(o.offset(x, y, 0), frame ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2); }
+            nl.setBlock(cage.below(), Blocks.NETHER_BRICKS.defaultBlockState(), 2); nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); if (nl.getBlockEntity(cage) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sb) sb.setEntityId(EntityType.BLAZE, nl.getRandom());
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage); /* (he fought by it: on his map) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); c.setHealth(6); c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear();
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, portal, "him", "lit");
+        }
+        if (t[0] == 15) { com.claudemod.entity.nav.Route.forgetTrail(c); for (int x = -12; x <= 72; x += 2) for (int z = -30; z <= 30; z += 2) for (int y = -1; y <= 4; y += 4) com.claudemod.entity.life.FarSight.sawCell(c, o.getX() + x, o.getY() + y, o.getZ() + z); } /* (the deck and the air over it: ground he's seen, as live) */
+        if (t[0] == 20) {
+            com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); c.setHealth(6);
+            for (BlockPos q : new BlockPos[] {cage.offset(-2, 3, -1), cage.offset(2, 4, 2), cage.offset(1, 2, -3)}) { var b = EntityType.BLAZE.create(nl); b.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); b.setPersistenceRequired(); nl.addFreshEntity(b); }
+        }
+        if (t[0] == 40) { c.tasks.add(new Task.GoTo(portal, 1.5)); s1973Start = t[0]; } /* (home through his portal, as the planner's enter_portal home walked him) */
+        if (t[0] < 40) { c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0); c.setHealth(6); }
+        if (s1973Start > 0) {
+            c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0);
+            s1973Low = Math.min(s1973Low, c.getHealth());
+            boolean home = c.level() != nl || c.blockPosition().closerThan(portal, 3.5);
+            check(c.isAlive(), "dead at 6 HP with nothing to eat on the way home past the blaze spawner (" + (t[0] - s1973Start) / 20 + " s in, at " + c.blockPosition().toShortString() + ")");
+            if (home || t[0] - s1973Start >= 20 * 180) {
+                String where = c.blockPosition().toShortString(), doing = String.valueOf(c.currentTask); float low = s1973Low;
+                for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(100))) b.discard();
+                nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c);
+                nsHome(c, h, level); c.setHealth(20);
+                check(home, "3 min at 6 HP with nothing to eat: not home to his portal 56 off past the blaze spawner (at " + where + ", doing " + doing + ", low " + low + ")"); check(low >= 5, "home at 6 HP with nothing to eat, but a fireball landed on the way past the blaze spawner: low " + low + " (death 18's walk, alive by luck)");
+                pass(stage, t, "home past the blaze spawner in " + (t[0] - s1973Start) / 20 + " s, low " + low);
+            }
         }
         return true;
     }

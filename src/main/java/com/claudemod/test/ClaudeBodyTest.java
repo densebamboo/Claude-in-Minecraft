@@ -10748,6 +10748,7 @@ public final class ClaudeBodyTest {
             case 1951: return st1951(stage, t, c, h, level, mock);
             case 1952: return st1952(stage, t, c, h, level, mock);
             case 1954: return st1954(stage, t, c, h, level, mock);
+            case 1955: return st1955(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38962,6 +38963,42 @@ public final class ClaudeBodyTest {
             check(r.contains("blaze spawner"), "the leave doesn't say why (the blaze spawner): " + r);
             check(told.contains("blaze spawner") && left.contains("LEFT"), "the planner isn't told the pile was left for the blaze spawner: checklist [" + told + "], clocks [" + left + "]");
             pass(stage, t, r + " | clocks: " + left);
+        }
+        return true;
+    }
+
+    /** Stage 1955 (D2D death 16 of World 18, live 06:58:37-07:00:50 12-08: on "enter_portal home" for food with 0 meals, 48 off his portal, a blaze 3 below him behind the fortress's walls hit him: "blaze.walk_on: walk on ~516 s; fight back ~146 s: fight back"; "can hit false, walkable false", no bow: 2 min of its fireballs, 20 -> 8, no regen at hunger 17, then magma cubes knocked him into lava at 6, burned to death). Here: him walking a leg home, no food, no bow, no shield, armor 17, health 18; a blaze 4 below and 7 off sealed in bedrock (no way to it) hits him. He walks on, no fight armed. */
+    private static net.minecraft.world.entity.monster.Blaze s1955B; private static double s1955X;
+    private static boolean st1955(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15400, 64, 11000);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.FortressFight.reset(c); s1955B = null; }
+        if (t[0] < 29) nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int cx = 0; cx <= 2; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 30 && t[0] % 10 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) if (e != s1955B) e.discard();
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            for (int x = -4; x <= 30; x++) for (int z = -4; z <= 12; z++) for (int y = -7; y <= 16; y++) nl.setBlock(o.offset(x, y, z), y < 0 && Math.abs(z) <= 2 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int x = 5; x <= 7; x++) for (int z = 5; z <= 7; z++) for (int y = -6; y <= -2; y++) nl.setBlock(o.offset(x, y, z), x == 6 && z == 6 && (y == -5 || y == -4 || y == -3) ? Blocks.AIR.defaultBlockState() : Blocks.BEDROCK.defaultBlockState(), 2); /* (the blaze's cell: sealed, no way to it) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 41));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(18); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false;
+        }
+        if (t[0] == 29) { s1955B = net.minecraft.world.entity.EntityType.BLAZE.create(nl); s1955B.moveTo(o.getX() + 6.5, o.getY() - 4, o.getZ() + 6.5, 0, 0); s1955B.setNoAi(true); s1955B.setNoGravity(true); s1955B.setPersistenceRequired(); nl.addFreshEntity(s1955B); }
+        if (t[0] == 39) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = new com.claudemod.entity.life.Skills.Step("enter_portal", "home", 1, "near_you"); c.tasks.add(new Task.GoTo(o.offset(24, 0, 0), 1.0)); }
+        if (t[0] == 40) { s1955B.setTarget(c); c.setHealth(18); c.getFoodData().setSaturation(0f); /* (after him, as live: "on him"; no fast regen) */ com.claudemod.entity.life.FortressFight.observe(c, nl); c.urgentAttacker = s1955B.getUUID(); s1955X = c.getX(); } // (a fireball from it landed: the hurt handler names it so)
+        if (t[0] > 40) {
+            boolean fighting = c.currentTask instanceof Task.Attack a && a.target().equals(s1955B.getUUID()) || c.tasks.stream().anyMatch(x -> x instanceof Task.Attack a2 && a2.target().equals(s1955B.getUUID()));
+            if (fighting || t[0] >= 100) {
+                double moved = c.getX() - s1955X; s1955B.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; c.lastStep = null;
+                for (int x = -4; x <= 30; x++) for (int z = -4; z <= 12; z++) for (int y = -7; y <= 16; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); com.claudemod.entity.life.FortressFight.reset(c);
+                check(!fighting, "on his way home with no food, hit by a blaze sealed off below him (no way to it, no bow): a fight armed with it instead of the walk on");
+                check(moved > 3, "hit by a blaze he can't get to: not walking on (" + String.format("%.1f", moved) + " blocks in 3 s)");
+                nsHome(c, h, level); pass(stage, t, "walked on " + String.format("%.1f", moved) + " blocks, no fight with a blaze out of his reach");
+            }
         }
         return true;
     }

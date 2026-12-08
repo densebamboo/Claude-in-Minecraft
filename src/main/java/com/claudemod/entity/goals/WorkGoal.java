@@ -607,7 +607,7 @@ public class WorkGoal extends Goal {
                 if (still) { current = new Task.Flee(60); g.currentTask = current; ticks = 0; stuck = 0; lastDist = Double.MAX_VALUE; }
                 sdSay("blazehigh", "[Claude fight] hit by a Blaze {} up and {} off, out of sword reach and no bow (health {}): {} (WorkGoal.tick)", (int) (bh.getY() - g.getY()), (int) bh.distanceTo(g), (int) g.getHealth(), still ? "out of its sight, not a stand under it" : "on with the walk, no stand under it"); g.urgentAttacker = null; return;
             }
-            if (foe instanceof net.minecraft.world.entity.monster.Blaze bw && !(current instanceof Task.Attack) && (current instanceof Task.GoTo || g.tasks.peek() instanceof Task.GoTo) && bw.distanceTo(g) > 4 && !g.commandActive && (g.lastStep == null || !g.lastStep.skill().equals("blaze_rods")) && blazeWalkOnPays()) { // a blaze hit on a walk that isn't the blaze job: a player walks on out of its sight (D2D death 24, live 17:56-18:08 11-10: home for food, "fighting back: Blaze" 26 off, 14 min of cover fights, dead; stage 1471)
+            if (foe instanceof net.minecraft.world.entity.monster.Blaze bw && !(current instanceof Task.Attack) && (current instanceof Task.GoTo || g.tasks.peek() instanceof Task.GoTo) && bw.distanceTo(g) > 4 && !g.commandActive && (g.lastStep == null || !g.lastStep.skill().equals("blaze_rods")) && blazeWalkOnPays(bw)) { // a blaze hit on a walk that isn't the blaze job: a player walks on out of its sight (D2D death 24, live 17:56-18:08 11-10: home for food, "fighting back: Blaze" 26 off, 14 min of cover fights, dead; stage 1471)
                 sdSay("blazewalkon", "[Claude fight] hit by a Blaze {} off on the way ({}, health {}): walking on out of its sight, not a fight off the job (WorkGoal.tick)", (int) bw.distanceTo(g), g.lastStep == null ? "no step" : g.lastStep.skill() + " " + g.lastStep.target(), (int) g.getHealth()); g.urgentAttacker = null; return;
             }
             if (foe instanceof net.minecraft.world.entity.monster.Blaze && g.tickCount - blazeRetreatTick < 200 && !(current instanceof Task.Attack) && foe.distanceTo(g) > w("fight.on_him_blocks", 3)) { /* (one in his reach touching him follows him out of anyone's sight: the fight is re-priced, never walked on through it; D2D death 06:13:38 11-13, "still going" 3 times, 14 -> 2) */ // walking out of their sight: a fireball doesn't turn him back to fight (each hit re-armed the fight, the fight re-queued the walk; he stood on a fence burning 13 -> 0, World 15 12:40)
@@ -7624,7 +7624,7 @@ public class WorkGoal extends Goal {
             com.claudemod.entity.life.Decide.Option.of("out of its sight", w("blaze.hide_s", 15), "a hide, then the job")));
         return pick == null || pick.name().equals("work on");
     }
-    private boolean blazeWalkOnPays() {
+    private boolean blazeWalkOnPays(net.minecraft.world.entity.monster.Blaze hitter) {
         var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
         int n = Math.max(1, blz.size());
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD), fed = com.claudemod.director.ClaudeLife.foodToEat(g, true) != null;
@@ -7632,9 +7632,12 @@ public class WorkGoal extends Goal {
         double fb = w("blaze.fireball_hp", 5), perB = fb * (1 - Math.min(20, Math.max(armor / 5.0, armor - fb / (2 + tough / 4))) / 25) + w("blaze.fire_hp", 3);
         double walkHp = n * w("blaze.walk_on_sight_s", 6) * w("blaze.shots_per_s", 0.6) * w("blaze.shot_hit_chance", 0.5) * perB * (shield ? w("blaze.shield_factor", 0.4) : 1); // shortcut: a flat time in their sight, not his route's own sight line; upgrade if walk-ons get caught in long sight
         double on = com.claudemod.entity.life.FortressFight.fightS(g, g.getHealth(), armor, tough, shield, fed, 0, n) - com.claudemod.entity.life.FortressFight.fightS(g, g.getMaxHealth(), armor, tough, shield, true, 0, n);
+        String onWhy = "the kills now over the same kills later, fed and at full health";
+        boolean bow = g.inventory.count(x -> x.is(net.minecraft.world.item.Items.BOW)) > 0 && g.inventory.count(x -> x.is(net.minecraft.world.item.Items.ARROW)) > 0;
+        if (!bow && !canGetTo(hitter)) { double standHp = walkHp * w("fight.unreachable_s", 120) / w("blaze.walk_on_sight_s", 6); on = com.claudemod.entity.life.Decide.hpS(g, 0, standHp, perB); onWhy = "no fight to be had: it's out of his reach (no way to it, no bow), ~" + Math.round(standHp) + " HP of its fireballs while he stands in its sight"; } // (the kills were priced as if he could make them: D2D death 16 of World 18, live 06:58:37 12-08, "fight back ~146 s" on a blaze 3 below behind the fortress's walls, "can hit false, walkable false", 2 min of fireballs, 20 -> 8 with no food; stage 1955)
         double walk = com.claudemod.entity.life.Decide.hpS(g, 0, walkHp, perB);
         var pick = com.claudemod.entity.life.Decide.choose(g, "blaze.walk_on", n + " blaze(s) on him on the way, health " + (int) g.getHealth() + ", armor " + (int) armor + (shield ? ", a shield" : ""), true, java.util.List.of(
-            com.claudemod.entity.life.Decide.Option.of("walk on", walk, "out of their sight, ~" + Math.round(walkHp) + " HP of fireballs"), com.claudemod.entity.life.Decide.Option.of("fight back", on, "the kills now over the same kills later, fed and at full health")));
+            com.claudemod.entity.life.Decide.Option.of("walk on", walk, "out of their sight, ~" + Math.round(walkHp) + " HP of fireballs"), com.claudemod.entity.life.Decide.Option.of("fight back", on, onWhy)));
         return pick != null && pick.name().equals("walk on");
     }
     /** The nearest cell on foot no blaze sees (FortressFight.sees), 24 steps out, never through lava; steps in dist. Null: none. */

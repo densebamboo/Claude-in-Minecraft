@@ -1459,6 +1459,7 @@ public class WorkGoal extends Goal {
                 if (tasks.size() > 1) { queueWay(tasks, "WorkGoal.walkTo"); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] route to {} found on foot ({} walks, {} waypoints): acts {} -> {} (WorkGoal.walkTo)", pos.toShortString(), plan.walks(), tasks.size() - 1, plan.acts(), tasks); return true; }
             } else if (towerTo(pos, feetCell, scaff0)) { return true;
             } else if (bendWay(pos, within, feetCell, scaff0, mode)) { return true;
+            } else if (scaff0.isEmpty() && chestBlocks(pos, within)) { return true;
             } else if (level().dimension() == net.minecraft.world.level.Level.NETHER && com.claudemod.entity.life.FortressScout.bores(g, level()) && Math.abs(pos.getX() - feetCell.getX()) + Math.abs(pos.getZ() - feetCell.getZ()) >= 3
                     && !boreLineStopped(feetCell, pos)) { // the user 11-05: "he should be able to bridge over lava"; no walk there: straight there, lava paved and rock dug (review-186/192, live 13:06 the walk home ended 27 off at a lava gap)
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no walk to {} from {} ({}): straight there instead, the lava paved and the rock dug (WorkGoal.walkTo)", pos.toShortString(), feetCell.toShortString(), mode);
@@ -2294,6 +2295,20 @@ public class WorkGoal extends Goal {
     /** What he towers up and bridges with, like a player: dirt, cobblestone or cobbled deepslate. Never wood. */
     /** The block he towers, walls and bridges with right now (stage 1568). */
     public ItemStack scaffoldNow() { return scaffoldBlock(); }
+    private BlockPos chestBlocksFor; private int chestBlocksAt = -100000;
+    /** No block on him and no way without one: building blocks out of his own chest close by first, then the walk again, like a player back at his base with an empty pack (rehearsal 02:34 12-08 of the run back after death 14: respawned bare at his mine's bed, his stairs' foot 2 up, "no way ... 0 blocks to put" for minutes, 32+ blocks in his chest 9 off; stage 1950). Once a minute a spot: a chest that gave none isn't gone back to. */
+    private boolean chestBlocks(BlockPos pos, double within) {
+        if (pos.equals(chestBlocksFor) && g.tickCount - chestBlocksAt < 1200) return false;
+        java.util.Set<net.minecraft.world.item.Item> build = java.util.Set.of(net.minecraft.world.item.Items.COBBLED_DEEPSLATE, net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.DEEPSLATE, net.minecraft.world.item.Items.STONE, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.NETHERRACK, net.minecraft.world.item.Items.ANDESITE, net.minecraft.world.item.Items.DIORITE, net.minecraft.world.item.Items.GRANITE, net.minecraft.world.item.Items.TUFF, net.minecraft.world.item.Items.BLACKSTONE);
+        for (var sp : com.claudemod.entity.life.ChestLedger.where(g, (ServerLevel) g.level(), s -> build.contains(s.getItem()))) {
+            if (sp.dist() > w("walk.chest_blocks_reach", 32)) break;
+            chestBlocksFor = pos.immutable(); chestBlocksAt = g.tickCount; int n = Math.min(sp.count(), 64);
+            g.tasks.addFirst(new Task.GoTo(pos, within)); g.tasks.addFirst(new Task.Chest(sp.pos(), true, sp.item(), n)); g.tasks.addFirst(new Task.GoTo(sp.pos(), 2));
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no way to {} from {} with no block on him: {} {} out of his chest at {} ({} off) first, then the walk again (WorkGoal.chestBlocks)", pos.toShortString(), g.blockPosition().toShortString(), n, com.claudemod.entity.life.Crafting.name(sp.item()), sp.pos().toShortString(), sp.dist());
+            return true;
+        }
+        return false;
+    }
     private ItemStack scaffoldBlock() {
         ItemStack s = scaffoldBlock0(); if (s.getCount() >= 6) return s;
         for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) return w0; } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)

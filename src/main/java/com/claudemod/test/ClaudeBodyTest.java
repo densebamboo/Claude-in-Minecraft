@@ -10744,6 +10744,7 @@ public final class ClaudeBodyTest {
             case 1947: return st1947(stage, t, c, h, level, mock);
             case 1948: return st1948(stage, t, c, h, level, mock);
             case 1949: return st1949(stage, t, c, h, level, mock);
+            case 1950: return st1950(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38826,6 +38827,40 @@ public final class ClaudeBodyTest {
             check(inNether, "setup: not in the Nether (" + c.level().dimension() + ")");
             check(kept, "his overworld chest with 5 blaze rods at " + s1949P.toShortString() + " struck off his ledger by the Nether's netherrack at that x/y/z");
             pass(stage, t, "his overworld chest stays on his books while he stands by its x/y/z in the Nether");
+        }
+        return true;
+    }
+
+    /** Stage 1950 (rehearsal 02:34 12-08 of the run back after death 14, World 18 copy, and live 02:30:45: respawned bare at his mine's bed at -87, -58, 111, his stairs' foot 2 up from the nook's floor (the spruce log he pillared there at 22:33 12-07 taken back up), "no way: every cell reachable tried (... 0 blocks to put)" and "no way to dig, bridge or pillar to it found" for minutes, back and forth to the lava by his nook, 32+ blocks in his chest 9 off never fetched). Here: a pen of bedrock, the way out a 2-high step, nothing on him, his chest 4 off with 32 cobbled deepslate: he takes blocks from it and is up the step at a player's pace. */
+    private static BlockPos s1950Chest;
+    private static boolean st1950(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), goal = o.offset(6, 2, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.ChestLedger.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            for (int x = -6; x <= 12; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -1, z), Blocks.BEDROCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = -4; x <= 9; x++) for (int z = -4; z <= 4; z++) for (int y = 0; y <= 5; y++) {
+                boolean wall = x == -4 || x == 9 || Math.abs(z) == 4, step = x >= 3 && y <= 1; /* (the pen's walls; past x 2 the floor is 2 up: the stairs' foot) */
+                if (wall || step) level.setBlock(o.offset(x, y, z), Blocks.BEDROCK.defaultBlockState(), 2); }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            s1950Chest = o.offset(-3, 0, 2).immutable(); level.setBlock(s1950Chest, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(s1950Chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity cb) cb.setItem(0, new ItemStack(Items.COBBLED_DEEPSLATE, 32));
+            c.storageChests.add(s1950Chest);
+            java.util.Map<net.minecraft.world.item.Item, Integer> in = new java.util.HashMap<>(); in.put(Items.COBBLED_DEEPSLATE, 32);
+            com.claudemod.entity.life.ChestLedger.book(c).put(s1950Chest, new com.claudemod.entity.life.ChestLedger.Entry(level.dimension().location().toString(), in, level.getGameTime()));
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 12) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 0.8));
+        if (t[0] > 12) c.nextPlanTick = c.tickCount + 20 * 600;
+        boolean up = t[0] > 12 && c.getY() >= goal.getY() - 0.01 && c.blockPosition().getX() >= o.getX() + 3;
+        if (up || t[0] == 12 + 20 * 25) {
+            int taken = c.getInventory().countItem(Items.COBBLED_DEEPSLATE); int secs = (t[0] - 12) / 20;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.storageChests.remove(s1950Chest); com.claudemod.entity.life.ChestLedger.reset(c); c.getInventory().clearContent();
+            for (int x = -6; x <= 12; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            flatBox(h);
+            check(up, "nothing on him, his stairs' foot 2 up, his chest 4 off with 32 cobbled deepslate: not up the step in 25 s (" + taken + " cobbled deepslate on him)");
+            check(secs <= 15, "up the step, but in " + secs + " s (a player: the chest and one block down, ~6 s)");
+            pass(stage, t, "blocks out of his chest, up the step in " + secs + " s");
         }
         return true;
     }

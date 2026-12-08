@@ -10743,6 +10743,7 @@ public final class ClaudeBodyTest {
             case 1946: return st1946(stage, t, c, h, level, mock);
             case 1947: return st1947(stage, t, c, h, level, mock);
             case 1948: return st1948(stage, t, c, h, level, mock);
+            case 1949: return st1949(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -38798,6 +38799,33 @@ public final class ClaudeBodyTest {
             check(!String.valueOf(dawn).contains("first light"), "at dawn the hold still on: \"" + dawn + "\"");
             check(String.valueOf(dawn).contains(d.at.toShortString()), "at dawn the run is for another pile: \"" + dawn + "\"");
             pass(stage, t, "night: " + night + " | 23600: " + early + " | dawn: " + dawn);
+        }
+        return true;
+    }
+
+    /** Stage 1949 (live 20:36:36-20:37:01 12-07, World 18: 5 blaze rods into his storage chest at -33, 71, -3 by the overworld portal, through it, and in the Nether 18 off the same x/y/z "his chest at -33, 71, -3 is gone (he sees the spot): off his ledger"; the rods' count fell from 6 to 1 ("6 rod(s) to go"). ChestLedger.tick checks his storage and station spots within 24, and those carry no dimension: the Nether's block at that spot read as his chest gone. The same at 20:26:10 seconds after a crossing). Here: his overworld chest on his books with 5 rods at a spot, him in the Nether at that x/y/z with netherrack there: the chest stays on his books. */
+    private static BlockPos s1949P;
+    private static boolean st1949(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos pad = new BlockPos(4100, 100, 4100);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.ChestLedger.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) { nether.setBlockAndUpdate(pad.offset(x, -1, z), Blocks.OBSIDIAN.defaultBlockState()); for (int y = 0; y <= 4; y++) nether.setBlockAndUpdate(pad.offset(x, y, z), Blocks.AIR.defaultBlockState()); }
+            s1949P = pad.offset(3, 0, 0); nether.setBlockAndUpdate(s1949P, Blocks.NETHERRACK.defaultBlockState()); /* (the Nether's own block at his chest's x/y/z) */
+            c.storageChests.add(s1949P);
+            java.util.Map<net.minecraft.world.item.Item, Integer> in = new java.util.HashMap<>(); in.put(Items.BLAZE_ROD, 5);
+            com.claudemod.entity.life.ChestLedger.book(c).put(s1949P, new com.claudemod.entity.life.ChestLedger.Entry(level.dimension().location().toString(), in, level.getGameTime()));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.teleportTo(nether, pad.getX() + 0.5, pad.getY(), pad.getZ() + 0.5, -90f, 0f);
+        }
+        if (t[0] >= 10 && t[0] < 80) nether.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pad), 3, pad);
+        if (t[0] == 80) {
+            boolean inNether = c.level() == nether, kept = com.claudemod.entity.life.ChestLedger.book(c).containsKey(s1949P);
+            com.claudemod.entity.life.ChestLedger.reset(c); c.storageChests.remove(s1949P);
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f);
+            check(inNether, "setup: not in the Nether (" + c.level().dimension() + ")");
+            check(kept, "his overworld chest with 5 blaze rods at " + s1949P.toShortString() + " struck off his ledger by the Nether's netherrack at that x/y/z");
+            pass(stage, t, "his overworld chest stays on his books while he stands by its x/y/z in the Nether");
         }
         return true;
     }

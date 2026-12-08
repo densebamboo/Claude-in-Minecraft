@@ -89,6 +89,8 @@ public final class ChestLedger {
         if (before == null || !before.items().equals(m)) ClaudeMod.LOGGER.info("[Claude ledger] his chest at {}: {}", p.toShortString(), m.isEmpty() ? "empty" : names(m, 99));
     }
 
+    /** A chest or furnace of his on his books at p, in another dimension than d. */
+    static boolean elsewhere(ClaudeEntity g, BlockPos p, String d) { Entry e = book(g).get(p); if (e == null) e = furnaceBook(g).get(p); return e != null && !e.dim().equals(d); }
     public static void forget(ClaudeEntity g, BlockPos p, String why) {
         if (book(g).remove(p) != null) ClaudeMod.LOGGER.info("[Claude ledger] his chest at {} {}: off his ledger", p.toShortString(), why);
     }
@@ -207,8 +209,8 @@ public final class ChestLedger {
         Set<BlockPos> cand = new HashSet<>();
         for (var e : b.entrySet()) if (e.getValue().dim().equals(d) && e.getKey().distSqr(me) <= 24 * 24) cand.add(e.getKey());
         for (var e : furnaceBook(g).entrySet()) if (e.getValue().dim().equals(d) && e.getKey().distSqr(me) <= 24 * 24) cand.add(e.getKey()); // (a furnace on his book: gone from its spot is seen like a chest's)
-        for (BlockPos p : g.myStations) if (p.distSqr(me) <= 24 * 24) cand.add(p);
-        for (BlockPos p : g.storageChests) if (p.distSqr(me) <= 24 * 24) cand.add(p);
+        for (BlockPos p : g.myStations) if (p.distSqr(me) <= 24 * 24 && !elsewhere(g, p, d)) cand.add(p);
+        for (BlockPos p : g.storageChests) if (p.distSqr(me) <= 24 * 24 && !elsewhere(g, p, d)) cand.add(p); /* (his spots carry no dimension: a chest of his on his books in another world isn't this spot's. Live 20:37:01 12-07: in the Nether 18 off the x/y/z of his overworld chest, "is gone (he sees the spot)", 5 blaze rods off his count; stage 1949) */
         Set<BlockPos> open = openNow.computeIfAbsent(g.getUUID(), k -> new HashSet<>());
         for (BlockPos p : cand) {
             if (!level.isLoaded(p)) continue;

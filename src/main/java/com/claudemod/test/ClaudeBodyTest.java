@@ -10752,6 +10752,7 @@ public final class ClaudeBodyTest {
             case 1956: return st1956(stage, t, c, h, level, mock);
             case 1957: return st1957(stage, t, c, h, level, mock);
             case 1959: return st1959(stage, t, c, h, level, mock);
+            case 1960: return st1960(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39085,6 +39086,28 @@ public final class ClaudeBodyTest {
             check(dark, "setup: the pocket isn't dark under the ground and loaded");
             check(pick != null && pick.at.equals(pile), "his iron pile in a dark pocket 130 off, its clock running, him with nothing: next() took " + (pick == null ? "none" : pick.dim + " " + pick.at.toShortString()) + " (the run ~" + (int) trip + " s: " + said + ")");
             pass(stage, t, "next: the pile under the ground, the run ~" + (int) trip + " s: " + said);
+        }
+        return true;
+    }
+
+    /** Stage 1960 (live 09:34:17-09:38:33 12-08, death 17's iron pile at 49, 14, 106: 130 off it "at the pile 0 s" (nobody within 128: the creepers on record despawned), then within 128 "at the pile 1173 s" for the same 2 creepers, the pile passed over for the frozen Nether one 47 s, the iron despawned with him 35 off). Here: a pile with 2 creepers on record, its chunk running, him 130 off, then 100 off: still nothing at the pile. */
+    private static boolean st1960(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)), pile = me.offset(130, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] >= 5 && t[0] < 40) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 2, pile);
+        if (t[0] == 10) { c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() - 150.5, me.getY() + 40, me.getZ() + 0.5); }
+        if (t[0] == 20) {
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var dw = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("overworld", pile, level.getGameTime() - 20 * 30, "iron_boots, iron_helmet, iron_leggings, iron_pickaxe, shield", "pending", 0);
+                dw.threat = 2; dw.creepers = 2; com.claudemod.entity.life.DeathLog.of(c).add(dw); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            com.claudemod.entity.life.DeathLog.tripS(c, "overworld", pile); /* (130 off: nobody within 128 of it) */
+            c.teleportTo(pile.getX() - 99.5, pile.getY(), pile.getZ() + 0.5);
+        }
+        if (t[0] == 25) {
+            double trip = com.claudemod.entity.life.DeathLog.tripS(c, "overworld", pile); String said = com.claudemod.entity.life.DeathLog.lastTripSaid;
+            com.claudemod.entity.life.DeathLog.reset(c); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            check(said.contains("at the pile 0 s"), "the 2 creepers on record by his pile despawned while nobody was within 128; him 100 off now: " + said + " (~" + (int) trip + " s)");
+            pass(stage, t, "100 off: " + said);
         }
         return true;
     }

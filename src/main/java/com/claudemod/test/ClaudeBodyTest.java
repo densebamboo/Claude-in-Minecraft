@@ -10758,6 +10758,7 @@ public final class ClaudeBodyTest {
             case 1972: return st1972(stage, t, c, h, level, mock);
             case 1973: return st1973(stage, t, c, h, level, mock);
             case 1961: return st1961(stage, t, c, h, level, mock);
+            case 1962: return st1962(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39305,6 +39306,33 @@ public final class ClaudeBodyTest {
             com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             check(pick == null, "in the overworld, his Nether pile 13 off a blaze spawner he knows of (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s): next() took it through the portal");
             pass(stage, t, "next: none (worth ~" + (int) worth + " s, the run ~" + (int) trip + " s)");
+        }
+        return true;
+    }
+
+    /** Stage 1962 (live 19:46-19:52 12-08 at 28,70,335, World 18: in the morning sun, two spiders under his skytower's ring 2 off, not after him ("on him false", light ~0.78); the walk off it read them as "2 hostile(s) between him and 18, 64, 336, no way round: clearing them", a fight he couldn't reach from inside his walls, FIGHT NO EFFECT every 47 s, STUCK at 180 s; why no way round was found there isn't on the log, so the corridor here leaves none). Here: two calm spiders by day standing along a 3-wide walled corridor he walks down: no fight queued with them, he walks on past. */
+    private static int st1962T0;
+    private static boolean st1962(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos from = h.absolutePos(new BlockPos(1, 2, 8)), to = h.absolutePos(new BlockPos(14, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); st1962T0 = -1; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); }
+        if (t[0] == 10) {
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { for (int yy = -4; yy <= 1; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.STONE); for (int yy = 2; yy <= 13; yy++) h.setBlock(new BlockPos(x, yy, z), z < 7 || z > 9 ? (yy <= 6 ? Blocks.BEDROCK : Blocks.AIR) : Blocks.AIR); }
+            level.setDayTime(1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 4));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5); mock[0].teleportTo(from.getX() + 0.5, from.getY() + 40, from.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 12) for (var sp : new BlockPos[] {new BlockPos(7, 2, 9), new BlockPos(9, 2, 9)}) { var s = (net.minecraft.world.entity.monster.Spider) h.spawn(EntityType.SPIDER, sp); s.setPersistenceRequired(); s.setNoAi(true); } // (standing still by the wall, as live: "it moving false")
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new Task.GoTo(to, 1.5)); st1962T0 = t[0]; }
+        if (st1962T0 > 0 && t[0] > st1962T0 + 2) {
+            var sps = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Spider.class, c.getBoundingBox().inflate(16));
+            String light = sps.isEmpty() ? "-" : String.format("%.2f", sps.get(0).getLightLevelDependentMagicValue());
+            check(c.isAlive(), "dead");
+            check(!(c.currentTask instanceof Task.Attack), "a fight queued with a calm spider in the light (light " + light + ") on his way, " + (t[0] - st1962T0) / 20 + " s in: " + c.currentTask);
+            if (c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) < 2.5) { for (var s : sps) s.discard(); c.tasks.clear(); c.dropCurrent = true; pass(stage, t, "past two calm spiders and there in " + (t[0] - st1962T0) / 20 + " s (light " + light + ")"); }
+            else check(t[0] - st1962T0 < 20 * 20, "20 s and not down the corridor to the spot 13 off (at " + c.blockPosition().toShortString() + ", " + c.currentTask + ")");
         }
         return true;
     }

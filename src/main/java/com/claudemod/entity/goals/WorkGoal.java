@@ -5600,18 +5600,20 @@ public class WorkGoal extends Goal {
         return who;
     }
     /** A piglin after no one with gold on him: no threat till it turns on him (live 16:07:37 11-12, review 161022-52: a crossbow piglin 9 off with no target counted on him in gold boots, fight ~91 s against run ~41, ran and plugged his escape, fought 4 s later; stage 1678). */
+    /** A spider in the light after no one else's say-so starts nothing: vanilla's own 0.5 (SpiderTargetGoal), as Perception.lately has it (live 19:46-19:52 12-08, World 18: two under his skytower's ring in the morning sun read as "2 hostile(s) between him and 18, 64, 336", a fight he couldn't reach every 47 s; stage 1962). */
+    private boolean calmSpider(net.minecraft.world.entity.Mob m) { return m instanceof net.minecraft.world.entity.monster.Spider && m.getTarget() != g && m.getLightLevelDependentMagicValue() >= 0.5f; }
     private boolean calmPiglin(net.minecraft.world.entity.Mob m) { return m instanceof net.minecraft.world.entity.monster.piglin.Piglin /* (not a brute: gold never calms one) */ && m.getTarget() != g && net.minecraft.world.entity.monster.piglin.PiglinAi.isWearingGold(g); }
     private java.util.List<net.minecraft.world.entity.Mob> hostilesNear(double r) {
         return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(r),
                 m -> m.isAlive() && (m instanceof net.minecraft.world.entity.monster.Enemy || m instanceof net.minecraft.world.entity.NeutralMob nm0 && nm0.isAngryAt(g)) && (m.getTarget() == g || m.distanceTo(g) < 6)
-                        && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngryAt(g)) && !calmPiglin(m)); // (what he sees, hears or feels; a calm zombified piglin or enderman is no one on him: live 17:46 11-07 three made one wither skeleton "4 on him", he ran and died, stage 1057)
+                        && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngryAt(g)) && !calmPiglin(m) && !calmSpider(m)); // (what he sees, hears or feels; a calm zombified piglin or enderman is no one on him: live 17:46 11-07 three made one wither skeleton "4 on him", he ran and died, stage 1057)
     }
 
     /** Hostile mobs about (any kind, after him or not). */
     private java.util.List<net.minecraft.world.entity.Mob> enemiesNear(double r) {
         return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(r), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy
                 && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngryAt(g)) // (zombified piglins, endermen: no enemy till angry at him; 16:33 two calm ones were "a crowd" he wouldn't walk past, 20 s stuck)
-                && !(m instanceof net.minecraft.world.entity.monster.piglin.Piglin pg && pg.getTarget() != g));
+                && !(m instanceof net.minecraft.world.entity.monster.piglin.Piglin pg && pg.getTarget() != g) && !calmSpider(m));
     }
 
     /** In reach with a charged swing: a hit lands right now (and knocks it back). */

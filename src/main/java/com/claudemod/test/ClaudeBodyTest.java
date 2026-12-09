@@ -10765,6 +10765,7 @@ public final class ClaudeBodyTest {
             case 1968: return st1968(stage, t, c, h, level, mock);
             case 1969: return st1969(stage, t, c, h, level, mock);
             case 1974: return st1974(stage, t, c, h, level, mock);
+            case 1975: return st1975(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39508,6 +39509,35 @@ public final class ClaudeBodyTest {
             check(out && s <= 10, "the stone two under him, water between, not out in player time (out " + out + " in " + s + " s, a block put in under his feet " + s1974Put + ", at " + xyz + " off his cell, " + q + ")");
             check(!s1974Put, "a block put in under his feet, between him and the stone he digs, out in " + s + " s");
             pass(stage, t, "the stone two under the water's top out in " + s + " s, nothing put between, at " + xyz + " off his cell"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1975: into a 1-high flooded cell. Live 15:01-15:28 12-09, World 18, by the flooded eye staircase: his way to a cobblestone drop ran 527, 56 (his shore) -> 528, 55 -> 529, 54 -> 530, 54, a water cell under his own plug at 530, 55 (1 high: only his swim box fits). The rock that low read as "down till his body fits under it": he dived to 530, 53 under the cell, never in it, no swim pose; "stuck swimming: a shore at 527, 56", back, the same way again: 27 min. Here: a shore, two cells of open water, then the 1-high cell: he gets into it. */
+    private static BlockPos s1975O; private static int s1975Shore;
+    private static boolean st1975(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1975O = null; s1975Shore = 0; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(6, 8, 6)); s1975O = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -4, -2), o.offset(2, 5, 2))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (int x = -2; x <= 0; x++) for (int y = -2; y <= 0; y++) level.setBlock(o.offset(x, y, 0), Blocks.WATER.defaultBlockState(), 3); // the channel, two deep
+            for (int x = -3; x <= -1; x++) for (int y = 1; y <= 4; y++) level.setBlock(o.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 2); // air over the open water and the shore (x -3 stands on rock at y 0)
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -2, 0), o.offset(0, 1, 0))) com.claudemod.entity.life.Perception.sawCell(c, level, q.immutable());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            c.teleportTo(o.getX() - 3 + 0.5, o.getY() + 1, o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply());
+            c.tasks.add(new Task.GoTo(o.immutable(), 0.9));
+        }
+        if (s1975O == null || t[0] < 12) return true;
+        if (c.isAlive() && c.blockPosition().equals(s1975O.offset(-3, 1, 0)) && t[0] > 12 + 40) s1975Shore++;
+        boolean in = c.blockPosition().equals(s1975O);
+        if (in || !c.isAlive() || t[0] >= 12 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); int s = (t[0] - 12) / 20; String xyz = String.format("%.2f %.2f %.2f", c.getX() - s1975O.getX(), c.getY() - s1975O.getY(), c.getZ() - s1975O.getZ());
+            for (BlockPos q0 : BlockPos.betweenClosed(s1975O.offset(-5, -4, -2), s1975O.offset(2, 5, 2))) if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1975O = null;
+            check(in && s <= 10, "not into the 1-high flooded cell in player time (in " + in + " after " + s + " s, at " + xyz + " off it, pose " + c.getPose() + ", " + s1975Shore + " ticks back on the shore, " + q + ")");
+            pass(stage, t, "into the 1-high flooded cell in " + s + " s"); return true;
         }
         return true;
     }

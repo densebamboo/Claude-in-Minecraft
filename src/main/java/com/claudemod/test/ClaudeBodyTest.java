@@ -10766,6 +10766,7 @@ public final class ClaudeBodyTest {
             case 1969: return st1969(stage, t, c, h, level, mock);
             case 1974: return st1974(stage, t, c, h, level, mock);
             case 1975: return st1975(stage, t, c, h, level, mock);
+            case 1976: return st1976(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39538,6 +39539,43 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1975O = null;
             check(in && s <= 10, "not into the 1-high flooded cell in player time (in " + in + " after " + s + " s, at " + xyz + " off it, pose " + c.getPose() + ", " + s1975Shore + " ticks back on the shore, " + q + ")");
             pass(stage, t, "into the 1-high flooded cell in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1976: the stronghold under water too much for his stone. Live 14:58 12-09, World 18: the eye went down on a beach at 527, 66, 1567, dry on top; under it an aquifer, 16 and 17 water cells a step at y 49-56, 11 cobblestone on him: "fluid or bedrock round the staircase every way", then the planner's "collect 64 stone" in the flood, 27 min. A player goes round it: from dry ground farther off, down under the water and level to the spot. Here: dry rock on top, a lake 21 across and 4 deep 5 down, the stronghold's bricks 20 down under the spot, 10 cobblestone: he gets to the bricks. */
+    private static int s1976Go = -1;
+    private static boolean st1976(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23000, 140, 23000);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(c.blockPosition()), 3, c.blockPosition()); }
+        if (t[0] == 1) { scenarioReset(c); s1976Go = -1; com.claudemod.entity.life.EyeHunt.reset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64))) m.discard();
+        if (t[0] >= 10 && t[0] < 10 + 28) { int y = t[0] - 10 - 24;
+            for (int x = -34; x <= 34; x++) for (int z = -34; z <= 34; z++) {
+                net.minecraft.world.level.block.state.BlockState s = y >= 0 ? Blocks.AIR.defaultBlockState() : (y == -20 || y == -21) && Math.abs(x) <= 7 && Math.abs(z) <= 7 ? Blocks.STONE_BRICKS.defaultBlockState() : y >= -8 && y <= -5 && Math.abs(x) <= 10 && Math.abs(z) <= 10 ? Blocks.WATER.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                level.setBlock(o.offset(x, y, z), s, 2 | 16); } }
+        if (t[0] == 40) {
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 10)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(o);
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(at.add(-1, 0, 0), 0, at, true)); // (the eye went down right here)
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1)); s1976Go = t[0];
+        }
+        if (s1976Go > 0 && t[0] > s1976Go) {
+            BlockPos found = com.claudemod.entity.life.EyeHunt.found(c); boolean late = t[0] >= s1976Go + 20 * 300;
+            String last = String.valueOf(c.lastSkillLine);
+            if (found != null || late || last.contains("failed") || !c.isAlive()) {
+                String at = c.blockPosition().toShortString(); int took = (t[0] - s1976Go) / 20; boolean alive = c.isAlive();
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.EyeHunt.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+                for (int x = -34; x <= 34; x++) for (int z = -34; z <= 34; z++) for (int y = -24; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+                nsHome(c, h, level);
+                check(alive, "died on the way to the stronghold under the lake (at " + at + ", " + took + " s); last: " + last);
+                check(found != null, took + " s on, no stronghold: dry rock over a lake 21 across and 4 deep 5 down, the bricks 20 down, 10 cobblestone (at " + at + "); last: " + last);
+                pass(stage, t, "round the lake to the bricks at " + found.toShortString() + " in " + took + " s (from " + at + ")");
+            }
         }
         return true;
     }

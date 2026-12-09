@@ -45,6 +45,7 @@ public final class EyeHunt {
         UUID eye; Vec3 eyeFrom; long thrownAt; Vec3 lastAt; long pickupBy;
         BlockPos second, digAt, found, spot, via; Direction dig; int steps;
         int shore, tunnelY; BlockPos stepAt; // (the stronghold under the sea: dug to from the shore, level under its floor)
+        boolean wetSeen, fromDry; int wetY, shoreMin; // (the water his staircase met, its lowest cell; the stronghold under water too much for his stone: dug to from dry ground shoreMin+ off, level under that water, stage 1976)
         boolean viaTried, viaKit; // (the Nether way: taken once a hunt; its kit asked for once)
     }
     private static Map<UUID, Hunt> hunts; // per bot (static: fields added live start null)
@@ -58,7 +59,7 @@ public final class EyeHunt {
         java.util.function.BiConsumer<String, BlockPos> pos = (k, v) -> { if (v != null) t.putLong(k, v.asLong()); };
         pos.accept("second", h.second); pos.accept("digAt", h.digAt); pos.accept("found", h.found); pos.accept("spot", h.spot); pos.accept("via", h.via); pos.accept("stepAt", h.stepAt);
         if (h.dig != null) t.putString("dig", h.dig.getName());
-        t.putInt("steps", h.steps); t.putInt("shore", h.shore); t.putInt("tunnelY", h.tunnelY); t.putBoolean("viaTried", h.viaTried); t.putBoolean("viaKit", h.viaKit);
+        t.putInt("steps", h.steps); t.putInt("shore", h.shore); t.putInt("tunnelY", h.tunnelY); t.putBoolean("viaTried", h.viaTried); t.putBoolean("viaKit", h.viaKit); t.putBoolean("wetSeen", h.wetSeen); t.putBoolean("fromDry", h.fromDry); t.putInt("wetY", h.wetY); t.putInt("shoreMin", h.shoreMin);
         return t;
     }
     public static void load(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) {
@@ -67,7 +68,7 @@ public final class EyeHunt {
         java.util.function.Function<String, BlockPos> pos = k -> t.contains(k) ? BlockPos.of(t.getLong(k)) : null;
         h.second = pos.apply("second"); h.digAt = pos.apply("digAt"); h.found = pos.apply("found"); h.spot = pos.apply("spot"); h.via = pos.apply("via"); h.stepAt = pos.apply("stepAt");
         h.dig = t.contains("dig") ? Direction.byName(t.getString("dig")) : null;
-        h.steps = t.getInt("steps"); h.shore = t.getInt("shore"); h.tunnelY = t.getInt("tunnelY"); h.viaTried = t.getBoolean("viaTried"); h.viaKit = t.getBoolean("viaKit");
+        h.steps = t.getInt("steps"); h.shore = t.getInt("shore"); h.tunnelY = t.getInt("tunnelY"); h.viaTried = t.getBoolean("viaTried"); h.viaKit = t.getBoolean("viaKit"); h.wetSeen = t.getBoolean("wetSeen"); h.fromDry = t.getBoolean("fromDry"); h.wetY = t.getInt("wetY"); h.shoreMin = t.getInt("shoreMin");
         if (!h.throwsMade.isEmpty() || h.found != null) ClaudeMod.LOGGER.info("[Claude eye] the hunt read back after a relaunch: {} throws, estimate {}, Nether leg {}, stronghold {} (EyeHunt.load)", h.throwsMade.size(), estimate(h) == null ? "none" : estimate(h).toShortString(), h.via == null ? "none" : h.via.toShortString(), h.found == null ? "not found yet" : h.found.toShortString());
     }
     static long now(ClaudeEntity g) { return g.getServer() == null ? g.tickCount : g.getServer().getTickCount(); }
@@ -125,15 +126,15 @@ public final class EyeHunt {
         if (last != null && last.down()) {
             BlockPos spot = h.spot != null ? h.spot : BlockPos.containing(last.at().x, g.getY(), last.at().z);
             BlockPos from = spot;
-            if (level.isLoaded(spot) && !level.getFluidState(surface(level, spot).below()).isEmpty()) { // (land not loaded: looked at once he's there, not loaded from 1,600 off; stage 1968) under the sea: no dry staircase there (every cut touches the water); from the nearest shore, as a player would
-                from = shore(level, spot, 64);
-                if (from == null) return "failed: the stronghold's under the sea at " + spot.toShortString() + ", no shore within 64 to dig down from";
+            if (level.isLoaded(spot) && (h.fromDry || !level.getFluidState(surface(level, spot).below()).isEmpty())) { // (land not loaded: looked at once he's there, not loaded from 1,600 off; stage 1968) under the sea: no dry staircase there (every cut touches the water); from the nearest shore, as a player would
+                from = shore(level, spot, h.fromDry ? h.shoreMin : 2, 64);
+                if (from == null) return h.fromDry ? "failed: the stronghold's under water at " + spot.toShortString() + " (y " + h.wetY + "), no dry ground " + h.shoreMin + " to 64 off to dig down from" : "failed: the stronghold's under the sea at " + spot.toShortString() + ", no shore within 64 to dig down from";
                 if (horiz(g.position(), Vec3.atCenterOf(from)) > 3) { g.tasks.add(new Task.GoTo(surface(level, from), 1.0)); g.skillQueue.addFirst(again);
-                    ClaudeMod.LOGGER.info("[Claude eye] the eye went down at {}, under the sea: to the shore at {} ({} off) to dig to it from there (EyeHunt)", spot.toShortString(), from.toShortString(), (int) horiz(Vec3.atCenterOf(from), Vec3.atCenterOf(spot)));
-                    return "the stronghold's under the sea at " + spot.toShortString() + ": to the shore at " + from.toShortString() + " to dig to it from there"; }
-                h.spot = spot.immutable(); h.shore = (int) horiz(Vec3.atCenterOf(from), Vec3.atCenterOf(spot)); h.tunnelY = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, spot).getY() - 6; // (feet 6 under the sea floor: 4 of rock over his head)
+                    ClaudeMod.LOGGER.info("[Claude eye] the eye went down at {}, {}: to the {} at {} ({} off) to dig to it from there (EyeHunt)", spot.toShortString(), h.fromDry ? "over water too much for his stone (y " + h.wetY + ")" : "under the sea", h.fromDry ? "dry ground" : "shore", from.toShortString(), (int) horiz(Vec3.atCenterOf(from), Vec3.atCenterOf(spot)));
+                    return (h.fromDry ? "water under the eye's spot " + spot.toShortString() + ": to dry ground at " : "the stronghold's under the sea at " + spot.toShortString() + ": to the shore at ") + from.toShortString() + " to dig to it from there"; }
+                h.spot = spot.immutable(); h.shore = (int) horiz(Vec3.atCenterOf(from), Vec3.atCenterOf(spot)); if (!h.fromDry) h.tunnelY = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR, spot).getY() - 6; // (feet 6 under the sea floor: 4 of rock over his head)
                 h.digAt = g.blockPosition(); h.dig = toward(g.blockPosition(), spot);
-                ClaudeMod.LOGGER.info("[Claude eye] at the shore {}: a staircase toward the spot {} under the sea, level at y {} under its floor (EyeHunt)", h.digAt.toShortString(), spot.toShortString(), h.tunnelY);
+                ClaudeMod.LOGGER.info("[Claude eye] at the {} {}: a staircase toward the spot {} under the {}, level at y {} under {} (EyeHunt)", h.fromDry ? "dry ground" : "shore", h.digAt.toShortString(), spot.toShortString(), h.fromDry ? "water his staircase met" : "sea", h.tunnelY, h.fromDry ? "the lowest of it, y " + h.wetY : "its floor");
                 return dig(g, level, h, again);
             }
             if (horiz(g.position(), Vec3.atCenterOf(spot)) > 3) { g.tasks.add(new Task.GoTo(surface(level, spot), 1.0)); g.skillQueue.addFirst(again); return "to where the eye went down, " + spot.toShortString(); }
@@ -206,8 +207,8 @@ public final class EyeHunt {
     static Direction toward(BlockPos from, BlockPos to) { int dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ(); return Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? Direction.EAST : Direction.WEST) : (dz >= 0 ? Direction.SOUTH : Direction.NORTH); }
 
     /** The nearest dry ground within r of the spot, 2 back from any water, in loaded chunks; null: none. */
-    static BlockPos shore(ServerLevel level, BlockPos spot, int r) {
-        for (int d = 2; d <= r; d += 2) { BlockPos best = null; double bd = Double.MAX_VALUE;
+    static BlockPos shore(ServerLevel level, BlockPos spot, int rMin, int r) {
+        for (int d = Math.max(2, rMin + (rMin & 1)); d <= r; d += 2) { BlockPos best = null; double bd = Double.MAX_VALUE;
             for (int x = -d; x <= d; x += 2) for (int z = -d; z <= d; z += 2) { if (Math.max(Math.abs(x), Math.abs(z)) != d) continue;
                 BlockPos q = spot.offset(x, 0, z); if (!level.hasChunkAt(q)) continue;
                 BlockPos top = surface(level, q); if (level.getBlockState(top.below()).getCollisionShape(level, top.below()).isEmpty()) continue;
@@ -286,9 +287,12 @@ public final class EyeHunt {
             BlockPos[] cut = level0 ? new BlockPos[] {f.relative(d).above(), f.relative(d)} : new BlockPos[] {f.relative(d).above(), f.relative(d), next};
             java.util.Set<BlockPos> wet = new java.util.LinkedHashSet<>(); boolean ok = true;
             BlockPos fl = next.below(); var flf = level.getFluidState(fl);
-            if (level.getBlockState(fl).getCollisionShape(level, fl).isEmpty()) { if (pass == 1 && !flf.isEmpty() && !flf.is(net.minecraft.tags.FluidTags.LAVA)) wet.add(fl.immutable()); else ok = false; }
-            for (BlockPos c : cut) { if (level.getBlockState(c).getDestroySpeed(level, c) < 0) ok = false; for (Direction n : Direction.values()) { BlockPos q = c.relative(n); var fs = level.getFluidState(q); if (fs.isEmpty()) continue; if (pass == 0 || fs.is(net.minecraft.tags.FluidTags.LAVA)) ok = false; else wet.add(q.immutable()); } }
+            if (level.getBlockState(fl).getCollisionShape(level, fl).isEmpty()) { boolean deepFl = flf.isSource() && level.getFluidState(fl.below()).isSource(); if (deepFl && flf.is(net.minecraft.tags.FluidTags.WATER)) { h.wetY = h.wetSeen ? Math.min(h.wetY, fl.below().getY()) : fl.below().getY(); h.wetSeen = true; } if (pass == 1 && !flf.isEmpty() && !flf.is(net.minecraft.tags.FluidTags.LAVA) && !deepFl) wet.add(fl.immutable()); else ok = false; } // (a floor over deep water is a step onto a lake: no floor of his stone there, the way is closed like a step into it; the floor block's stand spot was down in the lake, stage 1976)
+            for (BlockPos c : cut) { if (level.getBlockState(c).getDestroySpeed(level, c) < 0) ok = false;
+                if (level.getFluidState(c).isSource() && level.getFluidState(c.below()).isSource()) { ok = false; if (level.getFluidState(c.below()).is(net.minecraft.tags.FluidTags.WATER)) { h.wetY = h.wetSeen ? Math.min(h.wetY, c.below().getY()) : c.below().getY(); h.wetSeen = true; } } // (the step itself into deep water, a source over a source, a lake or an aquifer (a layer's water run down into the cell under it is a flow, not deep): no wall of his stone keeps that out, the way goes into it, not past it; a single layer is filled and dug through. Live 14:58 12-09: 16 and 17 cells "walled off" a step, into the aquifer; stage 1976)
+                for (Direction n : Direction.values()) { BlockPos q = c.relative(n); var fs = level.getFluidState(q); if (fs.isEmpty()) continue; if (pass == 0 || fs.is(net.minecraft.tags.FluidTags.LAVA)) ok = false; else wet.add(q.immutable()); } }
             net.minecraft.world.item.Item plug = null; if (ok && !wet.isEmpty()) for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT, Items.NETHERRACK}) if (g.getInventory().countItem(it) >= wet.size()) { plug = it; break; }
+            for (BlockPos q : wet) { h.wetY = h.wetSeen ? Math.min(h.wetY, q.getY()) : q.getY(); h.wetSeen = true; } // (the water met, walled off or not: its lowest cell sets the level to pass under it)
             if (!ok || !wet.isEmpty() && plug == null) { h.dig = h.dig.getClockWise(); continue; }
             for (BlockPos q : wet) g.tasks.add(new Task.Place(q, plug));
             if (!wet.isEmpty()) ClaudeMod.LOGGER.info("[Claude eye] water by the staircase at {} going {}: walling off {} with {} and digging on: {} (EyeHunt)", f.toShortString(), d.getName(), wet.size(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(plug).getPath(), wet.stream().map(q -> q.toShortString() + (level.getFluidState(q).isSource() ? " source" : " flow") + (q.equals(f) || q.equals(f.above()) ? " (his own cell)" : "")).toList()); // (the cells named: live 13:51-13:54 12-09 his own cell was among them, water in the staircase from somewhere unnamed)
@@ -300,6 +304,15 @@ public final class EyeHunt {
             return "digging a staircase down to the stronghold (step " + h.steps + ", y " + next.getY() + ")";
         }
         if (restartAtSpot(g, h, f, "fluid or bedrock every way")) { g.skillQueue.addFirst(again); return "fluid all round here: back to the eye's spot to dig down there"; }
+        BlockPos spot0 = h.spot != null ? h.spot : h.digAt;
+        if (h.wetSeen && spot0 != null) { // water every way and more of it than his stone walls off: as a player goes round an aquifer, from dry ground farther off, down to under the lowest water met and level to the spot (the sea's shore way; live 14:58 12-09, World 18: 16 and 17 water cells a step under the beach at 527, 66, 1567, 11 cobblestone, "fluid or bedrock every way", then 27 min lost to the stone for it; stage 1976)
+            int ty = Math.max(level.getMinBuildHeight() + 6, h.wetY - 6), min = Math.max(h.shoreMin + 16, surface(level, spot0).getY() - ty + 8); // (far enough off to be down at the tunnel's level before the spot: a step down a block on)
+            if (min <= 64) {
+                ClaudeMod.LOGGER.info("[Claude eye] water by the staircase at {} every way, lowest y {}, more than his stone walls off: from dry ground {}+ off the eye's spot {}, level at y {} under it (EyeHunt)", f.toShortString(), h.wetY, min, spot0.toShortString(), ty);
+                h.spot = spot0.immutable(); h.fromDry = true; h.shoreMin = min; h.tunnelY = ty; h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; g.skillQueue.addFirst(again);
+                return "water every way under the eye's spot, more than my stone: from dry ground " + min + "+ off, under it at y " + ty;
+            }
+        }
         return "failed: fluid or bedrock round the staircase at " + f.toShortString() + " every way";
     }
 

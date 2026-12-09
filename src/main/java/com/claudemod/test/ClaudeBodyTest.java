@@ -10764,6 +10764,7 @@ public final class ClaudeBodyTest {
             case 1967: return st1967(stage, t, c, h, level, mock);
             case 1968: return st1968(stage, t, c, h, level, mock);
             case 1969: return st1969(stage, t, c, h, level, mock);
+            case 1974: return st1974(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39478,6 +39479,35 @@ public final class ClaudeBodyTest {
                 check(found != null, took + " s on, no stronghold: the staircase down from " + o.toShortString() + " to its bricks 20 down, a sheet of water across the shaft 8 down (at " + at + "); last: " + last);
                 pass(stage, t, "through the water to the bricks at " + found.toShortString() + " in " + took + " s (" + wet + " of the sheet's 121 cells still water)");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1974: the dig straight down from the water's top. Live 14:06-14:31 12-09, World 18, the flooded eye staircase at 521, 47, 1556: afloat at the top with his head out, the stone two under him (521, 45) on the walker's way down, water between. The floating-dig rule (stage 1813) put a cobblestone in under his feet at 521, 46 to dig from standing; that block hid the stone, "is in the way of stone at 521, 45: that first", broken, afloat again, put back: 25 min, a stone pick and two axes worn out. Here: a 1x1 flooded shaft, water two deep, air over it, the stone under the water dug in a player's time and nothing put between. */
+    private static BlockPos s1974O; private static boolean s1974Put;
+    private static boolean st1974(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.prefs.put("stay_close", "no"); s1974O = null; s1974Put = false; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(6, 8, 6)); s1974O = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -5, -3), o.offset(3, 4, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (int y = -1; y <= 0; y++) { level.setBlock(o.above(y), Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, o.above(y)); } // his cell and the one under it: water
+            for (int y = 1; y <= 4; y++) level.setBlock(o.above(y), Blocks.AIR.defaultBlockState(), 2); // air over it: his head out
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 10)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 40)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY() + 0.3, o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply());
+            c.tasks.add(new Task.Break(o.below(2).immutable()));
+        }
+        if (s1974O == null || t[0] < 12) return true;
+        if (!level.getBlockState(s1974O.below()).getCollisionShape(level, s1974O.below()).isEmpty()) s1974Put = true;
+        boolean out = !level.getBlockState(s1974O.below(2)).is(Blocks.STONE);
+        if (out || !c.isAlive() || t[0] >= 12 + 20 * 40) {
+            String q = c.currentTask + " " + c.tasks.stream().limit(5).toList(); int s = (t[0] - 12) / 20; String xyz = String.format("%.2f %.2f %.2f", c.getX() - s1974O.getX(), c.getY() - s1974O.getY(), c.getZ() - s1974O.getZ());
+            for (BlockPos q0 : BlockPos.betweenClosed(s1974O.offset(-3, -5, -3), s1974O.offset(3, 4, 3))) if (!level.getBlockState(q0).isAir()) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setAirSupply(c.getMaxAirSupply()); c.setHealth(20); s1974O = null;
+            check(out && s <= 10, "the stone two under him, water between, not out in player time (out " + out + " in " + s + " s, a block put in under his feet " + s1974Put + ", at " + xyz + " off his cell, " + q + ")");
+            check(!s1974Put, "a block put in under his feet, between him and the stone he digs, out in " + s + " s");
+            pass(stage, t, "the stone two under the water's top out in " + s + " s, nothing put between, at " + xyz + " off his cell"); return true;
         }
         return true;
     }

@@ -10760,6 +10760,8 @@ public final class ClaudeBodyTest {
             case 1961: return st1961(stage, t, c, h, level, mock);
             case 1962: return st1962(stage, t, c, h, level, mock);
             case 1963: return st1963(stage, t, c, h, level, mock, true); case 1964: return st1963(stage, t, c, h, level, mock, false);
+            case 1966: return st1966(stage, t, c, h, level, mock);
+            case 1967: return st1967(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39380,6 +39382,42 @@ public final class ClaudeBodyTest {
             }
         }
         return true;
+    }
+
+    /** Stage 1966 (rehearsal 09:37:29 12-09 of the run back after the witch death, World 18 copy, fix173 in: "back for it now", 4m22s on the pile, then "5 iron and 0 diamonds on hand (pocket and chests): making craft iron_helmet 1 now" went in front of the run, 45 blocks back down his mine to his chest; his diamond helmet lay in the pile. Stage 1945 kept the pile's iron pieces out of ironPiecemeal by name, never a diamond piece of the same slot). Here: naked, 5 iron ingots on him, his pile 12 off (the diamond set, sword and pick in it) with the run back queued: no iron piece made. */
+    private static BlockPos s1966At;
+    private static boolean st1966(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(3, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; flatBox(h); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 5));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(17); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            s1966At = me.offset(12, 0, 0);
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE}) { var e = new net.minecraft.world.entity.item.ItemEntity(level, s1966At.getX() + 0.5, s1966At.getY() + 0.1, s1966At.getZ() + 0.5, new ItemStack(it)); e.setNeverPickUp(); e.setUnlimitedLifetime(); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); }
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                var d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance(level.dimension().location().getPath(), s1966At, level.getGameTime() - 20 * 60, "diamond_boots, diamond_chestplate, diamond_helmet, diamond_leggings, diamond_pickaxe, diamond_sword, ender_pearl 13", "pending", 0);
+                com.claudemod.entity.life.DeathLog.of(c).add(d); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); /* (the run back queued, as at his respawn) */
+        }
+        if (t[0] == 14) {
+            var next = com.claudemod.entity.life.DeathLog.next(c, level.dimension().location().getPath());
+            com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
+            String q = String.valueOf(c.skillQueue); boolean made = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().startsWith("iron_"));
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(s1966At).inflate(4))) e.discard();
+            com.claudemod.entity.life.DeathLog.reset(c); c.skillQueue.clear(); c.getInventory().clearContent(); s1966At = null;
+            check(next != null, "setup: his pile not the run's target (" + next + ")");
+            check(!made, "naked, 5 iron ingots on him, the run back to his pile 12 off queued (his diamond set, sword and pick in it): his queue " + q);
+            pass(stage, t, "no iron piece made with the pile's diamond ones on the way: " + q);
+        }
+        return true;
+    }
+
+    /** Stage 1967 (rehearsal 09:37:52 12-09 of the run back after the witch death, World 18 copy, fix173 in: in daylight, the witch long despawned ("the 1 hostile(s) he knew by his pile despawned: struck off"), nothing at the pile, 63 cobbled deepslate on him from his chest for the mine's way out: "no proper weapon on him (0 mob(s) seen there): stone_sword first", its sticks priced a 40 s trip, the nearest trees 90+ off his way; he walked east for them and the pile despawned 85 blocks from him. The user 11-05: "most times I'll run in there without gearing up again"). Here: stage 1963's open pile under his cover, by day, nothing there, 64 cobbled deepslate on him and no wood anywhere: in as he is. */
+    private static boolean st1967(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean r = st1963(stage, t, c, h, level, mock, true);
+        if (t[0] == 10) c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); // (a sword's blade on him, its stick nowhere)
+        return r;
     }
 
     private static int s1828Seen;

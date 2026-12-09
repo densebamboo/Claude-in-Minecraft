@@ -4464,7 +4464,7 @@ public final class ClaudeLife {
                     String pk = pilePick(g, level); // (the best his stock makes: its head is on hand, only sticks to get. 9 diamonds 11 off and "stone_pickaxe first" failed for cobblestone 3 times in 9 s, live 20:20 and 20:53 12-04, stage 1869)
                     g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", pk, 1)); // (obtain: the whole chain from nothing, tools first, or the pick itself out of his chest)
                     ClaudeMod.LOGGER.info("[Claude life] his drops at {} are in the rock and he has no pickaxe: {} first (ClaudeLife recover_drops)", spot.toShortString(), pk);
-                    return "my things at " + spot.toShortString() + " are underground and I've no pickaxe: making a " + pk.replace('_', ' ') + " first, then going for them";
+                    return "my things at " + spot.toShortString() + " are underground and I've no pickaxe: " + pickGet(g, level, pk) + " first, then going for them";
                 }
                 drops.sort(Comparator.comparingDouble(i -> i.distanceToSqr(g)));
                 boolean viaMine = g.mineFace != null && !inHisMine(g, g.blockPosition()) && (inHisMine(g, spot) || spot.distSqr(g.mineFace) <= 16 * 16 || (spot.getY() < g.getBlockY() - 12 && Math.abs(spot.getX() - g.mineFace.getX()) + Math.abs(spot.getZ() - g.mineFace.getZ()) <= 64)); // deep under him near his mine: down the mine, not overland to the spot 95 blocks above it
@@ -7171,7 +7171,11 @@ public final class ClaudeLife {
         return null;
     }
     /** The pick made before a run to a pile under ground: the best his stock makes (its head is on hand, only sticks to get). */
-    public static String pilePick(ClaudeEntity g, ServerLevel level) { return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }
+    /** How he gets the pick pilePick named, said as he does it: out of his chest when one is there, else made. */
+    static String pickGet(ClaudeEntity g, ServerLevel level, String pk) { String n = pk.replace('_', ' '); return haveFor(g, level, BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(pk))) > 0 ? "my " + n + " out of my chest" : "making a " + n; }
+    public static String pilePick(ClaudeEntity g, ServerLevel level) {
+        for (Item p : new Item[] {Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE}) if (haveFor(g, level, p) > 0) return BuiltInRegistries.ITEM.getKey(p).getPath(); // a pick already made in his chests is taken, never one made first (rehearsal 09:21 12-09: a stone pick in his chest 12 off, "iron_pickaxe first" sent him 180 off for planks, the pile lost; stage 1964)
+        return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }
     /** A stone sword before the run to his pile: on a running clock only when its making fits in what the clock spares after the way there (Clocks.spare). The dry run of the pile at -288, 36, 49, stage 1871: a pick and cobble on him, no stick, "making a stone sword first" -> collect logs, off for a tree, the eyes despawned 7 blocks from him. */
     static boolean pileSwordFits(ClaudeEntity g, ServerLevel level, BlockPos spot) {
         if (haveFor(g, level, Items.COBBLESTONE) + haveFor(g, level, Items.COBBLED_DEEPSLATE) < 2) return false; // (nothing to make its blade from)

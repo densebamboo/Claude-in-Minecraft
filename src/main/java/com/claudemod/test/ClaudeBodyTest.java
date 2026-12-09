@@ -10759,6 +10759,7 @@ public final class ClaudeBodyTest {
             case 1973: return st1973(stage, t, c, h, level, mock);
             case 1961: return st1961(stage, t, c, h, level, mock);
             case 1962: return st1962(stage, t, c, h, level, mock);
+            case 1963: return st1963(stage, t, c, h, level, mock, true); case 1964: return st1963(stage, t, c, h, level, mock, false);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39333,6 +39334,50 @@ public final class ClaudeBodyTest {
             check(!(c.currentTask instanceof Task.Attack), "a fight queued with a calm spider in the light (light " + light + ") on his way, " + (t[0] - st1962T0) / 20 + " s in: " + c.currentTask);
             if (c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) < 2.5) { for (var s : sps) s.discard(); c.tasks.clear(); c.dropCurrent = true; pass(stage, t, "past two calm spiders and there in " + (t[0] - st1962T0) / 20 + " s (light " + light + ")"); }
             else check(t[0] - st1962T0 < 20 * 20, "20 s and not down the corridor to the spot 13 off (at " + c.blockPosition().toShortString() + ", " + c.currentTask + ")");
+        }
+        return true;
+    }
+
+    /** Stages 1963/1964 (live 09:18 12-09, World 18: dead to a witch in a hole he dug on a hillside at 144, 80, -57, a dirt block over it and its south side open to the sky, 13 ender pearls and his diamond kit in the pile; respawned bare 317 off, the pile's clock running (a player 12 chunks off). The rehearsal from that save: "his drops are in the rock and he has no pickaxe: iron_pickaxe first", 3 iron in his chest, its planks a chest 180 off, a stone pickaxe in his chest 12 off; 3 min on, "gone before he gets there", the pile left). 1963: the pile under his cover, its side open to the sky, 3 iron and no logs in his chest: in now, no pick. 1964: the pile in the rock, a stone pickaxe and 3 iron in his chest, no logs: the stone pick out of his chest, in through the rock. */
+    private static int s1963Go = -1;
+    private static boolean st1963(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, boolean open) {
+        BlockPos o = new BlockPos(19300, 140, open ? 19700 : 19900), chest = o.offset(4, 0, 3), pile = o.offset(open ? 22 : 25, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1963Go = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            for (int x = -5; x <= 32; x++) for (int z = -6; z <= 6; z++) { level.setBlock(o.offset(x, -2, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 22; x <= 28; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(pile, Blocks.AIR.defaultBlockState(), 2); level.setBlock(pile.above(), Blocks.AIR.defaultBlockState(), 2);
+            if (open) level.setBlock(pile.above(2), Blocks.DIRT.defaultBlockState(), 2); // (his cover over the hole; the hill's face open on the west, toward him)
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ce) { ce.setItem(0, new ItemStack(Items.IRON_INGOT, 3)); if (!open) ce.setItem(1, new ItemStack(Items.STONE_PICKAXE)); }
+            c.myStations.add(chest); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); c.gatherForCraftTick = -100000; c.expandTicks.clear(); c.failCount.clear();
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] >= 30 && s1963Go < 0 && (level.isPositionEntityTicking(pile) || t[0] >= 200)) {
+            c.teleportTo(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 0f, 0f); // (where he died: what falls there this tick is his)
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.ENDER_PEARL, 13), new ItemStack(Items.DIAMOND_CHESTPLATE)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); it.setPickUpDelay(40); level.addFreshEntity(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            check(com.claudemod.entity.life.DeathLog.next(c, "overworld") != null, "setup: the pile isn't on his death list");
+            check(level.isPositionEntityTicking(pile) && level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pile).getY() > pile.getY() + 1, "setup: the pile isn't on a running clock with ground over it (ticking " + level.isPositionEntityTicking(pile) + ")");
+            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s1963Go = t[0];
+        }
+        if (s1963Go > 0 && t[0] > s1963Go) {
+            int pearls = c.getInventory().countItem(Items.ENDER_PEARL), bound = open ? 30 : 45; boolean late = t[0] >= s1963Go + 20 * bound;
+            if (pearls >= 13 || late) {
+                String last = c.lastSkillLine, doing = String.valueOf(c.currentTask), q = String.valueOf(c.skillQueue), at = c.blockPosition().toShortString(); boolean pick = c.getInventory().contains(net.minecraft.tags.ItemTags.PICKAXES); int took = (t[0] - s1963Go) / 20;
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.myStations.clear(); c.storageChests.clear(); c.prefs.remove("stay_close"); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.ChestLedger.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+                for (int x = -5; x <= 32; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                nsHome(c, h, level);
+                check(pearls >= 13, bound + " s on and his 13 pearls are still in the pile " + (open ? "22 off under his cover, its side open to the sky" : "25 off in the rock, a stone pick in his chest 5 off") + " (a pick on him: " + pick + ", at " + at + ", doing " + doing + ", queue " + q + "); last: " + last);
+                pass(stage, t, (open ? "in under his cover by its open side, no pick: " : "the stone pick out of his chest, in through the rock: ") + "the pearls back in " + took + " s");
+            }
         }
         return true;
     }

@@ -10762,6 +10762,8 @@ public final class ClaudeBodyTest {
             case 1963: return st1963(stage, t, c, h, level, mock, true); case 1964: return st1963(stage, t, c, h, level, mock, false);
             case 1966: return st1966(stage, t, c, h, level, mock);
             case 1967: return st1967(stage, t, c, h, level, mock);
+            case 1968: return st1968(stage, t, c, h, level, mock);
+            case 1969: return st1969(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39418,6 +39420,66 @@ public final class ClaudeBodyTest {
         boolean r = st1963(stage, t, c, h, level, mock, true);
         if (t[0] == 10) c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); // (a sword's blade on him, its stick nowhere)
         return r;
+    }
+
+    /** Stage 1968: back to the eye's spot from far off. Live 12:30-13:18 12-09, World 18: the eye went down at 527, 67, 1567; the staircase there met water, the planner's "explore plains" took him 1,637 blocks home, and find_stronghold sent him back "to where the eye went down, 527, 67, 1567" by a GoTo to 527, -64, 1567: EyeHunt.surface read the heightmap of a chunk not loaded, which is the floor of the world. The walker dug a stair down toward bedrock 1,600 off, the way-out rule took him back up, 48 min round and round. Here: the eye went down 1,600 east, in land not loaded: the walk there is to the spot's own height, never the world's floor. */
+    private static boolean st1968(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) {
+            scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.tasks.clear(); c.skillQueue.clear();
+            com.claudemod.entity.life.EyeHunt.reset(c);
+            BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            BlockPos spot = me.offset(1600, 0, 0); boolean far = !level.isLoaded(spot);
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(spot), from = at.add(-1, 0, 0);
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(from, 0, at, true)); // (the last throw went down there)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
+            String r = com.claudemod.entity.life.EyeHunt.skill(c, mock[0], level, new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1));
+            boolean still = !level.isLoaded(spot); // (no land 1,600 off loaded on the server thread for a look at it)
+            BlockPos to = null; for (Task k : c.tasks) if (k instanceof Task.GoTo g0) { to = g0.pos(); break; }
+            c.tasks.clear(); c.skillQueue.clear(); com.claudemod.entity.life.EyeHunt.reset(c); c.getInventory().clearContent();
+            check(far, "setup: the eye's spot " + spot.toShortString() + " 1,600 off is loaded: no test of land not loaded");
+            check(to != null, "the eye went down 1,600 east: no walk there queued: \"" + r + "\"");
+            check(to.equals(spot), "the walk to the eye's spot " + spot.toShortString() + " (land not loaded) goes to " + to.toShortString() + (to.getY() <= level.getMinBuildHeight() ? ", the floor of the world" : "") + ": \"" + r + "\"");
+            check(still, "the land at the eye's spot " + spot.toShortString() + ", 1,600 off, was loaded for a look at it: \"" + r + "\"");
+            pass(stage, t, "to the eye's spot at its own height: " + to.toShortString() + " (\"" + r + "\")");
+        }
+        return true;
+    }
+
+    /** Stage 1969: the staircase to the stronghold through water. Live 12:16-12:18 12-09, World 18: the eye went down on a beach at 527, 67, 1567; the staircase down met an aquifer at y 52-56, "fluid or bedrock every way" from both starts, find_stronghold failed, and the planner's "explore plains" walked him 1,637 blocks home. A player walls the water off with his stone and digs on (his mine's stairs do: "water in the stairs: plugging N blocks and digging through"). Here: rock over the stronghold's bricks 20 down, a sheet of water across the whole shaft 8 down: he walls it off and breaks into the bricks. */
+    private static int s1969Go = -1;
+    private static boolean st1969(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(21000, 140, 21000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1969Go = -1; com.claudemod.entity.life.EyeHunt.reset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] >= 10 && t[0] < 10 + 28) { int y = t[0] - 10 - 22;
+            for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) {
+                net.minecraft.world.level.block.state.BlockState s = y >= 0 ? Blocks.AIR.defaultBlockState() : (y == -20 || y == -21) ? Blocks.STONE_BRICKS.defaultBlockState() : (y == -8 && Math.abs(x) <= 5 && Math.abs(z) <= 5) ? Blocks.WATER.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                level.setBlock(o.offset(x, y, z), s, 2 | 16); } }
+        if (t[0] == 40) {
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(o);
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(at.add(-1, 0, 0), 0, at, true)); // (the eye went down right here)
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1)); s1969Go = t[0];
+        }
+        if (s1969Go > 0 && t[0] > s1969Go) {
+            BlockPos found = com.claudemod.entity.life.EyeHunt.found(c); boolean late = t[0] >= s1969Go + 20 * 120;
+            String last = String.valueOf(c.lastSkillLine);
+            if (found != null || late || last.contains("failed")) {
+                String at = c.blockPosition().toShortString(); int took = (t[0] - s1969Go) / 20, wet = 0;
+                for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) if (!level.getFluidState(o.offset(x, -8, z)).isEmpty()) wet++;
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.EyeHunt.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+                for (int x = -7; x <= 7; x++) for (int z = -7; z <= 7; z++) for (int y = -22; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+                nsHome(c, h, level);
+                check(found != null, took + " s on, no stronghold: the staircase down from " + o.toShortString() + " to its bricks 20 down, a sheet of water across the shaft 8 down (at " + at + "); last: " + last);
+                pass(stage, t, "through the water to the bricks at " + found.toShortString() + " in " + took + " s (" + wet + " of the sheet's 121 cells still water)");
+            }
+        }
+        return true;
     }
 
     private static int s1828Seen;

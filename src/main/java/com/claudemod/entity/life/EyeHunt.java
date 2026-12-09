@@ -125,7 +125,7 @@ public final class EyeHunt {
         if (last != null && last.down()) {
             BlockPos spot = h.spot != null ? h.spot : BlockPos.containing(last.at().x, g.getY(), last.at().z);
             BlockPos from = spot;
-            if (!level.getFluidState(surface(level, spot).below()).isEmpty()) { // under the sea: no dry staircase there (every cut touches the water); from the nearest shore, as a player would
+            if (level.isLoaded(spot) && !level.getFluidState(surface(level, spot).below()).isEmpty()) { // (land not loaded: looked at once he's there, not loaded from 1,600 off; stage 1968) under the sea: no dry staircase there (every cut touches the water); from the nearest shore, as a player would
                 from = shore(level, spot, 64);
                 if (from == null) return "failed: the stronghold's under the sea at " + spot.toShortString() + ", no shore within 64 to dig down from";
                 if (horiz(g.position(), Vec3.atCenterOf(from)) > 3) { g.tasks.add(new Task.GoTo(surface(level, from), 1.0)); g.skillQueue.addFirst(again);
@@ -220,7 +220,7 @@ public final class EyeHunt {
 
     static int eyes(ClaudeEntity g) { return g.inventory.count(x -> x.is(Items.ENDER_EYE)); }
     static double horiz(Vec3 a, Vec3 b) { double dx = a.x - b.x, dz = a.z - b.z; return Math.sqrt(dx * dx + dz * dz); }
-    static BlockPos surface(ServerLevel level, BlockPos p) { return level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p); }
+    static BlockPos surface(ServerLevel level, BlockPos p) { return level.isLoaded(p) ? level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p) : p; } // (land not loaded reads as the world's floor: the point's own height instead; live 12:30 12-09, a walk to 527, -64, 1567 dug a stair toward bedrock 1,600 off; stage 1968)
 
     /** Where two rising throws' lines cross, ahead of both: of all his throws the pair whose lines cross widest. A heading is read off the eye itself (exact: vanilla flies it straight at the stronghold), so lines half a degree apart cross true; throws along one line don't. Null with fewer than two, or none half a degree apart. (Was the last two, 5 degrees: a second throw 141 off the line reads under 5 for any stronghold past 1600 blocks, live 12-04: "estimate none yet" 6 throws running, an eye at risk each; stage 1850.) */
     static BlockPos estimate(Hunt h) {
@@ -281,12 +281,17 @@ public final class EyeHunt {
         if (h.steps > 80 + h.shore || f.getY() <= level.getMinBuildHeight() + 5) return "failed: " + h.steps + " steps down and no stone bricks (at " + f.toShortString() + ")";
         boolean across = h.shore > 0 && h.spot != null && horiz(Vec3.atCenterOf(f), Vec3.atCenterOf(h.spot)) > 6; // (from the shore: on toward the spot, level once under the sea floor; the spiral at the spot)
         if (across) h.dig = toward(f, h.spot);
-        for (int turn = 0; turn < 4; turn++) {
+        for (int pass = 0; pass < 2; pass++) for (int turn = 0; turn < 4; turn++) { // a dry way first; else water by the cut walled off with his stone and dug on, as a player digs past an aquifer (live 12:16 12-09: "fluid or bedrock every way" at y 52 and 55 under a beach, the stronghold given up; stage 1969). Lava still turns him.
             Direction d = h.dig; boolean level0 = across && f.getY() <= h.tunnelY; BlockPos next = level0 ? f.relative(d) : f.relative(d).below();
             BlockPos[] cut = level0 ? new BlockPos[] {f.relative(d).above(), f.relative(d)} : new BlockPos[] {f.relative(d).above(), f.relative(d), next};
-            boolean ok = !level.getBlockState(next.below()).getCollisionShape(level, next.below()).isEmpty();
-            for (BlockPos c : cut) { if (level.getBlockState(c).getDestroySpeed(level, c) < 0) ok = false; for (Direction n : Direction.values()) if (!level.getFluidState(c.relative(n)).isEmpty()) ok = false; }
-            if (!ok) { h.dig = h.dig.getClockWise(); continue; }
+            java.util.Set<BlockPos> wet = new java.util.LinkedHashSet<>(); boolean ok = true;
+            BlockPos fl = next.below(); var flf = level.getFluidState(fl);
+            if (level.getBlockState(fl).getCollisionShape(level, fl).isEmpty()) { if (pass == 1 && !flf.isEmpty() && !flf.is(net.minecraft.tags.FluidTags.LAVA)) wet.add(fl.immutable()); else ok = false; }
+            for (BlockPos c : cut) { if (level.getBlockState(c).getDestroySpeed(level, c) < 0) ok = false; for (Direction n : Direction.values()) { BlockPos q = c.relative(n); var fs = level.getFluidState(q); if (fs.isEmpty()) continue; if (pass == 0 || fs.is(net.minecraft.tags.FluidTags.LAVA)) ok = false; else wet.add(q.immutable()); } }
+            net.minecraft.world.item.Item plug = null; if (ok && !wet.isEmpty()) for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT, Items.NETHERRACK}) if (g.getInventory().countItem(it) >= wet.size()) { plug = it; break; }
+            if (!ok || !wet.isEmpty() && plug == null) { h.dig = h.dig.getClockWise(); continue; }
+            for (BlockPos q : wet) g.tasks.add(new Task.Place(q, plug));
+            if (!wet.isEmpty()) ClaudeMod.LOGGER.info("[Claude eye] water by the staircase at {} going {}: walling off {} with {} and digging on (EyeHunt)", f.toShortString(), d.getName(), wet.size(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(plug).getPath());
             for (BlockPos c : cut) if (!level.getBlockState(c).isAir()) g.tasks.add(new Task.Break(c.immutable()));
             g.tasks.add(new Task.GoTo(next.immutable(), 0.3)); h.steps++; h.stepAt = next.immutable(); g.skillQueue.addFirst(again);
             if (h.steps % 3 == 0 && !across) h.dig = h.dig.getClockWise(); // a square spiral round the spot, 3 steps a side, 12 down a turn: straight on, he'd be 50 blocks off the eye's spot by y 20 (the user: "shouldn't he wrap?")

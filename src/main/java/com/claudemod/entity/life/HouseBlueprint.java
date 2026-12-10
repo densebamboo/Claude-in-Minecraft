@@ -95,6 +95,8 @@ public class HouseBlueprint {
     public Item planks() { return item(wood + "_planks", Items.OAK_PLANKS); }
     public Item log() { return item(wood + "_log", Items.OAK_LOG); }
     public Item door() { return item(wood + "_door", Items.OAK_DOOR); }
+    /** The door as the front wants it: facing in, the way a player hangs it from outside. */
+    BlockState hung(Block door) { return door.defaultBlockState().setValue(DoorBlock.FACING, inward()); }
     public Item fence() { return item(wood + "_fence", Items.OAK_FENCE); }
     static Item item(String id, Item dflt) { var r = BuiltInRegistries.ITEM.getOptional(ResourceLocation.withDefaultNamespace(id)); return r.isPresent() ? r.get() : dflt; }
     /** The block a role takes, or null for roles that are air or furniture (handled by name). */
@@ -117,7 +119,7 @@ public class HouseBlueprint {
             case STEP -> true; // optional
             case POST -> s.is(BlockTags.LOGS);
             case WALL, ROOF -> s.is(BlockTags.PLANKS);
-            case DOOR -> s.getBlock() instanceof DoorBlock;
+            case DOOR -> s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.FACING).getAxis() == facing.getAxis(); // hung across the front: one hung sideways opens across the doorway (live 10:01 12-10, stage 1186)
             case WINDOW -> s.isAir() || s.is(BlockTags.FENCES) || s.getBlock() instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE) || s.is(Blocks.GLASS);
             case INTERIOR -> s.getCollisionShape(level, p).isEmpty() || s.is(Blocks.WALL_TORCH) || s.is(Blocks.TORCH) || s.is(BlockTags.BEDS) || s.is(Blocks.CHEST) || s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE);
             case BED -> s.is(BlockTags.BEDS);
@@ -167,7 +169,8 @@ public class HouseBlueprint {
                     }
                     case STEP -> { if (!solid(level, p) && solid(level, p.below()) && level.getBlockState(p).canBeReplaced()) {} } // optional: only when the ground outside is a block lower (left out of v1)
                     case POST, WALL, ROOF -> place.apply(p, filler(r));
-                    case DOOR -> { if (p.equals(cell(3, 0, 0))) { BlockState s = level.getBlockState(p); if (!s.isAir() && !(s.getBlock() instanceof DoorBlock)) out.add(new Task.Break(p)); BlockState s1 = level.getBlockState(p.above()); if (!s1.isAir() && !(s1.getBlock() instanceof DoorBlock)) out.add(new Task.Break(p.above())); place.apply(p, door()); } } // (the lower half: the game sets both)
+                    case DOOR -> { if (p.equals(cell(3, 0, 0)) && level.getBlockState(p).getBlock() instanceof DoorBlock wrong) { out.add(new Task.Break(p)); out.add(new Task.Pickup(60)); out.add(new Task.Place(p, wrong.asItem(), null, hung(wrong))); } /* hung the wrong way: that same door down and up again, the way a player rehangs one (no spare needed) */
+                        else if (p.equals(cell(3, 0, 0))) { BlockState s = level.getBlockState(p); if (!s.isAir() && !(s.getBlock() instanceof DoorBlock)) out.add(new Task.Break(p)); BlockState s1 = level.getBlockState(p.above()); if (!s1.isAir() && !(s1.getBlock() instanceof DoorBlock)) out.add(new Task.Break(p.above())); if (place.apply(p, door())) out.set(out.size() - 1, new Task.Place(p, door(), null, hung(((net.minecraft.world.item.BlockItem) door()).getBlock()))); } } // (the lower half: the game sets both; hung facing in, so it swings clear of the doorway: placed the way he happened to look it came out sideways, live 10:01 12-10)
                     case WINDOW -> { BlockState s = level.getBlockState(p); if (!s.isAir() && !rightBlock(level, p, r)) out.add(new Task.Break(p)); else if (s.isAir() && have.applyAsInt(fence()) > 0) place.apply(p, fence()); } // an open gap until he has fences or panes
                     case INTERIOR -> { if (!rightBlock(level, p, r)) out.add(new Task.Break(p)); } // nothing in the middle of the room
                     case BED -> { if (p.equals(bedFoot())) { Item bed = null; for (Item it : BuiltInRegistries.ITEM) if (it instanceof BedItem && have.applyAsInt(it) > 0) { bed = it; break; } if (bed == null) missing.merge(Items.WHITE_BED, 1, Integer::sum); else { if (solid(level, p) || solid(level, bedHead())) { out.add(new Task.Break(p)); out.add(new Task.Break(bedHead())); } if (place.apply(p, bed)) out.set(out.size() - 1, new Task.Place(p, bed, across().getOpposite())); } } /* the head the blueprint's way, into the corner (with no facing doPlace ran it to the first free cell: the wrong way in a house facing south, and the head's cell never read right) */

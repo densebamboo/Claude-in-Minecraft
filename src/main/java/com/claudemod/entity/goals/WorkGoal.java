@@ -934,14 +934,15 @@ public class WorkGoal extends Goal {
             BlockState s = level.getBlockState(n);
             boolean door = s.getBlock() instanceof DoorBlock && !s.is(net.minecraft.world.level.block.Blocks.IRON_DOOR), gate = s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock;
             if (!door && !gate) continue;
-            if (door ? s.getValue(DoorBlock.OPEN) : s.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) continue;
+            boolean wasOpen = door ? s.getValue(DoorBlock.OPEN) : s.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN);
+            if (!com.claudemod.entity.body.PlayerNav.clickToPass(s, level, n, d.getAxis())) continue;
             double along = (n.getX() - feet.getX()) * (pos.getX() - feet.getX()) + (n.getZ() - feet.getZ()) * (pos.getZ() - feet.getZ());
             if (along <= 0) continue; // behind him: not on the way
             Vec3 hit = Vec3.atCenterOf(n);
             g.getLookControl().faceNow(hit);
             g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, d.getOpposite(), n, false));
             g.swing(InteractionHand.MAIN_HAND);
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] opened the {} at {} on his way to {}", door ? "door" : "gate", n.toShortString(), pos.toShortString());
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} the {} at {} on his way to {}{}", wasOpen ? "shut" : "opened", door ? "door" : "gate", n.toShortString(), pos.toShortString(), wasOpen ? " (open, its panel lay across his way)" : "");
             return;
         }
     }

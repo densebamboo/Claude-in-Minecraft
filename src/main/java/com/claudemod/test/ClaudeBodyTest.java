@@ -11438,6 +11438,8 @@ public final class ClaudeBodyTest {
             case 1209: return st1209(stage, t, c, h, level, mock);
             case 1202: return st1202(stage, t, c, h, level, mock);
             case 1239: return st1239(stage, t, c, h, level, mock);
+            case 1178: return st1178(stage, t, c, h, level, mock);
+            case 1186: return st1186(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40675,6 +40677,90 @@ public final class ClaudeBodyTest {
             String last = c.lastSkillLine; c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
             check(last.startsWith("fight_dragon") && !last.contains("blocks to pillar"), "34 cobble, 64 cobbled deepslate, 55 logs and 41 planks on him: " + last);
             pass(stage, t, "the pack's planks and logs count for the pillars: " + last);
+        }
+        return true;
+    }
+
+    private static BlockPos s1178O; private static com.claudemod.entity.life.HouseBlueprint s1178Was;
+    /** Stage 1178 (live 10:01-13:26 12-10 World 18): his house door at -51, 72, -3 hung facing south in a front he walks through east-west, and open: the open panel lay across the doorway on his side. "BLOCKED_BLOCK spruce_door" on every walk in from -50, 72, -3, the store, the furnace and the bed all out of reach, 16 minutes stuck; he only ever clicked closed doors, and his own house's door is never dug through. A player clicks a door whose panel is in his way, open or shut. Here: his house with that door open, him outside it, a walk in (the upkeep off: the walker alone). He walks in, the door still hanging. */
+    private static boolean st1178(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(38000, 120, 36200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1178O = null; s1178Was = c.house; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30, 20, 30))) m.discard();
+        if (t[0] == 10) {
+            var hb = sideDoorHouse(level, o, Blocks.SPRUCE_DOOR);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.house = hb;
+            BlockPos at = hb.doorCell().relative(hb.facing); c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1178O = o;
+        }
+        if (t[0] == 14 && s1178O != null) c.tasks.add(new Task.GoTo(c.house.cell(3, 2, 0), 1));
+        if (s1178O == null || t[0] < 16) return true;
+        BlockPos door = c.house.doorCell(); boolean in = c.getX() < door.getX();
+        if (in || t[0] >= 16 + 20 * 40 || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; var ds = level.getBlockState(door); String at = c.blockPosition().toShortString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.house = s1178Was; c.getInventory().clearContent();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -4, -12), o.offset(12, 8, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1178O = null;
+            check(in, "his house door open across his way: not in after " + s + " s (at " + at + ", the door " + ds + ")");
+            check(ds.getBlock() instanceof net.minecraft.world.level.block.DoorBlock, "in, by breaking his own door: " + ds);
+            check(s <= 8, "in, slowly: " + s + " s for 3 blocks through a door");
+            pass(stage, t, "the open door across his way clicked and walked through in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** His finished house fronting east at {@code o} (oak, bed, chests, table, furnace), its door of {@code doorBlock} hung as it was live at 10:01 12-10: facing south, open across the doorway. */
+    private static com.claudemod.entity.life.HouseBlueprint sideDoorHouse(ServerLevel level, BlockPos o, net.minecraft.world.level.block.Block doorBlock) {
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -4, -12), o.offset(12, -1, 12))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -12), o.offset(12, 8, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        var hb = new com.claudemod.entity.life.HouseBlueprint(o, net.minecraft.core.Direction.EAST); hb.wood = "oak";
+        for (var e : hb.cells().entrySet()) {
+            BlockPos p = e.getKey();
+            net.minecraft.world.level.block.Block b = switch (e.getValue()) { case POST -> Blocks.OAK_LOG; case WALL, ROOF -> Blocks.OAK_PLANKS; case FOUNDATION -> Blocks.COBBLESTONE; case CHEST -> Blocks.CHEST; case TABLE -> Blocks.CRAFTING_TABLE; case FURNACE -> p.equals(hb.furnaceCell()) ? Blocks.FURNACE : null; default -> null; };
+            if (b != null) level.setBlock(p, b.defaultBlockState(), 2 | 16);
+        }
+        var bed = Blocks.WHITE_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.SOUTH);
+        level.setBlock(hb.bedFoot(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+        level.setBlock(hb.bedHead(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+        var d = doorBlock.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH).setValue(net.minecraft.world.level.block.DoorBlock.OPEN, true).setValue(net.minecraft.world.level.block.DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT);
+        level.setBlock(hb.doorCell(), d.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 2 | 16);
+        level.setBlock(hb.doorCell().above(), d.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2 | 16);
+        return hb;
+    }
+
+    private static BlockPos s1186O; private static com.claudemod.entity.life.HouseBlueprint s1186Was;
+    /** Stage 1186 (live 10:01:21 12-10 World 18): build_my_place hung his house door (front facing east) facing south, the way he happened to look, so it opened across the doorway; the blueprint took any door in the door cell as right and never fixed it. A player rehangs a door that opens the wrong way, with the same door. Here: his finished oak house with the live sideways door, no spare door in his pack; the upkeep pass. The door ends hung across the front, both halves. */
+    private static boolean st1186(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(38100, 120, 36400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1186O = null; s1186Was = c.house; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30, 20, 30))) m.discard();
+        if (t[0] == 10) {
+            var hb = sideDoorHouse(level, o, Blocks.OAK_DOOR);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
+            c.house = hb;
+            BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.lastStep = null; c.playerGoal = ""; c.goal = ""; c.prefs.remove("ongoing_job"); BlockPos roof = hb.centre().above(com.claudemod.entity.life.HouseBlueprint.H + 1); mock[0].teleportTo(level, roof.getX() + 0.5, roof.getY(), roof.getZ() + 0.5, 0f, 0f); // (upkeepStageReset's, but staying put: it turns following back on)
+            s1186O = o;
+        }
+        if (s1186O == null || t[0] < 12) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        var hb = c.house; var dn = level.getBlockState(hb.doorCell()); var up = level.getBlockState(hb.doorCell().above());
+        boolean right = dn.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && dn.getValue(net.minecraft.world.level.block.DoorBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.X && up.getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+        if (right && idle && t[0] > 50 || t[0] >= 12 + 20 * 60 || !c.isAlive()) {
+            int s = (t[0] - 12) / 20; String tasks = String.valueOf(c.tasks); String last = String.valueOf(c.lastSkillLine);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.house = s1186Was; c.getInventory().clearContent();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -4, -12), o.offset(12, 8, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1186O = null;
+            check(right, "his house fronting east with its door hung facing south (open across the doorway), no spare door: not rehung in " + s + " s; the door now " + dn + " over " + up + "; tasks " + tasks + "; last " + last);
+            check(s <= 30, "rehung, slowly: " + s + " s");
+            pass(stage, t, "the sideways door taken down and hung across the front in " + s + " s"); return true;
         }
         return true;
     }

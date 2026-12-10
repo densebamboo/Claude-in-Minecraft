@@ -182,19 +182,18 @@ public final class PlayerNav {
         if (path.getNextNodeIndex() != nodeIndex) { nodeIndex = path.getNextNodeIndex(); bestToNode = d; noProgressTicks = 0; }
         else if (d < bestToNode - 0.05) { bestToNode = d; noProgressTicks = 0; }
         else if (++noProgressTicks > 60) { path = null; return null; }
-        // a closed wooden door or fence gate in his way: right-click it open, like a player, and walk on
+        // a wooden door or fence gate in his way: right-click it, like a player, and walk on
         if (p instanceof net.minecraft.server.level.ServerPlayer sp && p.tickCount - lastDoorClick > 10) {
             BlockPos nb = new BlockPos(n.x, n.y, n.z), aheadB = BlockPos.containing(pos.x + dx / Math.max(d, 1e-3) * 0.8, pos.y, pos.z + dz / Math.max(d, 1e-3) * 0.8);
             for (BlockPos q : new BlockPos[] {aheadB, aheadB.above(), nb, nb.above()}) {
                 var st = p.level().getBlockState(q);
-                boolean closedDoor = st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && !st.getValue(net.minecraft.world.level.block.DoorBlock.OPEN) && !st.is(net.minecraft.world.level.block.Blocks.IRON_DOOR);
-                boolean closedGate = st.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock && !st.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN);
-                if (!(closedDoor || closedGate) || q.distToCenterSqr(p.getEyePosition()) > 4.5 * 4.5) continue;
+                if (!clickToPass(st, p.level(), q, Math.abs(dx) >= Math.abs(dz) ? net.minecraft.core.Direction.Axis.X : net.minecraft.core.Direction.Axis.Z) || q.distToCenterSqr(p.getEyePosition()) > 4.5 * 4.5) continue;
                 lastDoorClick = p.tickCount;
                 Vec3 hit = Vec3.atCenterOf(q);
                 sp.gameMode.useItemOn(sp, sp.serverLevel(), net.minecraft.world.item.ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND,
                         new net.minecraft.world.phys.BlockHitResult(hit, net.minecraft.core.Direction.getNearest(pos.x - hit.x, 0, pos.z - hit.z), q, false));
                 sp.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude move] clicked the {} at {} on his path: now {} (PlayerNav)", st.getBlock().getName().getString(), q.toShortString(), p.level().getBlockState(q).hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN) && p.level().getBlockState(q).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN) ? "open" : "shut");
                 break;
             }
         }
@@ -244,5 +243,12 @@ public final class PlayerNav {
             }
         }
         return true;
+    }
+
+    /** A wooden door or fence gate to click before walking on along {@code along}: a gate when shut; a door when its panel lies across that way, open or shut (one hung sideways stands open across its doorway: his own house door, live 10:01-13:26 12-10, stage 1178; "closed means in the way" had him and this follower click it shut and open in turn). Iron doors never: no hand opens them. */
+    public static boolean clickToPass(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.BlockGetter level, BlockPos q, net.minecraft.core.Direction.Axis along) {
+        if (s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) return !s.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN);
+        if (!(s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) || s.is(net.minecraft.world.level.block.Blocks.IRON_DOOR)) return false;
+        var b = s.getCollisionShape(level, q).bounds(); return (along == net.minecraft.core.Direction.Axis.X ? b.getXsize() : b.getZsize()) < 0.5;
     }
 }

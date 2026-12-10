@@ -10790,6 +10790,8 @@ public final class ClaudeBodyTest {
             case 1998: return st1998(stage, t, c, h, level, mock);
             case 1999: return st1999(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
+            case 1198: return st1198(stage, t, c, h, level, mock);
+            case 1197: return st1197(stage, t, c, h, level, mock);
             case 1155: return st1155(stage, t, c, h, level, mock);
             case 1151: return st1151(stage, t, c, h, level, mock);
             case 1149: return st1149(stage, t, c, h, level, mock);
@@ -40510,6 +40512,44 @@ public final class ClaudeBodyTest {
             check(there && took <= 20 * 20, "the magma shaft: not out of it onto the ledge 1 up in 20 s (the column drags down harder than a held jump lifts: the magma under him dug out, then the swim up): " + got + " after " + took + " ticks");
             check(s1155Burns == 0, "the magma shaft: burned " + s1155Burns + " time(s) on the magma getting out (" + got + ")");
             pass(stage, t, "out of the magma shaft in " + took + " ticks, no burn");
+        }
+        return true;
+    }
+
+    /** Stage 1197 (live 05:37 12-10 World 18, rehearsal on the save: on the portal room's search, his temporary furnace 10 off under his own water plugs in a flooded cave; walking off, "picking up his furnace before moving on" turned him back, a 10-dig way into the flood, 7 min of walks round a flooded corridor). A station is fetched by a plain walk back; one sealed in rock is left for when he's next by it. */
+    private static boolean s1197Broke;
+    private static boolean st1197(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 5)), fur = h.absolutePos(new BlockPos(12, 2, 12)), far = h.absolutePos(new BlockPos(0, 2, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.tasks.clear(); c.skillQueue.clear(); flatBox(h); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1197Broke = false; c.tempStations.clear();
+            for (int x = 11; x <= 13; x++) for (int y = 2; y <= 3; y++) for (int z = 11; z <= 13; z++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 2); // (rock all round it)
+            level.setBlock(fur, Blocks.FURNACE.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.placed(c, level, fur, Blocks.FURNACE.defaultBlockState(), Blocks.STONE.defaultBlockState()); c.myStations.add(fur); c.tempStations.add(fur);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) c.tasks.add(new Task.GoTo(far, 1.0)); // walking off from it
+        if (t[0] > 10 && (c.tasks.stream().anyMatch(x -> x instanceof Task.Break b && b.pos().equals(fur)) || c.currentTask instanceof Task.Break b1 && b1.pos().equals(fur) || !level.getBlockState(fur).is(Blocks.FURNACE))) s1197Broke = true;
+        if (t[0] == 130) {
+            boolean broke = s1197Broke; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tempStations.remove(fur); c.myStations.remove(fur); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = 11; x <= 13; x++) for (int y = 2; y <= 3; y++) for (int z = 11; z <= 13; z++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 2);
+            check(!broke, "turned back to dig his furnace out of the rock it's sealed in (no plain walk to it), walking off");
+            pass(stage, t, "his furnace sealed in rock left as he walked off");
+        }
+        return true;
+    }
+
+    /** Stage 1198 (live 06:09 12-10 World 18, 1700 from his chests on the dragon run: 161 raw copper in 3 slots, the pack full; 29 cobbled deepslate thrown out and a catch with nowhere to go; the review flagged it). Raw copper with no chest of his within 512 is what a full pack throws out; with his storage near, it's kept for it (the stash rule). */
+    private static boolean st1198(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) it.discard(); }
+        if (t[0] == 5 || t[0] == 15) {
+            boolean home = t[0] == 15; var inv = c.getInventory(); inv.clearContent(); c.skillQueue.clear(); c.tasks.clear(); c.storageChests.clear(); if (home) c.storageChests.add(c.blockPosition().offset(20, 0, 0));
+            for (int k = 0; k < inv.items.size(); k++) inv.items.set(k, k < 3 ? new ItemStack(Items.RAW_COPPER, 64) : k == 3 ? new ItemStack(Items.DIAMOND_PICKAXE) : new ItemStack(Items.IRON_SWORD));
+            inv.selected = 3;
+            String err = null; try { com.claudemod.director.ClaudeLife.dumpJunkTest(c); } catch (Exception e) { err = "dumpJunk threw " + e; }
+            int copper = c.inventory.count(x -> x.is(Items.RAW_COPPER)), swords = c.inventory.count(x -> x.is(Items.IRON_SWORD));
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) it.discard();
+            inv.clearContent(); c.storageChests.clear();
+            check(err == null, err == null ? "" : err);
+            if (!home) { check(copper < 192, "far from his chests, a full pack: the raw copper kept (" + copper + "), " + (36 - 4 - swords) + " sword(s) gone instead"); }
+            else { check(copper == 192, "his storage 20 off: the raw copper went (" + copper + " left) instead of going to his chest"); pass(stage, t, "raw copper thrown out far from his chests, kept with them near"); }
         }
         return true;
     }

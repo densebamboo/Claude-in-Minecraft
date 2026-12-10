@@ -5903,6 +5903,7 @@ public final class ClaudeLife {
             if (st.is(Items.GRAVEL) && flintWanted(g)) continue; // (gravel is his flint while the arrows are short of it: 17 thrown out 8 s after "no flint", live 04:31:39 12-05, stage 1892)
             if (st.is(Items.ROTTEN_FLESH) && Kit.foodShort(g) > 0) continue; /* (short whatever the pick: "as he is" asks for none; live 22:06:57 11-12, 72 short, 29 thrown, D2D 220814-80, stage 1628) */ // food while his kit is short (D2D review 092303-39 11-07: 2 rotten flesh thrown out twice, 92 food points short)
             if (!cobble && need.getOrDefault(st.getItem(), false)) continue; // (a queued step needs it: never junk)
+            if (st.is(Items.RAW_COPPER) && g.storageChests.stream().noneMatch(sc -> sc.distSqr(g.blockPosition()) <= 512 * 512)) { toss.add(i); continue; } // raw copper with no chest of his within 512 to stash it: weight, no use on his way (live 06:09 12-10, 1700 from home on the dragon run: 161 of it in 3 slots, the pack full, 29 cobbled deepslate thrown out and his catch with nowhere to go; review; stage 1198)
             if (!cobble && !junk.contains(st.getItem()) && !superseded(g, st, i)) continue;
             toss.add(i);
         }
@@ -9752,6 +9753,10 @@ public final class ClaudeLife {
             boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive()) { mobsBy = true; break; }
             if (mobsBy) continue; // a table among the mobs that just killed him: it waits (he went back for it unarmed and died again)
             g.attempts.any.put(p, g.tickCount); // one go at it per minute
+            BlockPos face = null; for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) { BlockPos n = p.relative(d); if (level.getBlockState(n).getCollisionShape(level, n).isEmpty() && (face == null || n.distSqr(g.blockPosition()) < face.distSqr(g.blockPosition()))) face = n; } // (the cell at an open face of it: where a hand reaches it from)
+            if (face == null || com.claudemod.entity.nav.ActionPath.plan(g, level, g.blockPosition(), face, 1.5, false, 400, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount) == null) { // a station worth a few cobble is fetched by a plain walk back, never a dig through rock or his water plugs (live 05:37 12-10, rehearsal on the save: his furnace 10 off under his plugs in a flooded cave pulled him off the portal room's search into 7 min of walks round a flooded corridor; stage 1197)
+                ClaudeMod.LOGGER.info("[Claude life] his {} at {}: no plain walk back to it from {} (rock, water or his plugs between): left for when he's next by it (ClaudeLife.pickUpTempStations)", Crafting.name(level.getBlockState(p).getBlock().asItem()), p.toShortString(), g.blockPosition().toShortString());
+                continue; }
             if (walkingNow) { g.tasks.addFirst(go); dropCurrent(g); } // turn back for it, then carry on
             refillNotch(g, p, true); // after the pickup (stage 1263)
             g.tasks.addFirst(new Task.Pickup(60));

@@ -291,12 +291,13 @@ public final class Procure {
                 steps.subList(mark, steps.size()).clear();
                 String r = need(opt, n, path, depth);
                 if (r == null) {
-                    boolean trip = steps.subList(mark, steps.size()).stream().anyMatch(s -> !s.skill().equals("craft") && !s.skill().equals("smelt"));
+                    double fetchS = chestDrawS(snap0); // (his chest's stock needs no step, but it is a walk: live 00:57 12-10 "craft oak_planks 8 (fetching 3 oak_log 516 blocks off)" with 64 spruce logs on him; stage 1995)
+                    boolean trip = fetchS > 0 || steps.subList(mark, steps.size()).stream().anyMatch(s -> !s.skill().equals("craft") && !s.skill().equals("smelt"));
                     if (!trip) { // made from what he carries: this one (the tag's first, oak planks, sent him 217 blocks up for a log with 46 birch logs on him)
                         if (okOpt != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} for it from what he carries, not {} ({}) (Procure.needAny)", Crafting.name(opt), Crafting.name(okOpt), describe(okSteps));
                         return null;
                     }
-                    List<Skills.Step> mine = steps.subList(mark, steps.size()); double sec = tripS(mine, steps.subList(0, mark));
+                    List<Skills.Step> mine = steps.subList(mark, steps.size()); double sec = tripS(mine, steps.subList(0, mark)) + fetchS;
                     priced.add(com.claudemod.entity.life.Decide.Option.of(Crafting.name(opt), sec, describe(mine)));
                     if (okOpt == null || sec < okS) { okHave = new HashMap<>(have); okSteps = new ArrayList<>(mine); okOpt = opt; okTable = table; okFurnace = furnace; okS = sec; }
                     continue;
@@ -311,6 +312,17 @@ public final class Procure {
             return why != null ? why : "nothing fits";
         }
 
+        /** Seconds of walk to his chests for what this option took past his pockets since before (the nearest chest with it, by his ledger); 0: all from his pockets. */
+        private double chestDrawS(Map<Item, Integer> before) {
+            double s = 0;
+            for (Map.Entry<Item, Integer> e : start.entrySet()) {
+                Item k = e.getKey(); int chestOnly = e.getValue() - pocket.getOrDefault(k, 0), now = have.getOrDefault(k, 0);
+                if (chestOnly <= 0 || now >= before.getOrDefault(k, 0) || now >= chestOnly) continue; // (none stored, untouched, or still within what he carries)
+                var at = com.claudemod.entity.life.ChestLedger.where(g, level, x -> x.is(k));
+                s = Math.max(s, 1 + (at.isEmpty() ? 0 : at.get(0).dist()) / com.claudemod.entity.life.Weights.w("supply.walk_blocks_per_s", 4.5));
+            }
+            return s;
+        }
         /** Seconds a way's steps cost him: a trip the plan has already (same skill, same thing) only its extra items, a fresh one its walk too; a mine trip the walk to his mine and back. */
         private double tripS(List<Skills.Step> way, List<Skills.Step> before) {
             double sec = 0; List<Skills.Step> seen = new ArrayList<>(before);

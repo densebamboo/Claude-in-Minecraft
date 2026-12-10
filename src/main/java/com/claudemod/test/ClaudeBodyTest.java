@@ -10784,6 +10784,7 @@ public final class ClaudeBodyTest {
             case 1992: return st1992(stage, t, c, h, level, mock);
             case 1993: return st1993(stage, t, c, h, level, mock);
             case 1994: return st1994(stage, t, c, h, level, mock);
+            case 1995: return st1995(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -40200,6 +40201,30 @@ public final class ClaudeBodyTest {
             check(off <= 30, "the iron got " + (int) off + " off where he stood: a walk off, not a dig here (last: " + l + ")");
             check(s <= 45, "the iron 5 down took " + s + " s: slower than a player (45)");
             pass(stage, t, "dug for it right here: " + iron + " raw iron in " + s + " s, " + (int) off + " off; " + l); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1995: planks from the logs on him, not a chest's 516 off. Live 00:57:00 12-10 World 18 at 340,74,320, 64 spruce logs on him: "obtain shield -> to get 1 shield: smelt iron_ingot 1, craft oak_planks 8, craft shield 1 (fetching from my chests: 3 oak_log at -38, 74, -1, 516 blocks off, ...)". Procure.needAny took the tag's first (oak) as "made from what he carries" since a chest's stock needs no step. Here: 64 spruce logs and an iron ingot on him, 3 oak logs in his chest 500 off. The plan's planks are spruce, nothing fetched. */
+    private static BlockPos s1995C;
+    private static boolean st1995(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 8)), chest = new BlockPos(me.getX() + 450, me.getY(), me.getZ()); // (within his ledger's 512, as live: 496 off)
+        if (t[0] == 1) { level.setChunkForced(chest.getX() >> 4, chest.getZ() >> 4, true); lnReset(c); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            level.setBlock(chest.below(), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2 | 16);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.OAK_LOG, 3));
+            s1995C = chest.immutable(); c.storageChests.add(s1995C); c.myStations.add(s1995C); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, s1995C);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 64)); c.getInventory().add(new ItemStack(Items.RAW_IRON)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.FURNACE)); // (raw: the smelt's fuel is planned too, as live)
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 14) {
+            var plan = com.claudemod.director.Procure.plan(c, level, Items.SHIELD, 1);
+            String steps = String.valueOf(plan.steps()), fc = String.valueOf(plan.fromChests());
+            c.storageChests.remove(s1995C); c.myStations.remove(s1995C); com.claudemod.entity.life.ChestLedger.reset(c); level.setBlock(s1995C, Blocks.AIR.defaultBlockState(), 2 | 16); level.setChunkForced(s1995C.getX() >> 4, s1995C.getZ() >> 4, false);
+            c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            check(plan.problem() == null, "no plan for a shield: " + plan.problem());
+            check(!steps.contains("oak_planks") && !fc.contains("oak_log"), "a shield with 64 spruce logs on him planned off the 3 oak logs in his chest 450 off: " + steps + " from chests " + fc);
+            pass(stage, t, "planks from what he carries: " + steps); return true;
         }
         return true;
     }

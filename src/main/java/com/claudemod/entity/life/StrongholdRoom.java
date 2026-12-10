@@ -267,13 +267,23 @@ public final class StrongholdRoom {
             for (Direction e : Direction.Plane.HORIZONTAL) if (EyeHunt.strongholdBlock(level.getBlockState(a.relative(e))) && open(level, a.relative(e, 2))) { g.tasks.add(new Task.GoTo(a.immutable(), 0.3)); g.skillQueue.addFirst(again); return "a step along the stronghold's wall to get in"; } }
         // its bricks not beside him (a few steps up his own staircase, or after a restart): the ones he knows of, or sees now, and down beside them
         BlockPos brick = EyeHunt.found(g);
-        if (brick == null || brick.distSqr(f) > 24 * 24) brick = Perception.nearestSign(g, f, 24, "a stronghold");
+        if (brick == null || Math.hypot(brick.getX() - f.getX(), brick.getZ() - f.getZ()) > 24 || brick.getY() > f.getY() + 24) brick = Perception.nearestSign(g, f, 24, "a stronghold"); // (the one on his record, any depth under him: live 02:36:05 12-10 the bricks 66 under his feet at 524, 54, 1569 dropped by the straight line; stage 1998)
         if (brick == null) for (BlockPos q : BlockPos.betweenClosed(f.offset(-10, -8, -10), f.offset(10, 4, 10))) if (EyeHunt.strongholdBlock(level.getBlockState(q)) && sees(g, level, Vec3.atCenterOf(q), q) && (brick == null || q.distSqr(f) < brick.distSqr(f))) brick = q.immutable();
         if (brick != null) {
             BlockPos stand = null; // an open cell with a floor beside it or on it, nearest him (his staircase's last step, as a rule)
             for (BlockPos q : new BlockPos[] {brick.above(), brick.north(), brick.south(), brick.east(), brick.west(), brick.north().below(), brick.south().below(), brick.east().below(), brick.west().below()})
                 if (open(level, q) && open(level, q.above()) && !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty() && level.getFluidState(q.below()).isEmpty() && (stand == null || q.distSqr(f) < stand.distSqr(f))) stand = q.immutable();
             if (stand != null && !stand.equals(f)) { g.tasks.add(new Task.GoTo(stand, 0.4)); g.skillQueue.addFirst(again); ClaudeMod.LOGGER.info("[Claude stronghold] its bricks at {}, {} off: down beside them to {} to get in (StrongholdRoom.breakIn)", brick.toShortString(), (int) Math.sqrt(brick.distSqr(f)), stand.toShortString()); return "down to the stronghold's bricks at " + brick.toShortString() + " to get in"; }
+            if (stand == null && brick.getY() < f.getY() && f.getY() - brick.getY() <= 5 && Math.abs(brick.getX() - f.getX()) <= 1 && Math.abs(brick.getZ() - f.getZ()) <= 1) { // over them with a little rock between: that column dug out from his head down, onto their roof
+                for (int y = f.getY() + 1; y > brick.getY(); y--) { BlockPos q = new BlockPos(brick.getX(), y, brick.getZ()); if (!open(level, q)) g.tasks.add(new Task.Break(q)); }
+                g.tasks.add(new Task.GoTo(brick.above(), 0.4)); g.skillQueue.addFirst(again);
+                ClaudeMod.LOGGER.info("[Claude stronghold] its bricks at {} just under him at {}: the rock over them dug out, onto their roof (StrongholdRoom.breakIn)", brick.toShortString(), f.toShortString());
+                return "onto the stronghold's roof at " + brick.toShortString();
+            }
+            if (stand == null && brick.getY() < f.getY() - 2) { BlockPos over = brick.above(); // still under the rock: dig down to them, like a player over the bricks he triangulated (the walker plans the digs)
+                g.tasks.add(new Task.GoTo(over, 1.5)); g.skillQueue.addFirst(again);
+                ClaudeMod.LOGGER.info("[Claude stronghold] its bricks at {} on his record, {} under him in the rock: digging down to them (StrongholdRoom.breakIn)", brick.toShortString(), f.getY() - brick.getY());
+                return "digging down to the stronghold's bricks at " + brick.toShortString() + " (" + (f.getY() - brick.getY()) + " down)"; }
         }
         if (brick == null) { // nothing known or in sight: down the open steps round him (his own staircase) and look again
             Set<Long> seen = new HashSet<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); q.add(f); seen.add(f.asLong()); BlockPos low = f;

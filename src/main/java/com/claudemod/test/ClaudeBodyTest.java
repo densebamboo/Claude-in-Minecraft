@@ -10790,6 +10790,8 @@ public final class ClaudeBodyTest {
             case 1998: return st1998(stage, t, c, h, level, mock);
             case 1999: return st1999(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
+            case 1155: return st1155(stage, t, c, h, level, mock);
+            case 1151: return st1151(stage, t, c, h, level, mock);
             case 1149: return st1149(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
@@ -40440,6 +40442,74 @@ public final class ClaudeBodyTest {
             check(reach == null, "a reach failed 3 down the same pool read as a new standing: " + reach);
             check(along != null, "the control: 10 along, a new standing, yet the failure still held");
             pass(stage, t, "any depth of the pool keeps his failures; 10 along: " + along); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1151 (live 03:26-04:07 12-10 World 18, rehearsal 05:22 on the save: light_end_portal crossed into an 11-cell pocket seen from above, its one open side a drop into a cave; a roof brick dug, dropped in, put back, 40 min shut in). Stage 1985's room with the far side sealed and all of it in sight: no way on from there, so no crossing; the step ends. */
+    private static BlockPos s1151O; private static int s1151Far;
+    private static boolean st1151(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(39400, 140, 39400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1151O = null; s1151Far = -99; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -14, -5), o.offset(12, 5, 5))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -1, -3), o.offset(10, 3, 3))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the shell
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -2), o.offset(0, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the room he's in
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(5, 0, -2), o.offset(9, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the far room
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -12, -2), o.offset(4, 2, 2))) level.setBlock(q, Blocks.CAVE_AIR.defaultBlockState(), 2 | 16); // the cave between, 12 deep
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.teleportTo(level, o.getX() - 2 + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1151O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s1151O == null || t[0] < 16) return true;
+        if (c.getBlockY() >= o.getY() - 1) s1151Far = Math.max(s1151Far, c.getBlockX() - o.getX());
+        String last = String.valueOf(c.lastSkillLine); boolean across = s1151Far >= 5;
+        if (across || t[0] >= 16 + 20 * 60 || last.contains("failed") || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString(); boolean alive = c.isAlive();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -14, -5), o.offset(12, 5, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1151O = null;
+            check(alive, "died crossing the cave in the stronghold (at " + at + ")");
+            check(!across, "across the cave into a sealed room he had seen all of, no way on from it (farthest " + s1151Far + "), in " + s + " s; last: " + last); check(last.contains("failed"), "the step neither crossed nor ended in " + s + " s; last: " + last);
+            pass(stage, t, "no crossing into the sealed room past the cave; ended in " + s + " s: " + last); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1155 (D2D, live 05:55-06:00 12-10 World 18 at 497,-2,1550: in a magma column with a ledge one up beside it, every way out his planner made was a 1-walk step up onto the ledge; the column held him under each time, 5 min on the magma). Stage 1865's shaft with the ledge one up, level with the column's top cell: no step up out of the drag; the magma dug, then out. */
+    private static float s1155Hp; private static int s1155Burns; private static boolean s1155Col;
+    private static boolean st1155(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(4, 6, 8)), to = at.offset(0, 1, -2);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1155Burns = 0; s1155Col = false; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : new BlockPos[] {at.offset(0, 2, 0), at.offset(0, 3, 0), at.offset(0, 1, -1), at.offset(0, 2, -1), at.offset(0, 1, -2), at.offset(0, 2, -2)}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); // the way out: the air over the shaft and a ledge north of it
+            level.setBlock(at, Blocks.WATER.defaultBlockState(), 3); level.setBlock(at.above(), Blocks.WATER.defaultBlockState(), 3);
+            level.setBlock(at.below(), Blocks.MAGMA_BLOCK.defaultBlockState(), 3); // (its tick turns the water over it to a bubble column that drags down)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 50) { c.teleportTo(at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); c.setAirSupply(300); s1155Hp = 20; } // (17: no regen to hide a burn)
+        if (t[0] < 50) return true;
+        if (c.getHealth() < s1155Hp && c.getLastDamageSource() != null && c.getLastDamageSource().is(net.minecraft.world.damagesource.DamageTypes.HOT_FLOOR)) s1155Burns++;
+        s1155Hp = c.getHealth();
+        if (t[0] == 70) { s1155Col = level.getBlockState(at).is(Blocks.BUBBLE_COLUMN) && level.getBlockState(at.above()).is(Blocks.BUBBLE_COLUMN); c.tasks.addFirst(new Task.GoTo(to, 0.9)); }
+        boolean there = t[0] > 72 && c.blockPosition().distSqr(to) <= 1; // (the column's top cell spills onto the ledge level with it: wet there)
+        if (there || t[0] == 70 + 20 * 40 || !c.isAlive()) {
+            String got = "at " + String.format("%.2f %.2f %.2f", c.getX() - at.getX(), c.getY() - at.getY(), c.getZ() - at.getZ()) + " from the shaft's foot, task " + c.currentTask + ", queue " + c.tasks.size() + ", under him " + level.getBlockState(c.blockPosition().below()).getBlock().getName().getString() + ", the shaft's floor " + level.getBlockState(at.below()).getBlock().getName().getString() + ", health " + c.getHealth() + ", air " + c.getAirSupply(); int took = t[0] - 70;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.forget(com.claudemod.entity.life.Attempts.Kind.WALK, to);
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-3, -3, -4), at.offset(3, 6, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            BlockPos home = h.absolutePos(new BlockPos(4, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(300);
+            check(s1155Col, "the magma shaft: the bubble column never formed over the magma (the stage's own setup)");
+            check(there && took <= 20 * 20, "the magma shaft: not out of it onto the ledge 1 up in 20 s (the column drags down harder than a held jump lifts: the magma under him dug out, then the swim up): " + got + " after " + took + " ticks");
+            check(s1155Burns == 0, "the magma shaft: burned " + s1155Burns + " time(s) on the magma getting out (" + got + ")");
+            pass(stage, t, "out of the magma shaft in " + took + " ticks, no burn");
         }
         return true;
     }

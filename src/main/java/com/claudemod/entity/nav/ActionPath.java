@@ -713,6 +713,7 @@ public final class ActionPath {
                     BlockPos t = ahead.above(dy);
                     List<Act> acts = new ArrayList<>();
                     double cost = dy == 0 ? 1.0 : dy == 1 ? 1.6 : 1.0 + (-dy) * 0.8;
+                    if (dy == 1 && swimming && (drag(feet) || drag(feet.above()))) continue; // (a step up out of a magma column: its drag holds him under as it does a swim up; the magma dug first is the swim-up move's. Live 05:55-06:00 12-10 at 497,-2,1550: every way out a 1-walk step up onto a ledge, 5 min on the magma; stage 1155)
                     boolean ok = true;
                     // the cells he passes through: ahead at his level and head, plus (going up) the head room above him; (going down) the column he drops through
                     List<BlockPos> through = new ArrayList<>();

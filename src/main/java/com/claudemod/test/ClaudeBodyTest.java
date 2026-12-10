@@ -10775,6 +10775,7 @@ public final class ClaudeBodyTest {
             case 1982: return st1982(stage, t, c, h, level, mock);
             case 1983: return st1983(stage, t, c, h, level, mock);
             case 1984: return st1984(stage, t, c, h, level, mock);
+            case 1985: return st1985(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39868,6 +39869,41 @@ public final class ClaudeBodyTest {
             nsHome(c, h, level); s1984O = null;
             check(through, "not through the corridor with water on its floor in " + s + " s (farthest " + s1984Far + " of 5, at " + at + "); last: " + last);
             pass(stage, t, "through the water along the corridor's floor to the far room in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1985: stronghold floor seen across a cave is a way on. Live 18:36 12-09, World 18: 1911 cells of the stronghold seen, 1877 walkable, a cave cutting through it ("cave_air over cave_air" at every edge), the portal room by ear past it; "walked every way I could see", failed, and the planner meant to throw an eye of his 11 again. A player crosses to the stronghold he can see on the far side: bridges, drops or digs. Here: two brick rooms, a chasm 3 across and deep between them, the far one in plain sight, cobblestone on him: he gets across. */
+    private static BlockPos s1985O; private static int s1985Far;
+    private static boolean st1985(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(39000, 140, 39000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1985O = null; s1985Far = -99; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -14, -5), o.offset(12, 5, 5))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -1, -3), o.offset(10, 3, 3))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the shell
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -2), o.offset(0, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the room he's in
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(5, 0, -2), o.offset(9, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the far room
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -12, -2), o.offset(4, 2, 2))) level.setBlock(q, Blocks.CAVE_AIR.defaultBlockState(), 2 | 16); // the cave between, 12 deep
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.teleportTo(level, o.getX() - 2 + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1985O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s1985O == null || t[0] < 16) return true;
+        if (c.getBlockY() >= o.getY() - 1) s1985Far = Math.max(s1985Far, c.getBlockX() - o.getX());
+        String last = String.valueOf(c.lastSkillLine); boolean across = s1985Far >= 5;
+        if (across || t[0] >= 16 + 20 * 60 || last.contains("failed") || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString(); boolean alive = c.isAlive();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -14, -5), o.offset(12, 5, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1985O = null;
+            check(alive, "died crossing the cave in the stronghold (at " + at + ")");
+            check(across, "not across the cave to the stronghold floor seen past it in " + s + " s (farthest " + s1985Far + " of 5, at " + at + "); last: " + last);
+            pass(stage, t, "across the cave to the stronghold floor past it in " + s + " s"); return true;
         }
         return true;
     }

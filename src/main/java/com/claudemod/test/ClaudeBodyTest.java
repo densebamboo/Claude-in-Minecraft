@@ -10773,6 +10773,7 @@ public final class ClaudeBodyTest {
             case 1980: return st1980(stage, t, c, h, level, mock);
             case 1981: return st1981(stage, t, c, h, level, mock);
             case 1982: return st1982(stage, t, c, h, level, mock);
+            case 1983: return st1983(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39796,6 +39797,41 @@ public final class ClaudeBodyTest {
             nsHome(c, h, level); s1982O = null;
             check(down, "not down the gap into the level under the room in " + s + " s (lowest " + s1982Low + ", at " + at + "); last: " + last);
             pass(stage, t, "down the gap into the room under it in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1983: back into the stronghold by his own way in, his own blocks dug out of it. Live 18:12-18:13 12-09, World 18: inside the stronghold he went up his staircase for a glow berry, a pillar of his cobblestone up through the hole he'd broken in by (527, -12, 1568); back on its roof at 527, -11, 1567 (solid brick under it) light_end_portal read that hole as neither brick nor open: "failed: no stronghold corridor in sight ... (its bricks at 527, -12, 1567, no open cell beside them)", again on every try, the planner poking at single blocks. Here: on the roof brick, solid under it; the roof beside it broken, two of his cobblestone in the hole over a corridor: he digs them out and is back in. */
+    private static BlockPos s1983O; private static int s1983Low;
+    private static boolean st1983(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(35000, 140, 35000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1983O = null; s1983Low = 9999; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -10, -6), o.offset(6, 5, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -5, -4), o.offset(4, -1, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the stronghold, solid but for its corridor
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, -4, 1), o.offset(0, -3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // its corridor under the roof, going south
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 0, 0), o.offset(0, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his staircase's end over the roof
+            level.setBlock(o.offset(0, -1, 1), Blocks.AIR.defaultBlockState(), 2 | 16); // the roof brick he broke in by
+            for (BlockPos q : new BlockPos[] {o.offset(0, -2, 1), o.offset(0, -3, 1)}) { level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, q.immutable(), Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); } // his pillar back up through it
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1983O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s1983O == null || t[0] < 16) return true;
+        s1983Low = Math.min(s1983Low, c.getBlockY() - o.getY());
+        String last = String.valueOf(c.lastSkillLine); boolean in = s1983Low <= -3;
+        if (in || t[0] >= 16 + 20 * 40 || last.contains("failed")) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -10, -6), o.offset(6, 5, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1983O = null;
+            check(in, "not back into the stronghold's corridor by his own hole in " + s + " s (lowest " + s1983Low + ", at " + at + "); last: " + last);
+            pass(stage, t, "his own blocks out of his way in, back in the corridor in " + s + " s"); return true;
         }
         return true;
     }

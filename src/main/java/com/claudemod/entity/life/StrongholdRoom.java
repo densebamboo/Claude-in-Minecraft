@@ -41,6 +41,8 @@ public final class StrongholdRoom {
     public static int known(ClaudeEntity g) { return run(g).known.size(); }
     public static int eyesIn(ClaudeEntity g) { return run(g).eyesIn; }
 
+    /** A block he put down himself (a pillar, a step, a build): his to take back out. */
+    static boolean mine(ClaudeEntity g, BlockPos p) { return TempLedger.has(g, p) || TempLedger.built(g, p); }
     static boolean open(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
         if (!level.getFluidState(p).isEmpty()) return false;
@@ -241,13 +243,13 @@ public final class StrongholdRoom {
         }
         // its roof under him but solid below it (a pillar, a staircase): the roof brick beside him with room under it, the rock over it cleared, down through it
         if (EyeHunt.strongholdBlock(level.getBlockState(below)) || strongholdFloor(level.getBlockState(below))) for (Direction d : Direction.Plane.HORIZONTAL) {
-            BlockPos nb = below.relative(d); if (!EyeHunt.strongholdBlock(level.getBlockState(nb)) && !strongholdFloor(level.getBlockState(nb))) continue;
-            int drop = 0; BlockPos q = nb.below(); while (drop < 8 && open(level, q)) { q = q.below(); drop++; }
+            BlockPos nb = below.relative(d); boolean nbOpen = open(level, nb) || mine(g, nb); if (!nbOpen && !EyeHunt.strongholdBlock(level.getBlockState(nb)) && !strongholdFloor(level.getBlockState(nb))) continue; // (the roof he broke in by already open, or his own block in it: his way in again; live 18:13 12-09 that hole read as neither brick nor open and the room was given up; stage 1983)
+            int drop = 0; BlockPos q = nb.below(); java.util.List<BlockPos> his = new ArrayList<>(); while (drop < 8 && (open(level, q) || mine(g, q))) { if (!open(level, q)) his.add(q.immutable()); q = q.below(); drop++; } // (his own pillar up through it dug back out, top first)
             if (drop < 1 || drop > 5 || !level.getFluidState(q).isEmpty() || !level.getFluidState(q.above()).isEmpty()) continue;
             BlockPos side = f.relative(d);
             for (BlockPos c : new BlockPos[] {side.above(), side}) if (!open(level, c)) { if (level.getBlockState(c).getDestroySpeed(level, c) < 0 || EyeHunt.strongholdBlock(level.getBlockState(c))) { side = null; break; } g.tasks.add(new Task.Break(c.immutable())); }
             if (side == null) continue;
-            r.holes++; r.wayIn = nb.immutable(); g.tasks.add(new Task.Break(nb.immutable())); g.tasks.add(new Task.GoTo(q.above().immutable(), 0.6)); g.skillQueue.addFirst(again); // (to the floor under the hole: the walker never walks onto air, it plans the drop)
+            r.holes++; r.wayIn = nb.immutable(); if (!open(level, nb)) g.tasks.add(new Task.Break(nb.immutable())); for (BlockPos m : his) g.tasks.add(new Task.Break(m)); g.tasks.add(new Task.GoTo(q.above().immutable(), 0.6)); g.skillQueue.addFirst(again); // (to the floor under the hole: the walker never walks onto air, it plans the drop)
             ClaudeMod.LOGGER.info("[Claude stronghold] its roof under him at {} is solid below; beside it at {} a {}-block drop: the rock over it cleared, down through it (StrongholdRoom.breakIn)", below.toShortString(), nb.toShortString(), drop);
             return "breaking into the stronghold through its roof beside me (a " + drop + "-block drop)";
         }

@@ -13386,9 +13386,10 @@ public final class ClaudeLife {
             ClaudeMod.LOGGER.info("[Claude life] take_off {}: into his pack, his {} slot left empty till they say (ClaudeLife.wear)", target, sl.getName());
             return "done: took my " + target + " off, it's in my pack; that slot stays empty till you say";
         }
-        if (worn.is(item)) { pin(g, sl, id); return "done: already wearing " + target + " (it stays on till you say)"; }
+        boolean worn0 = worn.is(item) && Kit.spent(g, worn); // (his own about to break: a fresh one in the pack goes on, never "already wearing"; live 08:10 12-10 that pinned the worn-out pair; stage 1200)
+        if (worn.is(item) && !(worn0 && g.inventory.count(x -> x.is(item) && !Kit.spent(g, x)) > 0)) { pin(g, sl, id); return "done: already wearing " + target + " (it stays on till you say)"; }
         int at = -1;
-        for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).is(item)) { at = i; break; }
+        for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).is(item) && !(worn0 && Kit.spent(g, g.inventory.items.getItem(i)))) { at = i; break; }
         if (at < 0) {
             String fetch = fromMyChests(g, level, t -> t.is(item), st); if (fetch != null) return fetch;
             return "failed: no " + target + " on me or in my chests (make or get one first)";
@@ -13416,12 +13417,13 @@ public final class ClaudeLife {
             ItemStack s = g.inventory.items.getItem(i);
             if (!(s.getItem() instanceof net.minecraft.world.item.ArmorItem armor)) continue;
             var slot = armor.getEquipmentSlot();
-            if (held(g, slot)) continue; // their wear / take_off choice stands
             ItemStack worn = g.getItemBySlot(slot);
             int wornDef = worn.getItem() instanceof net.minecraft.world.item.ArmorItem w ? w.getDefense() : 0;
+            boolean fresh = armor.getDefense() >= wornDef && Kit.spent(g, worn) && !Kit.spent(g, s); // (as good, and his own is about to break: "better" never fired on a fresh pair of the same kind; live 12-10 fresh diamond leggings rode in his pack ~1 h, a second pair crafted; stage 1200)
+            if (held(g, slot) && !(fresh && s.is(worn.getItem()))) continue; // their wear / take_off choice stands (a fresh copy of the chosen piece is still their choice)
             boolean isGold = armor.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD);
             if (nether && worn.getItem() instanceof net.minecraft.world.item.ArmorItem w1 && w1.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) continue; // his gold piece stays on in the Nether
-            if (nether && !goldOn && isGold || armor.getDefense() > wornDef) {
+            if (nether && !goldOn && isGold || armor.getDefense() > wornDef || fresh) {
                 if (isGold) goldOn = true;
                 g.setItemSlot(slot, s.copy());
                 g.inventory.items.setItem(i, worn.copy());

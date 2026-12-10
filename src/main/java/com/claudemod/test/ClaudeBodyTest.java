@@ -11425,6 +11425,7 @@ public final class ClaudeBodyTest {
             case 1348: return st1348(stage, t, c, h, level, mock);
             case 1349: return st1349(stage, t, c, h, level, mock);
             case 1145: return st1145(stage, t, c, h, level, mock);
+            case 1200: return st1200(stage, t, c, h, level, mock);
             case 1048: return st1048(stage, t, c, h, level, mock);
             case 1049: return st1049(stage, t, c, h, level, mock);
             case 1205: return st1205(stage, t, c, h, level, mock);
@@ -40550,6 +40551,36 @@ public final class ClaudeBodyTest {
             check(err == null, err == null ? "" : err);
             if (!home) { check(copper < 192, "far from his chests, a full pack: the raw copper kept (" + copper + "), " + (36 - 4 - swords) + " sword(s) gone instead"); }
             else { check(copper == 192, "his storage 20 off: the raw copper went (" + copper + " left) instead of going to his chest"); pass(stage, t, "raw copper thrown out far from his chests, kept with them near"); }
+        }
+        return true;
+    }
+
+    private static ItemStack s1200Was; private static String s1200Pin;
+    /** Stage 1200 (live 07:29-08:26 12-10 World 18): his diamond leggings at 44 of 495 uses, "no piece of the kit till a fresh one is on him"; he crafted a fresh pair, never put it on (same defense, so equipArmor's "better" never fired), the planner's wear said "already wearing" and pinned the worn-out pair, the fresh pair went to a chest, came back out, and a second pair was crafted: 7 diamonds and ~40 min. A fresh piece in the pack goes on for his nearly broken one of the same kind, pinned slot or not, and wear does the swap. */
+    private static boolean st1200(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var LEGS = net.minecraft.world.entity.EquipmentSlot.LEGS;
+        java.util.function.Supplier<ItemStack> spent = () -> { ItemStack l = new ItemStack(Items.DIAMOND_LEGGINGS); l.setDamageValue(l.getMaxDamage() - 37); return l; };
+        java.util.function.Predicate<ItemStack> fresh = x -> x.is(Items.DIAMOND_LEGGINGS) && x.getDamageValue() == 0;
+        if (t[0] == 1) { scenarioReset(c); s1200Was = c.getItemBySlot(LEGS).copy(); s1200Pin = c.wornChoice; c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 5) { // (no pin: the armor round)
+            c.getInventory().clearContent(); c.skillQueue.clear(); c.tasks.clear(); c.wornChoice = ""; c.setItemSlot(LEGS, spent.get()); c.getInventory().add(new ItemStack(Items.DIAMOND_LEGGINGS));
+            com.claudemod.director.ClaudeLife.equipArmor(c);
+            check(fresh.test(c.getItemBySlot(LEGS)), "a fresh pair in his pack, 37 uses left on the worn pair: the armor round left the worn pair on");
+        }
+        if (t[0] == 10) { // (the worn-out pair pinned by an earlier wear)
+            c.getInventory().clearContent(); c.wornChoice = "legs=minecraft:diamond_leggings;"; c.setItemSlot(LEGS, spent.get()); c.getInventory().add(new ItemStack(Items.DIAMOND_LEGGINGS));
+            com.claudemod.director.ClaudeLife.equipArmor(c);
+            check(fresh.test(c.getItemBySlot(LEGS)), "the slot pinned to diamond leggings: the armor round kept the worn-out pair on over the fresh one");
+        }
+        if (t[0] == 15) { // (the planner's wear)
+            c.getInventory().clearContent(); c.wornChoice = ""; c.lastSkillLine = ""; c.setItemSlot(LEGS, spent.get()); c.getInventory().add(new ItemStack(Items.DIAMOND_LEGGINGS));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("wear", "diamond_leggings", 1));
+        }
+        if (t[0] > 15 && (c.lastSkillLine != null && c.lastSkillLine.contains("wear") || t[0] >= 15 + 20 * 10)) {
+            String last = c.lastSkillLine; boolean ok = fresh.test(c.getItemBySlot(LEGS));
+            c.skillQueue.clear(); c.tasks.clear(); c.getInventory().clearContent(); c.setItemSlot(LEGS, s1200Was); c.wornChoice = s1200Pin;
+            check(ok, "wear diamond_leggings with the worn-out pair on and a fresh pair in the pack: " + last);
+            pass(stage, t, "a fresh pair goes on for the nearly broken one (armor round, pinned slot, wear)");
         }
         return true;
     }

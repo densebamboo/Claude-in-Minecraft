@@ -286,7 +286,7 @@ public final class StrongholdRoom {
             for (Direction e : Direction.Plane.HORIZONTAL) if (EyeHunt.strongholdBlock(level.getBlockState(a.relative(e))) && open(level, a.relative(e, 2))) { g.tasks.add(new Task.GoTo(a.immutable(), 0.3)); g.skillQueue.addFirst(again); return "a step along the stronghold's wall to get in"; } }
         // its bricks not beside him (a few steps up his own staircase, or after a restart): the ones he knows of, or sees now, and down beside them
         BlockPos brick = EyeHunt.found(g);
-        if (brick == null || Math.hypot(brick.getX() - f.getX(), brick.getZ() - f.getZ()) > 24 || brick.getY() > f.getY() + 24) brick = Perception.nearestSign(g, f, 24, "a stronghold"); // (the one on his record, any depth under him: live 02:36:05 12-10 the bricks 66 under his feet at 524, 54, 1569 dropped by the straight line; stage 1998)
+        if (brick == null) brick = Perception.nearestSign(g, f, 24, "a stronghold"); // (the one on his record, at any distance: a player goes to the bricks he triangulated; live 02:36:05 12-10 66 under his feet (stage 1998) and 08:39:41 44 across (stage 1201) each dropped by a "near him" limit)
         if (brick == null) for (BlockPos q : BlockPos.betweenClosed(f.offset(-10, -8, -10), f.offset(10, 4, 10))) if (EyeHunt.strongholdBlock(level.getBlockState(q)) && sees(g, level, Vec3.atCenterOf(q), q) && (brick == null || q.distSqr(f) < brick.distSqr(f))) brick = q.immutable();
         if (brick != null) {
             BlockPos stand = null; // an open cell with a floor beside it or on it, nearest him (his staircase's last step, as a rule)

@@ -11426,6 +11426,7 @@ public final class ClaudeBodyTest {
             case 1349: return st1349(stage, t, c, h, level, mock);
             case 1145: return st1145(stage, t, c, h, level, mock);
             case 1200: return st1200(stage, t, c, h, level, mock);
+            case 1201: return st1201(stage, t, c, h, level, mock);
             case 1048: return st1048(stage, t, c, h, level, mock);
             case 1049: return st1049(stage, t, c, h, level, mock);
             case 1205: return st1205(stage, t, c, h, level, mock);
@@ -40581,6 +40582,42 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); c.getInventory().clearContent(); c.setItemSlot(LEGS, s1200Was); c.wornChoice = s1200Pin;
             check(ok, "wear diamond_leggings with the worn-out pair on and a fresh pair in the pack: " + last);
             pass(stage, t, "a fresh pair goes on for the nearly broken one (armor round, pinned slot, wear)");
+        }
+        return true;
+    }
+
+    private static BlockPos s1201O; private static int s1201Low;
+    /** Stage 1201 (live 08:39:41-08:39:48 12-10 World 18): up top for salmon at 487, 63, 1548, the stronghold's brick on his record at 527, -12, 1567, 44 off across: "light_end_portal -> failed: ... (no stronghold bricks known or in sight within 24)" twice, the planner's find_stronghold / light_end_portal round again. breakIn kept the known brick only within 24 across (fix197 lifted the depth limit only). As 1998, him 42 west of the stronghold on the surface: he goes over and down to it. */
+    private static boolean st1201(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(37200, 140, 36000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(-20, 0, 0)), 4, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1201O = null; s1201Low = 9999; mock[0].teleportTo(level, o.getX() - 20 + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o.offset(-20, 0, 0)).inflate(60, 60, 40))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-46, -50, -6), o.offset(6, -1, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-46, 0, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -45, -4), o.offset(4, -41, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the stronghold, solid but for its corridor
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -44, 0), o.offset(3, -42, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // its corridor, 3 high, east-west
+            var tag = com.claudemod.entity.life.EyeHunt.save(c); tag.putLong("found", o.offset(2, -41, 1).asLong()); com.claudemod.entity.life.EyeHunt.load(c, tag); // (the brick he found: a roof brick of it, 41 down, 42 east of him)
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(level, o.getX() - 40 + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1201O = o;
+        }
+        if (t[0] == 14 && s1201O != null) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s1201O == null || t[0] < 16) return true;
+        s1201Low = Math.min(s1201Low, c.getBlockY() - o.getY());
+        String last = String.valueOf(c.lastSkillLine); boolean in = s1201Low <= -42;
+        if (in || t[0] >= 16 + 20 * 150 || last.contains("failed") || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; float hp = c.getHealth();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-46, -50, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1201O = null;
+            check(in, "the stronghold 42 across and 41 down, a brick of it on his record: not down to it in " + s + " s (lowest " + s1201Low + "); last: " + last);
+            check(hp >= 14, "down to it, hurt: health " + hp);
+            pass(stage, t, "over and down to the stronghold in " + s + " s; last: " + last); return true;
         }
         return true;
     }

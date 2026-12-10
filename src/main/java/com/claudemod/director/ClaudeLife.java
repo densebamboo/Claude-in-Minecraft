@@ -12895,7 +12895,9 @@ public final class ClaudeLife {
             for (Direction e : Direction.values()) if (level.getFluidState(l.relative(e)).is(net.minecraft.tags.FluidTags.LAVA)) return l.immutable(); } // (a lone pocket he plugs first: not held)
         return null;
     }
-    public static String seenOreFirst(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target) {
+    public static String seenOreFirst(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target) { return seenOreFirst(g, player, level, st, target, null); }
+    /** alt: another way to the ore priced in the same choice (a dig here); null when it wins. */
+    static String seenOreFirst(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target, com.claudemod.entity.life.Decide.Option alt) {
         Predicate<BlockState> want = blockMatcher(target); if (want == null) return null;
         BlockPos at = g.blockPosition();
         List<BlockPos> cand = new ArrayList<>(findAll(level, at, 16, want, 30)); cand.removeIf(q -> !touchesAir(level, q) || !canSee(g, level, q));
@@ -12918,10 +12920,12 @@ public final class ClaudeLife {
             { double r = nightOutS(g, level, at, walk) - cave; if (r > 0) { seenS += r; risk += ", the land at night ungeared ~" + Math.round(r) + " s more"; } } } // (one walk: the dearer of the two, not both)
         { double fat = com.claudemod.entity.life.Decide.fatigueAt(g, level, best); if (fat < 1) { BlockState os = level.getBlockState(best); float sp = 1f; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) sp = Math.max(sp, g.inventory.items.getItem(i).getDestroySpeed(os)); // the vein's digging under Mining Fatigue, at his best tool (live 22:20-23:35 11-28: the iron 48 off a monument at "~7 s", every dig there ~2-8 min; stage 1810)
             double digS = vein(level, best, 16).size() * os.getDestroySpeed(level, best) * 30 / sp / 20 / fat; seenS += digS; risk += ", Mining Fatigue there (an ocean monument's elder guardians within 50) ~" + Math.round(digS) + " s of digging"; } }
-        var pick = com.claudemod.entity.life.Decide.choose(g, "ore.where", target, true, List.of(
+        List<com.claudemod.entity.life.Decide.Option> opts = new ArrayList<>(List.of(
                 com.claudemod.entity.life.Decide.Option.of("the " + target + " seen at " + best.toShortString(), seenS, (int) bestD + " off, there and back" + risk),
                 com.claudemod.entity.life.Decide.Option.of("my mine", mineS, mine == null ? "none yet: a new one" : inMine ? "in it" : (int) mineWay + " off by its door to its face, there and back")));
-        if (pick == null || pick.name().equals("my mine")) return null;
+        if (alt != null) opts.add(alt); // (oreAway's dig here: one choice, not seen-vs-mine alone; live 00:47:44 12-10 the staircase ~202 s won, then a seen ore 810 off beat only the mine; stage 1994)
+        var pick = com.claudemod.entity.life.Decide.choose(g, "ore.where", target, true, opts);
+        if (pick == null || pick.name().equals("my mine") || alt != null && pick == alt) return null;
         String tool = ensureToolFor(g, player, level, level.getBlockState(best), st); if (tool != null) return tool;
         g.attempts.counters.put("seenOre:" + best.asLong(), g.tickCount);
         List<BlockPos> v = vein(level, best, 16);
@@ -12955,7 +12959,7 @@ public final class ClaudeLife {
         if (chest != null && bag + inChests >= need) opts.add(com.claudemod.entity.life.Decide.Option.of("my chest at " + chest.toShortString(), Math.sqrt(chest.distSqr(at)) / walk, inChests + " " + Crafting.name(want) + " in it, " + (int) Math.sqrt(chest.distSqr(at)) + " off"));
         var pick = com.claudemod.entity.life.Decide.choose(g, "ore.away", target, true, opts);
         if (pick == null || !pick.name().equals("a staircase down here")) return null;
-        { String seen = seenOreFirst(g, player, level, st, target); if (seen != null) return seen; } // (ore he sees: nearer still)
+        { String seen = seenOreFirst(g, player, level, st, target, pick); if (seen != null) return seen; } // (ore he saw, priced against this dig here)
         String kit = gearFirst(g, level, st, false); if (kit != null) return kit; // a dig here is a mining trip like any other: its kit first (the trip packing rule)
         String pack = packForTrip(g, level, st); if (pack != null) return pack;
         var ob = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(target.replace("deepslate_", "")));

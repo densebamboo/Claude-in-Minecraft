@@ -43,6 +43,8 @@ public final class StrongholdRoom {
 
     /** A block he put down himself (a pillar, a step, a build): his to take back out. */
     static boolean mine(ClaudeEntity g, BlockPos p) { return TempLedger.has(g, p) || TempLedger.built(g, p); }
+    /** Water to wade through: water in the cell, nothing solid in it. */
+    static boolean wadable(ServerLevel level, BlockPos p) { return level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER) && level.getBlockState(p).getCollisionShape(level, p).isEmpty(); }
     static boolean open(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
         if (!level.getFluidState(p).isEmpty()) return false;
@@ -55,7 +57,7 @@ public final class StrongholdRoom {
     }
     /** A cell he can stand in inside the stronghold: two open cells over a stronghold floor (never over lava or the portal's pool). */
     static boolean standable(ServerLevel level, BlockPos p) {
-        if (!open(level, p) || !open(level, p.above())) return false;
+        if (!(open(level, p) || wadable(level, p)) || !open(level, p.above())) return false; // (water at his feet, his head in the air: waded through, as a player does; live 18:20 12-09 "539, -17, 1569 water over cracked_stone_bricks" past an iron door and the room was given up 14 short of the portal room; stage 1984)
         BlockPos f = p.below(); BlockState fs = level.getBlockState(f);
         if (fs.getCollisionShape(level, f).isEmpty() || !level.getFluidState(f).isEmpty()) return false;
         if (!strongholdFloor(fs)) return false;

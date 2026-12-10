@@ -10774,6 +10774,7 @@ public final class ClaudeBodyTest {
             case 1981: return st1981(stage, t, c, h, level, mock);
             case 1982: return st1982(stage, t, c, h, level, mock);
             case 1983: return st1983(stage, t, c, h, level, mock);
+            case 1984: return st1984(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39832,6 +39833,41 @@ public final class ClaudeBodyTest {
             nsHome(c, h, level); s1983O = null;
             check(in, "not back into the stronghold's corridor by his own hole in " + s + " s (lowest " + s1983Low + ", at " + at + "); last: " + last);
             pass(stage, t, "his own blocks out of his way in, back in the corridor in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1984: water on a stronghold corridor's floor is waded through. Live 18:20 12-09, World 18: past the iron door at 539, -17, 1570 (the portal room by ear 14 north, about 535, -15, 1556) the corridor had water at his feet, "539, -17, 1569 water over cracked_stone_bricks"; a cell with any water in it was never a cell to stand in: "walked every way I could see (315 cells)", failed. A player wades through water at his ankles. Here: two brick rooms, the corridor between them with water running along its floor, his head in the air: he gets through to the far room. */
+    private static BlockPos s1984O; private static int s1984Far;
+    private static boolean st1984(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(37000, 140, 37000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1984O = null; s1984Far = -99; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -4, -4), o.offset(10, 5, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -1, -2), o.offset(8, 2, 2))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the shell
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -1), o.offset(-1, 1, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the room he's in
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 0, 0), o.offset(4, 1, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the corridor
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(5, 0, -1), o.offset(7, 1, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the far room
+            for (int x = 0; x <= 4; x++) level.setBlock(o.offset(x, 0, 0), Blocks.WATER.defaultBlockState(), 2 | 16); // water along the corridor's floor, the air over it
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.teleportTo(level, o.getX() - 2 + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1984O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s1984O == null || t[0] < 16) return true;
+        s1984Far = Math.max(s1984Far, c.getBlockX() - o.getX());
+        String last = String.valueOf(c.lastSkillLine); boolean through = s1984Far >= 5;
+        if (through || t[0] >= 16 + 20 * 40 || last.contains("failed")) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -4, -4), o.offset(10, 5, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1984O = null;
+            check(through, "not through the corridor with water on its floor in " + s + " s (farthest " + s1984Far + " of 5, at " + at + "); last: " + last);
+            pass(stage, t, "through the water along the corridor's floor to the far room in " + s + " s"); return true;
         }
         return true;
     }

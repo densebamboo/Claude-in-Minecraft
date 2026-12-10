@@ -10768,6 +10768,7 @@ public final class ClaudeBodyTest {
             case 1975: return st1975(stage, t, c, h, level, mock);
             case 1976: return st1976(stage, t, c, h, level, mock);
             case 1977: return st1977(stage, t, c, h, level, mock);
+            case 1978: return st1978(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39614,6 +39615,38 @@ public final class ClaudeBodyTest {
                 check(found != null, took + " s on, no stronghold: dry rock over a lake 5 down and another 13 down, the bricks 30 down, 10 cobblestone (at " + at + "); last: " + last);
                 pass(stage, t, "under both lakes to the bricks at " + found.toShortString() + " in " + took + " s (from " + at + ")");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1978: one eye short, the stronghold's spot in hand: its frames first. Live 16:08 12-09, World 18: 11 eyes (one thrown at 16:02 and not got back), the eye hunt's estimate 570 blocks off, the dragon run's NEXT "Nether prep" (gold boots, then blaze rods for the 12th eye): he set off 1,500 blocks home to his portal. Each of the portal's 12 frames comes with an eye 1 time in 10, so with one short the frames hold it ~72% of the time; a player looks before the Nether trip. Here: the kit, a bow and 32 arrows, 11 eyes, an estimate, no gold, no rods: the next step is the stronghold; at 10 eyes (two short, ~34%) it is not. */
+    private static boolean st1978(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.EyeHunt.reset(c); c.failReason.clear(); c.failCount.clear(); }
+        if (t[0] < 40) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c);
+            c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 32));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(200000, 0, 0));
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(o.offset(570, 0, 0));
+            net.minecraft.world.phys.Vec3 a0 = net.minecraft.world.phys.Vec3.atCenterOf(o), b0 = a0.add(0, 0, 100);
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(a0, 0, a0.add(10, 0, 0), false));
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(b0, Math.atan2(at.z - b0.z, at.x - b0.x), b0.add(10, 0, -1.75), false)); // (two headings crossing 570 off: the estimate, as his 3 throws gave live)
+            level.setDayTime(6000); c.skillQueue.clear(); c.tasks.clear();
+        }
+        if (t[0] == 12) {
+            BlockPos est = com.claudemod.entity.life.EyeHunt.estimateOf(c); var next11 = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            c.getInventory().removeItem(c.getInventory().findSlotMatchingItem(new ItemStack(Items.ENDER_EYE)), 1); var next10 = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            String kit = com.claudemod.director.Kit.describe(com.claudemod.director.Kit.missing(c, true));
+            com.claudemod.entity.life.EyeHunt.reset(c); c.skillQueue.clear(); c.tasks.clear(); c.failReason.clear();
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent(); level.setDayTime(1000);
+            hEnd(c, level, o);
+            check(est != null, "setup: no stronghold estimate from the eye that went down (kit: " + kit + ")");
+            check(next11 != null && next11.skill().equals("find_stronghold"), "11 eyes, the stronghold's spot 570 off: the run's next step is " + next11 + ", not the stronghold (its frames hold the 12th ~72% of the time)");
+            check(next10 == null || !next10.skill().equals("find_stronghold"), "10 eyes (two short, ~34% in the frames): the run's next step is still the stronghold");
+            pass(stage, t, "one eye short: the stronghold's frames first (" + next11 + "); two short: " + next10);
         }
         return true;
     }

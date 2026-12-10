@@ -180,7 +180,7 @@ public final class Route {
             else com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): under cover near his mine, {}: in by his door ~{} (Route.expand)", to.toShortString(), (int) Math.sqrt(me.distSqr(to)), plain == null ? "no way of his own found in time, the straight line ~" + (int) line + " longer still" : "his own way ~" + (int) own + " is longer", (int) door);
         }
         final int meRow = meNook >= 0 ? meNook : mine ? nearestRow(b, me) : -1, toRow = toNook >= 0 ? toNook : mine ? nearestRow(b, to) : -1; // (from or to a pocket: its mouth row)
-        boolean meTop = !under(level, me);
+        boolean meTop = !under(level, me) || mine && (me.distSqr(b.outside()) <= 9 || me.distSqr(b.entrance) <= 9); // at his mine's door he's out (as meIn says): the arch's roof over its steps is no cover to plan round (live 01:26:52 12-10: no legs from his door to the stronghold 1677 off, the walk written off; stage 1996)
         double across = Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ());
         List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>(); List<BlockPos> takeUp = new ArrayList<>();
         String why;
@@ -239,11 +239,11 @@ public final class Route {
             why = meNook >= 0 || toNook >= 0 ? "along his mine's rows (from or to his nook's mouth row)" : "along his mine's rows";
         } else if (!meIn && !toIn && meTop && across > FAR && !under(level, to)) { // over the land
             Surface s = surface(g, level, me, to);
-            if (s == null) return null;
+            if (s == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no land plan from {}: his walker's (Route.expand)", to.toShortString(), (int) across, me.toShortString()); return null; }
             for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); }
             if (s.partial) return finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)");
             why = s.say("over the land");
-        } else return null;
+        } else { if (across > FAR) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no legs (in his mine {}, to his mine {}, on top {}, the spot under cover {}): his walker's (Route.expand)", to.toShortString(), (int) across, meIn, toIn, meTop, under(level, to)); return null; }
         List<Task> plan = finish(g, to, within, legs, slack, false, why);
         if (plan != null && !takeUp.isEmpty()) { // after the leg to his door: the station broken (in reach from there) and picked up, then in
             int i0 = 0; while (i0 < plan.size() && !(plan.get(i0) instanceof Task.GoTo go0 && go0.pos().equals(b.outside()))) i0++;

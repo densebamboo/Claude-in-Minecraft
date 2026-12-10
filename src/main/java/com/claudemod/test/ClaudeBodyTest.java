@@ -10785,6 +10785,7 @@ public final class ClaudeBodyTest {
             case 1993: return st1993(stage, t, c, h, level, mock);
             case 1994: return st1994(stage, t, c, h, level, mock);
             case 1995: return st1995(stage, t, c, h, level, mock);
+            case 1996: return st1996(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -40225,6 +40226,38 @@ public final class ClaudeBodyTest {
             check(plan.problem() == null, "no plan for a shield: " + plan.problem());
             check(!steps.contains("oak_planks") && !fc.contains("oak_log"), "a shield with 64 spruce logs on him planned off the 3 oak logs in his chest 450 off: " + steps + " from chests " + fc);
             pass(stage, t, "planks from what he carries: " + steps); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1996: a long walk from his own mine's door under its arch. Live 01:26:52 12-10 World 18: go_to the stronghold at 527, -11, 1567 from his door at -42, 72, -9, the arch's roof over the steps (y 76-77): "Route gave no legs, the walker's alone", the walker's search ran out ("no way found in time", 1677 off) and the walk was written off; light_end_portal then ran at his door. Route.expand took him as under cover (meTop false) and fell to its silent null. Here: open flat ground, his mine's door on it with a roof 4 over the door, him at it, a spot 600 off. Route.expand gives legs over the land. */
+    private static BlockPos s1996O;
+    private static boolean st1996(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o0 = new BlockPos(44000, 0, 38000);
+        if (t[0] == 1) { for (int cx = (o0.getX() >> 4) - 2; cx <= (o0.getX() >> 4) + 2; cx++) for (int cz = (o0.getZ() >> 4) - 2; cz <= (o0.getZ() >> 4) + 2; cz++) level.setChunkForced(cx, cz, true); lnReset(c); c.prefs.put("stay_close", "no"); level.setDayTime(1000); }
+        if (t[0] < 10) return true;
+        BlockPos door = new BlockPos(o0.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, o0.getX() + 3, o0.getZ() + 3), o0.getZ());
+        if (t[0] == 10) {
+            mock[0].teleportTo(level, door.getX() + 0.5, door.getY() + 40, door.getZ() + 0.5, 0f, 0f);
+            var b = new com.claudemod.entity.life.MineBlueprint(door, net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 4; b.invalidate();
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); com.claudemod.director.ClaudeLife.bpSync(c);
+            level.setBlock(door.above(4), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2 | 16); // (the arch's roof over the steps)
+            c.teleportTo(level, door.getX() + 0.5, door.getY(), door.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            s1996O = door;
+        }
+        if (t[0] == 20 && s1996O != null) {
+            BlockPos far = door.offset(-450, 0, 400);
+            boolean under = com.claudemod.entity.nav.Route.under(level, c.blockPosition());
+            java.util.List<Task> legs = com.claudemod.entity.nav.Route.expand(c, level, far, 1.5);
+            String tl = legs == null ? "null" : legs.size() + " task(s), first " + legs.stream().limit(3).map(Object::toString).toList();
+            BlockPos first = null; if (legs != null) for (Task q : legs) if (q instanceof Task.GoTo go) { first = go.pos(); break; }
+            level.setBlock(door.above(4), Blocks.AIR.defaultBlockState(), 2 | 16); c.tasks.clear(); c.skillQueue.clear(); c.blueprint = null; c.prefs.put("mine_model", "legacy"); c.prefs.remove("stay_close");
+            for (int cx = (o0.getX() >> 4) - 2; cx <= (o0.getX() >> 4) + 2; cx++) for (int cz = (o0.getZ() >> 4) - 2; cz <= (o0.getZ() >> 4) + 2; cz++) level.setChunkForced(cx, cz, false);
+            nsHome(c, h, level); s1996O = null;
+            check(under, "setup: the roof over his door doesn't count as cover over him");
+            check(legs != null && !legs.isEmpty(), "from his door under its arch, a walk 600 off: no route (" + tl + ")");
+            check(first != null && first.distSqr(far) < door.distSqr(far), "the route's first leg doesn't head for it: " + tl);
+            pass(stage, t, "over the land from his door: " + tl); return true;
         }
         return true;
     }

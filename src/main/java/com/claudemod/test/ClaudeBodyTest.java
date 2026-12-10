@@ -10772,6 +10772,7 @@ public final class ClaudeBodyTest {
             case 1979: return st1979(stage, t, c, h, level, mock);
             case 1980: return st1980(stage, t, c, h, level, mock);
             case 1981: return st1981(stage, t, c, h, level, mock);
+            case 1982: return st1982(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39761,6 +39762,40 @@ public final class ClaudeBodyTest {
                 check(found != null, took + " s on, no stronghold: a lake under the spot, hidden water under the west, north and east dry starts, the sea past 24 (at " + at + "); last: " + last);
                 pass(stage, t, "past the flooded starts to the bricks at " + found.toShortString() + " in " + took + " s (from " + at + ")");
             }
+        }
+        return true;
+    }
+
+    /** Stage 1982: a gap in the stronghold's floor down to the level under it. Live 18:02 12-09, World 18: in the stronghold at 521, -14, 1571 (a 2-high room), its floor at y -15 with gaps, a wall torch in one, the level under it open at y -16; light_end_portal took only cells with a brick floor a step up or down: "no way on (77 cells): cave_air over wall_torch ...", "failed: walked every way I could see", again at once on each try. A player hops down the gap. Here: a 2-high brick room, a gap in its floor 3 over a brick room under it: he gets down into it. */
+    private static BlockPos s1982O; private static int s1982Low;
+    private static boolean st1982(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(33000, 140, 33000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1982O = null; s1982Low = 9999; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -8, -6), o.offset(6, 5, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -5, -4), o.offset(4, 2, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the shell
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(3, 1, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the room he's in, its floor at -1
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -3, -3), o.offset(3, -2, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the level under it, its floor at -4
+            level.setBlock(o.offset(2, -1, 0), Blocks.AIR.defaultBlockState(), 2 | 16); // the gap: 3 down from his floor's level to the room under it
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.teleportTo(level, o.getX() - 2 + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1982O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "stronghold", 1));
+        if (s1982O == null || t[0] < 16) return true;
+        s1982Low = Math.min(s1982Low, c.getBlockY() - o.getY());
+        String last = String.valueOf(c.lastSkillLine); boolean down = s1982Low <= -3;
+        if (down || t[0] >= 16 + 20 * 40 || last.contains("failed")) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString();
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -8, -6), o.offset(6, 5, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1982O = null;
+            check(down, "not down the gap into the level under the room in " + s + " s (lowest " + s1982Low + ", at " + at + "); last: " + last);
+            pass(stage, t, "down the gap into the room under it in " + s + " s"); return true;
         }
         return true;
     }

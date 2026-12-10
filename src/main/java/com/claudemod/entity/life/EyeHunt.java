@@ -89,7 +89,7 @@ public final class EyeHunt {
         Skills.Step again = new Skills.Step("find_stronghold", st.target(), st.count(), st.where());
         if (level.dimension() == Level.NETHER && h.via != null) return netherLeg(g, h, again);
         if (level.dimension() != Level.OVERWORLD) return "failed: strongholds are in the Overworld (I'm in the " + level.dimension().location().getPath() + ")";
-        if (h.found != null) return "done: stone bricks at " + h.found.toShortString() + ", the stronghold (" + h.throwsMade.size() + " throws)";
+        if (h.found != null) return "found: stone bricks at " + h.found.toShortString() + ", the stronghold (" + h.throwsMade.size() + " throws)"; // (its spot found, not a step with nothing to do: a "done:" cleared the plan's light_end_portal after it, three plans running, live 02:43 12-10; stage 1999)
         // an eye in the air: read it
         if (h.eye != null) {
             long age = now(g) - h.thrownAt;

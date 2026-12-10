@@ -10788,6 +10788,7 @@ public final class ClaudeBodyTest {
             case 1996: return st1996(stage, t, c, h, level, mock);
             case 1997: return st1997(stage, t, c, h, level, mock);
             case 1998: return st1998(stage, t, c, h, level, mock);
+            case 1999: return st1999(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -40325,6 +40326,42 @@ public final class ClaudeBodyTest {
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -50, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             nsHome(c, h, level); s1998O = null;
             check(in, "the stronghold 41 under him, a brick of it on his record: not down to it in " + s + " s (lowest " + s1998Low + "); last: " + last);
+            check(hp >= 14, "down to it, hurt: health " + hp);
+            pass(stage, t, "down to the stronghold in " + s + " s; last: " + last); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1999: find_stronghold then light_end_portal, the stronghold found already. Live 02:43:25-02:43:49 12-10 World 18 on fix197: the plan [find_stronghold, light_end_portal] three times, each "find_stronghold -> done: stone bricks at 527, -12, 1567, the stronghold (3 throws)" and the plan cleared (a "done:" is a step with nothing to do: think again), light_end_portal never run; then "ask: ... want me to dig a staircase straight down?". As 1998, the plan as the planner writes it. 1998's text: the stronghold's bricks on his record, far under his feet. Live 02:36:05 12-10 World 18 at 524, 54, 1569 over the bricks found at 527, -12, 1567 (66 down): "light_end_portal -> failed: no stronghold corridor in sight ... (no stronghold bricks known or in sight within 24)" (the known brick dropped by its straight-line distance), then dig_down refused (his home mine's). A player digs down to the bricks he triangulated. Here: a stone column, a stronghold corridor in it 41 under him, a brick of it on his record. He gets down to it and in. */
+    private static BlockPos s1999O; private static int s1999Low; private static boolean s1999Find;
+    private static boolean st1999(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(36600, 140, 36000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1999O = null; s1999Low = 9999; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40, 60, 40))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -50, -6), o.offset(6, -1, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -45, -4), o.offset(4, -41, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the stronghold, solid but for its corridor
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -44, 0), o.offset(3, -42, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // its corridor, 3 high, east-west
+            var tag = com.claudemod.entity.life.EyeHunt.save(c); tag.putLong("found", o.offset(2, -41, 1).asLong()); com.claudemod.entity.life.EyeHunt.load(c, tag); // (the brick he found: a roof brick of it, 41 down)
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); c.failCount.clear(); c.failReason.clear(); c.lastSkillLine = null;
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1999O = o;
+        }
+        if (t[0] == 14 && s1999O != null) { c.skillQueue.clear(); c.tasks.clear(); c.failCount.clear(); s1999Find = false; } if (t[0] == 14 && s1999O != null) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "end_portal", 11)); }
+        if (s1999O == null || t[0] < 16) return true;
+        s1999Low = Math.min(s1999Low, c.getBlockY() - o.getY()); if (String.valueOf(c.lastSkillLine).startsWith("find_stronghold")) s1999Find = true;
+        String last = String.valueOf(c.lastSkillLine); boolean in = s1999Low <= -42;
+        if (in || t[0] >= 16 + 20 * 90 || last.contains("failed") || c.skillQueue.isEmpty() && c.tasks.isEmpty() && t[0] > 40 && !last.startsWith("light_end_portal") || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; float hp = c.getHealth();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -50, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1999O = null;
+            check(in, "the stronghold 41 under him, a brick of it on his record: not down to it in " + s + " s (lowest " + s1999Low + "); last: " + last);
             check(hp >= 14, "down to it, hurt: health " + hp);
             pass(stage, t, "down to the stronghold in " + s + " s; last: " + last); return true;
         }

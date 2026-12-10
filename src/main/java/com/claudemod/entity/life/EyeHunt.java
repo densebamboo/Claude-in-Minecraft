@@ -45,7 +45,7 @@ public final class EyeHunt {
         UUID eye; Vec3 eyeFrom; long thrownAt; Vec3 lastAt; long pickupBy;
         BlockPos second, digAt, found, spot, via; Direction dig; int steps;
         int shore, tunnelY; BlockPos stepAt; // (the stronghold under the sea: dug to from the shore, level under its floor)
-        boolean wetSeen, fromDry; int wetY, shoreMin; BlockPos prevAt; // (prevAt: the cell his last step left, so a dry way never takes him straight back into it) // (the water his staircase met, its lowest cell; the stronghold under water too much for his stone: dug to from dry ground shoreMin+ off, level under that water, stage 1976)
+        boolean wetSeen, fromDry; int wetY, shoreMin; BlockPos prevAt; BlockPos goodStart; final List<BlockPos> badStarts = new ArrayList<>(); // (goodStart: the dry start whose tunnel reached the spot; badStarts: dry starts that flooded at once, left for good; stage 1981) // (prevAt: the cell his last step left, so a dry way never takes him straight back into it) // (the water his staircase met, its lowest cell; the stronghold under water too much for his stone: dug to from dry ground shoreMin+ off, level under that water, stage 1976)
         boolean viaTried, viaKit; // (the Nether way: taken once a hunt; its kit asked for once)
     }
     private static Map<UUID, Hunt> hunts; // per bot (static: fields added live start null)
@@ -59,7 +59,7 @@ public final class EyeHunt {
         java.util.function.BiConsumer<String, BlockPos> pos = (k, v) -> { if (v != null) t.putLong(k, v.asLong()); };
         pos.accept("second", h.second); pos.accept("digAt", h.digAt); pos.accept("found", h.found); pos.accept("spot", h.spot); pos.accept("via", h.via); pos.accept("stepAt", h.stepAt);
         if (h.dig != null) t.putString("dig", h.dig.getName());
-        t.putInt("steps", h.steps); t.putInt("shore", h.shore); t.putInt("tunnelY", h.tunnelY); t.putBoolean("viaTried", h.viaTried); t.putBoolean("viaKit", h.viaKit); t.putBoolean("wetSeen", h.wetSeen); t.putBoolean("fromDry", h.fromDry); t.putInt("wetY", h.wetY); t.putInt("shoreMin", h.shoreMin);
+        t.putInt("steps", h.steps); t.putInt("shore", h.shore); t.putInt("tunnelY", h.tunnelY); t.putBoolean("viaTried", h.viaTried); t.putBoolean("viaKit", h.viaKit); if (h.goodStart != null) t.putLong("goodStart", h.goodStart.asLong()); t.putLongArray("badStarts", h.badStarts.stream().mapToLong(BlockPos::asLong).toArray()); t.putBoolean("wetSeen", h.wetSeen); t.putBoolean("fromDry", h.fromDry); t.putInt("wetY", h.wetY); t.putInt("shoreMin", h.shoreMin);
         return t;
     }
     public static void load(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) {
@@ -68,7 +68,7 @@ public final class EyeHunt {
         java.util.function.Function<String, BlockPos> pos = k -> t.contains(k) ? BlockPos.of(t.getLong(k)) : null;
         h.second = pos.apply("second"); h.digAt = pos.apply("digAt"); h.found = pos.apply("found"); h.spot = pos.apply("spot"); h.via = pos.apply("via"); h.stepAt = pos.apply("stepAt");
         h.dig = t.contains("dig") ? Direction.byName(t.getString("dig")) : null;
-        h.steps = t.getInt("steps"); h.shore = t.getInt("shore"); h.tunnelY = t.getInt("tunnelY"); h.viaTried = t.getBoolean("viaTried"); h.viaKit = t.getBoolean("viaKit"); h.wetSeen = t.getBoolean("wetSeen"); h.fromDry = t.getBoolean("fromDry"); h.wetY = t.getInt("wetY"); h.shoreMin = t.getInt("shoreMin");
+        h.steps = t.getInt("steps"); h.shore = t.getInt("shore"); h.tunnelY = t.getInt("tunnelY"); h.viaTried = t.getBoolean("viaTried"); h.viaKit = t.getBoolean("viaKit"); h.goodStart = t.contains("goodStart") ? BlockPos.of(t.getLong("goodStart")) : null; for (long v : t.getLongArray("badStarts")) h.badStarts.add(BlockPos.of(v)); h.wetSeen = t.getBoolean("wetSeen"); h.fromDry = t.getBoolean("fromDry"); h.wetY = t.getInt("wetY"); h.shoreMin = t.getInt("shoreMin");
         if (!h.throwsMade.isEmpty() || h.found != null) ClaudeMod.LOGGER.info("[Claude eye] the hunt read back after a relaunch: {} throws, estimate {}, Nether leg {}, stronghold {} (EyeHunt.load)", h.throwsMade.size(), estimate(h) == null ? "none" : estimate(h).toShortString(), h.via == null ? "none" : h.via.toShortString(), h.found == null ? "not found yet" : h.found.toShortString());
     }
     static long now(ClaudeEntity g) { return g.getServer() == null ? g.tickCount : g.getServer().getTickCount(); }
@@ -127,7 +127,7 @@ public final class EyeHunt {
             BlockPos spot = h.spot != null ? h.spot : BlockPos.containing(last.at().x, g.getY(), last.at().z);
             BlockPos from = spot;
             if (level.isLoaded(spot) && (h.fromDry || !level.getFluidState(surface(level, spot).below()).isEmpty())) { // (land not loaded: looked at once he's there, not loaded from 1,600 off; stage 1968) under the sea: no dry staircase there (every cut touches the water); from the nearest shore, as a player would
-                from = shore(level, spot, h.fromDry ? h.shoreMin : 2, 64);
+                from = h.fromDry && h.goodStart != null ? h.goodStart : shore(level, spot, h.fromDry ? Math.max(h.shoreMin, Math.max(16, surface(level, spot).getY() - h.tunnelY + 8)) : 2, 64, h.badStarts); // (the start that worked again; else the nearest dry ground far enough off to be down at the tunnel's level before the spot, never one that flooded: live 16:58 12-09 a reset left the least distance 0 and he dug 2 off the spot, 17:49 the 16-block jumps skipped the start that had worked twice)
                 if (from == null) return h.fromDry ? "failed: the stronghold's under water at " + spot.toShortString() + " (y " + h.wetY + "), no dry ground " + h.shoreMin + " to 64 off to dig down from" : "failed: the stronghold's under the sea at " + spot.toShortString() + ", no shore within 64 to dig down from";
                 if (horiz(g.position(), Vec3.atCenterOf(from)) > 3) { g.tasks.add(new Task.GoTo(surface(level, from), 1.0)); g.skillQueue.addFirst(again);
                     ClaudeMod.LOGGER.info("[Claude eye] the eye went down at {}, {}: to the {} at {} ({} off) to dig to it from there (EyeHunt)", spot.toShortString(), h.fromDry ? "over water too much for his stone (y " + h.wetY + ")" : "under the sea", h.fromDry ? "dry ground" : "shore", from.toShortString(), (int) horiz(Vec3.atCenterOf(from), Vec3.atCenterOf(spot)));
@@ -207,10 +207,10 @@ public final class EyeHunt {
     static Direction toward(BlockPos from, BlockPos to) { int dx = to.getX() - from.getX(), dz = to.getZ() - from.getZ(); return Math.abs(dx) >= Math.abs(dz) ? (dx >= 0 ? Direction.EAST : Direction.WEST) : (dz >= 0 ? Direction.SOUTH : Direction.NORTH); }
 
     /** The nearest dry ground within r of the spot, 2 back from any water, in loaded chunks; null: none. */
-    static BlockPos shore(ServerLevel level, BlockPos spot, int rMin, int r) {
+    static BlockPos shore(ServerLevel level, BlockPos spot, int rMin, int r, List<BlockPos> bad) {
         for (int d = Math.max(2, rMin + (rMin & 1)); d <= r; d += 2) { BlockPos best = null; double bd = Double.MAX_VALUE;
             for (int x = -d; x <= d; x += 2) for (int z = -d; z <= d; z += 2) { if (Math.max(Math.abs(x), Math.abs(z)) != d) continue;
-                BlockPos q = spot.offset(x, 0, z); if (!level.hasChunkAt(q)) continue;
+                BlockPos q = spot.offset(x, 0, z); if (!level.hasChunkAt(q)) continue; boolean nearBad = false; for (BlockPos b : bad) if (Math.abs(b.getX() - q.getX()) <= 8 && Math.abs(b.getZ() - q.getZ()) <= 8) nearBad = true; if (nearBad) continue;
                 BlockPos top = surface(level, q); if (level.getBlockState(top.below()).getCollisionShape(level, top.below()).isEmpty()) continue;
                 boolean wet = false; for (int a = -2; a <= 2 && !wet; a++) for (int b = -2; b <= 2 && !wet; b++) wet = !level.getFluidState(surface(level, top.offset(a, 0, b)).below()).isEmpty(); // (2 back from the water's edge: the first steps down mustn't touch it)
                 if (wet) continue;
@@ -282,6 +282,7 @@ public final class EyeHunt {
         if (h.steps > 80 + h.shore || f.getY() <= level.getMinBuildHeight() + 5) { String why = "failed: " + h.steps + " steps down and no stone bricks (at " + f.toShortString() + ")"; h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; return why; } // (the dig given up starts over on the next try: kept, every find_stronghold after it failed at once with the same 127 steps, live 16:02 12-09)
         if (h.fromDry && h.wetSeen) h.tunnelY = Math.min(h.tunnelY, Math.max(level.getMinBuildHeight() + 6, h.wetY - 6)); // (the tunnel 6 under the lowest water met so far: deep water across his level ahead lowers it, and he steps on down under it, as a player does; live 16:01 12-09 at y 45 it closed the way north and he went back and forth east and west, 82 "steps" in one place, stage 1977)
         boolean across = h.shore > 0 && h.spot != null && horiz(Vec3.atCenterOf(f), Vec3.atCenterOf(h.spot)) > 6; // (from the shore: on toward the spot, level once under the sea floor; the spiral at the spot)
+        if (h.fromDry && h.shore > 0 && !across && h.digAt != null && !h.digAt.equals(h.goodStart)) { h.goodStart = h.digAt.immutable(); ClaudeMod.LOGGER.info("[Claude eye] the tunnel from {} got under the water to the eye's spot: that start kept for another try (EyeHunt)", h.goodStart.toShortString()); }
         if (across) h.dig = toward(f, h.spot); Direction aim = h.dig; String aimWhy = null; StringBuilder shut = new StringBuilder(); boolean waterShut = false;
         for (int pass = 0; pass < 2; pass++) for (int turn = 0; turn < 4; turn++) { // a dry way first; else water by the cut walled off with his stone and dug on, as a player digs past an aquifer (live 12:16 12-09: "fluid or bedrock every way" at y 52 and 55 under a beach, the stronghold given up; stage 1969). Lava still turns him.
             Direction d = h.dig; boolean level0 = across && f.getY() <= h.tunnelY; BlockPos next = level0 ? f.relative(d) : f.relative(d).below();
@@ -324,8 +325,9 @@ public final class EyeHunt {
         if (restartAtSpot(g, h, f, "fluid or bedrock every way")) { g.skillQueue.addFirst(again); return "fluid all round here: back to the eye's spot to dig down there"; }
         BlockPos spot0 = h.spot != null ? h.spot : h.digAt;
         if (h.wetSeen && spot0 != null && waterShut) { // water every way and more of it than his stone walls off: as a player goes round an aquifer, from dry ground farther off, down to under the lowest water met and level to the spot (the sea's shore way; live 14:58 12-09, World 18: 16 and 17 water cells a step under the beach at 527, 66, 1567, 11 cobblestone, "fluid or bedrock every way", then 27 min lost to the stone for it; stage 1976)
-            int ty = Math.max(level.getMinBuildHeight() + 6, h.wetY - 6), min = Math.max(h.shoreMin + 16, surface(level, spot0).getY() - ty + 8); // (far enough off to be down at the tunnel's level before the spot: a step down a block on)
-            if (min <= 64) {
+            if (h.shore > 0 && h.digAt != null) { h.badStarts.add(h.digAt.immutable()); if (h.digAt.equals(h.goodStart)) h.goodStart = null; ClaudeMod.LOGGER.info("[Claude eye] the dry start {} flooded on the way: left for good ({} left so far) (EyeHunt)", h.digAt.toShortString(), h.badStarts.size()); }
+            int ty = Math.max(level.getMinBuildHeight() + 6, h.wetY - 6), min = Math.max(16, surface(level, spot0).getY() - ty + 8); // (far enough off to be down at the tunnel's level before the spot: a step down a block on)
+            if (min <= 64 && shore(level, spot0, min, 64, h.badStarts) != null) {
                 ClaudeMod.LOGGER.info("[Claude eye] water by the staircase at {} every way, lowest y {}, more than his stone walls off: from dry ground {}+ off the eye's spot {}, level at y {} under it (EyeHunt)", f.toShortString(), h.wetY, min, spot0.toShortString(), ty);
                 h.spot = spot0.immutable(); h.fromDry = true; h.shoreMin = min; h.tunnelY = ty; h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; g.skillQueue.addFirst(again);
                 return "water every way under the eye's spot, more than my stone: from dry ground " + min + "+ off, under it at y " + ty;

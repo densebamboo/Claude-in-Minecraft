@@ -10771,6 +10771,7 @@ public final class ClaudeBodyTest {
             case 1978: return st1978(stage, t, c, h, level, mock);
             case 1979: return st1979(stage, t, c, h, level, mock);
             case 1980: return st1980(stage, t, c, h, level, mock);
+            case 1981: return st1981(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39722,6 +39723,43 @@ public final class ClaudeBodyTest {
                 check(alive, "died on the way to the stronghold under the cave (at " + at + ", " + took + " s); last: " + last);
                 check(found != null, took + " s on, no stronghold: a cave 19 deep under the spot, the bricks under its floor, a water bucket on him (at " + at + "); last: " + last);
                 pass(stage, t, "down into the cave and on to the bricks at " + found.toShortString() + " in " + took + " s (from " + at + ")");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 1981: dry starts that turn out wet are left; the one that worked is kept. Live 17:47-17:49 12-09, World 18: after a reset the dry-ground way picked the nearest dry surface 34+ off (495, 63, 1566, a beach over the sea), "deep water under its floor" every way, then 16 farther (476, 63, 1567), the same, then "failed": the north start (527, 66, 1613, 46 off) that had taken him under the water twice was skipped by the 16-block jumps. A player remembers which starts flooded and which one worked. Here: an island 49 across in the sea, a lake under the spot, hidden water under the surface at the west, north and east dry starts 20 off (dry on top, flooded a step down), the south one good: he gets to the bricks. */
+    private static int s1981Go = -1;
+    private static boolean st1981(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(31000, 140, 31000);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 6, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(c.blockPosition()), 3, c.blockPosition()); }
+        if (t[0] == 1) { scenarioReset(c); s1981Go = -1; com.claudemod.entity.life.EyeHunt.reset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64))) m.discard();
+        if (t[0] >= 10 && t[0] < 10 + 28) { int y = t[0] - 10 - 24;
+            for (int x = -64; x <= 64; x++) for (int z = -64; z <= 64; z++) {
+                net.minecraft.world.level.block.state.BlockState s = y >= 0 ? Blocks.AIR.defaultBlockState() : y == -1 && (Math.abs(x) > 24 || Math.abs(z) > 24) ? Blocks.WATER.defaultBlockState() : (y == -20 || y == -21) && Math.abs(x) <= 7 && Math.abs(z) <= 7 ? Blocks.STONE_BRICKS.defaultBlockState() : (y >= -8 && y <= -5 && Math.abs(x) <= 4 && Math.abs(z) <= 4 || y >= -5 && y <= -2 && (Math.abs(x + 20) <= 4 && Math.abs(z) <= 4 || Math.abs(x - 20) <= 4 && Math.abs(z) <= 4 || Math.abs(x) <= 4 && Math.abs(z + 20) <= 4)) ? Blocks.WATER.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                level.setBlock(o.offset(x, y, z), s, 2 | 16); } }
+        if (t[0] == 40) {
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 10)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(o);
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(at.add(-1, 0, 0), 0, at, true)); // (the eye went down right here)
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1)); s1981Go = t[0];
+        }
+        if (s1981Go > 0 && t[0] > s1981Go) {
+            BlockPos found = com.claudemod.entity.life.EyeHunt.found(c); boolean late = t[0] >= s1981Go + 20 * 300;
+            String last = String.valueOf(c.lastSkillLine);
+            if (found != null || late || last.contains("failed") || !c.isAlive()) {
+                String at = c.blockPosition().toShortString(); int took = (t[0] - s1981Go) / 20; boolean alive = c.isAlive();
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.EyeHunt.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+                for (int x = -64; x <= 64; x++) for (int z = -64; z <= 64; z++) for (int y = -24; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+                nsHome(c, h, level);
+                check(alive, "died on the way to the stronghold under the lake (at " + at + ", " + took + " s); last: " + last);
+                check(found != null, took + " s on, no stronghold: a lake under the spot, hidden water under the west, north and east dry starts, the sea past 24 (at " + at + "); last: " + last);
+                pass(stage, t, "past the flooded starts to the bricks at " + found.toShortString() + " in " + took + " s (from " + at + ")");
             }
         }
         return true;

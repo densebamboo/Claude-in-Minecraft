@@ -3436,7 +3436,8 @@ public class WorkGoal extends Goal {
         if (!g.inventory.hasRoomFor(i.getItem())) return "no room for it in his pack";
         BlockPos ip = i.blockPosition();
         if (g.level().getBlockState(ip).isCollisionShapeFullBlock(g.level(), ip)) return "inside a block";
-        if (i.getY() - g.getY() > 1.3 && !isOreDrop(i.getItem()) && com.claudemod.director.ClaudeLife.lootValue(i.getItem()) < 12 && onFelledLeaves(g.level(), ip)) return "up on a felled tree's leaves: it comes down as they decay"; // (1 oak log 4.7 up: a 23-act way round a hill, 9 out and back, review 32, stage 1226)
+        if (i.getY() - g.getY() > 1.3 && !isOreDrop(i.getItem()) && com.claudemod.director.ClaudeLife.lootValue(i.getItem()) < 12 && onFelledLeaves(g.level(), ip)) return "up on a felled tree's leaves: it comes down as they decay";
+        { double up = i.getY() - g.getY(); if (up > 3.3 && !isOreDrop(i.getItem()) && !(g.level().getBlockState(ip.below()).getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) && com.claudemod.director.ClaudeLife.worthEach(i.getItem()) * i.getItem().getCount() * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3) < up * com.claudemod.entity.life.Weights.w("pickup.climb_s_per_block", 2)) return (int) Math.ceil(up) + " up: the climb is worth more than it"; } // (a scrap high over him, priced as his own temp block's fall is: live 18:57-19:10 12-09 one tropical fish 11 up, 27 digs into a flooded cave and 13 min of dives, mid the stronghold's portal job; 18:12 a glow berry the same way; stage 1986) // (1 oak log 4.7 up: a 23-act way round a hill, 9 out and back, review 32, stage 1226)
         return null;
     }
     /** Resting on natural leaves with no log left within 4: a felled tree's, so they decay and drop it. */

@@ -10776,6 +10776,7 @@ public final class ClaudeBodyTest {
             case 1983: return st1983(stage, t, c, h, level, mock);
             case 1984: return st1984(stage, t, c, h, level, mock);
             case 1985: return st1985(stage, t, c, h, level, mock);
+            case 1986: return st1986(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39904,6 +39905,34 @@ public final class ClaudeBodyTest {
             check(alive, "died crossing the cave in the stronghold (at " + at + ")");
             check(across, "not across the cave to the stronghold floor seen past it in " + s + " s (farthest " + s1985Far + " of 5, at " + at + "); last: " + last);
             pass(stage, t, "across the cave to the stronghold floor past it in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1986: a scrap of food high up is not worth the climb. Live 18:57-19:10 12-09, World 18, in the stronghold on the portal job: "going for 1 Tropical Fish at 487, 4, 1607 from 493, -7, 1611 (11 up)", the walker's way 27 digs up into a flooded cave, 13 min diving and coming up for air; 18:12 a glow berry 11 up took him out of it the same way. Here: the pickup's own judgement of a tropical fish and of a diamond, each 10 up on a stone ledge: the fish left, the diamond gone for. */
+    private static boolean st1986(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41000, 140, 41000);
+        if (t[0] == 1) { scenarioReset(c); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -2, -4), o.offset(4, 14, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(1, 1, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his room
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, 2, 1), o.offset(1, 12, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a shaft up
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, 10, 2), o.offset(1, 11, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the ledge's nook at its top
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] == 14) {
+            var fish = new net.minecraft.world.entity.item.ItemEntity(level, o.getX() + 1.5, o.getY() + 10.05, o.getZ() + 2.5, new ItemStack(Items.TROPICAL_FISH), 0, 0, 0);
+            var gem = new net.minecraft.world.entity.item.ItemEntity(level, o.getX() + 1.5, o.getY() + 10.05, o.getZ() + 2.5, new ItemStack(Items.DIAMOND, 2), 0, 0, 0);
+            String fishWhy = com.claudemod.entity.goals.WorkGoal.pickupSkip(c, fish), gemWhy = com.claudemod.entity.goals.WorkGoal.pickupSkip(c, gem);
+            c.getInventory().clearContent();
+            for (BlockPos q0 : BlockPos.betweenClosed(o.offset(-4, -2, -4), o.offset(4, 14, 4))) level.setBlock(q0, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level);
+            check(fishWhy != null, "one tropical fish 10 up on a stone ledge: the pickup would go for it (no skip)");
+            check(gemWhy == null, "2 diamonds 10 up on a stone ledge: skipped (" + gemWhy + ")");
+            pass(stage, t, "the fish 10 up left (\"" + fishWhy + "\"), the diamonds gone for"); return true;
         }
         return true;
     }

@@ -10790,6 +10790,7 @@ public final class ClaudeBodyTest {
             case 1998: return st1998(stage, t, c, h, level, mock);
             case 1999: return st1999(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
+            case 1149: return st1149(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39900,6 +39901,7 @@ public final class ClaudeBodyTest {
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -1, -3), o.offset(10, 3, 3))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the shell
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -2), o.offset(0, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the room he's in
             for (BlockPos q : BlockPos.betweenClosed(o.offset(5, 0, -2), o.offset(9, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the far room
+            level.setBlock(o.offset(7, -1, 4), Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); level.setBlock(o.offset(7, 2, 4), Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); for (int y = 0; y <= 1; y++) for (int z = 3; z <= 4; z++) level.setBlock(o.offset(7, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); // (its doorway north into more of the stronghold, out of sight from his side: a far floor with a way on; a sealed room he has seen all of is no way on, StrongholdRoom.deadFloors)
             for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -12, -2), o.offset(4, 2, 2))) level.setBlock(q, Blocks.CAVE_AIR.defaultBlockState(), 2 | 16); // the cave between, 12 deep
             c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
             c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
@@ -40405,6 +40407,39 @@ public final class ClaudeBodyTest {
             check(off <= 30, "the iron got " + (int) off + " off where he stood: a walk off, not a dig here (last: " + l + ")");
             check(s <= 45, "the iron 5 down took " + s + " s: slower than a player (45)");
             pass(stage, t, "dug for it right here: " + iron + " raw iron in " + s + " s, " + (int) off + " off; " + l); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1149 (D2D, live 04:11-04:50 12-10 World 18 at 486,13,1602: floating at the top of a flooded shaft 10 over his furnace, which sat sealed under his own plugs; every spot beside it failed BLOCKED_FLUID and every one came back "he stands somewhere new" when he bobbed 13 -> 11, 40 min of the same walks; rehearsal 04:52 on the save, 32 "back on" lines in 5 min). Failed from in a pool and still in it: any depth of it is the same standing; 10 along is a new one. */
+    private static boolean st1149(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos b = h.absolutePos(new BlockPos(6, 2, 6));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; c.tasks.clear(); c.skillQueue.clear(); c.commandActive = false; c.prefs.put("stay_close", "no"); level.setDayTime(1000); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] == 5) { flatBox(h);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 9; y++) level.setBlock(b.offset(x, y, z), (Math.abs(x) <= 1 && Math.abs(z) <= 1 && y >= 0 && y <= 7 ? Blocks.WATER : Blocks.STONE).defaultBlockState(), 2); // a 3x3 shaft 8 deep in stone, flooded, a roof two over it
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) level.setBlock(b.offset(x, 8, z), Blocks.AIR.defaultBlockState(), 2); // (air over the water: he floats at its top)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply());
+            c.teleportTo(b.getX() + 0.5, b.getY() + 7, b.getZ() + 0.5); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] > 5 && t[0] < 12) c.teleportTo(b.getX() + 0.5, b.getY() + 7, b.getZ() + 0.5);
+        if (t[0] == 12) {
+            check(c.isInWater(), "setup: him not in the water (" + c.blockPosition().toShortString() + ")");
+            var W = com.claudemod.entity.life.Attempts.Kind.WALK; var F = com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID; BlockPos spot = b.offset(0, -1, 3), me = c.blockPosition();
+            c.attempts.forget(W, spot); c.attempts.fail(W, spot, c.tickCount, me.below(2), F, "water at " + me.below(3).toShortString());
+            String two = c.attempts.changed(W, spot); // (failed 2 down the shaft, he floated up: live 13 -> 11)
+            c.attempts.forget(W, spot); c.attempts.fail(W, spot, c.tickCount, me.below(5), F, "water at " + me.below(6).toShortString());
+            String five = c.attempts.changed(W, spot); // (failed 5 down it)
+            var R = com.claudemod.entity.life.Attempts.Kind.REACH; var O = com.claudemod.entity.life.Attempts.Reason.OUT_OF_REACH;
+            c.attempts.forget(R, spot); c.attempts.fail(R, spot, c.tickCount, me.below(3), O, "couldn't get in reach");
+            String reach = c.attempts.changed(R, spot); c.attempts.forget(R, spot); // (a near cause: the same, 3 down the pool)
+            c.attempts.forget(W, spot); c.attempts.fail(W, spot, c.tickCount, me.offset(-10, 0, 0), F, "water");
+            String along = c.attempts.changed(W, spot); c.attempts.forget(W, spot);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 9; y++) level.setBlock(b.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(two == null, "2 down the same flooded shaft read as a new standing: " + two);
+            check(five == null, "5 down the same flooded shaft read as a new standing: " + five);
+            check(reach == null, "a reach failed 3 down the same pool read as a new standing: " + reach);
+            check(along != null, "the control: 10 along, a new standing, yet the failure still held");
+            pass(stage, t, "any depth of the pool keeps his failures; 10 along: " + along); return true;
         }
         return true;
     }

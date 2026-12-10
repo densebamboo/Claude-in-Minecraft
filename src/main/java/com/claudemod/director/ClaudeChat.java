@@ -55,6 +55,9 @@ public final class ClaudeChat {
             for (String line : lines) {
                 String msg = line.replace("﻿", "").trim(); // (a BOM from a PowerShell writer made "/give" chat)
                 if (msg.isEmpty()) continue;
+                if (msg.startsWith("!do ")) { String[] w = msg.substring(4).trim().split(" "); // a rehearsal's own step for him, no planner in it (the rehearsal copy has no API key): "!do light_end_portal stronghold 12"
+                    for (ServerPlayer sp0 : server.getPlayerList().getPlayers()) if (sp0 instanceof ClaudeEntity ce0) { ce0.skillQueue.clear(); ce0.tasks.clear(); ce0.dropCurrent = true; ce0.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step(w[0], w.length > 1 ? w[1] : "", w.length > 2 ? Integer.parseInt(w[2]) : 1)); ce0.nextPlanTick = ce0.tickCount + 20 * 600; }
+                    ClaudeMod.LOGGER.info("[Claude bridge] step: {}", msg); continue; }
                 if (msg.startsWith("/")) { /* the user (overnight 03:50): a way to hand him things from outside the game; a "/" line runs as a server command, logged */
                     ClaudeMod.LOGGER.info("[Claude bridge] command: {}", msg);
                     if (msg.contains("tp ") || msg.contains("teleport ")) for (ServerPlayer sp0 : server.getPlayerList().getPlayers()) if (sp0 instanceof ClaudeEntity ce0) com.claudemod.entity.life.Watchdog.teleported(ce0); // (a /tp from outside is no unplanned move of his: World 15 21:26, logged as one)

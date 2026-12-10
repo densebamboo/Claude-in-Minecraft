@@ -34,6 +34,7 @@ public final class StrongholdRoom {
         final List<BlockPos> trail = new ArrayList<>(); // where he has walked in the stronghold, a point every 4 blocks: his way back, kept with the lit portal
         final Set<UUID> ownFish = new HashSet<>(); // silverfish that came out of the walls by him (a block he broke, a fight's call): no sign of the spawner
         final Set<Long> crossTried = new HashSet<>(); // stronghold cells seen past a gap he set out across to (each once)
+        final Set<Long> spent = new HashSet<>(); // floors he walked every edge of (no unseen way on from any cell he could walk to there): never crossed back to (live 03:22-03:27 12-10, two floors past a gap with no way on from either, across and back 60 times)
         BlockPos spawner, going, door, lastGo, lastFrom, doorFrom, wayIn; int goes, eyesIn, holes, clears, inTries;
     }
     private static Map<UUID, Run> runs; // (static: fields added live start null)
@@ -178,9 +179,11 @@ public final class StrongholdRoom {
             } }
         if (!r.failed.isEmpty() && r.clears < 3) { r.clears++; ClaudeMod.LOGGER.info("[Claude stronghold] no way on, {} ways written off: trying them again ({} of 3) (StrongholdRoom)", r.failed.size(), r.clears); r.failed.clear(); r.presses.clear(); g.skillQueue.addFirst(again); return "in the stronghold: trying the ways I wrote off again"; }
         { BlockPos across = null; double bd = Double.MAX_VALUE; Vec3 cue0 = cue(g, level, r); // stronghold floor he has seen but can't walk to on its floors (past a cave, a gap): crossed to any way the walker has (a bridge, a drop, a dig), nearest first, toward the room heard if heard; each once
-          for (long k0 : r.known) { if (reach.containsKey(k0) || r.failed.contains(k0) || r.crossTried.contains(k0)) continue; BlockPos q0 = BlockPos.of(k0); double dd = q0.distSqr(f) + (cue0 == null ? 0 : Vec3.atCenterOf(q0).distanceToSqr(cue0)); if (dd < bd) { bd = dd; across = q0; } }
+          r.spent.addAll(reach.keySet()); // (this floor is walked out: every edge of it seen)
+          deadFloors(level, r, reach); // (and floors past a gap with no way on from them: a crossing there goes nowhere)
+          for (long k0 : r.known) { if (reach.containsKey(k0) || r.failed.contains(k0) || r.crossTried.contains(k0) || r.spent.contains(k0)) continue; BlockPos q0 = BlockPos.of(k0); double dd = q0.distSqr(f) + (cue0 == null ? 0 : Vec3.atCenterOf(q0).distanceToSqr(cue0)); if (dd < bd) { bd = dd; across = q0; } }
           if (across != null && across.distSqr(f) <= 48 * 48) { r.crossTried.add(across.asLong()); r.going = across.immutable(); g.tasks.add(new Task.GoTo(r.going, 0.6)); g.skillQueue.addFirst(again);
-              ClaudeMod.LOGGER.info("[Claude stronghold] no way on its floors from {} ({} cells walkable, {} seen): across to its floor seen past the gap at {} (StrongholdRoom)", f.toShortString(), reach.size(), r.known.size(), across.toShortString()); // (live 18:36 12-09: 1911 seen, 1877 walkable, a cave through it, the room given up and an eye about to be thrown again; stage 1985)
+              ClaudeMod.LOGGER.info("[Claude stronghold] no way on its floors from {} ({} cells walkable, {} seen, {} walked out): across to its floor seen past the gap at {} (StrongholdRoom)", f.toShortString(), reach.size(), r.known.size(), r.spent.size(), across.toShortString()); // (live 18:36 12-09: 1911 seen, 1877 walkable, a cave through it, the room given up and an eye about to be thrown again; stage 1985)
               return "in the stronghold: across to its floor seen past a gap at " + across.toShortString(); } }
         { StringBuilder sb = new StringBuilder(); int k = 0; // what's at the edges he turned down, and why (the silent-path rule)
           for (long c : reach.keySet()) { BlockPos p = BlockPos.of(c); for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (r.known.contains(n.asLong()) || level.getBlockState(n).getCollisionShape(level, n).isEmpty() == false && !(level.getBlockState(n).getBlock() instanceof DoorBlock)) continue;
@@ -204,6 +207,22 @@ public final class StrongholdRoom {
         for (var c : Perception.mind(g).sounds) if (c.type() == net.minecraft.world.entity.EntityType.SILVERFISH && c.id() != null && !r.ownFish.contains(c.id()) && g.tickCount - c.tick() <= 20 * 120 && c.at().distanceTo(g.position()) > 8) { fish = c; break; }
         if (fish != null && (lava == null || fish.tick() > lava.tick())) { if (r.goes % 10 == 1) ClaudeMod.LOGGER.info("[Claude stronghold] heard a silverfish about {} that isn't one of the wall's by me: a spawner's (StrongholdRoom.cue)", BlockPos.containing(fish.at()).toShortString()); return fish.at(); }
         return lava == null ? null : lava.at();
+    }
+
+    /**
+     * Floors he has seen past a gap with no unseen way on from any cell of them (edges all seen, or open only onto a drop): spent
+     * before he crosses to one. Live 03:26-04:07 12-10 (rehearsal 05:22 on the save): an 11-cell pocket seen from above, its one
+     * open side a drop into a cave; the crossing dug a roof brick, dropped him in and put the brick back, 40 min shut in.
+     */
+    static void deadFloors(ServerLevel level, Run r, Map<Long, Long> reach) {
+        Set<Long> done = new HashSet<>();
+        for (long s : r.known) { if (reach.containsKey(s) || r.spent.contains(s) || done.contains(s)) continue;
+            List<Long> comp = new ArrayList<>(); ArrayDeque<Long> q = new ArrayDeque<>(); q.add(s); done.add(s); boolean on = false;
+            while (!q.isEmpty()) { long c = q.poll(); comp.add(c); BlockPos p = BlockPos.of(c);
+                for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = p.relative(d).offset(0, dy, 0); long k = n.asLong();
+                    if (r.known.contains(k)) { if (!done.contains(k) && !reach.containsKey(k) && !shutIron(level, n)) { done.add(k); q.add(k); } continue; }
+                    if (!on && !r.failed.contains(k) && (standable(level, n) || level.getBlockState(n).is(Blocks.IRON_DOOR))) on = true; } }
+            if (!on) r.spent.addAll(comp); }
     }
 
     /** His walk as a route: every loop cut (a point back within 3 of an earlier one drops what's between), ending where he stands. */

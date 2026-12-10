@@ -42,7 +42,11 @@ public final class DragonFight {
     public static boolean resume(ClaudeEntity g) { if (sts == null || !sts.containsKey(g.getUUID()) || g.level().dimension() != Level.END) return false; var lv = (ServerLevel) g.level(); if (lv.getDragons().stream().noneMatch(EnderDragon::isAlive)) return false; if (g.tickCount % 100 == 0) ClaudeMod.LOGGER.info("[Claude dragon] the fight's still on and his queue was emptied: back to it (DragonFight.resume)"); return true; }
 
     static int count(ClaudeEntity g, java.util.function.Predicate<ItemStack> p) { return g.inventory.count(p); }
-    static boolean block(ItemStack s) { return s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE) || s.is(Items.END_STONE) || s.is(Items.NETHERRACK) || s.is(Items.DIRT) || s.is(Items.STONE); }
+    static boolean block(ItemStack s) { return s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE) || s.is(Items.END_STONE) || s.is(Items.NETHERRACK) || s.is(Items.DIRT) || s.is(Items.STONE) || s.is(Items.ANDESITE) || s.is(Items.DIORITE) || s.is(Items.GRANITE) || s.is(Items.TUFF) || s.is(Items.DEEPSLATE) || s.is(Items.CALCITE) || s.is(Items.BLACKSTONE); }
+    /** What his pillar builds with (WorkGoal.scaffoldBlock): plain stone of any kind, and planks and logs past the few it keeps. Live 09:43 12-10: 98 stone counted, his 55 logs and 41 planks not, round in circles on "blocks to pillar" with the cobble dig refused; stage 1239. */
+    static int pillarBlocks(ClaudeEntity g) {
+        return count(g, DragonFight::block) + Math.max(0, count(g, s -> s.is(net.minecraft.tags.ItemTags.LOGS)) - (int) Weights.w("scaffold.keep_logs", 4)) + Math.max(0, count(g, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) - (int) Weights.w("scaffold.keep_planks", 8));
+    }
 
     // ------------------------------------------------------------------ the skill (Overworld): kit, the portal, in
     public static String skill(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
@@ -50,7 +54,7 @@ public final class DragonFight {
         if (level.dimension() == Level.END) { reset(g); again(g, false); return "in the End: the crystals first, then the dragon"; }
         if (level.dimension() != Level.OVERWORLD) return "failed: the End portal is in the Overworld (I'm in the " + level.dimension().location().getPath() + ")";
         // the kit (the expert's): a bow and arrows for the crystals and the dragon in flight, blocks to pillar, food, a sword
-        int arrows = count(g, s -> s.is(Items.ARROW)), blocks = count(g, DragonFight::block), food = com.claudemod.director.Kit.food(g);
+        int arrows = count(g, s -> s.is(Items.ARROW)), blocks = pillarBlocks(g), food = com.claudemod.director.Kit.food(g);
         boolean bow = count(g, s -> s.is(Items.BOW)) > 0, blade = count(g, s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem) > 0;
         List<String> miss = new ArrayList<>();
         if (!bow) miss.add("a bow"); if (arrows < 32) miss.add((32 - arrows) + " more arrows"); if (blocks < 128) miss.add((128 - blocks) + " more blocks to pillar"); if (food < 8) miss.add("food (" + food + " meals, 8 wanted)"); if (!blade) miss.add("a sword"); boolean stonePick = count(g, x -> x.is(Items.STONE_PICKAXE)) > 0; if (!stonePick) miss.add("a stone pickaxe (his pillars come down block by block: stone picks for rock)");

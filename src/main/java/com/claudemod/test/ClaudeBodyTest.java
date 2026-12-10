@@ -11437,6 +11437,7 @@ public final class ClaudeBodyTest {
             case 1208: return st1208(stage, t, c, h, level, mock);
             case 1209: return st1209(stage, t, c, h, level, mock);
             case 1202: return st1202(stage, t, c, h, level, mock);
+            case 1239: return st1239(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40658,6 +40659,22 @@ public final class ClaudeBodyTest {
             check(in, "a flooded roof hole by the brick on his record, the room under it flooded 2 deep: not across it into the corridor in " + s + " s (furthest west in it " + s1202West + "); last: " + last);
             check(hp >= 14, "in, hurt: health " + hp);
             pass(stage, t, "down the flooded hole, across the flooded room, into the corridor in " + s + " s; last: " + last); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1239 (live 09:42:32-09:43:59 12-10 World 18, the End portal lit): "fight_dragon -> packing for the dragon: blocks to pillar (98 on me)" round in circles, 34 cobble and 64 cobbled deepslate on him with 55 logs and 41 planks, the cobble dig refused by a gate. The kit counted six stone kinds; the pillar itself (WorkGoal.scaffoldBlock) builds with any plain stone, planks and logs past the few it keeps. A player pillars with what he carries. Here: that pack, the rest of the kit whole. Passes: fight_dragon goes past the kit. */
+    private static boolean st1239(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 5) {
+            var inv = c.getInventory(); inv.clearContent(); c.skillQueue.clear(); c.tasks.clear(); c.lastSkillLine = "";
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.BOW), new ItemStack(Items.ARROW, 32), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 34), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.SPRUCE_LOG, 55), new ItemStack(Items.SPRUCE_PLANKS, 41)}) inv.add(x);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("fight_dragon", "dragon", 1));
+        }
+        if (t[0] > 5 && (String.valueOf(c.lastSkillLine).startsWith("fight_dragon") || t[0] >= 5 + 20 * 10)) {
+            String last = c.lastSkillLine; c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            check(last.startsWith("fight_dragon") && !last.contains("blocks to pillar"), "34 cobble, 64 cobbled deepslate, 55 logs and 41 planks on him: " + last);
+            pass(stage, t, "the pack's planks and logs count for the pillars: " + last);
         }
         return true;
     }

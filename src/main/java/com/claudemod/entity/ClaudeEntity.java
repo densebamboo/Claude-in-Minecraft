@@ -237,6 +237,7 @@ public class ClaudeEntity extends ServerPlayer {
     public Direction tunnelDir = null;
     public BlockPos mineFace = null;
     public BlockPos stairStart = null;    // top of his staircase mine
+    public net.minecraft.core.GlobalPos lastLand = null; // the last dry ground he stood on: out at sea with no shore in sight, the land he left (stage 1993)
     public Direction stairDir = null;
     public Direction mineDir = null;
     public boolean mineIsTunnel = false;
@@ -348,6 +349,7 @@ public class ClaudeEntity extends ServerPlayer {
     @Override
     public void tick() {
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.tick(this);
+        if (!level().isClientSide && tickCount % 10 == 0 && onGround() && !isInWater() && level().getFluidState(blockPosition()).isEmpty() && level().getFluidState(blockPosition().below()).isEmpty() && !level().getBlockState(blockPosition().below()).isAir()) lastLand = net.minecraft.core.GlobalPos.of(level().dimension(), blockPosition().immutable());
         if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill()) && !(lastStep != null && "enter_portal".equals(lastStep.skill()))) stepOutOfPortal();
         if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill())) /* in a portal with no portal step: what held him there, each second (D2D death 11:33:46 11-12: a walk to his table, 4 s silent, then the Nether; no trace of why) */
             com.claudemod.ClaudeMod.LOGGER.info("[Claude portal] {} ticks in the portal at {} with no portal step (at {}, v {}, on ground {}, task {}, path next {}, queue {}) (ClaudeEntity.tick)", portalProcess.getPortalTime(), portalProcess.getEntryPosition().toShortString(), String.format("%.2f %.2f %.2f", getX(), getY(), getZ()), String.format("%.2f %.2f %.2f", getDeltaMovement().x, getDeltaMovement().y, getDeltaMovement().z), onGround(), currentTask, getNavigation().getPath() == null || getNavigation().getPath().isDone() ? "none" : getNavigation().getPath().getNextNodePos().toShortString(), tasks.stream().limit(3).toList());

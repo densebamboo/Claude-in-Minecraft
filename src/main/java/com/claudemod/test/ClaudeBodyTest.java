@@ -10781,6 +10781,8 @@ public final class ClaudeBodyTest {
             case 1988: return st1988(stage, t, c, h, level, mock);
             case 1989: return st1989(stage, t, c, h, level, mock);
             case 1990: return st1990(stage, t, c, h, level, mock);
+            case 1992: return st1992(stage, t, c, h, level, mock);
+            case 1993: return st1993(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -40085,6 +40087,77 @@ public final class ClaudeBodyTest {
             check(eyes >= 11, "the pile on its clock not got in " + s + " s from 70 off (" + eyes + " eyes on him, at " + at + "); last: " + last);
             check(s <= 25, "the pile 70 off took " + s + " s: slower than a player (25)");
             pass(stage, t, "his pile on its clock first, hunger 6 and nothing to eat: got in " + s + " s from 70 off"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1992: ore wanted far from home. Live 23:12:42 12-09 World 18 at 1649,95,2014, 2546 off his home, 0 iron on him: gear_up's "strip_mine iron_ore 1" came back "done: already have 7 raw_iron" (his home chests, loaded by the player standing there) 3 times in 0.2 s, skipped as failed 3x, and the plan went exploring for stony peaks for an hour. Here: his chest 900 off with 7 raw iron in it (loaded), rock under him, iron 5 down; kitted, by day. The iron is got right here, at a player's pace, not counted off a chest 900 away. */
+    private static BlockPos s1992F, s1992C; private static int s1992T;
+    private static boolean st1992(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos home = new BlockPos(40600, 100, 38200), f = home.offset(900, -70, 0);
+        if (t[0] == 1) { level.setChunkForced(home.getX() >> 4, home.getZ() >> 4, true); for (int cx = (f.getX() >> 4) - 1; cx <= (f.getX() >> 4) + 1; cx++) for (int cz = (f.getZ() >> 4) - 1; cz <= (f.getZ() >> 4) + 1; cz++) level.setChunkForced(cx, cz, true); lnReset(c); s1992F = null; s1992T = -1; mock[0].teleportTo(level, f.getX() + 0.5, f.getY() + 45, f.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(f).inflate(40))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(f.offset(-8, -16, -8), f.offset(8, -2, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(f.offset(-8, -1, -8), f.offset(8, -1, 8))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(f.offset(-8, 0, -8), f.offset(8, 5, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(f.offset(-8, -5, -8), f.offset(8, -5, 8))) level.setBlock(q, Blocks.IRON_ORE.defaultBlockState(), 2 | 16); // (a layer: whichever way the steps go)
+            level.setBlock(home.below(), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(home, Blocks.CHEST.defaultBlockState(), 2 | 16);
+            if (level.getBlockEntity(home) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.RAW_IRON, 7));
+            s1992C = home.immutable(); c.storageChests.add(s1992C); c.myStations.add(s1992C); c.stairStart = home.east(3); c.mineFace = home.east(3).below(40); c.blueprint = null; c.prefs.put("mine_model", "blueprint"); c.prefs.put("stay_close", "no");
+            c.getInventory().clearContent(); for (var st0 : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.COOKED_BEEF, 24), new ItemStack(Items.TORCH, 64), new ItemStack(Items.OAK_LOG, 40), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.WHITE_BED), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.COAL, 16)}) c.getInventory().add(st0);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.attempts.clear(); c.failCount.clear(); c.lastStep = null;
+            c.teleportTo(level, f.getX() + 0.5, f.getY(), f.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1992F = f;
+        }
+        if (t[0] == 14 && s1992F != null) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 1)); s1992T = t[0]; }
+        if (s1992T < 0 || t[0] <= s1992T) return true;
+        int iron = c.getInventory().countItem(Items.RAW_IRON); String l = String.valueOf(c.lastSkillLine);
+        if (iron >= 1 || t[0] - s1992T > 20 * 75 || l.contains("skipped") || !c.isAlive()) {
+            int s = (t[0] - s1992T) / 20; double off = Math.sqrt(c.blockPosition().distSqr(f)); String at = c.blockPosition().toShortString();
+            for (var ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(f).inflate(30))) ie.discard();
+            c.getInventory().clearContent(); for (var es : net.minecraft.world.entity.EquipmentSlot.values()) if (es.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) c.setItemSlot(es, ItemStack.EMPTY);
+            c.storageChests.remove(s1992C); c.myStations.remove(s1992C); level.setBlock(s1992C, Blocks.AIR.defaultBlockState(), 2 | 16); c.stairStart = null; c.mineFace = null; c.prefs.remove("stay_close"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.failCount.clear();
+            for (BlockPos q : BlockPos.betweenClosed(f.offset(-8, -16, -8), f.offset(8, 5, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setChunkForced(home.getX() >> 4, home.getZ() >> 4, false); for (int cx = (f.getX() >> 4) - 1; cx <= (f.getX() >> 4) + 1; cx++) for (int cz = (f.getZ() >> 4) - 1; cz <= (f.getZ() >> 4) + 1; cz++) level.setChunkForced(cx, cz, false);
+            nsHome(c, h, level); s1992F = null; s1992T = -1;
+            check(iron >= 1, "no iron got in " + s + " s with his chest of 7 raw iron 900 off and iron 5 under him (at " + at + "); last: " + l);
+            check(off <= 30, "the iron got " + (int) off + " off where he stood: a walk off, not a dig here (last: " + l + ")");
+            check(s <= 45, "the iron 5 down took " + s + " s: slower than a player (45)");
+            pass(stage, t, "dug for it right here: " + iron + " raw iron in " + s + " s, " + (int) off + " off; " + l); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1993: no shore in 48, the land he just left behind him. Live 00:36:13 12-10 World 18 at ~1800,62,-30: out in the water after salmon (on land at 1872,77,-37 a minute before), "smelt cooked_salmon x14 -> no ground for a furnace anywhere near (all water): swimming for the shore at -42, 72, -9 first": his mine's entrance, 1870 off, a swim across the sea. Here: water 52 round him, the land he stood on 80 east, his mine 900 west. The shore is the land he left, not his mine. */
+    private static BlockPos s1993O;
+    private static boolean st1993(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o0 = new BlockPos(42000, 0, 38000);
+        if (t[0] == 1) { for (int cx = (o0.getX() >> 4) - 4; cx <= (o0.getX() >> 4) + 6; cx++) for (int cz = (o0.getZ() >> 4) - 4; cz <= (o0.getZ() >> 4) + 4; cz++) level.setChunkForced(cx, cz, true); lnReset(c); s1993O = null; level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 10) return true;
+        int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, o0.getX() + 80, o0.getZ()); BlockPos o = new BlockPos(o0.getX(), gy, o0.getZ()), land = o.east(80);
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(100))) m.discard();
+        if (t[0] == 10) {
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f);
+            for (int x = -52; x <= 52; x++) for (int z = -52; z <= 52; z++) level.setBlock(o.offset(x, 0, z), Blocks.WATER.defaultBlockState(), 2 | 16); // (the sea: no dry top within 48)
+            c.getInventory().clearContent(); for (var st0 : new ItemStack[] {new ItemStack(Items.SALMON, 4), new ItemStack(Items.FURNACE), new ItemStack(Items.COAL, 4), new ItemStack(Items.DIAMOND_PICKAXE)}) c.getInventory().add(st0);
+            c.stairStart = o.west(900); c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false;
+            c.teleportTo(level, land.getX() + 0.5, land.getY(), land.getZ() + 0.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); // (on the land first, as live)
+        }
+        if (t[0] == 40) { c.teleportTo(level, o.getX() + 0.5, o.getY() + 0.2, o.getZ() + 0.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); s1993O = o; } // (then out at sea)
+        if (t[0] == 50 && s1993O != null) {
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "smelt", "cooked_salmon", 1);
+            BlockPos shore = null; for (var q : c.tasks) if (q instanceof Task.GoTo go) shore = go.pos();
+            String tl = c.tasks.stream().limit(4).map(Object::toString).toList().toString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.stairStart = null; c.prefs.remove("stay_close");
+            for (int x = -60; x <= 60; x++) for (int z = -60; z <= 60; z++) for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (int cx = (o0.getX() >> 4) - 4; cx <= (o0.getX() >> 4) + 6; cx++) for (int cz = (o0.getZ() >> 4) - 4; cz <= (o0.getZ() >> 4) + 4; cz++) level.setChunkForced(cx, cz, false);
+            nsHome(c, h, level); s1993O = null;
+            check(shore != null && shore.distSqr(o) <= 100 * 100, "out at sea with the land he left 80 east, the way to a shore is " + (shore == null ? "none" : (int) Math.sqrt(shore.distSqr(o)) + " off at " + shore.toShortString()) + ": \"" + r + "\" (tasks " + tl + ")");
+            pass(stage, t, "for the land he left: \"" + r + "\""); return true;
         }
         return true;
     }

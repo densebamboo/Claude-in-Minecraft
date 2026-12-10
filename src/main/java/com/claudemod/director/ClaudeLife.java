@@ -2873,7 +2873,7 @@ public final class ClaudeLife {
                 if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return "failed: my mine's in the overworld, not here in " + level.dimension().location().getPath(); /* (see ownMine) */
                 if (bpMode(g)) { // Live Nov 4 00:18: a trip to the ore level is progress, not completion; smelting must wait for the requested ore too.
                     Item want = oreDrop(target); boolean countedOre = want != null && !st.where().equals("looked_at");
-                    if (countedOre && haveFor(g, level, want) >= Math.max(1, count)) return "done: already have " + haveFor(g, level, want) + " " + Crafting.name(want);
+                    if (countedOre) { String away = oreAway(g, player, level, st, target, count, want); if (away != null) return away; } // far from home: his chests, his mine or a dig here, priced (stage 1992); else "done: already have N" with enough held (bag + chests)
                     if (want != null) ClaudeMod.LOGGER.info("[Claude skill] strip_mine {} x{}: have {} (bag+chests), countedOre {}, where {}, queue {} (ClaudeLife strip_mine)", target, count, haveFor(g, level, want), countedOre, st.where(), g.skillQueue);
                     { String light = charcoalForTorches(g, level, st); if (light != null) return light; } // his light before the dig, as on the old path (live 22:23 11-06: 0 torches, no coal, 59 logs, digging on in the dark at y -58; D2D review 210, stage 881)
                     if (countedOre) { String seen = seenOreFirst(g, player, level, st, target); if (seen != null) return seen; } // ore he sees or saw, priced against the walk to his mine (D2D review 080206 11-07)
@@ -9985,6 +9985,7 @@ public final class ClaudeLife {
                 shores.add(top.immutable()); sfar.put(top.immutable(), top.distSqr(g.blockPosition()) + wet * 150.0);
             }
             shores.sort(Comparator.comparingDouble(sfar::get)); BlockPos shore = firstWithWay(g, level, shores, 2500); // (the same: a shore he can get up onto)
+            if (shore == null && g.lastLand != null && g.lastLand.dimension() == level.dimension() && g.lastLand.pos().distSqr(g.blockPosition()) > 3 * 3 && (g.stairStart == null || g.lastLand.pos().distSqr(g.blockPosition()) < g.stairStart.distSqr(g.blockPosition()))) shore = g.lastLand.pos(); // none in sight: the land he left, like a player swimming back (live 00:36 12-10: his mine's entrance 1870 off across the sea with the land he'd walked off ~80 behind him; stage 1993)
             if (shore == null && g.stairStart != null && g.stairStart.distSqr(g.blockPosition()) > 48 * 48) shore = g.stairStart; // far out at sea, no land in 48: back to land he knows (his mine's entrance), not round the kit loop out here
             if (shore == null) return null;
             g.tasks.add(new Task.GoTo(shore, 2));
@@ -12930,6 +12931,51 @@ public final class ClaudeLife {
         patchOpenings(g, level, v);
         g.skillQueue.addFirst(st); // (counted again after: the rest from the next seen ore or the mine)
         return "mining the " + target + " I saw at " + best.toShortString() + " (" + (int) bestD + " off, a vein of " + v.size() + "), not a walk to my mine"; // (the vein's size alone read as its distance: "(7 blocks)" for ore 57 off, D2D review 124)
+    }
+    /** Ore wanted far from home: his chests there, his mine there, or a staircase down right here, priced like a player would. Null: at home, ore enough on him, or the chest/mine is the cheaper (the old ways). Live 23:12 12-09 World 18, 2546 off at 1649,95,2014: "strip_mine iron_ore -> done: already have 7 raw_iron" (his home chests, loaded by the player there) x3, skipped, an hour exploring for iron; stage 1992. */
+    static String oreAway(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target, int count, Item want) {
+        String r = oreAway0(g, player, level, st, target, count, want); if (r != null) return r;
+        return haveFor(g, level, want) >= Math.max(1, count) ? "done: already have " + haveFor(g, level, want) + " " + Crafting.name(want) : null; // (out of runSkill0: at the method size limit)
+    }
+    private static String oreAway0(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target, int count, Item want) {
+        BlockPos at = g.blockPosition(); MineBlueprint b = g.blueprint; boolean has = b != null && !b.isEmpty();
+        BlockPos base = has ? b.entrance : g.stairStart != null ? g.stairStart : g.house != null ? g.house.centre() : null;
+        if (base == null || base.distSqr(at) <= 48 * 48 || g.house != null && g.house.centre().distSqr(at) <= 48 * 48 || inHisMine(g, at)) return null; // (at home: as ever)
+        int bag = g.inventory.count(s -> s.is(want)), need = Math.max(1, count); if (bag >= need) return null;
+        double walk = com.claudemod.entity.life.Weights.w("supply.walk_blocks_per_s", 4.5), dig = com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8);
+        BlockPos chest = null; int inChests = 0;
+        for (BlockPos c0 : g.storageChests) if (level.isLoaded(c0) && level.getBlockEntity(c0) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { int n = 0; for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(want)) n += box.getItem(i).getCount(); if (n > 0) { inChests += n; if (chest == null || c0.distSqr(at) < chest.distSqr(at)) chest = c0; } }
+        String ore = target.replace("deepslate_", "").replace("_ore", "").replace('_', ' ');
+        int oreY = oreLevel(level, target), steps = Math.max(0, at.getY() - oreY);
+        BlockPos face = has ? b.face() : g.mineFace != null ? g.mineFace : base;
+        double hereS = steps * 3 * dig + com.claudemod.entity.life.Weights.w("ore.dig_here_search_s", 60) + com.claudemod.entity.life.Weights.w("supply.staircase_here_s", 22); // three blocks a step down, then along the level till it shows
+        List<com.claudemod.entity.life.Decide.Option> opts = new ArrayList<>(List.of(
+                com.claudemod.entity.life.Decide.Option.of("a staircase down here", hereS, steps + " steps from y " + at.getY() + " to the " + ore + " level at " + oreY + ", then along it"),
+                com.claudemod.entity.life.Decide.Option.of("my mine", routeDist(g, at, face) / walk + com.claudemod.entity.life.Weights.w("procure.mine_s", 60), (int) Math.sqrt(face.distSqr(at)) + " off")));
+        if (chest != null && bag + inChests >= need) opts.add(com.claudemod.entity.life.Decide.Option.of("my chest at " + chest.toShortString(), Math.sqrt(chest.distSqr(at)) / walk, inChests + " " + Crafting.name(want) + " in it, " + (int) Math.sqrt(chest.distSqr(at)) + " off"));
+        var pick = com.claudemod.entity.life.Decide.choose(g, "ore.away", target, true, opts);
+        if (pick == null || !pick.name().equals("a staircase down here")) return null;
+        { String seen = seenOreFirst(g, player, level, st, target); if (seen != null) return seen; } // (ore he sees: nearer still)
+        String kit = gearFirst(g, level, st, false); if (kit != null) return kit; // a dig here is a mining trip like any other: its kit first (the trip packing rule)
+        String pack = packForTrip(g, level, st); if (pack != null) return pack;
+        var ob = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(target.replace("deepslate_", "")));
+        String tool = ensureToolFor(g, player, level, ob == Blocks.AIR ? Blocks.STONE.defaultBlockState() : ob.defaultBlockState(), st); if (tool != null) return tool;
+        Direction sd = stairWay(g, level, at); if (sd == null) return null; // (every way down meets water or his own: the old ways)
+        boolean down = at.getY() > oreY; BlockPos sp = at; int made = 0;
+        for (int k = 1; k <= 8; k++) {
+            BlockPos nx = down ? sp.relative(sd).below() : sp.relative(sd);
+            boolean wet = false; for (int yy = 0; yy <= 2; yy++) if (!level.getFluidState(nx.above(yy)).isEmpty()) wet = true;
+            if (wet || nx.getY() <= level.getMinBuildHeight() + 5) break;
+            if (down) g.tasks.add(new Task.Break(nx.above(2)));
+            g.tasks.add(new Task.Break(nx.above())); g.tasks.add(new Task.Break(nx)); g.tasks.add(new Task.GoTo(nx, 0.8)); g.tasks.add(new Task.MineVisibleOres(2));
+            sp = nx; made++;
+            if (k == 6) torchInTunnel(g, sp, sd, 1, "left"); // (a light every run of steps: no spawns in his stairs behind him)
+            if (down && sp.getY() <= oreY) down = false;
+        }
+        if (made == 0) return null;
+        g.tasks.add(new Task.Pickup(40));
+        g.skillQueue.addFirst(st); // (counted again after: the ore on him ends it)
+        return "no " + ore + " on me and home's " + (int) Math.sqrt(base.distSqr(at)) + " off: digging for it right here (" + made + " steps " + (sp.getY() > oreY ? "down toward y " + oreY : "along y " + sp.getY()) + ")";
     }
     static String bpStripMine(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target, int count) {
         if (g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.entrance.distSqr(g.blockPosition()) > 32 * 32 && g.blueprint.rowOf(g.blockPosition()) < 0 && level.canSeeSky(g.blockPosition().above()) && !com.claudemod.entity.ClaudeSpawner.testing) { String dark = nightOutsideNo(g, level, g.blockPosition()); if (dark != null) return "failed: it's night, I'm out in the open " + (int) Math.sqrt(g.blueprint.entrance.distSqr(g.blockPosition())) + " blocks from my mine and not geared for it: the walk there waits for morning"; } // (nightfall 120 blocks out: the walk to the mine across open ground met three zombies)

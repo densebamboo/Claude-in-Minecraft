@@ -10779,6 +10779,8 @@ public final class ClaudeBodyTest {
             case 1986: return st1986(stage, t, c, h, level, mock);
             case 1987: return st1987(stage, t, c, h, level, mock);
             case 1988: return st1988(stage, t, c, h, level, mock);
+            case 1989: return st1989(stage, t, c, h, level, mock);
+            case 1990: return st1990(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -40005,6 +40007,84 @@ public final class ClaudeBodyTest {
             check(s1988Hp >= 20, "froze in the pit: health down to " + s1988Hp);
             check(s <= 5, "out of the pit in " + s + " s: slower than a player (5)");
             pass(stage, t, "out of the powder snow pit to his goal in " + s + " s, unhurt"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1989: his pile sunk in powder snow. Rehearsal 22:09 12-09 of the World 18 freeze death: the pile at 1641, 87, 2143 had sunk into a powder snow field 4 deep, and the pickup wrote the drops off: "not going for 11 Eye of Ender at 1639, 85, 2140: given up on (no way to it)", 62 spruce logs and 63 cobblestone left the same way; the eyes came back only because his sinking took him past them. A player goes in at it: he sinks, breaks out what holds him, and grabs it. Here: 11 eyes and a stack of logs at the bottom of a powder snow field 4 deep: he gets both, unhurt. */
+    private static BlockPos s1989O; private static float s1989Hp;
+    private static boolean st1989(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(39800, 140, 39000), pile = o.offset(4, -4, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s1989O = null; s1989Hp = 20; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -6, -4), o.offset(9, -1, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -4), o.offset(9, 5, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(3, -4, -2), o.offset(6, -1, 2))) level.setBlock(q, Blocks.POWDER_SNOW.defaultBlockState(), 2 | 16); // the field, flush with the floor, 4 deep
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setTicksFrozen(0);
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (var st0 : new ItemStack[] {new ItemStack(Items.ENDER_EYE, 11), new ItemStack(Items.SPRUCE_LOG, 62)}) { var ie = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY() + 0.05, pile.getZ() + 0.5, st0); ie.setDeltaMovement(0, 0, 0); level.addFreshEntity(ie); fell.add(ie); }
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, fell);
+            s1989O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
+        if (s1989O == null || t[0] < 16) return true;
+        s1989Hp = Math.min(s1989Hp, c.getHealth());
+        int eyes = c.getInventory().countItem(Items.ENDER_EYE), logs = c.getInventory().countItem(Items.SPRUCE_LOG);
+        if (eyes >= 11 && logs >= 62 || t[0] >= 16 + 20 * 60 || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString(); String last = String.valueOf(c.lastSkillLine);
+            for (var ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(30))) ie.discard();
+            com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY); c.prefs.remove("stay_close"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setTicksFrozen(0); c.setHealth(20);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -6, -4), o.offset(9, 5, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1989O = null;
+            check(eyes >= 11, "the 11 eyes sunk in the powder snow not got in " + s + " s (" + eyes + " on him, at " + at + "); last: " + last);
+            check(logs >= 62, "the logs sunk in the powder snow not got in " + s + " s (" + logs + " on him, at " + at + "); last: " + last);
+            check(s1989Hp >= 20, "froze getting his pile out of the powder snow: health down to " + s1989Hp);
+            check(s <= 20, "his pile out of the powder snow in " + s + " s: slower than a player (20)");
+            pass(stage, t, "his pile out of the powder snow field in " + s + " s, unhurt"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1990: a pile on its clock comes before a food trip. Rehearsal 22:16 12-09 of the World 18 freeze death: on the long walk back ("walking to where I died ... to look", the step queued again behind each leg), the pile's clock started 230 off, and 6 s later at hunger 6 with nothing on him the food rule went "off for cooked_beef before anything else" ahead of it: 2m18s of beef walks, the 11 eyes back at ~285 s of 300. Hunger never kills on Normal; the pile held food. Here: his pile 100 off and frozen, the walk back under way; within 70 its chunk ticks (its clock runs) and hunger drops to 6, nothing to eat, cows behind him: the pile first. */
+    private static BlockPos s1990O; private static int s1990Q;
+    private static boolean st1990(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(39200, 140, 39400), pile = o.offset(100, 0, 0);
+        if (t[0] == 1) { for (int cx = (o.getX() - 40) >> 4; cx <= (o.getX() + 60) >> 4; cx++) level.setChunkForced(cx, o.getZ() >> 4, true); scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s1990O = null; s1990Q = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(120))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-40, -2, -6), o.offset(110, -1, 6))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-40, 0, -6), o.offset(110, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); /* (respawned fed, as live: food 20 does) */
+            for (int k = 0; k < 3; k++) { var cow = net.minecraft.world.entity.EntityType.COW.create(level); if (cow != null) { cow.moveTo(o.getX() - 25 + k + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); cow.setNoAi(true); level.addFreshEntity(cow); } }
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (var st0 : new ItemStack[] {new ItemStack(Items.ENDER_EYE, 11), new ItemStack(Items.ROTTEN_FLESH, 10), new ItemStack(Items.DIAMOND_CHESTPLATE)}) { var ie = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st0); ie.setDeltaMovement(0, 0, 0); level.addFreshEntity(ie); fell.add(ie); }
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, fell);
+            s1990O = o;
+        }
+        if (t[0] == 14 && s1990O != null) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); // (the walk back, the pile frozen far off)
+        if (s1990O == null || t[0] < 14) return true;
+        if (s1990Q == 0 && c.blockPosition().distSqr(pile) <= 70 * 70) { s1990Q = t[0]; for (int cx = (pile.getX() >> 4) - 1; cx <= (pile.getX() >> 4) + 1; cx++) level.setChunkForced(cx, pile.getZ() >> 4, true); } // (within his ticking range: its clock runs)
+        if (s1990Q > 0 && t[0] == s1990Q + 20) { c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0); } // (hunger 6 on the way: can't sprint, nothing on him)
+        int eyes = c.getInventory().countItem(Items.ENDER_EYE);
+        if (eyes >= 11 || (s1990Q > 0 ? t[0] >= s1990Q + 20 * 40 : t[0] >= 14 + 20 * 60) || !c.isAlive()) {
+            int s = s1990Q > 0 ? (t[0] - s1990Q) / 20 : -1; String at = c.blockPosition().toShortString(); String last = String.valueOf(c.lastSkillLine);
+            for (var ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(120))) ie.discard();
+            for (var cw : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(o).inflate(120))) cw.discard();
+            com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getFoodData().setFoodLevel(20);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-40, -2, -6), o.offset(110, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (int cx = (o.getX() - 40) >> 4; cx <= (pile.getX() >> 4) + 1; cx++) level.setChunkForced(cx, o.getZ() >> 4, false);
+            nsHome(c, h, level); s1990O = null;
+            check(s >= 0, "setup: never within 70 of his pile in 60 s (at " + at + "); last: " + last);
+            check(eyes >= 11, "the pile on its clock not got in " + s + " s from 70 off (" + eyes + " eyes on him, at " + at + "); last: " + last);
+            check(s <= 25, "the pile 70 off took " + s + " s: slower than a player (25)");
+            pass(stage, t, "his pile on its clock first, hunger 6 and nothing to eat: got in " + s + " s from 70 off"); return true;
         }
         return true;
     }

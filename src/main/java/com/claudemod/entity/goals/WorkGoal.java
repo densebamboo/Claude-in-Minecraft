@@ -1102,6 +1102,18 @@ public class WorkGoal extends Goal {
     }
 
     private boolean walkTo(BlockPos pos, double within) {
+        { var psl = (ServerLevel) g.level(); // a goal sunk in powder snow (a drop of his sank into a snowy slope): straight in at it like a player; sunk, the reflex breaks out what holds him, down to it (rehearsal 22:09 12-09: 11 eyes at 1639, 85, 2140 written off "no way to it", a stair cut through the stone beside the field instead; stage 1989)
+          if ((psl.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || psl.getBlockState(pos.above()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) && !g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(net.minecraft.world.item.Items.LEATHER_BOOTS)) {
+            if (!pos.equals(powderGoal)) { powderGoal = pos.immutable(); powderGoalAt = g.tickCount; }
+            Vec3 to = Vec3.atBottomCenterOf(pos); double hd = Math.hypot(to.x - g.getX(), to.z - g.getZ()), up = g.getY() - pos.getY();
+            if (hd <= Math.max(within, 0.7) && Math.abs(up) < 0.9) return true;
+            if (hd <= 6 && up > -0.5 && up <= 6 && g.tickCount - powderGoalAt < 20 * 10) { // (a wall in the way: after 10 s the walker's own way)
+              if (g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] {} is sunk in powder snow, {} off, {} up: straight in at it, breaking out what he sinks in (WorkGoal.walkTo)", pos.toShortString(), String.format("%.1f", hd), String.format("%.1f", up));
+              g.getNavigation().stop(); g.setSprinting(false); g.getLookControl().setLookAt(to.x, to.y, to.z); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.0);
+              return false;
+            }
+          }
+        }
         if (g.tickCount % 10 == 0 && g.onGround() && g.level() instanceof ServerLevel sl0 && sl0.dimension() == net.minecraft.world.level.Level.NETHER) com.claudemod.entity.life.PortalMap.floorWalked(g, sl0, BlockPos.containing(g.getX(), g.getY() - 0.2, g.getZ())); /* the floor he walks sets his highway's record right (stage 1685) */
         { var np = g.getNavigation().getPath(); // never walk in under gravel still coming down (04:01 Nov 4: the walk took the fresh step under a falling column, he suffocated)
             if (np != null && !np.isDone()) { BlockPos nn = np.getNextNodePos(); BlockPos falling = nn.equals(g.blockPosition()) ? null : gravelComing((ServerLevel) g.level(), nn);
@@ -4229,6 +4241,7 @@ public class WorkGoal extends Goal {
 
     static boolean TRACE = false;
     private int pickupEffort, pickupTowers;
+    private BlockPos powderGoal; private int powderGoalAt; // (a walk into powder snow at a goal sunk in it: since when)
     private Task.Pickup holdPickup; private BlockPos holdAt; // the Pickup a patch waits on (a drop still in the hole), and the hole
     /** A timed-out mine pickup leaves its hole open and pending; it never makes the drop a gift to permit sealing it in. */
     private void leaveHeld() {

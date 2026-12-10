@@ -560,7 +560,7 @@ public final class ClaudeLife {
                 && !(g.getHealth() <= 4 && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(16)).size() >= 3) // at two hearts with a crowd round him: up 33 steps past 10 of them for beef killed him; the cover holds
                 && (!mobsAbout || underground) // in the open with mobs about: cover rules; down a dark mine with mobs about: out, up his stairs, into daylight (on hard a zombie hit is 4.5: at 7 health in the dark he's one mob from dead)
                 && g.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(8), i -> i.getItem().has(net.minecraft.core.component.DataComponents.FOOD) && g.hasLineOfSight(i)).isEmpty() // food on the ground in sight: his pickup takes it first, not a trip for 14 beef past it (stage 1385, D2D 98)
-                && g.skillQueue.stream().noneMatch(s -> s == g.skillQueue.peek() && s.skill().equals("obtain") && s.target().startsWith("cooked"))) { // (only food as the NEXT step stands this down: one queued behind a whole iron job kept him mining at 7 health, hunger 1)
+                && !pileOnItsClock(g) && g.skillQueue.stream().noneMatch(s -> s == g.skillQueue.peek() && s.skill().equals("obtain") && s.target().startsWith("cooked"))) { // (only food as the NEXT step stands this down: one queued behind a whole iron job kept him mining at 7 health, hunger 1)
             // half health, nothing to eat, nothing on him: food is the job now, whatever was queued waits (health never comes back otherwise; hunger under 18 doesn't regen)
             foodTripTicks().put(g.getUUID(), g.tickCount);
             var fa = Kit.foodNow(g); // (the kit's priced food: audit "the food targets disagree", was the most-seen animal x 8)
@@ -7077,6 +7077,12 @@ public final class ClaudeLife {
         if (g.tickCount >= until || g.attempts.counters.getOrDefault("timeWaitDay", 0) != 1 || !dayHere(g.level())) return;
         g.attempts.counters.put("timeWait", g.tickCount); g.attempts.counters.put("timeWaitRefusals", 0);
         ClaudeMod.LOGGER.info("[Claude plan] the wait for daylight ends: it's day ({} s early, the night skipped); the held steps go again (ClaudeLife.timeWaitOver)", (until - g.tickCount) / 20);
+    }
+    /** His pile's despawn clock is running (him within its ticking range): the run to it comes before a food trip; hunger never kills on Normal, the pile goes in 5 min and often holds food itself (rehearsal 22:16 12-09: hunger 6, two beef walks of 55 blocks, 11 eyes back at ~285 s of 300; stage 1990). */
+    static boolean pileOnItsClock(ClaudeEntity g) {
+        var d = com.claudemod.entity.life.DeathLog.ticking(g, (ServerLevel) g.level()); if (d == null) return false;
+        Integer said = g.attempts.counters.get("pileBeforeFood"); if (said == null || g.tickCount - said > 20 * 30 || g.tickCount < said) { g.attempts.counters.put("pileBeforeFood", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] hunger {}, health {}, nothing to eat: his pile at {} is on its clock ({} s of 300 gone, {} off): the run to it first, food after (ClaudeLife.pileOnItsClock)", g.getFoodData().getFoodLevel(), (int) g.getHealth(), d.at.toShortString(), d.loadedTicks / 20, (int) Math.sqrt(g.blockPosition().distSqr(d.at))); }
+        return true;
     }
     public static boolean dayHere(net.minecraft.world.level.Level l) { return l.dimensionType().hasFixedTime() || l.isDay(); }
 
@@ -14328,6 +14334,7 @@ public final class ClaudeLife {
                         || a instanceof net.minecraft.world.entity.animal.Chicken || a instanceof net.minecraft.world.entity.animal.Sheep
                         || (a instanceof net.minecraft.world.entity.animal.Rabbit && food <= 6)
                         || (a instanceof net.minecraft.world.entity.monster.hoglin.Hoglin && g.getArmorValue() >= 15 && g.getHealth() > 10))); // the user: Nether food is hoglin pork (iron+ armor and 5 hearts: they hit for up to 8) // (rabbits run rings round you: only if starving)
+        if (pileOnItsClock(g)) return; // (his pile on its clock: the run to it first, stage 1990)
         g.foodHuntTick = g.tickCount;
         if (animals.isEmpty()) return;
         animals.sort(java.util.Comparator.comparingDouble(g::distanceToSqr)); net.minecraft.world.entity.animal.Animal prey = null; String passed = ""; // the nearest he can get to: a drop of 4+ with no path on foot is the one the fight leaves at once (live 08:38:40 12-06, World 18: a rabbit 7 below, "no way down on foot: leaving it", then "eat -> failed: no food"; stage 1936)

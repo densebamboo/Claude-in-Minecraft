@@ -237,8 +237,9 @@ public final class Route {
             if (flooded(level, b.routeFeet(meRow, toRow), "along")) return null;
             for (BlockPos p : b.walkCells(meRow, toRow)) { legs.add(p); slack.add(0.8); }
             why = meNook >= 0 || toNook >= 0 ? "along his mine's rows (from or to his nook's mouth row)" : "along his mine's rows";
-        } else if (!meIn && !toIn && meTop && across > FAR && !under(level, to)) { // over the land
-            Surface s = surface(g, level, me, to);
+        } else if (!meIn && !toIn && meTop && across > FAR && (!under(level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
+            BlockPos aim = under(level, to) ? new BlockPos(to.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to.getX(), to.getZ()), to.getZ()) : to;
+            Surface s = surface(g, level, me, aim);
             if (s == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no land plan from {}: his walker's (Route.expand)", to.toShortString(), (int) across, me.toShortString()); return null; }
             for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); }
             if (s.partial) return finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)");

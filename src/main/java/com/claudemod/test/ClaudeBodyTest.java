@@ -10786,6 +10786,7 @@ public final class ClaudeBodyTest {
             case 1994: return st1994(stage, t, c, h, level, mock);
             case 1995: return st1995(stage, t, c, h, level, mock);
             case 1996: return st1996(stage, t, c, h, level, mock);
+            case 1997: return st1997(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -40258,6 +40259,37 @@ public final class ClaudeBodyTest {
             check(legs != null && !legs.isEmpty(), "from his door under its arch, a walk 600 off: no route (" + tl + ")");
             check(first != null && first.distSqr(far) < door.distSqr(far), "the route's first leg doesn't head for it: " + tl);
             pass(stage, t, "over the land from his door: " + tl); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1997: a long walk to a spot under the ground. Live 02:25:26 12-10 World 18 on fix195 at 30,63,245: go_to the stronghold's bricks at 527, -12, 1567 (1410 off, their chunk loaded): "no legs (in his mine false, to his mine false, on top true, the spot under cover true): his walker's", and the walker's search can't cover 1400 blocks. Route.expand's over-the-land branch takes only spots open to the sky. Here: open flat ground, a block 300 off under a stone mound 6 high (its chunk loaded). Route.expand gives legs over the land toward it. */
+    private static boolean st1997(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o0 = new BlockPos(46000, 0, 38000), f0 = o0.offset(-240, 0, 180);
+        if (t[0] == 1) { for (BlockPos q0 : new BlockPos[] {o0, f0}) for (int cx = (q0.getX() >> 4) - 1; cx <= (q0.getX() >> 4) + 1; cx++) for (int cz = (q0.getZ() >> 4) - 1; cz <= (q0.getZ() >> 4) + 1; cz++) level.setChunkForced(cx, cz, true); lnReset(c); c.prefs.put("stay_close", "no"); level.setDayTime(1000); }
+        if (t[0] < 10) return true;
+        int gy = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, o0.getX() + 3, o0.getZ() + 3);
+        BlockPos me = new BlockPos(o0.getX(), gy, o0.getZ()), spot = new BlockPos(f0.getX(), gy - 1, f0.getZ());
+        if (t[0] == 10) {
+            mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5, 0f, 0f);
+            for (BlockPos q : BlockPos.betweenClosed(spot.offset(-3, 1, -3), spot.offset(3, 6, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (the mound over it)
+            level.setBlock(spot, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16);
+            c.blueprint = null; c.prefs.put("mine_model", "legacy"); c.stairStart = null;
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) {
+            boolean under = com.claudemod.entity.nav.Route.under(level, spot);
+            java.util.List<Task> legs = com.claudemod.entity.nav.Route.expand(c, level, spot, 1.5);
+            String tl = legs == null ? "null" : legs.size() + " task(s), first " + legs.stream().limit(3).map(Object::toString).toList();
+            BlockPos first = null; if (legs != null) for (Task q : legs) if (q instanceof Task.GoTo go) { first = go.pos(); break; }
+            for (BlockPos q : BlockPos.betweenClosed(spot.offset(-3, 0, -3), spot.offset(3, 6, 3))) level.setBlock(q, (q.getY() == spot.getY() ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            c.tasks.clear(); c.skillQueue.clear(); c.prefs.remove("stay_close");
+            for (BlockPos q0 : new BlockPos[] {o0, f0}) for (int cx = (q0.getX() >> 4) - 1; cx <= (q0.getX() >> 4) + 1; cx++) for (int cz = (q0.getZ() >> 4) - 1; cz <= (q0.getZ() >> 4) + 1; cz++) level.setChunkForced(cx, cz, false);
+            nsHome(c, h, level);
+            check(under, "setup: the spot under the mound doesn't count as under cover");
+            check(legs != null && !legs.isEmpty(), "a spot under the ground 300 off, open land between: no route (" + tl + ")");
+            check(first != null && first.distSqr(spot) < me.distSqr(spot), "the route's first leg doesn't head for it: " + tl);
+            pass(stage, t, "over the land to it: " + tl); return true;
         }
         return true;
     }

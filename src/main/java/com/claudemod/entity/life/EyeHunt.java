@@ -282,7 +282,7 @@ public final class EyeHunt {
         if (h.steps > 80 + h.shore || f.getY() <= level.getMinBuildHeight() + 5) { String why = "failed: " + h.steps + " steps down and no stone bricks (at " + f.toShortString() + ")"; h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; return why; } // (the dig given up starts over on the next try: kept, every find_stronghold after it failed at once with the same 127 steps, live 16:02 12-09)
         if (h.fromDry && h.wetSeen) h.tunnelY = Math.min(h.tunnelY, Math.max(level.getMinBuildHeight() + 6, h.wetY - 6)); // (the tunnel 6 under the lowest water met so far: deep water across his level ahead lowers it, and he steps on down under it, as a player does; live 16:01 12-09 at y 45 it closed the way north and he went back and forth east and west, 82 "steps" in one place, stage 1977)
         boolean across = h.shore > 0 && h.spot != null && horiz(Vec3.atCenterOf(f), Vec3.atCenterOf(h.spot)) > 6; // (from the shore: on toward the spot, level once under the sea floor; the spiral at the spot)
-        if (across) h.dig = toward(f, h.spot); Direction aim = h.dig; String aimWhy = null;
+        if (across) h.dig = toward(f, h.spot); Direction aim = h.dig; String aimWhy = null; StringBuilder shut = new StringBuilder(); boolean waterShut = false;
         for (int pass = 0; pass < 2; pass++) for (int turn = 0; turn < 4; turn++) { // a dry way first; else water by the cut walled off with his stone and dug on, as a player digs past an aquifer (live 12:16 12-09: "fluid or bedrock every way" at y 52 and 55 under a beach, the stronghold given up; stage 1969). Lava still turns him.
             Direction d = h.dig; boolean level0 = across && f.getY() <= h.tunnelY; BlockPos next = level0 ? f.relative(d) : f.relative(d).below();
             BlockPos[] cut = level0 ? new BlockPos[] {f.relative(d).above(), f.relative(d)} : new BlockPos[] {f.relative(d).above(), f.relative(d), next};
@@ -295,7 +295,7 @@ public final class EyeHunt {
                 for (Direction n : Direction.values()) { BlockPos q = c.relative(n); var fs = level.getFluidState(q); if (fs.isEmpty()) continue; if (pass == 0 || fs.is(net.minecraft.tags.FluidTags.LAVA)) { ok = false; if (why == null || fs.is(net.minecraft.tags.FluidTags.LAVA)) why = (fs.is(net.minecraft.tags.FluidTags.LAVA) ? "lava" : "water") + " by it at " + q.toShortString(); } else wet.add(q.immutable()); } }
             net.minecraft.world.item.Item plug = null; if (ok && !wet.isEmpty()) for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.DIRT, Items.NETHERRACK}) if (g.getInventory().countItem(it) >= wet.size()) { plug = it; break; }
             for (BlockPos q : wet) { h.wetY = h.wetSeen ? Math.min(h.wetY, q.getY()) : q.getY(); h.wetSeen = true; } // (the water met, walled off or not: its lowest cell sets the level to pass under it)
-            if (!ok || !wet.isEmpty() && plug == null) { if (ok) why = wet.size() + " water cells by it, more than his stone"; if (d == aim && aimWhy == null) aimWhy = why; h.dig = h.dig.getClockWise(); continue; }
+            if (!ok || !wet.isEmpty() && plug == null) { if (ok) why = wet.size() + " water cells by it, more than his stone"; if (d == aim && aimWhy == null) aimWhy = why; if (pass == 1) { shut.append(d.getName()).append(": ").append(why).append("; "); if (why != null && why.contains("water")) waterShut = true; } h.dig = h.dig.getClockWise(); continue; }
             if (across && d != aim) ClaudeMod.LOGGER.info("[Claude eye] the way {} from {} toward the spot {} closed ({}): going {} (pass {}) (EyeHunt)", aim.getName(), f.toShortString(), h.spot.toShortString(), aimWhy, d.getName(), pass == 0 ? "dry" : "walled"); // (why the tunnel left its line, said: two live failures at that corner left no reason in the log)
             for (BlockPos q : wet) g.tasks.add(new Task.Place(q, plug));
             if (!wet.isEmpty()) ClaudeMod.LOGGER.info("[Claude eye] water by the staircase at {} going {}: walling off {} with {} and digging on: {} (EyeHunt)", f.toShortString(), d.getName(), wet.size(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(plug).getPath(), wet.stream().map(q -> q.toShortString() + (level.getFluidState(q).isSource() ? " source" : " flow") + (q.equals(f) || q.equals(f.above()) ? " (his own cell)" : "")).toList()); // (the cells named: live 13:51-13:54 12-09 his own cell was among them, water in the staircase from somewhere unnamed)
@@ -306,9 +306,10 @@ public final class EyeHunt {
             if (h.steps % 8 == 1) ClaudeMod.LOGGER.info("[Claude eye] staircase step {} going {}, down to y {} (EyeHunt)", h.steps, d.getName(), next.getY());
             return "digging a staircase down to the stronghold (step " + h.steps + ", y " + next.getY() + ")";
         }
+        ClaudeMod.LOGGER.info("[Claude eye] every way from {} closed: {}(EyeHunt)", f.toShortString(), shut); // (said: at 531, 31, 1566 live 16:46 12-09 the spiral stopped with no reason in the log, and the water fallback took it 62 off)
         if (restartAtSpot(g, h, f, "fluid or bedrock every way")) { g.skillQueue.addFirst(again); return "fluid all round here: back to the eye's spot to dig down there"; }
         BlockPos spot0 = h.spot != null ? h.spot : h.digAt;
-        if (h.wetSeen && spot0 != null) { // water every way and more of it than his stone walls off: as a player goes round an aquifer, from dry ground farther off, down to under the lowest water met and level to the spot (the sea's shore way; live 14:58 12-09, World 18: 16 and 17 water cells a step under the beach at 527, 66, 1567, 11 cobblestone, "fluid or bedrock every way", then 27 min lost to the stone for it; stage 1976)
+        if (h.wetSeen && spot0 != null && waterShut) { // water every way and more of it than his stone walls off: as a player goes round an aquifer, from dry ground farther off, down to under the lowest water met and level to the spot (the sea's shore way; live 14:58 12-09, World 18: 16 and 17 water cells a step under the beach at 527, 66, 1567, 11 cobblestone, "fluid or bedrock every way", then 27 min lost to the stone for it; stage 1976)
             int ty = Math.max(level.getMinBuildHeight() + 6, h.wetY - 6), min = Math.max(h.shoreMin + 16, surface(level, spot0).getY() - ty + 8); // (far enough off to be down at the tunnel's level before the spot: a step down a block on)
             if (min <= 64) {
                 ClaudeMod.LOGGER.info("[Claude eye] water by the staircase at {} every way, lowest y {}, more than his stone walls off: from dry ground {}+ off the eye's spot {}, level at y {} under it (EyeHunt)", f.toShortString(), h.wetY, min, spot0.toShortString(), ty);
@@ -316,7 +317,8 @@ public final class EyeHunt {
                 return "water every way under the eye's spot, more than my stone: from dry ground " + min + "+ off, under it at y " + ty;
             }
         }
-        return "failed: fluid or bedrock round the staircase at " + f.toShortString() + " every way";
+        h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; h.shoreMin = 0; // (the next try starts over, the dry ground's ring with it: kept, every find_stronghold after it failed at once at the same dry start, live 16:47 12-09)
+        return "failed: every way from " + f.toShortString() + " closed (" + shut.toString().trim() + ")";
     }
 
     /** The staircase ended away from where the eye went down (the old straight one ran 71 blocks off it, live 00:24): back to the spot, a fresh spiral from there. Once only (steps reset; the spot is kept). */

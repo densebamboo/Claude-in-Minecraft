@@ -60,7 +60,8 @@ public final class StrongholdRoom {
     /** A cell he can stand in inside the stronghold: two open cells over a stronghold floor (never over lava or the portal's pool). */
     static boolean standable(ServerLevel level, BlockPos p) {
         if (!(open(level, p) || wadable(level, p)) || !open(level, p.above())) return false; // (water at his feet, his head in the air: waded through, as a player does; live 18:20 12-09 "539, -17, 1569 water over cracked_stone_bricks" past an iron door and the room was given up 14 short of the portal room; stage 1984)
-        BlockPos f = p.below(); BlockState fs = level.getBlockState(f);
+        BlockPos f = p.below(); for (int k = 0; k < 4 && wadable(level, p) && wadable(level, f); k++) f = f.below(); // (a flooded room or corridor: swum across at its top, its floor further down, as a player does; rehearsal 09:17 12-10 "walked every way" with every edge "water over water")
+        BlockState fs = level.getBlockState(f);
         if (fs.getCollisionShape(level, f).isEmpty() || !level.getFluidState(f).isEmpty()) return false;
         if (!strongholdFloor(fs)) return false;
         for (int k = 2; k <= 12; k++) { BlockPos u = p.above(k); BlockState us = level.getBlockState(u); // and its roof is the stronghold's too: his own staircase dug down onto its bricks has the rock over it (live 2026-11-02, -864,36,1679: his steps read as its inside, no hole made)
@@ -292,6 +293,9 @@ public final class StrongholdRoom {
             BlockPos stand = null; // an open cell with a floor beside it or on it, nearest him (his staircase's last step, as a rule)
             for (BlockPos q : new BlockPos[] {brick.above(), brick.north(), brick.south(), brick.east(), brick.west(), brick.north().below(), brick.south().below(), brick.east().below(), brick.west().below()})
                 if (open(level, q) && open(level, q.above()) && !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty() && level.getFluidState(q.below()).isEmpty() && (stand == null || q.distSqr(f) < stand.distSqr(f))) stand = q.immutable();
+            if (stand == null) for (BlockPos q : new BlockPos[] {brick.above(), brick.north(), brick.south(), brick.east(), brick.west(), brick.north().below(), brick.south().below(), brick.east().below(), brick.west().below()}) // none dry: a flooded hole beside them is swum into, as a player does (live 08:43-08:46 12-10 the roof hole at 527, -12, 1568 full of water down into its room, nine fails)
+                if (wadable(level, q) && (open(level, q.above()) || wadable(level, q.above())) && (stand == null || q.distSqr(f) < stand.distSqr(f))) stand = q.immutable();
+            for (int k = 0; k < 8 && stand != null && wadable(level, stand) && wadable(level, stand.below()); k++) stand = stand.below(); // (to the hole's bottom, on its floor: from its top the bricks either side hide the room; rehearsal 09:15 12-10)
             if (stand != null && !stand.equals(f)) { g.tasks.add(new Task.GoTo(stand, 0.4)); g.skillQueue.addFirst(again); ClaudeMod.LOGGER.info("[Claude stronghold] its bricks at {}, {} off: down beside them to {} to get in (StrongholdRoom.breakIn)", brick.toShortString(), (int) Math.sqrt(brick.distSqr(f)), stand.toShortString()); return "down to the stronghold's bricks at " + brick.toShortString() + " to get in"; }
             if (stand == null && brick.getY() < f.getY() && f.getY() - brick.getY() <= 5 && Math.abs(brick.getX() - f.getX()) <= 1 && Math.abs(brick.getZ() - f.getZ()) <= 1) { // over them with a little rock between: that column dug out from his head down, onto their roof
                 for (int y = f.getY() + 1; y > brick.getY(); y--) { BlockPos q = new BlockPos(brick.getX(), y, brick.getZ()); if (!open(level, q)) g.tasks.add(new Task.Break(q)); }
@@ -312,6 +316,11 @@ public final class StrongholdRoom {
                     if (open(level, n) && open(level, n.above()) && !level.getBlockState(n.below()).getCollisionShape(level, n.below()).isEmpty() && level.getFluidState(n.below()).isEmpty()) q.add(n); } }
             if (low.getY() < f.getY()) { g.tasks.add(new Task.GoTo(low.immutable(), 0.4)); g.skillQueue.addFirst(again); ClaudeMod.LOGGER.info("[Claude stronghold] no stronghold bricks known or in sight from {}: down the steps to {} to look (StrongholdRoom.breakIn)", f.toShortString(), low.toShortString()); return "down my steps to " + low.toShortString() + " to find the stronghold's wall"; }
         }
+        { BlockPos cc = brick != null ? brick : f; StringBuilder sb = new StringBuilder(); java.util.Map<String, Character> key = new java.util.LinkedHashMap<>(); // (what he saw round it: a give-up says why; live 08:43-08:46 12-10 nine of these with nothing to go on)
+          for (int y = cc.getY() - 3; y <= cc.getY() + 3; y++) { sb.append(" y").append(y).append(':'); for (int z = cc.getZ() - 4; z <= cc.getZ() + 4; z++) { for (int x = cc.getX() - 4; x <= cc.getX() + 4; x++) { BlockPos q = new BlockPos(x, y, z);
+              String nm = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock()).getPath(); char ch = q.equals(f) ? '@' : !level.getFluidState(q).isEmpty() ? 'w' : open(level, q) ? '.' : mine(g, q) ? 'm' : key.computeIfAbsent(nm, k0 -> (char) ('A' + key.size())); sb.append(ch); } sb.append('|'); } }
+          sb.append(" key ").append(key);
+          ClaudeMod.LOGGER.info("[Claude stronghold] no way in from {}: round {} (x {}..{}, rows z {}..{}; w water, . open, m his own, @ him, letters by the key):{} (StrongholdRoom.breakIn)", f.toShortString(), cc.toShortString(), cc.getX() - 4, cc.getX() + 4, cc.getZ() - 4, cc.getZ() + 4, sb); }
         return "failed: no stronghold corridor in sight from " + f.toShortString() + " and no wall of it beside me to open" + (brick == null ? " (no stronghold bricks known or in sight within 24)" : " (its bricks at " + brick.toShortString() + ", no open cell beside them)");
     }
 

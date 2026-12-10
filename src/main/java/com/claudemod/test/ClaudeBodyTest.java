@@ -11436,6 +11436,7 @@ public final class ClaudeBodyTest {
             case 1207: return st1207(stage, t, c, h, level, mock);
             case 1208: return st1208(stage, t, c, h, level, mock);
             case 1209: return st1209(stage, t, c, h, level, mock);
+            case 1202: return st1202(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40618,6 +40619,45 @@ public final class ClaudeBodyTest {
             check(in, "the stronghold 42 across and 41 down, a brick of it on his record: not down to it in " + s + " s (lowest " + s1201Low + "); last: " + last);
             check(hp >= 14, "down to it, hurt: health " + hp);
             pass(stage, t, "over and down to the stronghold in " + s + " s; last: " + last); return true;
+        }
+        return true;
+    }
+
+    private static BlockPos s1202O; private static int s1202West;
+    /** Stage 1202 (live 08:43:00-08:46:44 12-10 World 18, rehearsed 09:03-09:22): the brick on his record at 527, -12, 1567 had no dry cell beside it, only the roof hole at 527, -12, 1568 full of water down into its room: "light_end_portal -> failed: ... (its bricks at 527, -12, 1567, no open cell beside them)" nine times and the planner digging bricks. Swum to its bottom, he was in; then "walked every way I could see (75 cells)" with every edge "water over water", a room flooded 2 deep. A player swims down a flooded hole and across a flooded room. Here: a room flooded 2 deep under a water-filled roof hole beside the brick on his record, a dry corridor out of its far side. He gets into the corridor. */
+    private static boolean st1202(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(37800, 140, 36000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s1202O = null; s1202West = 9999; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40, 60, 40))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -50, -6), o.offset(6, -1, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-9, -45, -4), o.offset(4, -41, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the stronghold
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -44, -3), o.offset(3, -42, 3))) level.setBlock(q, (q.getY() < o.getY() - 42 ? Blocks.WATER : Blocks.AIR).defaultBlockState(), 2 | 16); // its room, flooded 2 deep
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -44, 0), o.offset(-4, -43, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a dry corridor out of its west side
+            for (int y = -41; y <= -39; y++) level.setBlock(o.offset(1, y, 1), Blocks.WATER.defaultBlockState(), 2 | 16); // the roof hole, full of water
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -38, 1), o.offset(3, -37, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his pocket over it
+            var tag = com.claudemod.entity.life.EyeHunt.save(c); tag.putLong("found", o.offset(1, -41, 0).asLong()); com.claudemod.entity.life.EyeHunt.load(c, tag); // (the brick on his record: the roof beside the hole)
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 11)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(level, o.getX() + 3 + 0.5, o.getY() - 38, o.getZ() + 1 + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1202O = o;
+        }
+        if (t[0] == 14 && s1202O != null) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s1202O == null || t[0] < 16) return true;
+        if (c.getBlockY() - o.getY() <= -42) s1202West = Math.min(s1202West, c.getBlockX() - o.getX());
+        String last = String.valueOf(c.lastSkillLine); boolean in = s1202West <= -4; // (into the corridor: its cells to the dead end at -8 are seen from there)
+        if (in || t[0] >= 16 + 20 * 90 || last.contains("failed") || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; float hp = c.getHealth();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -50, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1202O = null;
+            check(in, "a flooded roof hole by the brick on his record, the room under it flooded 2 deep: not across it into the corridor in " + s + " s (furthest west in it " + s1202West + "); last: " + last);
+            check(hp >= 14, "in, hurt: health " + hp);
+            pass(stage, t, "down the flooded hole, across the flooded room, into the corridor in " + s + " s; last: " + last); return true;
         }
         return true;
     }

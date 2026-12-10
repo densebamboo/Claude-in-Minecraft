@@ -252,6 +252,15 @@ public class WorkGoal extends Goal {
             }
             if (g.tickCount - fireSaid > 60) { fireSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] in fire at {}: no fire-free spot within 2 to step to, the job's own way out (WorkGoal.tick)", ff.toShortString()); }
         }
+        // In powder snow without leather boots: it holds him (a jump rises 0.63 and is spent) and freezes him from 7 s on; a player breaks what he's sunk in (a hand: 8 ticks a block) and steps out (live 21:52 12-09: 34 s jumping in a pit 1 deep, frozen 20 -> dead; stage 1988)
+        if (!(current instanceof Task.Break) && g.tickCount % 2 == 0 && !g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(net.minecraft.world.item.Items.LEATHER_BOOTS) && g.level() instanceof ServerLevel psl) {
+            var ps = BlockPos.betweenClosedStream(g.getBoundingBox().deflate(0.001)).filter(p -> psl.getBlockState(p).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)).map(BlockPos::immutable).sorted(java.util.Comparator.comparingInt(BlockPos::getY)).toList();
+            if (!ps.isEmpty()) {
+                if (current != null) { clearCrack(); g.tasks.addFirst(current); current = null; g.currentTask = null; }
+                for (BlockPos p : ps) g.tasks.addFirst(new Task.Break(p)); /* (the top one first: his head clears, then his feet) */
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] sunk in powder snow at {} (frozen {} of 140 ticks): breaking it out of {} first (WorkGoal.reflexes)", g.blockPosition().toShortString(), g.getTicksFrozen(), ps.stream().map(BlockPos::toShortString).toList());
+            }
+        }
         // Air first, like a player watching his bubbles: underwater and getting low, everything waits while he comes up to
         // breathe (and he stays up till he's got his breath back).
         boolean underwater = g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);

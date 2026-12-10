@@ -10777,6 +10777,8 @@ public final class ClaudeBodyTest {
             case 1984: return st1984(stage, t, c, h, level, mock);
             case 1985: return st1985(stage, t, c, h, level, mock);
             case 1986: return st1986(stage, t, c, h, level, mock);
+            case 1987: return st1987(stage, t, c, h, level, mock);
+            case 1988: return st1988(stage, t, c, h, level, mock);
             case 1701: return st1701(stage, t, c, h, level, mock);
             case 1700: return st1700(stage, t, c, h, level, mock);
             case 1699: return st1699(stage, t, c, h, level, mock);
@@ -39933,6 +39935,76 @@ public final class ClaudeBodyTest {
             check(fishWhy != null, "one tropical fish 10 up on a stone ledge: the pickup would go for it (no skip)");
             check(gemWhy == null, "2 diamonds 10 up on a stone ledge: skipped (" + gemWhy + ")");
             pass(stage, t, "the fish 10 up left (\"" + fishWhy + "\"), the diamonds gone for"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1987: powder snow is a hole, not a floor. Live 21:52 12-09, World 18: his walk east over a windswept slope went straight onto a powder snow patch (the probe's pathfinder rates a cell over powder snow DANGER_POWDER_SNOW, malus 0: walkable), he sank into it in diamond boots and froze to death in it. A player walks round powder snow. Here: a powder snow patch 2 deep across the straight line to his goal, stone floor round its end: he walks round, never in it. */
+    private static BlockPos s1987O; private static boolean s1987In; private static String s1987At;
+    private static boolean powderOn(ClaudeEntity c, ServerLevel level) { return BlockPos.betweenClosedStream(c.getBoundingBox().deflate(0.001)).anyMatch(q -> level.getBlockState(q).is(Blocks.POWDER_SNOW)); }
+    private static boolean st1987(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(39400, 140, 39000), to = o.offset(10, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1987O = null; s1987In = false; s1987At = null; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -4, -6), o.offset(13, -1, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -6), o.offset(13, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(4, -2, -6), o.offset(6, -1, 2))) level.setBlock(q, Blocks.POWDER_SNOW.defaultBlockState(), 2 | 16); // the patch, flush with the floor; round its end at z 3..6
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s1987O = o;
+        }
+        if (t[0] == 14) c.tasks.add(new Task.GoTo(to, 1.0));
+        if (s1987O == null || t[0] < 16) return true;
+        if (!s1987In && powderOn(c, level)) { s1987In = true; s1987At = String.format("%.1f %.1f %.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()); }
+        boolean there = c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) < 1.5;
+        if (there || s1987In || t[0] >= 16 + 20 * 20) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString();
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY); c.prefs.remove("stay_close"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setTicksFrozen(0);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -4, -6), o.offset(13, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1987O = null;
+            check(!s1987In, "walked into the powder snow (at " + s1987At + " from the start, " + s + " s in)");
+            check(there, "not at his goal past the powder snow in " + s + " s (at " + at + ")");
+            check(s <= 8, "round the powder snow in " + s + " s: slower than a player (8)");
+            pass(stage, t, "round the powder snow to his goal in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 1988: out of a powder snow pit. Live 21:52 12-09, World 18: sunk to his knees in a pit of powder snow 1 deep (diamond boots), he jumped 34 s (powder snow holds a jump to 0.63) and walked at its wall till freezing took 20 HP. A player breaks the powder snow he is in (a hand does it in 8 ticks) and steps out. Here: in such a pit, powder snow at his feet and head, his goal 5 east: he is out and there unhurt. */
+    private static BlockPos s1988O; private static float s1988Hp;
+    private static boolean st1988(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(39600, 140, 39000), to = o.offset(5, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); s1988O = null; s1988Hp = 20; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -4, -4), o.offset(8, -1, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -4), o.offset(8, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(o.below(2), Blocks.SNOW_BLOCK.defaultBlockState(), 2 | 16);
+            level.setBlock(o.below(), Blocks.POWDER_SNOW.defaultBlockState(), 2 | 16); level.setBlock(o, Blocks.POWDER_SNOW.defaultBlockState(), 2 | 16); // the pit: his feet and head in it
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            c.teleportTo(level, o.getX() + 0.5, o.getY() - 1, o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setTicksFrozen(0);
+            s1988O = o;
+        }
+        if (t[0] == 14) c.tasks.add(new Task.GoTo(to, 1.0));
+        if (s1988O == null || t[0] < 16) return true;
+        s1988Hp = Math.min(s1988Hp, c.getHealth());
+        boolean there = c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) < 1.5 && !powderOn(c, level);
+        if (there || t[0] >= 16 + 20 * 20 || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString(); int frozen = c.getTicksFrozen();
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY); c.prefs.remove("stay_close"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setTicksFrozen(0); c.setHealth(20);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -4, -4), o.offset(8, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s1988O = null;
+            check(there, "still not out of the powder snow pit to his goal in " + s + " s (at " + at + ", frozen " + frozen + " ticks, health down to " + s1988Hp + ")");
+            check(s1988Hp >= 20, "froze in the pit: health down to " + s1988Hp);
+            check(s <= 5, "out of the pit in " + s + " s: slower than a player (5)");
+            pass(stage, t, "out of the powder snow pit to his goal in " + s + " s, unhurt"); return true;
         }
         return true;
     }

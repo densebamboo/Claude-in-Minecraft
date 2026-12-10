@@ -42,6 +42,7 @@ public final class PlayerNav {
             probe.setPathfindingMalus(PathType.DAMAGE_OTHER, -1.0f); // cactus, berry bushes, wither roses
             probe.setPathfindingMalus(PathType.DANGER_FIRE, 8.0f); // beside fire or lava: dear, not forbidden (8, was 4: a route along a lava-sea shore beat a short way round, and a knock or a slip on it burned him)
             probe.setPathfindingMalus(PathType.POWDER_SNOW, -1.0f);
+            probe.setPathfindingMalus(PathType.DANGER_POWDER_SNOW, -1.0f); // a cell over powder snow: vanilla rates it walkable (malus 0), but he sinks into it in any boots but leather (live 21:52 12-09: walked onto a patch, sank and froze; stage 1987)
 
             probe.getNavigation().setCanFloat(true); // he swims across water like a player
             if (probe.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation gn) { gn.setCanOpenDoors(true); gn.setCanPassDoors(true); } // a player opens doors on his way (the zombie probe can't: closed doors read as walls)

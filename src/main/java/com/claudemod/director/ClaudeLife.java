@@ -12964,8 +12964,15 @@ public final class ClaudeLife {
         String pack = packForTrip(g, level, st); if (pack != null) return pack;
         var ob = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(target.replace("deepslate_", "")));
         String tool = ensureToolFor(g, player, level, ob == Blocks.AIR ? Blocks.STONE.defaultBlockState() : ob.defaultBlockState(), st); if (tool != null) return tool;
-        Direction sd = stairWay(g, level, at); if (sd == null) return null; // (every way down meets water or his own: the old ways)
-        boolean down = at.getY() > oreY; BlockPos sp = at; int made = 0;
+        Direction sd = stairWay(g, level, at); BlockPos start = at;
+        if (sd == null) { // every way down from his feet meets water or his own: the steps start a few blocks over, on dry ground, like pitHere (live 03:02:45 12-10 a null here sent the step to his home mine's branch 1706 off; stage 2000)
+            List<BlockPos> starts = new ArrayList<>(); for (int dx = -6; dx <= 6; dx++) for (int dz = -6; dz <= 6; dz++) for (int dy = -1; dy <= 1; dy++) { BlockPos q = at.offset(dx, dy, dz); if ((dx != 0 || dz != 0) && level.getBlockState(q).isAir() && level.getBlockState(q.above()).isAir() && !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty() && level.getFluidState(q.below()).isEmpty() && !isMineCell(g, q.below())) starts.add(q); }
+            starts.sort(Comparator.comparingDouble(q -> q.distSqr(at)));
+            for (BlockPos q : starts) { Direction d1 = stairWay(g, level, q); if (d1 != null) { start = q; sd = d1; break; } }
+            if (sd == null) { ClaudeMod.LOGGER.info("[Claude life] no dry way down from {} or within 6 for the {} staircase (water or his own all round) (ClaudeLife.oreAway)", at.toShortString(), ore); return "failed: no dry way down from here or within 6 blocks for the " + ore + " (water or my own builds all round): somewhere drier first"; }
+            g.tasks.add(new Task.GoTo(start, 0.8)); ClaudeMod.LOGGER.info("[Claude life] no dry way down from {}: the {} staircase starts at {}, {} over (ClaudeLife.oreAway)", at.toShortString(), ore, start.toShortString(), (int) Math.sqrt(start.distSqr(at)));
+        }
+        boolean down = at.getY() > oreY; BlockPos sp = start; int made = 0;
         for (int k = 1; k <= 8; k++) {
             BlockPos nx = down ? sp.relative(sd).below() : sp.relative(sd);
             boolean wet = false; for (int yy = 0; yy <= 2; yy++) if (!level.getFluidState(nx.above(yy)).isEmpty()) wet = true;
@@ -12976,7 +12983,7 @@ public final class ClaudeLife {
             if (k == 6) torchInTunnel(g, sp, sd, 1, "left"); // (a light every run of steps: no spawns in his stairs behind him)
             if (down && sp.getY() <= oreY) down = false;
         }
-        if (made == 0) return null;
+        if (made == 0) { ClaudeMod.LOGGER.info("[Claude life] the {} staircase from {} going {}: water in its first step, none cut (ClaudeLife.oreAway)", ore, start.toShortString(), sd.getName()); return "failed: water in the first step of the " + ore + " staircase here: somewhere drier first"; }
         g.tasks.add(new Task.Pickup(40));
         g.skillQueue.addFirst(st); // (counted again after: the ore on him ends it)
         return "no " + ore + " on me and home's " + (int) Math.sqrt(base.distSqr(at)) + " off: digging for it right here (" + made + " steps " + (sp.getY() > oreY ? "down toward y " + oreY : "along y " + sp.getY()) + ")";

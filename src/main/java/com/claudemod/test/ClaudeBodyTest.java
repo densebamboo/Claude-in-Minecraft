@@ -11454,6 +11454,7 @@ public final class ClaudeBodyTest {
             case 1761: return st1761(stage, t, c, h, level, mock);
             case 1018: return st1018(stage, t, c, h, level, mock);
             case 1019: return st1019(stage, t, c, h, level, mock);
+            case 1739: return st1739(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41183,6 +41184,28 @@ public final class ClaudeBodyTest {
                 check(at.getX() >= -3, "he walked on toward the torch's own cell: at " + at.toShortString());
                 pass(stage, t, "the torch in from his own cell in " + (t[0] - 14) + " ticks, him at " + at.toShortString() + ", no roof cell dug");
             }
+        }
+        return true;
+    }
+    private static String s1739Line;
+    /** Stage 1739 (live 05:27:41-05:31 12-11 World 19, 192 food points short of the trip to his fortress: the cow search's 8 legs came back "failed: no cow (nor any other animal) for 350 blocks that way; this land is empty of livestock. Sure food here instead: a wheat farm by the base ...", the kit's own pick "search for animals ~341 s" beside it; the planner wrote "start a wheat farm here since this land has no animals" (10 seeds: a harvest of ~15 points after half an hour) and walked 300 home to fence a plot). The failed search says what it saw and where the next one goes, no farm advice. */
+    private static boolean st1739(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); flatBox(h); s1739Line = null; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(3000); }
+        if (t[0] >= 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+        if (t[0] == 12) {
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 3));
+            BlockPos me = h.absolutePos(new BlockPos(7, 2, 7)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            try { var f = com.claudemod.director.ClaudeLife.class.getDeclaredField("huntLegs"); f.setAccessible(true); @SuppressWarnings("unchecked") var m = (java.util.Map<java.util.UUID, Integer>) f.get(null); if (m == null) { m = new java.util.HashMap<>(); f.set(null, m); } m.put(c.getUUID(), 8); } catch (Exception ex) { throw new RuntimeException(ex); } /* (8 legs walked: the next look ends the search) */
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("collect", "beef", 10)); c.lastSkillLine = null;
+        }
+        if (t[0] > 12 && s1739Line == null && c.lastSkillLine != null && c.lastSkillLine.startsWith("collect beef")) s1739Line = c.lastSkillLine;
+        if (t[0] > 12 && (s1739Line != null || t[0] == 12 + 200)) {
+            String line = s1739Line; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            check(line != null && line.contains("failed: no cow"), "the search's end line: " + line);
+            check(!line.contains("wheat farm by the base") && !line.contains("empty of livestock"), "the failed search advises a farm / calls the land empty: " + line);
+            check(line.contains("next search goes"), "the failed search doesn't say where the next one goes: " + line);
+            pass(stage, t, line); return true;
         }
         return true;
     }

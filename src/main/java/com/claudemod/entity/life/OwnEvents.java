@@ -331,6 +331,14 @@ public final class OwnEvents {
         long t0 = System.nanoTime();
         List<Task> reopen = d <= 1.5 ? null : reopenRoute(g, level, e.at, 1.8, "recover_left"); // through his own patch when it lies behind one (04:25 MAY_DIG cut a 30-block tunnel round it)
         var plan = d <= 1.5 || reopen != null ? null : com.claudemod.entity.nav.ActionPath.plan(g, level, feet, e.at, 1.0, scaff != null, 6000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount);
+        { long digs = reopen != null ? reopen.stream().filter(x -> x instanceof Task.Break).count() : plan != null ? plan.digs() : 0; // what he goes back for against the way there and back (live 21:48-21:55 12-10 World 19: 1 raw iron, a 76-walk way with 2 digs through his wall, 7+ min looping by lava; stage 1098); theirs always goes
+          double len = Math.max(d, reopen != null ? reopen.stream().filter(x -> x instanceof Task.GoTo).count() : plan != null ? plan.walks() : d);
+          double tripS = 2 * len / Decide.sprint() + digs * Weights.w("recover.dig_s", 1.5), worthS = DeathLog.worthS(e.what + " " + e.count);
+          if (!g.commandActive && d > 1.5 && worthS < tripS) {
+              e.resolved = String.format("not worth the way back: ~%.0f s there and back for ~%.0f s of things", tripS, worthS);
+              ClaudeMod.LOGGER.info("[Claude memory] recover_left: {} {} he left at {}: {} (OwnEvents.recover)", e.count, name(e.what), xyz(e.at), e.resolved);
+              return "done: the " + e.count + " " + name(e.what) + " I left at " + xyz(e.at) + " is " + e.resolved;
+          } }
         String how;
         if (reopen != null) {
             g.tasks.addAll(reopen);

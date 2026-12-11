@@ -11449,6 +11449,7 @@ public final class ClaudeBodyTest {
             case 1324: return st1324(stage, t, c, h, level, mock);
             case 1337: return st1337(stage, t, c, h, level, mock);
             case 1400: return st1400(stage, t, c, h, level, mock);
+            case 1098: return st1098(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41034,6 +41035,39 @@ public final class ClaudeBodyTest {
             check(!s1400Sealed, "in the flooded shaft himself, the water over his head was plugged: shut in under water (air low " + s1400Low + ", health " + hp + ")");
             check(alive && hp >= 14, "the ore in his flooded shaft: health " + hp + ", air low " + s1400Low);
             pass(stage, t, "the ore mined from in the water, no plug over his head, health " + hp + ", air low " + s1400Low + " in " + s + " s"); return true;
+        }
+        return true;
+    }
+
+    private static String s1098Iron, s1098Dia;
+    /** Stage 1098 (live 21:48-21:55+ 12-10 World 19): his planner queued recover_left for ONE raw iron he'd left at 23, 16, 10; its second try took a 76-walk way with 2 digs through his own wall, and the walk looped by a lava cell (slid, stopped, fell, back) for 7+ minutes. recover_left never weighed what it went back for against the way. A single raw iron behind a long way is let go; diamonds there are still fetched. */
+    private static boolean st1098(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18800, 100, 13800), at = o.offset(64, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] > 1 && t[0] % 10 == 0) for (int cx = 0; cx <= 5; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] == 10) {
+            for (int x = -4; x <= 68; x++) for (int z = -4; z <= 4; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            var drop = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, new ItemStack(Items.RAW_IRON, 1)); drop.setUnlimitedLifetime(); level.addFreshEntity(drop);
+            c.markGift(drop); com.claudemod.entity.life.OwnEvents.left(c, drop, "the pickup ran out of time");
+        }
+        if (t[0] == 14) {
+            s1098Iron = com.claudemod.entity.life.OwnEvents.recover(c, level, new com.claudemod.entity.life.Skills.Step("recover_left", "raw_iron", 1), "raw_iron");
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70))) e.discard();
+            var dd = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, new ItemStack(Items.DIAMOND, 5)); dd.setUnlimitedLifetime(); level.addFreshEntity(dd);
+            c.markGift(dd); com.claudemod.entity.life.OwnEvents.left(c, dd, "the pickup ran out of time");
+        }
+        if (t[0] == 18) {
+            s1098Dia = com.claudemod.entity.life.OwnEvents.recover(c, level, new com.claudemod.entity.life.Skills.Step("recover_left", "diamond", 1), "diamond");
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70))) e.discard();
+            nsHome(c, h, level);
+            check(s1098Iron != null && s1098Iron.startsWith("done") && s1098Iron.contains("not worth"), "one raw iron 64 off was gone back for anyway: " + s1098Iron);
+            check(s1098Dia != null && s1098Dia.startsWith("going back"), "5 diamonds 64 off weren't gone back for: " + s1098Dia);
+            pass(stage, t, "the raw iron let go (" + s1098Iron + "); the diamonds fetched (" + s1098Dia + ")"); return true;
         }
         return true;
     }

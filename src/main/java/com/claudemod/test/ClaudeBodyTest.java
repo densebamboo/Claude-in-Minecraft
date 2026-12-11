@@ -11451,6 +11451,7 @@ public final class ClaudeBodyTest {
             case 1400: return st1400(stage, t, c, h, level, mock);
             case 1098: return st1098(stage, t, c, h, level, mock);
             case 1774: return st1774(stage, t, c, h, level, mock);
+            case 1761: return st1761(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41095,6 +41096,32 @@ public final class ClaudeBodyTest {
             check(s1774A.equals("null"), "setup: the first failure wasn't put back on from a new spot (still " + s1774A + ")");
             check(!s1774B.equals("null"), "failed again from the same ledge, and standing 2 up put it back on again (the record gone)");
             pass(stage, t, "back on once from a new spot; failed again from the same spot: held (" + s1774B + ")"); return true;
+        }
+        return true;
+    }
+
+    private static com.claudemod.entity.life.BaseNook s1761Was;
+    /** Stage 1761 (live 21:52-23:05 12-10 World 19): his base nook was sited onto the wall his junk chest was set into (its table cell on the chest), and every round of its build walked him back from his diamond trip to set its bed behind the chest, gave up, and went again: strip_mine's walks to his face cut short for 13 minutes. A nook cell holding his chest that isn't the cell's own: the build waits, nothing queued, the chest stays. */
+    private static boolean st1761(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19400, 100, 14400);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1761Was = c.nook; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] > 1 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 5; y++) level.setBlock(o.offset(x, y, z), y == -1 || y >= 4 || Math.abs(x) >= 6 || Math.abs(z) >= 6 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            var nk = new com.claudemod.entity.life.BaseNook(o, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST); c.nook = nk;
+            level.setBlock(nk.tableCell(), Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(nk.tableCell()) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.WHITE_BED)); c.getInventory().add(new ItemStack(Items.TORCH, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 14) {
+            String r = com.claudemod.director.ClaudeLife.nookNow(c, level); int queued = c.tasks.size(); String tasks = String.valueOf(c.tasks);
+            BlockPos tc = c.nook.tableCell(); boolean chestThere = level.getBlockState(tc).is(Blocks.CHEST);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nook = s1761Was; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(queued == 0, "his nook's table cell holds his chest and its build queued " + queued + " task(s): " + tasks + " (" + r + ")");
+            check(chestThere, "his chest in the nook's cell went");
+            pass(stage, t, "a nook on his chest: its build waits, nothing queued, the chest kept"); return true;
         }
         return true;
     }

@@ -6396,6 +6396,7 @@ public final class ClaudeLife {
         int chestsCan = g.inventory.count(t -> t.is(Items.CHEST)) + (g.inventory.count(t -> t.is(ItemTags.PLANKS)) + 4 * g.inventory.count(t -> t.is(ItemTags.LOGS))) / 8;
         if (chestsCan < 2) { nookSay(g, "site", "[Claude nook] a nook for his level at y " + b.segments.get(seg).start.getY() + ": not the wood for even one double chest (8 planks a chest): it waits, the mine goes on (ClaudeLife.nookSite)"); return false; }
         var n = nookFrame(b, seg, k);
+        { String taken = nookTaken(level, n); if (taken != null) { nookSay(g, "site", "[Claude nook] the nook for his level at y " + n.origin.getY() + " (" + n.mouth().toShortString() + ") would sit on his " + taken + ": none there (ClaudeLife.nookSite)"); return false; } } // (his junk chest set into that wall first: live 21:13-21:21 12-10 World 19; stage 1761)
         { BlockPos dd = nookByDeepDark(g, n); if (dd != null) { nookSay(g, "site", "[Claude nook] the nook for his level at y " + n.origin.getY() + " (" + n.mouth().toShortString() + ") would be within 8 of the deep dark he knows at " + dd.toShortString() + ": none there (ClaudeLife.nookSite)"); return false; } }
         for (var e : n.cells().entrySet()) { if (e.getValue() == com.claudemod.entity.life.BaseNook.Role.TABLE || e.getValue() == com.claudemod.entity.life.BaseNook.Role.FURNACE) g.notches.add(e.getKey()); else g.landingCells.add(e.getKey()); } // his to cut, never patched shut
         g.notches.addAll(n.chestCells());
@@ -6507,6 +6508,13 @@ public final class ClaudeLife {
     public static String bpAtLevelNow(ClaudeEntity g, ServerLevel level, MineBlueprint b, int levelY, String ore) { return bpAtLevelY(g, level, b, levelY, ore); } // (tests)
 
     public static String nookNow(ClaudeEntity g, ServerLevel level) { return nookBuild(g, level); } // (tests)
+    /** A cell of the nook holding a block of his with a block entity (a chest, a furnace, a barrel) that isn't the cell's own: "chest at 38, 16, 0 (its TABLE cell)"; null when none. */
+    static String nookTaken(ServerLevel level, com.claudemod.entity.life.BaseNook n) {
+        for (var e : n.cells().entrySet()) { BlockPos q = e.getKey(); if (!level.isLoaded(q) || level.getBlockEntity(q) == null) continue; BlockState qs = level.getBlockState(q);
+            boolean own = e.getValue() == com.claudemod.entity.life.BaseNook.Role.CHEST && qs.getBlock() instanceof net.minecraft.world.level.block.ChestBlock || e.getValue() == com.claudemod.entity.life.BaseNook.Role.FURNACE && qs.getBlock() instanceof net.minecraft.world.level.block.AbstractFurnaceBlock || e.getValue() == com.claudemod.entity.life.BaseNook.Role.BED && qs.is(BlockTags.BEDS);
+            if (!own) return BuiltInRegistries.BLOCK.getKey(qs.getBlock()).getPath() + " at " + q.toShortString() + " (its " + e.getValue().name().toLowerCase() + " cell)"; }
+        return null;
+    }
     static String nookBuild(ClaudeEntity g, ServerLevel level) {
         if (nookHeld(g, "ClaudeLife.nookBuild")) return null; // (every caller: the upkeep, the stash at his level, a full pack in his mine)
         if (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty()) nookSite(g, level); // one per branch level: the level he's at gets its own (nookSite says why when it can't)
@@ -6537,6 +6545,7 @@ public final class ClaudeLife {
         }
         if (g.nook == null) return null; // (no level for one yet: nookSite said why)
         com.claudemod.entity.life.BaseNook n = g.nook;
+        { String taken = nookTaken(level, n); if (taken != null) { nookSay(g, "taken" + n.origin.asLong(), "[Claude nook] " + n + " sits on his " + taken + ": its build waits, that stays (no round of it pulling him back from his work) (ClaudeLife.nookBuild)"); return null; } } // (live 21:52-23:05 12-10 World 19: sited onto his junk chest, each round walked him back to set its bed behind the chest and gave up, his diamond trips cut short for 13 min; stage 1761)
         if (!n.complete(level)) { BlockPos dd = nookByDeepDark(g, n); if (dd != null) { nookSay(g, "build", "[Claude nook] " + n + ": the deep dark he knows at " + dd.toShortString() + " is within 8 of it: no more of it dug, the mine goes on away from it (ClaudeLife.nookBuild)"); return null; } } // (its pocket was dug, walked out of by the deep-dark rule, and dug again: 40 s of that in stage 60)
         if (n.mouth().distSqr(g.blockPosition()) > 32 * 32 && !com.claudemod.entity.ClaudeSpawner.testing) { nookSay(g, "build", "[Claude nook] " + n + " is " + (int) Math.sqrt(n.mouth().distSqr(g.blockPosition())) + " off: its next round when he passes by it (ClaudeLife.nookBuild)"); return null; } // the nook is finished when he passes by it (its upkeep), never a 120-block trip back from his face for one round of it (a round, then the face, then back for the next: the user saw him loop)
         // the materials: chests from planks, furnaces from cobble (16 kept back), a table; the bed and the torch only from what he has

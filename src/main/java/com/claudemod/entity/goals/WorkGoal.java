@@ -2785,7 +2785,9 @@ public class WorkGoal extends Goal {
                     }
                 }
                 failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, com.claudemod.entity.life.Attempts.Reason.GUARD, "open water up top, not a flooded mine"); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] water at {} is open water up top: leaving it, not that block", pos.toShortString()); return true; }
-            if (!plug.isEmpty() && !surfaceWater) for (BlockPos q0 : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 2, 2))) {
+            boolean inIt = g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(g.blockPosition()).is(net.minecraft.tags.FluidTags.WATER); // in the water himself: a plug round him shuts his own way up (live 21:34 12-10 World 19, death 27: the sources over his head and on his way back plugged, shut in under water, drowned at full health; stage 1400); the water's patched from dry ground after (the shell audit)
+            if (inIt && !plug.isEmpty() && !surfaceWater) com.claudemod.director.ClaudeLife.nookSay(g, "plugInWater", "[Claude life] hit water at " + pos.toShortString() + " while in the water himself (air " + g.getAirSupply() + "): no plugs round him now, his way up stays open; the holes are patched from dry ground after (WorkGoal.doBreak)");
+            if (!plug.isEmpty() && !surfaceWater && !inIt) for (BlockPos q0 : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 2, 2))) {
                 BlockPos q = q0.immutable();
                 if (n >= 12 || !level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) || !level.getFluidState(q).isSource()) continue;
                 if (g.blockPosition().equals(q) || g.blockPosition().above().equals(q)) continue; // where he stands

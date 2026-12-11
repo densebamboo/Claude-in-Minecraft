@@ -11448,6 +11448,7 @@ public final class ClaudeBodyTest {
             case 1304: return st1304(stage, t, c, h, level, mock);
             case 1324: return st1324(stage, t, c, h, level, mock);
             case 1337: return st1337(stage, t, c, h, level, mock);
+            case 1400: return st1400(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41002,6 +41003,37 @@ public final class ClaudeBodyTest {
             check(at.is(Blocks.CHEST), "his chest in the table's cell was broken for the table: " + at);
             check(s1337Bad == 0, "a Break of his chest or the table into its cell was queued (" + s1337Bad + " ticks): the loop live");
             pass(stage, t, "the iron pickaxe made in " + s + " s off a table beside him, his chest in the table's cell kept"); return true;
+        }
+        return true;
+    }
+
+    private static int s1400T0, s1400Low; private static boolean s1400Sealed;
+    /** Stage 1400 (live 21:34:00-21:34:34 12-10 World 19, death 27, drowned): mining iron ore down a flooded pocket under his mine, each ore he broke "hit water" and its sources were plugged, the one over his head (29, 14, 12) and the one on his way back (28, 12, 12) among them: shut in under water, the dug way up too slow (~75 s a block floating), "his own plug: never a way through it", air out at full health. In the water himself, no plug goes round him: his way up stays open. */
+    private static boolean st1400(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18600, 100, 13600);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); }
+        if (t[0] > 1 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -2; y <= 9; y++) level.setBlock(o.offset(x, y, z), y >= 4 && y <= 5 && Math.abs(x) <= 1 && Math.abs(z) <= 1 ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2); /* (underground: a roofed air pocket over the shaft, no sky, as live under his mine) */
+            for (int y = 0; y <= 1; y++) level.setBlock(o.above(y), Blocks.WATER.defaultBlockState(), 2); /* (his flooded pocket, 2 high) */
+            level.setBlock(o.above(2), Blocks.IRON_ORE.defaultBlockState(), 2); level.setBlock(o.above(3), Blocks.WATER.defaultBlockState(), 2); /* (the ore over his head, a source over it, then air: mined, it's his way up) */
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply());
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            c.tasks.add(new Task.Break(o.above(2))); s1400T0 = t[0]; s1400Low = 300; s1400Sealed = false;
+        }
+        if (t[0] <= 10) return true;
+        if (level.getBlockState(o.above(3)).is(Blocks.COBBLESTONE) && c.getY() < o.getY() + 3) s1400Sealed = true;
+        s1400Low = Math.min(s1400Low, c.getAirSupply());
+        if (t[0] - s1400T0 >= 20 * 40 || !c.isAlive()) {
+            boolean alive = c.isAlive(); float hp = c.getHealth(); int s = (t[0] - s1400T0) / 20;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close");
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -2; y <= 9; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            if (!alive) return true; c.setHealth(20); c.setAirSupply(c.getMaxAirSupply()); c.getInventory().clearContent(); nsHome(c, h, level);
+            check(!s1400Sealed, "in the flooded shaft himself, the water over his head was plugged: shut in under water (air low " + s1400Low + ", health " + hp + ")");
+            check(alive && hp >= 14, "the ore in his flooded shaft: health " + hp + ", air low " + s1400Low);
+            pass(stage, t, "the ore mined from in the water, no plug over his head, health " + hp + ", air low " + s1400Low + " in " + s + " s"); return true;
         }
         return true;
     }

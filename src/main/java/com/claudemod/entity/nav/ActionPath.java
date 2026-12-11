@@ -461,7 +461,10 @@ public final class ActionPath {
     /** Lava within a block of this cell (beside, under, over): lava sets wood there alight, so it burns away under him (death 77 11-10). */
     public static boolean byLava(net.minecraft.world.level.BlockGetter lv, BlockPos p) { for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true; return false; }
     /** Planks and logs past what he keeps back for tools and a table: what WorkGoal.scaffoldBlock towers on when nothing else is left. */
+    /** Wood as a block to put down: never in the Nether while he has a pick for its netherrack (fire there burns it from under him: lava, ghast fireballs, fire on netherrack; live 14:07 12-11 death 5, his 37-high log pillar burned away under him; stage 1748); with no pick it stays the last resort (death 109, stage 1004). */
+    public static boolean woodScaffold(com.claudemod.entity.ClaudeEntity g) { return !g.level().dimensionType().ultraWarm() || g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0; }
     public static int spareWood(com.claudemod.entity.ClaudeEntity g) {
+        if (!woodScaffold(g)) return 0;
         return Math.max(0, g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) - (int) com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8))
              + Math.max(0, g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) - (int) com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4));
     }

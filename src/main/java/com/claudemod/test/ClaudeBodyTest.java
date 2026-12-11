@@ -11463,6 +11463,7 @@ public final class ClaudeBodyTest {
             case 1745: return st1745(stage, t, c, h, level, mock);
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
+            case 1748: return st1748(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41445,6 +41446,35 @@ public final class ClaudeBodyTest {
             check(s1747At >= 0, "down the diagonal line off the soul sand: not at its end in 10 s (at " + at.toShortString() + " o-relative, " + q + ")");
             check(s1747At <= 80, "the 3 level diagonal steps took " + s1747At + " ticks (4 s at most)");
             pass(stage, t, "off the soul-sand lip down the floored diagonal over the lava in " + s1747At + " ticks");
+        }
+        return true;
+    }
+    private static int s1748At;
+    /** Stage 1748 (live 14:05:42-14:07:22 12-11 World 19, death 5, the Nether at -387, 76, -252): a wooden pick, 9 blocks and 23 logs on him, the way up a cliff towered and bridged in acacia and oak logs 37 over the soul-soil floor; a fire on it burned the log under him away, 34 down. Here the Nether, a netherrack platform 6 up and 3 across in the open, a wooden pick, 2 netherrack, 64 oak logs: up on it with no log put down (the netherrack he digs is his block). */
+    private static boolean st1748(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16600, 64, 9800), top = o.offset(0, 6, 4);
+        if (t[0] == 1) { scenarioReset(c); s1748At = -1; }
+        if (t[0] < 19 || t[0] > 700) nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -16; mx <= 16; mx += 16) for (int mz = -16; mz <= 16; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            for (int x = -6; x <= 9; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 9; y++) nl.setBlock(o.offset(x, y, z), (y < 0 || y == 5 && Math.abs(x) <= 1 && z >= 3 && z <= 5 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2); /* a 3x3 netherrack platform 6 up, 3 north, nothing to dig up to it */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 2)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        }
+        if (t[0] == 20) c.tasks.add(new Task.GoTo(top, 1.0));
+        if (t[0] > 20 && s1748At < 0 && c.getY() >= top.getY() - 0.1 && c.distanceToSqr(top.getX() + 0.5, top.getY(), top.getZ() + 0.5) < 4) s1748At = t[0] - 20;
+        if (t[0] > 20 && (s1748At >= 0 || t[0] == 700)) {
+            int logs = c.getInventory().countItem(Items.OAK_LOG), placed = 0; for (int x = -6; x <= 9; x++) for (int z = -6; z <= 6; z++) for (int y = 0; y <= 9; y++) if (nl.getBlockState(o.offset(x, y, z)).is(Blocks.OAK_LOG)) placed++;
+            BlockPos at = c.blockPosition().subtract(o); String q = c.currentTask + " " + c.tasks;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close");
+            for (int x = -6; x <= 9; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 9; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent();
+            check(placed == 0 && logs >= 64, "in the Nether with a pick: " + placed + " oak log(s) put down on the way up (" + logs + " of 64 left), wood that burns from under him");
+            check(s1748At >= 0, "not up on the platform 6 up in 34 s: at " + at.toShortString() + " (o-relative), " + q);
+            nsHome(c, h, level); pass(stage, t, "up on the platform in " + s1748At + " ticks, no log put down");
         }
         return true;
     }

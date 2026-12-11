@@ -1482,6 +1482,7 @@ public class WorkGoal extends Goal {
             } else if (towerTo(pos, feetCell, scaff0)) { return true;
             } else if (bendWay(pos, within, feetCell, scaff0, mode)) { return true;
             } else if (scaff0.isEmpty() && chestBlocks(pos, within)) { return true;
+            } else if (netherStock(pos, within, feetCell)) { return true;
             } else if (level().dimension() == net.minecraft.world.level.Level.NETHER && com.claudemod.entity.life.FortressScout.bores(g, level()) && Math.abs(pos.getX() - feetCell.getX()) + Math.abs(pos.getZ() - feetCell.getZ()) >= 3
                     && !boreLineStopped(feetCell, pos)) { // the user 11-05: "he should be able to bridge over lava"; no walk there: straight there, lava paved and rock dug (review-186/192, live 13:06 the walk home ended 27 off at a lava gap)
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no walk to {} from {} ({}): straight there instead, the lava paved and the rock dug (WorkGoal.walkTo)", pos.toShortString(), feetCell.toShortString(), mode);
@@ -2302,6 +2303,7 @@ public class WorkGoal extends Goal {
         ItemStack s = scaffoldBlock();
         if (!s.is(net.minecraft.world.item.Items.GRAVEL) && !s.is(net.minecraft.world.item.Items.SAND)) return s;
         // it falls where nothing holds it: the wood past what he keeps back, as ActionPath.moveBlocks counts it (gravel picked for the made way with 48 logs on him, doPlace refused it over air, the way made again every second, ~2 min, live 21:37 11-09, stage 1283)
+        if (!com.claudemod.entity.nav.ActionPath.woodScaffold(g)) return ItemStack.EMPTY; // (the Nether with a pick: no wood put down, stage 1748)
         if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)) return g.inventory.find(x -> x.is(net.minecraft.tags.ItemTags.PLANKS));
         if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)) return g.inventory.find(x -> x.is(net.minecraft.tags.ItemTags.LOGS));
         return ItemStack.EMPTY;
@@ -2318,6 +2320,25 @@ public class WorkGoal extends Goal {
     /** The block he towers, walls and bridges with right now (stage 1568). */
     public ItemStack scaffoldNow() { return scaffoldBlock(); }
     private BlockPos chestBlocksFor; private int chestBlocksAt = -100000;
+    private BlockPos netherStockFor; private int netherStockAt = -100000;
+    /** No way in the Nether for want of blocks that won't burn: netherrack dug from round him first (a tenth of a second each with a pick), picked up, then the walk again, like a player (his wood stays off the made way there, ActionPath.woodScaffold; live 14:05 12-11 death 5 towered on logs instead; stage 1748). Once a minute a spot. */
+    private boolean netherStock(BlockPos pos, double within, BlockPos feet) {
+        if (!level().dimensionType().ultraWarm() || g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 || com.claudemod.entity.nav.ActionPath.moveBlocks(g) >= 16) return false;
+        if (pos.equals(netherStockFor) && g.tickCount - netherStockAt < 1200) return false;
+        ServerLevel level = level(); net.minecraft.world.phys.Vec3 eye = g.getEyePosition(); java.util.List<BlockPos> got = new java.util.ArrayList<>();
+        for (int pass = 0; pass < 2 && got.size() < 16; pass++) for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, pass == 0 ? 0 : -1, -4), feet.offset(4, pass == 0 ? 2 : -1, 4))) {
+            if (got.size() >= 16) break;
+            if (!boreRock(level, q) || q.distSqr(feet) > 20 || !com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q))) continue;
+            if (pass == 1 && (Math.abs(q.getX() - feet.getX()) <= 1 && Math.abs(q.getZ() - feet.getZ()) <= 1 || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty())) continue; // (a floor cell: never beside his feet, never a hole into a drop)
+            if (q.getX() == feet.getX() && q.getZ() == feet.getZ()) continue;
+            got.add(q.immutable());
+        }
+        if (got.size() < 4) return false;
+        netherStockFor = pos.immutable(); netherStockAt = g.tickCount;
+        g.tasks.addFirst(new Task.GoTo(pos, within)); g.tasks.addFirst(new Task.Pickup(120)); for (int i = got.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Break(got.get(i)));
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no way to {} from {} with the blocks on him that won't burn ({}): {} netherrack dug from round him first, then the walk again (WorkGoal.netherStock)", pos.toShortString(), feet.toShortString(), com.claudemod.entity.nav.ActionPath.moveBlocks(g), got.size());
+        return true;
+    }
     /** No block on him and no way without one: building blocks out of his own chest close by first, then the walk again, like a player back at his base with an empty pack (rehearsal 02:34 12-08 of the run back after death 14: respawned bare at his mine's bed, his stairs' foot 2 up, "no way ... 0 blocks to put" for minutes, 32+ blocks in his chest 9 off; stage 1950). Once a minute a spot: a chest that gave none isn't gone back to. */
     private boolean chestBlocks(BlockPos pos, double within) {
         if (pos.equals(chestBlocksFor) && g.tickCount - chestBlocksAt < 1200) return false;
@@ -2332,7 +2353,7 @@ public class WorkGoal extends Goal {
         return false;
     }
     private ItemStack scaffoldBlock() {
-        ItemStack s = scaffoldBlock0(); if (s.getCount() >= 6) return s;
+        ItemStack s = scaffoldBlock0(); if (s.getCount() >= 6 || !com.claudemod.entity.nav.ActionPath.woodScaffold(g)) return s;
         for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) return w0; } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
         return s;
     }
@@ -2352,7 +2373,8 @@ public class WorkGoal extends Goal {
         // gravel or sand: junk, but it stands on a block under him (a player in a pit with nothing else towers up on it)
         s0 = g.inventory.find(s -> s.is(net.minecraft.world.item.Items.GRAVEL) || s.is(net.minecraft.world.item.Items.SAND));
         if (!s0.isEmpty()) return s0;
-        // nothing else on him: planks will do to tower up (keeping 8 back for tools and a table)
+        // nothing else on him: planks will do to tower up (keeping 8 back for tools and a table); never in the Nether with a pick (stage 1748)
+        if (!com.claudemod.entity.nav.ActionPath.woodScaffold(g)) return ItemStack.EMPTY;
         if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)) return g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
         if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)) return g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.LOGS)); // logs tower just as well (16 logs on him and "nothing to build with" sent him running to the player's mob camp)
         return ItemStack.EMPTY;

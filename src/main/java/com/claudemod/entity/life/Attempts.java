@@ -71,6 +71,11 @@ public final class Attempts {
         BlockPos c = p.immutable(); Why old = why.get(k).get(c);
         java.util.List<BlockPos> st = new java.util.ArrayList<>(old != null ? old.stood() : java.util.List.of());
         if (stood != null) { st.add(stood.immutable()); if (st.size() > 8) st.remove(0); }
+        if (stood != null) { // failed again from a spot it failed from before (the record cleared between by "he stands somewhere new"): his ways there funnel him to that spot, so standing elsewhere changes nothing (live 22:06-22:13 12-10 World 19: the walk to 29, 16, 14 failed from the ledge at 31, 17, 12 32 times, put back on each time he stood at 31, 19, 10; stage 1774)
+            if (failedFrom == null) failedFrom = new HashMap<>(); if (funnelAt == null) funnelAt = new HashMap<>(); if (failedFrom.size() > 256) failedFrom.clear();
+            String fk = k + ":" + c.asLong(); Map<BlockPos, Integer> m0 = failedFrom.computeIfAbsent(fk, x -> new HashMap<>()); Integer prev = m0.get(stood.immutable());
+            if (prev != null && tick - prev < 20 * 600) { if (!funnelAt.containsKey(fk) || tick - funnelAt.get(fk) >= 20 * 300) com.claudemod.ClaudeMod.LOGGER.info("[Claude attempt] {} at {} failed again from {} as {} s ago: his ways there end at that same spot, so standing elsewhere doesn't put it back on for 5 min (the blocks round it, his kit or a mob moving off still do) (Attempts.fail)", k, c.toShortString(), stood.toShortString(), (tick - prev) / 20); funnelAt.put(fk, tick); }
+            m0.put(stood.immutable(), tick); }
         failAt(k, c, tick);
         if (stood != null) { if (from == null) from = new EnumMap<>(Kind.class); from.computeIfAbsent(k, x -> new HashMap<>()).put(c, stood.immutable()); }
         Map<BlockPos, Why> w = why.get(k); if (w.size() > 512) w.keySet().retainAll(at.get(k).keySet());
@@ -87,7 +92,7 @@ public final class Attempts {
         boolean stillWet = false; if (w.reason() == Reason.BLOCKED_FLUID && w.detail().startsWith("under water past one breath")) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) { stillWet = true; break; } // (past one breath: a plug of his beside it changes the blocks, not the swim; only the water gone from it does. D2D death 10:39:46 11-12, his own plug lifted it and he dove again; stage 1618)
         if (worldSig(p) != w.world() && !stillWet) ch = "the blocks round it changed";
         else if (kitSig() != w.kit()) ch = "his tools or blocks changed";
-        else if (!w.stood().isEmpty() && !blockBound(w) && (g.onGround() || g.isInWater()) && w.stood().stream().noneMatch(s0 -> { BlockPos me0 = g.blockPosition(); double r = far(w.reason()) ? Weights.w("attempts.area_blocks", 8) : 2.5;
+        else if (!w.stood().isEmpty() && !blockBound(w) && !(funnelAt != null && funnelAt.containsKey(k + ":" + p.asLong()) && g.tickCount - funnelAt.get(k + ":" + p.asLong()) < 20 * 300) && (g.onGround() || g.isInWater()) && w.stood().stream().noneMatch(s0 -> { BlockPos me0 = g.blockPosition(); double r = far(w.reason()) ? Weights.w("attempts.area_blocks", 8) : 2.5;
             if (g.isInWater() && lv.getFluidState(s0).is(net.minecraft.tags.FluidTags.WATER)) return s0.atY(me0.getY()).closerThan(me0, r); // (failed from in this water and in it still: any depth of the pool is the same spot, measured across; 13 -> 11 down a flooded shaft read as new, the spots by his furnace under his plug back on every 22 s for 40 min, live 04:11-04:50 12-10; stage 1149)
             return Math.abs(s0.getY() - me0.getY()) <= (far(w.reason()) ? Weights.w("attempts.area_dy", 1) : g.isInWater() ? 1 : 0) && s0.closerThan(me0, r); })) ch = "he stands somewhere new (" + g.blockPosition().toShortString() + ")"; // (in water a level up or down is the same spot: a swimmer bobs; 40 min at his flooded notch, 179 of 195 "back on" at -129,19,-709 from failures at y18, each plug and walk queued again, live 23:40-00:20 11-14; stage 1343) // (a whole-area cause: a step down off a block is the same area, 2+ levels is new: World 17 00:57, NO_PATH 'back on' a block lower a second later, the explore re-picked it every 20 s) // (another level is somewhere new: 2 up his own pillar read as "the same spot" and the made way's walks were skipped round and round for 8 min, 11:03 11-05, stage 722; every level it failed from stays on record, so one go per level)
         else if (w.mob() != null) { var m = lv.getEntity(w.mob()); boolean off = m == null || !m.isAlive();
@@ -146,6 +151,7 @@ public final class Attempts {
     /** The record of one kind, cell to the tick it last failed (the walk planner reads WALK as its "failed lately" penalty). */
     public Map<BlockPos, Integer> of(Kind k) { return at.get(k); }
 
+    private Map<String, Map<BlockPos, Integer>> failedFrom; private Map<String, Integer> funnelAt; // every spot a walk failed from, kept past its record's clearing; a walk failed again from one of them: funnelled (lazy: fields added live start null)
     private EnumMap<Kind, Map<BlockPos, BlockPos>> from; // where his feet were when it failed there (lazy: fields added live start null)
     /** A failure and where he stood for it: another go from the same standing, nothing changed, is the same failure (PitGuard.resume). */
     public void fail(Kind k, BlockPos p, int tick, BlockPos stood) {

@@ -11450,6 +11450,7 @@ public final class ClaudeBodyTest {
             case 1337: return st1337(stage, t, c, h, level, mock);
             case 1400: return st1400(stage, t, c, h, level, mock);
             case 1098: return st1098(stage, t, c, h, level, mock);
+            case 1774: return st1774(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41068,6 +41069,32 @@ public final class ClaudeBodyTest {
             check(s1098Iron != null && s1098Iron.startsWith("done") && s1098Iron.contains("not worth"), "one raw iron 64 off was gone back for anyway: " + s1098Iron);
             check(s1098Dia != null && s1098Dia.startsWith("going back"), "5 diamonds 64 off weren't gone back for: " + s1098Dia);
             pass(stage, t, "the raw iron let go (" + s1098Iron + "); the diamonds fetched (" + s1098Dia + ")"); return true;
+        }
+        return true;
+    }
+
+    private static String s1774A, s1774B;
+    /** Stage 1774 (live 22:06-22:13 12-10 World 19): the walk to 29, 16, 14 (a pool cell past a ledge) failed NO_PATH from the ledge at 31, 17, 12 32 times in 7 minutes: each time he stood 2 up at 31, 19, 10, "he stands somewhere new" put it back on, and every way there ended at the same ledge again. A walk that fails again from a spot it already failed from is funnelled: standing elsewhere no longer puts it back on (the blocks round it, his kit or a mob still do). */
+    private static boolean st1774(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19200, 100, 14200), s1 = o, s2 = o.offset(0, 2, -2), goal = o.offset(-2, -1, 2);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] > 1 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 8) { for (int x = -5; x <= 5; x++) for (int z = -5; z <= 5; z++) for (int y = -3; y <= 5; y++) level.setBlock(o.offset(x, y, z), y < 0 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(s2.below(), Blocks.STONE.defaultBlockState(), 2); level.setBlock(goal, Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); }
+        if (t[0] == 10) { c.teleportTo(s1.getX() + 0.5, s1.getY(), s1.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); }
+        if (t[0] == 13) c.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, goal, c.tickCount, c.blockPosition(), com.claudemod.entity.life.Attempts.Reason.NO_PATH, "the path stops at the ledge, 3 short");
+        if (t[0] == 14) { c.teleportTo(s2.getX() + 0.5, s2.getY(), s2.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); }
+        if (t[0] == 18) s1774A = String.valueOf(c.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, goal));
+        if (t[0] == 19) { c.teleportTo(s1.getX() + 0.5, s1.getY(), s1.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); }
+        if (t[0] == 23) c.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, goal, c.tickCount, c.blockPosition(), com.claudemod.entity.life.Attempts.Reason.NO_PATH, "the path stops at the ledge, 3 short");
+        if (t[0] == 24) { c.teleportTo(s2.getX() + 0.5, s2.getY(), s2.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); }
+        if (t[0] == 28) {
+            s1774B = String.valueOf(c.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, goal));
+            c.attempts.clear(); c.prefs.remove("stay_close"); nsHome(c, h, level);
+            check(s1774A.equals("null"), "setup: the first failure wasn't put back on from a new spot (still " + s1774A + ")");
+            check(!s1774B.equals("null"), "failed again from the same ledge, and standing 2 up put it back on again (the record gone)");
+            pass(stage, t, "back on once from a new spot; failed again from the same spot: held (" + s1774B + ")"); return true;
         }
         return true;
     }

@@ -57,6 +57,9 @@ public final class HuntPatrol {
     }
     static double weight(double[] h, long now) { double age = Math.max(0, now - h[1]) / (20.0 * 60 * 10); return h[0] * Math.pow(0.5, age); }
     /** Each call: the ground he's on is walked now. */
+    private static Map<UUID, BlockPos> legFrom;
+    /** A Nether explore leg starts here: the last leg's start goes on record as walked ground (alongRay passes over it 2 min), so this leg's ground isn't that spot again (live 09:37-09:38 12-11: -6, 79, 90 <-> -17, 79, 101 every 2 s, a dead end whose only ground in sight was the way back; stage 1743). */
+    public static void legStart(ClaudeEntity g, ServerLevel level) { if (legFrom == null) legFrom = new HashMap<>(); BlockPos was = legFrom.put(g.getUUID(), g.blockPosition().immutable()); if (was != null && !was.equals(g.blockPosition())) book(g, level).walked.put(cell(was.getX(), was.getZ()), now(g)); }
     public static void walked(ClaudeEntity g, ServerLevel level) { Book b = book(g, level); long t = now(g); b.walked.put(cell(g.getBlockX(), g.getBlockZ()), t);
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { double[] h = b.hunt.get(cell(g.getBlockX() + dx * CELL, g.getBlockZ() + dz * CELL)); if (h != null) { h[0] = weight(h, t) * 0.5; h[1] = t; } } } // ponytail: called only with no enderman in sight: ground seen empty pulls less (the user 20:2x "pacing back and forth in the same area": the kills at -49..-75,-880 kept pulling him back, east-west 8 times in 30 s)
 

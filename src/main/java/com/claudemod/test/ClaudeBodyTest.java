@@ -11458,6 +11458,7 @@ public final class ClaudeBodyTest {
             case 1740: return st1740(stage, t, c, h, level, mock);
             case 1741: return st1741(stage, t, c, h, level, mock);
             case 1742: return st1742(stage, t, c, h, level, mock);
+            case 1743: return st1743(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41303,6 +41304,38 @@ public final class ClaudeBodyTest {
             check(rel != null, "explore dark_forest gave no walk: \"" + s1742Line + "\" (" + q + ")");
             check(rel.getX() > 52, "heading east (0 deg) over the river: the leg went to " + rel.toShortString() + " (o-relative), not on east past the water (\"" + s1742Line + "\")");
             pass(stage, t, "heading east, the 45-out spot in the river: on east to " + rel.toShortString() + " (o-relative)");
+        }
+        return true;
+    }
+    private static String s1743Line = ""; private static BlockPos s1743To;
+    /** Stage 1743 (live 09:37:41-09:38:03 12-11 World 19, explore warped_forest in the Nether): from -6, 79, 90 the fresh heading was walled, its side ground 12 off at -17, 79, 101 a dead end; from there the only ground in sight was the way back, and the legs went -6, 90 <-> -17, 101 every 2 s till "round in circles" ended the search (then its thought-through retry the same). Here a sealed corridor, A at its south end, B 13 north a dead end, the heading east walled: A -> B, then from B not back to A (the leg digs on, his heading). */
+    private static boolean st1743(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16200, 64, 9000), a = o.offset(0, 0, 2), b = o.offset(0, 0, 15); /* (A in cell z 8992-9007, B in the next, as live) */
+        if (t[0] == 1) { scenarioReset(c); s1743Line = ""; s1743To = null; }
+        if (t[0] < 19 || t[0] > 60) nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -16; mx <= 16; mx += 16) for (int mz = -16; mz <= 48; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -2; x <= 2; x++) for (int z = 0; z <= 17; z++) for (int y = -2; y <= 3; y++) nl.setBlock(o.offset(x, y, z), (x == 0 && z >= 2 && z <= 15 && (y == 0 || y == 1) ? Blocks.AIR : Blocks.NETHERRACK).defaultBlockState(), 2); /* a sealed 1-wide corridor, A (z 2) to the dead end B (z 15) */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, a.getX() + 0.5, a.getY(), a.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        }
+        if (t[0] == 20) { c.exploreAngle = 0; c.exploreTick = c.tickCount; c.tasks.clear(); c.skillQueue.clear(); /* heading east: walled */
+            String l1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "explore", "warped_forest", 1); c.tasks.clear(); c.skillQueue.clear();
+            check(l1.contains(b.toShortString()), "from A the first leg isn't to the corridor's dead end B " + b.toShortString() + ": \"" + l1 + "\"");
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0f, 0f); c.exploreAngle = Math.PI / 2; } /* walked there: his heading north, the way he came */
+        if (t[0] == 30) {
+            s1743Line = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "explore", "warped_forest", 1);
+            for (Task tk : c.tasks) { if (tk instanceof Task.GoTo gt) { s1743To = gt.pos(); break; } if (tk instanceof Task.Bore br) { s1743To = br.goal(); break; } }
+            String q = c.tasks.toString(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.prefs.remove("stay_close");
+            for (int x = -2; x <= 2; x++) for (int z = 0; z <= 17; z++) for (int y = -2; y <= 3; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(s1743To != null, "from the dead end B no leg at all: \"" + s1743Line + "\" (" + q + ")");
+            check(s1743To.distSqr(a) > 16, "from the dead end B the leg goes back to A " + a.toShortString() + ", the ground the last leg started from: \"" + s1743Line + "\"");
+            check(s1743To.getZ() > b.getZ(), "from the dead end B, heading north, the leg isn't on north (to " + s1743To.toShortString() + "): \"" + s1743Line + "\"");
+            nsHome(c, h, level); pass(stage, t, "A -> the dead end B, then on north to " + s1743To.subtract(o).toShortString() + " (o-relative), not back: \"" + s1743Line + "\"");
         }
         return true;
     }

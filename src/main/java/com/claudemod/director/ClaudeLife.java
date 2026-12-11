@@ -1507,7 +1507,9 @@ public final class ClaudeLife {
         return dest;
     }
 
-    static BlockPos inlandSpot(ServerLevel level, BlockPos at) {
+    static BlockPos inlandSpot(ServerLevel level, BlockPos at) { return inlandSpot(level, at, at); }
+    /** The first dry inland spot out each of 8 ways from him, the one nearest where he was headed (toward): a search keeps its way over the water, not the nearest bank back (live 09:40-09:55 12-11: 16 east, then 16 west of 547, -191, a night of 13-block legs). */
+    static BlockPos inlandSpot(ServerLevel level, BlockPos at, BlockPos toward) {
         BlockPos best = null; double bd = Double.MAX_VALUE;
         for (Direction d : Direction.Plane.HORIZONTAL) for (int diag = 0; diag < 2; diag++) {
             int dx = d.getStepX() + (diag == 1 ? d.getClockWise().getStepX() : 0), dz = d.getStepZ() + (diag == 1 ? d.getClockWise().getStepZ() : 0);
@@ -1520,7 +1522,7 @@ public final class ClaudeLife {
                 boolean wet = false;
                 for (BlockPos q : BlockPos.betweenClosed(p.offset(-8, -9, -8), p.offset(8, 1, 8))) if (!level.getFluidState(q).isEmpty()) { wet = true; break; }
                 if (wet) continue;
-                double dd = p.distSqr(at);
+                double dd = p.distSqr(toward);
                 if (dd < bd) { bd = dd; best = p.immutable(); }
                 break; // the first dry spot out this way is the one (further is just further)
             }
@@ -3265,7 +3267,7 @@ public final class ClaudeLife {
                 }
                 BlockPos dest = exploreGround(level, x, z);
                 if (shoreBiome(level, g.blockPosition()) || shoreBiome(level, dest)) { // on a beach, or headed for one: inland is where everything is (wood, stone, a mine site)
-                    BlockPos inland = inlandSpot(level, g.blockPosition());
+                    BlockPos inland = inlandSpot(level, g.blockPosition(), dest); // (on his heading: the inland spot nearest where the leg was going, stage 1742)
                     if (inland != null) { dest = inland; g.exploreAngle = Math.atan2(inland.getZ() - g.getZ(), inland.getX() - g.getX()); }
                 }
                 if (dest.getX() != x || dest.getZ() != z) dest = exploreGround(level, dest.getX(), dest.getZ());

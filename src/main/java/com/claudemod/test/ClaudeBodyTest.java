@@ -11457,6 +11457,7 @@ public final class ClaudeBodyTest {
             case 1739: return st1739(stage, t, c, h, level, mock);
             case 1740: return st1740(stage, t, c, h, level, mock);
             case 1741: return st1741(stage, t, c, h, level, mock);
+            case 1742: return st1742(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41269,6 +41270,39 @@ public final class ClaudeBodyTest {
             check(nx != null, "no pick at all");
             check(!"food".equals(nx.kind()), "20 HP, armor 20, 5 meals, no enderman known: the round went to food first (" + nx.why() + "), the search for an enderman left out of its price");
             nsHome(c, h, level); pass(stage, t, "20 HP, 5 meals: " + nx.kind() + " (" + nx.why() + "), the kit's food " + fa.count() + " " + com.claudemod.entity.life.Crafting.name(fa.item()) + " not first");
+        }
+        return true;
+    }
+    private static String s1742Line = "";
+    /** Stage 1742 (live 09:40-09:55 12-11 World 19, the night's pearl hunt: explore dark_forest from 547, -191 between two waters): every leg's 45-out spot was water (a shore biome), the leg went to the nearest inland spot from him instead, 16 east (563) then 16 west (547), the heading flipping 0 <-> 225 deg, "281 cells covered" all night, 15 WASTED_WALK incidents. Here a dry strip with river 9-52 east and west of it and land past each: heading east, the leg goes on east over the water, not to the strip's own ground beside him. */
+    private static boolean st1742(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16600, 70, 8400);
+        if (t[0] == 1) { scenarioReset(c); s1742Line = ""; level.setDayTime(6000); }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -112; mx <= 112; mx += 16) for (int mz = -32; mz <= 32; mz += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 10) {
+            for (int x = -100; x <= 110; x++) for (int z = -30; z <= 30; z++) { boolean river = Math.abs(x) >= 9 && Math.abs(x) <= 52;
+                for (int y = -10; y <= 12; y++) level.setBlock(o.offset(x, y, z), (y < -2 ? Blocks.STONE : y < 0 ? (river ? Blocks.WATER : Blocks.STONE) : Blocks.AIR).defaultBlockState(), 2); }
+            var src = level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(level);
+            for (int[] r : new int[][] {{-100, -53, 0}, {-52, -9, 1}, {-8, 8, 0}, {9, 52, 1}, {53, 110, 0}}) for (int z0 = -30; z0 <= 30; z0 += 31)
+                level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() + r[0]) + " " + (o.getY() - 6) + " " + (o.getZ() + z0) + " " + (o.getX() + r[1]) + " " + (o.getY() + 6) + " " + (o.getZ() + Math.min(30, z0 + 30)) + " minecraft:" + (r[2] == 1 ? "river" : "plains"));
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(120, 20, 40))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        }
+        if (t[0] == 30) {
+            c.exploreAngle = 0; c.exploreTick = c.tickCount; c.tasks.clear(); c.skillQueue.clear();
+            check(com.claudemod.director.ClaudeLife.exploreGround(level, o.getX() + 45, o.getZ()).getY() >= o.getY() - 3, "the arena's river isn't where the leg goes");
+            s1742Line = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "explore", "dark_forest", 1);
+            BlockPos to = null; for (Task tk : c.tasks) if (tk instanceof Task.GoTo gt) { to = gt.pos(); break; }
+            BlockPos rel = to == null ? null : to.subtract(o); String q = c.tasks.toString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.prefs.remove("stay_close");
+            var src = level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(level);
+            for (int x0 = -100; x0 <= 110; x0 += 53) for (int z0 = -30; z0 <= 30; z0 += 31) level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() + x0) + " " + (o.getY() - 6) + " " + (o.getZ() + z0) + " " + (o.getX() + Math.min(110, x0 + 52)) + " " + (o.getY() + 6) + " " + (o.getZ() + Math.min(30, z0 + 30)) + " minecraft:plains");
+            for (int x = -100; x <= 110; x++) for (int z = -30; z <= 30; z++) for (int y = -2; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            com.claudemod.entity.life.Watchdog.teleported(c); flatBox(h); BlockPos home = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0f, 0f);
+            check(rel != null, "explore dark_forest gave no walk: \"" + s1742Line + "\" (" + q + ")");
+            check(rel.getX() > 52, "heading east (0 deg) over the river: the leg went to " + rel.toShortString() + " (o-relative), not on east past the water (\"" + s1742Line + "\")");
+            pass(stage, t, "heading east, the 45-out spot in the river: on east to " + rel.toShortString() + " (o-relative)");
         }
         return true;
     }

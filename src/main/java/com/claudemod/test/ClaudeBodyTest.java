@@ -11456,6 +11456,7 @@ public final class ClaudeBodyTest {
             case 1019: return st1019(stage, t, c, h, level, mock);
             case 1739: return st1739(stage, t, c, h, level, mock);
             case 1740: return st1740(stage, t, c, h, level, mock);
+            case 1741: return st1741(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41237,6 +41238,37 @@ public final class ClaudeBodyTest {
             check(s1740In >= 0, "never in the pocket at " + pick.subtract(o).toShortString() + " in 10 s: him at " + at.toShortString() + " (o-relative), tasks " + tasks);
             check(s1740In <= 60, "in the pocket after " + s1740In + " ticks (a step down off the cage: 3 s at most)");
             pass(stage, t, "the pocket at " + pick.subtract(o).toShortString() + " (o-relative) picked over the sealed one, in it in " + s1740In + " ticks");
+        }
+        return true;
+    }
+    /** Stage 1741 (live 08:29-08:31, 08:46-08:51, 09:28-09:29 12-11 World 19, three nights of the pearl hunt): at 20 HP, armor 20 and 6-12 meals, no enderman known, pearls.next took "food first ~39 s" over "explore for a new forest ~149 s" 22 times; its price was the food (not counted) and the fight fed, with no search for an enderman after it, though the hunt still has to find one. A collect or fish run each time, the nights spent on food, 1 pearl in 2.5 h. Here 20 HP, full diamond, 5 meals, hoglins 24 off (the kit's food is short), no enderman: the round is not "food first". */
+    private static boolean st1741(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16200, 64, 8400);
+        if (t[0] == 1) { scenarioReset(c); }
+        if (t[0] < 19 || t[0] > 40) nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -32; mx <= 32; mx += 16) for (int mz = -32; mz <= 32; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 19) for (int i = 0; i < 3; i++) { var hg = EntityType.HOGLIN.create(nl); hg.moveTo(o.getX() + 0.5 - 24, o.getY(), o.getZ() + 0.5 + i * 3, 0, 0); hg.setNoAi(true); hg.setPersistenceRequired(); nl.addFreshEntity(hg); }
+        if (t[0] == 25) com.claudemod.entity.life.Perception.glance(c);
+        if (t[0] == 30) {
+            c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5f);
+            var fa = com.claudemod.director.Kit.foodAsk(c);
+            var nx = com.claudemod.entity.life.HuntPatrol.decide(c, nl, true);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) nl.setBlock(o.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20f);
+            check(fa != null, "the kit's food isn't short at 5 meals with hoglins about: no food option to weigh, the stage proves nothing");
+            check(nx != null, "no pick at all");
+            check(!"food".equals(nx.kind()), "20 HP, armor 20, 5 meals, no enderman known: the round went to food first (" + nx.why() + "), the search for an enderman left out of its price");
+            nsHome(c, h, level); pass(stage, t, "20 HP, 5 meals: " + nx.kind() + " (" + nx.why() + "), the kit's food " + fa.count() + " " + com.claudemod.entity.life.Crafting.name(fa.item()) + " not first");
         }
         return true;
     }

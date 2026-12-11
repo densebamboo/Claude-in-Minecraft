@@ -11446,6 +11446,8 @@ public final class ClaudeBodyTest {
             case 1267: return st1267(stage, t, c, h, level, mock);
             case 1282: return st1282(stage, t, c, h, level, mock);
             case 1304: return st1304(stage, t, c, h, level, mock);
+            case 1324: return st1324(stage, t, c, h, level, mock);
+            case 1337: return st1337(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40933,6 +40935,73 @@ public final class ClaudeBodyTest {
             check(s1304B.contains("enter_portal"), "blazes about and no meal left: no trip home (" + s1304B + ")");
             check(qc.contains("enter_portal"), "no shooters about, 5 meals: no trip home for food (" + qc + ")");
             pass(stage, t, "shooters about with meals on him: the trip home waits (" + s1304A + "); no meals: " + s1304B + "; no shooters: " + qc); return true;
+        }
+        return true;
+    }
+
+    private static int s1324Hits, s1324Held, s1324T0; private static net.minecraft.world.entity.monster.Zombie s1324Z;
+    /** Stage 1324 (live 21:48-21:56 12-06 World 18, deaths 10, 13 and 4): respawned at night with no weapon and no armor, he ran from a skeleton to a spot out of its sight and held there, "hitting what comes in reach", while a zombie walked in and beat him to death (7 hits at his hide), three times in 8 minutes; every run that kept going gained on the zombies. Unarmed, a hold against a melee mob is no plan: he runs on. */
+    private static boolean st1324(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18200, 100, 13200);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); level.setDayTime(18000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] > 1 && t[0] % 10 == 0) for (int cx = -3; cx <= 3; cx++) for (int cz = -3; cz <= 3; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] == 10) {
+            for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) { level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(3, y, z), Blocks.STONE.defaultBlockState(), 2); /* (the wall between him and the skeleton: his hide, as live "out of the shooters' sight at -43, 71, -33") */
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            var sk = EntityType.SKELETON.create(level); sk.moveTo(o.getX() + 9.5, o.getY(), o.getZ() + 0.5, 90, 0); sk.setNoAi(true); sk.setPersistenceRequired(); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); level.addFreshEntity(sk); sk.setTarget(c);
+            com.claudemod.entity.life.Perception.noteSeenTest(c, sk);
+            var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() - 7.5, o.getY(), o.getZ() + 0.5, 0, 0); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s1324Z = z;
+            s1324Hits = 0; s1324Held = 0; s1324T0 = t[0];
+        }
+        if (t[0] == 12) { c.work.escapeHoldForTest(o); c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.Flee(600)); s1324T0 = t[0]; } /* (held at his hide out of the skeleton's sight, as live) */
+        if (t[0] <= 12) return true;
+        if (c.hurtTime == 10 && c.getLastDamageSource() != null && c.getLastDamageSource().getEntity() instanceof net.minecraft.world.entity.monster.Zombie) s1324Hits++;
+        if (s1324Z != null && s1324Z.isAlive()) s1324Z.setTarget(c);
+        int s = (t[0] - s1324T0) / 20;
+        if (t[0] - s1324T0 >= 20 * 40 || !c.isAlive() || s1324Hits >= 5) {
+            boolean alive = c.isAlive(); float hp = c.getHealth();
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); level.setDayTime(1000); if (!alive) return true; c.setHealth(20); nsHome(c, h, level);
+            check(alive && s1324Hits <= 2, "unarmed at night, a zombie walked in on him: " + s1324Hits + " zombie hits in " + s + " s, health " + hp);
+            pass(stage, t, "unarmed: ran on from the zombie, " + s1324Hits + " zombie hit(s) in " + s + " s, health " + hp); return true;
+        }
+        return true;
+    }
+
+    private static int s1337T0, s1337Bad; private static BlockPos s1337Tc; private static com.claudemod.entity.life.BaseNook s1337Was;
+    /** Stage 1337 (live 21:13:45-21:23 12-10 World 19): his junk chest went into the mine wall at 38, 16, -1 and 0; 8 minutes later his base nook was sited into that wall with its table cell on the chest. For "craft iron_pickaxe" with 21 iron on him, ensureCraftingTable queued a Break of his chest and the table into its cell; the place gave up ("the cell's filled already, chest there") every 2-4 s, 19 times, and no pick was made. A cell of his holding his chest is no table's: the table goes down beside him, the chest stays. */
+    private static boolean st1337(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(18400, 100, 13400);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1337Was = c.nook; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] > 1 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 5; y++) level.setBlock(o.offset(x, y, z), y == -1 || y >= 4 || Math.abs(x) >= 6 || Math.abs(z) >= 6 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            var nk = new com.claudemod.entity.life.BaseNook(o, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST); c.nook = nk; s1337Tc = nk.tableCell().immutable();
+            level.setBlock(s1337Tc, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(s1337Tc) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.COBBLESTONE, 64));
+            c.storageChests.add(s1337Tc); c.myStations.add(s1337Tc);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 3)); c.getInventory().add(new ItemStack(Items.STICK, 4)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            BlockPos me = s1337Tc.relative(net.minecraft.core.Direction.WEST, 2); if (!level.getBlockState(me).isAir()) me = o;
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "iron_pickaxe", 1)); s1337T0 = t[0]; s1337Bad = 0;
+        }
+        if (t[0] <= 10) return true;
+        if (c.currentTask instanceof Task.Place pl0 && pl0.pos().equals(s1337Tc) || c.currentTask instanceof Task.Break bk0 && bk0.pos().equals(s1337Tc) || c.tasks.stream().anyMatch(x -> x instanceof Task.Place pl1 && pl1.pos().equals(s1337Tc) || x instanceof Task.Break bk1 && bk1.pos().equals(s1337Tc))) s1337Bad++;
+        boolean made = c.getInventory().countItem(Items.IRON_PICKAXE) > 0;
+        if (made || t[0] - s1337T0 > 20 * 30) {
+            int s = (t[0] - s1337T0) / 20; var at = level.getBlockState(s1337Tc);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nook = s1337Was; c.storageChests.remove(s1337Tc); c.myStations.remove(s1337Tc); c.notches.remove(s1337Tc); c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(made, "his nook's table cell held his chest: no iron pickaxe in " + s + " s");
+            check(at.is(Blocks.CHEST), "his chest in the table's cell was broken for the table: " + at);
+            check(s1337Bad == 0, "a Break of his chest or the table into its cell was queued (" + s1337Bad + " ticks): the loop live");
+            pass(stage, t, "the iron pickaxe made in " + s + " s off a table beside him, his chest in the table's cell kept"); return true;
         }
         return true;
     }

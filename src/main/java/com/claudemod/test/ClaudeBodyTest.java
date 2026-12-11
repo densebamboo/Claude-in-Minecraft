@@ -11440,6 +11440,7 @@ public final class ClaudeBodyTest {
             case 1239: return st1239(stage, t, c, h, level, mock);
             case 1178: return st1178(stage, t, c, h, level, mock);
             case 1186: return st1186(stage, t, c, h, level, mock);
+            case 1193: return st1193(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -35515,14 +35516,14 @@ public final class ClaudeBodyTest {
               com.claudemod.director.Lessons.reloadTest(); // (a relaunch: read back from the file)
               String[] w = com.claudemod.director.Lessons.worked(b9);
               check(w != null && w[1].contains("fight skeleton x3") && w[2].equals("1"), "a way that ran clean isn't his after a relaunch, for the same block with other numbers: " + (w == null ? null : String.join(" | ", w)));
-              check(com.claudemod.llm.Persona.lessonTurn(b9, w[0], w[1], w[2]).contains("go_to 54 70 -66 x1; fight skeleton x3"), "the planner's turn doesn't carry the way that worked");
+              check(com.claudemod.llm.Persona.lessonTurn(b9, w[0], w[1], w[2]).contains("go_to # # # x1; fight skeleton x3"), "the planner's turn doesn't carry the way that worked, without its coordinates");
               for (int i = 0; i < 2; i++) { com.claudemod.director.Lessons.onTrial(id, b9, w[0], w[1], "plan", 2, false); com.claudemod.director.Lessons.stepRan(id, "fight skeleton", "failed: no skeleton within 24 blocks of you or them"); com.claudemod.director.Lessons.judge(id); }
               check(com.claudemod.director.Lessons.worked(b1) == null && com.claudemod.director.Lessons.failedWay(b1) != null && com.claudemod.director.Lessons.failedWay(b1).contains("fight skeleton x3"), "a way that failed twice after working once is still handed out (worked " + java.util.Arrays.toString(com.claudemod.director.Lessons.worked(b1)) + ", failed way " + com.claudemod.director.Lessons.failedWay(b1) + ")");
               String b2 = "smelt iron_ingot -> failed: no fuel (2 times in 9 s)";
-              com.claudemod.director.Lessons.onTrial(id, b2, "charcoal first", "smelt charcoal x4; smelt iron_ingot x8", "think", 2, true); com.claudemod.director.Lessons.stepRan(id, "smelt iron_ingot", "smelting"); com.claudemod.director.Lessons.judge(id);
+              com.claudemod.director.Lessons.onTrial(id, b2, "charcoal first", "smelt charcoal x4; smelt iron_ingot x8", "think", 2, true); com.claudemod.director.Lessons.stepRan(id, "smelt iron_ingot", "smelting"); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 8)); com.claudemod.director.Lessons.judge(id); /* (stage 1193: an item need is had when it is in his pack) */
               check(com.claudemod.director.Lessons.worked(b2) != null, "setup: the way that ran clean is not on record as working");
               com.claudemod.director.Lessons.cameBack(b2);
-              check(com.claudemod.director.Lessons.worked(b2) == null, "the same block straight back after a way \"worked\", and the way is still handed out as working");
+              check(com.claudemod.director.Lessons.worked(b2) == null, "the same block straight back after a way \"worked\", and the way is still handed out as working"); c.getInventory().clearOrCountMatchingItems(s0 -> s0.is(Items.IRON_INGOT), -1, c.inventoryMenu.getCraftSlots());
               com.claudemod.director.Lessons.clearTest(); }
             c.failCount.clear(); c.failReason.clear(); com.claudemod.entity.life.Watchdog.reset(c);
             pass(stage, t, "twice-failed: his to think through, no skip, nobody asked; failed again after: skipped and told \"" + said + "\"");
@@ -40763,6 +40764,50 @@ public final class ClaudeBodyTest {
             pass(stage, t, "the sideways door taken down and hung across the front in " + s + " s"); return true;
         }
         return true;
+    }
+
+    /** Stage 1193 (live 15:02-15:06 12-10 World 18): his think-throughs were scored by whether their steps ran, not by whether the block cleared. The bed he did make was filed as three failures (each way's first plan had a step fail; the dyed wool and the bed came a plan later), the dye recipe he found was lost (the think's misspelt gui step kept instead), two finds that never touched the stronghold search were filed as getting him past it, and a won way kept another world's coordinates. */
+    private static boolean st1193(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] < 2) return true;
+        var id = c.getUUID(); var inv = c.getInventory(); c.skillQueue.clear(); c.tasks.clear();
+        com.claudemod.director.Lessons.clearTest(); inv.clearContent();
+        inv.add(new ItemStack(Items.BLACK_WOOL, 2)); inv.add(new ItemStack(Items.BROWN_WOOL, 1)); inv.add(new ItemStack(Items.BLACK_DYE, 1)); inv.add(new ItemStack(Items.BIRCH_PLANKS, 5));
+        String bBed = "obtain bed -> failed: no such item 'bed' (2 times in 229 s)", bWool = "collect black_wool -> failed: no sheep (nor any other animal) for 350 blocks that way; this land is empty of livestock. (2 times in 20 s)";
+        com.claudemod.director.Lessons.onTrial(id, bBed, "a bed is coloured: black_bed is the one", "obtain black_bed x1; sleep  x1", "think", 2, true);
+        com.claudemod.director.Lessons.stepRan(id, "obtain black_bed", "to get 1 black_bed: collect black_wool 1, craft oak_planks 4, craft black_bed 1");
+        com.claudemod.director.Lessons.stepRan(id, "collect black_wool", "no sheep in sight: walking north a way to look for some (leg 1)");
+        com.claudemod.director.Lessons.stepRan(id, "collect black_wool", "failed: no sheep (nor any other animal) for 350 blocks that way; this land is empty of livestock.");
+        com.claudemod.director.Lessons.judge(id);
+        com.claudemod.director.Lessons.onTrial(id, bWool, "dye the brown wool black at a table", "gui dye brown_wool with black_dye at a crafting table into black_wool x1; craft black_bed x1; sleep empty x1", "think", 3, true);
+        com.claudemod.director.Lessons.stepRan(id, "gui dye brown_wool with black_dye at a crafting table into black_wool", "failed: gui dye brown_wool with black_dye at a crafting table into black_wool: no window is open (use_on the block or use_entity the villager first: that opens it)");
+        com.claudemod.director.Lessons.judge(id);
+        com.claudemod.director.Lessons.stepRan(id, "place crafting_table", "placed 1 crafting_table"); // (the everyday planner's steps a plan later: the dye done by hand in the table's grid)
+        com.claudemod.director.Lessons.stepRan(id, "use_on crafting_table #used", "clicked the crafting table at 101, 83, 82: WINDOW OPEN (crafting)");
+        com.claudemod.director.Lessons.stepRan(id, "gui put brown_wool 1", "put 1 brown_wool in slot 1 (my pack: -1 brown_wool)");
+        com.claudemod.director.Lessons.stepRan(id, "gui put black_dye 2", "put 1 black_dye in slot 2 (my pack: -1 black_dye)");
+        inv.clearContent(); inv.add(new ItemStack(Items.BLACK_WOOL, 3)); inv.add(new ItemStack(Items.BIRCH_PLANKS, 5));
+        com.claudemod.director.Lessons.stepRan(id, "gui take 0", "took black_wool from slot 0 (my pack: +1 black_wool)");
+        inv.clearContent(); inv.add(new ItemStack(Items.BLACK_BED, 1)); inv.add(new ItemStack(Items.BIRCH_PLANKS, 2));
+        com.claudemod.director.Lessons.stepRan(id, "craft black_bed", "crafted 1 black_bed");
+        com.claudemod.director.Lessons.judge(id);
+        String[] wb = com.claudemod.director.Lessons.worked(bBed), ww = com.claudemod.director.Lessons.worked(bWool); String fb = com.claudemod.director.Lessons.failedWay(bBed), fw = com.claudemod.director.Lessons.failedWay(bWool);
+        String bSh = "find_stronghold -> failed: going round in circles (up to the surface first, an eye's thrown under open sky) (2 times in 30 s)";
+        com.claudemod.director.Lessons.onTrial(id, bSh, "the mangroves mark the way", "find mangrove_leaves x1; find mangrove_roots x1", "think", 2, true);
+        com.claudemod.director.Lessons.stepRan(id, "find mangrove_leaves", "found mangrove leaves at 10, 70, 20"); com.claudemod.director.Lessons.stepRan(id, "find mangrove_roots", "found mangrove roots at 12, 64, 22");
+        com.claudemod.director.Lessons.judge(id);
+        String[] ws = com.claudemod.director.Lessons.worked(bSh);
+        String bCow = "fight cow -> failed: no cow within 24 blocks of you or them (2 times in 9 s)";
+        com.claudemod.director.Lessons.onTrial(id, bCow, "the herd is north", "go_to 1271 87 2840 x1; fight cow x1", "think", 2, true);
+        com.claudemod.director.Lessons.stepRan(id, "go_to 1271 87 2840", "walked there"); com.claudemod.director.Lessons.stepRan(id, "fight cow", "killed the cow");
+        com.claudemod.director.Lessons.judge(id);
+        String[] wc = com.claudemod.director.Lessons.worked(bCow);
+        com.claudemod.director.Lessons.clearTest(); inv.clearContent();
+        check(wb != null, "the chain got him the black bed and the bed's think is on record as failing: " + fb);
+        check(ww != null, "the black wool came (dyed in the table's grid) and its think is on record as failing: " + fw);
+        check(ww == null || ww[1].contains("gui put black_dye") && !ww[1].contains("gui dye brown_wool"), "the way kept for black wool isn't what got it: " + (ww == null ? null : ww[1]));
+        check(ws == null, "two finds that never touched the stronghold search are on record as getting him past it: " + (ws == null ? null : ws[1]));
+        check(wc != null && !wc[1].contains("1271"), "the way that got him the cow keeps this world's coordinates for every world: " + (wc == null ? null : wc[1]));
+        pass(stage, t, "the bed chain credited to both blocks with the dye steps that ran, the mangrove finds no win, the cow's way without coordinates: " + wb[1] + " | " + ww[1] + " | " + wc[1]); return true;
     }
 
     private static int s1828Seen;

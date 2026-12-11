@@ -299,6 +299,8 @@ public final class FortressFight {
         Pocket best = null; double bs = Double.MAX_VALUE;
         for (Direction e : Direction.Plane.HORIZONTAL) { BlockPos c = sp.relative(e);
             if (!open(level, c) || !open(level, c.above())) continue;
+            boolean door = open(level, c.above(2)) && open(level, sp.above(2)); /* (down off the cage top, its roof not in yet) */ for (Direction d : Direction.Plane.HORIZONTAL) if (!c.relative(d).equals(sp) && open(level, c.relative(d)) && open(level, c.relative(d).above())) door = true; // a way in on foot: a side open feet and head (walled behind him from inside), or the drop off the cage; walled all round and roofed, its only way in was through a fortress block kept intact, 3 min on the cage top burning (live 06:18 12-11, death 3; stage 1740)
+            if (!door) continue;
             Pocket p = pocket(sp, c); List<BlockPos> put = pocketOpen(level, p); boolean ok = true;
             for (BlockPos q : put) if (!level.getBlockState(q).canBeReplaced()) { ok = false; break; }
             if (!ok) continue;

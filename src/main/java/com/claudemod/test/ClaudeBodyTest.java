@@ -11455,6 +11455,7 @@ public final class ClaudeBodyTest {
             case 1018: return st1018(stage, t, c, h, level, mock);
             case 1019: return st1019(stage, t, c, h, level, mock);
             case 1739: return st1739(stage, t, c, h, level, mock);
+            case 1740: return st1740(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41206,6 +41207,36 @@ public final class ClaudeBodyTest {
             check(!line.contains("wheat farm by the base") && !line.contains("empty of livestock"), "the failed search advises a farm / calls the land empty: " + line);
             check(line.contains("next search goes"), "the failed search doesn't say where the next one goes: " + line);
             pass(stage, t, line); return true;
+        }
+        return true;
+    }
+    private static int s1740In; private static BlockPos s1740Cell;
+    /** Stage 1740 (live 06:18:54-06:22:05 12-11 World 19, death 3, incident 20261211-062205-death-129): the pocket beside the spawner at 55, 83, 62 was 55, 83, 63, "0 block(s) to wall it": walled on its three sides and roofed already, its only way in over the cage, and the roof 55, 85, 63 over the drop in. He stood on the cage top 3 min, "into the pocket: a step to 55, 83, 63 (1.13 off its middle, y 84.00)" over and over, in the blazes' sight and burning, 20 -> 0. Here that pocket beside the cage and three open sides, him on the cage top: pocketAt picks a pocket he can walk into (the sealed one's roof is the fortress's, kept intact), and he's in it. */
+    private static boolean st1740(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(9, 3, 8)), cell = o.south();
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); s1740In = -1; }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 5; z++) for (int y = -1; y <= 5; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(o, Blocks.SPAWNER.defaultBlockState(), 2);
+            for (int y = 0; y <= 1; y++) { level.setBlock(cell.east().above(y), Blocks.NETHER_BRICKS.defaultBlockState(), 2); level.setBlock(cell.west().above(y), Blocks.NETHER_BRICKS.defaultBlockState(), 2); level.setBlock(cell.south().above(y), Blocks.NETHER_BRICKS.defaultBlockState(), 2); }
+            level.setBlock(cell.above(2), Blocks.NETHER_BRICKS.defaultBlockState(), 2); level.setBlock(cell.east().above(2), Blocks.NETHER_BRICKS.defaultBlockState(), 2); level.setBlock(cell.west().above(2), Blocks.NETHER_BRICKS.defaultBlockState(), 2); /* walled all round and roofed: 0 blocks to wall it */
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 12));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.teleportTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.4); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire(); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; /* on the cage top, as live */
+        }
+        if (t[0] == 14) { var pk = com.claudemod.entity.life.FortressFight.pocketAt(c, level, o); s1740Cell = pk == null ? null : pk.cell(); if (pk != null) c.tasks.add(new Task.Pocket(o.immutable(), pk.cell(), 6, 20 * 60)); }
+        if (t[0] > 14 && s1740In < 0 && s1740Cell != null && com.claudemod.entity.life.FortressFight.feet(c).equals(s1740Cell)) s1740In = t[0] - 14;
+        if (t[0] > 14 && (s1740In >= 0 || s1740Cell == null || t[0] == 14 + 200)) {
+            BlockPos pick = s1740Cell; BlockPos at = com.claudemod.entity.life.FortressFight.feet(c).subtract(o); String tasks = c.tasks + " / " + c.currentTask;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); c.getInventory().clearContent();
+            for (int x = -4; x <= 4; x++) for (int z = -4; z <= 5; z++) for (int y = -1; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            flatBox(h); c.teleportTo(o.getX() + 0.5, h.absolutePos(new BlockPos(8, 2, 8)).getY(), o.getZ() + 0.5);
+            check(pick != null, "no pocket picked at the spawner (three sides open to wall)");
+            check(!pick.equals(cell), "the pocket picked is the one walled all round and roofed, no way in but through its roof (a structure's block, kept intact): " + pick.subtract(o).toShortString());
+            check(s1740In >= 0, "never in the pocket at " + pick.subtract(o).toShortString() + " in 10 s: him at " + at.toShortString() + " (o-relative), tasks " + tasks);
+            check(s1740In <= 60, "in the pocket after " + s1740In + " ticks (a step down off the cage: 3 s at most)");
+            pass(stage, t, "the pocket at " + pick.subtract(o).toShortString() + " (o-relative) picked over the sealed one, in it in " + s1740In + " ticks");
         }
         return true;
     }

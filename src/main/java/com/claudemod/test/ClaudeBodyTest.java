@@ -41383,7 +41383,7 @@ public final class ClaudeBodyTest {
             for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 4; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
             for (int z = -1; z <= 1; z++) for (int y = 0; y <= 1; y++) nl.setBlock(o.offset(2, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); /* a 3x2 netherrack face 2 east */
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
-            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.getInventory().add(new ItemStack(Items.STICK, 6)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.getInventory().add(new ItemStack(Items.STICK, 6)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 2)); /* (2 cobble, one short of a stone pick: live 13:46 12-11 his iron pick wore out so) */
             com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
         }
         if (t[0] == 20) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 1; y++) c.tasks.add(new Task.Break(o.offset(2, y, z)));
@@ -41394,7 +41394,7 @@ public final class ClaudeBodyTest {
             for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             c.getInventory().clearContent();
             check(left == 0, left + " of the 6 netherrack still standing after 19 s (" + q + ")");
-            check(wear == 0, "the diamond pick worn " + wear + " on plain netherrack, with the makings of a wooden pick on him and no cobble for a stone one (wooden pick made: " + wood + ")");
+            check(wear == 0, "the diamond pick worn " + wear + " on plain netherrack, with the makings of a wooden pick on him and 2 cobble, one short of a stone one (wooden pick made: " + wood + ")");
             nsHome(c, h, level); pass(stage, t, "6 netherrack dug in " + (t[0] - 20) + " ticks, the diamond pick unworn, a wooden one made: " + wood);
         }
         return true;

@@ -11459,6 +11459,7 @@ public final class ClaudeBodyTest {
             case 1741: return st1741(stage, t, c, h, level, mock);
             case 1742: return st1742(stage, t, c, h, level, mock);
             case 1743: return st1743(stage, t, c, h, level, mock);
+            case 1744: return st1744(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41336,6 +41337,33 @@ public final class ClaudeBodyTest {
             check(s1743To.distSqr(a) > 16, "from the dead end B the leg goes back to A " + a.toShortString() + ", the ground the last leg started from: \"" + s1743Line + "\"");
             check(s1743To.getZ() > b.getZ(), "from the dead end B, heading north, the leg isn't on north (to " + s1743To.toShortString() + "): \"" + s1743Line + "\"");
             nsHome(c, h, level); pass(stage, t, "A -> the dead end B, then on north to " + s1743To.subtract(o).toShortString() + " (o-relative), not back: \"" + s1743Line + "\"");
+        }
+        return true;
+    }
+    /** Stage 1744 (live 09:55-10:05 12-11 World 19): by day in the overworld, his portal lit, the kit short of food only (Kit.foodAsk priced "hunt chicken ~244 s"), the pearl hunt "waits for dusk (no Nether route: kit missing {cooked_chicken=4})" with dusk ~9.5 min off, and he stood idle till it. Here day (dusk ~9 min off), a portal on record, the kit short: the hunt readies the kit first, then the portal; asked again the same day after that, it waits for dusk (no kit loop). */
+    private static boolean st1744(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) m.discard(); com.claudemod.entity.life.Perception.reset(c); }
+        if (t[0] == 10) {
+            level.setDayTime(1700); flatBox(h);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 3)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 1));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); /* (unloaded far off: taken as standing) */
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) {
+            var miss = com.claudemod.director.Kit.missing(c, true);
+            String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14); String q1 = c.skillQueue.toString();
+            boolean kitFirst = !c.skillQueue.isEmpty() && "gear_up".equals(c.skillQueue.peekFirst().skill());
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null;
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14); String q2 = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.attempts.clear(); level.setDayTime(6000);
+            check(!miss.isEmpty(), "the kit isn't short at 3 meals: the stage proves nothing");
+            check(kitFirst && !r1.startsWith("failed"), "by day, dusk ~9 min off, the kit short of " + miss + ", his portal known: the hunt didn't ready the kit first: \"" + r1 + "\" queue " + q1);
+            check(r2.startsWith("failed") && r2.contains("dusk"), "the kit already readied today and still short: asked again, not the wait for dusk (a kit loop): \"" + r2 + "\" queue " + q2);
+            pass(stage, t, "the kit first by day (\"" + r1 + "\"), then the wait once it's had its go (\"" + r2 + "\")");
         }
         return true;
     }

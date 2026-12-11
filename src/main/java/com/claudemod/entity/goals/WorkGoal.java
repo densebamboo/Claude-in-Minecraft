@@ -8794,7 +8794,11 @@ public class WorkGoal extends Goal {
             if (!pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !pickWooden
                     && !race && new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state)) { // no timer: each dig asks again, and the answer follows the state (a table in reach: craft; none: the walk to one goes first, see doBreak) // (a table in reach: craft now, whatever the timer: he walked to the nook table, stood 1 block from it inside the 30 s and walked back on the iron pick)
                 g.retoolTick = g.tickCount;
-                if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; } // (a stone pick only: one waiting on a table is no reason for a diamond one)
+                if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; } // (a stone pick only: one waiting on a table is no reason for a diamond one)
+                if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS)) == 0 && new ItemStack(net.minecraft.world.item.Items.WOODEN_PICKAXE).isCorrectToolForDrops(state)) { // no stone pick to be had (no cobble or blackstone on him: the Nether): a wooden one for rock it gets, the good pick spared (live 10:21-10:37 12-11: the stone pick broke, the diamond one dug netherrack 16 min, "stone pick does it, materials 0", and wore out; stage 1745)
+                    ItemStack wood = g.inventory.find(x -> x.is(net.minecraft.world.item.Items.WOODEN_PICKAXE));
+                    if (!wood.isEmpty()) { g.hold(wood); return; }
+                    if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.WOODEN_PICKAXE)) { equipBestTool(state); return; } }
             }
             if (race && !pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE)) com.claudemod.director.ClaudeLife.nookSay(g, "racePick", "[Claude tool] on the run to his pile with its clock running: his fastest pick on rock, the " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(pick.getItem()).getPath() + ", no stone one made for it (WorkGoal.equipBestTool)");
             if (!pick.isEmpty()) { g.hold(pick); return; }

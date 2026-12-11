@@ -11460,6 +11460,7 @@ public final class ClaudeBodyTest {
             case 1742: return st1742(stage, t, c, h, level, mock);
             case 1743: return st1743(stage, t, c, h, level, mock);
             case 1744: return st1744(stage, t, c, h, level, mock);
+            case 1745: return st1745(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41364,6 +41365,35 @@ public final class ClaudeBodyTest {
             check(kitFirst && !r1.startsWith("failed"), "by day, dusk ~9 min off, the kit short of " + miss + ", his portal known: the hunt didn't ready the kit first: \"" + r1 + "\" queue " + q1);
             check(r2.startsWith("failed") && r2.contains("dusk"), "the kit already readied today and still short: asked again, not the wait for dusk (a kit loop): \"" + r2 + "\" queue " + q2);
             pass(stage, t, "the kit first by day (\"" + r1 + "\"), then the wait once it's had its go (\"" + r2 + "\")");
+        }
+        return true;
+    }
+    private static int s1745Wear;
+    /** Stage 1745 (live 10:21-10:37 12-11 World 19, the pearl hunt in the Nether): his stone pick broke at 10:21, no cobble on him to make another, and the diamond pick dug netherrack for 16 min ("rock Netherrack with diamond_pickaxe: stone pick does it true, materials 0") till it wore out; he had planks, sticks and logs, and made wooden picks only after. Here the Nether, a diamond pick, planks, sticks and a table, no cobble, 6 netherrack to dig: the diamond pick isn't worn on them. */
+    private static boolean st1745(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16600, 64, 9400);
+        if (t[0] == 1) { scenarioReset(c); s1745Wear = -1; }
+        if (t[0] < 19 || t[0] > 400) nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -16; mx <= 16; mx += 16) for (int mz = -16; mz <= 16; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 4; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            for (int z = -1; z <= 1; z++) for (int y = 0; y <= 1; y++) nl.setBlock(o.offset(2, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); /* a 3x2 netherrack face 2 east */
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.getInventory().add(new ItemStack(Items.STICK, 6)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        }
+        if (t[0] == 20) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 1; y++) c.tasks.add(new Task.Break(o.offset(2, y, z)));
+        int left = 0; if (t[0] > 20) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 1; y++) if (!nl.getBlockState(o.offset(2, y, z)).isAir()) left++;
+        if (t[0] > 20 && (left == 0 || t[0] == 400)) {
+            ItemStack dp = c.inventory.find(x -> x.is(Items.DIAMOND_PICKAXE)); int wear = dp.isEmpty() ? -1 : dp.getDamageValue(); boolean wood = c.inventory.count(x -> x.is(Items.WOODEN_PICKAXE)) > 0;
+            String q = c.currentTask + " " + c.tasks; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close");
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent();
+            check(left == 0, left + " of the 6 netherrack still standing after 19 s (" + q + ")");
+            check(wear == 0, "the diamond pick worn " + wear + " on plain netherrack, with the makings of a wooden pick on him and no cobble for a stone one (wooden pick made: " + wood + ")");
+            nsHome(c, h, level); pass(stage, t, "6 netherrack dug in " + (t[0] - 20) + " ticks, the diamond pick unworn, a wooden one made: " + wood);
         }
         return true;
     }

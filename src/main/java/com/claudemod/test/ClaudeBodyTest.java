@@ -11461,6 +11461,7 @@ public final class ClaudeBodyTest {
             case 1743: return st1743(stage, t, c, h, level, mock);
             case 1744: return st1744(stage, t, c, h, level, mock);
             case 1745: return st1745(stage, t, c, h, level, mock);
+            case 1746: return st1746(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41394,6 +41395,31 @@ public final class ClaudeBodyTest {
             check(left == 0, left + " of the 6 netherrack still standing after 19 s (" + q + ")");
             check(wear == 0, "the diamond pick worn " + wear + " on plain netherrack, with the makings of a wooden pick on him and no cobble for a stone one (wooden pick made: " + wood + ")");
             nsHome(c, h, level); pass(stage, t, "6 netherrack dug in " + (t[0] - 20) + " ticks, the diamond pick unworn, a wooden one made: " + wood);
+        }
+        return true;
+    }
+    private static int s1746At;
+    /** Stage 1746 (live 10:41:26-10:42:16 and 10:54:10-10:55:02 12-11 World 19, a soul sand valley): on soul sand (7/8 high, him at y .875), the path's level diagonal step onto netherrack beside a drop: his body read it as a step up (getBlockY the soul sand's layer) and refused it, "not taking a diagonal step up ... beside the open drop", the walk planned the same step again, 50 s twice. Here soul sand under him, netherrack the diagonal cell, both side cells over 7-deep shafts: he takes the step (3 s). */
+    private static boolean st1746(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(6, 8, 6));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); s1746At = -1; level.setDayTime(6000); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            for (int x = -2; x <= 3; x++) for (int z = -2; z <= 3; z++) for (int y = -8; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y < -1 ? Blocks.STONE : y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(o.below(), Blocks.SOUL_SAND.defaultBlockState(), 2); /* under him */
+            for (int x = -2; x <= 3; x++) for (int z = -2; z <= 3; z++) if (x != z) for (int y = -7; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); /* both side cells: 7-deep shafts (no way round on foot but the diagonal, as live: the game's own path gave up, his walk planned it) */
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(o.getX() + 0.5, o.getY() - 0.125, o.getZ() + 0.5); c.setHealth(20f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) c.tasks.add(new Task.GoTo(o.offset(3, 0, 3), 0.4));
+        if (t[0] > 20 && s1746At < 0 && c.blockPosition().equals(o.offset(3, 0, 3))) s1746At = t[0] - 20;
+        if (t[0] > 20 && (s1746At >= 0 || t[0] == 20 + 200)) {
+            BlockPos at = c.blockPosition().subtract(o); String q = c.currentTask + " " + c.tasks;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close");
+            for (int x = -2; x <= 3; x++) for (int z = -2; z <= 3; z++) for (int y = -8; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            flatBox(h); BlockPos home = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
+            check(s1746At >= 0, "off the soul sand onto the netherrack 1 diagonal: not there in 10 s (at " + at.toShortString() + " o-relative, " + q + ")");
+            check(s1746At <= 80, "the 3 level diagonal steps off soul sand took " + s1746At + " ticks (4 s at most)");
+            pass(stage, t, "off the soul sand onto the netherrack diagonal beside the shaft in " + s1746At + " ticks");
         }
         return true;
     }

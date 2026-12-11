@@ -11445,6 +11445,7 @@ public final class ClaudeBodyTest {
             case 1248: return st1248(stage, t, c, h, level, mock);
             case 1267: return st1267(stage, t, c, h, level, mock);
             case 1282: return st1282(stage, t, c, h, level, mock);
+            case 1304: return st1304(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40899,6 +40900,42 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static String s1282Far;
+
+    private static String s1304A, s1304B;
+    /** Stage 1304 (live 02:29:22-02:30:40 12-08 World 18, death 14): boxed in on a fortress deck with blazes about, healed to 20, food 20, 9 cooked cod (5 meals, under the trip's 6), netherFood cleared his tasks and put "enter_portal home" first: the route dug out his box and he ran 59 blocks under 7 blazes' fire and burned to death (the box, the meals and the HP were never weighed). With shooters about and meals on him the trip home waits for the fight or the cover; with no meals, or no shooters, it goes as before. */
+    private static boolean st1304(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17600, 64, 13600), portal = o.offset(0, 0, -40);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -3; cx <= 3; cx++) for (int cz = -3; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] == 10) {
+            for (int x = -16; x <= 16; x++) for (int z = -44; z <= 16; z++) for (int y = -2; y <= 10; y++) nl.setBlock(o.offset(x, y, z), y < 0 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 9)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = new com.claudemod.entity.life.Skills.Step("ender_pearls", "ender_pearl", 14);
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, portal, "him", "lit");
+            for (BlockPos q : new BlockPos[] {o.offset(6, 3, 2), o.offset(-5, 4, 5), o.offset(3, 5, -7)}) { var b = EntityType.BLAZE.create(nl); b.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); b.setPersistenceRequired(); b.setNoAi(true); nl.addFreshEntity(b); }
+        }
+        if (t[0] == 30) {
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); s1304A = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearOrCountMatchingItems(s0 -> s0.is(Items.COOKED_COD), -1, c.inventoryMenu.getCraftSlots()); c.getFoodData().setFoodLevel(15);
+            com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); s1304B = c.skillQueue.toString();
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+            com.claudemod.entity.life.Perception.reset(c); c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().add(new ItemStack(Items.COOKED_COD, 9)); c.getFoodData().setFoodLevel(20); c.lastStep = new com.claudemod.entity.life.Skills.Step("ender_pearls", "ender_pearl", 14);
+        }
+        if (t[0] == 34) {
+            com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); String qc = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); c.prefs.remove("stay_close"); nsHome(c, h, level);
+            check(!s1304A.contains("enter_portal"), "blazes about, 5 meals on him, full health: the trip home for food was put first anyway: " + s1304A);
+            check(s1304B.contains("enter_portal"), "blazes about and no meal left: no trip home (" + s1304B + ")");
+            check(qc.contains("enter_portal"), "no shooters about, 5 meals: no trip home for food (" + qc + ")");
+            pass(stage, t, "shooters about with meals on him: the trip home waits (" + s1304A + "); no meals: " + s1304B + "; no shooters: " + qc); return true;
+        }
+        return true;
+    }
 
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

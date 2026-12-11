@@ -3199,7 +3199,7 @@ public class WorkGoal extends Goal {
         for (BlockPos q : BlockPos.betweenClosed(pos.offset(-4, -3, -4), pos.offset(4, 1, 4))) { BlockPos sp = q.immutable();
             if (sp.equals(pos) || sp.above().equals(pos) || !com.claudemod.entity.life.PlaceAim.standable(level, sp)) continue; double dd = sp.distSqr(me); if (dd >= bd) continue;
             Vec3 eye = Vec3.atBottomCenterOf(sp).add(0, g.getEyeHeight(), 0);
-            if (eye.distanceTo(Vec3.atCenterOf(pos)) > w("reach.block", 4.45) || !com.claudemod.entity.life.Perception.clear(level, eye, face)) continue;
+            if (eye.distanceTo(Vec3.atCenterOf(pos)) > BREAK_REACH || !com.claudemod.entity.life.Perception.clear(level, eye, face)) continue; // (the reach inReach allows the torch's air cell from there: 4.45 here and 4.25 there dropped a stand spot he was in, stage 1019)
             best = sp; bd = dd; }
         return best;
     }
@@ -3238,7 +3238,9 @@ public class WorkGoal extends Goal {
         if (!level.getBlockState(under.below()).isFaceSturdy(level, under.below(), Direction.UP)) { under = standSpotBeside(pos, false); if (under.equals(pos)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] torch at {} on the {} wall: no floor under it and none in reach of it, skipped", pos.toShortString(), t.wall().getName()); torchOff(pos, "no floor under it or in reach of it"); return true; } } // no floor 3 under it (a torch over a drop): a floored spot in reach of it, never the air in the drop (live 06:32 11-11: a way of 4 blocks put down into his mine's pit to stand there; stage 1489)
         if (ticks == 1 || !pos.equals(torchStandAt)) { torchStandAt = pos.immutable(); torchStand = torchStand(level, pos, t.wall());
             if (torchStand != null && !torchStand.equals(under)) com.claudemod.ClaudeMod.LOGGER.info("[Claude torch] the torch at {} goes in from {}, where it's in reach and its wall's face in sight, not from its own cell {} (WorkGoal.doWallTorch)", pos.toShortString(), torchStand.toShortString(), under.toShortString()); }
-        if (torchStand != null && g.blockPosition().equals(torchStand) && !inReach(pos)) torchStand = null; /* (there and still no reach: onto its own cell as before) */
+        if (torchStand != null && g.blockPosition().equals(torchStand) && !inReach(pos)) { Vec3 mid = Vec3.atBottomCenterOf(torchStand); /* there by its far edge (live 03:55 12-11: z 24.9 in 32, -16, 24, 4.4 off): to its middle first, the reach torchStand priced; onto the torch's own cell only from there (its floor not dug yet, the way dug his roof, 15 min; stage 1019) */
+            if (ticks < 40 && g.position().subtract(mid).horizontalDistance() > 0.2) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(mid.x, mid.y, mid.z, 0.5); return false; }
+            torchStand = null; } /* (at its middle and still no reach: onto its own cell as before) */
         if (torchStand != null) under = torchStand; /* the nearest spot a click from puts it on the wall, not onto its own cell: its floor not dug yet, the way there dug his branch's roof to step up and again to step down (D2D review 205746-92, live 20:55:33 11-12; stage 1696) */
         if (!inReach(pos)) {
             if (!g.blockPosition().equals(under) && ticks < 200) { if (under.distSqr(g.blockPosition()) <= 2) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(under.getX() + 0.5, under.getY(), under.getZ() + 0.5, 0.5); } else if (walkTo(under, 0.4) && torchBehindWay(t, under)) return true; return false; } // onto it, not near it: the notch 1 off it is where the wall's face is out of sight and reach (a step: a nudge, a walk "arrives" a block short)

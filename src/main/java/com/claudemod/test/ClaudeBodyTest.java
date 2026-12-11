@@ -11453,6 +11453,7 @@ public final class ClaudeBodyTest {
             case 1774: return st1774(stage, t, c, h, level, mock);
             case 1761: return st1761(stage, t, c, h, level, mock);
             case 1018: return st1018(stage, t, c, h, level, mock);
+            case 1019: return st1019(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41154,6 +41155,37 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** Stage 1019 (live 03:55:32-04:10 12-11 World 19, his y-16 row at 32, -16, 24 going north: the torch at 32, -15, 20 "goes in from 32, -16, 24", his own cell, but he stood near its far edge (z 24.9), 4.4 from the torch's cell, past the 4.25 inReach allows an air cell; torchStand was dropped "there and still no reach" and the walk went onto the torch's own cell, its floor 32, -16, 20 not dug yet: the way dug his roof at 32, -14, 21/22 to step up and back down, the put-backs landed on his head, 15 min, a restart). Same row as 1696, him in the stand cell off its middle. */
+    private static boolean st1019(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(9, 2, 8)), torch = o.offset(-6, 1, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -9; x <= 3; x++) for (int y = -1; y <= 4; y++) for (int z = -3; z <= 3; z++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            for (int x = -6; x <= 0; x++) for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(o.offset(-6, 0, 0), Blocks.STONE.defaultBlockState(), 2); /* the row's next bottom block, not dug yet */
+            level.setDayTime(6000); c.blueprint = null;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 6));
+            c.teleportTo(o.getX() - 1.1, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; /* in the cell -2 (4.0 off from its middle), by its far edge: 4.4 off */
+        }
+        if (t[0] == 14) c.tasks.add(new Task.WallTorch(torch.immutable(), net.minecraft.core.Direction.NORTH));
+        if (t[0] > 14) {
+            String dug = ""; for (int x = -7; x <= 0; x++) if (!level.getBlockState(o.offset(x, 2, 0)).is(Blocks.STONE)) dug += o.offset(x, 2, 0).subtract(o).toShortString() + " ";
+            boolean lit = level.getBlockState(torch).is(Blocks.WALL_TORCH);
+            if (!dug.isEmpty() || lit || t[0] == 14 + 200) {
+                BlockPos at = c.blockPosition().subtract(o); String tasks = c.tasks + " / " + c.currentTask;
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close");
+                for (int x = -9; x <= 3; x++) for (int y = -1; y <= 4; y++) for (int z = -3; z <= 3; z++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                flatBox(h); c.teleportTo(o.getX() + 0.5, h.absolutePos(new BlockPos(8, 2, 8)).getY(), o.getZ() + 0.5);
+                check(dug.isEmpty(), "his row's roof dug for the torch's walk at " + dug + "(o-relative), him at " + at.toShortString() + ", tasks " + tasks);
+                check(lit, "no torch at the row's end in 10 s: him at " + at.toShortString() + " (o-relative), tasks " + tasks);
+                check(t[0] - 14 <= 40, "the torch in after " + (t[0] - 14) + " ticks (a step to the middle of his cell and a click: 2 s at most)");
+                check(at.getX() >= -3, "he walked on toward the torch's own cell: at " + at.toShortString());
+                pass(stage, t, "the torch in from his own cell in " + (t[0] - 14) + " ticks, him at " + at.toShortString() + ", no roof cell dug");
+            }
+        }
+        return true;
+    }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

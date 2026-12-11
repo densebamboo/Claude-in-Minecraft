@@ -11462,6 +11462,7 @@ public final class ClaudeBodyTest {
             case 1744: return st1744(stage, t, c, h, level, mock);
             case 1745: return st1745(stage, t, c, h, level, mock);
             case 1746: return st1746(stage, t, c, h, level, mock);
+            case 1747: return st1747(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41420,6 +41421,30 @@ public final class ClaudeBodyTest {
             check(s1746At >= 0, "off the soul sand onto the netherrack 1 diagonal: not there in 10 s (at " + at.toShortString() + " o-relative, " + q + ")");
             check(s1746At <= 80, "the 3 level diagonal steps off soul sand took " + s1746At + " ticks (4 s at most)");
             pass(stage, t, "off the soul sand onto the netherrack diagonal beside the shaft in " + s1746At + " ticks");
+        }
+        return true;
+    }
+    private static int s1747At;
+    /** Stage 1747 (live 11:14-11:23 12-11 World 19, the Nether, a soul-sand lip at 50, 80, -502 over a lava sea 32 down, on his way home): the path's level diagonal step to a floored cell, its corner cells open over the lava; standing off-centre (50.72, -501.59) the lip rule's look 0.7 ahead fell in the corner cell, and its own "a flat diagonal to a floored node" pass needs the node at getBlockY, the soul sand's layer on soul sand: "lava 32 below the open cell: not stepping off", 9 min. Here soul sand, the floor only along a diagonal line, lava under the rest, him off-centre: down the line in 4 s. */
+    private static boolean st1747(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(9, 10, 9));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); s1747At = -1; level.setDayTime(6000); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            for (int x = -4; x <= 2; x++) for (int z = -4; z <= 2; z++) for (int y = -9; y <= 3; y++) { boolean line = x == z && x <= 0 && x >= -3; level.setBlock(o.offset(x, y, z), (y == -9 ? Blocks.STONE : y == -8 ? Blocks.LAVA : y == -1 && line ? (x == 0 ? Blocks.SOUL_SAND : Blocks.NETHERRACK) : Blocks.AIR).defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(o.getX() + 0.72, o.getY() - 0.125, o.getZ() + 0.41); c.setHealth(20f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; /* off-centre on the soul sand, as live */
+        }
+        if (t[0] == 20) c.tasks.add(new Task.GoTo(o.offset(-3, 0, -3), 0.4));
+        if (t[0] > 20 && s1747At < 0 && c.blockPosition().equals(o.offset(-3, 0, -3))) s1747At = t[0] - 20;
+        if (t[0] > 20 && (s1747At >= 0 || t[0] == 20 + 200 || c.isInLava())) {
+            BlockPos at = c.blockPosition().subtract(o); boolean lava = c.isInLava(); String q = c.currentTask + " " + c.tasks;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.clearFire(); c.setHealth(20f);
+            for (int x = -4; x <= 2; x++) for (int z = -4; z <= 2; z++) for (int y = -9; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            flatBox(h); BlockPos home = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5);
+            check(!lava, "into the lava off the diagonal line (at " + at.toShortString() + " o-relative)");
+            check(s1747At >= 0, "down the diagonal line off the soul sand: not at its end in 10 s (at " + at.toShortString() + " o-relative, " + q + ")");
+            check(s1747At <= 80, "the 3 level diagonal steps took " + s1747At + " ticks (4 s at most)");
+            pass(stage, t, "off the soul-sand lip down the floored diagonal over the lava in " + s1747At + " ticks");
         }
         return true;
     }

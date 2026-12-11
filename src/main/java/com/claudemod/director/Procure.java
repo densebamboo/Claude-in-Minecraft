@@ -287,6 +287,17 @@ public final class Procure {
                 String r = need(opt, n, path, depth);
                 if (r == null) {
                     double fetchS = chestDrawS(snap0); // (his chest's stock needs no step, but it is a walk: live 00:57 12-10 "craft oak_planks 8 (fetching 3 oak_log 516 blocks off)" with 64 spruce logs on him; stage 1995)
+                    int chestPart = snap0.getOrDefault(opt, 0) - Math.max(0, pocket.getOrDefault(opt, 0) - (start.getOrDefault(opt, 0) - snap0.getOrDefault(opt, 0))); // (what of it is left in his chests, his pockets taken first)
+                    if (fetchS > 0 && chestPart > 0) { // his chests' stock of it is a walk: made from what he carries may be shorter (live World 18, every phase: 197-, 294- and 359-block walks for one iron ingot for a shield, raw iron and a furnace by him; stage 1282)
+                        Map<Item, Integer> haveC = have; List<Skills.Step> stepsC = new ArrayList<>(steps.subList(mark, steps.size())); boolean tC = table, fC = furnace;
+                        double secC = tripS(stepsC, steps.subList(0, mark)) + fetchS;
+                        have = new HashMap<>(snap0); have.merge(opt, -chestPart, Integer::sum); table = table0; furnace = furnace0; steps.subList(mark, steps.size()).clear();
+                        String r2 = need(opt, n, path, depth);
+                        double sec2 = Double.MAX_VALUE, fetch2 = 0;
+                        if (r2 == null) { have.merge(opt, chestPart, Integer::sum); fetch2 = chestDrawS(snap0); sec2 = tripS(steps.subList(mark, steps.size()), steps.subList(0, mark)) + fetch2; }
+                        if (sec2 < secC) { com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} made here (~{} s: {}), not fetched from his chest (~{} s) (Procure.needAny)", Crafting.name(opt), (int) sec2, describe(steps.subList(mark, steps.size())), (int) secC); fetchS = fetch2; }
+                        else { have = haveC; table = tC; furnace = fC; steps.subList(mark, steps.size()).clear(); steps.addAll(stepsC); }
+                    }
                     boolean trip = fetchS > 0 || steps.subList(mark, steps.size()).stream().anyMatch(s -> !s.skill().equals("craft") && !s.skill().equals("smelt"));
                     if (!trip) { // made from what he carries: this one (the tag's first, oak planks, sent him 217 blocks up for a log with 46 birch logs on him)
                         if (okOpt != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} for it from what he carries, not {} ({}) (Procure.needAny)", Crafting.name(opt), Crafting.name(okOpt), describe(okSteps));

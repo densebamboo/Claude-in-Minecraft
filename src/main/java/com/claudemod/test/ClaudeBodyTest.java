@@ -11444,6 +11444,7 @@ public final class ClaudeBodyTest {
             case 1247: return st1247(stage, t, c, h, level, mock);
             case 1248: return st1248(stage, t, c, h, level, mock);
             case 1267: return st1267(stage, t, c, h, level, mock);
+            case 1282: return st1282(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40872,6 +40873,32 @@ public final class ClaudeBodyTest {
         check(theirs == null, "their own ask for wood was dropped: " + theirs);
         pass(stage, t, "planned collects of what he carries dropped (" + logs4 + "; " + cob30 + "), the ones he's short of and theirs kept"); return true;
     }
+
+    private static BlockPos s1282C;
+    /** Stage 1282 (live World 18, every phase: 197-, 294- and 359-block walks to his chest for one iron ingot for a shield, once standing at a furnace with 6 raw iron and 14 coal; 18 such errands in the early Nether alone, ~1-1.5 h a phase): Procure counted his chests' stock as his own and took it, never weighing the smelt of what he carries. A far chest's ingot loses to smelting the raw iron on him; a chest beside him still wins. */
+    private static boolean st1282(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 8)), far = new BlockPos(me.getX() + 450, me.getY(), me.getZ()), near = me.offset(4, 0, 0);
+        if (t[0] == 1) { level.setChunkForced(far.getX() >> 4, far.getZ() >> 4, true); lnReset(c); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10 || t[0] == 20) {
+            BlockPos chest = t[0] == 10 ? far : near;
+            level.setBlock(chest.below(), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2 | 16);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.IRON_INGOT, 3));
+            s1282C = chest.immutable(); c.storageChests.add(s1282C); c.myStations.add(s1282C); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, s1282C);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 12)); c.getInventory().add(new ItemStack(Items.RAW_IRON, 6)); c.getInventory().add(new ItemStack(Items.COAL, 14)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.FURNACE));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 14 || t[0] == 24) {
+            var plan = com.claudemod.director.Procure.plan(c, level, Items.SHIELD, 1);
+            String steps = String.valueOf(plan.steps()), fc = String.valueOf(plan.fromChests());
+            c.storageChests.remove(s1282C); c.myStations.remove(s1282C); com.claudemod.entity.life.ChestLedger.reset(c); level.setBlock(s1282C, Blocks.AIR.defaultBlockState(), 2 | 16);
+            if (t[0] == 14) { s1282Far = steps + " from chests " + fc; check(plan.problem() == null, "no plan for a shield: " + plan.problem()); check(!fc.contains("iron_ingot") && steps.contains("smelt"), "a shield with 6 raw iron, coal and a furnace on him planned off the iron in his chest 450 off: " + steps + " from chests " + fc); return true; }
+            level.setChunkForced(far.getX() >> 4, far.getZ() >> 4, false); c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            check(plan.problem() == null && fc.contains("iron_ingot"), "the ingot in a chest 4 blocks off wasn't taken over a smelt: " + steps + " from chests " + fc);
+            pass(stage, t, "far chest: " + s1282Far + " | near chest: " + steps + " from chests " + fc); return true;
+        }
+        return true;
+    }
+    private static String s1282Far;
 
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

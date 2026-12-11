@@ -61,7 +61,8 @@ public final class Kit {
     /** Wearing something at least as good, or carrying the piece itself (it goes on at the next armor check). */
     /** Under a tenth of its uses left (the Watchdog's own "worn" mark): it breaks on the trip, so it is no piece of the kit; a fresh one is. Live 12-04: his diamond helmet broke mid-Nether in the blaze fights (armor 18 -> 15) and his shield at 18:57, the kit having called both good; stage 1863. */
     static boolean spent(ClaudeEntity g, ItemStack st) {
-        if (!st.isDamageableItem() || st.getMaxDamage() - st.getDamageValue() >= st.getMaxDamage() / 10) return false;
+        int wear = st.getItem() instanceof ArmorItem && netherDone(g) ? (int) w("kit.end_armor_wear", 40) : st.getMaxDamage() / 10; // (armor for the End: one short fight, World 18's 13 hits in all at a use or two a piece; 44 uses left was "about to break" by the tenth and sent him 1800 blocks home from the stronghold for 6 diamonds, live 05:46-08:20 12-10, stage 1248. Before it, a Nether trip's hours of hits: the tenth, stage 1863)
+        if (!st.isDamageableItem() || st.getMaxDamage() - st.getDamageValue() >= wear) return false;
         if (g.tickCount - spentSaid < 0 || g.tickCount - spentSaid > 600) { spentSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude gear] his {} has {} of {} uses left: about to break, no piece of the kit till a fresh one is on him (Kit.spent)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(st.getItem()).getPath(), st.getMaxDamage() - st.getDamageValue(), st.getMaxDamage()); }
         return true;
     }

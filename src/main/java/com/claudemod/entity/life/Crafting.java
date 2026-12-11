@@ -110,18 +110,19 @@ public final class Crafting {
     }
 
     public static List<RecipeHolder<CraftingRecipe>> recipesFor(Level level, Item target) {
-        List<RecipeHolder<CraftingRecipe>> out = new ArrayList<>();
+        List<RecipeHolder<CraftingRecipe>> out = new ArrayList<>(), recolour = new ArrayList<>();
         String outName = name(target), family = outName.contains("_") ? outName.substring(outName.lastIndexOf('_')) : null;
         recipes: for (RecipeHolder<CraftingRecipe> h : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
             CraftingRecipe r = h.value();
             if (r.getIngredients().isEmpty()) continue; // special recipes (map cloning, dyes on armor...)
             if (r.getResultItem(level.registryAccess()).getItem() != target) continue;
-            if (family != null) for (Ingredient ing : r.getIngredients()) for (ItemStack st : ing.getItems()) { // a dye on a bed, wool or carpet is the thing itself in another colour: never a way to make one
+            if (family != null) for (Ingredient ing : r.getIngredients()) for (ItemStack st : ing.getItems()) { // a dye on a bed, wool or carpet: the thing itself in another colour, a way that comes after the wool way (stage 1247: left out, "no crafting recipe for black_wool" with brown wool and black dye on him, live 14:50 12-10)
                 String nm = name(st.getItem());
-                if (nm.endsWith(family) && !nm.equals(outName)) continue recipes;
+                if (nm.endsWith(family) && !nm.equals(outName)) { recolour.add(h); continue recipes; }
             }
             out.add(h);
         }
+        out.addAll(recolour);
         return out;
     }
 

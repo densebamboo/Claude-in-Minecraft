@@ -223,13 +223,8 @@ public final class Procure {
                 return null;
             }
             String why = null;
-            String outName = Crafting.name(item), family = outName.contains("_") ? outName.substring(outName.lastIndexOf('_')) : null;
-            recipes: for (RecipeHolder<CraftingRecipe> holder : Crafting.recipesFor(level, item)) {
+            for (RecipeHolder<CraftingRecipe> holder : Crafting.recipesFor(level, item)) { // (a recolour, a dye on another colour's wool, bed or carpet, comes after the wool way: Crafting.recipesFor's order, stage 1247)
                 CraftingRecipe r = holder.value();
-                if (family != null) for (Ingredient ing : r.getIngredients()) for (net.minecraft.world.item.ItemStack st : ing.getItems()) { // a dye on a bed, wool or carpet is the thing itself in another colour: never a way to make one
-                    String nm = Crafting.name(st.getItem());
-                    if (nm.endsWith(family) && !nm.equals(outName)) continue recipes;
-                }
                 int out = Math.max(1, r.getResultItem(level.registryAccess()).getCount());
                 int crafts = (n + out - 1) / out;
                 Map<Item, Integer> snap = new HashMap<>(have); boolean table1 = table, furnace1 = furnace; // a table or furnace planned in a way that fails is not planned (the nugget way planned the furnace, failed, and the smelt then had none: live plans smelted with no furnace)

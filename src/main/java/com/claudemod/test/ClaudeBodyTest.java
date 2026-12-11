@@ -11441,6 +11441,8 @@ public final class ClaudeBodyTest {
             case 1178: return st1178(stage, t, c, h, level, mock);
             case 1186: return st1186(stage, t, c, h, level, mock);
             case 1193: return st1193(stage, t, c, h, level, mock);
+            case 1247: return st1247(stage, t, c, h, level, mock);
+            case 1248: return st1248(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40808,6 +40810,46 @@ public final class ClaudeBodyTest {
         check(ws == null, "two finds that never touched the stronghold search are on record as getting him past it: " + (ws == null ? null : ws[1]));
         check(wc != null && !wc[1].contains("1271"), "the way that got him the cow keeps this world's coordinates for every world: " + (wc == null ? null : wc[1]));
         pass(stage, t, "the bed chain credited to both blocks with the dye steps that ran, the mangrove finds no win, the cow's way without coordinates: " + wb[1] + " | " + ww[1] + " | " + wc[1]); return true;
+    }
+
+    /** Stage 1247 (live 14:50 12-10 World 18): "craft black_wool" answered "there is no crafting recipe for black_wool". The recolour recipes (any wool, bed or carpet + a dye) were left out of every craft and plan, so with brown wool and black dye in his pack and no sheep for 350 blocks he spent 16 minutes thinking round it and dyed by hand in the table's grid. A player dyes it. The wool way still comes first: a white bed with white wool on him is made from the wool, never by dyeing the bed he has. */
+    private static boolean st1247(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] < 2) return true;
+        var inv = c.getInventory(); inv.clearContent();
+        inv.add(new ItemStack(Items.BROWN_WOOL, 1)); inv.add(new ItemStack(Items.BLACK_DYE, 1)); inv.add(new ItemStack(Items.BLACK_WOOL, 2)); inv.add(new ItemStack(Items.BIRCH_PLANKS, 3));
+        var r = com.claudemod.entity.life.Crafting.craft(level, c.inventory, Items.BLACK_WOOL, 1, true);
+        int black = inv.countItem(Items.BLACK_WOOL), brown = inv.countItem(Items.BROWN_WOOL);
+        var r2 = com.claudemod.entity.life.Crafting.craft(level, c.inventory, Items.BLACK_BED, 1, true);
+        int bed = inv.countItem(Items.BLACK_BED);
+        inv.clearContent(); inv.add(new ItemStack(Items.WHITE_WOOL, 3)); inv.add(new ItemStack(Items.OAK_PLANKS, 3)); inv.add(new ItemStack(Items.BLACK_BED, 1)); inv.add(new ItemStack(Items.WHITE_DYE, 1));
+        var r3 = com.claudemod.entity.life.Crafting.craft(level, c.inventory, Items.WHITE_BED, 1, true);
+        int wb = inv.countItem(Items.WHITE_BED), bb = inv.countItem(Items.BLACK_BED), ww = inv.countItem(Items.WHITE_WOOL);
+        inv.clearContent();
+        check(r.made() == 1 && black == 3 && brown == 0, "brown wool and black dye in his pack made no black wool: " + r.missing() + " (black " + black + ", brown " + brown + ")");
+        check(r2.made() == 1 && bed == 1, "3 black wool and planks made no black bed: " + r2.missing());
+        check(r3.made() == 1 && wb == 1 && bb == 1 && ww == 0, "a white bed with 3 white wool on him wasn't made from the wool: white bed " + wb + ", black bed " + bb + ", white wool " + ww + " (" + r3.missing() + ")");
+        pass(stage, t, "brown wool dyed black, the black bed crafted, a white bed made from white wool with his black bed kept"); return true;
+    }
+
+    /** Stage 1248 (live 05:46-08:20 12-10 World 18): at the stronghold with 12 eyes and full diamond, his diamond leggings at 44 of 495 uses were "about to break, no piece of the kit" (under a tenth), so the dragon kit sent him 1800 blocks home for 6 diamonds and back, ~2 h. The End is one short fight: World 18's took 13 hits in all, a use or two a piece each. Armor that outlasts that is a piece of the dragon kit; armor that won't is not; the shield keeps its tenth. */
+    private static boolean st1248(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] < 2) return true;
+        var inv = c.getInventory(); inv.clearContent();
+        var was = new ItemStack[] {c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).copy(), c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).copy(), c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).copy(), c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).copy(), c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).copy()};
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        ItemStack legs = new ItemStack(Items.DIAMOND_LEGGINGS); legs.setDamageValue(legs.getMaxDamage() - 44); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, legs);
+        ItemStack sh = new ItemStack(Items.SHIELD); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, sh);
+        inv.add(new ItemStack(Items.ENDER_EYE, 12)); inv.add(new ItemStack(Items.IRON_PICKAXE)); inv.add(new ItemStack(Items.DIAMOND_PICKAXE)); inv.add(new ItemStack(Items.DIAMOND_SWORD)); /* (the tools there: past the iron set a missing iron pick drops the shield from the kit, Kit.missing) */
+        var m44 = com.claudemod.director.Kit.missing(c, true);
+        ItemStack legs2 = new ItemStack(Items.DIAMOND_LEGGINGS); legs2.setDamageValue(legs2.getMaxDamage() - 12); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, legs2);
+        var m12 = com.claudemod.director.Kit.missing(c, true);
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, legs.copy()); ItemStack sh6 = new ItemStack(Items.SHIELD); sh6.setDamageValue(sh6.getMaxDamage() - 6); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, sh6);
+        var mSh = com.claudemod.director.Kit.missing(c, true);
+        inv.clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, was[0]); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, was[1]); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, was[2]); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, was[3]); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, was[4]);
+        check(!m44.containsKey(Items.DIAMOND_LEGGINGS), "diamond leggings at 44 of 495 uses, a whole dragon fight's wear left in them, are missing from the dragon kit: " + com.claudemod.director.Kit.describe(m44));
+        check(m12.containsKey(Items.DIAMOND_LEGGINGS), "diamond leggings at 12 uses, short of one fight's wear, count as the kit's: " + com.claudemod.director.Kit.describe(m12));
+        check(mSh.containsKey(Items.SHIELD), "a shield at 6 of 336 uses counts as the kit's shield: " + com.claudemod.director.Kit.describe(mSh));
+        pass(stage, t, "the dragon kit: leggings at 44 uses kept, at 12 replaced, a 6-use shield replaced"); return true;
     }
 
     private static int s1828Seen;

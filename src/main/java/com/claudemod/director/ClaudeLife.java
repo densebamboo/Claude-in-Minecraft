@@ -1990,6 +1990,7 @@ public final class ClaudeLife {
                 if (!skills.contains(sk)) continue; // gated by stage/situation in code
                 if (sk.equals("take_from_chest") && o.get("target").getAsString().matches("^-?\\d+[ _,]+-?\\d+[ _,]+-?\\d+[ _,]+.+")) { String t0 = o.get("target").getAsString(); o.addProperty("target", t0.replaceFirst("^-?\\d+[ _,]+-?\\d+[ _,]+-?\\d+[ _,]+", "")); ClaudeMod.LOGGER.info("[Claude plan] take_from_chest target \"{}\" read as \"{}\" (the chest is his to find) (ClaudeLife.startPlan)", t0, o.get("target").getAsString()); } // (the planner put the chest's coords in it: "-1 -58 167 blaze_powder" failed as an unknown item, live 23:58)
                 if (sk.equals("sleep") && !g.level().isThundering() && g.level().getDayTime() % 24000 < 12542) { ClaudeMod.LOGGER.info("[Claude plan] the plan's sleep step dropped: beds work from dusk, it's {} now (the day isn't slept through; the steps after it wait for dusk themselves) (ClaudeLife.startPlan)", g.level().getDayTime() % 24000); continue; } // (01:52 \"wait out the day\" as a sleep at time 460: failed twice, the watchdog asked them for help)
+                { String had = carriedEnough(g, sk, o.get("target").getAsString(), o.get("count").getAsInt()); if (had != null) { ClaudeMod.LOGGER.info("[Claude plan] the plan's collect {} x{} dropped: {}, nothing to fetch (ClaudeLife.startPlan)", o.get("target").getAsString(), o.get("count").getAsInt(), had); continue; } }
                 g.skillQueue.add(asOrderStep(g, new Skills.Step(sk, o.get("target").getAsString(), Math.max(1, Math.min(64, o.get("count").getAsInt())),
                         o.has("where") ? o.get("where").getAsString() : "near_you")));
             }
@@ -9430,6 +9431,16 @@ public final class ClaudeLife {
             for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(d.getKey()))) { if (left <= 0) break; left -= Math.min(left, sp.count());
                 walk = Math.max(walk, com.claudemod.entity.life.Food.points(new com.claudemod.entity.life.Food.Stretch(2.0 * sp.dist() / com.claudemod.entity.life.Decide.sprint(), 0, 0, Math.max(0, g.getBlockY() - sp.pos().getY()), 0, 0, 0, 0))); } }
         return walk < com.claudemod.entity.life.Weights.w("trip.fetch_min_points", 5) ? 0 : walk;
+    }
+    /** The plan's "collect" of what he already carries enough of: null to run it, else what he holds. A player with 55 logs doesn't go for 4 more (live World 18: "collect logs x3/x5" for cooking fuel with 30-55 logs on him walked 45-block scouting legs for trees, 3-4 h of the pearl phase; stage 1267). The planner's steps only: the rules' own collects ask for more, and a goal of theirs that names it is theirs. */
+    public static String carriedEnough(ClaudeEntity g, String sk, String target, int count) {
+        if (!sk.equals("collect") || target == null || target.isBlank() || g.commandActive) return null;
+        boolean logs = target.equals("logs") || target.equals("wood") || target.equals("log");
+        String goal = g.playerGoal == null ? "" : g.playerGoal.toLowerCase();
+        if (logs ? goal.contains("log") || goal.contains("wood") : goal.contains(target.replace('_', ' ')) || goal.contains(target)) return null;
+        Item it = logs ? null : item(target); if (!logs && it == null) return null;
+        int held = g.inventory.count(s0 -> logs ? s0.is(ItemTags.LOGS) : s0.is(it));
+        return held >= Math.max(1, count) ? held + " " + target + " on him already" : null;
     }
     static Item item(String t) {
         var rl = t == null ? null : t.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(t) : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; /* (another mod's item by its full id, "create:shaft") */ // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)

@@ -11443,6 +11443,7 @@ public final class ClaudeBodyTest {
             case 1193: return st1193(stage, t, c, h, level, mock);
             case 1247: return st1247(stage, t, c, h, level, mock);
             case 1248: return st1248(stage, t, c, h, level, mock);
+            case 1267: return st1267(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -40850,6 +40851,26 @@ public final class ClaudeBodyTest {
         check(m12.containsKey(Items.DIAMOND_LEGGINGS), "diamond leggings at 12 uses, short of one fight's wear, count as the kit's: " + com.claudemod.director.Kit.describe(m12));
         check(mSh.containsKey(Items.SHIELD), "a shield at 6 of 336 uses counts as the kit's shield: " + com.claudemod.director.Kit.describe(mSh));
         pass(stage, t, "the dragon kit: leggings at 44 uses kept, at 12 replaced, a 6-use shield replaced"); return true;
+    }
+
+    /** Stage 1267 (live World 18 pearl phase, 12-08/09, and 13:51 12-10): his planner asked "collect logs x3/x5/x6" for cooking fuel with 30-55 logs on him, and the collect skill walked 45-block scouting legs for trees each time (131 review batches, ~3-4 h). A planned collect of what he already carries enough of is dropped; one he is short of runs; a goal of theirs that names it is theirs. */
+    private static boolean st1267(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] < 2) return true;
+        var inv = c.getInventory(); inv.clearContent(); String goal0 = c.playerGoal; boolean cmd0 = c.commandActive; c.commandActive = false;
+        c.playerGoal = "beat the ender dragon";
+        inv.add(new ItemStack(Items.SPRUCE_LOG, 55)); inv.add(new ItemStack(Items.COBBLESTONE, 34));
+        String logs4 = com.claudemod.director.ClaudeLife.carriedEnough(c, "collect", "logs", 4), cob30 = com.claudemod.director.ClaudeLife.carriedEnough(c, "collect", "cobblestone", 30), cob64 = com.claudemod.director.ClaudeLife.carriedEnough(c, "collect", "cobblestone", 64), iron = com.claudemod.director.ClaudeLife.carriedEnough(c, "collect", "iron_ore", 3), fight = com.claudemod.director.ClaudeLife.carriedEnough(c, "fight", "zombie", 1);
+        c.playerGoal = "go get me some wood";
+        String theirs = com.claudemod.director.ClaudeLife.carriedEnough(c, "collect", "logs", 4);
+        inv.clearContent(); inv.add(new ItemStack(Items.SPRUCE_LOG, 2)); c.playerGoal = "beat the ender dragon";
+        String few = com.claudemod.director.ClaudeLife.carriedEnough(c, "collect", "logs", 4);
+        inv.clearContent(); c.playerGoal = goal0; c.commandActive = cmd0;
+        check(logs4 != null, "collect logs x4 with 55 logs on him isn't dropped");
+        check(cob30 != null, "collect cobblestone x30 with 34 on him isn't dropped");
+        check(cob64 == null && iron == null && few == null, "a collect he is short of was dropped: cobblestone x64 " + cob64 + ", iron_ore " + iron + ", logs x4 with 2 " + few);
+        check(fight == null, "a fight step was taken for a collect: " + fight);
+        check(theirs == null, "their own ask for wood was dropped: " + theirs);
+        pass(stage, t, "planned collects of what he carries dropped (" + logs4 + "; " + cob30 + "), the ones he's short of and theirs kept"); return true;
     }
 
     private static int s1828Seen;

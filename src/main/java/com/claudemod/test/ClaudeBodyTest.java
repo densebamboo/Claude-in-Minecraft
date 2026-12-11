@@ -11452,6 +11452,7 @@ public final class ClaudeBodyTest {
             case 1098: return st1098(stage, t, c, h, level, mock);
             case 1774: return st1774(stage, t, c, h, level, mock);
             case 1761: return st1761(stage, t, c, h, level, mock);
+            case 1018: return st1018(stage, t, c, h, level, mock);
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41122,6 +41123,33 @@ public final class ClaudeBodyTest {
             check(queued == 0, "his nook's table cell holds his chest and its build queued " + queued + " task(s): " + tasks + " (" + r + ")");
             check(chestThere, "his chest in the nook's cell went");
             pass(stage, t, "a nook on his chest: its build waits, nothing queued, the chest kept"); return true;
+        }
+        return true;
+    }
+
+    private static com.claudemod.entity.life.MineBlueprint s1018Bp, s1018BpWas; private static String s1018Line;
+    /** Stage 1018 (live 02:04:25-02:05 12-11 World 19): the frame's 10 obsidian made at lava in a cave off his mine at 64, -56, 153, build_portal said "failed: no flat spot for a frame near me (5-14 blocks off, 4 wide and 5 high clear)" three times and his planner went exploring the caves for a flat spot. The way up top to build it ran only when he stood in his mine; from a cave off it, it never did. Underground with the obsidian on him and a mine of his: up by its door to build the frame. */
+    private static boolean st1018(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19600, 40, 14600);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1018BpWas = c.blueprint; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 60, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] > 1 && t[0] % 10 == 0) for (int cx = 0; cx <= 3; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] == 10) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Math.abs(x) <= 1 && Math.abs(z) <= 1 && y >= 0 && y <= 2 ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2); /* (a cave pocket, 3x3x3: no 4x5 of air, rock over it) */
+            s1018Bp = new com.claudemod.entity.life.MineBlueprint(o.offset(40, 30, 0), net.minecraft.core.Direction.WEST, 2, 4); s1018Bp.segments.get(0).n = 6; c.blueprint = s1018Bp; c.prefs.put("mine_model", "blueprint");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "", 1)); s1018Line = null;
+        }
+        if (t[0] > 10 && s1018Line == null && c.lastSkillLine != null && c.lastSkillLine.startsWith("build_portal")) s1018Line = c.lastSkillLine;
+        if (t[0] == 60) {
+            boolean upTop = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo g0 && g0.pos().equals(s1018Bp.outside())) || c.currentTask instanceof Task.GoTo g1 && g1.pos().equals(s1018Bp.outside());
+            String line = s1018Line; String q = String.valueOf(c.tasks);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = s1018BpWas; c.prefs.remove("mine_model"); c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(line == null || !line.contains("no flat spot"), "the frame's obsidian on him in a cave off his mine: " + line);
+            check(upTop, "no way up by his mine's door to build the frame: " + line + " | " + (q.length() > 300 ? q.substring(0, 300) : q));
+            pass(stage, t, "the obsidian on him in a cave: up by his mine's door to build it (" + line + ")"); return true;
         }
         return true;
     }

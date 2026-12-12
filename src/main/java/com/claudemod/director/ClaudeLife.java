@@ -7959,13 +7959,15 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude skill] obtain {} x{}: {} on him and {} banked in his chests in the other world: done, they come out at home (ClaudeLife.bankedDone)", Crafting.name(item), count, haveN, banked);
         return "done: " + haveN + " on me and " + banked + " banked in my chests in the other world (" + count + " wanted)";
     }
-    /** A plan that draws on more from his chests than this world's hold (the other world's banked rods, stored()): through his portal first, 0; else -1. */
+    /** A plan that draws on more from his chests than this world's hold (the other world's banked rods, stored()): the step his portal trip goes in front of (0: first; in the Nether, after the plan's own Nether steps); else -1. */
     private static int otherWorldFirst(ClaudeEntity g, ServerLevel level, Procure.Plan plan, Item ask) {
         if (plan.fromChests() == null) return -1;
         var here = com.claudemod.entity.life.ChestLedger.totals(g, level);
         for (var e : plan.fromChests().entrySet()) if (e.getKey() != ask && e.getValue() > here.getOrDefault(e.getKey(), 0)) { // (the ask itself banked there counts toward the total where it lies, no trip for it: live 02:02-02:03 12-06, 1 rod at home, "obtain blaze_rod x7" in the Nether sent him home, the blaze hunt failed there and sent him back, round and round; stage 1924)
-            ClaudeMod.LOGGER.info("[Claude skill] the plan counts {} {} from his chests, {} of them in this world's: home through his portal first (ClaudeLife.otherWorldFirst)", e.getValue(), Crafting.name(e.getKey()), here.getOrDefault(e.getKey(), 0));
-            return 0;
+            int at = 0; if (level.dimension() == net.minecraft.world.level.Level.NETHER) while (at < plan.steps().size() && (plan.steps().get(at).skill().equals("blaze_rods") || plan.steps().get(at).skill().equals("loot") && plan.steps().get(at).target().equals("fortress"))) at++; // (the Nether's own steps first while he's in it, then home once for what's in his chests: 2 rods at home sent him 250 blocks to his portal with the other 5 still to hunt at a fortress 75 off, live 05:01 12-12 World 19; stage 2121)
+            if (at >= plan.steps().size()) at = 0;
+            ClaudeMod.LOGGER.info("[Claude skill] the plan counts {} {} from his chests, {} of them in this world's: home through his portal {} (ClaudeLife.otherWorldFirst)", e.getValue(), Crafting.name(e.getKey()), here.getOrDefault(e.getKey(), 0), at == 0 ? "first" : "once the " + at + " step(s) of it that are the Nether's are done here");
+            return at;
         }
         return -1;
     }
@@ -13765,7 +13767,7 @@ public final class ClaudeLife {
     public static java.util.Map<Item, Integer> stored(ClaudeEntity g, ServerLevel level) {
         java.util.Map<Item, Integer> m = new java.util.HashMap<>(com.claudemod.entity.life.ChestLedger.totals(g, level)); // his chests as of his last look in each, from anywhere (the user: "does he know he have 7 diamonds": 190 off, past the old 48, they counted as none)
         for (var sp : com.claudemod.entity.life.ChestLedger.furnacesWith(g, level, x -> true)) m.merge(sp.item(), sp.count(), Integer::sum); // his furnaces' done food and smelts, from anywhere in this world as he last saw them (an unloaded one 317 off was none: live 03:27 11-08)
-        com.claudemod.entity.life.ChestLedger.otherDims(g, level, it -> it == Items.BLAZE_ROD).forEach((k, v) -> m.merge(k, v, Integer::sum)); /* (by kind alone: banked rods are his whether a step makes powder of them or not; asking the plan here looped, the dragon run's kit food ask reads stored() again: live crash 22:20:09 11-12, stage 1695) */ // what he banks for a goal he brings home counts wherever he is (live 19:30 11-12: 6 rods banked at home read as 0 of 7 in the Nether, he died fighting for 7; stage 1687)
+        com.claudemod.entity.life.ChestLedger.otherDims(g, level, it -> it == Items.BLAZE_ROD || it == Items.BLAZE_POWDER || it == Items.ENDER_EYE || it == Items.ENDER_PEARL).forEach((k, v) -> m.merge(k, v, Integer::sum)); /* (the run's own takings, as his roadmap counts them: with rods alone, 14 blaze powder at home read as none in the Nether and a hunt for 5 rods was planned for eyes he could craft, live 05:01 12-12 World 19; stage 2122) (by kind alone: banked rods are his whether a step makes powder of them or not; asking the plan here looped, the dragon run's kit food ask reads stored() again: live crash 22:20:09 11-12, stage 1695) */ // what he banks for a goal he brings home counts wherever he is (live 19:30 11-12: 6 rods banked at home read as 0 of 7 in the Nether, he died fighting for 7; stage 1687)
         return m;
     }
 

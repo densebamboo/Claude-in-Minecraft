@@ -11485,6 +11485,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2122: return st2122(stage, t, c, h, level, mock);
+            case 2121: return st2121(stage, t, c, h, level, mock);
             case 2119: return st2119(stage, t, c, h, level, mock);
             case 2118: return st2118(stage, t, c, h, level, mock);
             case 2117: return st2117(stage, t, c, h, level, mock);
@@ -38393,7 +38395,7 @@ public final class ClaudeBodyTest {
             nsHome(c, h, level);
             check(nether, "the stage runs him in the Nether");
             check(q.stream().anyMatch(s0 -> s0.startsWith("blaze_rods")) && q.stream().noneMatch(s0 -> s0.startsWith("enter_portal")), "1 rod banked at home, obtain blaze_rod 7 in the Nether by the blazes: home through his portal first for the banked one (the blazes are here, the banked rod is the ask itself): " + said + " " + q);
-            check(!q2.isEmpty() && q2.get(0).startsWith("enter_portal"), "obtain ender_eye 12 in the Nether, a rod for its powder at home: not home first: " + eyes + " " + q2);
+            { int rp = -1, pp = -1, cp = -1; for (int k = 0; k < q2.size(); k++) { if (q2.get(k).startsWith("blaze_rods") && rp < 0) rp = k; if (q2.get(k).startsWith("enter_portal") && pp < 0) pp = k; if (q2.get(k).startsWith("craft") && cp < 0) cp = k; } check(pp >= 0 && cp > pp && rp < pp, "obtain ender_eye 12 in the Nether, a rod for its powder at home: the hunt here, then home, then the crafts: " + eyes + " " + q2); } // (home first sent the blaze hunt to the overworld, where it failed: live 05:05:49 12-12; stage 2121)
             pass(stage, t, "obtain blaze_rod 7 with 1 banked: " + q + "; the eyes: " + q2);
         }
         return true;
@@ -43596,6 +43598,75 @@ public final class ClaudeBodyTest {
             check(black == 8, "a full pack, no cobblestone, 8 blackstone: his only stone for picks and a furnace thrown out (left " + black + " blackstone, " + rack + " netherrack, " + bas + " basalt)");
             check(bas == 0 && rack >= 64, "the junk round left " + bas + " basalt and " + rack + " netherrack: the basalt goes, a stack of netherrack stays");
             pass(stage, t, "the 8 blackstone kept with " + rack + " netherrack, the basalt out");
+        }
+        return true;
+    }
+    /** Stage 2121 (live 05:01 12-12 World 19, in the Nether with his 14 pearls, a fortress 75 off: "obtain ender_eye x14 -> blaze_rods blaze_rod 5, craft blaze_powder 14, craft ender_eye 14" and "the plan counts 2 blaze_rod from his chests, 0 of them in this world's: home through his portal first": 250 blocks to his portal and home for 2 rods, to come back for the other 5). In the Nether, 14 pearls on him, 2 rods in his chest at home: the blazes first, then home once, then the crafts. */
+    private static BlockPos s2121C;
+    private static boolean st2121(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(14200, 60, 8700);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false; }
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            s2121C = h.absolutePos(new BlockPos(6, 2, 6)); level.setBlock(s2121C, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(s2121C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.setItem(0, new ItemStack(Items.BLAZE_ROD, 2));
+            com.claudemod.entity.life.ChestLedger.look(c, level, s2121C);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 14));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+        }
+        if (t[0] == 30) {
+            String said = "?"; java.util.List<String> q = new java.util.ArrayList<>(); boolean nether = c.level().dimension() == net.minecraft.world.level.Level.NETHER;
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("runSkill", ClaudeEntity.class, ServerPlayer.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true);
+                said = String.valueOf(m.invoke(null, c, mock[0], new com.claudemod.entity.life.Skills.Step("obtain", "ender_eye", 14)));
+                for (var s0 : c.skillQueue) q.add(s0.skill() + " " + s0.target()); } catch (Exception e) { check(false, "runSkill: " + e); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            if (level.getBlockEntity(s2121C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.clearContent();
+            level.setBlock(s2121C, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.ChestLedger.look(c, level, s2121C);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            int rods = -1, portal = -1, craft = -1; for (int k = 0; k < q.size(); k++) { if (q.get(k).startsWith("blaze_rods") && rods < 0) rods = k; if (q.get(k).startsWith("enter_portal") && portal < 0) portal = k; if (q.get(k).startsWith("craft") && craft < 0) craft = k; }
+            check(nether, "the stage runs him in the Nether");
+            check(rods >= 0 && craft >= 0, "14 eyes with 14 pearls on him and 2 rods at home: no blaze hunt and craft in his steps " + q + " (\"" + said + "\")");
+            check(portal >= 0 && portal < craft, "the 2 rods his plan counts on are at home: no trip home before the crafts in " + q);
+            check(rods < portal, "in the Nether already and the blazes are here: home through his portal first for 2 rods, back for the other 5: " + q);
+            pass(stage, t, "the blazes here first, home once, then the crafts: " + q);
+        }
+        return true;
+    }
+    /** Stage 2122 (live 05:01 12-12 World 19, in the Nether with his 14 pearls: "obtain ender_eye x14 -> blaze_rods blaze_rod 5, craft blaze_powder 14, craft ender_eye 14", and 4 min on at home "the 14 blaze powder is in my storage chest at 41, 16, -2": only rods counted across worlds, so a blaze hunt was planned for powder he had; the 2 rods beside it took him home by luck). In the Nether, 14 pearls on him, 14 blaze powder in his chest at home: no blaze hunt, home through his portal, the eyes crafted. */
+    private static BlockPos s2122C;
+    private static boolean st2122(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(14200, 60, 8700);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false; }
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            s2122C = h.absolutePos(new BlockPos(6, 2, 6)); level.setBlock(s2122C, Blocks.CHEST.defaultBlockState(), 3);
+            if (level.getBlockEntity(s2122C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.setItem(0, new ItemStack(Items.BLAZE_POWDER, 14));
+            com.claudemod.entity.life.ChestLedger.look(c, level, s2122C);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 14));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+        }
+        if (t[0] == 30) {
+            String said = "?"; java.util.List<String> q = new java.util.ArrayList<>(); boolean nether = c.level().dimension() == net.minecraft.world.level.Level.NETHER;
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("runSkill", ClaudeEntity.class, ServerPlayer.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true);
+                said = String.valueOf(m.invoke(null, c, mock[0], new com.claudemod.entity.life.Skills.Step("obtain", "ender_eye", 14)));
+                for (var s0 : c.skillQueue) q.add(s0.skill() + " " + s0.target()); } catch (Exception e) { check(false, "runSkill: " + e); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            if (level.getBlockEntity(s2122C) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) ch.clearContent();
+            level.setBlock(s2122C, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.ChestLedger.look(c, level, s2122C);
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 2; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            int rods = -1, portal = -1, craft = -1; for (int k = 0; k < q.size(); k++) { if (q.get(k).startsWith("blaze_rods") && rods < 0) rods = k; if (q.get(k).startsWith("enter_portal") && portal < 0) portal = k; if (q.get(k).startsWith("craft") && craft < 0) craft = k; }
+            check(nether, "the stage runs him in the Nether");
+            check(rods < 0, "14 blaze powder in his chest at home and a blaze hunt planned for it: " + q + " (\"" + said + "\")");
+            check(portal >= 0 && craft >= 0 && portal < craft, "the powder is at home: no trip home before the craft in " + q + " (\"" + said + "\")");
+            pass(stage, t, "no blaze hunt for powder he has at home: " + q);
         }
         return true;
     }

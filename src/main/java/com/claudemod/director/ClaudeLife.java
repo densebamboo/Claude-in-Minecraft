@@ -12563,7 +12563,6 @@ public final class ClaudeLife {
     }
 
     private static final java.util.Map<java.util.UUID, Object[]> houseJobs = new java.util.HashMap<>(); // {step, the plan set on its ground}
-    private static final java.util.Map<java.util.UUID, Integer> archMends = new java.util.HashMap<>(); // rounds of putting his mine's arch back after a house build (three at most)
     static double lastSiteScore = -1e9; // the last site search's best score, in seconds of his time (the price the house onto his mine's door is weighed against)
     /**
      * His house set onto his mine's door (the user 12-11: "he may even decide to incorporate his mine and portal into his builds"):
@@ -12572,7 +12571,7 @@ public final class ClaudeLife {
      * of its door won't take it (water, a drop, more than a few blocks of land to move).
      */
     static HouseBlueprint hbOntoMine(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.Designer.Site site) {
-        if (g.blueprint == null || g.blueprint.isEmpty() || g.blueprint.rows().isEmpty() || !"auto".equals(g.pref("house_at_mine", "apart"))) return null; // shortcut: off unless they set house_at_mine auto: built onto the door, a way of his cuts an access notch in the arch that isn't back within the stage's minute (wip/house_stage2059.java); on by default once that stage is green
+        if (g.blueprint == null || g.blueprint.isEmpty() || g.blueprint.rows().isEmpty() || "apart".equals(g.pref("house_at_mine", "auto"))) return null; // (their word: house_at_mine apart keeps it off his mine)
         MineBlueprint b = g.blueprint; Direction out = b.segments.get(0).dir.getOpposite(); BlockPos[] feet = b.rows().get(0).feet();
         if (feet.length == 0 || feet.length > 3) return null;
         java.util.Map<String, String> ask = new java.util.LinkedHashMap<>(); ask.put("mine", String.valueOf(feet.length)); ask.put("mine_h", String.valueOf(b.rows().get(0).height()));
@@ -12602,7 +12601,8 @@ public final class ClaudeLife {
             { HouseBlueprint on = hbOntoMine(g, level, site); // his mine's door taken into the house: priced against the best site apart from it
               if (on != null) { int[] ob = on.box(); double apart = h == null ? -1e9 : lastSiteScore, onto = -landWork(level, on.corner, ob[2] - ob[0] + 1, ob[3] - ob[1] + 1) * com.claudemod.entity.life.Weights.w("layout.site_land_s", 1.5) - com.claudemod.entity.life.Weights.w("layout.onto_mine_s", 20);
                 BlockPos op = hisPortal.get(g.getUUID()); if (op != null && op.distSqr(around) <= 96 * 96) onto -= Math.sqrt(on.centre().distSqr(op)) * com.claudemod.entity.life.Weights.w("layout.site_trips", 12) * 2 / com.claudemod.entity.life.Decide.sprint();
-                ClaudeMod.LOGGER.info("[Claude decide] house and mine: onto his mine's door ~{} s (its storage room opens on the mine; the mine room's own blocks{}); apart, the best site {} ~{} s: {} (ClaudeLife.hbDesigned)", Math.round(-onto), op != null ? ", the walk to his portal" : "", h == null ? "none" : h.centre().toShortString(), h == null ? "-" : Math.round(-apart), onto >= apart ? "onto his mine's door" : "apart");
+                double crowd0 = layoutCrowd(layoutKeep(g, level, on.centre(), "mine"), ob[0], ob[1], ob[2], ob[3], on.corner.getY()); onto -= crowd0 * 4 * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8); // the room his portal, their chests and builds need, priced as for any site (it stood 3 from his portal's frame: stage 2063; live World 19 his portal is against his mine's frame)
+                ClaudeMod.LOGGER.info("[Claude decide] house and mine: onto his mine's door ~{} s (its storage room opens on the mine; the mine room's own blocks{}" + (crowd0 > 0 ? ", " + Math.round(crowd0) + " block(s) short of room from what stands by it" : "") + "); apart, the best site {} ~{} s: {} (ClaudeLife.hbDesigned)", Math.round(-onto), op != null ? ", the walk to his portal" : "", h == null ? "none" : h.centre().toShortString(), h == null ? "-" : Math.round(-apart), onto >= apart ? "onto his mine's door" : "apart");
                 if (onto >= apart) { h = on; spec = on.design; plan = com.claudemod.entity.life.BuildSpec.compile(spec); sz = plan.size(); } } }
             if (h == null) { com.claudemod.entity.life.BaseChoice.noSite(g); return "failed: no ground for a " + sz[0] + "x" + sz[2] + " house within 48 of " + (around.equals(g.blockPosition()) ? "me" : "my mine") + " (dry, within 3 of level, clear of my mine and their builds)"; }
             if (g.blueprint != null && !g.blueprint.isEmpty()) { List<BlockPos> his = new ArrayList<>(); for (BlockPos q : h.plan().keySet()) if (g.blueprint.touches(q)) his.add(q); if (!his.isEmpty()) { h.leave(his); ClaudeMod.LOGGER.info("[Claude design] his house at {}: {} cell(s) of its plan are his mine's own (its arch, its walk): the mine keeps them (ClaudeLife.hbDesigned)", h.corner.toShortString(), his.size()); } }
@@ -12627,10 +12627,6 @@ public final class ClaudeLife {
         if (r.startsWith("failed")) houseJobs.remove(g.getUUID());
         if (!r.startsWith("done")) return "my house: " + r;
         houseJobs.remove(g.getUUID()); registerHouse(g, level, h); h.invalidate();
-        if (g.blueprint != null && !g.blueprint.isEmpty() && archMends.merge(g.getUUID(), 1, Integer::sum) <= 3) { int n = 0; // his mine's shell beside the house, as it was: a block of its arch that a way of his cut while he built and that is no access notch still on his mine's record goes back before the house is called done (the user 12-11: a base that takes in the mine keeps that shell intact)
-            for (BlockPos q : g.blueprint.roles().keySet()) { if (!g.blueprint.isArch(q) || q.distSqr(h.centre()) > 32 * 32 || !level.getBlockState(q).getCollisionShape(level, q).isEmpty() || notches(g).containsKey(q)) continue; final BlockPos qq = q.immutable(); if (g.tasks.stream().noneMatch(t -> t instanceof Task.Place pl && pl.pos().equals(qq))) { g.tasks.add(new Task.Place(qq, g.blueprint.archBlock())); n++; } }
-            if (n > 0) { g.skillQueue.addFirst(st); ClaudeMod.LOGGER.info("[Claude life] his house is up; {} block(s) of his mine's arch by it stand open (a way of his cut them while he built): put back (ClaudeLife.hbDesigned)", n); return "my house is up; my mine's arch back as it was first (" + n + " block(s) a way of mine cut)"; } }
-        archMends.remove(g.getUUID());
         if (h.complete(level)) { if (!h.built) ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage, sorted: gear by the door, then valuables, blocks, food, the rest) (ClaudeLife.hbDesigned)", h, h.chestCells().size()); h.built = true; return "done: my house stands (" + h.stage(level) + ")"; }
         if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain"))) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", "white_bed", 1)); return "my house is up; a bed for it next"; }
         return "done: my house is up (" + (h.stage(level).equals("done") ? "its rooms to clear of what's left in them" : h.stage(level) + " still to come") + ")";

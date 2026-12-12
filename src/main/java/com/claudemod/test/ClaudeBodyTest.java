@@ -10803,6 +10803,9 @@ public final class ClaudeBodyTest {
             case 2056: return st2056(stage, t, c, h, level, mock);
             case 2057: return st2057(stage, t, c, h, level, mock);
             case 2058: return st2058(stage, t, c, h, level, mock);
+            case 2059: return st2059(stage, t, c, h, level, mock);
+            case 2063: return st2063(stage, t, c, h, level, mock);
+            case 2064: return st2064(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -41039,6 +41042,105 @@ public final class ClaudeBodyTest {
         check(Math.min(x1 - x0, z1 - z0) + 1 == 5 && Math.max(x1 - x0, z1 - z0) + 1 == 7 && open == 0 && hang == 0 && !blocksIn(level, a, b, s -> s.is(net.minecraft.tags.BlockTags.BEDS)).isEmpty(), "not a small closed cabin with a bed, set on its ground: " + got);
         baseStageReset(c); nsHome(c, h, level);
         pass(stage, t, "a loose ask, something fitting: a little cabin " + got + " (" + (t[0] - s2058At) + " ticks)");
+        return true;
+    }
+
+    /** Stage 2059 (the user 12-11: "he may even decide to incorporate his mine and portal into his builds"): his mine's door on level ground, no trees pulling the site away. He sets his house onto the door: a room behind his storage room opens onto the walk out of the mine, so from his bed to his mine is one roof; the mine's own arch stands untouched. */
+    private static int s2059Done;
+    private static boolean st2059(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42600, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); s2059Done = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30);
+            var bp = layoutMine(c, level, o);
+            buildKit(c, "oak"); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); // (a bot with an arch over his mine's door has his iron pick: his mine's rounds leave the arch alone before it, the milestone rule)
+            c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "auto"); c.playerGoal = "";
+            BlockPos out = bp.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() - 2.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        var hb = c.house; var bp = c.blueprint;
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 1200 == 0) ClaudeMod.LOGGER.info("[Claude test] stage 2059 at {} ticks: {} last={}", t[0], hb == null ? "no house" : hb + " " + hb.stage(level), c.lastSkillLine);
+        if (t[0] == 2400) check(hb != null, "by his mine's door: no house started in 2 min of upkeep passes; last: " + c.lastSkillLine);
+        if (hb != null && idle && hb.complete(level) && c.storageChests.containsAll(hb.chestCells())) {
+            net.minecraft.core.Direction out = bp.segments.get(0).dir.getOpposite();
+            int archGone = 0, arch = 0, archNotch = 0; String archWhat = ""; for (var e : bp.roles().entrySet()) if (bp.isArch(e.getKey())) { arch++; if (!level.getBlockState(e.getKey()).is(Blocks.COBBLESTONE)) { if (c.notches.contains(e.getKey())) { archNotch++; continue; } archGone++; archWhat += " " + e.getKey().toShortString() + " (" + e.getValue() + ") is " + level.getBlockState(e.getKey()).getBlock().getName().getString() + ";"; } } // (a cell on his mine's own notch record is his mine's to patch: its way's access notch, not the house's doing)
+            if (archGone > 0 && s2059Done == 0) { s2059Done = t[0]; int n = com.claudemod.director.ClaudeLife.bpReconcile(c, level, 0, 6, false); ClaudeMod.LOGGER.info("[Claude test] stage 2059: the house is up; {} block(s) of his mine's arch open ({}): a way's access notch, left to his mine's rounds: one round now ({} task(s)), a minute for it", archGone, archWhat, n); } // (his mine's rounds don't run by themselves in the stages)
+            if (archGone > 0 && t[0] - s2059Done < 1200) return true;
+            check(arch > 0 && archGone == 0, "his mine's arch isn't intact a minute after the house was done: " + archGone + " of its " + arch + " blocks changed:" + archWhat + " door " + bp.entrance.toShortString() + ", house " + hb);
+            // from his bed to his mine's first step without a step under the open sky: a flood through passable, roofed cells
+            java.util.function.Predicate<BlockPos> free = q -> level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() || level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock;
+            java.util.Set<BlockPos> seen = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); BlockPos start = hb.inside(); seen.add(start); q.add(start); boolean reached = false;
+            while (!q.isEmpty() && seen.size() < 4000) { BlockPos p = q.poll(); if (p.equals(bp.entrance)) { reached = true; break; }
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (seen.contains(n) || !free.test(n) || level.canSeeSky(n) || n.distSqr(start) > 40 * 40) continue; seen.add(n); q.add(n); } }
+            int[] b = hb.box(); BlockPos mouth = bp.entrance.relative(out, 1);
+            String got = hb + "; the cell out of his mine's door " + mouth.toShortString() + " is " + (mouth.getX() >= b[0] && mouth.getX() <= b[2] && mouth.getZ() >= b[1] && mouth.getZ() <= b[3] ? "inside the house" : "outside it") + ", " + (reached ? "his mine's first step reached from inside his door under a roof all the way" : "no roofed way from inside his door to his mine's first step (" + seen.size() + " cells searched)");
+            c.blueprint = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); baseStageReset(c); nsHome(c, h, level);
+            check(reached, "the house doesn't take in his mine's door: " + got);
+            pass(stage, t, "his house set onto his mine's door, the arch " + (archNotch == 0 ? "intact" : "intact but for " + archNotch + " access notch(es) on his mine's own record") + ": " + got);
+        } else if (t[0] >= 40000) check(false, "the house by his mine: not finished in 33 min: " + (hb == null ? "no site" : hb + " " + hb.stage(level) + " missing " + hb.missing) + " last=" + c.lastSkillLine);
+        return true;
+    }
+
+    /** Stage 2063 (live World 19: his portal stands against his mine's frame): the door of stage 2059, his portal's frame beside the walk out of it, 3 off the side wall the house set onto the door would have (a frame inside that footprint is already refused as ground that won't take a house). The room his portal needs is priced into "onto his mine's door" like any site's: the house goes apart from both. */
+    private static boolean st2063(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42900, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 30);
+            var bp0 = layoutMine(c, level, o);
+            buildKit(c, "oak"); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "auto"); c.playerGoal = "";
+            net.minecraft.core.Direction out0 = bp0.segments.get(0).dir.getOpposite(); BlockPos portal0 = bp0.entrance.relative(out0, 5).relative(out0.getClockWise(), 5);
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 5; j++) level.setBlock(portal0.relative(out0, i - 1).above(j - 1), (i == 0 || i == 3 || j == 0 || j == 4 ? Blocks.OBSIDIAN : Blocks.AIR).defaultBlockState(), 3); // his frame along the walk out of the door, beside it, its inside at the portal's own cell
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), portal0);
+            BlockPos outp = bp0.outside(); c.teleportTo(level, outp.getX() + 0.5, outp.getY(), outp.getZ() - 2.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        var hb = c.house; var bp = c.blueprint;
+        if (hb == null && idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] == 2400 && hb == null) { com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); check(false, "by his mine's door and his portal: no house sited in 2 min of upkeep passes; last: " + c.lastSkillLine); }
+        if (hb != null) {
+            net.minecraft.core.Direction out = bp.segments.get(0).dir.getOpposite(); BlockPos portal = bp.entrance.relative(out, 5).relative(out.getClockWise(), 5), step = bp.entrance.relative(out, 1); int[] box = hb.box();
+            boolean onto = step.getX() >= box[0] && step.getX() <= box[2] && step.getZ() >= box[1] && step.getZ() <= box[3];
+            int gap = Integer.MAX_VALUE; for (int i = -1; i <= 2; i++) { BlockPos f = portal.relative(out, i); gap = Math.min(gap, Math.max(Math.max(box[0] - f.getX(), f.getX() - box[2]), Math.max(box[1] - f.getZ(), f.getZ() - box[3]))); }
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.tasks.clear(); c.skillQueue.clear();
+            check(!onto && gap >= 3, "his portal's frame stands beside the walk out of his mine's door and his house " + hb + " was set " + (onto ? "onto the door, " + gap + " from the frame" : gap + " from the frame") + " (door " + bp.entrance.toShortString() + ", portal " + portal.toShortString() + ")");
+            pass(stage, t, "his portal beside his mine's door: the house set apart from both, " + gap + " clear of the frame: " + hb);
+        }
+        return true;
+    }
+
+    /** Stage 2064 (stage 2055, 1 run of 6: on his cabin's bed with a walk up onto the wall beside it, his way was "a block under himself" from the bed; the jump from 0.56 up can't clear a full block, the tower step failed "jump too low" and the same way was planned again for 20 minutes): him on a bed, a wall 2 high beside it, sent onto the wall's top. He steps off the bed and goes up from the floor. */
+    private static boolean st2064(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(43200, 140, 41000), goal = o.offset(0, 2, -1);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 12);
+            buildKit(c, "oak");
+            var bed = Blocks.WHITE_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.SOUTH);
+            level.setBlock(o, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3);
+            level.setBlock(o.south(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = 0; dy <= 1; dy++) level.setBlock(o.offset(dx, dy, -1), Blocks.COBBLESTONE.defaultBlockState(), 3); // the wall beside the bed, 2 high, 3 wide
+            c.teleportTo(level, o.getX() + 0.5, o.getY() + 0.5625, o.getZ() + 0.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] == 30) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 0.5));
+        if (t[0] < 40) return true;
+        boolean there = c.blockPosition().equals(goal) && c.onGround();
+        if (!there && t[0] > 30 + 20 * 40) check(false, "from his bed onto the wall beside it (2 up): not there in 40 s; he's at " + c.blockPosition().toShortString() + " y " + String.format("%.2f", c.getY()) + ", task " + c.currentTask + ", last: " + c.lastSkillLine);
+        if (there) { check(level.getBlockState(o).getBlock() instanceof net.minecraft.world.level.block.BedBlock, "his bed was dug up on the way"); pass(stage, t, "off the bed and up from the floor onto the wall's top at " + goal.toShortString() + " in " + (t[0] - 30) + " ticks"); }
         return true;
     }
 

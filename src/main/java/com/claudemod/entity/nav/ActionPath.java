@@ -606,6 +606,8 @@ public final class ActionPath {
         boolean low(BlockPos p) { if (closed.contains(p)) return false; var sh = bs(p).getCollisionShape(level, p); return !sh.isEmpty() && sh.max(Direction.Axis.Y) <= 0.1875; }
         /** Something to stand on with his feet in that cell: the block under it, or a low floor in it. */
         boolean floor(BlockPos feet) { return solid(feet.below()) || low(feet); }
+        /** His floor here is a block well short of its cell's top (a bed 0.56, a bottom slab 0.5): he stands that much lower than the cell, and a jump (1.25) from there reaches neither the next cell up nor over a block set under him. */
+        boolean sunk(BlockPos feet) { BlockPos u = feet.below(); if (closed.contains(u) || low(feet)) return false; var sh = bs(u).getCollisionShape(level, u); return !sh.isEmpty() && sh.max(Direction.Axis.Y) < 0.75; }
         boolean tall(BlockPos p) { return !closed.contains(p) && bs(p).getCollisionShape(level, p).max(Direction.Axis.Y) > 1.0; }
         boolean water(BlockPos p) { return fs(p).is(net.minecraft.tags.FluidTags.WATER); }
         /** A bubble column over magma: it drags down. */
@@ -719,6 +721,7 @@ public final class ActionPath {
                     BlockPos t = ahead.above(dy);
                     List<Act> acts = new ArrayList<>();
                     double cost = dy == 0 ? 1.0 : dy == 1 ? 1.6 : 1.0 + (-dy) * 0.8;
+                    if (dy == 1 && sunk(feet)) continue; // (a step up from his bed's top is 1.44 high: he was planned up onto the wall beside it, "1 walk", and stood on the bed 40 s; stage 2064)
                     if (dy == 1 && swimming && (drag(feet) || drag(feet.above()))) continue; // (a step up out of a magma column: its drag holds him under as it does a swim up; the magma dug first is the swim-up move's. Live 05:55-06:00 12-10 at 497,-2,1550: every way out a 1-walk step up onto a ledge, 5 min on the magma; stage 1155)
                     boolean ok = true;
                     // the cells he passes through: ahead at his level and head, plus (going up) the head room above him; (going down) the column he drops through
@@ -812,7 +815,7 @@ public final class ActionPath {
             // a jump over a gap (the user, 16:48: "he should get better and jumping across platforms and parkour. and use it in his pathing"): vanilla's motion (Leaps.reach, jumpKind):
             // a walk-jump over 1, a sprint-jump over 2 (up one), 3 and 4 (down); priced by the chance of a miss times what's under the gap; a miss onto lava, no bottom or
             // past his margin: no jump, a bridge (or the way round) instead
-            if (!swimming && floor(feet) && !climbable(feet) && head(feet.above(2))) {
+            if (!swimming && floor(feet) && !sunk(feet) && !climbable(feet) && head(feet.above(2))) { /* (a gap jump's reach is from a full block's top) */
                 boolean canSprint = g.getFoodData().getFoodLevel() > 6;
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     float missHp = 0; int missDepth = 0; String missWhy = null;
@@ -852,7 +855,7 @@ public final class ActionPath {
             }
             // a jump over a gap on a diagonal (the user 14:10): over 1 corner cell is 2.83 centre to centre (a sprint-jump, like a straight 2), over 2 is 4.24 (like a straight 4, down only);
             // every cell the box sweeps (the gap cells and the side cells between them) open 3 high for the arc
-            if (!swimming && floor(feet) && !climbable(feet) && head(feet.above(2))) {
+            if (!swimming && floor(feet) && !sunk(feet) && !climbable(feet) && head(feet.above(2))) { /* (a gap jump's reach is from a full block's top) */
                 boolean canSprint = g.getFoodData().getFoodLevel() > 6;
                 for (int[] dd : new int[][] {{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
                     float missHp = 0; int missDepth = 0; String missWhy = null;
@@ -933,6 +936,7 @@ public final class ActionPath {
                 boolean ok = true;
                 if (!passable(head)) { double sec = digSeconds(head); if (sec < 0) ok = false; else { cost += (sec + com.claudemod.entity.life.Weights.w("path.dig_overhead_s", 0.05)) * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(head) : 0); acts.add(new Act.Dig(head.immutable())); } }
                 if (ok && !passable(up)) ok = false;
+                if (sunk(feet)) ok = false; // (no block under himself from a bed's top: the jump can't clear it; "jump too low" and the same way planned again, 20 min on his cabin's bed, stage 2055 1 run of 6)
                 if (reserved.contains(feet) || !bs(feet).canBeReplaced()) ok = false; // (another job's cell: the stump a sapling is for; a vine he hangs in takes no block)
                 if (ok) { double av = avoidCost(up); if (av < 0) ok = false; else cost += av + threatCost(up); } // (a tower step pays the known blazes' sight and the crowd like a walk there: death 86, live 03:38 11-11, a tower up into two blazes' open air, its top where he died; stage 1485)
                 if (ok) { acts.add(new Act.Put(feet.immutable())); acts.add(new Act.Walk(up.immutable())); out.add(new Move(up.immutable(), cost + failPenalty(up), acts)); }

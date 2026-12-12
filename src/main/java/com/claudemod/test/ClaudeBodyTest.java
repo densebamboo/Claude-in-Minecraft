@@ -11464,6 +11464,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 1965: return st1965(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -41607,6 +41608,73 @@ public final class ClaudeBodyTest {
             check(put <= 2, put + " block(s) bridged out over the void on the line");
             if (c.currentTask == null && c.tasks.isEmpty() && c.getX() - o.getX() >= 24) { String m = "walked the side to " + c.blockPosition().toShortString() + " in " + (t[0] - s1958T0) / 20 + " s, the rest decided from there: " + com.claudemod.entity.life.FortressScout.lastTravel; nsHome(c, h, level); pass(stage, t, m); return true; }
             check(t[0] - s1958T0 < 20 * 30, "30 s and not along the side: at " + c.blockPosition().toShortString() + " now " + c.currentTask);
+        }
+        return true;
+    }
+    /** Stage 1965, the request benchmark (the user 12-11: "what are some more complex prompts we could test ... he needs to be able to do everything a player can do in minecraft"; "Yes, build it"): one player request a run, picked with -Dclaude.req=N, in the flat arena with what it needs laid out. It reaches him as his planner would hand it on (the scripted plan, the default) or as chat through his real planner (-Dclaude.reqChat=true: needs his API key in the test copy, spends his budget), and is judged on the world alone. One line each: "[Claude bench] request N "words" (mode): DONE in S s" / "NOT DONE" / "NO PLAN". Never gated and never red: a scoreboard (tools/request_bench.sh, tools/request_bench.md). */
+    private static int rqT0, rqPhase, rqTick; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
+    private static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
+        int n = 0; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(5))) if (is.test(it.getItem())) n += it.getItem().getCount();
+        for (int k = 0; k < p.getInventory().getContainerSize(); k++) { ItemStack st = p.getInventory().getItem(k); if (is.test(st)) n += st.getCount(); }
+        return n;
+    }
+    private static boolean[] rqSnap(GameTestHelper h, ServerLevel level) { boolean[] b = new boolean[16 * 16 * 8]; for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y < 8; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y + 2, z)); b[(x * 16 + z) * 8 + y] = !level.getBlockState(q).getCollisionShape(level, q).isEmpty(); } return b; }
+    private static boolean st1965(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int id = Integer.getInteger("claude.req", 1); boolean chat = Boolean.getBoolean("claude.reqChat");
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), them = h.absolutePos(new BlockPos(3, 2, 4)), at = h.absolutePos(new BlockPos(6, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); }
+        if (!chat) c.nextPlanTick = c.tickCount + 20 * 600;
+        boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null;
+        if (setup) { hStart(c, h, level, mock, o); mock[0].teleportTo(level, them.getX() + 0.5, them.getY(), them.getZ() + 0.5, 0f, 0f); mock[0].getInventory().clearContent(); c.setExperienceLevels(0); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); }
+        switch (id) {
+            case 1 -> { prompt = "give me 3 iron from your chest"; plan = hSteps("give", "iron_ingot", 3); limit = 40;
+                if (setup) { level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.IRON_INGOT, 10)); c.myStations.add(at); c.storageChests.add(at); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, at); }
+                int n = rqGot(level, mock[0], x -> x.is(Items.IRON_INGOT)); if (n >= 3) done = n + " iron with them"; }
+            case 2 -> { prompt = "make me a diamond pickaxe"; plan = hSteps("craft", "diamond_pickaxe", 1, "give", "diamond_pickaxe", 1); limit = 40;
+                if (setup) { level.setBlock(at, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.DIAMOND, 3)); c.getInventory().add(new ItemStack(Items.STICK, 2)); }
+                if (rqGot(level, mock[0], x -> x.is(Items.DIAMOND_PICKAXE)) >= 1) done = "a diamond pickaxe with them"; }
+            case 3 -> { prompt = "cook these 8 raw beef and give them to me"; plan = hSteps("smelt", "cooked_beef", 8, "give", "cooked_beef", 8); limit = 150;
+                if (setup) { level.setBlock(at, Blocks.FURNACE.defaultBlockState(), 3); c.myStations.add(at); c.getInventory().add(new ItemStack(Items.BEEF, 8)); c.getInventory().add(new ItemStack(Items.COAL, 8)); }
+                int n = rqGot(level, mock[0], x -> x.is(Items.COOKED_BEEF)); if (n >= 8) done = n + " cooked beef with them"; }
+            case 4 -> { prompt = "enchant my diamond sword and give it back"; limit = 60;
+                plan = hSteps("use_on", "enchanting_table", 1, "gui", "put diamond_sword 0", 1, "gui", "put lapis_lazuli 1", 3, "gui", "button 0", 1, "gui", "take 0", 1, "gui", "close", 1, "give", "diamond_sword", 1);
+                if (setup) { level.setBlock(at, Blocks.ENCHANTING_TABLE.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.LAPIS_LAZULI, 3)); c.giveExperienceLevels(30); }
+                if (rqGot(level, mock[0], x -> x.is(Items.DIAMOND_SWORD) && x.isEnchanted()) >= 1) done = "an enchanted diamond sword with them"; }
+            case 5 -> { prompt = "name my diamond sword Excalibur on the anvil and give it back"; limit = 60;
+                plan = hSteps("use_on", "anvil", 1, "gui", "put diamond_sword 0", 1, "gui", "name Excalibur", 1, "gui", "take 2", 1, "gui", "close", 1, "give", "diamond_sword", 1);
+                if (setup) { level.setBlock(at, Blocks.ANVIL.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.giveExperienceLevels(5); }
+                if (rqGot(level, mock[0], x -> x.is(Items.DIAMOND_SWORD) && x.getHoverName().getString().equalsIgnoreCase("Excalibur")) >= 1) done = "a diamond sword named Excalibur with them"; }
+            case 6 -> { prompt = "brew me 3 awkward potions"; limit = 120;
+                plan = hSteps("use_on", "brewing_stand", 1, "gui", "put blaze_powder 4", 1, "gui", "put potion 0", 1, "gui", "put potion 1", 1, "gui", "put potion 2", 1, "gui", "put nether_wart 3", 1, "gui", "close", 1, "wait", "", 1, "wait", "", 1, "wait", "", 1,
+                        "use_on", "brewing_stand", 1, "gui", "take 0", 1, "gui", "take 1", 1, "gui", "take 2", 1, "gui", "close", 1, "give", "potion", 3);
+                if (setup) { level.setBlock(at, Blocks.BREWING_STAND.defaultBlockState(), 3); for (int k = 0; k < 3; k++) c.getInventory().add(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER)); c.getInventory().add(new ItemStack(Items.NETHER_WART)); c.getInventory().add(new ItemStack(Items.BLAZE_POWDER)); }
+                int n = rqGot(level, mock[0], x -> x.is(Items.POTION) && x.getOrDefault(net.minecraft.core.component.DataComponents.POTION_CONTENTS, net.minecraft.world.item.alchemy.PotionContents.EMPTY).is(net.minecraft.world.item.alchemy.Potions.AWKWARD)); if (n >= 3) done = n + " awkward potions with them"; }
+            case 7 -> { prompt = "breed the cows"; plan = hSteps("use_entity", "cow wheat", 2); limit = 45;
+                if (setup) { for (int k = 0; k < 2; k++) EntityType.COW.spawn(level, h.absolutePos(new BlockPos(6 + k, 2, 7 + 2 * k)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); c.getInventory().add(new ItemStack(Items.WHEAT, 4)); }
+                if (!level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(at).inflate(14), x -> x.isBaby()).isEmpty()) done = "a calf by the two cows"; }
+            case 8 -> { prompt = "build me a 3 high 2 wide piston door with pressure plates"; limit = 600; // (no skill builds redstone: his planner has to compose it)
+                if (setup) { for (ItemStack st : new ItemStack[] {new ItemStack(Items.STICKY_PISTON, 12), new ItemStack(Items.REDSTONE, 64), new ItemStack(Items.REDSTONE_TORCH, 16), new ItemStack(Items.REPEATER, 8), new ItemStack(Items.STONE_PRESSURE_PLATE, 6), new ItemStack(Items.STONE_BRICKS, 64), new ItemStack(Items.STONE, 64)}) c.getInventory().add(st); }
+                if (rqT0 > 0 && rqPhase == 0 && hIdle(c) && t[0] - rqT0 > 100 && t[0] % 20 == 0) { // built, as far as he's concerned: a plate of his anywhere, stood on
+                    BlockPos plate = null; for (int x = 0; x < 16 && plate == null; x++) for (int z = 0; z < 16 && plate == null; z++) for (int y = 2; y < 10; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.BasePressurePlateBlock) { plate = q; break; } }
+                    if (plate != null) { rqSolid = rqSnap(h, level); mock[0].teleportTo(level, plate.getX() + 0.5, plate.getY(), plate.getZ() + 0.5, 0f, 0f); rqPhase = 1; rqTick = t[0]; } }
+                if (rqPhase == 1 && t[0] - rqTick == 40) { boolean[] now = rqSnap(h, level); // on the plate: a 2-wide 3-high stretch of what was shut stands open
+                    for (int x = 0; x < 16 && rqDoor.isEmpty(); x++) for (int z = 0; z < 16 && rqDoor.isEmpty(); z++) for (int y = 0; y + 2 < 8 && rqDoor.isEmpty(); y++) for (int[] d : new int[][] {{1, 0}, {0, 1}}) { int x2 = x + d[0], z2 = z + d[1]; if (x2 > 15 || z2 > 15) continue; boolean all = true;
+                        for (int k = 0; k < 3; k++) for (int[] q : new int[][] {{x, z}, {x2, z2}}) { int ix = (q[0] * 16 + q[1]) * 8 + y + k; if (!rqSolid[ix] || now[ix]) all = false; }
+                        if (all) { for (int k = 0; k < 3; k++) { rqDoor.add(h.absolutePos(new BlockPos(x, y + 2 + k, z))); rqDoor.add(h.absolutePos(new BlockPos(x2, y + 2 + k, z2))); } break; } }
+                    mock[0].teleportTo(level, them.getX() + 0.5, them.getY() + 30, them.getZ() + 0.5, 0f, 0f); rqPhase = rqDoor.isEmpty() ? 3 : 2; rqTick = t[0]; }
+                if (rqPhase == 2 && t[0] - rqTick == 60) { boolean shut = true; for (BlockPos q : rqDoor) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) shut = false; if (shut) done = "a 2 wide 3 high door at " + rqDoor.get(0).toShortString() + " that opens on its plate and shuts behind them"; else rqPhase = 3; } }
+            default -> prompt = "?";
+        }
+        if (t[0] == 30) {
+            if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); pass(stage, t, "request " + id + ": no plan"); return true; }
+            if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
+            rqT0 = t[0];
+        }
+        if (rqT0 > 0 && (done != null || t[0] - rqT0 >= limit * 20 || rqPhase == 3)) {
+            int secs = (t[0] - rqT0) / 20; String mode = chat ? "chat" : "scripted";
+            if (done != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): DONE in {} s: {}", id, prompt, mode, secs, done);
+            else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s: last \"{}\", now {}, window: {}", id, prompt, mode, secs, c.lastSkillLine, c.currentTask, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
+            hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); pass(stage, t, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
         }
         return true;
     }

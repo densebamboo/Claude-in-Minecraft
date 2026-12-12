@@ -11521,6 +11521,11 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2306: return st2306(stage, t, c, h, level, mock);
+            case 2305: return st2305(stage, t, c, h, level, mock);
+            case 2303: return st2303(stage, t, c, h, level, mock);
+            case 2302: return st2302(stage, t, c, h, level, mock);
+            case 2301: return st2301(stage, t, c, h, level, mock);
             case 2135: return st2135(stage, t, c, h, level, mock);
             case 2136: return st2136(stage, t, c, h, level, mock);
             case 2137: return st2137(stage, t, c, h, level, mock);
@@ -45899,6 +45904,127 @@ public final class ClaudeBodyTest {
             check(night.toString().contains("a free bed"), "dusk: the village bed he saw not among his night's options: " + night);
             check(walls == sVilWalls, "the village's houses not left standing: " + walls + " of " + sVilWalls);
             pass(stage, t, beds + " bed taken from inside its house in " + s + " s, the other on his record (" + night + "); said: " + said); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2301: his own field stations, out of any build of his, come back up. Live 13:46 12-12 World 20: his tidy queued his furnaces at 258, 67, -209 and 260, 67, -209 and his table at 259, 67, -201 (by his base, in none of his builds) every round, and doBreak refused each: "stations and storage stay put (his own: true, in his walkway: false, in his nook: false)". The user: "not cleaning up the crafting tables, furnaces, chests etc around his base/mine but not in them". Here: open ground, his empty table and empty furnace 4 off, booked as his like any he sets down, nothing else to do: both back in his pack inside 60 s. */
+    private static int s2301T0;
+    private static boolean st2301(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos f = h.absolutePos(new BlockPos(8, 2, 8)), tb = h.absolutePos(new BlockPos(12, 2, 8)), fu = h.absolutePos(new BlockPos(12, 2, 10));
+        if (t[0] == 1) { flatBox(h); lnReset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            c.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            for (BlockPos q : new BlockPos[] {tb, fu}) {
+                var st = q.equals(tb) ? Blocks.CRAFTING_TABLE.defaultBlockState() : Blocks.FURNACE.defaultBlockState();
+                level.setBlock(q, st, 3); c.myStations.add(q.immutable());
+                com.claudemod.entity.life.TempLedger.placed(c, level, q, st, Blocks.AIR.defaultBlockState()); c.tempStations.remove(q.immutable()); c.myStations.add(q.immutable()); // (his own, not temporary: as live, a station set down at his base kept as its own)
+            }
+            s2301T0 = t[0];
+        }
+        if (t[0] > 10) {
+            boolean gone = level.getBlockState(tb).isAir() && level.getBlockState(fu).isAir();
+            int inPack = c.getInventory().countItem(Items.CRAFTING_TABLE) + c.getInventory().countItem(Items.FURNACE);
+            if (gone && inPack >= 2 || t[0] - s2301T0 >= 20 * 60) {
+                int secs = (t[0] - s2301T0) / 20; String tbNow = level.getBlockState(tb).getBlock().getName().getString(), fuNow = level.getBlockState(fu).getBlock().getName().getString();
+                c.myStations.remove(tb); c.myStations.remove(fu); c.prefs.remove("stay_close"); level.setBlock(tb, Blocks.AIR.defaultBlockState(), 2); level.setBlock(fu, Blocks.AIR.defaultBlockState(), 2);
+                check(gone && inPack >= 2, "his own empty table and furnace out in the open still standing after " + secs + " s (table: " + tbNow + ", furnace: " + fuNow + ", " + inPack + " in his pack)");
+                pass(stage, t, "his field table and furnace taken up in " + secs + " s"); return true;
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2302: bedrock in a cell of his mine's row is wall, never a dig. Live 13:55 12-12 World 20: by his row 138 at y -60/-61, "blueprint: 12 fix(es) round row 138" queued breaks of bedrock (bpIntegrity, bpReconcile), doBreak refused each ("nothing to mine there, bedrock where his block was"), queued again and refused 3 times in 4 s, round after round: a loop the user saw ("he's doing something really weird at bedrock level", "he's looping"). Here: a flat mine, bedrock in a walkway cell of row 12: his reconcile queues no break of it, pass after pass. */
+    private static boolean st2302(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(7950, 90, 8550);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); c.prefs.put("torches_while_digging", "no"); c.attempts.clear(); c.pendingPatches.clear(); c.pillarBlocks.clear(); c.notches.clear(); c.landingCells.clear(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.teleportTo(o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5); c.fallDistance = 0; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 16) {
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.stairStart = b.entrance;
+            c.mineShape = new ClaudeEntity.MineShape(2, 3, 4, 8, 6, "right"); for (var e : b.roles().entrySet()) if (e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK) c.mineCells.add(e.getKey().immutable());
+            BlockPos row = b.rows().get(12).first(); int fy = row.getY();
+            for (int x = -4; x <= 40; x++) for (int z = -8; z <= 8; z++) for (int y = -7; y <= 5; y++) { BlockPos q = new BlockPos(o.getX() + x, fy + y, row.getZ() + z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2); }
+            level.setBlock(row, Blocks.BEDROCK.defaultBlockState(), 2); // (bedrock where the row's walkway is, as at y -60 live)
+            c.teleportTo(row.getX() - 3 + 0.5, fy, row.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20 || t[0] == 60 || t[0] == 100) {
+            var b = c.blueprint; BlockPos row = b.rows().get(12).first();
+            c.tasks.clear(); c.currentTask = null;
+            com.claudemod.director.ClaudeLife.bpReconcile(c, level, 0, b.rows().size() - 1, false);
+            boolean asked = c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.Break br && level.getBlockState(br.pos()).is(Blocks.BEDROCK));
+            if (asked || t[0] == 100) {
+                String q0 = c.tasks.stream().limit(8).map(String::valueOf).toList().toString(); c.tasks.clear();
+                check(!asked, "his reconcile queued a break of the bedrock in his row's walkway (pass at tick " + t[0] + "): " + q0);
+                pass(stage, t, "bedrock in his row's cell left as wall, 3 reconcile passes, no dig of it"); return true;
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2303: his mine's stairs stop at the world's floor less 6 (y -58 in the overworld), whatever the errand. Live 13:52 12-12 World 20: "collect cobblestone x26 -> getting the cobble by digging my mine further: 26 more row(s) from 248, -54, -332"; a cobble errand plans with no level of its own (targetY MIN_VALUE), so the stairs went on down past -58 into the bedrock (rows to -62), and his upkeep then looped on bedrock in its cells. The user: "not sure why he even went that low. he should stop at -58 no?". Here: a mine's stairs at -50 in solid stone down to the bedrock, extended 20 rows with no target level: no row's feet below -58. */
+    private static boolean st2303(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(7950, -50, 8850);
+        if (t[0] == 1) { scenarioReset(c); }
+        if (t[0] == 10) {
+            for (int x = -3; x <= 40; x++) for (int z = -4; z <= 4; z++) for (int y = level.getMinBuildHeight(); y <= o.getY() + 4; y++) { BlockPos q = new BlockPos(o.getX() + x, y, o.getZ() + z); level.setBlock(q, (y <= level.getMinBuildHeight() + 4 ? Blocks.BEDROCK : Blocks.DEEPSLATE).defaultBlockState(), 2); }
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.STAIRS, b.nextStart(true), E, 1, null)); b.invalidate();
+            b.targetY = Integer.MIN_VALUE; // (a cobble errand's: no level of its own)
+            int low = Integer.MAX_VALUE; for (int k = 0; k < 20; k++) { BlockPos f = b.extend(level); low = Math.min(low, f.getY()); }
+            int floor = level.getMinBuildHeight() + 6;
+            check(low >= floor, "his mine's stairs went down to feet y " + low + " with no level set (" + floor + " the lowest: the bedrock below it)");
+            pass(stage, t, "the stairs levelled off at feet y " + low + " (the floor " + floor + ")"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2305: an enderman in sight on his way to the dragon is gone after, from a booth when he has no iron. Live 12-12 World 20 (the user: "there was an enderman nearby and he didnt engage it despite being on the dragon quest"): endermanTime wanted a blaze rod, an iron chestplate and an iron sword, so every enderman before the Nether was left be, with no line. Here: day, flat ground, an enderman 6 off in sight, a stone sword, 64 cobble, bread, full health, no rod or armor: after it inside 20 s. */
+    private static java.util.UUID s2305Em; private static int s2305T0;
+    private static boolean st2305(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos f = h.absolutePos(new BlockPos(8, 2, 8)), e = h.absolutePos(new BlockPos(14, 2, 8));
+        if (t[0] == 1) { flatBox(h); lnReset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; s2305Em = null; }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) if (!m.getUUID().equals(s2305Em)) m.discard();
+        if (t[0] == 10) {
+            level.setDayTime(6000); c.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); c.setYRot(-90f); c.setYHeadRot(-90f); c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            var em = net.minecraft.world.entity.EntityType.ENDERMAN.create(level); em.moveTo(e.getX() + 0.5, e.getY(), e.getZ() + 0.5, 90f, 0f); em.setPersistenceRequired(); level.addFreshEntity(em); s2305Em = em.getUUID(); s2305T0 = t[0];
+        }
+        if (t[0] > 12 && s2305Em != null) {
+            if (t[0] % 20 == 9) com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); // (his once-a-second look for a fight on sight, off in tests: run as the live tick does)
+            boolean after = c.currentTask instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(s2305Em) || c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(s2305Em));
+            if (after || t[0] - s2305T0 >= 20 * 20) {
+                int secs = (t[0] - s2305T0) / 20; var em = level.getEntity(s2305Em); if (em != null) em.discard(); c.tasks.clear(); c.currentTask = null; c.prefs.remove("stay_close");
+                check(after, "an enderman 6 off in sight, his stone sword and 64 cobble for a booth, no rod or armor: not gone after in " + secs + " s");
+                pass(stage, t, "after the enderman in " + secs + " s"); return true;
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2306: cobble by his base comes from his mine, never a hole dug beside it. Live 13:48 12-12 World 20: "collect cobblestone x14 -> only 14 needed, not worth the trip down my mine: a few steps down right here for the cobble": steps cut into the grass between his house and his mine's door, 64 cobble in his chest down the mine; he fell 2 into them after. The user: "not sure why he just dug this hole between his base and mine", "that's dumb because he has stacks of cobble in his mine". Here: stage 930's scene (grass over stone, his mine's face 13 down) with 18 torches and food on him, as live: 8 cobble asked come from his mine, no steps cut by its door. */
+    private static boolean st2306(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(19700, 80, 20100);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int k = -16; k <= 16; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000);
+            for (int x = -12; x <= 16; x++) for (int z = -10; z <= 10; z++) for (int y = -16; y <= 5; y++) level.setBlock(o.offset(x, y, z), (y <= -3 ? Blocks.STONE : y <= -1 ? Blocks.DIRT : y == 0 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2); // grass and dirt over the stone, as by his house
+            var b = new com.claudemod.entity.life.MineBlueprint(o.above(), net.minecraft.core.Direction.EAST, 2, 3); b.segments.get(0).n = 14; c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.prefs.put("stay_close", "no"); com.claudemod.director.ClaudeLife.bpSync(c);
+            for (var e : b.roles().entrySet()) if (e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK) level.setBlock(e.getKey(), Blocks.AIR.defaultBlockState(), 2);
+            c.mineFace = b.rows().get(b.rows().size() - 1).first().immutable(); // (his face 13 down, as live: 120 down)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); c.getInventory().add(new ItemStack(Items.TORCH, 18)); // (torches and food: kitted for his mine, as live)
+            BlockPos at = o.offset(-2, 1, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, -90f, 0f); c.setYRot(-90f); c.setYHeadRot(-90f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 5) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+        if (t[0] == 10) {
+            c.tasks.clear(); c.skillQueue.clear(); c.setYRot(-90f); c.setYHeadRot(-90f);
+            String said = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "cobblestone", 8);
+            String outside = ""; for (var k : c.tasks) if (k instanceof com.claudemod.entity.life.Task.Break bk && !com.claudemod.director.ClaudeLife.isMineCell(c, bk.pos()) && !com.claudemod.director.ClaudeLife.touchesMine(c, bk.pos())) outside += " " + bk.pos().toShortString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.blueprint = null; c.mineFace = null; c.prefs.remove("mine_model"); c.prefs.remove("stay_close");
+            check(outside.isEmpty(), "8 cobble by his mine's door, 18 torches and food on him: digs queued outside his mine:" + outside + " (" + said + ")");
+            check(said != null && !said.contains("right here"), "8 cobble by his mine's door, 18 torches and food on him, his face 13 down: " + said + " (a hole cut by his base)");
+            pass(stage, t, "cobble by his base: " + said); return true;
         }
         return true;
     }

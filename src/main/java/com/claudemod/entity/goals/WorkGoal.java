@@ -1139,6 +1139,13 @@ public class WorkGoal extends Goal {
         return bestS == null ? null : new BlockPos[] {bestS, bestG};
     }
 
+    /** A station with nothing in it: a table, an unlit furnace with all its slots empty, an empty chest or barrel. */
+    private static boolean stationEmpty(ServerLevel level, BlockPos p) {
+        var be = level.getBlockEntity(p);
+        if (be == null) return level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE);
+        if (be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f) return f.isEmpty() && !(level.getBlockState(p).hasProperty(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT) && level.getBlockState(p).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT));
+        return be instanceof net.minecraft.world.Container c && c.isEmpty();
+    }
     private boolean walkTo(BlockPos pos, double within) {
         { var psl = (ServerLevel) g.level(); // a goal sunk in powder snow (a drop of his sank into a snowy slope): straight in at it like a player; sunk, the reflex breaks out what holds him, down to it (rehearsal 22:09 12-09: 11 eyes at 1639, 85, 2140 written off "no way to it", a stair cut through the stone beside the field instead; stage 1989)
           if ((psl.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || psl.getBlockState(pos.above()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) && !g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(net.minecraft.world.item.Items.LEATHER_BOOTS)) {
@@ -2630,6 +2637,10 @@ public class WorkGoal extends Goal {
             } else if (his0 && state.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) && liftFor().contains(pos.immutable())) { // his own table over a station he's reaching (reachFor): taken up, back in his pack (live 00:00 11-08, stage 1023)
                 liftFor().remove(pos.immutable()); com.claudemod.director.ClaudeLife.takeUpStation(pos); g.myStations.remove(pos); g.notches.remove(pos); g.tempStations.remove(pos);
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his own {} at {} over the station he's reaching (WorkGoal.doBreak): taking it up, back in his pack", name(state), pos.toShortString());
+                g.tasks.addFirst(new Task.Pickup(40));
+            } else if (his0 && !com.claudemod.entity.life.TempLedger.hisBuild(g, (ServerLevel) g.level(), pos) && stationEmpty((ServerLevel) g.level(), pos)) { // his own station out in the world, in none of his builds (by his base but not in his house, nook, mine or storage), with nothing in it: taken up like a player's after the job (the user 12-12: "not cleaning up the crafting tables, furnaces, chests etc around his base/mine but not in them"; live 13:46 World 20: the ledger's tidy asked for his furnaces and table by his base every round and this refused them; stage 2301)
+                com.claudemod.director.ClaudeLife.takeUpStation(pos); g.myStations.remove(pos); g.notches.remove(pos); g.tempStations.remove(pos);
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his own {} at {} stands in none of his builds, empty (WorkGoal.doBreak): taking it up, back in his pack", name(state), pos.toShortString());
                 g.tasks.addFirst(new Task.Pickup(40));
             } else { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not breaking the {} at {} (WorkGoal.doBreak): stations and storage stay put (his own: {}, in his walkway: {}, in his nook: {})", name(state), pos.toShortString(), his0, bpS != null && bpS.isWalk(pos), com.claudemod.director.ClaudeLife.inHisNook(g, pos)); keptAsBuild(pos); return exit((his0 ? "his own " : "not his: ") + name(state) + ", kept: stations and storage stay put"); } // (whose it is in the refusal: the conflict the planner got named nobody, and it asked the user about "your crafting table", D2D 11-09, stage 1195)
         } // stations and storage stay put (except his own temporary ones, and his own taken up on purpose)

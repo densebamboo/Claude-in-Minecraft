@@ -240,6 +240,7 @@ public final class MineBlueprint {
     public boolean canStepDown(ServerLevel level) {
         BlockPos s = nextStart(true);
         if (s == null) return false;
+        { Direction side = exitDir().getClockWise(); for (int w = 0; w < width; w++) for (int dy = 1; dy <= 2; dy++) if (level.getBlockState(s.relative(side, w).below(dy)).is(net.minecraft.world.level.block.Blocks.BEDROCK)) return false; } // bedrock in the next step's floor or just under it: no step down onto it, a flat run at this level (live 13:52 12-12 World 20: the stairs went on to -62 and his upkeep looped on the bedrock in their cells; stage 2303)
         if (solid(level, s.below()) && level.getBlockState(s.below()).isSolid()) return true;
         if (!level.getFluidState(s.below()).isEmpty() || !level.getFluidState(s.below(2)).isEmpty()) return false; // water or lava under the step: level across it
         return solid(level, s.below(2)); // one missing block under the step (a pocket, a loose block): down anyway, the floor patch fills it; a cave two or more deep is what a flat run is for (he went straight at four spots of his stairs to diamonds with rock a block further down)

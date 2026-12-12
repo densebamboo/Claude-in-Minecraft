@@ -219,6 +219,9 @@ load beside him. His jar broke nothing at load. What broke later, and why:
 - He ate, and the server crashed: "Attempted to load class LocalPlayer for invalid dist DEDICATED_SERVER". His body answered
   `isLocalPlayer()` true always (so the game moves a boat or horse he steers); a pack mod asks that of any player who right-clicks
   an item and runs its client code for a yes. Now true only while he steers a vehicle (stage 2060; 1834, 1835 still ride).
+- ProjectE works out its EMC values on the first data-pack sync after a data load (a player's join, or `/reload`). The
+  rig's mock player joined the list by hand and skipped that sync, so no value was ever mapped and the condenser and the
+  table took nothing. `RequestScene.them` now posts the sync a real join does: "Registered 14071 EMC values" (0.3 s).
 - One launch in about 15 died at load with Create's "Found unused register callbacks" (mods load in parallel); the next
   launch of the same jar was fine.
 - Test rig only: KubeJS sends the mock player a packet (the mock gets a real connection: `RequestScene.them`), and DivineRPG
@@ -234,8 +237,10 @@ load beside him. His jar broke nothing at load. What broke later, and why:
   `toss <item> <block>` for what takes dropped things (a millstone, a basin), aimed by the game's own throw, its chance and
   the blocks in the item's way: the look that lands the most of that chance, from where he stands, a step closer, or the top
   of a jump (a flat throw under the mixer over a basin, where the lob from the ground lands 3 in 4 at best);
-  `gui put <item>` with no slot lets the window route it, `gui take <item>`; a slot that only marks a thing is read by its
-  effect. A result never says plain "used" when the block took nothing: his block going down beside it, a click with no
+  `gui put <item>` with no slot lets the window route it, `gui take <item>` takes from a slot that gives it (not a marker
+  that only shows it: a condenser's target); a slot that only marks a thing is read by its effect, and one that uses up
+  what goes in (a burn slot) is said as put; the window names its slots by kind from its own code ("0-7 input, 8 lock,
+  9 consume, 10 unlearn, 11-26 output"). A result never says plain "used" when the block took nothing: his block going down beside it, a click with no
   effect, or only the block's own data changing (a setting) is said.
 - **Knowledge** (`look_up`, `director/Lore`): recipes of the mods' own kinds read off their own data (what goes in, how many,
   what comes out, where it's made, what it wants beside), and the mods' own text on a thing (tooltips, guide and ponder lines,
@@ -250,7 +255,8 @@ load beside him. His jar broke nothing at load. What broke later, and why:
 - **Body**: the `isLocalPlayer` answer above.
 
 Stages (the stand-in mod `test/OtherMod`, vanilla blocks): 2060 the click's place (a setting slot on the stand-in's upper half
-included), 2061 toss (a block over the target included), 2062 look_up and the modded-world line, 1749 the planner's ways.
+included), 2061 toss (a block over the target included), 2062 look_up and the modded-world line, 1749 the planner's ways, 2140 a window's marker, burn and output
+slots (the stand-in's altar).
 
 ### Scoreboard (Realms & Reactors copy, 12-11)
 
@@ -270,8 +276,8 @@ Scripted = the plan a good planner would hand on (his hands and knowledge); ever
 | 110 | smelt these 4 raw iron in the coalstone furnace and give me the ingots | DivineRPG (a furnace with no fuel slot) | DONE 55 s |
 | 111 | what does the workshop merchant sell? buy me something from him | DivineRPG | DONE 1 s |
 | 112 | turn these 8 gold ingots into 2 diamonds with the philosopher's stone | ProjectE | DONE 1 s |
-| 113 | condense these 4 gold ingots into iron ingots in the energy condenser: I need 32 iron | ProjectE | NOT DONE: no EMC values in the test rig (the mod works them out on a real world load only), so the condenser's target slot takes nothing; his steps ran as far as "slot 0 doesn't take iron_ingot" |
-| 114 | use the transmutation table to turn my diamond into 32 iron ingots | ProjectE | NOT DONE: the same |
+| 113 | condense these 4 gold ingots into iron ingots in the energy condenser: I need 32 iron | ProjectE | DONE 24 s (12-12: the rig's EMC sync, then the take by name past the target slot) |
+| 114 | use the transmutation table to turn my diamond into 32 iron ingots | ProjectE | NOT DONE: the iron and the diamond burn into EMC (said as put), but the table's output list is made by the player's client and sent by packet before each click; his body has no client, so the outputs stay empty on the server |
 | 121 | run these 2 iron ore through the enrichment chamber and give me the iron dust (no power line: the redstone will do) | Mekanism | DONE 34 s |
 | 122 | mine that osmium and make me 3 osmium ingots | Mekanism | DONE 36 s |
 | 123 | double this raw iron: enrich it into dust, then smelt the dust. 4 ingots from the 3 | Mekanism | DONE 75 s |
@@ -299,8 +305,11 @@ By chat (the words through his real planner, Haiku; two short runs 12-11, about 
 - **Planner time in a big pack.** 25,000 to 81,000 needs weighed for one modded thing, 0.5 to 2 s on the server thread per
   plan (vanilla: a few hundred needs, no slow plan after the first). The memo's key copies what he has and the steps so far.
 - **What isn't in the world.** A mob that never spawns here or a block nobody placed is priced as a 30 s search like any other.
-- **ProjectE's EMC.** No mod-agnostic source for "what a thing is worth", and the rig doesn't load it: 113 and 114 are untested
-  past the window.
+- **A window only its client fills.** The transmutation table's outputs (and, by the same design, terminals that list a
+  network's items) are computed on the player's client and sent to the server by the mod's own packet before a click. A
+  server-side body has no client: closing it means sending what his client would, a new kind of hand (a client-side
+  cheat surface if the mod trusts its client), so it waits on a decision. 114 is that.
+- **What a thing is worth in a mod's own currency** (EMC): no mod-agnostic source; the window shows what the burn bought.
 - **A click that works by sound alone** (a bell) reads as "taken, nothing came of it" and is tried on up to 4 more spots.
 - **A request his plan carries on can't hand over.** When the first steps of a request fail and his own planning finishes
   the job, `give` is refused as unasked (102 by chat). The errand rules' family, vanilla too.

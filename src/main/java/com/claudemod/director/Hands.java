@@ -637,6 +637,18 @@ public final class Hands {
         return in.getCount() + " " + Knowledge.id(in.getItem()) + holds + enchants(in) + (in.isDamaged() ? " (" + (in.getMaxDamage() - in.getDamageValue()) + " uses left)" : ""); }
 
     /** The window he has open, as a player reads it: each of its slots, its trades or buttons, and the gui steps that work it. "" when none is open. */
+    /** The window's own slots by the kind its code gives each (its slot classes' names: a mod's burn, lock or output slot), in runs; nothing when they are all one kind. What each slot is for, where the window's text says nothing of it (a transmutation table, "all 27 empty"). */
+    static String kinds(ClaudeEntity g, AbstractContainerMenu menu) {
+        List<String> runs = new ArrayList<>(); java.util.Set<String> seen = new java.util.HashSet<>(); String cur = null; int from = -1, last = -1;
+        for (int i = 0; i <= menu.slots.size(); i++) {
+            String k = null; if (i < menu.slots.size()) { Slot sl = menu.getSlot(i); if (sl.container == g.getInventory()) continue; Class<?> c = sl.getClass(); while (c.getSimpleName().isEmpty()) c = c.getSuperclass();
+                k = c.getSimpleName().replaceAll("^Slot|Slot$", "").replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase(); if (k.isEmpty()) k = "plain"; seen.add(k); }
+            if (k != null && k.equals(cur) && i == last + 1) { last = i; continue; }
+            if (cur != null) runs.add((from == last ? "" + from : from + "-" + last) + " " + cur);
+            cur = k; from = i; last = i; }
+        return seen.size() < 2 ? "" : ". Its slots by kind (the window's own code): " + String.join(", ", runs);
+    }
+
     public static String describe(ClaudeEntity g) {
         AbstractContainerMenu menu = g.containerMenu; if (menu == g.inventoryMenu) return "";
         List<String> all = new ArrayList<>(), full = new ArrayList<>(); int own0 = -1, own1 = -1, n = 0;
@@ -646,6 +658,7 @@ public final class Hands {
         StringBuilder sb = new StringBuilder("WINDOW OPEN (" + menuName(menu) + "), its slots: ");
         sb.append(n <= 12 ? String.join(" | ", all) : full.isEmpty() ? "all " + n + " empty" : String.join(" | ", full) + " (the other " + (n - full.size()) + " of " + n + " empty)");
         if (own0 >= 0) sb.append("; your own pack is slots ").append(own0).append("-").append(own1);
+        sb.append(kinds(g, menu));
         if (menu instanceof net.minecraft.world.inventory.MerchantMenu mm) { int i = 1;
             for (var v : g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g)) sb.append(". It is a ").append(BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath()).append(": it has its job"); // (the trades alone didn't say so: with a librarian's two offers open he planned "get the villager out to the lectern so it can claim it", bench 15 by chat 02:34 12-12)
             sb.append(". TRADES: ");
@@ -721,25 +734,26 @@ public final class Hands {
         if (idx < 0 || idx >= menu.slots.size()) return "failed: no slot " + idx + " in this window (it has 0-" + (menu.slots.size() - 1) + ")";
         Slot to = menu.getSlot(idx);
         if (to.container == g.getInventory()) return "failed: slot " + idx + " is my own pack; the window's own slots are the ones to put things in";
-        int left = n, moved = 0;
+        int left = n, moved = 0, used = 0;
         for (int guard = 0; guard < 6 && left > 0; guard++) {
             int src = -1; for (int i = 0; i < menu.slots.size(); i++) { Slot sl = menu.getSlot(i); if (sl.container == g.getInventory() && sl.getItem().is(item) && sl.mayPickup(g)) { src = i; break; } }
             if (src < 0) break;
             ItemStack probe = menu.getSlot(src).getItem(); int k = probe.getCount();
-            boolean takes = to.mayPlace(probe); String was = stack(to.getItem()); // (a slot that takes nothing may still act on the click: a mod's slot that only marks a thing is set by it, so the click is made and its effect read)
+            String was = stack(to.getItem()); boolean takes = to.mayPlace(probe); // (a slot that takes nothing may still act on the click: a mod's slot that only marks a thing is set by it, so the click is made and its effect read)
             if (!takes && moved > 0) return "put " + moved + " " + Knowledge.id(item) + " in slot " + idx;
-            int before = to.getItem().is(item) ? to.getItem().getCount() : 0;
+            int before = to.getItem().is(item) ? to.getItem().getCount() : 0, mine0 = g.inventory.count(x -> x.is(item));
             menu.clicked(src, 0, ClickType.PICKUP, g); // the stack on his cursor
             if (left >= k) menu.clicked(idx, 0, ClickType.PICKUP, g); else for (int j = 0; j < left; j++) menu.clicked(idx, 1, ClickType.PICKUP, g); // all of it, or one at a time
             if (!menu.getCarried().isEmpty()) menu.clicked(src, 0, ClickType.PICKUP, g); // the rest back where it was
             stow(g, menu);
-            int went = (to.getItem().is(item) ? to.getItem().getCount() : 0) - before;
+            int went = (to.getItem().is(item) ? to.getItem().getCount() : 0) - before, gone = mine0 - g.inventory.count(x -> x.is(item));
+            if (takes && went <= 0 && gone > 0 && !to.getItem().is(item)) { went = gone; used += gone; } // (gone from his pack, not in the slot: the slot used it up, as a burn slot does)
             if (!takes) return !stack(to.getItem()).equals(was) ? "clicked slot " + idx + " with " + Knowledge.id(item) + ": it shows " + stack(to.getItem()) + " now" : "failed: slot " + idx + " doesn't take " + Knowledge.id(item) + takers(g, menu, probe);
             if (went <= 0) break;
             left -= went; moved += went;
         }
         if (moved == 0) return "failed: couldn't put " + Knowledge.id(item) + " in slot " + idx + " (" + (g.inventory.count(x -> x.is(item)) == 0 ? "none in my pack" : "the slot is full or holds something else") + ")";
-        return "put " + moved + " " + Knowledge.id(item) + " in slot " + idx;
+        return "put " + moved + " " + Knowledge.id(item) + " in slot " + idx + (used > 0 ? ": the slot used " + (used == moved ? "it" : used) + " up (gone from it, as that slot does)" : "");
     }
 
     /** The window's slots that take a thing, for a put that named one that doesn't. */
@@ -807,7 +821,7 @@ public final class Hands {
                 case "close": g.closeContainer(); ClaudeMod.LOGGER.info("[Claude hands] gui close: the {} closed (Hands.gui)", menuName(menu)); return "closed the window";
                 case "take": { int slot = -1; if (w[1].matches("\\d+")) slot = Integer.parseInt(w[1]); else { Item want = ClaudeLife.item(w[1]); // (by name: the first of the window's own slots that holds it)
                         if (want == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1]));
-                        for (int i = 0; i < menu.slots.size() && slot < 0; i++) if (menu.getSlot(i).container != g.getInventory() && menu.getSlot(i).getItem().is(want)) slot = i;
+                        for (int i = 0; i < menu.slots.size(); i++) { Slot ws = menu.getSlot(i); if (ws.container == g.getInventory() || !ws.getItem().is(want)) continue; if (slot < 0) slot = i; if (ws.mayPickup(g)) { slot = i; break; } } // (one that gives it: a slot that only marks the thing shows it too, and gives nothing: a condenser's target, its 32 iron in the slot beside)
                         if (slot < 0) return refuse("gui", what, "no " + Knowledge.id(want) + " in this window's slots. " + describe(g)); }
                     int brew = menu instanceof net.minecraft.world.inventory.BrewingStandMenu bm && slot < 3 ? bm.getBrewingTicks() : 0;
                     if (brew > 0 && !(w.length > 2 && w[2].equals("now"))) { // a bottle still brewing: he waits it out at the stand, as a player watches the bubbles, then takes it (bench 6: "let the brew finish, then take" took at once, three rounds running)

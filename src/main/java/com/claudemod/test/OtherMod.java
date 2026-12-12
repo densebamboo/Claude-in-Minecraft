@@ -32,6 +32,34 @@ public final class OtherMod {
         @Override public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return s.copy(); } });
     public static final DeferredBlock<Block> GRINDER = BLOCKS.registerSimpleBlock("grinder", BlockBehaviour.Properties.of().strength(2f));
     public static final DeferredItem<BlockItem> GRINDER_ITEM = ITEMS.registerSimpleBlockItem("grinder", GRINDER);
+    // (stage 2140) an altar whose window works as some mods' do: slot 0 only marks what it is set to (a click with a thing shows a copy; nothing can be taken from it), slot 1 burns what is put in (it is gone from the slot), slot 2 gives 4 of the marked thing for each one burnt
+    static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(net.minecraft.core.registries.Registries.MENU, ID);
+    public static final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<AltarMenu>> ALTAR_MENU = MENUS.register("altar", () -> new net.minecraft.world.inventory.MenuType<>(AltarMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    public static final DeferredBlock<Block> ALTAR = BLOCKS.register("altar", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.player.Player p, net.minecraft.world.phys.BlockHitResult hit) {
+            if (!level.isClientSide) p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new AltarMenu(id, inv), net.minecraft.network.chat.Component.literal("Altar")));
+            return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide); } });
+    public static final DeferredItem<BlockItem> ALTAR_ITEM = ITEMS.registerSimpleBlockItem("altar", ALTAR);
+    public static final class AltarMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+        final net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(3);
+        public AltarMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(ALTAR_MENU.get(), id);
+            addSlot(new MarkSlot(box, 0, 20, 20)); addSlot(new BurnSlot(box, 1, 50, 20)); addSlot(new OutSlot(box, 2, 80, 20));
+            for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, 9 + r * 9 + c, 8 + c * 18, 84 + r * 18));
+            for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, c, 8 + c * 18, 142)); }
+        @Override public void clicked(int slot, int button, net.minecraft.world.inventory.ClickType type, net.minecraft.world.entity.player.Player p) {
+            if (slot == 0) { box.setItem(0, getCarried().isEmpty() ? net.minecraft.world.item.ItemStack.EMPTY : getCarried().copyWithCount(1)); return; } // (set by what the cursor holds, which stays on it)
+            super.clicked(slot, button, type, p); }
+        @Override public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player p, int i) { return net.minecraft.world.item.ItemStack.EMPTY; }
+        @Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return true; }
+        @Override public void removed(net.minecraft.world.entity.player.Player p) { super.removed(p); if (!p.level().isClientSide) p.getInventory().placeItemBackInInventory(box.removeItemNoUpdate(2)); }
+        final class MarkSlot extends net.minecraft.world.inventory.Slot { MarkSlot(net.minecraft.world.Container c, int i, int x, int y) { super(c, i, x, y); }
+            @Override public boolean mayPlace(net.minecraft.world.item.ItemStack s) { return false; } @Override public boolean mayPickup(net.minecraft.world.entity.player.Player p) { return false; } }
+        final class BurnSlot extends net.minecraft.world.inventory.Slot { BurnSlot(net.minecraft.world.Container c, int i, int x, int y) { super(c, i, x, y); }
+            @Override public void set(net.minecraft.world.item.ItemStack s) { if (s.isEmpty()) return; var mark = box.getItem(0);
+                if (!mark.isEmpty()) { var out = box.getItem(2); box.setItem(2, mark.copyWithCount(Math.min(64, (out.is(mark.getItem()) ? out.getCount() : 0) + 4 * s.getCount()))); } setChanged(); } } // (burnt: never kept in the slot)
+        final class OutSlot extends net.minecraft.world.inventory.Slot { OutSlot(net.minecraft.world.Container c, int i, int x, int y) { super(c, i, x, y); }
+            @Override public boolean mayPlace(net.minecraft.world.item.ItemStack s) { return false; } }
+    }
 
     /** A machine's recipe as mods write them: no grid, so the game's getIngredients() says nothing of it; what it takes and wants stands only in its own data. */
     public record Grinding(net.minecraft.world.item.crafting.Ingredient ingredient, int count, String heat, net.minecraft.world.item.ItemStack result) implements net.minecraft.world.item.crafting.Recipe<net.minecraft.world.item.crafting.SingleRecipeInput> {
@@ -59,7 +87,7 @@ public final class OtherMod {
     static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> MOBS = DeferredRegister.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, ID);
     /** A mob of the mod's own that drops the plate (data/othermod/loot_table/entities): none ever stands in a stage, so its drop is a search where the ore in sight is a walk. */
     public static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<net.minecraft.world.entity.monster.Zombie>> RUBY_CRAWLER = MOBS.register("ruby_crawler", () -> net.minecraft.world.entity.EntityType.Builder.<net.minecraft.world.entity.monster.Zombie>of(net.minecraft.world.entity.monster.Zombie::new, net.minecraft.world.entity.MobCategory.MONSTER).build("ruby_crawler"));
-    public static void register(IEventBus bus) { BLOCKS.register(bus); ITEMS.register(bus); TYPES.register(bus); SERIALIZERS.register(bus); MOBS.register(bus);
+    public static void register(IEventBus bus) { BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus); TYPES.register(bus); SERIALIZERS.register(bus); MOBS.register(bus);
         bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(RUBY_CRAWLER.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().build()));
         // The grinder keeps a "setting slot" on its top and the upper part of each side, as some mods' blocks do on a face: an empty hand's click there is taken before the block gets it and nothing comes of it; lower down the grinder hands out a dust (stage 2060).
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {

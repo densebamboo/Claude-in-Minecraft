@@ -10672,6 +10672,7 @@ public final class ClaudeBodyTest {
             case 2060: return st2060(stage, t, c, h, level, mock);
             case 2061: return st2061(stage, t, c, h, level, mock);
             case 2062: return st2062(stage, t, c, h, level, mock);
+            case 2140: return st2140(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -35367,6 +35368,29 @@ public final class ClaudeBodyTest {
                 hEnd(c, level, o);
                 check(in == 6, "the hopper a block up, a block over it, holds " + in + " of his 6 wheat after 20 s; he threw from " + String.format("%.1f", off) + " off; last: " + last);
                 pass(stage, t, "8 wheat tossed onto a hopper 4 off and taken by it; 6 more onto one a block up with a block over it, from " + String.format("%.1f", off) + " off");
+            }
+        }
+        return true;
+    }
+
+    private static String s2140Put = "";
+    /** Stage 2140: a window that works as a mod's own (ProjectE's condenser and transmutation table, the user 12-12: "the project e ones should be handled"). The stand-in's altar: slot 0 only marks a thing (a click with it shows a copy, nothing can be taken from it), slot 1 burns what is put in (gone from the slot), slot 2 gives 4 of the marked thing for each one burnt. "gui put ruby_dust 0", "gui put ruby 1", "gui take ruby_dust 8": the burn is said as done (it was "failed: couldn't put ruby in slot 1": nothing stayed in the slot), the take by name goes to the slot that gives it (it went to the marker, "its cost isn't met", with 32 iron waiting beside it in the condenser), and the window names its slots' kinds by its own code ("all 27 empty" said nothing of which one burns). In 20 s. */
+    private static boolean st2140(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), altar = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2140Put = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(altar, OtherMod.ALTAR.get().defaultBlockState(), 3); c.getInventory().items.set(0, new ItemStack(OtherMod.RUBY.get(), 2)); c.getInventory().items.set(1, new ItemStack(OtherMod.RUBY_DUST.get())); }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "othermod:altar", 1, "gui", "put ruby_dust 0", 1, "gui", "put ruby 1", 2, "gui", "take ruby_dust", 8), "burn your rubies into dust at the altar");
+        if (t[0] > 30) {
+            if (c.lastSkillLine != null && c.lastSkillLine.startsWith("gui put ruby ")) s2140Put = c.lastSkillLine;
+            int dust = c.inventory.count(x -> x.is(OtherMod.RUBY_DUST.get())), ruby = c.inventory.count(x -> x.is(OtherMod.RUBY.get()));
+            if (dust >= 9 && hIdle(c) || t[0] >= 30 + 20 * 20) {
+                String last = c.lastSkillLine, kinds = c.containerMenu instanceof OtherMod.AltarMenu ? com.claudemod.director.Hands.describe(c) : "";
+                c.closeContainer(); level.setBlock(altar, Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o);
+                check(!s2140Put.isEmpty() && !s2140Put.contains("failed") && s2140Put.contains("used"), "the 2 rubies burnt in slot 1 weren't said as put (nothing stays in a slot that burns): " + s2140Put);
+                check(dust >= 9 && ruby == 0, "the altar's 8 dust never reached his pack (" + dust + " dust, " + ruby + " ruby on him): the take by name went to the marker, which shows the dust and gives none; last: " + last);
+                check(kinds.contains("mark") && kinds.contains("burn") && kinds.contains("out"), "the window doesn't name its slots' kinds by its own code: " + kinds);
+                pass(stage, t, "a marker set, a burn slot said as used, the dust taken from the slot that gives it, the slots' kinds named");
             }
         }
         return true;

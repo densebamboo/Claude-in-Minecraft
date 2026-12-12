@@ -168,6 +168,7 @@ final class RequestScene {
      * it is the game's own mock, as before.
      */
     @SuppressWarnings("unchecked")
+    private static boolean synced;
     static ServerPlayer them(GameTestHelper h) {
         boolean pack = net.neoforged.fml.ModList.get().getMods().stream().anyMatch(m -> !java.util.Set.of("minecraft", "neoforge", com.claudemod.ClaudeMod.MODID).contains(m.getModId()));
         if (!pack) return h.makeMockServerPlayerInLevel();
@@ -191,6 +192,9 @@ final class RequestScene {
             ((java.util.Map<java.util.UUID, ServerPlayer>) byUuid.get(list)).put(p.getUUID(), p);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException("the mock player couldn't join the player list", e); }
         h.getLevel().addNewPlayer(p);
+        if (!synced) { synced = true; long t0 = System.currentTimeMillis(); // a join's datapack sync, which this join by hand skips (PlayerList.placeNewPlayer posts it): mods that work out their data on it (a pack's EMC values) never had, and its machines took nothing
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.OnDatapackSyncEvent(server.getPlayerList(), p));
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] the mock player's join synced the data packs, as a real join does ({} ms) (RequestScene.them)", System.currentTimeMillis() - t0); }
         return p;
     }
     /** That player logs off (the scenario over). */

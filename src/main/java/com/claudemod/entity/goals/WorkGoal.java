@@ -1481,6 +1481,7 @@ public class WorkGoal extends Goal {
             if (plan != null) { // a way on foot the vanilla path missed (over a ledge, through an open door): its waypoints
                 var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, net.minecraft.world.item.Items.COBBLESTONE, pos, within);
                 if (tasks.size() > 1) { queueWay(tasks, "WorkGoal.walkTo"); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] route to {} found on foot ({} walks, {} waypoints): acts {} -> {} (WorkGoal.walkTo)", pos.toShortString(), plan.walks(), tasks.size() - 1, plan.acts(), tasks); return true; }
+            } else if (pickFirst(pos, within)) { return true;
             } else if (towerTo(pos, feetCell, scaff0)) { return true;
             } else if (bendWay(pos, within, feetCell, scaff0, mode)) { return true;
             } else if (scaff0.isEmpty() && chestBlocks(pos, within)) { return true;
@@ -2475,6 +2476,20 @@ public class WorkGoal extends Goal {
         plugLeaveTick = g.tickCount; leaveAway = true; try { return leaveCover(600); } finally { leaveAway = false; }
     }
     private boolean leaveAway; // (leaveCover asked from behind his plug: only tunnels that end 16+ from every one of them)
+    private int pickFirstTick = -100000, pickFirstTries;
+    /** No way, and no pickaxe on him, but the makings of one (logs, planks, cobble): the pick first, at a table of his or one put down, then the walk again. His planner counts only the tools he holds, so a way to dig was never weighed. Three goes a minute (the table, the craft, the walk). Live 21:13 12-11 World 19: his iron pick broken, logs on him, 'no way' 35 off his portal, and on with a search unfed; stage 2102. */
+    private boolean pickFirst(BlockPos pos, double within) {
+        if (g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0) return false;
+        if (g.tickCount - pickFirstTick > 20 * 60) { pickFirstTick = g.tickCount; pickFirstTries = 0; }
+        if (++pickFirstTries > 3) return false;
+        int q0 = g.tasks.size(); boolean made = com.claudemod.director.ClaudeLife.craftToolNow(g, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        int added = g.tasks.size() - q0; if (!made && added <= 0) return false; // (nothing on him to make one from)
+        if (made) { com.claudemod.entity.nav.ActionPath.forget(g); plannedAt().remove(pos.immutable()); } // (his planner's 'no way' of a second ago was worked out with no pick: asked afresh, past the 3 s a spot's plans keep apart)
+        java.util.List<Task> head = new java.util.ArrayList<>(); for (int i = 0; i < added; i++) head.add(g.tasks.pollFirst()); // (the table's walk or its putting down, queued first: the walk again behind them)
+        g.tasks.addFirst(new Task.GoTo(pos, within)); for (int i = head.size() - 1; i >= 0; i--) g.tasks.addFirst(head.get(i));
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] no way to {} and no pickaxe on him: {} first, then the walk again (WorkGoal.pickFirst)", pos.toShortString(), made ? "a pick made on the spot" : "the table for one");
+        return true;
+    }
     private String plugHoldWhy = ""; private int plugHeldSince = -1; // (when the walks back among them began to be held)
     private java.util.Set<BlockPos> plugCells; private java.util.List<java.util.UUID> plugFrom; private int plugSaid = -100000; // his escape plug and what he fled through it (lazy: fields added live start null)
     private Task digBestFor; private float digBest; private int digBestTick; // (the dig's crack and when it last rose: the 45 s clock spares a dig still cracking)

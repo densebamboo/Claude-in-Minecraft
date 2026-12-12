@@ -11477,6 +11477,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
@@ -42506,6 +42507,25 @@ public final class ClaudeBodyTest {
             check(shut, "his plug opened with the zombie across it (at " + c.blockPosition().toShortString() + ", " + (t[0] - s2101Plugged) / 20 + " s after it went in)");
             if (off >= 8 && shut) { String at = c.blockPosition().toShortString(); s2101Z.discard(); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20); pass(stage, t, "off by a tunnel to " + at + ", " + (int) off + " from his plug, in " + (t[0] - 14) / 20 + " s, the plug shut"); return true; }
             if (t[0] >= 14 + 20 * 60) { String now = String.valueOf(c.currentTask); s2101Z.discard(); c.tasks.clear(); c.skillQueue.clear(); c.setHealth(20); c.getFoodData().setFoodLevel(20); check(false, "a minute behind his plug at health 4 with nothing to eat and the zombie 5 off across it: still " + (int) off + " from where he stood, doing " + now); }
+        }
+        return true;
+    }
+    /** Stage 2102 (live 21:13 12-11 World 19: his iron pick broken, logs on him, the walk to his portal 35 off 'no way with every planner', and he went on searching unfed): shut in a stone pocket with 8 logs and no pickaxe, a walk to the next pocket 12 off: he makes a pick and digs there. In 90 s. */
+    private static boolean st2102(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(1, 2, 2)), goal = h.absolutePos(new BlockPos(13, 2, 2));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            for (int x = -6; x <= 22; x++) for (int z = -6; z <= 10; z++) for (int y = 0; y <= 8; y++) { boolean pocket = z >= 1 && z <= 3 && y >= 2 && y <= 4 && (x >= 0 && x <= 2 || x >= 12 && x <= 14); level.setBlock(h.absolutePos(new BlockPos(x, y, z)), pocket ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2); }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            level.setDayTime(1000); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 8)); c.getInventory().add(new ItemStack(Items.BREAD, 6));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) c.tasks.add(new Task.GoTo(goal, 1.0));
+        if (t[0] > 20) {
+            int picks = c.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem); double off = Math.sqrt(c.blockPosition().distSqr(goal));
+            if (off <= 2.5) { c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; check(picks > 0, "there with no pickaxe on him (dug by hand?)"); pass(stage, t, "a pick made (" + picks + " on him) and dug through to the next pocket in " + (t[0] - 20) / 20 + " s"); return true; }
+            if (t[0] >= 20 + 20 * 90) { String now = String.valueOf(c.currentTask); c.tasks.clear(); c.skillQueue.clear(); check(false, "90 s shut in stone with 8 logs and no pickaxe: " + (int) off + " from the next pocket, " + picks + " pick(s) on him, doing " + now + ", last " + c.lastSkillLine); }
         }
         return true;
     }

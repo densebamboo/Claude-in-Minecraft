@@ -226,7 +226,7 @@ public final class Decide {
         double toDark = Math.max(0, dark - tod) / 20.0;
         int hostiles = hostilesKnown(g);
         String best = "hole"; BlockPos to = null; double bestS = holeS(tod);
-        if (com.claudemod.director.ClaudeLife.nightGearNo(g, level, me, !roamsOut(g) && !walksOff(g)) == null) { best = "carry on out here"; bestS = 0; said.add("carry on out here ~0 s (the night's no danger to him as he is)"); }
+        if (com.claudemod.director.ClaudeLife.nightGearNo(g, level, me, !roamsOut(g) && !walksOff(g)) == null) { if (fitForNight(g)) { best = "carry on out here"; bestS = 0; said.add("carry on out here ~0 s (the night's no danger to him as he is)"); } else said.add("carry on out here out (health " + (int) g.getHealth() + ", nothing to heal on: one hit from the end)"); }
         java.util.List<Object[]> spots = new java.util.ArrayList<>();
         for (BlockPos b : g.myStations) if (level.isLoaded(b) && level.getBlockState(b).is(net.minecraft.tags.BlockTags.BEDS)) spots.add(new Object[] {"his bed", b, 0.0});
         if (g.house != null && g.house.shellStands(level) && level.getBlockState(g.house.bedHead()).is(net.minecraft.tags.BlockTags.BEDS)) spots.add(new Object[] {"his house's bed", g.house.bedHead(), 0.0});
@@ -255,6 +255,8 @@ public final class Decide {
         return new Object[] {best, to};
     }
 
+    /** Fit to be out in the night past the early game: health shelter.fit_hp (10) or more, or something to heal on (fed to 18, or food on him). Hurt with nothing to heal on, the night is no time for the work whatever he wears: his bed, his mine, a village's beds, and with none of those a hole. Live 23:10-23:14 12-11 World 19: health 4, no meals, armor 15, his lit mine 27 off: 'carry on out here ~0 s (the night's no danger to him as he is)', fishing in the open, phantoms 4 -> half a heart; stage 2104. */
+    public static boolean fitForNight(ClaudeEntity g) { return g.getHealth() >= w("shelter.fit_hp", 10) || g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null; }
     /** The shelter step's night walk: his mine, a bed or a village when one beats the cover here (null: the cover here). */
     public static String nightWalk(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || com.claudemod.director.ClaudeLife.dayHere(level) && !level.isThundering()) return null;

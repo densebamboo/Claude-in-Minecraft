@@ -146,9 +146,9 @@ public final class Kit {
         // a bed by nightfall, and only then the iron for the armor, sword and shield
         Map<Item, Integer> m = new LinkedHashMap<>();
         boolean noBed = g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.BEDS)) == 0 && g.getRespawnPosition() == null; // a bed he's slept in (his spawn point) is a bed, in his pocket or not (he left the mine for wool with a bed standing at its foot)
-        if (noBed && woolForBed(g) != null) m.put(bedChoice(g), 1); // the wool's already in his pocket: one craft, done first
+        if (noBed && (woolForBed(g) != null || woolStored(g) != null)) m.put(bedChoice(g), 1); // the wool's already in his pocket or his chest: one craft, done first
         boolean nookBed = !noBed && g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.BEDS)) == 0 && ClaudeLife.nookWantsBed(g) != null; // a nook of his with no bed: one bed per nook (3 wool of a colour + 3 planks), planned like his first
-        if (nookBed && woolForBed(g) != null) m.put(bedChoice(g), 1);
+        if (nookBed && (woolForBed(g) != null || woolStored(g) != null)) m.put(bedChoice(g), 1);
         { FoodAsk fa = foodAsk(g); if (fa != null) m.put(fa.item(), fa.count()); } // (the food: how much the trip takes, from where it's cheapest, priced: Kit.foodAsk)
         boolean sheepAbout = !g.level().getEntitiesOfClass(Sheep.class, g.getBoundingBox().inflate(48)).isEmpty();
         if ((noBed || nookBed) && sheepAbout && !m.containsKey(bedChoice(g))) m.put(bedChoice(g), 1); // sleeping keeps the phantoms off (3 wool off sheep, 3 planks); no sheep about: the bed waits for the next flock he passes, never a 350-block trek for wool on day one
@@ -454,6 +454,12 @@ public final class Kit {
     static final Item[][] RAW_COOKED = {{Items.PORKCHOP, Items.COOKED_PORKCHOP}, {Items.BEEF, Items.COOKED_BEEF}, {Items.MUTTON, Items.COOKED_MUTTON}, {Items.CHICKEN, Items.COOKED_CHICKEN}, {Items.RABBIT, Items.COOKED_RABBIT}, {Items.COD, Items.COOKED_COD}, {Items.SALMON, Items.COOKED_SALMON}};
 
     /** The wool colour he has 3 or more of (enough for a bed), or null. */
+    /** Three wool of one colour in a chest of his within 64 by his ledger (the user: his chests count in every plan and craft): where, or null. Live 12-11 World 19: 6 white wool in his chest at 41,16,-2, 'no bed: none on him and not 3 wool of one colour', no sleep for days, phantoms 4 -> 0.5 HP; stage 2105. */
+    public static com.claudemod.entity.life.ChestLedger.Spot woolStored(ClaudeEntity g) {
+        if (!(g.level() instanceof net.minecraft.server.level.ServerLevel level)) return null;
+        for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(net.minecraft.tags.ItemTags.WOOL))) if (sp.count() >= 3 && sp.dist() <= 64) return sp;
+        return null;
+    }
     public static String woolForBed(ClaudeEntity g) {
         for (net.minecraft.world.item.DyeColor c : net.minecraft.world.item.DyeColor.values()) {
             Item wool = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(c.getName() + "_wool"));
@@ -468,6 +474,7 @@ public final class Kit {
             Item wool = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(c.getName() + "_wool"));
             if (g.inventory.count(s -> s.is(wool)) >= 3) return net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(c.getName() + "_bed"));
         }
+        { var ws = woolStored(g); if (ws != null) { Item bed = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ws.item()).getPath().replace("_wool", "_bed"))); if (bed != Items.AIR) return bed; } } // (the colour his stored wool makes)
         var sheep = g.level().getEntitiesOfClass(Sheep.class, g.getBoundingBox().inflate(48), s -> s.isAlive() && !s.isSheared());
         if (!sheep.isEmpty()) { // the colour there's most of round here (the nearest one was a black sheep: he walked 150 blocks looking for two more)
             int[] n = new int[16]; for (Sheep sh : sheep) n[sh.getColor().getId()]++;

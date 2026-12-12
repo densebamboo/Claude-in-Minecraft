@@ -187,6 +187,19 @@ public final class HuntPatrol {
     /** At his own health, armor and food. */
     public static double fightS(ClaudeEntity g) { return fightS(g, g.getHealth(), g.getArmorValue(), g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS), false); }
 
+    private static Map<UUID, Integer> huntMealsSaid;
+    /** On the pearl hunt in the Nether with meals for the way home and one over (a meal per nether.meal_blocks, 320, of the walk to his nearest portal there; never under pearls.min_meals, 3): the trip packing rule's 6-meal line doesn't send him home, pearls.next weighs the hunt against the trip as it already does ("get ready first" there is that trip and the kit). Live 00:39 12-12 World 19: in the warped forest it took him 20 h to find, 6 endermen within 48, 1 pearl, health and hunger full, 5 meals: "home through his portal for food", 502 blocks; the hunt had just priced the enderman 33 off at ~86 s against ~980 s for home. Stage 2106. */
+    public static boolean huntOnMeals(ClaudeEntity g, ServerLevel level, int meals) {
+        if (level.dimension() != net.minecraft.world.level.Level.NETHER || g.lastStep == null || !g.lastStep.skill().equals("ender_pearls")) return false;
+        var portal = PortalMap.net(g).portals.stream().filter(p0 -> PortalMap.NETHER.equals(p0.dim)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
+        double home = portal == null ? 0 : Math.sqrt(portal.at.distSqr(g.blockPosition()));
+        int keep = Math.max((int) w("pearls.min_meals", 3), (int) Math.ceil(home / w("nether.meal_blocks", 320)) + (int) w("nether.home_margin_meals", 1));
+        if (meals < keep) return false;
+        if (huntMealsSaid == null) huntMealsSaid = new HashMap<>();
+        Integer said = huntMealsSaid.get(g.getUUID()); if (said == null || g.tickCount - said > 20 * 60 || g.tickCount < said) { huntMealsSaid.put(g.getUUID(), g.tickCount);
+            ClaudeMod.LOGGER.info("[Claude life] {} meal(s) left in the_nether on the pearl hunt: on with it, home at under {} (the way to his portal {} blocks is ~{} meal(s), one over; the hunt's own pricing weighs the trip) (HuntPatrol.huntOnMeals)", meals, keep, (int) home, (int) Math.ceil(home / w("nether.meal_blocks", 320))); }
+        return true;
+    }
     public static Next decide(ClaudeEntity g, ServerLevel level, boolean nether) {
         java.util.List<Decide.Option> opts = new ArrayList<>(); Map<String, Next> acts = new HashMap<>();
         double sprint = Decide.sprint(), road = nether ? com.claudemod.entity.nav.NetherRoute.offRoad(g) : 1.2;

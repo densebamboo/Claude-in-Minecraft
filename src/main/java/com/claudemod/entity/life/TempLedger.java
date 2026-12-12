@@ -396,6 +396,7 @@ public final class TempLedger {
         }
         if (cleanupWaits(g)) return; // preserve the ledger above; optional recovery waits for his own urgent needs
         if (leaving(g, level)) return; // setting off past blocks of his he's done with: back up first ("clear before he leaves")
+        if (onFarWalk(g, level)) { int before = g.tasks.size(); tidy(g, level, true); if (g.tasks.size() != before) return; } // on a walk that takes him away, blocks of his within 24 he can't reach from here: the same priced choice as idle, now (below)
         if ((g.tickCount / 20) % 5 == 0 && idle(g, level)) { // every 5 s, idle: a batch of his blocks back up, or a tree he owes
             BlockPos under = g.blockPosition().below(); Entry ue = book(g).get(under);
             BlockPos spawnerBy = ue != null && ("cover".equals(ue.why) || "nerd-pole".equals(ue.why)) ? Perception.seenSpawner(g, level, under, 16) : null; // a cover by a spawner he has seen: its mobs come back whether he knows of one yet or not (a relaunch empties what he knows; live 07:12:14 11-12, down his cover by the blaze spawner 13 off on the first tick, shot 11 s on; stage 1610)
@@ -450,6 +451,9 @@ public final class TempLedger {
         final BlockPos at = first.pos; List<Entry> batch = new ArrayList<>();
         for (Entry e : book(g).values()) if (e.pos.distSqr(at) <= 6 * 6 && due.test(e)) batch.add(e);
         batch.sort(Comparator.comparingInt((Entry e) -> -e.pos.getY())); // top down
+        { java.util.Set<BlockPos> in = new java.util.HashSet<>(); for (Entry e : batch) in.add(e.pos); boolean cut = true; // a stack of his comes down from its top: a block with one of his over it that isn't coming down now stays for the walk-time tidy (the two lowest of a 4-pillar taken from 12 off, then its top: the third hung in the air and 'a drop of 2+ under it' kept it for good, stage 2103's 1 in 3 runs)
+          while (cut) { cut = false; for (var it = batch.iterator(); it.hasNext();) { Entry e = it.next(); BlockPos up = e.pos.above(); if (has(g, up) && !in.contains(up) && !level.getBlockState(up).canBeReplaced()) { it.remove(); in.remove(e.pos); cut = true; } } }
+          if (batch.isEmpty()) return false; }
         { var wp = com.claudemod.entity.nav.ActionPath.plan(g, level, me, go.pos(), 1.5, false, 3000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, null, 0); // the walk's own way out from here, over what stands now: a block of his it stands on or jumps from is the walk's, it stays (taken, the walk climbed back by it and put it back, live 15:56:17 11-12 D2D 155908-89; stage 1634)
           if (wp != null) { java.util.Set<BlockPos> uses = new java.util.HashSet<>(); for (var act : wp.acts()) { if (act instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w) uses.add(w.feet().below()); else if (act instanceof com.claudemod.entity.nav.ActionPath.Act.Leap l) { uses.add(l.from().below()); uses.add(l.land().below()); } }
             List<Entry> walks = new ArrayList<>(); for (Entry e : batch) if (uses.contains(e.pos)) walks.add(e);
@@ -472,9 +476,18 @@ public final class TempLedger {
                 && Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty();
     }
 
+    /** On a walk whose end is 48+ off (he's leaving here), fit for a detour, nothing hostile he knows of within 12: the walk-time tidy may ask. The user 12-11: "he's littering a bit": a 13-block cover tower at 29,71,-63 left when gear_up sent him 293 off (a zombie 3 off when he came down, and his idle tidy never got a turn after); leaving() takes only what's in reach. Stage 2103. */
+    static boolean onFarWalk(ClaudeEntity g, ServerLevel level) {
+        if (!g.onGround() || g.getHealth() < 14 || g.getFoodData().getFoodLevel() < 10 || g.planning || g.holdingNight() || g.holdingCover() || g.staying || book(g).isEmpty()) return false;
+        Task.GoTo go = g.currentTask instanceof Task.GoTo c0 ? c0 : g.currentTask == null && g.tasks.peek() instanceof Task.GoTo n ? n : null; if (go == null) return false;
+        BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
+        return dest.distSqr(g.blockPosition()) > 48 * 48 && Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty();
+    }
     /** Idle: the nearest batch of his temporary blocks within 48 (top down), and back in his pack. */
-    static void tidy(ClaudeEntity g, ServerLevel level) {
-        Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
+    static void tidy(ClaudeEntity g, ServerLevel level) { tidy(g, level, false); }
+    /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. */
+    static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) {
+        Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
         for (Entry e : book(g).values()) {
             if (!level.isLoaded(e.pos) || level.getBlockState(e.pos).canBeReplaced() || !his(level, e) || !doneWith(g, level, e, false) || !takeable(g, level, e)) continue;
             if (e.triedAt >= 0 && g.tickCount - e.triedAt < 40) continue; // just queued
@@ -505,6 +518,9 @@ public final class TempLedger {
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
           var later = Decide.Option.of("leave them for now", leave, "their worth and the litter; weighed again in a minute");
           if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; } }
+        if (onWalk) { if (g.currentTask instanceof Task.GoTo go) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (the walk again once they're up)
+            g.tasks.addFirst(new Task.Pickup(80)); for (int i = batch.size() - 1; i >= 0; i--) { Entry e = batch.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
+            ClaudeMod.LOGGER.info("[Claude temp] on his way off, {} of his temporary blocks at {} ({} off): back up first, then the walk again: {} (TempLedger.tidy)", batch.size(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())), batch); return; }
         for (Entry e : batch) { g.tasks.add(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
         g.tasks.add(new Task.Pickup(80));
         g.noteDoing("taking up the blocks i put down at " + at.toShortString());

@@ -11485,6 +11485,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2126: return st2126(stage, t, c, h, level, mock);
             case 2123: return st2123(stage, t, c, h, level, mock);
             case 2125: return st2125(stage, t, c, h, level, mock);
             case 2124: return st2124(stage, t, c, h, level, mock);
@@ -43784,6 +43785,22 @@ public final class ClaudeBodyTest {
             check(fa != null && fa.item() == Items.COOKED_COD && fa.count() <= raw, "the stage's own kit: short of trip food with 4 raw cod on him, the ask should be his cod cooked: " + (fa == null ? "none" : fa.count() + " " + fa.item()) + " (it proves nothing)");
             check(rc.contains("cooked, not a hunt") && walks == 0, "the kit's food is the 4 raw cod on him, none in sight: a search leg for more: \"" + rc + "\" (" + walks + " walk(s) queued)");
             pass(stage, t, "collect cod with the kit's cod on him raw: " + rc);
+        }
+        return true;
+    }
+    /** Stage 2126 (live 06:24:09-06:26:54 12-12, World 19: his pile back on him 526 blocks short of the stronghold, 13 eyes, full diamond armor, a diamond sword, a shield, a bucket, an iron pickaxe: "NEXT: the dragon kit: full diamond armor and tools, a shield, a bucket (missing diamond_pickaxe, 6 cooked_beef)" and "obtain diamond_pickaxe -> strip_mine diamond_ore 3 ... have 2 (bag+chests)": a mining trip for one diamond, his mine 990 blocks behind him). The diamond pick was the obsidian's; past the Nether nothing on the way to the dragon is mined that iron doesn't mine. The dragon kit asks no pick of him while he holds one of iron or better; with none it still asks one. */
+    private static boolean st2126(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.getInventory().clearContent(); }
+        if (t[0] == 5) {
+            for (net.minecraft.world.item.Item a : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}) c.setItemSlot(((net.minecraft.world.item.ArmorItem) a).getEquipmentSlot(), new ItemStack(a));
+            for (ItemStack it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.TORCH, 64), new ItemStack(Items.COAL, 32), new ItemStack(Items.WHITE_BED), new ItemStack(Items.ENDER_EYE, 13), new ItemStack(Items.IRON_PICKAXE)}) c.getInventory().add(it);
+            var m = com.claudemod.director.Kit.missing(c, true);
+            c.getInventory().clearOrCountMatchingItems(st -> st.is(Items.IRON_PICKAXE), 64, c.getInventory());
+            var none = com.claudemod.director.Kit.missing(c, true);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+            check(!m.containsKey(Items.DIAMOND_PICKAXE), "13 eyes, full diamond armor, an iron pickaxe on him: the dragon kit asks a diamond pickaxe (a mining trip for it): " + m);
+            check(none.containsKey(Items.IRON_PICKAXE) || none.containsKey(Items.DIAMOND_PICKAXE), "the same with no pickaxe at all: none asked: " + none);
+            pass(stage, t, "the dragon kit with an iron pickaxe on him: " + m.keySet() + "; with no pickaxe: " + none.keySet());
         }
         return true;
     }

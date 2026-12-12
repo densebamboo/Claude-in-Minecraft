@@ -11485,6 +11485,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2131: return st2131(stage, t, c, h, level, mock);
+            case 2130: return st2130(stage, t, c, h, level, mock);
             case 2129: return st2129(stage, t, c, h, level, mock);
             case 2128: return st2128(stage, t, c, h, level, mock);
             case 2127: return st2127(stage, t, c, h, level, mock);
@@ -44122,6 +44124,78 @@ public final class ClaudeBodyTest {
             check(alive, "died in the sealed stronghold room (at " + at + ")");
             check(in, "not through the doorway that goes nowhere into the corridor behind it in " + s + " s (farthest " + s2129Far + " of 3, at " + at + "); last: " + last);
             pass(stage, t, "through the doorway that goes nowhere into the corridor behind it in " + s + " s (" + bricks + " bricks standing)"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2130: a bridge laid at a player's pace. World 19 (12-10 to 12-12): in the Nether's travel 1.38 h went by under 1.5 blocks a second with a Place in hand, his floors over gaps laid at ~0.7-0.86 blocks a second (stage 816: 14 blocks every 20 s on its bridges; 819: 40 blocks of lake in 67 s). A player sneaking backward lays 1.3 a second. Here: a gap 34 across and 4 deep (no lava: the floor only, no rails), 128 netherrack on him, the bore across it: the 34 inside 27 s, never off it. The ticks of each task over the gap are logged with the result. */
+    private static int s2130T0, s2130In, s2130Out; private static final java.util.Map<String, Integer> s2130By = new java.util.TreeMap<>(); private static final StringBuilder s2130Seq = new StringBuilder();
+    private static boolean st2130(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(9300, 64, 6500), to = o.offset(40, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); s2130In = s2130Out = -1; s2130By.clear(); s2130Seq.setLength(0); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 46; x++) for (int z = -7; z <= 7; z++) for (int y = -6; y <= 8; y++) {
+                boolean open = x >= -3 && x <= 43 && Math.abs(z) <= 4 && y >= 0 && y <= 6 || x >= 3 && x <= 36 && Math.abs(z) <= 4 && y >= -4 && y <= -1;
+                nl.setBlock(o.offset(x, y, z), open ? Blocks.AIR.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState(), 2);
+            }
+            nsKit(c); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 30) { c.tasks.clear(); c.skillQueue.clear(); c.tasks.add(new com.claudemod.entity.life.Task.Bore(to, 64)); s2130T0 = t[0]; }
+        if (t[0] > 30) {
+            double along = c.getX() - o.getX();
+            if (s2130In < 0 && along >= 2.5) s2130In = t[0];
+            if (s2130In >= 0 && s2130Out < 0) { String k = c.currentTask == null ? "none" : c.currentTask.getClass().getSimpleName(); s2130By.merge(k, 1, Integer::sum); if (s2130Seq.length() < 900) s2130Seq.append(k.charAt(0)).append(String.format("%.2f", c.getX() - o.getX())).append(c.isShiftKeyDown() ? "s" : "").append(c.onGround() ? " " : "^ "); }
+            if (s2130Out < 0 && along >= 36.5) s2130Out = t[0];
+            boolean fell = c.getY() < o.getY() - 0.6, there = Math.abs(c.getX() - to.getX() - 0.5) + Math.abs(c.getZ() - to.getZ() - 0.5) <= 3;
+            if (there || fell || !c.isAlive() || t[0] - s2130T0 >= 20 * 90 || (c.currentTask == null && c.tasks.isEmpty() && t[0] - s2130T0 > 40)) {
+                String at = c.blockPosition().toShortString(), now = String.valueOf(c.currentTask); int gapT = s2130Out < 0 ? -1 : s2130Out - s2130In;
+                String prof = "ticks by task over the gap " + s2130By + ", its first ticks " + s2130Seq;
+                ClaudeMod.LOGGER.info("[Claude test] 2130 {}", prof);
+                nsHome(c, h, level);
+                check(!fell, "off the bridge at " + at + " after " + (t[0] - s2130T0) / 20 + " s");
+                check(there, "not across in " + (t[0] - s2130T0) / 20 + " s: at " + at + " now " + now + "; " + prof);
+                check(gapT <= 20 * 27, String.format("too slow: the gap's 34 blocks in %.1f s (%.2f blocks/s, a player sneaking lays 1.3); %s", gapT / 20.0, 34 * 20.0 / Math.max(1, gapT), prof));
+                pass(stage, t, String.format("the gap's 34 blocks floored and crossed in %.1f s (%.2f blocks/s); %s", gapT / 20.0, 34 * 20.0 / Math.max(1, gapT), s2130By)); return true;
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2131: the run's card once the dragon is dead. Live 08:21:55 12-12 (World 19): the dragon died, and the card went on reading "NEXT: the End: the frame filled, in, the crystals first, then the dragon -> fight_dragon": 6 s later a plan "keep the dragon fight going: get a bow", at 08:45 "light_end_portal -> back to the lit end portal", 1,209 blocks walked back toward the stronghold with nothing there to do. The End's own fight record says it (the same record the THE DRAGON line reads): every row is behind him, nothing of the run is next. */
+    private static boolean st2131(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            c.playerGoal = "beat the ender dragon"; c.getInventory().clearContent(); btKit(c); com.claudemod.entity.life.EyeHunt.reset(c);
+            c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 32));
+            com.claudemod.director.Kit.forgetFoodAsk(c); btKit(c);
+        }
+        if (t[0] == 20) {
+            var pm = com.claudemod.entity.life.PortalMap.net(c);
+            BlockPos was = pm.endPortal, wasIn = pm.endWayIn; pm.endPortal = o.offset(40, -40, 0); pm.endWayIn = o.offset(30, -30, 0);
+            String alive = com.claudemod.director.ClaudeLife.dragonPath(c, level); var aliveNext = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+            String dead = "no End fight in this world"; Object deadNext = null; boolean set = false;
+            var end = level.getServer().getLevel(net.minecraft.world.level.Level.END); var fight = end == null ? null : end.getDragonFight();
+            if (fight != null) try {
+                var fk = fight.getClass().getDeclaredField("dragonKilled"); var fp = fight.getClass().getDeclaredField("previouslyKilled"); fk.setAccessible(true); fp.setAccessible(true);
+                boolean k0 = fk.getBoolean(fight), p0 = fp.getBoolean(fight);
+                fk.setBoolean(fight, true); fp.setBoolean(fight, true); set = true;
+                dead = com.claudemod.director.ClaudeLife.dragonPath(c, level); deadNext = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+                fk.setBoolean(fight, k0); fp.setBoolean(fight, p0);
+            } catch (ReflectiveOperationException e) { dead = "the End fight's record couldn't be set: " + e; }
+            pm.endPortal = was; pm.endWayIn = wasIn;
+            c.playerGoal = null; c.getInventory().clearContent(); com.claudemod.entity.life.EyeHunt.reset(c);
+            hEnd(c, level, o);
+            check(alive.contains("NEXT: the End") && aliveNext != null && aliveNext.skill().equals("fight_dragon"), "the End portal lit, the bow and 32 arrows on him, the dragon alive: the next isn't the End, fight_dragon (" + aliveNext + "): " + alive);
+            check(set, "the dragon's death couldn't be set up: " + dead);
+            check(deadNext == null, "the dragon dead: the rules still give a step of the run: " + deadNext);
+            check(!dead.contains("NEXT: ") && !dead.contains("[ ] ") && dead.contains("the dragon is dead"), "the dragon dead: the card still reads a row open or a NEXT: " + dead);
+            pass(stage, t, "the dragon dead: every row of the run behind him, nothing next, no step from the rules");
         }
         return true;
     }

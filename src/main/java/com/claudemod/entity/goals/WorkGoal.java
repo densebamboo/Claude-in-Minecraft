@@ -4467,6 +4467,22 @@ public class WorkGoal extends Goal {
 
     /** A spot on nb's face toward the cell (d points from the cell to nb) that his eyes reach first, within reach, or null: the middle, then toward the edges and corners, the way a player aims at whatever part of the face shows. */
     /** His eye on the face's own side of its plane, or under 0.7 behind it (a lean to the edge shows it, as a player bridging leans out): a ray into the block from further behind is through it (stage 942). shortcut: the lean isn't made, the click is from where he stands; upgrade with an edge-step move. */
+    /** A bridge's next floor block, laid on the move: the cell beside it one up ({@code view}) is the one he's on or the next straight ahead, nothing under the block to click instead. He walks on to where the side of the block under that cell shows (faceSide: a third into the cell), no sneak, at a walk the body's look-aheads take (0.9: under 0.2 a tick), and the click goes in the tick it shows; true while he walks. Was 4 ticks stood still, then a sneak the whole block at 0.6 of a sneak's pace: 27 ticks a block, 0.74 blocks/s (stage 2130; World 19: 1.38 h of Nether travel in Place under 1.5 blocks/s). */
+    private boolean bridgeStride(ServerLevel level, BlockPos pos, BlockPos view) {
+        BlockPos fl = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
+        if (view == null) for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos v = pos.relative(d).above(); if (v.equals(fl) || v.relative(d).equals(fl)) { view = v; break; } }
+        if (view == null || !g.onGround() || g.isInWater() || view.getY() != fl.getY() || pos.getY() != view.getY() - 1) return false;
+        int dx = pos.getX() - view.getX(), dz = pos.getZ() - view.getZ();
+        if (Math.abs(dx) + Math.abs(dz) != 1 || !fl.equals(view) && !fl.equals(view.offset(-dx, 0, -dz))) return false; // (straight on along the bridge: never a walk across a corner of the open)
+        BlockPos nb = view.below();
+        if (!level.getBlockState(pos).canBeReplaced() || !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty() || lavaOverCell(level, pos)) return false; // (a floor on rock is clicked from where he stands)
+        if (!level.getBlockState(nb).isCollisionShapeFullBlock(level, nb) || !level.getBlockState(view).getCollisionShape(level, view).isEmpty() || !level.getBlockState(view.above()).getCollisionShape(level, view.above()).isEmpty()) return false; // (a whole block under that cell: his floor there, its side the face)
+        double along = (g.getX() - (view.getX() + 0.5)) * dx + (g.getZ() - (view.getZ() + 0.5)) * dz;
+        if (along > -0.19) return false; // (its side shows from here: the click's)
+        if (leanFor != null) { g.setShiftKeyDown(false); leanFor = null; }
+        g.getNavigation().stop(); g.getMoveControl().setWantedPosition(view.getX() + 0.5 - dx * 0.02, view.getY(), view.getZ() + 0.5 - dz * 0.02, 0.9); // (the cell's middle: he lets go 0.15 short of it, past where the side shows, and comes to rest well on the block)
+        return true;
+    }
     private static boolean faceSide(Vec3 eye, BlockPos nb, Direction face) { Vec3 c = Vec3.atCenterOf(nb); return (eye.x - c.x) * face.getStepX() + (eye.y - c.y) * face.getStepY() + (eye.z - c.z) * face.getStepZ() - 0.5 > -0.7; }
     /** A block that didn't go in: the steps queued next that stand on it or over it (a walk onto it, the tower off it) go too; he never walks onto a block that isn't there (death 08:09 11-29, 16 down off the vines, stage 1815). */
     private void dropStepsOn(BlockPos p) {
@@ -4895,7 +4911,7 @@ public class WorkGoal extends Goal {
         Vec3 face = Vec3.atCenterOf(pos).add(against.getStepX() * 0.5, against.getStepY() * 0.5, against.getStepZ() * 0.5);
         g.getLookControl().setLookAt(face.x, face.y, face.z);
         g.hold(stack);
-        if (ticks < 5) return false; // a player's right-click pace
+        if (ticks < 5) { bridgeStride(level, pos, null); return false; } // a player's right-click pace (a bridge's next floor block: his walk to where its face shows runs meanwhile, never 4 ticks stood still a block)
         { Boolean aimed = placeAimed(t, stack, level); if (aimed != null) return aimed; } // a planned state (a stair's facing, a door's hinge): the click that gives it
         Vec3 bedAim = null;
         if (stack.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.BedBlock) { // a bed's head goes the way he faces when he clicks: stand behind the foot, click the floor in front, the head runs on along a free cell
@@ -5027,6 +5043,7 @@ public class WorkGoal extends Goal {
                       return true; } }
                 { BlockPos fl = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); // one motion a block, like a player bridging: the cell that sees the face is the one he's on (or the next), at his level or one under; he sneaks to its edge by the cell (vanilla keeps a sneaking player on it) and the place goes in the tick the face comes into view; was a nudge, an exit, a 10-tick wait and the place again, two moves a block, ~1.2 blocks/s (Loops: stages 816/819)
                   if (view != null && ticks <= 30 && view.distSqr(fl) <= 2 && view.getY() <= fl.getY() && fl.getY() - view.getY() <= 1 && Math.abs(pos.getX() - view.getX()) + Math.abs(pos.getZ() - view.getZ()) == 1 && pos.getY() == view.getY() - 1 && g.onGround() && !lavaOverCell(level, pos)) { // (the floor under his next step only: a wall cell at his level is his body's way into what it holds back, lava in 1196)
+                    if (bridgeStride(level, pos, view)) return false; // (still short of where its side shows: a walk there, the sneak only for a face that needs the edge)
                     double ex = view.getX() + 0.5 + (pos.getX() - view.getX()) * 0.72, ez = view.getZ() + 0.5 + (pos.getZ() - view.getZ()) * 0.72;
                     g.getNavigation().stop(); g.setShiftKeyDown(true); leanFor = pos.immutable(); g.getMoveControl().setWantedPosition(ex, view.getY(), ez, 0.6);
                     return false; } }

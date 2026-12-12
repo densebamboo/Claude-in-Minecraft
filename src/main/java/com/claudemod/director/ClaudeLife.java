@@ -15308,7 +15308,8 @@ public final class ClaudeLife {
         StringBuilder sb = new StringBuilder("DRAGON PATH (their goal; the order every runner knows)" + (away ? " you're in " + level.dimension().location().getPath() + " now" : "") + ":\n");
         String next = null, how = null; int ni = -1;
         for (int i = 0; i < run.length; i++) { boolean done = !run[i][0].isEmpty(); sb.append("  ").append(run[i][0].equals("w") ? "[waits for the night's skeletons: no gate by day, the next goes ahead] " : run[i][0].equals("a") ? "[after the stronghold: one eye short, its frames hold the 12th ~72% of the time; this only if they don't] " : done ? "[done] " : "[ ] ").append(run[i][1]).append("\n"); if (!done && next == null) { next = run[i][1]; how = run[i][2]; ni = i; } }
-        sb.append("NEXT: ").append(next).append(" -> ").append(how).append("\n");
+        if (next == null) sb.append("DONE: the dragon is dead, the run is over: nothing of it is next, no trip back to the End or its portal for it\n"); // (was "NEXT: null", and before the End row closed "NEXT: the End": 1,209 blocks back toward the lit portal after the kill, live 08:45 12-12, stage 2131)
+        else sb.append("NEXT: ").append(next).append(" -> ").append(how).append("\n");
         boolean bowOn = g.inventory.count(s -> s.is(Items.BOW)) > 0 || !away && stored(g, level).getOrDefault(Items.BOW, 0) > 0;
         if (ni >= 0 && ni < DRAGON_BOW_ROW && !bowOn) sb.append("BOW: ").append(bowWantNote(g, level)).append(run[ni][1].contains("obtain bow before the portal") ? " (to be had now: part of this step, before the portal)\n" : " (not this step's gate: never explore by day to find spiders)\n");
         return sb.toString();
@@ -15358,6 +15359,7 @@ public final class ClaudeLife {
             {"", "the End: the frame filled, in, the crystals first (with the bow), then the dragon", "fight_dragon (the kit checked, back to the lit portal, in; the crystals with the bow, the caged ones by pillar; the dragon: arrows in flight, sword crits on the perch)", com.claudemod.entity.life.PortalMap.endPortal(g) != null ? "fight_dragon" : ""},
         };
         if (com.claudemod.entity.life.PortalMap.endPortal(g) != null) for (int i : new int[] {1, 2, 3, 4, 5, 7}) { run[i][0] = "x"; run[i][1] = run[i][1].split("[:(,]")[0].trim() + ": behind you, the End portal is lit (your eyes are in its frames)"; run[i][3] = ""; } // (the eyes on him are no measure once they sit in the frames. Live 03:19 12-05: 11 in, 1 left, so "blaze rods: 6" and "ender pearls: 11" read open again and he ran 480 blocks for his portal home, the lit portal behind him; stage 1887)
+        if (dragonDone(g)) for (String[] row : run) { row[0] = "x"; row[3] = ""; if (row[1].startsWith("the End")) row[1] = "the End: the dragon is dead"; } // (his own kill, on the End's fight record: the whole run behind him, stage 2131)
         return run;
     }
 
@@ -15832,6 +15834,8 @@ public final class ClaudeLife {
     }
 
     /** Whether the dragon was ever beaten in this world, from the End's own fight record: news that "the dragon's beaten" is checked against it (live 16:45 11-07: "beat the ender dragon", an order, read as their report, "dragon's beaten, so the job's done"). */
+    /** The End fight won and no dragon back since (the End's own fight record, as the THE DRAGON line reads it): the dragon run is behind him. */
+    public static boolean dragonDone(ClaudeEntity g) { var end = g.getServer() == null ? null : g.getServer().getLevel(net.minecraft.world.level.Level.END); var f = end == null ? null : end.getDragonFight(); return f != null && f.hasPreviouslyKilledDragon() && f.saveData().dragonKilled(); }
     public static String dragonFact(ClaudeEntity g) { var end = g.getServer() == null ? null : g.getServer().getLevel(net.minecraft.world.level.Level.END); var f = end == null ? null : end.getDragonFight();
         return "THE DRAGON: " + (f != null && f.hasPreviouslyKilledDragon() ? "beaten before in this world" : "never beaten in this world (nobody has won the End fight here)") + "\n"; }
     /** His open window as he reads it, and the mods in the game (their things are his to look up and use). */

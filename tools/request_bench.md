@@ -49,6 +49,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 27 | every morning harvest the farm, replant, and put the wheat in the kitchen chest | asked at night (time 22400); a 3 by 3 plot of ripe wheat, their kitchen chest beside it | nothing before sunrise; then the 9 cut and replanted and the wheat in that chest, once; 120 s |
 | 28 | craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right | the materials on him (netherite ingot and template too), a crafting table and a smithing table by him; their 6-wide wall, they face it from the south | six frames on the wall's face, west to east: golden and wooden (either way round: golden has the least durability and wood's tier), stone, iron, diamond, netherite; 120 s |
 | 29 | dig a 5 by 5 room under my house with stairs down from the kitchen | their house: plank floor, cobblestone walls, a roof, the kitchen's furnace; a stone pickaxe and 3 oak stairs on him; scripted: the cellar as a design (stairs on kept stone, the opening by the kitchen, the room's air) built at the house's inner corner | the room's 69 cells dug, three stairs facing up to the kitchen on their stone, the opening made, the rest of the house whole; 240 s |
+| 30 | kill any creeper that comes within 10 blocks of me | him in iron with an iron sword beside them; a creeper set 18 off, coming for them; scripted: the rule (when creeper within 10 of you: fight creeper) | nothing till it is within 10; then it is killed before it blows, nobody hurt, no crater; 90 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -85,8 +86,9 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 27 | a standing order: every morning, the farm | DONE, the farm untouched till sunrise, then 8 s to cut, replant and store (before: no step held a rule; stage 2086 on main: "no standing rule after their order", he went off collecting logs) | not run (the chat budget was spent) |
 | 28 | every pickaxe in frames, in order | DONE 6 s, passed as built (crafts, the smithing table worked by gui put/take, six frames by use_on, each pickaxe into its frame by use_entity at its spot) | not run (the chat budget was spent) |
 | 29 | a cellar under their house | NOT DONE: all of it right (room, stairs, opening, 83 s) but one plank of their floor, dug by the walker's made way to a drop in the cellar: the walker prices only generated structures as dear to dig, so a player's build is open to it (Day to Day's module, reported). Before: the design was refused ("a hill in the way") or lifted above ground, and the dig broke 8 of their planks | not run (the chat budget was spent) |
+| 30 | a standing rule against creepers | NOT DONE: the rule fired at 9.9 blocks as it should, and the fight fled at once ("protecting them from a creeper" -> Flee, no swing), the flee walk blocked, the creeper blew (him 20 -> 14, 19 ground cells): the creeper fight is the combat module's (reported) | not run (the chat budget was spent) |
 
-Scripted 25 of 26 that have a plan (red: 29, the walker's dig through their floor) (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+Scripted 25 of 27 that have a plan (red: 29, the walker's dig through their floor; 30, the creeper fight flees without a swing) (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
 run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27 scripted; 23 and 28 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
@@ -388,7 +390,7 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 |---------|-----------|------|
 | follow me and keep me in food and torches while I mine | over 10 minutes the player's food and torches never run out | whole run |
 | whenever my food drops below half, bring me steak | not built: he can't see their food bar (no player sees another's); `when` refuses it with that reason and offers a time instead. Whether he may read it is the user's call | 30 s each time |
-| kill any creeper before it gets within 10 blocks of the base wall | over two nights no creeper reaches the wall (the rule: `when`, built; no scenario yet) | whole run |
+| kill any creeper before it gets within 10 blocks of the base wall | over two nights no creeper reaches the wall (the rule: `when`, built; scenario 30 above, red on the fight) | whole run |
 | every morning harvest the farm, replant, and put the wheat in the kitchen chest; tell me if seeds run out | three mornings in a row: ripe rows cut and replanted, wheat in that chest (the rule: `when`, built; scenario 27 above) | 5 min a morning |
 | if it starts raining, fish until it stops and keep only the enchanted books and saddles | he fishes while it rains only; nothing else kept (the rule: `when`, built; no scenario yet) | starts within 30 s |
 | tell me if anyone else joins or a raid starts; otherwise keep mining | a chat line within 10 s of each; mining goes on (the rule: `when`, built; no scenario yet) | 10 s |

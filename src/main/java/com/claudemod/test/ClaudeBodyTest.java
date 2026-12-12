@@ -11485,6 +11485,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2125: return st2125(stage, t, c, h, level, mock);
+            case 2124: return st2124(stage, t, c, h, level, mock);
             case 2122: return st2122(stage, t, c, h, level, mock);
             case 2121: return st2121(stage, t, c, h, level, mock);
             case 2119: return st2119(stage, t, c, h, level, mock);
@@ -28470,7 +28472,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 5) {
             for (net.minecraft.world.item.Item a : new net.minecraft.world.item.Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS}) c.setItemSlot(((net.minecraft.world.item.ArmorItem) a).getEquipmentSlot(), new ItemStack(a));
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 7));
-            c.setHealth(20); c.getFoodData().setFoodLevel(20); /* (the health is set at the check: the highest of 12-19 where the fight is broken off; at 20 in iron a lone witch is his to kill since its throws are priced as vanilla throws them, stage 1727) */
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); com.claudemod.entity.life.CombatLog.paceForTest(c, 1.6); /* (the health is set at the check: the highest of 12-19 where the fight is broken off. At his live pace, 1.6 s a swing: at 0.6 s the kill is over before her throws 3 s apart can take 12+ HP, stage 2125, and no health in 12-19 breaks it off) */
             BlockPos me = h.absolutePos(new BlockPos(3, 2, 7)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90f);
             var w = EntityType.WITCH.create(level); BlockPos wp = h.absolutePos(new BlockPos(13, 2, 7)); w.moveTo(wp.getX() + 0.5, wp.getY(), wp.getZ() + 0.5, 90, 0); w.setNoAi(true); level.addFreshEntity(w); hzMob = w;
         }
@@ -28478,7 +28480,7 @@ public final class ClaudeBodyTest {
             int hp = -1; for (int k = 19; k >= 12 && hp < 0; k--) { c.setHealth(k); if (c.work.breaksOff(hzMob) != null) hp = k; } // (at 12+ the "health under 12" let-be doesn't fire: only the price lets her be; at 5 that rule did it alone and the stage tested nothing of this one)
             boolean went = true; String q = "-"; if (hp > 0) { c.setHealth(hp); com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); went = c.tasks.stream().anyMatch(x -> x instanceof Task.Attack); q = String.valueOf(c.tasks); c.tasks.clear(); }
             c.setHealth(20); boolean fightsAt20 = c.work.breaksOff(hzMob) == null; com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); boolean went20 = c.tasks.stream().anyMatch(x -> x instanceof Task.Attack); c.tasks.clear(); // the control: a fight he keeps is started (a lone witch at 20 in iron is his to kill, stage 1727)
-            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); hzMob = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); level.setDayTime(6000);
+            com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); hzMob = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); level.setDayTime(6000);
             check(hp > 0, "setup: doAttack keeps the witch fight at every health 12-19: no health where only the price lets her be");
             check(!went, "on sight at health " + hp + ": after a witch whose fight doAttack breaks off at once (" + q + ")");
             check(!fightsAt20 || went20, "the control: at 20 the fight is kept, yet not started on sight");
@@ -43702,6 +43704,64 @@ public final class ClaudeBodyTest {
             check(rods < 0, "14 blaze powder in his chest at home and a blaze hunt planned for it: " + q + " (\"" + said + "\")");
             check(portal >= 0 && craft >= 0 && portal < craft, "the powder is at home: no trip home before the craft in " + q + " (\"" + said + "\")");
             pass(stage, t, "no blaze hunt for powder he has at home: " + q);
+        }
+        return true;
+    }
+    /** Stage 2124 (death 7 of World 19, live 05:21:49-05:23:23 12-12 at -123,97,-1034, incident 20261212-052323-death-90: full diamond, diamond sword, shield, 13 eyes of ender on him, walking to the stronghold; one witch. "run ~330 s (~5 HP getting away, then keeping away from them): run", the run priced as a sprint out of her reach (flee.witch_hits), and carried out as "escape: out of the shooters' sight at ... (2 off on foot), held there": 33 hides in 94 s, each 2-7 blocks from her and seen again within a second or two as she walked in, poison and two harmings at his hides, 20 -> 0 with no swing in the last 40 s). At 9 HP a run from one witch 8 off, his walk queued behind it, walls to hide behind all round: the escape he picks is no hide in her reach, and 8 s on he is 16 or more from her (or has turned and killed her). */
+    private static net.minecraft.world.entity.monster.Witch s2124W; private static int s2124T, s2124Hid; private static String s2124Kinds;
+    private static boolean st2124(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 22, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2124T = -1; s2124Hid = 0; s2124Kinds = ""; if (s2124W != null) s2124W.discard(); s2124W = null; level.setDayTime(6000); }
+        if (t[0] > 8 && t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 4, c.blockPosition()); if (s2124W != null) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, s2124W.chunkPosition(), 4, s2124W.blockPosition()); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
+            for (int x = -60; x <= 20; x++) for (int z = -22; z <= 22; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            for (int i = 0; i <= 10; i++) for (int j = -3; j <= 3; j++) for (int k = 0; k <= 2; k++) for (int y = 0; y <= 2; y++) level.setBlock(o.offset(-3 - 5 * i, y, j * 6 + (i % 2 == 0 ? -1 : 2) + k), Blocks.STONE.defaultBlockState(), 2); // walls 3 wide, 3 high, staggered row on row all the way west: a corner out of her sight every few steps (live: a hillside of them)
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.COOKED_COD, 3)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 13));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            com.claudemod.entity.life.CombatLog.paceForTest(c, 1.6); /* (his recorded pace live: 1.61 s a swing over his last 30 fights) */ c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(9); /* (live 05:23:17: "hit by a Witch (2 off) while running (health 9)": two harmings from dead, the run is the price's call on any count of her throws) */ c.getFoodData().setFoodLevel(20); c.removeAllEffects(); c.fallDistance = 0; c.clearFire(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            var m = EntityType.WITCH.create(level); m.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5, 90, 0); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); s2124W = m; // (held where she stands: the escape he picks is the stage, her walk in after him was live's)
+            com.claudemod.entity.life.Perception.noteSeenTest(c, m);
+        }
+        if (t[0] == 12) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.Flee(600)); c.tasks.add(new Task.GoTo(o.offset(-56, 0, 0), 2)); s2124T = t[0]; } // (his walk to the stronghold queued behind the run: west, away from her)
+        if (s2124T > 0 && t[0] > s2124T && c.isAlive() && s2124W != null) { String k = c.work.escapeKind(); if (k != null && !s2124Kinds.endsWith(k)) s2124Kinds += (s2124Kinds.isEmpty() ? "" : ", ") + k; if ("hide".equals(k) && s2124W.isAlive() && s2124W.distanceTo(c) < 16) s2124Hid++; }
+        if (s2124T > 0 && (t[0] == s2124T + 160 || !c.isAlive() || !s2124W.isAlive())) {
+            String at = String.format("%.1f %.1f %.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()), q = c.currentTask + " " + c.tasks; float hp = c.getHealth(); boolean alive = c.isAlive(), dead = !s2124W.isAlive(); int sec = (t[0] - s2124T) / 20; double off = s2124W.distanceTo(c);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard(); s2124W = null;
+            com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.clearFire(); c.removeAllEffects(); if (alive) c.setHealth(20); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+            for (int x = -60; x <= 20; x++) for (int z = -22; z <= 22; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            String how = sec + " s on at " + at + " of his start, " + String.format("%.0f", off) + " from her" + (dead ? " (dead)" : "") + ", health " + (int) hp + ", escapes picked: [" + s2124Kinds + "], " + s2124Hid + " tick(s) at a hide within her 16";
+            check(alive, "died on the run from one witch: " + how);
+            check(s2124Hid == 0, "the run from a witch, priced as a sprint out of her reach, was a hide beside her: " + how + "; " + (q.length() > 120 ? q.substring(0, 120) : q));
+            check(dead || off >= 16, "8 s of a run from one witch 8 off: neither left behind nor killed: " + how + "; " + (q.length() > 120 ? q.substring(0, 120) : q));
+            pass(stage, t, "a run from one witch, walls to hide behind all round: " + how);
+        }
+        return true;
+    }
+    /** Stage 2125 (death 7 of World 19, the decision before the run: live 05:21:57 12-12 "fight.flee (Witch 6, health 20, armor 20): fight ~1099 s (4 swings, ~11 HP of hits); run ~336 s (~5 HP getting away, then keeping away from them): run", priced so 12 times in 94 s). The fight's ~1100 s was a 19% chance of dying times a death with 13 eyes on him (6350 s): 4 or more of her throws landing in the 6.9 s the kill takes at his pace (1.6 s a swing), counted as a mob's hit a second plus 2. She throws once in 3 s (vanilla RangedAttackGoal, 60 ticks): 3 at most in that time, poison first, which leaves him alive. At 20 HP in diamond with a diamond sword, one witch 6 off, his live pace: the fight is the price's pick. */
+    private static net.minecraft.world.entity.monster.Witch s2125W;
+    private static boolean st2125(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 22, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; if (s2125W != null) s2125W.discard(); s2125W = null; level.setDayTime(6000); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64))) e.discard();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.COOKED_COD, 3)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 13));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            com.claudemod.entity.life.CombatLog.paceForTest(c, 1.6); // (his recorded pace live: 1.61 s a swing over his last 30 fights)
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.removeAllEffects(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            var m = EntityType.WITCH.create(level); m.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 0.5, 90, 0); m.setPersistenceRequired(); m.setNoAi(true); level.addFreshEntity(m); s2125W = m;
+        }
+        if (t[0] == 14) {
+            c.setHealth(20); String odds = c.work.fleeOddsForTest(s2125W);
+            c.setHealth(9); String low = c.work.fleeOddsForTest(s2125W); c.setHealth(20); // (two harmings from dead: there the run is right, and stays the pick)
+            com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); s2125W.discard(); s2125W = null; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            check(odds.startsWith("fight"), "20 HP, full diamond, diamond sword, one witch 6 off: the run is the price's pick, on more of her throws than 3 s apart allows: " + odds);
+            check(low.startsWith("run"), "the same at 9 HP, two harmings from dead: the fight is the price's pick: " + low);
+            pass(stage, t, "one witch 6 off, 13 eyes on him, 1.6 s a swing: at 20 HP " + odds + "; at 9 HP " + low);
         }
         return true;
     }

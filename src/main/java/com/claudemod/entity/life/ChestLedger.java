@@ -65,7 +65,7 @@ public final class ChestLedger {
     /** One of his chests: his stations, his storage, his junk chests, his nook's, or one already on his ledger. */
     public static boolean his(ClaudeEntity g, BlockPos p) {
         return g.myStations.contains(p) || g.storageChests.contains(p) || com.claudemod.director.ClaudeLife.junkChests(g).contains(p)
-                || com.claudemod.director.ClaudeLife.anyNookChest(g, p) || knows(g, p);
+                || com.claudemod.director.ClaudeLife.anyNookChest(g, p) || knows(g, p) || BaseChoice.shares(g, p); // (the chests of a base he shares: read like his own)
     }
 
     /** He has it open (or watched it open close by): the entry is what's in it now, both halves of a double chest. Gone: off the ledger. */

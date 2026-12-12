@@ -440,7 +440,7 @@ public final class ClaudeLife {
             int metal = g.inventory.count(x -> !neededByPlan(g, x.getItem()) && (x.is(Items.IRON_INGOT) || x.is(Items.RAW_IRON) || x.is(Items.LAPIS_LAZULI) || x.is(Items.REDSTONE) || x.is(Items.RAW_COPPER) || x.is(Items.COPPER_INGOT))); // (what a queued step needs stays on him: counted, it stashed 0 every minute, reviews 35/38)
             if (precious > 0 || metal >= 8) {
                 BlockPos chest = null;
-                { int bd0 = Integer.MAX_VALUE; for (BlockPos sc : g.storageChests) { if (!((ServerLevel) g.level()).isLoaded(sc) || !((ServerLevel) g.level()).getBlockState(sc).is(Blocks.CHEST) || sc.distSqr(g.blockPosition()) > 16 * 16) continue; int d0 = routeDist(g, g.blockPosition(), sc); if (d0 <= 16 && d0 < bd0) { bd0 = d0; chest = sc; } } } // the nearest of his chests by his tunnels (a nook through the rock is no chest in reach)
+                { int bd0 = Integer.MAX_VALUE; for (BlockPos sc : hisAndShared(g)) { if (!((ServerLevel) g.level()).isLoaded(sc) || !((ServerLevel) g.level()).getBlockState(sc).is(Blocks.CHEST) || sc.distSqr(g.blockPosition()) > 16 * 16) continue; int d0 = routeDist(g, g.blockPosition(), sc); if (d0 <= 16 && d0 < bd0) { bd0 = d0; chest = sc; } } } // the nearest of his chests by his tunnels (a nook through the rock is no chest in reach)
                 if (chest != null && (com.claudemod.director.ClaudeLife.dayHere(((ServerLevel) g.level())) || chest.distSqr(g.blockPosition()) <= 16 * 16)) {
                     g.skillQueue.addFirst(new Skills.Step("store", "", 1));
                     ClaudeMod.LOGGER.info("[Claude life] {} precious and {} metal/ore items on him with his chest {} blocks off: stashing them first", precious, metal, (int) Math.sqrt(chest.distSqr(g.blockPosition())));
@@ -2088,6 +2088,7 @@ public final class ClaudeLife {
         String r = Hands.step(g, player, st);
         if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
+        if (r == null && st.skill().equals("store") && g.level() instanceof ServerLevel sl0) r = storeShared(g, sl0); // (the base he shares: its storage first; here, not in runSkill0: that method is at the JVM's 64 KB limit)
         if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
         if (com.claudemod.entity.life.Gate.refused(g) > ref0 && g.tasks.size() <= q0 && (r == null || !r.startsWith("failed"))) {
             String why = com.claudemod.entity.life.Gate.LAST_WHY.get(g.getUUID());
@@ -7904,6 +7905,7 @@ public final class ClaudeLife {
     private static String fromMyChests(ClaudeEntity g, ServerLevel level, Predicate<ItemStack> want, Skills.Step st) {
         BlockPos best = null; Item bi0 = null; double bestD = Double.MAX_VALUE; int bestN = 0, bestWalk = 0; // his chests by his last look in each (his ledger, from anywhere: 7 diamonds 190 off at his nook were "none" past 48): the nearest that has it (the user: "use the closest one available")
         for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, want)) {
+            if (!com.claudemod.entity.life.BaseChoice.mayTake(g, sp.pos(), sp.item())) { var o9 = com.claudemod.entity.life.BaseChoice.ownerOf(g, sp.pos()); if (g.tickCount - baseLogTick > 20 * 60) { baseLogTick = g.tickCount; ClaudeMod.LOGGER.info("[Claude base] {} {} in {}'s chest at {}: theirs, left there ({}) (ClaudeLife.fromMyChests)", sp.count(), Crafting.name(sp.item()), o9 == null ? "their" : o9.name(), sp.pos().toShortString(), com.claudemod.entity.life.BaseChoice.shares(g, sp.pos()) ? "dear things come out only on their order or for their job" : "not a base he shares"); } continue; }
             { Integer failed = g.attempts.any.get(sp.pos()); if (failed != null && g.tickCount - failed < 20 * 300) continue; } // one he couldn't walk to a moment ago (the walker says so fast now)
             best = sp.pos(); bi0 = sp.item(); bestD = sp.pos().distSqr(g.blockPosition()); bestN = sp.count(); bestWalk = sp.dist(); break;
         }
@@ -9364,6 +9366,7 @@ public final class ClaudeLife {
     /** True if breaking this block would damage his own builds (players' builds are handled by their skills). */
     public static boolean protectedBlock(ClaudeEntity g, ServerPlayer player, BlockPos p) {
         boolean overworld = g.level().dimension() == net.minecraft.world.level.Level.OVERWORLD; // (his house and their base are overworld places; a build's origin is in its own dimension: coordinates alone matched Nether cells and refused his digs there, Day to Day)
+        { var o9 = com.claudemod.entity.life.BaseChoice.ownerOf(g, p); if (o9 != null && o9.dim().equals(g.level().dimension().location().toString())) return true; } // someone's chest, furnace, table or bed on his book (placed by them, by their bed, seen in use): theirs, from any session
         if (overworld && houseMode(g) && g.house != null && g.house.touches(p) && !PlayerProfile.placedBy(player).contains(p)) return false; // his own house: the pass swaps wrong blocks and clears the room (the base origin's zone is the house now)
         BlockPos proj = g.projectOrigin != null && (g.projectDim == null ? overworld : g.projectDim.equals(com.claudemod.entity.life.PortalMap.dim(g.level()))) ? g.projectOrigin : null;
         for (BlockPos o : new BlockPos[] {proj, overworld ? PlayerProfile.baseOrigin(player) : null}) {
@@ -12351,6 +12354,12 @@ public final class ClaudeLife {
 
     /** The site, his choice: a scored grid round his mine's entrance (else round him): flat, trees near, animals a bonus, 24+ from anything they built, never where they stand, the door toward the mine. */
     public static HouseBlueprint hbChooseSite(ClaudeEntity g, ServerPlayer player, ServerLevel level) {
+        boolean room = !"starter".equals(g.pref("house_size", com.claudemod.entity.ClaudeSpawner.testing ? "starter" : "base")); // (house_size base, the default: with its storage room; starter: the 7x7. The stages from before the room keep the starter house unless they ask)
+        HouseBlueprint h = room ? hbChooseSite(g, player, level, true) : null;
+        if (h == null) { h = hbChooseSite(g, player, level, false); if (h != null && room) ClaudeMod.LOGGER.info("[Claude life] house site: no flat 9x14 for a house with its storage room within 48 of {}: the starter house at {}, its one double chest (ClaudeLife.hbChooseSite)", g.blockPosition().toShortString(), h.centre().toShortString()); }
+        return h;
+    }
+    static HouseBlueprint hbChooseSite(ClaudeEntity g, ServerPlayer player, ServerLevel level, boolean room) {
         BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
         List<BlockPos> theirs = PlayerProfile.placedBy(player); BlockPos theirBed = bed(player);
         HouseBlueprint best = null; double bestScore = -1e9;
@@ -12361,11 +12370,14 @@ public final class ClaudeLife {
             boolean mineEntrance = g.blueprint != null && !g.blueprint.isEmpty() || g.stairStart != null;
             if (mineEntrance && c.distSqr(around) < 10 * 10) continue; // not on top of the entrance (with no mine yet, "around" is just where he stands)
             boolean nearTheirs = theirBed != null && theirBed.distSqr(c) < 16 * 16; for (BlockPos t : theirs) if (t.distSqr(c) < 24 * 24) { nearTheirs = true; break; }
+            if (!nearTheirs) for (BlockPos t : com.claudemod.entity.life.BaseChoice.book(g).keySet()) if (t.distSqr(c) < 24 * 24) { nearTheirs = true; break; } // (anyone's chests and stations on his book, from before this session too)
+            { BlockPos op = hisPortal.get(g.getUUID()); if (op != null && c.distSqr(op) < 14 * 14) continue; } // not on his portal either (the user 12-11: base, mine and portal each sited with room for the others)
             if (nearTheirs) continue;
             Direction toMine = Direction.getNearest(around.getX() - x, 0, around.getZ() - z);
             for (Direction f : new Direction[] {toMine, toMine.getClockWise(), toMine.getCounterClockWise(), toMine.getOpposite()}) {
                 HouseBlueprint h = new HouseBlueprint(c.relative(f.getCounterClockWise(), -3).relative(f.getOpposite(), -3), f); // c is the centre: origin = front-left corner
-                if (!HouseBlueprint.fits(level, h.origin, f)) continue;
+                h.storeRoom = room;
+                if (!HouseBlueprint.fits(level, h.origin, f, room)) continue;
                 boolean overMine = false; if (g.blueprint != null && !g.blueprint.isEmpty()) for (BlockPos q : h.cells().keySet()) { for (int yy = -3; yy <= 3 && !overMine; yy++) if (g.blueprint.touches(q.above(yy))) overMine = true; if (overMine) break; }
                 if (overMine) continue;
                 int logs = findAll(level, c, 24, b -> b.is(BlockTags.LOGS), 64).size();
@@ -12384,9 +12396,12 @@ public final class ClaudeLife {
 
     static String hbBuild(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
         HouseBlueprint h = g.house;
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return "done: my house is an overworld job; it waits till I'm back there"; // (a step queued at home that came up in the Nether: its walk went for the house's coordinates there)
+        if (g.commandActive && !"own".equals(g.pref("base_role", "auto")) && com.claudemod.entity.life.BaseChoice.pick(g) == com.claudemod.entity.life.BaseChoice.Pick.SHARED) { g.prefs.put("base_role", "own"); ClaudeMod.LOGGER.info("[Claude base] they asked for his own house while he shares theirs: base_role own from here (ClaudeLife.hbBuild)"); } // (their order is their word)
+        if (!g.commandActive && com.claudemod.entity.life.BaseChoice.pick(g) == com.claudemod.entity.life.BaseChoice.Pick.SHARED) return "done: I base with them at their place (their storage and stations), so no house of my own; " + com.claudemod.entity.life.BaseChoice.line(g);
         if (h == null) {
             h = hbChooseSite(g, player, level);
-            if (h == null) return "failed: no flat spot for a house within 48 of my mine (trees near, away from their builds)";
+            if (h == null) { com.claudemod.entity.life.BaseChoice.noSite(g); return "failed: no flat spot for a house within 48 of my mine (trees near, away from their builds)"; }
             g.house = h; PlayerProfile.setBaseOrigin(player, h.centre()); // (the legacy origin follows the house: storage, protection and the planner's "your place" read it)
             ClaudeMod.LOGGER.info("[Claude life] house site chosen: {} ({} from the mine entrance)", h, g.blueprint != null && !g.blueprint.isEmpty() ? (int) Math.sqrt(h.centre().distSqr(g.blueprint.entrance)) : -1);
             g.noteDoing("picked the spot for my house at " + h.centre().toShortString());
@@ -12400,7 +12415,7 @@ public final class ClaudeLife {
         if (g.blockPosition().distSqr(h.centre()) > 10 * 10) { g.tasks.add(new Task.GoTo(h.outside(), 2.0)); g.skillQueue.addFirst(st); return "over to my house site at " + h.centre().toShortString(); }
         ServerPlayer owner = player; final HouseBlueprint hh = h;
         List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), 16);
-        if (ts.isEmpty() && h.missing.isEmpty()) { registerHouse(g, level, h); return "done: my house stands (" + h.stage(level) + ")"; }
+        if (ts.isEmpty() && h.missing.isEmpty()) { registerHouse(g, level, h); if (!h.built && h.complete(level)) { h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage{}) (ClaudeLife.hbBuild)", h, h.chestCells().size(), h.storeRoom ? ", sorted: gear by the door, then valuables, blocks, food, the rest" : ""); } return "done: my house stands (" + h.stage(level) + ")"; }
         if (ts.isEmpty()) { // the next stage needs something he hasn't got on him: out of his chests, crafted, or fetched; then back here
             var e = h.missing.entrySet().iterator().next(); Item need = e.getKey(); int n = e.getValue();
             String got = hbGather(g, level, h, need, n, st);
@@ -12435,7 +12450,7 @@ public final class ClaudeLife {
             // Up a tower of 4 beside an overhang corner, then each block nearest him first, set against the side of one already down.
             if (g.getBlockY() <= roofY) {
                 if (perch == null) {
-                    for (BlockPos c : new BlockPos[] {h.cell(-2, -1, 0), h.cell(HouseBlueprint.W + 1, -1, 0), h.cell(-2, HouseBlueprint.D, 0), h.cell(HouseBlueprint.W + 1, HouseBlueprint.D, 0)}) {
+                    for (BlockPos c : new BlockPos[] {h.cell(-2, -1, 0), h.cell(HouseBlueprint.W + 1, -1, 0), h.cell(-2, h.depth(), 0), h.cell(HouseBlueprint.W + 1, h.depth(), 0)}) {
                         if (level.getBlockState(c).getCollisionShape(level, c).isEmpty() && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty() && level.getBlockState(c.below()).isFaceSturdy(level, c.below(), Direction.UP) && level.getFluidState(c).isEmpty()) { perch = c.immutable(); break; }
                     }
                     if (perch == null) return "failed: no flat ground beside my house's corners to tower up from for the roof";
@@ -12464,6 +12479,7 @@ public final class ClaudeLife {
             ts = new ArrayList<>(whole.subList(0, Math.min(Math.min(16, g.inventory.count(s0 -> s0.is(roofItem1))), whole.size()))); // the nearest, as many as he has
             for (Task t0 : ts) g.attempts.any.remove(roofPos.apply(t0));
         }
+        ts = withTorchWalks(g, ts);
         for (int i = ts.size() - 1; i >= 0; i--) g.tasks.addFirst(ts.get(i));
         g.skillQueue.addFirst(st);
         return "building my house, " + h.stage(level) + ": " + ts.size() + " block(s) this round";
@@ -12484,7 +12500,12 @@ public final class ClaudeLife {
         if (need == Items.COBBLESTONE) { g.skillQueue.addFirst(new Skills.Step("collect", n <= 8 ? "stone" : "cobblestone", n, n <= 8 ? "here" : "near_you")); return "cobblestone for the foundation (" + n + ")"; }
         if (need == h.door() || need == Items.CHEST || need == Items.CRAFTING_TABLE || need == h.fence()) {
             int planks = need == Items.CRAFTING_TABLE ? 4 : need == h.fence() ? 4 : 8;
-            if (g.inventory.count(s0 -> s0.is(h.planks())) >= planks) { Crafting.craft(level, g.inventory, need, 1, table); if (g.inventory.count(s0 -> s0.is(need)) > 0) return "made the " + Crafting.name(need); }
+            if (g.inventory.count(s0 -> s0.is(h.planks())) >= planks) { Crafting.craft(level, g.inventory, need, need == Items.CHEST ? Math.max(1, Math.min(n, g.inventory.count(s0 -> s0.is(h.planks())) / 8)) : 1, table); if (g.inventory.count(s0 -> s0.is(need)) > 0) return "made the " + Crafting.name(need); }
+            if (need == Items.CHEST) { // the storage room's chests: as many as his planks make, the planks from the logs on him, the wood short of that in one trip; made at a table (obtain walks to his or sets one down)
+                int have = g.inventory.count(s0 -> s0.is(h.planks())), shortBy = n * 8 - have, logsOn = g.inventory.count(s0 -> s0.is(h.log()));
+                if (shortBy > 0 && logsOn > 0) { Crafting.craft(level, g.inventory, h.planks(), Math.min(64, Math.min(logsOn, (shortBy + 3) / 4) * 4), table); if (g.inventory.count(s0 -> s0.is(h.planks())) > have) return "planks from my logs for the chests"; }
+                if (have < 8) { int logs = Math.max(8, (shortBy + 3) / 4); g.skillQueue.addFirst(new Skills.Step("collect", h.wood + "_log", logs)); return "wood for " + n + " chests: " + logs + " " + h.wood + " logs"; }
+                int make = Math.max(1, Math.min(n, have / 8)); g.skillQueue.addFirst(new Skills.Step("obtain", "chest", make)); return "getting " + make + " chest(s) made at my table"; }
             g.skillQueue.addFirst(new Skills.Step("obtain", Crafting.name(need), 1)); return "getting a " + Crafting.name(need);
         }
         if (need == Items.FURNACE) { if (g.inventory.count(s0 -> s0.is(Items.COBBLESTONE)) >= 8) { Crafting.craft(level, g.inventory, Items.FURNACE, 1, table); if (g.inventory.count(s0 -> s0.is(Items.FURNACE)) > 0) return "made the furnace"; } g.skillQueue.addFirst(new Skills.Step("obtain", "furnace", 1)); return "getting a furnace"; }
@@ -12496,6 +12517,7 @@ public final class ClaudeLife {
     private static void registerHouse(ClaudeEntity g, ServerLevel level, HouseBlueprint h) {
         for (BlockPos c : h.chestCells()) if (level.getBlockState(c).is(Blocks.CHEST)) { g.myStations.add(c.immutable()); if (!g.storageChests.contains(c)) g.storageChests.add(c.immutable()); }
         for (BlockPos c : new BlockPos[] {h.tableCell(), h.furnaceCell(), h.furnace2Cell()}) if (level.getBlockState(c).is(Blocks.CRAFTING_TABLE) || level.getBlockState(c).is(Blocks.FURNACE)) { g.myStations.add(c.immutable()); g.tempStations.remove(c); }
+        if (!h.built && level.isLoaded(h.centre()) && h.complete(level)) h.built = true;
         if (level.getBlockState(h.bedHead()).is(net.minecraft.tags.BlockTags.BEDS)) { g.myStations.add(h.bedHead().immutable()); g.myStations.add(h.bedFoot().immutable()); }
     }
 
@@ -12545,8 +12567,45 @@ public final class ClaudeLife {
             if (planted > 0) ClaudeMod.LOGGER.info("[Claude life] the grove by his house: {} sapling(s) going in", planted);
             return;
         }
+        ts = withTorchWalks(g, ts);
         for (int i = ts.size() - 1; i >= 0; i--) g.tasks.addFirst(ts.get(i));
         ClaudeMod.LOGGER.info("[Claude life] house: {} fix(es) ({})", ts.size(), h.stage(level));
+    }
+    /** store, sharing a base: his things into their storage, like with like (BaseChoice.sharedChestFor), when it's nearer than a chest of his own; null: not sharing, or nothing of theirs within 64. */
+    /** A lantern of his house further off than a torch task reaches from: the walk to under it first (the storage room's, asked from the living room 8 off, was dropped as "moved on from that dark spot" and asked again every round: stage 2050). */
+    private static List<Task> withTorchWalks(ClaudeEntity g, List<Task> ts) {
+        List<Task> out = new ArrayList<>();
+        for (Task t : ts) { if (t instanceof Task.WallTorch wt && wt.pos().distSqr(g.blockPosition()) > 5 * 5) out.add(new Task.GoTo(wt.pos().below(), 1.5)); out.add(t); }
+        return out;
+    }
+    /** His storage chests, and those of the base he shares (a guest stashes his valuables there as he would at home). */
+    private static List<BlockPos> hisAndShared(ClaudeEntity g) { List<BlockPos> l = new ArrayList<>(g.storageChests); l.addAll(com.claudemod.entity.life.BaseChoice.sharedChests(g, (ServerLevel) g.level())); return l; }
+    private static int baseLogTick = -100000;
+    private static String storeShared(ClaudeEntity g, ServerLevel level) {
+        java.util.Set<Item> kinds = new java.util.HashSet<>(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s0 = g.inventory.items.getItem(i); if (!s0.isEmpty()) kinds.add(s0.getItem()); }
+        BlockPos sc = com.claudemod.entity.life.BaseChoice.sharedChestFor(g, level, kinds, null);
+        if (sc == null || sc.distSqr(g.blockPosition()) > 64 * 64) return null;
+        for (BlockPos own : g.storageChests) if (level.isLoaded(own) && level.getBlockState(own).is(Blocks.CHEST) && own.distSqr(g.blockPosition()) < sc.distSqr(g.blockPosition())) return null; // (a chest of his own nearer: his usual store)
+        var o = com.claudemod.entity.life.BaseChoice.book(g).get(sc);
+        g.tasks.add(new Task.GoTo(sc, 2)); g.tasks.add(new Task.Deposit(sc));
+        ClaudeMod.LOGGER.info("[Claude base] store: into {}'s storage at {} (the base he shares; like with like) (ClaudeLife.storeShared)", o == null ? "their" : o.name(), sc.toShortString());
+        return "putting my things in " + (o == null ? "their" : o.name() + "'s") + " storage at " + sc.toShortString() + " (we share the base)";
+    }
+    /** No finished house of his: his own, the base of the player he's with, or his nook a while longer (BaseChoice.decide: priced, said, never a lock). His own: the build queued (it walks to its site); else what stands of his house is kept shut. */
+    private static boolean baseChoice(ClaudeEntity g, ServerPlayer player, ServerLevel level) {
+        var pick = com.claudemod.entity.life.BaseChoice.decide(g, player, level); // (weighed with a finished house too: theirs may be the one to use from here)
+        if (g.house != null && (g.house.built || level.isLoaded(g.house.centre()) && g.house.complete(level))) return false; // his house stands: its usual upkeep
+        boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
+        if (pick != com.claudemod.entity.life.BaseChoice.Pick.OWN) { if (g.house != null) hbUpkeep(g, player, level, job || pick == com.claudemod.entity.life.BaseChoice.Pick.SHARED); return true; } // (what stands of his house: kept shut while their job or a shared base comes first; with neither, its upkeep as ever)
+        if (g.house == null) { hbUpkeep(g, player, level, false); // (the site and the first round: its own day and ten-minute checks)
+            if (job && g.skillQueue.size() > 1 && g.skillQueue.peekFirst().skill().equals("build_my_place")) { g.skillQueue.addLast(g.skillQueue.pollFirst()); ClaudeMod.LOGGER.info("[Claude life] his house comes after the {} step(s) of their job queued now, not across them (ClaudeLife.baseChoice)", g.skillQueue.size() - 1); } // (their job on: the house at the next break in his plan, never mid-trip)
+            return true; }
+        if (g.blockPosition().distSqr(g.house.centre()) <= 24 * 24) { hbUpkeep(g, player, level, false); if (!g.tasks.isEmpty() || g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place"))) return true; }
+        if (g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place")) || g.lastStep != null && g.lastStep.skill().equals("build_my_place") && !g.tasks.isEmpty() || Math.abs(g.tickCount - homeTick().getOrDefault(g.getUUID(), -100000)) < 20 * 120) return true;
+        homeTick().put(g.getUUID(), g.tickCount);
+        if (job) g.skillQueue.addLast(new Skills.Step("build_my_place", "", 1)); else g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); // (their job on: after what's queued, at the next break in his plan)
+        ClaudeMod.LOGGER.info("[Claude life] his house at {} isn't finished ({}): going on with it (ClaudeLife.baseChoice)", g.house.centre().toShortString(), level.isLoaded(g.house.centre()) ? g.house.stage(level) : "out of sight");
+        return true;
     }
     /** Their blocks only (the legacy protectedBlock also covers the base origin's 5x5, which is now his own house). */
     private static boolean protectedByThem(ClaudeEntity g, ServerPlayer owner, BlockPos p) { BlockPos b = bed(owner); return b != null && b.distSqr(p) <= 2 * 2; }
@@ -13964,7 +14023,7 @@ public final class ClaudeLife {
         ServerLevel level = ((ServerLevel) g.level());
         if (houseMode(g)) { // their job first, the house after it, like a player (an 81-block roof in the middle of "beat the dragon" ate his morning); but the house he sleeps and respawns in is kept shut: walls, roof, floor and door come back even mid-job (the user 11-05: his bed sat in a creeper hole, the repair had been gated off by the goal, silently)
             boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
-            if (job && g.house == null) { if (g.tickCount - houseLogTick > 20 * 600) { houseLogTick = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] house: none yet, and their job (\"{}\") comes first: no new house now (ClaudeLife.homeUpkeepNow)", g.playerGoal); } return; }
+            if (baseChoice(g, player, level)) return; // no house, or one not finished: where he bases is his own priced choice (it was "their job comes first: no new house", a lock: World 19's whole run out of mine nooks, the user 12-11)
             hbUpkeep(g, player, level, job); return; }
         BlockPos o = PlayerProfile.baseOrigin(player);
         BlockPos pbed = bed(player);

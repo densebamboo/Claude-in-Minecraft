@@ -8048,7 +8048,7 @@ public final class ClaudeBodyTest {
         if (stage[0] >= 474 && stage[0] <= 479) return watchdogStages(stage, t, c, h, level, mock);
         if (stage[0] >= 491 && stage[0] <= 492) return mineRecordStages(stage, t, c, h, level, mock);
         if (stage[0] == 493) return bridgeStages(stage, t, c, h, level, mock);
-        if ((stage[0] >= 494 && stage[0] <= 1099 || stage[0] >= 1130 && stage[0] <= 1999) && stages494(stage, t, c, h, level, mock)) return true; // (1150-1199: Big Picture's next range)
+        if ((stage[0] >= 494 && stage[0] <= 1099 || stage[0] >= 1130 && stage[0] <= 2099) && stages494(stage, t, c, h, level, mock)) return true; // (1150-1199: Big Picture's next range)
         if (stage[0] >= 1100 && stage[0] < 1100 + BENCH.length - 16) return bench(stage, t, c, h, level); // (the combat benchmark, part 2: every enemy type, mixed groups)
         if (stage[0] >= 279 && stage[0] <= 285) {
             if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Whereabouts.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ExactSpot.reset(c); com.claudemod.director.Primitives.reset(c);
@@ -10789,6 +10789,9 @@ public final class ClaudeBodyTest {
             case 1997: return st1997(stage, t, c, h, level, mock);
             case 1998: return st1998(stage, t, c, h, level, mock);
             case 1999: return st1999(stage, t, c, h, level, mock);
+            case 2050: return st2050(stage, t, c, h, level, mock);
+            case 2051: return st2051(stage, t, c, h, level, mock);
+            case 2052: return st2052(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -40381,6 +40384,230 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    // ---- stages 2050-2052 (the user 12-11: "i want him to prioritize housebuilding ... a decent size base where he can craft, smelt, sleep, and have an organized dedicated storage room ... intelligently decide if he needs his own base ... figure out what someone else's base is, who owns the storage"). Written against what was there before the base choice, so each one runs, and fails, on the code from before it. ----
+    private static void baseStageReset(ClaudeEntity c) {
+        scenarioReset(c); c.projectOrigin = null; c.prefs.remove("base_role"); c.prefs.remove("house_size"); c.commandActive = false; c.landingCells.clear(); c.nextPlanTick = c.tickCount + 20 * 60 * 30;
+        try { var f = com.claudemod.director.ClaudeLife.class.getDeclaredField("homeTick"); f.setAccessible(true); f.set(null, null); } catch (ReflectiveOperationException e) { ClaudeMod.LOGGER.warn("[Claude test] homeTick not reset: {}", e.toString()); } // (the ten minutes between his starts on a house: the last stage's)
+        try { Class.forName("com.claudemod.entity.life.BaseChoice").getMethod("reset", ClaudeEntity.class).invoke(null, c); } catch (ReflectiveOperationException ignored) {} // (not there before the base choice)
+    }
+    /** A grass platform in the sky, 2r+1 square, its top at o.y-1: flat ground with nothing natural about. */
+    private static void basePlatform(ServerLevel level, BlockPos o, int r) {
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, -3, -r), o.offset(r, -2, r))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, -1, -r), o.offset(r, -1, r))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, 0, -r), o.offset(r, 14, r))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+    }
+    private static void baseTree(ServerLevel level, BlockPos foot) {
+        for (int y = 0; y < 5; y++) level.setBlock(foot.above(y), Blocks.OAK_LOG.defaultBlockState(), 3);
+        for (BlockPos q : BlockPos.betweenClosed(foot.offset(-1, 4, -1), foot.offset(1, 5, 1))) if (level.getBlockState(q).isAir()) level.setBlock(q, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 3);
+    }
+    /** How many of an item a chest half holds (0: no container there). */
+    private static int baseIn(ServerLevel level, BlockPos chest, net.minecraft.world.item.Item it) {
+        int n = 0; if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container box) for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(it)) n += box.getItem(i).getCount();
+        return n;
+    }
+    private static void basePut(ServerLevel level, BlockPos chest, ItemStack s) { if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container box) for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).isEmpty()) { box.setItem(i, s); return; } }
+    private static boolean baseBuilding(ClaudeEntity c) { return c.skillQueue.stream().anyMatch(s -> s.skill().equals("build_my_place")) || c.lastStep != null && c.lastStep.skill().equals("build_my_place"); }
+    private static void baseStanding(ClaudeEntity c, String key, String value) { var a = new com.google.gson.JsonArray(); var o = new com.google.gson.JsonObject(); o.addProperty("key", key); o.addProperty("value", value); a.add(o); com.claudemod.director.ClaudeLife.standing(c, a); }
+
+    /** Stage 2050: solo, their job on ("beat the ender dragon"), nobody's base about: he chooses a house of his own (it was "their job comes first: no new house now", World 19's whole run out of mine nooks), gathers what he's short of (the trees by him), and builds it: living room (bed, table, furnace, his gear chest by the door) and the storage room behind it, four double chests. Then his store sorts: valuables, blocks, food and the rest each into its own chest. */
+    private static int s2050Phase, s2050At;
+    private static boolean st2050(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41000, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); s2050Phase = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000); // (the whole build by day: the dark is stage 2052's)
+        if (t[0] == 10) {
+            basePlatform(level, o, 30);
+            for (int[] tr : new int[][] {{-24, -24}, {-20, -25}, {-25, -19}, {-21, -20}, {-17, -23}, {-24, -15}}) baseTree(level, o.offset(tr[0], 0, tr[1]));
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.TORCH, 8), new ItemStack(Items.WHITE_BED), new ItemStack(Items.OAK_DOOR), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.COBBLESTONE, 16), new ItemStack(Items.OAK_LOG, 24)}) c.getInventory().add(s);
+            for (int i = 0; i < 4; i++) c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 64)); // (most of it on him, so the stage is the build; he is some thirty planks and three chests short: the trees)
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.prefs.put("house_model", "blueprint"); c.prefs.put("house_size", "base"); c.prefs.put("stay_close", "no");
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.playerGoal = "beat the ender dragon";
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        var hb = c.house;
+        if (s2050Phase == 0) {
+            if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+            if (t[0] % 1200 == 0) ClaudeMod.LOGGER.info("[Claude test] stage 2050 at {} ticks: {} last={}", t[0], hb == null ? "no house" : hb + " " + hb.stage(level) + " missing " + hb.missing, c.lastSkillLine);
+            if (t[0] == 2400) check(hb != null, "solo, their job on, a stone sword and food, by day: no house of his own started in 2 min of upkeep passes; last: " + c.lastSkillLine);
+            if (hb != null && idle && hb.complete(level)) {
+                var cells = hb.chestCells();
+                check(cells.size() >= 10, "his house has no storage room: " + cells.size() + " chest cell(s) (" + hb + ")");
+                check(level.getBlockState(hb.bedHead()).is(net.minecraft.tags.BlockTags.BEDS) && level.getBlockState(hb.tableCell()).is(Blocks.CRAFTING_TABLE) && level.getBlockState(hb.furnaceCell()).is(Blocks.FURNACE), "house: the bed, table or furnace isn't in");
+                for (int i = 0; i < cells.size(); i++) {
+                    check(level.getBlockState(cells.get(i)).is(Blocks.CHEST), "house: chest " + i + " at " + cells.get(i).toShortString() + " isn't in");
+                    check(level.getBlockState(cells.get(i)).getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE, "house: chest " + i + " at " + cells.get(i).toShortString() + " didn't join its pair");
+                    check(c.storageChests.contains(cells.get(i)), "house: chest " + i + " isn't his storage");
+                }
+                check(level.getBlockState(hb.cell(4, com.claudemod.entity.life.HouseBlueprint.D - 1, 0)).isAir() && level.getBlockState(hb.cell(4, com.claudemod.entity.life.HouseBlueprint.D - 1, 1)).isAir(), "house: no doorway through to the storage room");
+                int logsLeft = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-27, 0, -27), o.offset(-13, 6, -13))) if (level.getBlockState(q).is(Blocks.OAK_LOG)) logsLeft++;
+                check(logsLeft < 30, "house: built with none of the trees touched (" + logsLeft + " of 30 logs standing): the short planks came from nowhere");
+                ClaudeMod.LOGGER.info("[Claude test] stage 2050: {} built in {} ticks, {} logs chopped for it", hb, t[0], 30 - logsLeft);
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear();
+                for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.RAW_IRON, 5), new ItemStack(Items.WHEAT_SEEDS, 16), new ItemStack(Items.INK_SAC, 8), new ItemStack(Items.BRICKS, 12)}) c.getInventory().add(s);
+                ClaudeMod.LOGGER.info("[Claude test] stage 2050 store -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "store", "", 1));
+                s2050Phase = 1; s2050At = t[0];
+            } else if (t[0] >= 30000) check(false, "solo house: not finished in 25 min: " + (hb == null ? "no site" : hb + " " + hb.stage(level) + " missing " + hb.missing) + " last=" + c.lastSkillLine);
+            return true;
+        }
+        if (idle && t[0] > s2050At + 40) {
+            var cells = hb.chestCells();
+            java.util.function.BiFunction<Integer, net.minecraft.world.item.Item, Integer> in = (pair, it) -> baseIn(level, cells.get(pair * 2), it) + baseIn(level, cells.get(pair * 2 + 1), it);
+            String got = "valuables " + in.apply(1, Items.DIAMOND) + " diamond " + in.apply(1, Items.RAW_IRON) + " raw iron; blocks " + in.apply(2, Items.BRICKS) + " bricks; food " + in.apply(3, Items.WHEAT_SEEDS) + " seeds; the rest " + in.apply(4, Items.INK_SAC) + " ink sacs; on him " + c.getInventory().countItem(Items.DIAMOND) + "/" + c.getInventory().countItem(Items.RAW_IRON) + "/" + c.getInventory().countItem(Items.BRICKS) + "/" + c.getInventory().countItem(Items.WHEAT_SEEDS) + "/" + c.getInventory().countItem(Items.INK_SAC);
+            check(in.apply(1, Items.DIAMOND) == 3 && in.apply(1, Items.RAW_IRON) == 5 && in.apply(2, Items.BRICKS) == 12 && in.apply(3, Items.WHEAT_SEEDS) == 16 && in.apply(4, Items.INK_SAC) == 8, "sorted storage: not each kind in its own chest: " + got);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); baseStageReset(c); nsHome(c, h, level);
+            pass(stage, t, "solo, their job on: chose, gathered for and built his own house with its storage room, and his store sorted into it (" + got + ")");
+        } else if (t[0] > s2050At + 1600) check(false, "sorted storage: the store not done in 80 s: tasks=" + c.tasks + " last=" + c.lastSkillLine);
+        return true;
+    }
+
+    /** Stage 2051: with them, their base nine blocks off (their bed, two chests and a table they placed, a furnace by their bed): he knows whose each thing is (theirs; another player's; nobody's), builds no house of his own, looks through their storage, stores like with like in it, takes everyday things from it for his work, and leaves their diamonds until the job is theirs. */
+    private static int s2051Phase, s2051At; private static ServerPlayer s2051Other;
+    private static boolean st2051(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41200, 140, 41000);
+        BlockPos bedHead = o.offset(9, 0, 0), chestA = o.offset(11, 0, -2), chestB = o.offset(11, 0, 2), table = o.offset(9, 0, -3), furnace = o.offset(7, 0, 3), otherChest = o.offset(-14, 0, 0), otherFurnace = o.offset(-14, 0, 2), wild = o.offset(0, 0, 16);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); s2051Phase = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30);
+            var bed = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH);
+            level.setBlock(bedHead.south(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(bedHead, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+            for (BlockPos q : new BlockPos[] {chestA, chestB, otherChest, wild}) level.setBlock(q, Blocks.CHEST.defaultBlockState(), 3);
+            level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); level.setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3); level.setBlock(otherFurnace, Blocks.FURNACE.defaultBlockState(), 3);
+            basePut(level, chestA, new ItemStack(Items.RAW_COPPER, 10)); basePut(level, chestA, new ItemStack(Items.OAK_PLANKS, 16)); basePut(level, chestA, new ItemStack(Items.DIAMOND, 6)); basePut(level, chestB, new ItemStack(Items.STRING, 4)); basePut(level, otherChest, new ItemStack(Items.IRON_INGOT, 5));
+            mock[0].teleportTo(level, o.getX() + 8.5, o.getY(), o.getZ() + 1.5, 0f, 0f); mock[0].setRespawnPosition(level.dimension(), bedHead, 0f, true, false);
+            for (BlockPos q : new BlockPos[] {chestA, chestB, table}) com.claudemod.context.PlayerProfile.notePlaced(mock[0], q); // (the furnace: nobody saw it placed; it stands by their bed)
+            if (s2051Other == null) s2051Other = h.makeMockServerPlayerInLevel();
+            s2051Other.teleportTo(level, o.getX() - 15.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.context.PlayerProfile.notePlaced(s2051Other, otherChest); com.claudemod.context.PlayerProfile.notePlaced(s2051Other, otherFurnace);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.RAW_COPPER, 12), new ItemStack(Items.STRING, 6)}) c.getInventory().add(s);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.prefs.put("house_model", "blueprint"); c.prefs.put("stay_close", "no"); c.playerGoal = "";
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        String state = " (house " + c.house + ", queue " + c.skillQueue + ", last " + c.lastSkillLine + ")";
+        if (s2051Phase == 0) { // whose is whose, and no house of his own
+            if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+            check(c.house == null && !baseBuilding(c), "with them, their base 9 off: he set about a house of his own" + state);
+            if (t[0] >= 400 && idle) {
+                check(com.claudemod.director.ClaudeLife.protectedBlock(c, mock[0], chestA) && com.claudemod.director.ClaudeLife.protectedBlock(c, mock[0], table), "the chest and table they placed aren't known as theirs");
+                check(com.claudemod.director.ClaudeLife.protectedBlock(c, mock[0], furnace), "the furnace by their bed isn't known as theirs");
+                check(com.claudemod.director.ClaudeLife.protectedBlock(c, mock[0], otherChest), "the other player's chest isn't known as someone's");
+                check(!com.claudemod.director.ClaudeLife.protectedBlock(c, mock[0], wild), "a chest nobody placed, off by itself, read as someone's");
+                String truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
+                check(truth.contains("base (role auto): chose share"), "he can't say where he bases: no \"base (role auto): chose share ...\" in what he knows");
+                ClaudeMod.LOGGER.info("[Claude test] stage 2051 store -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "store", "", 1));
+                s2051Phase = 1; s2051At = t[0];
+            }
+            return true;
+        }
+        if (s2051Phase == 1) { // his things into their storage, like with like
+            if (idle && t[0] > s2051At + 40) {
+                String got = "their chest A " + baseIn(level, chestA, Items.RAW_COPPER) + " raw copper, B " + baseIn(level, chestB, Items.STRING) + " string; the other player's " + baseIn(level, otherChest, Items.RAW_COPPER) + "/" + baseIn(level, otherChest, Items.STRING) + "; on him " + c.getInventory().countItem(Items.RAW_COPPER) + "/" + c.getInventory().countItem(Items.STRING);
+                check(baseIn(level, chestA, Items.RAW_COPPER) == 22 && baseIn(level, chestB, Items.STRING) == 10, "shared storage: his copper and string not in with theirs, like with like: " + got + state);
+                check(c.house == null && !baseBuilding(c) && level.getBlockState(chestA).is(Blocks.CHEST), "sharing: a house of his own, or their chest moved" + state);
+                ClaudeMod.LOGGER.info("[Claude test] stage 2051 craft stick -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "craft", "stick", 4));
+                s2051Phase = 2; s2051At = t[0];
+            } else if (t[0] > s2051At + 1600) check(false, "shared storage: the store not done in 80 s: tasks=" + c.tasks + state);
+            return true;
+        }
+        if (s2051Phase == 2) { // an everyday thing out of their storage for his work: yes
+            if (idle && t[0] > s2051At + 20 && t[0] % 40 == 0 && c.getInventory().countItem(Items.STICK) == 0) ClaudeMod.LOGGER.info("[Claude test] stage 2051 craft stick -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "craft", "stick", 4));
+            if (c.getInventory().countItem(Items.STICK) > 0 && idle) {
+                check(baseIn(level, chestA, Items.OAK_PLANKS) < 16, "the sticks' planks didn't come out of their chest (" + baseIn(level, chestA, Items.OAK_PLANKS) + " still in it)");
+                ClaudeMod.LOGGER.info("[Claude test] stage 2051 craft diamond_pickaxe, no job of theirs -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "craft", "diamond_pickaxe", 1));
+                s2051Phase = 3; s2051At = t[0];
+            } else if (t[0] > s2051At + 1600) check(false, "their planks for his sticks: not done in 80 s: tasks=" + c.tasks + state);
+            return true;
+        }
+        if (s2051Phase == 3) { // their diamonds for a plan of his own: no
+            check(baseIn(level, chestA, Items.DIAMOND) == 6, "their diamonds left their chest for a plan of his own (" + baseIn(level, chestA, Items.DIAMOND) + " of 6 in it)" + state);
+            if (t[0] > s2051At + 300) {
+                c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.playerGoal = "make me a diamond pickaxe";
+                ClaudeMod.LOGGER.info("[Claude test] stage 2051 craft diamond_pickaxe, their job -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "craft", "diamond_pickaxe", 1));
+                s2051Phase = 4; s2051At = t[0];
+            }
+            return true;
+        }
+        // their diamonds for the job they gave him: yes
+        if (idle && t[0] > s2051At + 20 && t[0] % 40 == 0 && c.getInventory().countItem(Items.DIAMOND_PICKAXE) == 0) ClaudeMod.LOGGER.info("[Claude test] stage 2051 craft diamond_pickaxe, their job -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "craft", "diamond_pickaxe", 1));
+        if (c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0) {
+            check(baseIn(level, chestA, Items.DIAMOND) == 3, "the pickaxe's diamonds: " + baseIn(level, chestA, Items.DIAMOND) + " left in their chest, 3 expected");
+            check(c.house == null && !baseBuilding(c), "sharing: he set about a house of his own" + state);
+            s2051Other.teleportTo(level, o.getX() + 0.5, o.getY() + 60, o.getZ() + 0.5, 0f, 0f); mock[0].setRespawnPosition(level.dimension(), null, 0f, false, false); c.playerGoal = ""; baseStageReset(c); nsHome(c, h, level);
+            pass(stage, t, "with them: knew theirs, the other player's and nobody's apart; no house of his own; stored like with like in their chests; took planks for his sticks; their diamonds only for their job");
+        } else if (t[0] > s2051At + 1600) check(false, "their diamonds for their job: no pickaxe in 80 s: tasks=" + c.tasks + state);
+        return true;
+    }
+
+    /** Stage 2052: the choice itself, priced and theirs to steer. Solo by day, their job on: his own house (queued). At night with no armor: it waits (the dark is priced, his nook or nothing a while longer). base_role shared with no base of theirs known: none of his own. Their base 10 off: shared. base_role own: his own again, their base or not. Each time what he knows says which and why. */
+    private static int s2052Step;
+    private static boolean st2052(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41400, 140, 41000);
+        BlockPos bedHead = o.offset(10, 0, 0), chest = o.offset(12, 0, -2), table = o.offset(10, 0, -3);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); s2052Step = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); mock[0].setRespawnPosition(level.dimension(), null, 0f, false, false); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 24);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_AXE), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.OAK_LOG, 64)}) c.getInventory().add(s);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.prefs.put("house_model", "blueprint"); c.prefs.put("house_size", "base"); c.prefs.put("stay_close", "no"); c.playerGoal = "beat the ender dragon";
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] < 30 || t[0] % 20 != 0) return true;
+        // each step: the scene set on one pass, the upkeep run and read on the next
+        Runnable fresh = () -> { c.tasks.clear(); c.skillQueue.clear(); c.lastStep = null; c.dropCurrent = c.currentTask != null; c.house = null; try { var f = com.claudemod.director.ClaudeLife.class.getDeclaredField("homeTick"); f.setAccessible(true); f.set(null, null); } catch (ReflectiveOperationException e) { throw new AssertionError(e); } };
+        java.util.function.Supplier<String> choice = () -> { com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]); String truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]); int at = truth.indexOf("): chose "); at = at < 0 ? -1 : truth.lastIndexOf("base (role", at); String line = at < 0 ? "(nothing said about his base)" : truth.substring(at, Math.min(truth.length(), at + 700)); ClaudeMod.LOGGER.info("[Claude test] stage 2052 step {}: building {} | {}", s2052Step, baseBuilding(c), line); return line; };
+        switch (s2052Step) {
+            case 0 -> { String line = choice.get(); // solo, by day, their job on
+                check(baseBuilding(c), "solo by day, their job on: no house of his own queued; " + line);
+                check(line.startsWith("base (role auto): chose my own house") && line.contains(" s (") && line.contains("logs to chop"), "solo: the choice isn't said with its prices: " + line);
+                fresh.run(); level.setDayTime(18000); }
+            case 1 -> { String line = choice.get(); // midnight, no armor: the dark is priced
+                check(!baseBuilding(c), "midnight, unarmored: he set about his house in the dark; " + line);
+                check(line.startsWith("base (role auto): chose no base yet") && line.contains("in the dark"), "night: the wait isn't said with the dark's price: " + line);
+                fresh.run(); level.setDayTime(1000); baseStanding(c, "base_role", "shared"); }
+            case 2 -> { String line = choice.get(); // they said we base together; no base of theirs known yet
+                check(!baseBuilding(c), "base_role shared, no base of theirs known: he set about a house of his own; " + line);
+                check(line.startsWith("base (role shared): chose no base yet") && line.contains("they said we base together") && (line.contains("no base of theirs known") || line.contains("spectating")), "shared with nothing to share: not said: " + line);
+                fresh.run();
+                var bed = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH);
+                level.setBlock(bedHead.south(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(bedHead, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+                level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
+                mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); mock[0].teleportTo(level, o.getX() + 9.5, o.getY(), o.getZ() + 1.5, 0f, 0f); mock[0].setRespawnPosition(level.dimension(), bedHead, 0f, true, false);
+                com.claudemod.context.PlayerProfile.notePlaced(mock[0], chest); com.claudemod.context.PlayerProfile.notePlaced(mock[0], table); }
+            case 3 -> { String line = choice.get(); // their base 10 off, base_role shared
+                check(!baseBuilding(c) && c.house == null, "their base 10 off, base_role shared: he set about a house of his own; " + line);
+                check(line.startsWith("base (role shared): chose share"), "their base 10 off: sharing not chosen: " + line);
+                fresh.run(); baseStanding(c, "base_role", "own"); }
+            case 4 -> { String line = choice.get(); // they said to keep his own
+                check(baseBuilding(c), "base_role own, their base 10 off: no house of his own queued; " + line);
+                check(line.startsWith("base (role own): chose my own house") && line.contains("they said to keep my own"), "base_role own: their word isn't in the price: " + line);
+                fresh.run(); baseStanding(c, "base_role", "auto"); }
+            case 5 -> { String line = choice.get(); // left to him, their base 10 off: the walk is nothing, the build is minutes
+                check(!baseBuilding(c) && line.startsWith("base (role auto): chose share"), "left to him with their base 10 off: sharing not chosen: " + line);
+                fresh.run(); c.prefs.remove("base_role"); mock[0].setRespawnPosition(level.dimension(), null, 0f, false, false); c.playerGoal = ""; baseStageReset(c); nsHome(c, h, level);
+                pass(stage, t, "the base choice: his own solo by day, a wait in the dark, none of his own on their word, theirs shared when it's by, his own again on their word; each said with its prices");
+                return true; }
+            default -> {}
+        }
+        s2052Step++;
+        return true;
+    }
     /** Stage 1999: find_stronghold then light_end_portal, the stronghold found already. Live 02:43:25-02:43:49 12-10 World 18 on fix197: the plan [find_stronghold, light_end_portal] three times, each "find_stronghold -> done: stone bricks at 527, -12, 1567, the stronghold (3 throws)" and the plan cleared (a "done:" is a step with nothing to do: think again), light_end_portal never run; then "ask: ... want me to dig a staircase straight down?". As 1998, the plan as the planner writes it. 1998's text: the stronghold's bricks on his record, far under his feet. Live 02:36:05 12-10 World 18 at 524, 54, 1569 over the bricks found at 527, -12, 1567 (66 down): "light_end_portal -> failed: no stronghold corridor in sight ... (no stronghold bricks known or in sight within 24)" (the known brick dropped by its straight-line distance), then dig_down refused (his home mine's). A player digs down to the bricks he triangulated. Here: a stone column, a stronghold corridor in it 41 under him, a brick of it on his record. He gets down to it and in. */
     private static BlockPos s1999O; private static int s1999Low; private static boolean s1999Find;
     private static boolean st1999(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

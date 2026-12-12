@@ -5141,7 +5141,7 @@ public class WorkGoal extends Goal {
                 if (!left.isEmpty()) { ItemStack back = box.getItem(i).isEmpty() ? left : box.getItem(i).copyWithCount(box.getItem(i).getCount() + left.getCount()); box.setItem(i, back); break; } // no room for the rest: it stays in the chest
             }
             if (n == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude chest] took no {} from {}: {} (WorkGoal.doChest)", t.leave().getDescription().getString(), pos.toShortString(), g.inventory.hasRoomFor(new ItemStack(t.leave())) ? "none in it" : "pockets full");
-            if (n > 0) g.noteDoing("took " + n + " " + t.leave().getDescription().getString() + " from my chest");
+            if (n > 0) { var o8 = com.claudemod.entity.life.BaseChoice.ownerOf(g, pos); g.noteDoing("took " + n + " " + t.leave().getDescription().getString() + (o8 != null ? " from " + o8.name() + "'s chest (their storage: we share the base)" : " from my chest")); if (o8 != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude base] took {} {} from {}'s chest at {} for {} (the base he shares) (WorkGoal.doChest)", n, t.leave().getDescription().getString(), o8.name(), pos.toShortString(), g.lastStep == null ? "his step" : g.lastStep.skill() + " " + g.lastStep.target()); }
             if (n > 0) com.claudemod.entity.life.OwnEvents.took(g, t.leave(), n, pos);
         } else if (t.take()) {
             List<Integer> full = new java.util.ArrayList<>();
@@ -5368,6 +5368,8 @@ public class WorkGoal extends Goal {
         int moved = 0, cobbleKept = 0;
         java.util.List<Integer> slots = new java.util.ArrayList<>();
         boolean junkBox = com.claudemod.director.ClaudeLife.isJunkChest(g, t.pos()); java.util.Map<net.minecraft.world.item.Item, Integer> kept = new java.util.HashMap<>(); final boolean deepslateWanted = com.claudemod.director.ClaudeLife.deepslateWanted(g);
+        final com.claudemod.entity.life.HouseBlueprint.Sort sortHere = g.house != null ? g.house.sortAt(t.pos()) : null; // a chest of his house's sorted storage: its own kind only goes in, the rest on to its own chest
+        final boolean guest = com.claudemod.entity.life.BaseChoice.shares(g, t.pos()); // a chest of the base he shares: like with like, their sorting kept
         int free0 = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).isEmpty()) free0++;
         final boolean packFull = junkBox && free0 <= w("junk.spare_gear_free_max", 3); /* (a trip decided on a full pack: the chest it set down and an armour piece put on free a slot or two by the time it opens) */ java.util.List<String> spareIn = new java.util.ArrayList<>(); // (his pack full at his junk chest: the spare gear goes in with the junk, D2D 11-11 review 131, stage 1503)
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
@@ -5375,6 +5377,7 @@ public class WorkGoal extends Goal {
             if (s.isEmpty()) continue; if (packFull || !junkBox && g.storageChests.contains(t.pos()) && (s.getItem() instanceof net.minecraft.world.item.ArmorItem || s.isDamageableItem() || s.is(net.minecraft.world.item.Items.WATER_BUCKET))) { String sp = com.claudemod.director.ClaudeLife.spareGear(g, s, i); /* (his storage takes his spare gear any time, one of each kept: it never did, so duplicates off his piles went to the Nether with him, D2D 124227-17; stage 1623) */ if (sp != null) { slots.add(i); spareIn.add(s.getCount() + " " + itemName(s) + " (" + sp + ")"); continue; } } if (s.is(net.minecraft.tags.ItemTags.LOGS) && !junkBox) { if (kept.merge(net.minecraft.world.item.Items.OAK_LOG, s.getCount(), Integer::sum) > 64 + s.getCount() - 1 && kept.get(net.minecraft.world.item.Items.OAK_LOG) - s.getCount() >= 64) slots.add(i); continue; } if (keeps(s)) continue; // (logs: a stack of 64 stays (the user), , whole stacks past that go in the chest; the user: no pack full of blocks)
             boolean cob = s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE);
             if (cob && s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) && deepslateWanted) { kept.merge(net.minecraft.world.item.Items.COBBLESTONE, 1, Integer::sum); continue; } /* (and it counts as his kept stone, as spareStacks counts it: cobble past it is spare. D2D review 093255 11-07: 7 stacks of highway deepslate, 2 of cobble "kept", 0 in, the trip again every 10 s for a minute) */ // (a job's material on him: kept, never the junk chest's, live 16:33 11-06)
+            if (sortHere == com.claudemod.entity.life.HouseBlueprint.Sort.BLOCKS && (cob || com.claudemod.director.ClaudeLife.junkItem(s))) { if (!cob || kept.merge(net.minecraft.world.item.Items.COBBLESTONE, 1, Integer::sum) > 2) slots.add(i); continue; } // (his house's blocks chest: the stone past two stacks and the dirt and andesite, which his other shelves never take)
             if (junkBox) { if (cob ? kept.merge(net.minecraft.world.item.Items.COBBLESTONE, 1, Integer::sum) > 2 : com.claudemod.director.ClaudeLife.junkItem(s) && !(s.is(net.minecraft.world.item.Items.ROTTEN_FLESH) && com.claudemod.director.Kit.foodAsk(g) != null)) slots.add(i); continue; } // his junk chest: the junk and the stone past two stacks all told, as his toss keeps (kept for patching; 2 a kind left 2 stacks for the toss to throw on his floor, 05:17 11-05, stage 713)
             if (cob) continue; // for patching, and spare cobble never goes on the shelves: his junk chest takes what he can't carry (his chests filled up with it and "store" walked him 240 blocks to your chest)
             if (com.claudemod.director.ClaudeLife.junkItem(s)) continue; // (andesite and dirt on his loot shelves filled his stash)
@@ -5383,6 +5386,17 @@ public class WorkGoal extends Goal {
         }
         if (junkBox) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] junk chest at {}: {} stacks in, cobble stacks kept {}", t.pos().toShortString(), slots.size(), kept);
         if (!spareIn.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his pack full at his junk chest {}: the spare gear in too, taken back out when a craft or a trip wants it: {} (WorkGoal.doDeposit)", t.pos().toShortString(), String.join(", ", spareIn));
+        if (sortHere != null) { int all = slots.size(); slots.removeIf(i -> com.claudemod.entity.life.HouseBlueprint.sortOf(g.inventory.items.getItem(i)) != sortHere); com.claudemod.ClaudeMod.LOGGER.info("[Claude chest] his {} chest at {}: {} of {} stack(s) on him are its kind (WorkGoal.doDeposit)", sortHere.name().toLowerCase(), t.pos().toShortString(), slots.size(), all); }
+        if (guest) { // their chest: what it already holds goes in with it; a kind another of their chests holds goes there; a kind none holds starts here
+            java.util.Set<net.minecraft.world.item.Item> here = new java.util.HashSet<>(), rest = new java.util.HashSet<>();
+            for (Container c : storeTargets) for (int i = 0; i < c.getContainerSize(); i++) if (!c.getItem(i).isEmpty()) here.add(c.getItem(i).getItem());
+            for (int i : slots) if (!here.contains(g.inventory.items.getItem(i).getItem())) rest.add(g.inventory.items.getItem(i).getItem());
+            BlockPos nx = rest.isEmpty() ? null : com.claudemod.entity.life.BaseChoice.sharedChestFor(g, level, rest, t.pos());
+            var ne = nx == null ? null : com.claudemod.entity.life.ChestLedger.entry(g, nx); boolean nxHolds = ne != null && rest.stream().anyMatch(ne.items()::containsKey);
+            var o9 = com.claudemod.entity.life.BaseChoice.book(g).get(t.pos());
+            if (!here.isEmpty() && nxHolds) { slots.removeIf(i -> !here.contains(g.inventory.items.getItem(i).getItem())); g.tasks.addFirst(new Task.Deposit(nx.immutable())); g.tasks.addFirst(new Task.GoTo(nx.immutable(), 2)); }
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude base] {}'s chest at {}: {} stack(s) in with what it holds{} (WorkGoal.doDeposit)", o9 == null ? "their" : o9.name(), t.pos().toShortString(), slots.size(), !here.isEmpty() && nxHolds ? "; the rest on to their chest at " + nx.toShortString() + ", which holds that kind" : rest.isEmpty() ? "" : "; " + rest.size() + " kind(s) none of their chests holds start here");
+        }
         // organised like a player's chest: valuables first, then ores, then stone and the rest, same things together
         slots.sort(java.util.Comparator.comparingInt((Integer i) -> sortGroup(g.inventory.items.getItem(i)))
                 .thenComparing(i -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(g.inventory.items.getItem(i).getItem()).toString()));
@@ -5404,6 +5418,7 @@ public class WorkGoal extends Goal {
                 left = true; leftSlots++; leftWorth += com.claudemod.director.ClaudeLife.lootValue(s); if (leftWhat.isEmpty()) leftWhat = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath() + " x" + s.getCount();
             }
             if (left) com.claudemod.ClaudeMod.LOGGER.info("[Claude chest] {} stack(s) still on him after {} ({}{}, worth {}): his next chest with room?", leftSlots, t.pos().toShortString(), leftWhat, leftSlots > 1 ? " and more" : "", leftWorth);
+            if (left && sortHere != null) { BlockPos sn = nextSortedChest(level, sortHere); if (sn != null) { g.tasks.addFirst(new Task.Deposit(sn.immutable())); g.tasks.addFirst(new Task.GoTo(sn.immutable(), 2)); } left = false; } // (his sorted storage: each kind to its own chest; a kind whose chest is full stays on him, never into another kind's)
             if (left) {
                 BlockPos partner = chestState.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && chestState.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
                         ? t.pos().relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(chestState)) : null;
@@ -5428,8 +5443,21 @@ public class WorkGoal extends Goal {
         if (chest) level.blockEvent(t.pos(), block, 1, 0);
         level.playSound(null, t.pos(), SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.5f, 1.0f);
         { java.util.Map<String, Integer> kept0 = new java.util.TreeMap<>(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack k0 = g.inventory.items.getItem(i); if (!k0.isEmpty()) kept0.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(k0.getItem()).getPath(), k0.getCount(), Integer::sum); } com.claudemod.ClaudeMod.LOGGER.info("[Claude chest] at {} ({}): stored {}, still on him {}", t.pos().toShortString(), junkBox ? "junk chest" : "chest", moved, kept0); } // every visit: what went in and what stayed
-        if (moved > 0) g.noteDoing("stored " + moved + " items in your chest");
+        if (moved > 0) { var o8 = guest ? com.claudemod.entity.life.BaseChoice.book(g).get(t.pos()) : null; g.noteDoing(o8 != null ? "stored " + moved + " items in " + o8.name() + "'s chest (their storage: we share the base)" : "stored " + moved + " items in your chest"); }
         return true;
+    }
+    /** At his house's sorted chests with things still on him: the chest of the first kind left that has room (never the one he's at). */
+    private BlockPos nextSortedChest(ServerLevel level, com.claudemod.entity.life.HouseBlueprint.Sort here) {
+        for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
+            ItemStack s = g.inventory.items.getItem(i);
+            if (s.isEmpty() || keeps(s) || s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || s.is(net.minecraft.tags.ItemTags.LOGS) || com.claudemod.director.ClaudeLife.junkItem(s)) continue;
+            if (com.claudemod.director.ClaudeLife.neededByPlan(g, s.getItem()) && !com.claudemod.director.ClaudeLife.bankedOutput(g, s.getItem())) continue;
+            var k = com.claudemod.entity.life.HouseBlueprint.sortOf(s); if (k == here) continue;
+            BlockPos c = g.house.chestFor(k); if (c == null) continue;
+            int at = g.house.chestCells().indexOf(c);
+            for (BlockPos half : g.house.chestCells().subList(at, at + 2)) if (level.getBlockEntity(half) instanceof Container box) for (int j = 0; j < box.getContainerSize(); j++) if (box.getItem(j).isEmpty()) return half;
+        }
+        return null;
     }
 
     /** Tools, weapons, armor, food, torches, fuel and what he crafts with stay on him (diamonds and iron too: the pick needs them). */

@@ -803,6 +803,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null) for (long p : mine.getLongArray("cells")) mineCells.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("stations")) myStations.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("storage")) storageChests.add(BlockPos.of(p));
+        if (mine != null && mine.contains("owners")) com.claudemod.entity.life.BaseChoice.load(this, mine.getCompound("owners"));
         if (mine != null) { if (mine.contains("ledger")) com.claudemod.entity.life.ChestLedger.load(this, mine.getCompound("ledger")); else { java.util.Set<BlockPos> s0 = new java.util.HashSet<>(storageChests); s0.addAll(myStations); com.claudemod.entity.life.ChestLedger.seedFrom(this, s0); } } // what's in his chests as of his last look (a save from before the ledger: read once as each loads)
         if (mine != null) { long[] pe = mine.getLongArray("pastMines"); int[] pd = mine.getIntArray("pastDirs");
             for (int i = 0; i < Math.min(pe.length, pd.length); i++) { pastMineEntrances.add(BlockPos.of(pe[i])); pastMineDirs.add(Direction.from3DDataValue(pd[i])); } }
@@ -847,6 +848,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.putLongArray("stations", myStations.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("pastMines", pastMineEntrances.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("storage", storageChests.stream().mapToLong(BlockPos::asLong).toArray());
+        mine.put("owners", com.claudemod.entity.life.BaseChoice.save(this)); // whose chests and stations are whose, and the base he shares
         mine.put("ledger", com.claudemod.entity.life.ChestLedger.save(this)); // his chests' contents as he last saw them
         mine.put("temps", com.claudemod.entity.life.TempLedger.save(this)); // every block he put down for now, and the trees he owes
         mine.putIntArray("pastDirs", pastMineDirs.stream().mapToInt(Direction::get3DDataValue).toArray());

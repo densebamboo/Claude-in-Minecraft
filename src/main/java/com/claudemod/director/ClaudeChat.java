@@ -224,7 +224,7 @@ public final class ClaudeChat {
     static String places(ClaudeEntity c, ServerLevel level) {
         java.util.List<String> out = new java.util.ArrayList<>();
         java.util.function.Function<net.minecraft.core.BlockPos, String> at = p -> p.toShortString() + " (" + (int) Math.sqrt(p.distSqr(c.blockPosition())) + " blocks from you)";
-        if (c.house != null) out.add("house at " + at.apply(c.house.centre()) + ", door facing " + c.house.facing.getName() + ", " + (level.isLoaded(c.house.centre()) ? (c.house.complete(level) ? "finished" : "being built: " + c.house.stage(level)) : "out of sight"));
+        if (c.house != null) out.add("house at " + at.apply(c.house.centre()) + ", door facing " + c.house.facing.getName() + ", " + (level.isLoaded(c.house.centre()) ? (c.house.complete(level) ? "finished" : "being built: " + c.house.stage(level)) : "out of sight") + (c.house.storeRoom ? "; its storage room behind the living room holds your sorted chests (gear by the front door, then valuables, blocks, food, the rest): store puts each thing in its own" : ""));
         if (c.farm != null) out.add("farm at " + at.apply(c.farm.centre()) + ", " + c.farm.plots + " plot(s), " + (level.isLoaded(c.farm.centre()) ? (c.farm.complete(level) ? "finished" : c.farm.stage(level)) : "out of sight"));
         for (var n0 : ClaudeLife.nooksByRoute(c, c.blockPosition())) { int d0 = ClaudeLife.routeDist(c, c.blockPosition(), n0.mouth()); out.add("base nook at " + n0.mouth().toShortString() + " (the y " + n0.origin.getY() + " level of your mine, " + d0 + " blocks from you by your tunnels" + (d0 <= 8 ? ", you're at it" : n0 == c.nook ? ", the nearest" : "") + "; chests, bed, furnaces), " + (level.isLoaded(n0.origin) ? n0.stage(level) : "out of sight")); }
         net.minecraft.core.BlockPos bed = c.house != null && level.isLoaded(c.house.bedHead()) && level.getBlockState(c.house.bedHead()).is(net.minecraft.tags.BlockTags.BEDS) ? c.house.bedHead()
@@ -233,6 +233,7 @@ public final class ClaudeChat {
         net.minecraft.core.BlockPos entrance = ClaudeLife.bpMode(c) && c.blueprint != null && !c.blueprint.isEmpty() ? c.blueprint.entrance : c.stairStart;
         if (entrance != null) out.add("your mine's entrance at " + at.apply(entrance));
         int stored = c.storageChests.size(); if (stored > 0) out.add(stored + " storage chest(s)");
+        { String base = com.claudemod.entity.life.BaseChoice.line(c); if (!base.isEmpty()) out.add(base); } // where he bases and why: his last priced choice, every option said
         boolean inNether = level.dimension() == net.minecraft.world.level.Level.NETHER;
         if (inNether && !out.isEmpty()) out.replaceAll(x -> x + " [overworld: not here]");
         { var op = ClaudeLife.hisPortal.get(c.getUUID()); if (op != null) out.add("your overworld portal at " + (inNether ? op.toShortString() + " [overworld]" : at.apply(op))); }

@@ -39,7 +39,12 @@ public class HouseBlueprint {
     public BlockPos origin; public Direction facing;
     public String wood; // "oak", "spruce"...: fixed when the first post goes in; null until then
     public boolean stairsRoof; // the gable of stairs instead of the flat roof (later)
-    public static final int W = 7, D = 7, H = 3; // outer footprint and the inside height
+    public boolean built; // he has seen it finished once (bed, chests, stations in): from then on damage is the upkeep's to mend, never a new build to weigh
+    public boolean storeRoom; // a storage room behind the living room, through a doorway in the back wall: four double chests, one kind of thing each (the user 12-11: "an organized dedicated storage room"); the 7x7 starter house without it
+    public static final int W = 7, D = 7, H = 3, RD = 5; // outer footprint and the inside height; RD: how much deeper the storage room makes the house
+    /** What each of his house's chests is for: the living room's by the door his gear, the storage room's four one kind each. */
+    public enum Sort { GEAR, VALUABLES, BLOCKS, FOOD, MISC }
+    public int depth() { return storeRoom ? D + RD : D; }
 
     private Map<BlockPos, Role> cells; // derived, cached
     private final List<BlockPos> order = new ArrayList<>(); // every structure cell in build order
@@ -56,29 +61,54 @@ public class HouseBlueprint {
     public BlockPos inside() { return cell(3, 1, 0); }
     public BlockPos bedHead() { return cell(1, 5, 0); }
     public BlockPos bedFoot() { return cell(2, 5, 0); }
-    public List<BlockPos> chestCells() { return List.of(cell(5, 1, 0), cell(5, 2, 0)); }
+    /** His chests, pair by pair in the order they go in (each pair joins into a double): the living room's by the door, then the storage room's along its side walls. */
+    public List<BlockPos> chestCells() {
+        if (!storeRoom) return List.of(cell(5, 1, 0), cell(5, 2, 0));
+        return List.of(cell(5, 1, 0), cell(5, 2, 0), cell(1, D, 0), cell(1, D + 1, 0), cell(1, D + 2, 0), cell(1, D + 3, 0), cell(5, D, 0), cell(5, D + 1, 0), cell(5, D + 2, 0), cell(5, D + 3, 0));
+    }
+    /** What the chest at p is for (null: no chest cell of a sorted house): pair 0 gear, then valuables, blocks, food, the rest. */
+    public Sort sortAt(BlockPos p) { if (!storeRoom) return null; int i = chestCells().indexOf(p); return i < 0 ? null : Sort.values()[i / 2]; }
+    /** The first cell of the pair that takes this kind (the double chest opens from either half). */
+    public BlockPos chestFor(Sort s) { return storeRoom ? chestCells().get(s.ordinal() * 2) : null; }
+    /** What kind of thing a stack is, for his sorted chests. */
+    public static Sort sortOf(net.minecraft.world.item.ItemStack s) {
+        Item it = s.getItem(); String id = BuiltInRegistries.ITEM.getKey(it).getPath();
+        if (s.isDamageableItem() || it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.BucketItem || it instanceof net.minecraft.world.item.ArrowItem || it == Items.TORCH || it == Items.SHIELD) return Sort.GEAR;
+        if (id.startsWith("raw_") || id.endsWith("_ore") || id.endsWith("_ingot") || id.endsWith("_nugget") || id.contains("diamond") || id.contains("emerald") || id.contains("lapis") || id.contains("redstone") || id.contains("coal") || id.contains("quartz") || id.contains("netherite") || id.contains("ancient_debris") || id.contains("amethyst")
+                || it == Items.ENDER_PEARL || it == Items.ENDER_EYE || it == Items.BLAZE_ROD || it == Items.BLAZE_POWDER || it == Items.OBSIDIAN || it == Items.GOLDEN_APPLE || it == Items.ENCHANTED_GOLDEN_APPLE || it == Items.ENCHANTED_BOOK) return Sort.VALUABLES;
+        if (s.has(net.minecraft.core.component.DataComponents.FOOD) || id.endsWith("_seeds") || it == Items.WHEAT || it == Items.HAY_BLOCK || it == Items.SUGAR_CANE || it == Items.BONE_MEAL || it == Items.EGG || it == Items.SUGAR || it == Items.COCOA_BEANS) return Sort.FOOD;
+        if (it instanceof net.minecraft.world.item.BlockItem bi && (bi.getBlock().defaultBlockState().isSolid() || bi.getBlock().defaultBlockState().is(BlockTags.SAPLINGS)) || id.equals("stick")) return Sort.BLOCKS;
+        return Sort.MISC;
+    }
     public BlockPos tableCell() { return cell(5, 4, 0); }
     public BlockPos furnaceCell() { return cell(1, 3, 0); }
     public BlockPos furnace2Cell() { return cell(1, 2, 0); }
+    /** A furnace cell he fills only from a spare (every one but the first). */
+    public boolean spareFurnace(BlockPos p) { return roleAt(p) == Role.FURNACE && !p.equals(furnaceCell()); }
+    /** How far along the front (left to right) a cell is: which side wall its furniture backs onto. */
+    private int aOf(BlockPos p) { return (p.getX() - origin.getX()) * across().getStepX() + (p.getZ() - origin.getZ()) * across().getStepZ(); }
     /** The grove: sapling spots three out from the side and back walls, two apart, on dirt or grass (wood on tap by the house). */
-    public List<BlockPos> grove() { return List.of(cell(-3, 1, 0), cell(-3, 5, 0), cell(W + 2, 1, 0), cell(W + 2, 5, 0), cell(1, D + 2, 0), cell(5, D + 2, 0)); }
+    public List<BlockPos> grove() { return List.of(cell(-3, 1, 0), cell(-3, 5, 0), cell(W + 2, 1, 0), cell(W + 2, 5, 0), cell(1, depth() + 2, 0), cell(5, depth() + 2, 0)); }
 
     /** Every cell's role; cells outside the house are absent. Order of insertion = build order. */
     public Map<BlockPos, Role> cells() {
         if (cells != null) return cells;
         Map<BlockPos, Role> m = new LinkedHashMap<>();
-        for (int a = 0; a < W; a++) for (int d = 0; d < D; d++) m.put(cell(a, d, -1), Role.FOUNDATION);
+        final int DD = depth(); // (with the storage room: the old back wall at D-1 is the wall between the rooms, a doorway in it at a 4)
+        for (int a = 0; a < W; a++) for (int d = 0; d < DD; d++) m.put(cell(a, d, -1), Role.FOUNDATION);
         m.put(cell(3, -1, -1), Role.STEP);
-        for (int y = 0; y < H; y++) for (int[] c : new int[][] {{0, 0}, {W - 1, 0}, {0, D - 1}, {W - 1, D - 1}}) m.put(cell(c[0], c[1], y), Role.POST);
-        for (int y = 0; y < H; y++) for (int a = 0; a < W; a++) for (int d = 0; d < D; d++) {
-            boolean ring = a == 0 || a == W - 1 || d == 0 || d == D - 1;
+        for (int y = 0; y < H; y++) for (int[] c : new int[][] {{0, 0}, {W - 1, 0}, {0, D - 1}, {W - 1, D - 1}, {0, DD - 1}, {W - 1, DD - 1}}) m.put(cell(c[0], c[1], y), Role.POST);
+        for (int y = 0; y < H; y++) for (int a = 0; a < W; a++) for (int d = 0; d < DD; d++) {
+            boolean ring = a == 0 || a == W - 1 || d == 0 || d == DD - 1 || d == D - 1;
             if (!ring || m.containsKey(cell(a, d, y))) continue;
             boolean door = d == 0 && a == 3 && y < 2;
-            boolean window = y == 1 && ((d == 3 && (a == 0 || a == W - 1)) || (a == 3 && d == D - 1));
-            m.put(cell(a, d, y), door ? Role.DOOR : window ? Role.WINDOW : Role.WALL);
+            boolean window = y == 1 && ((d == 3 && (a == 0 || a == W - 1)) || (a == 3 && d == DD - 1));
+            boolean through = storeRoom && d == D - 1 && a == 4 && y < 2; // the doorway into the storage room: open, no door
+            m.put(cell(a, d, y), door ? Role.DOOR : through ? Role.INTERIOR : window ? Role.WINDOW : Role.WALL);
         }
-        for (int a = -1; a <= W; a++) for (int d = -1; d <= D; d++) m.put(cell(a, d, H), Role.ROOF);
-        for (int a = 1; a < W - 1; a++) for (int d = 1; d < D - 1; d++) {
+        for (int a = -1; a <= W; a++) for (int d = -1; d <= DD; d++) m.put(cell(a, d, H), Role.ROOF);
+        for (int a = 1; a < W - 1; a++) for (int d = 1; d < DD - 1; d++) {
+            if (d == D - 1) continue; // the wall between the rooms
             m.put(cell(a, d, 0), Role.INTERIOR); m.put(cell(a, d, 1), Role.INTERIOR); m.put(cell(a, d, 2), Role.INTERIOR);
         }
         m.put(bedHead(), Role.BED); m.put(bedFoot(), Role.BED);
@@ -132,8 +162,17 @@ public class HouseBlueprint {
 
     /** Is the house finished (every structure cell right, the furniture in, the door hung)? */
     public boolean complete(ServerLevel level) {
-        for (var e : cells().entrySet()) { if (e.getValue() == Role.FURNACE && e.getKey().equals(furnace2Cell())) continue; if (!rightBlock(level, e.getKey(), e.getValue())) return false; }
+        for (var e : cells().entrySet()) { if (spareFurnace(e.getKey())) continue; if (!rightBlock(level, e.getKey(), e.getValue())) return false; }
         return true;
+    }
+    /** Everything the house takes, built from nothing: for pricing it (the door, bed and stations as themselves, the rest as blocks). */
+    public Map<Item, Integer> bill() {
+        Map<Item, Integer> m = new LinkedHashMap<>();
+        for (var e : cells().entrySet()) { Role r = e.getValue(); if (r == Role.FOUNDATION || r == Role.STEP || r == Role.INTERIOR || r == Role.WINDOW || r == Role.BED || spareFurnace(e.getKey())) continue;
+            if (r == Role.DOOR) { if (e.getKey().equals(doorCell())) m.merge(door(), 1, Integer::sum); continue; }
+            m.merge(filler(r), 1, Integer::sum); }
+        m.merge(Items.WHITE_BED, 1, Integer::sum);
+        return m;
     }
     public boolean shellStands(ServerLevel level) {
         for (var e : cells().entrySet()) { Role r = e.getValue(); if ((r == Role.POST || r == Role.WALL || r == Role.ROOF || r == Role.DOOR) && !rightBlock(level, e.getKey(), r)) return false; }
@@ -175,15 +214,16 @@ public class HouseBlueprint {
                     case INTERIOR -> { if (!rightBlock(level, p, r)) out.add(new Task.Break(p)); } // nothing in the middle of the room
                     case BED -> { if (p.equals(bedFoot())) { Item bed = null; for (Item it : BuiltInRegistries.ITEM) if (it instanceof BedItem && have.applyAsInt(it) > 0) { bed = it; break; } if (bed == null) missing.merge(Items.WHITE_BED, 1, Integer::sum); else { if (solid(level, p) || solid(level, bedHead())) { out.add(new Task.Break(p)); out.add(new Task.Break(bedHead())); } if (place.apply(p, bed)) out.set(out.size() - 1, new Task.Place(p, bed, across().getOpposite())); } } /* the head the blueprint's way, into the corner (with no facing doPlace ran it to the first free cell: the wrong way in a house facing south, and the head's cell never read right) */
                         else if (p.equals(bedHead()) && level.getBlockState(bedFoot()).is(BlockTags.BEDS)) out.add(new Task.Break(bedFoot())); } // a bed on the foot's cell with its head the wrong way: up, and down again the right way
-                    case CHEST, TABLE, FURNACE -> { if (r == Role.FURNACE && p.equals(furnace2Cell()) && budget.getOrDefault(Items.FURNACE, have.applyAsInt(Items.FURNACE)) < 1) continue; /* a second furnace only from a spare; never waited for */ if (solid(level, p) && !rightBlock(level, p, r)) out.add(new Task.Break(p)); if (place.apply(p, filler(r)) && r != Role.TABLE) out.set(out.size() - 1, new Task.Place(p, filler(r), r == Role.CHEST ? across().getOpposite() : across())); /* a chest's or furnace's front toward the room: the chests sit against the right wall, the furnace against the left */ }
+                    case CHEST, TABLE, FURNACE -> { if (spareFurnace(p) && (!rightBlock(level, furnaceCell(), Role.FURNACE) || budget.getOrDefault(Items.FURNACE, have.applyAsInt(Items.FURNACE)) < 1)) continue; /* a second furnace only from a spare, and only once the first is in its own cell; never waited for (the spare's cell comes first in the plan's order: his one furnace went into it, the first's cell then wanted another, and "obtain furnace" answered "there's already a furnace": round in circles, stage 2050) */ if (solid(level, p) && !rightBlock(level, p, r)) out.add(new Task.Break(p)); if (place.apply(p, filler(r)) && r != Role.TABLE) out.set(out.size() - 1, new Task.Place(p, filler(r), aOf(p) > 3 ? across().getOpposite() : across())); /* a chest's or furnace's front toward the room: off the wall it backs onto (the living room's chests on the right wall, its furnace on the left; the storage room's chests down both) */ }
                     default -> {}
                 }
             }
             if (!out.isEmpty() && (stage == Role.FOUNDATION || stage == Role.POST || stage == Role.WALL || stage == Role.ROOF)) return out; // one stage at a time: a partial build reads as a house going up, and each course has something to stand on
         }
         // lanterns: inside on the back wall over the bed and beside the door, outside either side of the door, only where it's dark
-        if (out.size() < max) for (BlockPos[] t : new BlockPos[][] {{cell(3, 5, 1), cell(3, 6, 1)}, {cell(2, 1, 1), cell(2, 0, 1)}, {cell(2, -1, 1), cell(2, 0, 1)}, {cell(4, -1, 1), cell(4, 0, 1)}}) {
+        if (out.size() < max) for (BlockPos[] t : new BlockPos[][] {{cell(3, 5, 1), cell(3, 6, 1)}, {cell(2, 1, 1), cell(2, 0, 1)}, {cell(2, -1, 1), cell(2, 0, 1)}, {cell(4, -1, 1), cell(4, 0, 1)}, {cell(2, D + 3, 1), cell(2, D + 4, 1)}}) {
             BlockPos at = t[0], wall = t[1];
+            if (!storeRoom && at.equals(cell(2, D + 3, 1))) continue; // (the storage room's lantern, on its back wall: only a house with the room)
             if (!level.getBlockState(at).isAir() || !solid(level, wall) || level.getBrightness(LightLayer.BLOCK, at) >= 8) continue;
             if (have.applyAsInt(Items.TORCH) <= 0) { missing.merge(Items.TORCH, 1, Integer::sum); break; }
             Direction toWall = Direction.getNearest(wall.getX() - at.getX(), 0, wall.getZ() - at.getZ());
@@ -197,23 +237,25 @@ public class HouseBlueprint {
         int holes = 0; for (var e : cells().entrySet()) if (e.getValue() == Role.FOUNDATION && !rightBlock(level, e.getKey(), Role.FOUNDATION)) holes++;
         if (holes > 0) return "foundation (" + holes + " to fill)";
         for (Role r : new Role[] {Role.POST, Role.WALL, Role.DOOR, Role.ROOF}) { int n = 0; for (var e : cells().entrySet()) if (e.getValue() == r && !rightBlock(level, e.getKey(), r)) n++; if (n > 0) return r.name().toLowerCase() + "s (" + n + " to go)"; }
-        for (Role r : new Role[] {Role.BED, Role.CHEST, Role.TABLE, Role.FURNACE}) for (var e : cells().entrySet()) if (e.getValue() == r && !e.getKey().equals(furnace2Cell()) && !rightBlock(level, e.getKey(), r)) return "furnishing (" + r.name().toLowerCase() + ")";
+        for (Role r : new Role[] {Role.BED, Role.CHEST, Role.TABLE, Role.FURNACE}) for (var e : cells().entrySet()) if (e.getValue() == r && !spareFurnace(e.getKey()) && !rightBlock(level, e.getKey(), r)) return "furnishing (" + r.name().toLowerCase() + ")";
         return "done";
     }
 
     // ---- the site ------------------------------------------------------------------------------------------------------
     /** Does this origin and facing fit: level ground under the 9x9 roof print (within -2..0 of the floor), no water or lava near, no trunk in the walls' way. */
-    public static boolean fits(ServerLevel level, BlockPos origin, Direction facing) {
-        HouseBlueprint h = new HouseBlueprint(origin, facing);
+    public static boolean fits(ServerLevel level, BlockPos origin, Direction facing) { return fits(level, origin, facing, false); }
+    public static boolean fits(ServerLevel level, BlockPos origin, Direction facing, boolean storeRoom) {
+        HouseBlueprint h = new HouseBlueprint(origin, facing); h.storeRoom = storeRoom;
         int y0 = origin.getY();
-        for (int a = -1; a <= W; a++) for (int d = -1; d <= D; d++) {
+        for (int a = -1; a <= W; a++) for (int d = -1; d <= h.depth(); d++) {
             BlockPos c = h.cell(a, d, 0);
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, c.getX(), c.getZ()); // the first air above the ground
             if (top > y0 || top < y0 - 2) return false; // a hill inside the print, or a drop deeper than a two-block foundation
             for (int y = -3; y <= H + 1; y++) if (!level.getFluidState(c.above(y)).isEmpty()) return false;
-            for (int y = 0; y <= H + 1; y++) { BlockState s = level.getBlockState(c.above(y)); if (s.is(BlockTags.LOGS) && a >= 0 && a < W && d >= 0 && d < D) return false; }
+            for (int y = 0; y <= H + 1; y++) { BlockState s = level.getBlockState(c.above(y)); if (s.is(BlockTags.LOGS) && a >= 0 && a < W && d >= 0 && d < h.depth()) return false; }
         }
-        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) { BlockPos c = h.centre().offset(dx, 0, dz); for (int y = -2; y <= 1; y++) if (!level.getFluidState(c.above(y)).isEmpty()) return false; }
+        for (BlockPos mid : storeRoom ? List.of(h.centre(), h.cell(3, D + 2, 0)) : List.of(h.centre()))
+            for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) { BlockPos c = mid.offset(dx, 0, dz); for (int y = -2; y <= 1; y++) if (!level.getFluidState(c.above(y)).isEmpty()) return false; }
         return true;
     }
 
@@ -221,14 +263,14 @@ public class HouseBlueprint {
     public CompoundTag toNbt() {
         CompoundTag t = new CompoundTag();
         t.putInt("x", origin.getX()); t.putInt("y", origin.getY()); t.putInt("z", origin.getZ()); t.putString("facing", facing.getName());
-        if (wood != null) t.putString("wood", wood); t.putBoolean("stairsRoof", stairsRoof);
+        if (wood != null) t.putString("wood", wood); t.putBoolean("stairsRoof", stairsRoof); t.putBoolean("storeRoom", storeRoom); t.putBoolean("built", built);
         return t;
     }
     public static HouseBlueprint fromNbt(CompoundTag t) {
         Direction f = Direction.byName(t.getString("facing")); if (f == null || f.getAxis().isVertical()) f = Direction.NORTH;
         HouseBlueprint h = new HouseBlueprint(new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")), f);
-        if (t.contains("wood")) h.wood = t.getString("wood"); h.stairsRoof = t.getBoolean("stairsRoof");
+        if (t.contains("wood")) h.wood = t.getString("wood"); h.stairsRoof = t.getBoolean("stairsRoof"); h.storeRoom = t.getBoolean("storeRoom"); h.built = t.getBoolean("built"); // (a house saved before the room: the starter house it was)
         return h;
     }
-    @Override public String toString() { return "house at " + origin.toShortString() + " facing " + facing.getName() + (wood == null ? "" : ", " + wood); }
+    @Override public String toString() { return "house at " + origin.toShortString() + " facing " + facing.getName() + (wood == null ? "" : ", " + wood) + (storeRoom ? ", with a storage room" : ""); }
 }

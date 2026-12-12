@@ -11469,6 +11469,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);
             case 1429: return st1429(stage, t, c, h, level, mock);
@@ -42069,6 +42070,36 @@ public final class ClaudeBodyTest {
             check(!fuel.is(net.minecraft.tags.ItemTags.LOGS), "whole logs burnt as fuel: " + fuel + " (" + c.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS)) + " planks and " + c.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) + " logs left on him)");
             if (in.is(Items.PORKCHOP) && fuel.is(net.minecraft.tags.ItemTags.PLANKS)) { int logs = c.inventory.count(x -> x.is(Items.ACACIA_LOG)); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; check(fuel.getCount() >= 3, "only " + fuel.getCount() + " planks in for 6 porkchops"); pass(stage, t, "the porkchops cooking on " + fuel.getCount() + " " + fuel.getItem() + ", " + logs + " of 13 logs left, in " + (t[0] - 20) / 20 + " s"); }
             else check(t[0] < 20 + 20 * 10, "10 s and the porkchops aren't cooking on planks: in " + in + ", fuel " + fuel + ", line " + c.lastSkillLine);
+        }
+        return true;
+    }
+    /** Stage 2100 (live 21:13 12-11 World 19, an hour into a warped forest search: 0 meals, his pick broken, 35 blocks from his portal, pearls.next took "explore for a new forest ~156 s" over "get ready first ~604 s"; half an hour on he came out at health 4 and hunger 3): in the Nether with 1 meal on him, no enderman known and his portal 35 off, the hunt's next move is food or home, never a search. */
+    private static boolean st2100(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16200, 64, 8800);
+        if (t[0] == 1) { scenarioReset(c); }
+        if (t[0] < 19 || t[0] > 40) nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -32; mx <= 32; mx += 16) for (int mz = -32; mz <= 32; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 1));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(35, 0, 0), "him", "lit");
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 25) com.claudemod.entity.life.Perception.glance(c);
+        if (t[0] == 30) {
+            int meals = com.claudemod.director.Kit.food(c);
+            var nx = com.claudemod.entity.life.HuntPatrol.decide(c, nl, true);
+            for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) nl.setBlock(o.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20f); c.getFoodData().setFoodLevel(20);
+            nsHome(c, h, level);
+            check(meals <= 2, "the stage's 1 cooked beef counts as " + meals + " meals: it proves nothing");
+            check(nx != null, "no pick at all");
+            check("ready".equals(nx.kind()) || "food".equals(nx.kind()), meals + " meal(s) on him, his portal 35 off, no enderman known: the hunt's next move is " + nx.kind() + " (" + nx.why() + "), a search on no food");
+            pass(stage, t, meals + " meal(s), the portal 35 off: " + nx.kind() + " (" + nx.why() + "), no search unfed");
         }
         return true;
     }

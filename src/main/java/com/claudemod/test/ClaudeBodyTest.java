@@ -11485,6 +11485,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2127: return st2127(stage, t, c, h, level, mock);
             case 2126: return st2126(stage, t, c, h, level, mock);
             case 2123: return st2123(stage, t, c, h, level, mock);
             case 2125: return st2125(stage, t, c, h, level, mock);
@@ -43801,6 +43802,36 @@ public final class ClaudeBodyTest {
             check(!m.containsKey(Items.DIAMOND_PICKAXE), "13 eyes, full diamond armor, an iron pickaxe on him: the dragon kit asks a diamond pickaxe (a mining trip for it): " + m);
             check(none.containsKey(Items.IRON_PICKAXE) || none.containsKey(Items.DIAMOND_PICKAXE), "the same with no pickaxe at all: none asked: " + none);
             pass(stage, t, "the dragon kit with an iron pickaxe on him: " + m.keySet() + "; with no pickaxe: " + none.keySet());
+        }
+        return true;
+    }
+    /** Stage 2127 (live 06:24:05-06:24:09 12-12, World 19, and both rehearsals of it: "his pile at -123, 97, -1034 in overworld: collected (110 s loaded)", then "recover_drops -> done: nothing of yours left on the ground: it despawned or someone took it, none of it came back to my pack" with all 35 stacks in his pack; the planner reads that line). His pile 3 off picked up, recover_drops asked again at the spot: it says his things are back, never that they're gone. */
+    private static String s2127First;
+    private static boolean st2127(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(8100, 70, 7700), pile = o.offset(3, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); s2127First = null; }
+        if (t[0] == 10) {
+            for (int x = -4; x <= 6; x++) for (int z = -4; z <= 4; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] == 20) {
+            c.skillQueue.clear(); c.tasks.clear();
+            var ie = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(Items.IRON_INGOT, 5)); ie.setDeltaMovement(0, 0, 0); level.addFreshEntity(ie);
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, java.util.List.of(ie));
+            s2127First = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+        }
+        if (t[0] > 20) {
+            var ds = com.claudemod.entity.life.DeathLog.of(c); String st = ds.isEmpty() ? "none on file" : ds.get(ds.size() - 1).status;
+            if (st.equals("collected") || t[0] > 20 + 800) {
+                c.skillQueue.clear(); c.tasks.clear(); int got = c.inventory.count(s -> s.is(Items.IRON_INGOT));
+                String r = st.equals("collected") ? com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1) : "";
+                c.skillQueue.clear(); c.tasks.clear(); c.getInventory().clearContent(); com.claudemod.entity.life.DeathLog.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(12))) e.discard();
+                check(st.equals("collected") && got == 5, "setup: his pile 3 off not picked up in 40 s: status " + st + ", " + got + " of 5 ingots on him, first \"" + s2127First + "\"");
+                check(!r.contains("despawned") && !r.contains("someone took") && !r.contains("none of it came back"), "his pile collected, all 5 ingots on him: \"" + r + "\" (a false claim: it's in his pack)");
+                check(r.contains("back in my pack"), "his pile collected: \"" + r + "\" doesn't say his things are back");
+                pass(stage, t, "first \"" + s2127First + "\"; after the pickup \"" + r + "\"");
+            }
         }
         return true;
     }

@@ -278,6 +278,12 @@ public final class DeathLog {
     private static int nextPassLog = -100000;
     /** His pending pile here whose despawn clock runs now (its spot entity-ticking, time left on it), or null. */
     public static Death ticking(ClaudeEntity g, net.minecraft.server.level.ServerLevel level) { String dim = level.dimension().location().getPath(); Death d = next(g, dim); return d != null && d.pending() && d.dim.equals(dim) && d.loadedTicks < 6000 && level.isPositionEntityTicking(d.at) ? d : null; }
+    /** recover_drops' last word with nothing on the ground. At his latest pile here, picked up: his things are back. Said as "it despawned or someone took it, none of it came back to my pack" 4 s after he collected all 35 stacks of it (live 06:24:09 12-12, World 19, and both rehearsals; the planner reads the line): stage 2127. */
+    public static String nothingLeft(ClaudeEntity g, String dim, boolean died) {
+        Death got = null; for (Death d : of(g)) if (d.dim.equals(dim) && d.at.distSqr(g.blockPosition()) <= 16 * 16) got = d; // (the latest death here)
+        if (got != null && got.status.equals("collected")) return "done: my things at " + got.at.toShortString() + " are back in my pack, nothing of them left on the ground";
+        return "done: nothing of yours left on the ground" + (died ? " where you died" : "") + ": it despawned or someone took it, none of it came back to my pack";
+    }
     public static Death next(ClaudeEntity g, String dim) {
         Death best = null; double most = 0;
         for (Death d : of(g)) if (d.pending() && d.dim.equals(dim)) { double w0 = worthS(d.what), t0 = tripS(g, d.dim, d.at), net = w0 - t0; if (net > most) { most = net; best = d; } else if (g.tickCount - nextPassLog > 200 || g.tickCount < nextPassLog) { nextPassLog = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude deaths] next: his pile at {} in {} passed over: worth ~{} s, the run ~{} s ({}), him at {} (DeathLog.next)", d.at.toShortString(), dim, (int) w0, (int) t0, lastTripSaid, g.blockPosition().toShortString()); } }

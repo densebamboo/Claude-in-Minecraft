@@ -23,7 +23,7 @@ import java.util.*;
  * The skill {@code light_end_portal}: from the stronghold's bricks (where find_stronghold stops) into it, through its corridors
  * to the portal room, the silverfish spawner broken, an eye in every empty frame, the portal lit. He goes by what he sees: the
  * cells he has had in sight are his map of the place, and he walks to the nearest edge of it he hasn't seen past (a doorway,
- * a corridor's far end, stairs) until the frames come into sight. Never through walls: one hole in the wall to get in, no more.
+ * a corridor's far end, stairs) until the frames come into sight. Through a wall only where a way of the stronghold stops at one, every way on foot walked first (blankDoorway).
  */
 public final class StrongholdRoom {
     static final class Run {
@@ -36,6 +36,10 @@ public final class StrongholdRoom {
         final Set<Long> crossTried = new HashSet<>(); // stronghold cells seen past a gap he set out across to (each once)
         final Set<Long> spent = new HashSet<>(); // floors he walked every edge of (no unseen way on from any cell he could walk to there): never crossed back to (live 03:22-03:27 12-10, two floors past a gap with no way on from either, across and back 60 times)
         BlockPos spawner, going, door, lastGo, lastFrom, doorFrom, wayIn; int goes, eyesIn, holes, clears, inTries;
+        final Map<Long, Direction> wallTried = new HashMap<>(); // wall cells he has dug into and which way (each once)
+        final Set<Long> holeCells = new HashSet<>(); // the cells of his own holes through walls: no way of the stronghold's, never dug on from
+        final Set<Long> blankPlanes = new HashSet<>(); // the walls a way stopped at: the corridor meant for it lies behind that wall somewhere
+        BlockPos probeAt; Direction probeDir; int probeDeep, probes; // the wall he is digging through now: the cell he digs from, the way, how deep; how many so far
     }
     private static Map<UUID, Run> runs; // (static: fields added live start null)
     static Run run(ClaudeEntity g) { if (runs == null) runs = new HashMap<>(); return runs.computeIfAbsent(g.getUUID(), k -> new Run()); }
@@ -153,9 +157,10 @@ public final class StrongholdRoom {
         if (r.known.contains(f.asLong()) && (r.trail.isEmpty() || r.trail.get(r.trail.size() - 1).distSqr(f) >= 4 * 4)) { r.trail.add(f.immutable()); if (r.trail.size() > 400) r.trail.remove(0); } // (the first stronghold cell he stood on: his way in, kept with the lit portal)
         if (!r.frames.isEmpty() || r.spawner != null) { String rm = room(g, level, r, again); if (rm != null) return rm; } // (a stronghold's one spawner is the portal room's: in there)
         if (r.door != null) { BlockPos d = r.door; r.door = null; String s = ironDoor(g, level, r, d, again); if (s != null) return s; }
+        if (r.probeAt != null) { String tw = probe(g, level, r, again); if (tw != null) return tw; }
         var reach = reach(g, r);
         if (reach.size() <= 1) { // nothing on his map he can walk to from here: onto the nearest cell of it in reach, else in through the wall
-            BlockPos near = null; for (long k : r.known) { BlockPos q = BlockPos.of(k); if (q.distSqr(f) <= 9 && !r.failed.contains(k) && (near == null || q.distSqr(f) < near.distSqr(f))) near = q; }
+            BlockPos near = null; for (int pass = 0; pass < 2 && near == null; pass++) for (long k : r.known) { BlockPos q = BlockPos.of(k); if (q.distSqr(f) <= 9 && !r.failed.contains(k) && (pass == 1 || !r.spent.contains(k)) && (near == null || q.distSqr(f) < near.distSqr(f))) near = q; } // (a floor not walked out yet first: in the hole he dug through a wall the room behind him is the nearest, and walked already)
             if (near != null) { r.going = near; g.tasks.add(new Task.GoTo(near, 0.4)); g.skillQueue.addFirst(again); return "onto the stronghold's floor at " + near.toShortString(); }
             return breakIn(g, level, r, again); }
         // the nearest edge of what he has seen: a cell he can get to with an open, unseen cell beside it
@@ -186,13 +191,14 @@ public final class StrongholdRoom {
           if (across != null && across.distSqr(f) <= 48 * 48) { r.crossTried.add(across.asLong()); r.going = across.immutable(); g.tasks.add(new Task.GoTo(r.going, 0.6)); g.skillQueue.addFirst(again);
               ClaudeMod.LOGGER.info("[Claude stronghold] no way on its floors from {} ({} cells walkable, {} seen, {} walked out): across to its floor seen past the gap at {} (StrongholdRoom)", f.toShortString(), reach.size(), r.known.size(), r.spent.size(), across.toShortString()); // (live 18:36 12-09: 1911 seen, 1877 walkable, a cave through it, the room given up and an eye about to be thrown again; stage 1985)
               return "in the stronghold: across to its floor seen past a gap at " + across.toShortString(); } }
+        { String tw = blankDoorway(g, level, r, reach, again); if (tw != null) return tw; } // (a way that stops at a wall: the stronghold goes on behind it)
         { StringBuilder sb = new StringBuilder(); int k = 0; // what's at the edges he turned down, and why (the silent-path rule)
           for (long c : reach.keySet()) { BlockPos p = BlockPos.of(c); for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (r.known.contains(n.asLong()) || level.getBlockState(n).getCollisionShape(level, n).isEmpty() == false && !(level.getBlockState(n).getBlock() instanceof DoorBlock)) continue;
               if (k++ < 24) sb.append(n.toShortString()).append(' ').append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(n).getBlock()).getPath()).append(" over ").append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(n.below()).getBlock()).getPath()).append(r.failed.contains(n.asLong()) ? " (failed)" : "").append("; "); } }
           for (long c : reach.keySet()) { BlockPos p = BlockPos.of(c); for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = p.relative(d).offset(0, dy, 0); if (!level.getBlockState(n).is(Blocks.IRON_DOOR)) continue;
               ClaudeMod.LOGGER.info("[Claude stronghold] iron door {} from {}: known {} failed {} standable {} open {} pastInReach {} pastKnown {} pIsFeet {} pFailed {}", n.toShortString(), p.toShortString(), r.known.contains(n.asLong()), r.failed.contains(n.asLong()), standable(level, n), level.getBlockState(n).getValue(DoorBlock.OPEN), reach.containsKey(n.relative(d).asLong()), r.known.contains(n.relative(d).asLong()), p.equals(f), r.failed.contains(c)); } }
           ClaudeMod.LOGGER.info("[Claude stronghold] no way on from {} ({} cells he can walk to): the open cells at their edges: {} (StrongholdRoom)", f.toShortString(), reach.size(), sb); }
-        return "failed: walked every way I could see in the stronghold (" + r.known.size() + " cells) and found no portal room";
+        return "failed: walked every way I could see in the stronghold (" + r.known.size() + " cells) and found no portal room" + (r.probes > 0 ? " (" + r.probes + " of its walls dug into, 3 deep each: nothing behind)" : "");
     }
 
     /**
@@ -215,6 +221,62 @@ public final class StrongholdRoom {
      * before he crosses to one. Live 03:26-04:07 12-10 (rehearsal 05:22 on the save): an 11-cell pocket seen from above, its one
      * open side a drop into a cave; the crossing dug a roof brick, dropped him in and put the brick back, 40 min shut in.
      */
+    /** A wall to dig: closed at his feet and head by whole blocks, dry (bars, doors, slabs, stairs, shelves, a frame or a spawner are no wall). */
+    static boolean wall(ServerLevel level, BlockPos p) {
+        for (BlockPos c : new BlockPos[] {p, p.above()}) { BlockState s = level.getBlockState(c);
+            if (!level.getFluidState(c).isEmpty() || !s.isCollisionShapeFullBlock(level, c) || s.is(Blocks.END_PORTAL_FRAME) || s.is(Blocks.SPAWNER) || s.is(Blocks.BOOKSHELF) || s.is(Blocks.BEDROCK)) return false; }
+        return true;
+    }
+    /**
+     * Every way walked and no portal room: through a wall, as a player goes. A stronghold is far bigger than a pocket of it: the game sets a five-way
+     * crossing's side corridors behind its solid wall, at the wall's other doorway spot, and leaves doorways that open onto the next piece's wall (live 07:30
+     * 12-12, World 19: the start's stair, crossing and turn, 127 cells, sealed by one block each side; stage 2129). First a way that stops at a wall (at most a
+     * doorway wide, shut in by walls at both ends: a doorway one deep in a room's wall, a corridor's end); then the wall such a way was in, at its other spots
+     * 3 apart (a doorway is 3 wide). Nearest first, each once, never a wall whose far side he has seen, 16 in all; a room with no such way is left whole.
+     * shortcut: straight through only, 3 deep, from where he can stand; 16 holes in all, then the skill fails as before.
+     */
+    static String blankDoorway(ClaudeEntity g, ServerLevel level, Run r, Map<Long, Long> reach, Skills.Step again) {
+        if (r.probes >= 16) return null;
+        BlockPos best = null; Direction bd = null; int bc = 9, bw = 0;
+        for (long c : reach.keySet()) { BlockPos p = BlockPos.of(c); if (!standable(level, p) || r.holeCells.contains(c)) continue; // (nearest first: the walk's own order; never on from a hole of his own)
+            for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (!wall(level, n) || r.wallTried.containsKey(n.asLong())) continue;
+                boolean seen = false; for (int k = 2; k <= 4 && !seen; k++) for (int dy = -1; dy <= 1; dy++) if (r.known.contains(p.relative(d, k).offset(0, dy, 0).asLong())) seen = true;
+                if (seen) continue; // (what is behind this wall he has seen: his own side of the stronghold)
+                Direction s = d.getClockWise(), o = s.getOpposite(); BlockPos lo = p, hi = p; // the cells side by side that face this wall
+                while (lo.distManhattan(p) <= 3 && reach.containsKey(lo.relative(s).asLong()) && wall(level, lo.relative(s).relative(d))) lo = lo.relative(s);
+                while (hi.distManhattan(p) <= 3 && reach.containsKey(hi.relative(o).asLong()) && wall(level, hi.relative(o).relative(d))) hi = hi.relative(o);
+                int w = lo.distManhattan(hi) + 1, cls; BlockPos at;
+                if (w <= 3 && wall(level, lo.relative(s)) && wall(level, hi.relative(o))) { at = lo.relative(o, (w - 1) / 2); cls = 0; if (r.wallTried.containsKey(at.relative(d).asLong())) continue; } // a way that stops at a wall: its middle
+                else { boolean by = false; for (var t : r.wallTried.entrySet()) { BlockPos q = BlockPos.of(t.getKey()); if (t.getValue() == d && q.getY() == n.getY() && plane(q, d) == plane(n, d) && Math.abs(along(q, d) - along(n, d)) <= 2) by = true; }
+                    if (by || !r.blankPlanes.contains(planeKey(n, d))) continue; at = p; cls = 1; } // (the wall a way stopped at, its other spots, 3 apart along it; any other wall of a room is left alone: a sealed room with no such way ends the search, stage 1151)
+                if (cls < bc) { bc = cls; best = at; bd = d; bw = w; } } }
+        if (best == null) return null;
+        r.probes++; r.probeAt = best.immutable(); r.probeDir = bd; r.probeDeep = 0; r.wallTried.put(best.relative(bd).asLong(), bd);
+        if (bc == 0) { r.blankPlanes.add(planeKey(best, bd)); r.blankPlanes.add(planeKey(best.relative(bd), bd)); } // (the wall it is let into, and the wall at its end)
+        ClaudeMod.LOGGER.info("[Claude stronghold] every way walked ({} cells) and no portal room: {} at {} going {} ({} wide), the stronghold goes on behind its walls: digging through, up to 3 deep ({} of 16) (StrongholdRoom.blankDoorway)", reach.size(), bc == 0 ? "the way that stops at a wall" : "the wall a way stopped at, another spot of it", best.toShortString(), bd.getName(), bw, r.probes);
+        return probe(g, level, r, again);
+    }
+    static int plane(BlockPos q, Direction d) { return d.getAxis() == Direction.Axis.X ? q.getX() : q.getZ(); }
+    static int along(BlockPos q, Direction d) { return d.getAxis() == Direction.Axis.X ? q.getZ() : q.getX(); }
+    static long planeKey(BlockPos q, Direction d) { return ((long) plane(q, d) << 2) | d.get2DDataValue(); }
+    /** The dig through the wall a way stopped at, a layer (head, then feet) a go: on till it opens, 3 deep; water or lava behind it and the hole is shut again. Null: done with it, nothing behind. */
+    static String probe(ClaudeEntity g, ServerLevel level, Run r, Skills.Step again) {
+        BlockPos p = r.probeAt; Direction d = r.probeDir; BlockPos last = p.relative(d, r.probeDeep), next = last.relative(d);
+        boolean wet = !level.getFluidState(next).isEmpty() || !level.getFluidState(next.above()).isEmpty();
+        for (int k = 1; k <= r.probeDeep; k++) if (!level.getFluidState(p.relative(d, k)).isEmpty() || !level.getFluidState(p.relative(d, k).above()).isEmpty()) wet = true;
+        if (wet) { r.probeAt = null; BlockPos shut = r.probeDeep > 0 ? last : next; // (in sight behind the last block dug, or come into the hole)
+            if (r.probeDeep > 0) { for (BlockPos q : new BlockPos[] {shut.above(), shut}) g.tasks.add(new Task.Place(q.immutable(), Items.COBBLESTONE)); g.skillQueue.addFirst(again); }
+            ClaudeMod.LOGGER.info("[Claude stronghold] water or lava behind the wall at {} ({} deep from {}): {} (StrongholdRoom.probe)", shut.toShortString(), r.probeDeep, p.toShortString(), r.probeDeep > 0 ? "the hole shut again with cobblestone, not this way" : "not dug");
+            return r.probeDeep > 0 ? "in the stronghold: water or lava behind the wall at " + shut.toShortString() + ", shutting my hole again" : null; }
+        if (r.probeDeep > 0 && !open(level, last) && !open(level, last.above())) { r.probeAt = null; ClaudeMod.LOGGER.info("[Claude stronghold] the wall at {} did not break ({}): not this way (StrongholdRoom.probe)", last.toShortString(), level.getBlockState(last).getBlock().getName().getString()); return null; }
+        if (r.probeDeep > 0 && (open(level, next) || open(level, next.above()))) { r.probeAt = null; g.tasks.add(new Task.GoTo(last.immutable(), 0.4)); g.skillQueue.addFirst(again);
+            ClaudeMod.LOGGER.info("[Claude stronghold] through the wall {} deep from {}: open past it at {}: into the hole to look (StrongholdRoom.probe)", r.probeDeep, p.toShortString(), next.toShortString());
+            return "in the stronghold: through the wall at " + last.toShortString() + ", open past it: in to look"; }
+        if (r.probeDeep >= 3 || !wall(level, next)) { r.probeAt = null; ClaudeMod.LOGGER.info("[Claude stronghold] {} deep into the wall from {} going {} and nothing behind it ({} next): not this way (StrongholdRoom.probe)", r.probeDeep, p.toShortString(), d.getName(), level.getBlockState(next).getBlock().getName().getString()); return null; }
+        if (r.probeDeep == 0 && !feet(g).equals(p)) g.tasks.add(new Task.GoTo(p.immutable(), 0.5));
+        g.tasks.add(new Task.Break(next.above().immutable())); g.tasks.add(new Task.Break(next.immutable())); r.probeDeep++; r.holeCells.add(next.asLong()); g.skillQueue.addFirst(again);
+        return "in the stronghold: every way walked, the way at " + p.toShortString() + " stops at a wall: digging through it going " + d.getName() + " (" + r.probeDeep + " deep)";
+    }
     static void deadFloors(ServerLevel level, Run r, Map<Long, Long> reach) {
         Set<Long> done = new HashSet<>();
         for (long s : r.known) { if (reach.containsKey(s) || r.spent.contains(s) || done.contains(s)) continue;

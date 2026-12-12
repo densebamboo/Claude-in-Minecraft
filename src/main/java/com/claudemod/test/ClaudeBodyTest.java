@@ -11485,6 +11485,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2129: return st2129(stage, t, c, h, level, mock);
             case 2128: return st2128(stage, t, c, h, level, mock);
             case 2127: return st2127(stage, t, c, h, level, mock);
             case 2126: return st2126(stage, t, c, h, level, mock);
@@ -44022,6 +44023,44 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+    /** Stage 2129: the stronghold's start pocket, sealed: its doorway that goes nowhere is the way on. Live 07:30-07:47 12-12, World 19: he broke in at -399, 21, -1428, the stronghold's start (its spiral stair, the five-way crossing under it, a turn past a door): 127 cells, every way walked, "failed: walked every way I could see in the stronghold (127 cells) and found no portal room" three times. The crossing's side doorways open one block deep onto a wall (the east one at -392, 18, -1431: one mossy brick, the next corridor behind it): the game sets a five-way crossing's side corridors behind its solid wall. The planner's own dig_at of the bricks was refused ("a structure's own block, kept intact") and it carved rock for 17 min. A player digs through the doorway that goes nowhere. Here: a brick room, a doorway 3 wide and one deep in its east wall, a block of stone and a corridor's brick wall behind it, the corridor past that: he gets into the corridor. */
+    private static BlockPos s2129O; private static int s2129Far;
+    private static boolean st2129(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23800, 140, 23400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.StrongholdRoom.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); s2129O = null; s2129Far = -99; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-9, -5, -7), o.offset(9, 6, 13))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -4), o.offset(0, 3, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the room's shell
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, 0, -3), o.offset(-1, 2, 3))) level.setBlock(q, Blocks.CAVE_AIR.defaultBlockState(), 2 | 16); // the room he's in, 5 by 7
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 0, -1), o.offset(0, 2, 1))) level.setBlock(q, Blocks.CAVE_AIR.defaultBlockState(), 2 | 16); // the doorway in its east wall, one deep: stone behind it
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(2, -1, -4), o.offset(6, 3, 12))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the next corridor past the stone, its wall at x 2
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(3, 0, -3), o.offset(5, 2, 11))) level.setBlock(q, Blocks.CAVE_AIR.defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.teleportTo(level, o.getX() - 3 + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s2129O = o;
+        }
+        if (t[0] == 14) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("light_end_portal", "", 1));
+        if (s2129O == null || t[0] < 16) return true;
+        if (c.getBlockY() >= o.getY() - 1) s2129Far = Math.max(s2129Far, c.getBlockX() - o.getX());
+        String last = String.valueOf(c.lastSkillLine); boolean in = s2129Far >= 3;
+        if (in || t[0] >= 16 + 20 * 60 || last.contains("failed") || !c.isAlive()) {
+            int s = (t[0] - 16) / 20; String at = c.blockPosition().toShortString(); boolean alive = c.isAlive();
+            int bricks = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -4), o.offset(6, 3, 12))) if (level.getBlockState(q).is(Blocks.STONE_BRICKS)) bricks++;
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-9, -5, -7), o.offset(9, 6, 13))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            nsHome(c, h, level); s2129O = null;
+            check(alive, "died in the sealed stronghold room (at " + at + ")");
+            check(in, "not through the doorway that goes nowhere into the corridor behind it in " + s + " s (farthest " + s2129Far + " of 3, at " + at + "); last: " + last);
+            pass(stage, t, "through the doorway that goes nowhere into the corridor behind it in " + s + " s (" + bricks + " bricks standing)"); return true;
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -64,8 +64,8 @@ public final class Barter {
         if (heldSince == null) heldSince = new HashMap<>();
         var bs = Perception.known(g, Piglin.class, g.getBoundingBox().inflate(r, 12, r), p -> p.isAlive() && p.isAdult() && p.getTarget() != g && p.getOffhandItem().is(Items.GOLD_INGOT));
         heldSince.keySet().removeIf(u -> bs.stream().noneMatch(p -> p.getUUID().equals(u)) || heldSince.size() > 256);
-        int next = Integer.MAX_VALUE; for (Piglin p : bs) next = Math.min(next, 119 - (g.tickCount - heldSince.computeIfAbsent(p.getUUID(), k -> g.tickCount)));
-        return new int[] {bs.size(), Math.max(0, next)};
+        int next = Integer.MAX_VALUE, n = 0; for (Piglin p : bs) { int held = g.tickCount - heldSince.computeIfAbsent(p.getUUID(), k -> g.tickCount); if (held > 200) continue; n++; next = Math.min(next, 119 - held); } // (one holding gold 10 s and more is no throw to wait for)
+        return new int[] {n, Math.max(0, next)};
     }
 
     // ---- the guard: what turns the piglins on him ----

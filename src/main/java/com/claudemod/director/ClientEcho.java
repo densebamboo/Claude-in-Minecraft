@@ -208,7 +208,13 @@ public final class ClientEcho {
         if (net.neoforged.neoforge.network.registration.ChannelAttributes.getPayloadSetup(conn) == null) NetworkRegistry.configureMockConnection(conn); // (his client's channels: every mod's, as a client with those mods has)
         lastSent = msg.id() + " (" + String.join(", ", said) + ") for the " + Hands.menuName(menu) + " window"; // (what the log line says, for a stage to read)
         ClaudeMod.LOGGER.info("[Claude hands] his client sends {} (ClientEcho.send)", lastSent);
+        List<String> before = new ArrayList<>(); for (var sl : menu.slots) if (sl.container != g.getInventory()) before.add(Hands.stack(sl.getItem()));
         NetworkRegistry.handleModdedPayload(g.connection, new ServerboundCustomPayloadPacket(payload));
+        List<String> after = new ArrayList<>(); for (var sl : menu.slots) if (sl.container != g.getInventory()) after.add(Hands.stack(sl.getItem()));
+        if (before.equals(after)) { // (the mod's server took it and showed nothing: said, with what such a list shows, or his planner asks again and again: request 114 by chat, 12-12)
+            ClaudeMod.LOGGER.info("[Claude hands] his client's {} changed nothing in the {} window (ClientEcho.send)", msg.id(), Hands.menuName(menu));
+            return "my client sent " + msg.id() + " (" + String.join(", ", said) + "), and the window shows nothing new from it: the mod's server didn't list it. A list a client fills shows only what the mod lets you have there: what you have taught it (a slot of kind learn, lock or consume teaches it a thing: put one in first), what it holds, what you can pay for";
+        }
         return "my client sent " + msg.id() + " (" + String.join(", ", said) + ")";
     }
 

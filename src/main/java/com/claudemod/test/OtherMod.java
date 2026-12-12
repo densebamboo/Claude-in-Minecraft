@@ -60,18 +60,22 @@ public final class OtherMod {
     public static final DeferredBlock<Block> SEALED_VAULT = BLOCKS.register("sealed_vault", () -> vault(false));
     public static final class VaultMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
         final net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(4);
+        final java.util.Map<net.minecraft.world.item.Item, Integer> left = new java.util.HashMap<>(); { for (var s : stock()) left.put(s.getItem(), s.getCount()); }
         public VaultMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(VAULT_MENU.get(), id);
-            for (int i = 0; i < 4; i++) addSlot(new net.minecraft.world.inventory.Slot(box, i, 20 + i * 18, 20) { @Override public boolean mayPlace(net.minecraft.world.item.ItemStack s) { return false; } });
+            for (int i = 0; i < 4; i++) addSlot(new net.minecraft.world.inventory.Slot(box, i, 20 + i * 18, 20) { @Override public boolean mayPlace(net.minecraft.world.item.ItemStack s) { return false; }
+                @Override public net.minecraft.world.item.ItemStack remove(int n) { var shown = getItem(); if (shown.isEmpty()) return net.minecraft.world.item.ItemStack.EMPTY; // (a list's entry: it shows 1 and gives from the vault's stock, as a table's output does)
+                    int have = left.getOrDefault(shown.getItem(), 0), k = Math.min(n, have); if (k <= 0) { container.setItem(getContainerSlot(), net.minecraft.world.item.ItemStack.EMPTY); return net.minecraft.world.item.ItemStack.EMPTY; }
+                    left.put(shown.getItem(), have - k); if (have - k == 0) container.setItem(getContainerSlot(), net.minecraft.world.item.ItemStack.EMPTY); return shown.copyWithCount(k); } });
             for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, 9 + r * 9 + c, 8 + c * 18, 84 + r * 18));
             for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, c, 8 + c * 18, 142)); }
         @Override public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player p, int i) { return net.minecraft.world.item.ItemStack.EMPTY; }
         @Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return true; }
         @Override public void removed(net.minecraft.world.entity.player.Player p) { super.removed(p); box.clearContent(); } // (the list's slots only show the stock)
     }
-    /** The vault's server side of a pick: the slot shows that entry of its stock, whatever count the client sent. */
+    /** The vault's server side of a pick: the slot shows that entry of its stock (1 of it, as a list shows an entry), whatever count the client sent; a thing it doesn't hold, nothing. */
     static void onPick(Pick m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
         if (!(ctx.player().containerMenu instanceof VaultMenu vm) || m.slot() < 0 || m.slot() >= 4) return;
-        for (var s : stock()) if (s.is(m.stack().getItem())) { vm.box.setItem(m.slot(), s.copy()); vm.broadcastChanges(); }
+        for (var s : stock()) if (s.is(m.stack().getItem()) && vm.left.getOrDefault(s.getItem(), 0) > 0) { vm.box.setItem(m.slot(), s.copyWithCount(1)); vm.broadcastChanges(); }
     }
     public static final class AltarMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
         final net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(3);

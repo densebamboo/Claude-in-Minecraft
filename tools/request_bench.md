@@ -339,7 +339,10 @@ By chat (the words through his real planner, Haiku; two short runs 12-11, about 
   his client refused his first message (a count of 32, shown 1) and sent `update_search 0 1 iron_ingot`; but iron wasn't
   learnt yet (the server kept the slot empty), and once it was, "take iron_ingot" took his own iron back from an input slot
   (now the window's output first: stage 2144); then one iron at a time, an invented "gui until ..." step, and the 150 s ran
-  out. Open: knowing that a table outputs only what was learnt (its own text says nothing), and taking all at once.
+  out. Both gaps are now in what he is told (no chat run since; Day to Day: chat checks only when the user asks): a send
+  that changes nothing in the window says so and what such a list shows (what was taught, held, paid for; a learn, lock
+  or consume slot teaches it a thing); a take from a list's entry that still shows says to take the whole count in one
+  step; his planner's prompt says both. Stage 2141 checks the text.
 - **His client's limits.** It can't run a mod's client code, only its registered messages: what a client would display
   (its order, its filters) isn't known, only what the client was told. A thing a mod's data syncs to every client (all of
   ProjectE's EMC values, in a real join) counts as told, though that mod's own screen would list only learnt ones; the

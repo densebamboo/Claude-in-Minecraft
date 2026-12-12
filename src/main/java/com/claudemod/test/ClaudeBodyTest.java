@@ -36029,12 +36029,12 @@ public final class ClaudeBodyTest {
     }
 
     private static String s2141Send = "";
-    /** Stages 2141 and 2142: his client, for a window whose list only the client fills (ProjectE's transmutation table: its outputs are worked out on the player's client and sent by the mod's own message before a click; a storage terminal's items the same). The stand-in's vault sends its stock to the player's client when it opens; "gui send othermod:pick 0 ruby_dust" (the mod's own registered message, its record filled from what his client was told) makes the server show the dust in slot 0, and he takes the 8. Its message is logged as sent; a count he was never shown (64) and a slot number neither the window nor the vault gave (900) are refused, not sent. 2142: the sealed vault never sends its list, so his client knows of no dust: the same send is refused ("never told"), nothing is sent and nothing taken, though the vault's server would have filled it. Before: gui send didn't exist ("gui takes: take, put, ..."), and the table's 33 iron of EMC stayed out of reach. In 20 s. */
+    /** Stages 2141 and 2142: his client, for a window whose list only the client fills (ProjectE's transmutation table: its outputs are worked out on the player's client and sent by the mod's own message before a click; a storage terminal's items the same). The stand-in's vault sends its stock to the player's client when it opens; "gui send othermod:pick 0 ruby_dust" (the mod's own registered message, its record filled from what his client was told) makes the server show the dust in slot 0, and he takes the 8. Its message is logged as sent; a count he was never shown (64) and a slot number neither the window nor the vault gave (900) are refused, not sent. What he's told when it goes wrong (12-12, request 114 by chat: he sent three times before the iron was learnt, then took the iron one step at a time): a pick for his own ruby, which the vault doesn't list, says the window shows nothing new and what such a list shows (what was taught, held, paid for); a take of 1 from an entry that still shows says to take the whole count in one step; and his planner's prompt says both. 2142: the sealed vault never sends its list, so his client knows of no dust: the same send is refused ("never told"), nothing is sent and nothing taken, though the vault's server would have filled it. Before: gui send didn't exist ("gui takes: take, put, ..."), and the table's 33 iron of EMC stayed out of reach. In 20 s. */
     private static boolean st2141(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         boolean sealed = stage[0] == 2142; BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), vault = h.absolutePos(new BlockPos(5, 2, 8)); String name = sealed ? "othermod:sealed_vault" : "othermod:vault";
         if (t[0] == 1) { scenarioReset(c); com.claudemod.director.ClientEcho.reset(c); s2141Send = ""; }
         c.nextPlanTick = c.tickCount + 20 * 600;
-        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(vault, (sealed ? OtherMod.SEALED_VAULT : OtherMod.VAULT).get().defaultBlockState(), 3); }
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(vault, (sealed ? OtherMod.SEALED_VAULT : OtherMod.VAULT).get().defaultBlockState(), 3); if (!sealed) c.getInventory().items.set(5, new ItemStack(OtherMod.RUBY.get())); }
         if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], sealed ? hSteps("use_on", name, 1, "gui", "send othermod:pick 0 ruby_dust", 1) : hSteps("use_on", name, 1, "gui", "send othermod:pick 0 ruby_dust", 1, "gui", "take ruby_dust", 8), "get me the ruby dust out of the vault");
         if (t[0] > 30) {
             if (c.lastSkillLine != null && c.lastSkillLine.startsWith("gui send")) s2141Send = c.lastSkillLine;
@@ -36043,7 +36043,9 @@ public final class ClaudeBodyTest {
                 String last = c.lastSkillLine, sent = com.claudemod.director.ClientEcho.lastSent, window = c.containerMenu instanceof OtherMod.VaultMenu ? com.claudemod.director.Hands.describe(c) : "";
                 String forged = "", far = "";
                 if (!sealed && c.containerMenu instanceof OtherMod.VaultMenu) { forged = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "send othermod:pick 1 64 ruby_dust", 1); far = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "send othermod:pick 900 ruby_dust", 1); }
-                String sentAfter = com.claudemod.director.ClientEcho.lastSent;
+                String sentAfter = com.claudemod.director.ClientEcho.lastSent, none = "", plate = "", prompt = com.claudemod.llm.Persona.LIFE_GUIDE; // (his planner's guide, where its gui steps are told)
+                if (!sealed && c.containerMenu instanceof OtherMod.VaultMenu) { none = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "send othermod:pick 2 ruby", 1); // (his own ruby: his client knows it, the vault lists none)
+                    com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "send othermod:pick 1 ruby_plate", 1); plate = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "take ruby_plate", 1); }
                 c.closeContainer(); level.setBlock(vault, Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o);
                 if (sealed) {
                     check(s2141Send.contains("failed") && s2141Send.contains("never told of othermod:ruby_dust"), "a list his client never got: the send wasn't refused as never told: " + s2141Send);
@@ -36054,7 +36056,10 @@ public final class ClaudeBodyTest {
                     check(sent.contains("othermod:pick (slot=0, stack=1 othermod:ruby_dust)"), "the pick wasn't sent (and logged) as his client would: " + sent + "; " + s2141Send);
                     check(dust >= 8, "the vault's 8 dust never reached his pack (" + dust + "); last: " + last);
                     check(forged.contains("failed") && forged.contains("shown 8 at most") && far.contains("failed") && far.contains("900") && sentAfter.equals(sent), "a forged count or slot was sent: " + forged + " | " + far + " | " + sentAfter);
-                    pass(stage, t, "the vault's list heard, the pick sent from it and logged, 8 dust taken; a forged count and slot refused");
+                    check(none.contains("shows nothing new") && none.contains("what you have taught it"), "a pick the vault doesn't list changed nothing and the result never said why such a list stays empty (request 114 by chat: three sends before the iron was learnt): " + none);
+                    check(plate.contains("it still shows") && plate.contains("in one step"), "a list's entry still showing after a take of 1 isn't told to take the whole count at once (request 114 by chat: one iron a step, the time gone): " + plate);
+                    check(prompt.contains("teach a thing first") && prompt.contains("whole count in one step"), "his planner's prompt doesn't say such a list shows only what was taught, or to take the whole count at once");
+                    pass(stage, t, "the vault's list heard, the pick sent from it and logged, 8 dust taken; a forged count and slot refused; a pick it doesn't list said why, a list's entry told to take all at once");
                 }
             }
         }
@@ -36069,7 +36074,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(altar, OtherMod.ALTAR.get().defaultBlockState(), 3); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(lever, Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 3); }
         if (t[0] == 30) {
             String use = com.claudemod.director.Hands.inSight(c), truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
-            String plain = truth.contains("PLAIN BLOCKS IN YOUR SIGHT") ? truth.substring(truth.indexOf("PLAIN BLOCKS IN YOUR SIGHT")) : "";
+            String plain = truth.contains("PLAIN BLOCKS IN YOUR SIGHT") ? truth.substring(truth.indexOf("PLAIN BLOCKS IN YOUR SIGHT")).split("\n", 2)[0] : ""; // (that line alone: the facts after it may name the altar as usable)
             for (BlockPos q : new BlockPos[] {altar, chest, lever}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
             hEnd(c, level, o);
             check(use.contains("othermod:altar"), "a mod's block that works by its own click (no block entity, no window provider) isn't among the blocks he can use: " + use);

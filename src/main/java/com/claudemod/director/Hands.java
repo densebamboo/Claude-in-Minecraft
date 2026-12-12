@@ -743,6 +743,7 @@ public final class Hands {
         } else if (n >= had) menu.clicked(idx, 0, ClickType.QUICK_MOVE, g); // all of it: the shift-click
         else { menu.clicked(idx, 0, ClickType.PICKUP, g); for (int i = 0; i < had - n; i++) menu.clicked(idx, 1, ClickType.PICKUP, g); } // some of it: picked up, the rest put back one by one
         stow(g, menu);
+        if (!sl.mayPlace(in) && sl.getItem().is(item) && sl.mayPickup(g)) return "took " + nm + " from slot " + idx + "; it still shows " + stack(sl.getItem()) + ": a slot nothing goes into that still shows a thing after a take gives more (a list's entry gives as many as it can each step): set the take's count to all you want, in one step, never one step per item"; // (request 114 by chat, 12-12: the table's iron taken one step at a time, the 150 s gone)
         return "took " + nm + " from slot " + idx;
     }
 

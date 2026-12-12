@@ -11485,6 +11485,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2128: return st2128(stage, t, c, h, level, mock);
             case 2127: return st2127(stage, t, c, h, level, mock);
             case 2126: return st2126(stage, t, c, h, level, mock);
             case 2123: return st2123(stage, t, c, h, level, mock);
@@ -43915,6 +43916,43 @@ public final class ClaudeBodyTest {
                 check(!r.contains("despawned") && !r.contains("someone took") && !r.contains("none of it came back"), "his pile collected, all 5 ingots on him: \"" + r + "\" (a false claim: it's in his pack)");
                 check(r.contains("back in my pack"), "his pile collected: \"" + r + "\" doesn't say his things are back");
                 pass(stage, t, "first \"" + s2127First + "\"; after the pickup \"" + r + "\"");
+            }
+        }
+        return true;
+    }
+    /** Stage 2128: the stronghold under a sea that is deeper by the shore than over the spot. Live 06:42-06:57 12-12, World 19: the eye went down at -400, 56, -1424 under the sea, the floor y 55 there and y 50 and lower by the shore 55 east. "level at y 50 under its floor" was the floor at the spot only, and each staircase went down toward the sea from 2 back of the water's edge: the first met the sea at y 50-53, the next two took water in his own cell at y 58-60, 6 steps down ("the dry start flooded on the way: left for good", three times in 15 min, a loop). A player goes down on the dry land first, away from the water, to under the lowest floor on the way, and level from there. Here: a beach, the sea 12 deep right off it and 6 deep over the spot 30 west, a sand floor, the bricks 20 under the spot's floor: he breaks into them. */
+    private static int s2128Go = -1;
+    private static boolean st2128(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23400, 140, 23000), spot = o.offset(-30, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -64; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); s2128Go = -1; com.claudemod.entity.life.EyeHunt.reset(c); mock[0].teleportTo(level, o.getX() - 20.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o.offset(-20, 0, 0)).inflate(80))) m.discard();
+        if (t[0] >= 10 && t[0] < 10 + 34) { int y = t[0] - 10 - 30; // (y -30 up to 3; the ground's top is y -1, the sea's top y -1)
+            for (int x = -64; x <= 20; x++) for (int z = -36; z <= 36; z++) {
+                int floor = x >= -2 ? -1 : x == -3 ? -2 : x == -4 ? -4 : x == -5 ? -8 : x >= -20 ? -13 : x >= -26 ? -13 + (-20 - x) : -7; // (the top of the floor: land east of x -2, then the sea, 12 deep right off the beach, 6 deep over the spot)
+                net.minecraft.world.level.block.state.BlockState s = y > -1 ? Blocks.AIR.defaultBlockState() : (y == -27 || y == -28) && Math.abs(x + 30) <= 7 && Math.abs(z) <= 7 ? Blocks.STONE_BRICKS.defaultBlockState() : y > floor ? Blocks.WATER.defaultBlockState() : y > floor - 3 ? Blocks.SAND.defaultBlockState() : Blocks.STONE.defaultBlockState();
+                level.setBlock(o.offset(x, y, z), s, 2 | 16); } }
+        if (t[0] == 50) {
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 61)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 12));
+            c.teleportTo(level, o.getX() + 4.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.atCenterOf(spot.offset(0, -6, 0));
+            com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(at.add(1, 6, 0), Math.PI, at, true)); // (the eye went down into the sea 30 west; the arena's edges are farther from the spot than the beach)
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1)); s2128Go = t[0];
+        }
+        if (s2128Go > 0 && t[0] > s2128Go) {
+            BlockPos found = com.claudemod.entity.life.EyeHunt.found(c); boolean late = t[0] >= s2128Go + 20 * 300;
+            String last = String.valueOf(c.lastSkillLine);
+            if (found != null || late || last.contains("failed") || !c.isAlive()) {
+                String at = c.blockPosition().toShortString(); int took = (t[0] - s2128Go) / 20; boolean alive = c.isAlive();
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); com.claudemod.entity.life.EyeHunt.reset(c);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o.offset(-20, 0, 0)).inflate(64))) e.discard();
+                for (int x = -64; x <= 20; x++) for (int z = -36; z <= 36; z++) for (int y = -30; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+                nsHome(c, h, level);
+                check(alive, "died on the way to the stronghold under the sea (at " + at + ", " + took + " s); last: " + last);
+                check(found != null, took + " s on, no stronghold: a beach, the sea 12 deep right off it and 6 deep over the spot 30 west, the bricks 20 under the spot's floor (at " + at + "); last: " + last);
+                pass(stage, t, "under the sea to the bricks at " + found.toShortString() + " in " + took + " s (from " + at + ")");
             }
         }
         return true;

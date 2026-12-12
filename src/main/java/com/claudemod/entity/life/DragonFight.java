@@ -51,7 +51,8 @@ public final class DragonFight {
     // ------------------------------------------------------------------ the skill (Overworld): kit, the portal, in
     public static String skill(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
         Skills.Step again = new Skills.Step("fight_dragon", st.target(), st.count(), st.where());
-        if (level.dimension() == Level.END) { reset(g); again(g, false); return "in the End: the crystals first, then the dragon"; }
+        if (level.dimension() == Level.END) { for (var fx : List.of(net.minecraft.world.effect.MobEffects.SLOW_FALLING, net.minecraft.world.effect.MobEffects.DAMAGE_BOOST)) { String p = com.claudemod.director.Brewing.before(g, "the dragon", fx); if (p != null) { g.skillQueue.addFirst(again); return p; } } // (the potions he carries for it: its throws fall soft, the perch's hits land harder)
+            reset(g); again(g, false); return "in the End: the crystals first, then the dragon"; }
         if (level.dimension() != Level.OVERWORLD) return "failed: the End portal is in the Overworld (I'm in the " + level.dimension().location().getPath() + ")";
         // the kit (the expert's): a bow and arrows for the crystals and the dragon in flight, blocks to pillar, food, a sword
         int arrows = count(g, s -> s.is(Items.ARROW)), blocks = pillarBlocks(g), food = com.claudemod.director.Kit.food(g);

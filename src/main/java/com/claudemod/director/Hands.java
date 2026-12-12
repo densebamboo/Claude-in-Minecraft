@@ -85,6 +85,10 @@ public final class Hands {
             case "ride": return ride(g, st);
             case "write": return write(g, player, st);
             case "design": return Design.skill(g, st);
+            case "enchant": return Enchanting.enchant(g, player, st);
+            case "anvil": return Enchanting.anvil(g, player, st);
+            case "brew": return Brewing.brew(g, player, st);
+            case "drink": return Brewing.drink(g, st);
             case "until": return Loop.step(g, player, st);
             case "give": return Knowledge.potion(target(st)) != null ? givePotion(g, player, st) : null;
             case "wait": if (st.count() <= 1) return null; g.tasks.add(new com.claudemod.entity.life.Task.Wait(20 * Math.min(st.count(), 120), false)); return "waiting " + Math.min(st.count(), 120) + " s"; // (count = seconds: a brew, a smelt; a bare wait stays the 10 s it was)

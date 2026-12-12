@@ -594,6 +594,7 @@ public final class FortressFight {
         if (!blade) return "failed: no sword or axe for the blazes (20 health each: an iron sword or a diamond axe)";
         int food = com.claudemod.director.Kit.food(g);
         if (food == 0 && !g.commandActive) return "failed: no food to regen on between volleys: food first";
+        { String fr = com.claudemod.director.Brewing.fireResFor(g, "the blazes"); if (fr != null) { g.skillQueue.addFirst(again); return fr; } } // (fire resistance on before the fight: their fireballs and the fire they leave do nothing then)
         // a shield first when he can make one (6 planks, an iron ingot): it takes the whole volley (FortressFight.blazeRods)
         boolean shield = g.getOffhandItem().is(Items.SHIELD) || g.inventory.count(s -> s.is(Items.SHIELD)) > 0;
         int iron = g.inventory.count(s -> s.is(Items.IRON_INGOT)), planks = g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)), logs = g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS));

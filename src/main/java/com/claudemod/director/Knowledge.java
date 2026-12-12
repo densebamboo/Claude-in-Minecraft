@@ -418,10 +418,10 @@ public final class Knowledge {
         StringBuilder sb = new StringBuilder();
         for (var e : BuiltInRegistries.POTION.entrySet()) { String p = e.getKey().location().getPath(); if (p.equals("water") || p.startsWith("long_") || p.startsWith("strong_") || !w.contains(" " + p.replace('_', ' ') + " ")) continue;
             String b = brew(level, p + "_potion"); if (b != null) sb.append("\n").append(b); }
-        return sb.length() == 0 ? "" : "POTIONS THEY NAMED, HOW EACH IS BREWED (no skill brews: use_on brewing_stand, then gui, a wait for the brew, then the takes):" + sb + "\n";
+        return sb.length() == 0 ? "" : "POTIONS THEY NAMED, HOW EACH IS BREWED (the skill brew <potion> <count> does all of it: the stand, the bottles filled, each ingredient, the fuel, the waits):" + sb + "\n";
     }
     /** A step's target that names no item: said with what it is when the game knows it another way (a potion: how it's brewed). */
-    public static String noItem(com.claudemod.entity.ClaudeEntity g, String target) { String b = brew((ServerLevel) g.level(), target); return "failed: no such item '" + target + "'" + (b == null ? "" : ": " + b + " (use_on brewing_stand, then gui)"); }
+    public static String noItem(com.claudemod.entity.ClaudeEntity g, String target) { String b = brew((ServerLevel) g.level(), target); return "failed: no such item '" + target + "'" + (b == null ? "" : ": " + b + " (brew " + target + ")"); }
 
     public static String card(ServerLevel level, String name) {
         { String b = brew(level, name); if (b != null) return b; }

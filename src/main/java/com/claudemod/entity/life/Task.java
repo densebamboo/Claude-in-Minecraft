@@ -35,8 +35,8 @@ public sealed interface Task {
     record Till(BlockPos pos) implements Task {}
     /** Throw items to the player, the way players hand each other things. */
     record Toss(Item item, int count, java.util.function.Predicate<net.minecraft.world.item.ItemStack> only, java.util.UUID to) implements Task { public Toss(Item item, int count) { this(item, count, null, null); } public Toss(Item item, int count, java.util.function.Predicate<net.minecraft.world.item.ItemStack> only) { this(item, count, only, null); } } // to: the player it is for (null: the one he is with); // only: which stacks of that item (a potion by what's in the bottle); null: any
-    /** Eat something to heal. */
-    record Eat(Item food) implements Task {}
+    /** Eat something to heal, or drink a potion (only: which bottle of that item, by what it holds; null any). */
+    record Eat(Item food, java.util.function.Predicate<net.minecraft.world.item.ItemStack> only) implements Task { public Eat(Item food) { this(food, null); } }
     /** Pillar up {@code steps} blocks by placing blocks under himself; steps < 0 mines his pillar back down. */
     record Pillar(int steps) implements Task {}
     /** A drop off a ledge (4+ down) or a jump over a gap, from the lip cell to the landing (kind Leaps.DROP / WALK_JUMP / SPRINT_JUMP; down and hp as planned): ActionPath plans it, Leaps does it. */

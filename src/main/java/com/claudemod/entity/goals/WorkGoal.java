@@ -5917,7 +5917,7 @@ public class WorkGoal extends Goal {
         return c.getSwellDir() <= 0 || ready + w("creeper.hit_margin_ticks", 3) < fuse;
     }
     /** A bite in his mouth: a meal his run started is eaten through (the meal's own check said nothing gets in reach before it's down); a weapon swapped in mid-bite throws it away. */
-    private boolean eatingNow() { return g.isUsingItem() && g.getUseItem().has(net.minecraft.core.component.DataComponents.FOOD); }
+    private boolean eatingNow() { return g.isUsingItem() && (g.getUseItem().has(net.minecraft.core.component.DataComponents.FOOD) || g.getUseItem().getItem() instanceof net.minecraft.world.item.PotionItem); } // (a potion drunk is held through like a meal: a weapon put in his hand breaks it off)
     private boolean canHitNow(net.minecraft.world.entity.Entity e) {
         return armed() && g.getAttackStrengthScale(0.5f) >= 0.9f && (e.invulnerableTime <= w("combat.move.strike.iframes_max", 10) || !(e instanceof net.minecraft.world.entity.LivingEntity le && com.claudemod.entity.life.CombatLog.hitWithin(le, 10))) && e.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && (g.hasLineOfSight(e) || e instanceof net.minecraft.world.entity.LivingEntity le && canHit(le)); // (a player hits any part in reach: its eyes behind his nook's lip, its legs clear, and no swing came in 15 s, live 15:52 11-29, stage 1822) // (his own hit's hurt frames: a same-weapon swing into the first half takes nothing and spends his charge, bench 1108; frames from a weaker hurt (a burn tick) let a bigger hit through, so those are swung into)
     }
@@ -8288,7 +8288,7 @@ public class WorkGoal extends Goal {
             shieldDown(); g.setSprinting(true); if (to.equals(feet)) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 1.3); } else cfMove(to, 1.3); cfSay("off the fire", "standing in fire at " + feet.toShortString() + ": to " + to.toShortString()); return false; }
         // hurt: into cover, Wither waited out (it outruns regen), milk if he has it, food
         var due = blaze ? com.claudemod.entity.life.FortressFight.volleyDue(g, level) : null; // a blaze lit 44+ in sight of him, or a fireball his way
-        if (g.tasks.peek() instanceof Task.Eat eatNext && due == null && (inCover || !blaze && !meleeInByMeal()) && g.getFoodData().getFoodLevel() < 20) { // (eating drops the shield: out of cover with a sword in reach it waits — World 15 02:04, a meal at hunger 19 with skeletons on him, shield down, 17 -> 0) // a meal queued behind this fight: it goes first, the fight after it (World 15 01:29: "next: [Eat]" 400+ ticks behind an Attack that kept renewing past its clock, 13 HP down to 1)
+        if (g.tasks.peek() instanceof Task.Eat eatNext && due == null && (inCover || !blaze && !meleeInByMeal()) && (g.getFoodData().getFoodLevel() < 20 || eatNext.only() != null)) { // (a potion waiting is drunk the same way: Brewing.reflex) // (eating drops the shield: out of cover with a sword in reach it waits — World 15 02:04, a meal at hunger 19 with skeletons on him, shield down, 17 -> 0) // a meal queued behind this fight: it goes first, the fight after it (World 15 01:29: "next: [Eat]" 400+ ticks behind an Attack that kept renewing past its clock, 13 HP down to 1)
             g.tasks.pollFirst(); g.tasks.addFirst(new Task.Attack(t.target(), Math.max(200, t.maxTicks() - ticks))); g.tasks.addFirst(eatNext);
             cfSay("eating first", "a meal was waiting behind the fight (hunger " + g.getFoodData().getFoodLevel() + ", health " + (int) hp + "), no volley due" + (inCover ? ", in cover" : ""));
             return true;
@@ -8805,7 +8805,7 @@ public class WorkGoal extends Goal {
         // it's always-edible), fills his hunger, and his health comes back from that over time.
         if (g.isUsingItem()) { g.getNavigation().stop(); return false; }
         if (ticks > 1) return true; // finished (or the game wouldn't let him start)
-        ItemStack food = g.inventory.find(s -> s.is(t.food()));
+        ItemStack food = g.inventory.find(s -> s.is(t.food()) && (t.only() == null || t.only().test(s))); // (a potion: the bottle that holds the one meant)
         if (food.isEmpty() || !g.hold(food)) return true;
         g.getNavigation().stop();
         return !g.useHeld();
@@ -9135,7 +9135,7 @@ public class WorkGoal extends Goal {
         // No right tool for it (dirt and no shovel, a log and no axe): make one on the spot if he can, now and then
         int sameKind = 0; // how much of this digging is ahead of him: a player punches a few dirt, he makes a shovel for a big dig (Fable: 6 scaffold dirt got a table and a wooden shovel)
         if (!state.requiresCorrectToolForDrops()) for (Task q : g.tasks) if (q instanceof Task.Break qb) { BlockState qs = g.level().getBlockState(qb.pos()); if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) ? qs.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) : qs.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) sameKind++; }
-        if ((state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE))
+        if ((state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) && state.getBlock().defaultDestroyTime() > 0 /* (a block the hand breaks at once, sugar cane: no tool made for it) */
                 && (state.requiresCorrectToolForDrops() || sameKind >= 16 || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) && g.tickCount - g.shovelTryTick > 20 * 60) { // (an axe still gets made for any chopping: wood comes by the stack)
             g.shovelTryTick = g.tickCount;
             if (com.claudemod.director.ClaudeLife.craftToolNow(g, state)) { equipBestTool(state); return; }

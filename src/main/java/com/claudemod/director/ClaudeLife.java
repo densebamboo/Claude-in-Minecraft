@@ -257,6 +257,7 @@ public final class ClaudeLife {
         lastLevel = (ServerLevel) g.level();
         Hands.tick(g); // (a window left open with no click on it is closed)
         if (g.tickCount % 20 == 9) When.tick(g); // (their standing rules: "every morning ...", "if it starts raining ...")
+        Brewing.reflex(g); // (low in a fight: a healing potion; in lava: fire resistance)
         { String ongoing = g.prefs.get("ongoing_job"); if (ongoing != null && g.tickCount % 20 == 15) { var um = java.util.regex.Pattern.compile("until ([0-9]+) (.+)$").matcher(ongoing.toLowerCase()); boolean uf = um.find(); Item ui = uf ? itemNamedIn(um.group(2)) : null; if (ui == null && uf) ui = itemNamedIn(um.group(2).replaceAll("s( |$)", "$1")); if (ui != null && g.inventory.items.countItem(ui) >= Integer.parseInt(um.group(1))) { ClaudeMod.LOGGER.info("[Claude plan] their job \"{}\" is done: {} {} on him (ClaudeLife tick)", ongoing, g.inventory.items.countItem(ui), Crafting.name(ui)); g.prefs.remove("ongoing_job"); g.playerGoal = "done: " + ongoing; } } } // ponytail: a job with a count ends at the count; live 22:0x 12 pearls on him and "fight hostile next" kept firing
         if (g.justRespawned) respawnTicks().put(g.getUUID(), g.tickCount); // (before anything below clears the flag)
         if (g.tickCount % 100 == 47 && g.level() instanceof ServerLevel clockLevel) { com.claudemod.entity.life.Clocks.pile(g, clockLevel); com.claudemod.entity.life.DeathLog.tick(g, clockLevel); } // his pile's clock kept current, in every dimension: up top, since the Nether branch below returns early (his Nether piles were never looked at, so a despawned one stayed "pending": 12:22 "his drops are gone")
@@ -1779,6 +1780,7 @@ public final class ClaudeLife {
         else if (Kit.behind(g)) nookSay(g, "ruleNoKit", "[Claude plan] rules: the kit's behind him (out of the overworld, " + Kit.food(g) + " meals on him): nothing of it to do here (ClaudeLife.ruleStep)"); // (as gear_up's own Nether rule: the fallback's gear_up said "through the portal now" and the same plan came back, 10:56-11:30 11-05, stage 724)
         else c.add(new Skills.Step("gear_up", "", 1));
         Skills.Step dragonStep = dragonGoal ? dragonNext(g, level) : null; // the run's next step (the portal once the kit's done; the bow once it's the must)
+        { Skills.Step side = dragonGoal ? Brewing.side(g, level, true) : null; if (side == null && kitDone) side = Enchanting.side(g, level, true); if (side != null) { c.add(side); ClaudeMod.LOGGER.info("[Claude plan] rules: priced side step before the dragon path's next: {} {} (ClaudeLife.ruleStep)", side.skill(), side.target()); } } // (enchanting and brewing go in when they pay, never as rows of the run)
         if (dragonStep != null) { c.add(dragonStep); nookSay(g, "ruleDragon", "[Claude plan] rules: the dragon path's next step: " + (dragonStep.skill() + (dragonStep.target().isBlank() ? "" : " " + dragonStep.target())) + " (ClaudeLife.ruleStep)"); }
         boolean pick = !g.inventory.find(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem).isEmpty();
         if (pick && !kitDone && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && ((g.blueprint != null && !g.blueprint.isEmpty()) || g.mineFace != null)) c.add(new Skills.Step("strip_mine", "iron_ore", 4)); // (kitted out on the dragon run: iron is no step of it; 11:10 he went down his mine for 4 iron with diamond armor on and the Nether next)
@@ -2560,7 +2562,7 @@ public final class ClaudeLife {
                 if (count >= 4 && sample.is(BlockTags.MINEABLE_WITH_AXE) && hasToolMaterials(g, Items.WOODEN_AXE) && g.inventory.find(s0 -> s0.getItem() instanceof net.minecraft.world.item.AxeItem).isEmpty()) { String w = goToStation(g, level, Blocks.CRAFTING_TABLE, st); if (w != null) return w; } // no axe and an axe's makings on him: to a table for it first, this step again there (live 23:19 11-04: 7 logs by hand, his table 8 off)
                 if (count >= 4) upgradeToolFor(g, level, sample); // a real job: better tool first if he can make one
                 int queued = 0, reachLooked = 0;
-                java.util.Set<BlockPos> trees = new java.util.HashSet<>();
+                java.util.Set<BlockPos> trees = new java.util.HashSet<>(), stalks = new java.util.HashSet<>();
                 if (sample.is(BlockTags.LOGS)) { String no = nightJobNo(g, level, found.get(0)); if (no != null) return no; } // no chopping in the dark ungeared: a tree is where creepers find him
                 if (sample.is(BlockTags.LOGS)) found = routeTrees(level, found, g.blockPosition()); // tree to next-nearest tree, not back and forth
                 for (BlockPos b : found) {
@@ -2592,7 +2594,7 @@ public final class ClaudeLife {
                         }
                         g.tasks.add(new Task.Pickup(Math.min(400, 60 + 20 * vn.size()))); // the whole vein's drops, before the next one
                         patchOpenings(g, level, vn); // in his mine: the holes patched right after, before the next vein
-                    } else {
+                    } else { int sk = stalkHarvest(g, level, b, sample, stalks); if (sk >= 0) { queued += sk; continue; } // (a stalk: stalkHarvest; out of runSkill0, at the JVM's 64 KB)
                         g.tasks.add(new Task.GoTo(b, 3));
                         g.tasks.add(new Task.Break(b));
                         queued++;
@@ -3944,6 +3946,7 @@ public final class ClaudeLife {
                 int phase = 0; // "@n": where he is in a routine with steps (re-queued the way fish re-queues craft)
                 int at = what.indexOf('@'); if (at >= 0) { phase = Integer.parseInt(what.substring(at + 1)); what = what.substring(0, at); }
                 final String kind = what;
+                if ((kind.equals("fortress") || kind.equals("bastion_remnant")) && level.dimension() == net.minecraft.world.level.Level.NETHER) { String fr = Brewing.fireResFor(g, "the " + kind.replace("_remnant", "").replace('_', ' ') + "'s work"); if (fr != null) { g.skillQueue.addFirst(st); return fr; } } // (fire resistance before blaze and bastion work: their fire and lava do nothing then)
                 String idPart = kind.equals("blacksmith") ? "village" : kind.equals("dungeon") || kind.equals("chest") ? null : kind;
                 // 1. get there: the world data only says a structure is about (what F3 says); the chests are found by eye once he's inside
                 if (kind.equals("bastion_remnant") && phase == 0 && !g.commandActive) { String no = com.claudemod.entity.life.Barter.bastionLeave(g, level); if (no != null) return no; } // (in for its gold and chests, or left alone: priced; their order goes in)
@@ -10012,6 +10015,15 @@ public final class ClaudeLife {
 
     /** Makes sure a crafting table is within reach when the recipe needs one; crafts and places it if needed. */
     /** A tool broke mid-job: make the best replacement he can right here (a table down if needed). True if he did. */
+    /** A plant that grows up from its bottom block (sugar cane, bamboo, cactus, another mod's: a block with an age stacked on itself), harvested as an expert does: its second block broken, all above comes down with it, the bottom left to grow again. How many it brings (0: a stalk too short or already queued), or -1: not a stalk. */
+    static int stalkHarvest(ClaudeEntity g, ServerLevel level, BlockPos b, BlockState sample, java.util.Set<BlockPos> stalks) {
+        net.minecraft.world.level.block.Block k = sample.getBlock(); if (sample.getProperties().stream().noneMatch(p -> p.getName().equals("age")) || !level.getBlockState(b.below()).is(k) && !level.getBlockState(b.above()).is(k)) return -1;
+        BlockPos bot = b; while (level.getBlockState(bot.below()).is(k)) bot = bot.below();
+        int tall = 0; while (level.getBlockState(bot.above(tall)).is(k)) tall++;
+        if (!stalks.add(bot.immutable()) || tall < 2) return 0;
+        g.tasks.add(new Task.GoTo(bot.above(), 3)); g.tasks.add(new Task.Break(bot.above())); g.tasks.add(new Task.Wait(4, false)); g.tasks.add(new Task.Pickup(60)); // (what's above pops a tick after the break: the pickup waits for it)
+        return tall - 1;
+    }
     public static boolean craftToolNow(ClaudeEntity g, BlockState state) { return craftToolNow(g, state, null); }
     /** only: just that tool (the wear rule's stone pick for rock: never an iron or diamond one because the stone one waits on a table). */
     public static boolean craftToolNow(ClaudeEntity g, BlockState state, Item only) {
@@ -15289,6 +15301,7 @@ public final class ClaudeLife {
         for (int i = 0; i < run.length; i++) { boolean done = !run[i][0].isEmpty(); sb.append("  ").append(run[i][0].equals("w") ? "[waits for the night's skeletons: no gate by day, the next goes ahead] " : run[i][0].equals("a") ? "[after the stronghold: one eye short, its frames hold the 12th ~72% of the time; this only if they don't] " : done ? "[done] " : "[ ] ").append(run[i][1]).append("\n"); if (!done && next == null) { next = run[i][1]; how = run[i][2]; ni = i; } }
         if (next == null) sb.append("DONE: the dragon is dead, the run is over: nothing of it is next, no trip back to the End or its portal for it\n"); // (was "NEXT: null", and before the End row closed "NEXT: the End": 1,209 blocks back toward the lit portal after the kill, live 08:45 12-12, stage 2131)
         else sb.append("NEXT: ").append(next).append(" -> ").append(how).append("\n");
+        if (next != null && !away) { Skills.Step side = Brewing.side(g, level, false); if (side == null && Kit.missing(g, true).isEmpty()) side = Enchanting.side(g, level, false); if (side != null) sb.append("PAYS NOW, BEFORE IT: ").append(side.skill()).append(" ").append(side.target()).append(side.count() > 1 ? " " + side.count() : "").append(side.skill().equals("brew") ? " (the burns it saves at the blazes are worth more than the minute at the stand; the skill does it all)" : " (what it saves you on the road ahead is worth more than the levels and the walk; the skill does it all)").append("\n"); }
         boolean bowOn = g.inventory.count(s -> s.is(Items.BOW)) > 0 || !away && stored(g, level).getOrDefault(Items.BOW, 0) > 0;
         if (ni >= 0 && ni < DRAGON_BOW_ROW && !bowOn) sb.append("BOW: ").append(bowWantNote(g, level)).append(run[ni][1].contains("obtain bow before the portal") ? " (to be had now: part of this step, before the portal)\n" : " (not this step's gate: never explore by day to find spiders)\n");
         return sb.toString();

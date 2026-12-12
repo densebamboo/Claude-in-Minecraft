@@ -10688,6 +10688,16 @@ public final class ClaudeBodyTest {
             case 2223: return st2223(stage, t, c, h, level, mock);
             case 2224: return st2224(stage, t, c, h, level, mock);
             case 2225: return st2225(stage, t, c, h, level, mock);
+            case 2200: return st2200(stage, t, c, h, level, mock);
+            case 2201: return st2201(stage, t, c, h, level, mock);
+            case 2202: return st2202(stage, t, c, h, level, mock);
+            case 2203: return st2203(stage, t, c, h, level, mock);
+            case 2204: return st2204(stage, t, c, h, level, mock);
+            case 2205: return st2205(stage, t, c, h, level, mock);
+            case 2206: return st2206(stage, t, c, h, level, mock);
+            case 2207: return st2207(stage, t, c, h, level, mock);
+            case 2208: return st2208(stage, t, c, h, level, mock);
+            case 2209: return st2209(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -35399,6 +35409,285 @@ public final class ClaudeBodyTest {
                 check(in == 6, "the hopper a block up, a block over it, holds " + in + " of his 6 wheat after 20 s; he threw from " + String.format("%.1f", off) + " off; last: " + last);
                 pass(stage, t, "8 wheat tossed onto a hopper 4 off and taken by it; 6 more onto one a block up with a block over it, from " + String.format("%.1f", off) + " off");
             }
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- stages 2200-2219: enchanting and brewing (side session enchant-brew, 12-12)
+    private static int en0, enTop, enOpen; private static String enSeen = ""; private static float enHp;
+    /** A flat stone pad round o (r out, 5 clear above), its chunks held while the stage runs; on = false lets them go. */
+    private static void enPad(ServerLevel level, BlockPos o, int r, boolean on) {
+        for (int cx = (o.getX() - r) >> 4; cx <= (o.getX() + r) >> 4; cx++) for (int cz = (o.getZ() - r) >> 4; cz <= (o.getZ() + r) >> 4; cz++) level.setChunkForced(cx, cz, on);
+        if (on) for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) for (int y = -3; y <= 6; y++) level.setBlock(o.offset(x, y, z), y < 0 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+    }
+    /** Him on the pad by day with an empty pack and no levels, nothing queued, his own planning held off. */
+    private static void enStart(ClaudeEntity c, ServerLevel level, BlockPos o) {
+        c.getInventory().clearContent(); c.setExperienceLevels(0); c.setExperiencePoints(0); c.closeContainer(); c.removeAllEffects();
+        c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.lastSkillLine = "";
+        c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000); enSeen = ""; enTop = 0; enOpen = 0;
+    }
+    private static void enMobs(ServerLevel level, BlockPos o) { for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard(); }
+    private static void enEnd(ClaudeEntity c, ServerLevel level, BlockPos o, int r) { c.closeContainer(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.getInventory().clearContent(); c.setExperienceLevels(0); c.myStations.clear(); enPad(level, o, r, false); }
+    /** The table's offers as the window shows them to a player: cost, the shown enchantment and its level. */
+    private static String enOffers(ServerLevel level, net.minecraft.world.inventory.EnchantmentMenu m) {
+        var ids = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).asHolderIdMap(); StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 3; i++) { var hh = m.enchantClue[i] < 0 ? null : ids.byId(m.enchantClue[i]); sb.append(i).append(":").append(m.costs[i]).append(":").append(hh == null ? "-" : hh.unwrapKey().get().location().getPath()).append(":").append(m.levelClue[i]).append(i < 2 ? " " : ""); }
+        return sb.toString();
+    }
+    private static String enOn(ItemStack s) { StringBuilder sb = new StringBuilder(); for (var e : s.getEnchantments().entrySet()) sb.append(e.getKey().unwrapKey().get().location().getPath()).append(" ").append(e.getIntValue()).append(", "); return sb.toString(); }
+    private static int enShelves(ServerLevel level, BlockPos table) { int n = 0; for (BlockPos q : net.minecraft.world.level.block.EnchantingTableBlock.BOOKSHELF_OFFSETS) if (net.minecraft.world.level.block.EnchantingTableBlock.isValidBookShelf(level, table, q)) n++; return n; }
+    private static BlockPos enFind(ServerLevel level, BlockPos o, int r, net.minecraft.world.level.block.Block b) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, -2, -r), o.offset(r, 3, r))) if (level.getBlockState(q).is(b)) return q.immutable(); return null; }
+    private static void enSeed(ClaudeEntity c, int seed) { try { var f = net.minecraft.world.entity.player.Player.class.getDeclaredField("enchantmentSeed"); f.setAccessible(true); f.setInt(c, seed); } catch (ReflectiveOperationException e) { throw new AssertionError("setup: no enchantmentSeed field: " + e); } }
+    private static ItemStack enPotion(net.minecraft.world.item.Item bottle, net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion> p, int n) { ItemStack s = net.minecraft.world.item.alchemy.PotionContents.createItemStack(bottle, p); s.setCount(n); return s; }
+    private static int enCount(ClaudeEntity c, net.minecraft.world.item.Item bottle, net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion> p) { return c.getInventory().countItem(bottle) == 0 ? 0 : (int) c.getInventory().items.stream().filter(s -> s.is(bottle) && s.getOrDefault(net.minecraft.core.component.DataComponents.POTION_CONTENTS, net.minecraft.world.item.alchemy.PotionContents.EMPTY).is(p)).mapToInt(ItemStack::getCount).sum(); }
+
+    /** Stage 2200: an enchanting table from 4 obsidian, 2 diamonds and a leather on him, sugar cane growing 5 off (the book's paper). Main: "no way to get sugar cane" (Procure knew no source for it), so no table could ever be planned without paper in hand. In 150 s. */
+    private static boolean st2200(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(22000, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 12, true); }
+        if (t[0] == 10) {
+            for (int z = -4; z <= 4; z++) { level.setBlock(o.offset(6, -1, z), Blocks.WATER.defaultBlockState(), 2); level.setBlock(o.offset(5, -1, z), Blocks.SAND.defaultBlockState(), 2); level.setBlock(o.offset(7, -1, z), Blocks.SAND.defaultBlockState(), 2); }
+            for (int z = -3; z <= 3; z += 2) for (int y = 0; y < 3; y++) level.setBlock(o.offset(5, y, z), Blocks.SUGAR_CANE.defaultBlockState(), 2);
+            enStart(c, level, o);
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.OBSIDIAN, 4), new ItemStack(Items.DIAMOND, 2), new ItemStack(Items.LEATHER), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.OAK_PLANKS, 8), new ItemStack(Items.BREAD, 8), new ItemStack(Items.IRON_PICKAXE)}) c.getInventory().add(s);
+        }
+        if (t[0] == 40) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("obtain", "enchanting_table", 1)); en0 = t[0]; } // (his chunk ticking first: a drop in a chunk not yet ticking was never seen)
+        if (t[0] > 40) {
+            if (t[0] % 20 == 0) enMobs(level, o);
+            boolean got = c.getInventory().countItem(Items.ENCHANTING_TABLE) > 0;
+            if (got || t[0] - en0 > 20 * 150) {
+                String last = c.lastSkillLine; int s = (t[0] - en0) / 20; enEnd(c, level, o, 12);
+                check(got, "no enchanting table in 150 s from 4 obsidian, 2 diamonds and a leather on him with sugar cane growing 5 off: " + last);
+                pass(stage, t, "an enchanting table made in " + s + " s, its book's paper from the cane: " + last);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2201: his table set down with the 15 bookshelves he carries in a ring two out (each counted by the game: the top offer 30), the pick and lapis in, the three offers read and the best by value taken. Seed fixed. Main: no enchant skill. In 120 s. */
+    private static boolean st2201(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(22200, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 12, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o);
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.ENCHANTING_TABLE), new ItemStack(Items.BOOKSHELF, 15), new ItemStack(Items.LAPIS_LAZULI, 3), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(s);
+            c.setExperienceLevels(30); enSeed(c, Integer.getInteger("claude.enSeed", 4242));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enchant", "diamond_pickaxe", 1)); en0 = t[0];
+        }
+        if (t[0] > 10) {
+            if (t[0] % 20 == 0) enMobs(level, o);
+            if (c.containerMenu instanceof net.minecraft.world.inventory.EnchantmentMenu m && m.costs[2] > 0) { enSeen = enOffers(level, m); enTop = m.costs[2]; }
+            ItemStack pick = c.getInventory().items.stream().filter(s -> s.is(Items.DIAMOND_PICKAXE)).findFirst().orElse(ItemStack.EMPTY);
+            boolean done = pick.isEnchanted() || c.lastSkillLine != null && c.lastSkillLine.startsWith("enchant") && (c.lastSkillLine.contains("kept my levels") || c.lastSkillLine.contains("failed"));
+            if (done || t[0] - en0 > 20 * 120) {
+                BlockPos table = enFind(level, o, 8, Blocks.ENCHANTING_TABLE); int shelves = table == null ? 0 : enShelves(level, table), lvl = c.experienceLevel; String last = c.lastSkillLine, on = enOn(pick), seen = enSeen; int top = enTop, s = (t[0] - en0) / 20;
+                String want = null; int wantScore = -1; // the expert's read of the three: Efficiency first, then Fortune (diamonds still wanted), Unbreaking, Silk Touch last; a higher level of the same better
+                for (String o3 : seen.split(" ")) { String[] f = o3.split(":"); if (f.length < 4 || f[2].equals("-")) continue; int lv = Integer.parseInt(f[3]); int sc = (f[2].equals("efficiency") ? 400 : f[2].equals("fortune") ? 300 : f[2].equals("unbreaking") ? 100 : 10) + lv * 20; if (sc > wantScore) { wantScore = sc; want = f[2] + " " + lv; } }
+                enEnd(c, level, o, 12); if (table != null) for (BlockPos q : BlockPos.betweenClosed(table.offset(-2, 0, -2), table.offset(2, 1, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+                check(table != null, "no enchanting table set down: " + last);
+                check(shelves == 15, "the game counts " + shelves + " bookshelves round his table, not 15 (the ring two out, the cells between clear): " + last);
+                check(top == 30, "the top offer wasn't level 30 (" + top + "): offers " + seen);
+                check(pick.isEnchanted(), "the pick came out unenchanted in " + s + " s: " + last + " | offers " + seen);
+                check(lvl >= 27, "more than 3 levels spent: level " + lvl);
+                check(want != null && on.contains(want), "offers " + seen + ": the best by value shows " + want + ", his pick has " + on);
+                pass(stage, t, "15 shelves counted, offers " + seen + ", took " + on + "in " + s + " s, level " + lvl);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2202: a table with no shelves, level 31, a fishing rod: every offer is a Lure or Unbreaking I that saves him less than the top levels it burns (the 31st alone took 112 XP), so he reads them and keeps his levels. Main: no enchant skill, the window never opened. In 60 s. */
+    private static boolean st2202(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(22400, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 8, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o); level.setBlock(o.offset(3, 0, 0), Blocks.ENCHANTING_TABLE.defaultBlockState(), 2);
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.FISHING_ROD), new ItemStack(Items.LAPIS_LAZULI, 3), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(s);
+            c.setExperienceLevels(31); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enchant", "fishing_rod", 1)); en0 = t[0];
+        }
+        if (t[0] > 10) {
+            if (c.containerMenu instanceof net.minecraft.world.inventory.EnchantmentMenu m && m.costs[0] > 0) { enOpen++; enSeen = enOffers(level, m); }
+            String last = c.lastSkillLine == null ? "" : c.lastSkillLine;
+            boolean done = last.startsWith("enchant") && (last.contains("kept my levels") || last.contains("enchanted") || last.contains("failed"));
+            if (done || t[0] - en0 > 20 * 60) {
+                ItemStack rod = c.getInventory().items.stream().filter(s -> s.is(Items.FISHING_ROD)).findFirst().orElse(ItemStack.EMPTY); int lvl = c.experienceLevel, open = enOpen; String seen = enSeen;
+                enEnd(c, level, o, 8); level.setBlock(o.offset(3, 0, 0), Blocks.AIR.defaultBlockState(), 2);
+                check(open > 0, "the table's window never showed him its offers: " + last);
+                check(!rod.isEmpty() && !rod.isEnchanted() && lvl == 31, "levels burnt on a rod's junk offer (" + enOn(rod) + "level " + lvl + "), offers " + seen + ": " + last);
+                check(last.contains("kept my levels"), "not said why the levels were kept: " + last);
+                pass(stage, t, "offers " + seen + " read, levels kept: " + last);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2203: the anvil 2 off: an Efficiency IV book onto his diamond pick, then the worn pick mended with 2 diamonds; each cost read and paid. Main: no anvil skill. In 60 s. */
+    private static boolean st2203(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(22600, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 8, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o); level.setBlock(o.offset(2, 0, 0), Blocks.ANVIL.defaultBlockState(), 2);
+            ItemStack pick = new ItemStack(Items.DIAMOND_PICKAXE); pick.setDamageValue(1200);
+            var eff = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.EFFICIENCY);
+            ItemStack book = net.minecraft.world.item.EnchantedBookItem.createForEnchantment(new net.minecraft.world.item.enchantment.EnchantmentInstance(eff, 4));
+            for (ItemStack s : new ItemStack[] {pick, book, new ItemStack(Items.DIAMOND, 2), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(s);
+            c.setExperienceLevels(20);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("anvil", "diamond_pickaxe", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("anvil", "diamond_pickaxe", 1)); en0 = t[0];
+        }
+        if (t[0] > 10) {
+            ItemStack pick = c.getInventory().items.stream().filter(s -> s.is(Items.DIAMOND_PICKAXE)).findFirst().orElse(ItemStack.EMPTY);
+            boolean done = pick.isEnchanted() && pick.getDamageValue() < 1200 && c.skillQueue.isEmpty() && c.tasks.isEmpty();
+            if (done || t[0] - en0 > 20 * 60) {
+                String last = c.lastSkillLine, on = enOn(pick); int dmg = pick.getDamageValue(), lvl = c.experienceLevel, s = (t[0] - en0) / 20, d = c.getInventory().countItem(Items.DIAMOND);
+                enEnd(c, level, o, 8); level.setBlock(o.offset(2, 0, 0), Blocks.AIR.defaultBlockState(), 2);
+                check(on.contains("efficiency 4"), "the Efficiency IV book didn't go onto his pick (" + on + "): " + last);
+                check(dmg < 1200 && d < 2, "the worn pick (1200 of 1561 worn) not mended with his diamonds (worn " + dmg + ", " + d + " diamonds left): " + last);
+                check(lvl < 20, "no levels paid at the anvil (level " + lvl + ")");
+                pass(stage, t, "book on and pick mended in " + s + " s: " + on + "worn " + dmg + ", level " + lvl + ": " + last);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2204: fire resistance x3 from a blaze rod pair, 3 cobblestone, 3 glass bottles, a wart and a magma cream, water 3 off: the stand crafted and set down, the bottles filled, wart then cream, a powder for fuel. Main: no brew skill. In 150 s. */
+    private static boolean st2204(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(22800, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 10, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o); level.setBlock(o.offset(3, -1, 0), Blocks.WATER.defaultBlockState(), 2);
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.BLAZE_ROD, 2), new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.GLASS_BOTTLE, 3), new ItemStack(Items.NETHER_WART), new ItemStack(Items.MAGMA_CREAM), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(s);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("brew", "fire_resistance", 3)); en0 = t[0];
+        }
+        if (t[0] > 10) {
+            if (t[0] % 20 == 0) enMobs(level, o);
+            int got = enCount(c, Items.POTION, net.minecraft.world.item.alchemy.Potions.FIRE_RESISTANCE);
+            if (got >= 3 || t[0] - en0 > 20 * 150) {
+                String last = c.lastSkillLine; int s = (t[0] - en0) / 20; BlockPos stand = enFind(level, o, 8, Blocks.BREWING_STAND);
+                enEnd(c, level, o, 10); if (stand != null) level.setBlock(stand, Blocks.AIR.defaultBlockState(), 2);
+                check(got >= 3, "fire resistance: " + got + " of 3 in 150 s: " + last);
+                pass(stage, t, "3 fire resistance brewed in " + s + " s: " + last);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2205: the modifiers: splash potions of Healing II x3 from water bottles, a wart, a glistering melon slice, glowstone and gunpowder, his stand in his pack: four brews, each ingredient read off the game's mixes. Main: no brew skill. In 160 s. */
+    private static boolean st2205(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23000, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 8, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o);
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.BREWING_STAND), enPotion(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER, 1), enPotion(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER, 1), enPotion(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER, 1), new ItemStack(Items.NETHER_WART), new ItemStack(Items.GLISTERING_MELON_SLICE), new ItemStack(Items.GLOWSTONE_DUST), new ItemStack(Items.GUNPOWDER), new ItemStack(Items.BLAZE_POWDER, 2), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(s);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("brew", "splash_potion_of_strong_healing", 3)); en0 = t[0];
+        }
+        if (t[0] > 10) {
+            if (t[0] % 20 == 0) enMobs(level, o);
+            int got = enCount(c, Items.SPLASH_POTION, net.minecraft.world.item.alchemy.Potions.STRONG_HEALING);
+            if (got >= 3 || t[0] - en0 > 20 * 160) {
+                String last = c.lastSkillLine; int s = (t[0] - en0) / 20; BlockPos stand = enFind(level, o, 6, Blocks.BREWING_STAND);
+                enEnd(c, level, o, 8); if (stand != null) level.setBlock(stand, Blocks.AIR.defaultBlockState(), 2);
+                check(got >= 3, "splash Healing II: " + got + " of 3 in 160 s: " + last);
+                pass(stage, t, "3 splash Healing II brewed in " + s + " s: " + last);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2206: blaze work with a fire resistance potion on him: it goes down before the fight (three blazes 6-9 off; the fireballs and the fire they leave do nothing then). Main: he goes at them unprotected. In 15 s. */
+    private static boolean st2206(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17600, 64, 13600);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 2; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 4 && t[0] <= 20 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) for (int y = -6; y <= 14; y++) nl.setBlock(o.offset(x, y, z), y < 0 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.removeAllEffects();
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 16)); c.getInventory().add(enPotion(Items.POTION, net.minecraft.world.item.alchemy.Potions.FIRE_RESISTANCE, 1));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+        }
+        if (t[0] == 22) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null;
+            for (BlockPos q : new BlockPos[] {o.offset(7, 3, 5), o.offset(5, 5, 8), o.offset(8, 4, 2)}) { var b = EntityType.BLAZE.create(nl); b.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); b.setPersistenceRequired(); b.setNoAi(true); nl.addFreshEntity(b); }
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 1)); en0 = t[0]; }
+        if (t[0] > 22) {
+            boolean on = c.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE);
+            if (on || t[0] - en0 > 20 * 15) {
+                String last = c.lastSkillLine; int s = (t[0] - en0) / 20; int left = enCount(c, Items.POTION, net.minecraft.world.item.alchemy.Potions.FIRE_RESISTANCE);
+                for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(40))) b.discard();
+                c.removeAllEffects(); com.claudemod.entity.life.FortressFight.reset(c); nsHome(c, h, level); c.setHealth(20); c.getInventory().clearContent(); c.prefs.remove("stay_close");
+                check(on, "blaze work with a fire resistance potion on him: not drunk in 15 s (" + left + " left): " + last);
+                pass(stage, t, "fire resistance on " + s + " s into the blaze work: " + last);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2207: low in a fight (health 6, a zombie that just hit him beside him) with a potion of healing on him: it goes down at once, health back up past 9. Main: never drunk. In 6 s. */
+    private static boolean st2207(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23200, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 8, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(enPotion(Items.POTION, net.minecraft.world.item.alchemy.Potions.HEALING, 1));
+            var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 2.5, o.getY(), o.getZ() + 0.5, 90, 0); z.setPersistenceRequired(); z.setNoAi(true); level.addFreshEntity(z);
+            c.setHealth(6); c.getFoodData().setFoodLevel(14); c.setLastHurtByMob(z); en0 = t[0]; enHp = 6;
+        }
+        if (t[0] > 10) {
+            enHp = Math.max(enHp, c.getHealth()); int left = enCount(c, Items.POTION, net.minecraft.world.item.alchemy.Potions.HEALING);
+            if (left == 0 && enHp >= 9.5f || t[0] - en0 > 20 * 6) {
+                String last = c.lastSkillLine; float hp = enHp; int s = (t[0] - en0) / 20;
+                for (var z : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, new net.minecraft.world.phys.AABB(o).inflate(10))) z.discard();
+                c.setHealth(20); enEnd(c, level, o, 8);
+                check(left == 0 && hp >= 9.5f, "health 6 in a fight with a healing potion on him: " + (left == 0 ? "drunk" : "not drunk") + " in 6 s, best health " + hp + ": " + last);
+                pass(stage, t, "the healing potion drunk " + s + " s in: health 6 -> " + hp);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2208: the dragon run, his kit done, level 30, lapis, his table with 15 shelves 6 off: enchanting his unenchanted gear pays now, his rules put it before the run's next step (and the planner's card says so); at level 3 it doesn't. Main: never priced. */
+    private static boolean st2208(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23400, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 12, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o); BlockPos tb = o.offset(6, 0, 0); level.setBlock(tb, Blocks.ENCHANTING_TABLE.defaultBlockState(), 2);
+            for (BlockPos q : net.minecraft.world.level.block.EnchantingTableBlock.BOOKSHELF_OFFSETS) if (q.getY() == 0 && !(q.getX() == -2 && q.getZ() == 0)) level.setBlock(tb.offset(q), Blocks.BOOKSHELF.defaultBlockState(), 2);
+            c.myStations.add(tb); c.playerGoal = "beat the ender dragon"; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+            c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.LAPIS_LAZULI, 6));
+            for (int k = 0; k < 6 && !com.claudemod.director.Kit.missing(c, true).isEmpty(); k++) { com.claudemod.director.Kit.forgetFoodAsk(c); for (var e : com.claudemod.director.Kit.missing(c, true).entrySet()) c.getInventory().add(new ItemStack(e.getKey(), e.getValue())); com.claudemod.director.Kit.forgetFoodAsk(c); }
+        }
+        if (t[0] == 14) {
+            c.setExperienceLevels(30); var hi = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]); String card = com.claudemod.director.ClaudeLife.dragonPath(c, level);
+            c.setExperienceLevels(3); var lo = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]);
+            String miss = String.valueOf(com.claudemod.director.Kit.missing(c, true)); c.playerGoal = ""; enEnd(c, level, o, 12); level.setBlock(o.offset(6, 0, 0), Blocks.AIR.defaultBlockState(), 2);
+            for (BlockPos q : net.minecraft.world.level.block.EnchantingTableBlock.BOOKSHELF_OFFSETS) level.setBlock(o.offset(6, 0, 0).offset(q), Blocks.AIR.defaultBlockState(), 2);
+            check(miss.equals("{}"), "setup: the kit isn't done: " + miss);
+            check(hi.skill().equals("enchant"), "level 30, lapis, his 15-shelf table 6 off, unenchanted diamond gear: the rules' step is " + hi.skill() + " " + hi.target() + ", not an enchant");
+            check(card.contains("PAYS NOW, BEFORE IT: enchant"), "the planner's dragon card says nothing of the enchant that pays: " + card);
+            check(!lo.skill().equals("enchant"), "level 3: an enchant was still the step (" + lo.target() + "): the levels can't pay for a worthwhile offer");
+            pass(stage, t, "level 30: " + hi.skill() + " " + hi.target() + "; level 3: " + lo.skill() + " " + lo.target());
+        }
+        return true;
+    }
+
+    /** Stage 2209: the dragon run back home between fortress trips (2 rods of 7), a wart, a magma cream, glass bottles and a rod to spare, water 4 off: fire resistance brewed before the blazes pays, his rules put it first; without the wart it can't be had and the run goes on. Main: never priced. */
+    private static boolean st2209(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(23600, 80, 22000);
+        if (t[0] == 1) { scenarioReset(c); enPad(level, o, 10, true); }
+        if (t[0] == 10) {
+            enStart(c, level, o); level.setBlock(o.offset(4, -1, 0), Blocks.WATER.defaultBlockState(), 2); c.playerGoal = "beat the ender dragon";
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.BLAZE_ROD, 2), new ItemStack(Items.NETHER_WART, 2), new ItemStack(Items.MAGMA_CREAM, 2), new ItemStack(Items.GLASS_BOTTLE, 3), new ItemStack(Items.COBBLESTONE, 16), new ItemStack(Items.COOKED_BEEF, 32)}) c.getInventory().add(s);
+            for (int k = 0; k < 6 && !com.claudemod.director.Kit.missing(c, true).isEmpty(); k++) { com.claudemod.director.Kit.forgetFoodAsk(c); for (var e : com.claudemod.director.Kit.missing(c, true).entrySet()) c.getInventory().add(new ItemStack(e.getKey(), e.getValue())); com.claudemod.director.Kit.forgetFoodAsk(c); } // (his kit done: a trip home between fortress visits)
+        }
+        if (t[0] == 14) {
+            var with = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]);
+            c.getInventory().clearOrCountMatchingItems(s -> s.is(Items.NETHER_WART), 64, c.inventoryMenu.getCraftSlots());
+            var without = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]);
+            c.playerGoal = ""; enEnd(c, level, o, 10);
+            check(with.skill().equals("brew") && with.target().contains("fire_resistance"), "2 rods of 7, the makings of fire resistance on him, water 4 off: the rules' step is " + with.skill() + " " + with.target() + ", not the brew before the blazes");
+            check(!without.skill().equals("brew"), "no wart: the brew was still the step");
+            pass(stage, t, "with the makings: " + with.skill() + " " + with.target() + " x" + with.count() + "; without wart: " + without.skill() + " " + without.target());
         }
         return true;
     }

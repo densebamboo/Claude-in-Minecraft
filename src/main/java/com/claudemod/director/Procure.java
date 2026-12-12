@@ -58,6 +58,7 @@ public final class Procure {
         gather("dirt", -1, Items.DIRT);
         gather("sand", -1, Items.SAND);
         gather("gravel", -1, Items.GRAVEL, Items.FLINT);
+        gather("sugar_cane", -1, Items.SUGAR_CANE); // (paper for a book: an enchanting table, bookshelves)
         SOURCES.put(Items.OBSIDIAN, new Source("make_obsidian", "obsidian", 3, null)); // made at lava (water over it, a diamond pick): never a portal's frame (04:55)
         ore("coal_ore", 0, Items.COAL);
         ore("iron_ore", 1, Items.RAW_IRON);

@@ -4227,6 +4227,11 @@ public class WorkGoal extends Goal {
             return true;
         }
         if (!level.getBlockState(t.pos()).canBeReplaced()) return true;
+        if (com.claudemod.director.BaseYard.tooNear(g, t.pos(), com.claudemod.director.BaseYard.canopyReach(sapling.getItem()))) { // a tree by his house: its sapling into his grove past a crown's reach of it, not back where it would grow onto the house again
+            int n0 = com.claudemod.director.ClaudeLife.plantGroves(g, level, 32);
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the tree at {} stood within a grown crown's reach of his house: its sapling goes in his grove past that ({} going in), not back there (WorkGoal.doReplant)", t.pos().toShortString(), n0);
+            return true;
+        }
         g.tasks.addFirst(new Task.Place(t.pos(), sapling.getItem()));
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] a sapling back where the tree at {} stood", t.pos().toShortString());
         return true;
@@ -4257,7 +4262,8 @@ public class WorkGoal extends Goal {
             boolean stepOnStump = !level.getBlockState(b).canBeReplaced() && com.claudemod.entity.life.TempLedger.has(g, b) && !sapling.isEmpty(); // (only with a sapling to plant: none on him, his table came up "for the sapling", went straight back down for the next craft and up again, 3 times in 40 s, D2D 171047-72; the tidy pass takes it up when his crafts are done, the sapling owed) // a block of his put down for now on the stump: it comes up, then the sapling
             if (stepOnStump && (level.getBlockState(ground).is(net.minecraft.tags.BlockTags.DIRT) || level.getBlockState(ground).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK))) { g.tasks.add(new Task.Break(b.immutable())); g.tasks.add(new Task.Pickup(40)); var te = com.claudemod.entity.life.TempLedger.entry(g, b); com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} ({}) stands on the stump at {}: back up first, then the sapling (WorkGoal.doFinishTree)", te.item, te.why, b.toShortString()); }
             if ((level.getBlockState(b).canBeReplaced() || stepOnStump) && (level.getBlockState(ground).is(net.minecraft.tags.BlockTags.DIRT) || level.getBlockState(ground).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK))) {
-                if (!sapling.isEmpty()) { g.tasks.add(new Task.Place(b.immutable(), sapling.getItem())); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tree at {} done: every log down, a sapling back in its place", b.toShortString()); }
+                if (!sapling.isEmpty() && com.claudemod.director.BaseYard.tooNear(g, b, com.claudemod.director.BaseYard.canopyReach(sapling.getItem()))) { int n0 = com.claudemod.director.ClaudeLife.plantGroves(g, level, 32); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tree at {} done: every log down; it stood within a grown crown's reach of his house, so its sapling goes in his grove past that ({} going in), not back in its stump (WorkGoal.doChopTree)", b.toShortString(), n0); } // (the stump by his house: a tree there grows onto it again)
+                else if (!sapling.isEmpty()) { g.tasks.add(new Task.Place(b.immutable(), sapling.getItem())); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tree at {} done: every log down, a sapling back in its place", b.toShortString()); }
                 else { g.tasks.add(new Task.Pickup(60)); g.tasks.add(new Task.Replant(b.immutable())); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tree at {} done: every log down, a sapling once the leaves drop one", b.toShortString()); } // the leaves drop their saplings over the next moments: one gets planted once it's in his pocket
             } else com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tree at {} done: every log down", b.toShortString());
             return true;

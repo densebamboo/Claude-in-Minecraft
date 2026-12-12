@@ -6901,12 +6901,14 @@ public final class ClaudeLife {
         }
         int groveRoom = Math.max(0, 12 - trees);
         java.util.List<BlockPos> grove = new java.util.ArrayList<>();
-        if (g.house != null && g.house.shellStands(level)) grove.addAll(g.house.grove());
+        if (g.house != null && g.house.shellStands(level)) for (BlockPos q : g.house.grove()) { BlockPos s0 = new BlockPos(q.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, q.getX(), q.getZ()), q.getZ()); if (Math.abs(s0.getY() - q.getY()) <= 4) grove.add(s0); } // (on the ground there: 9 off his walls it need not be his floor's level)
         grove.addAll(mineGrove(g, level));
         if (groveRoom < grove.size()) grove = new java.util.ArrayList<>(grove.subList(0, groveRoom));
         spots.addAll(grove);
+        int reach = BaseYard.canopyReach(sapling.getItem()), near = 0;
         for (BlockPos spot : spots) {
             if (planted >= sapling.getCount()) break;
+            if (BaseYard.tooNear(g, spot, reach)) { replantDue().remove(spot); near++; continue; } // a grown tree there would spread onto his house: never planted closer than its crown's reach and a free row (the user 12-12); the tree he felled there is replanted out past it
             if (spot.distSqr(g.blockPosition()) > radius * radius || !level.isLoaded(spot)) continue;
             if (!level.getBlockState(spot).canBeReplaced() || !level.getFluidState(spot).isEmpty()) { replantDue().remove(spot); continue; }
             BlockState under = level.getBlockState(spot.below());
@@ -6919,7 +6921,7 @@ public final class ClaudeLife {
             g.tasks.add(new Task.Place(spot, sapling.getItem())); planted++;
             replantDue().remove(spot);
         }
-        if (planted > 0) ClaudeMod.LOGGER.info("[Claude life] saplings going in: {} ({} of the trees he felled, the groves by his mine and house)", planted, replantDue().size());
+        if (planted > 0) ClaudeMod.LOGGER.info("[Claude life] saplings going in: {} ({} of the trees he felled, the groves by his mine and house){}", planted, replantDue().size(), near > 0 ? "; " + near + " spot(s) left out, closer to his house than a grown " + BuiltInRegistries.ITEM.getKey(sapling.getItem()).getPath() + "'s crown reaches (" + reach + ") and a free row" : "");
         return planted;
     }
 
@@ -12771,13 +12773,7 @@ public final class ClaudeLife {
         if (ts.isEmpty()) {
             registerHouse(g, level, h);
             if (!h.missing.isEmpty() && g.tickCount - houseLogTick > 20 * 60 && com.claudemod.director.ClaudeLife.dayHere(level) && g.skillQueue.isEmpty() && !h.complete(level)) { houseLogTick = g.tickCount; g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); ClaudeMod.LOGGER.info("[Claude life] his house is at {}: {} missing, going on with it", h.stage(level), h.missing); return; }
-            ItemStack sapling = g.inventory.find(s0 -> s0.is(ItemTags.SAPLINGS)); int planted = 0; // the grove: saplings he picked up go in the spots by the house (wood on tap, the user's steady supply)
-            if (h.shellStands(level) && !sapling.isEmpty()) for (BlockPos spot : h.grove()) {
-                if (planted >= sapling.getCount() || !level.getBlockState(spot).canBeReplaced() || !(level.getBlockState(spot.below()).is(BlockTags.DIRT) || level.getBlockState(spot.below()).is(Blocks.GRASS_BLOCK))) continue;
-                if (findNear(level, spot, 2, b -> b.is(BlockTags.SAPLINGS) || b.is(BlockTags.LOGS)) != null || g.tasks.stream().anyMatch(t -> t instanceof Task.Place pl && pl.pos().equals(spot))) continue;
-                g.tasks.add(new Task.Place(spot.immutable(), sapling.getItem())); planted++;
-            }
-            if (planted > 0) ClaudeMod.LOGGER.info("[Claude life] the grove by his house: {} sapling(s) going in", planted);
+            plantGroves(g, level, 24); // the grove: saplings he picked up go in the spots by the house (wood on tap, the user's steady supply), past a grown crown's reach of it
             return;
         }
         ts = withTorchWalks(g, ts);
@@ -14320,7 +14316,7 @@ public final class ClaudeLife {
         if (houseMode(g)) { // their job first, the house after it, like a player (an 81-block roof in the middle of "beat the dragon" ate his morning); but the house he sleeps and respawns in is kept shut: walls, roof, floor and door come back even mid-job (the user 11-05: his bed sat in a creeper hole, the repair had been gated off by the goal, silently)
             boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
             if (baseChoice(g, player, level)) return; // no house, or one not finished: where he bases is his own priced choice (it was "their job comes first: no new house", a lock: World 19's whole run out of mine nooks, the user 12-11)
-            hbUpkeep(g, player, level, job); return; }
+            hbUpkeep(g, player, level, job); BaseYard.round(g, player, level); return; } // (and his grounds: a crater filled, the trees off his house, the grove, his storage room)
         BlockPos o = PlayerProfile.baseOrigin(player);
         BlockPos pbed = bed(player);
         Direction front = pbed == null || o == null ? Direction.NORTH : Direction.getNearest(pbed.getX() - o.getX(), 0, pbed.getZ() - o.getZ());

@@ -131,9 +131,17 @@ public class HouseBlueprint {
     public boolean spareFurnace(BlockPos p) { return design == null && roleAt(p) == Role.FURNACE && !p.equals(furnaceCell()); }
     /** How far along the front (left to right) a cell is: which side wall its furniture backs onto. */
     private int aOf(BlockPos p) { return (p.getX() - origin.getX()) * across().getStepX() + (p.getZ() - origin.getZ()) * across().getStepZ(); }
-    /** The grove: sapling spots three out from the side and back walls, two apart, on dirt or grass (wood on tap by the house). */
-    public List<BlockPos> grove() { if (design != null) { int[] b = box(); int y = corner.getY(), mx = (b[0] + b[2]) / 2, mz = (b[1] + b[3]) / 2; return List.of(new BlockPos(b[0] - 3, y, mz - 2), new BlockPos(b[0] - 3, y, mz + 2), new BlockPos(b[2] + 3, y, mz - 2), new BlockPos(b[2] + 3, y, mz + 2), new BlockPos(mx - 2, y, facing.getAxis() == Direction.Axis.Z ? (facing == Direction.NORTH ? b[3] + 3 : b[1] - 3) : b[3] + 3), new BlockPos(mx + 2, y, facing.getAxis() == Direction.Axis.Z ? (facing == Direction.NORTH ? b[3] + 3 : b[1] - 3) : b[3] + 3)); }
-        return List.of(cell(-3, 1, 0), cell(-3, 5, 0), cell(W + 2, 1, 0), cell(W + 2, 5, 0), cell(1, depth() + 2, 0), cell(5, depth() + 2, 0)); }
+    /** How far a grove spot stands off his house: a grown oak's reach (7: a fancy oak's limbs and leaves) and a free row, so no crown reaches it (the user 12-12: "planting trees a bit too close to his base"; BaseYard.canopyReach). */
+    public static final int GROVE_OUT = 9;
+    /** How far p is off his house's footprint, by the farther axis (0: over it). */
+    public int offBox(BlockPos p) { int[] b = box(); return Math.max(Math.max(Math.max(b[0] - p.getX(), p.getX() - b[2]), Math.max(b[1] - p.getZ(), p.getZ() - b[3])), 0); }
+    /** The grove: sapling spots GROVE_OUT off the side and back walls, two a side, never before the door (wood on tap by the house); y: his floor's (the planting finds the ground there). */
+    public List<BlockPos> grove() {
+        int[] b = box(); int y = (design != null ? corner : origin).getY(), mx = (b[0] + b[2]) / 2, mz = (b[1] + b[3]) / 2, o = GROVE_OUT; List<BlockPos> out = new ArrayList<>();
+        for (Direction d : Direction.Plane.HORIZONTAL) { if (d == facing) continue;
+            for (int s : new int[] {-2, 2}) out.add(switch (d) { case WEST -> new BlockPos(b[0] - o, y, mz + s); case EAST -> new BlockPos(b[2] + o, y, mz + s); case NORTH -> new BlockPos(mx + s, y, b[1] - o); default -> new BlockPos(mx + s, y, b[3] + o); }); }
+        return out;
+    }
 
     /** Every cell's role; cells outside the house are absent. Order of insertion = build order. */
     public Map<BlockPos, Role> cells() {

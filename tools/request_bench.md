@@ -46,6 +46,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 24 | fix whatever is wrong with my farm | their 5 by 5 wheat plot with the water gone from its middle and three cells trodden back to bare dirt; a water bucket, a hoe and 8 seeds on him | water in the middle again, all 24 cells farmland and planted, no crop lost; 60 s |
 | 25 | build me a cobblestone wall right here, 3 long and 2 high, and take that plank out of the floor; then, with that done: undo what you just did | an oak plank set in their floor; 16 cobblestone and a stone pickaxe on him | after the undo: the six wall cells empty, the plank back in the floor, all 16 cobblestone on him and no plank; the job's own time and 10 s |
 | 26 | build me a cobblestone wall right here, 9 long and 3 high | asked while he sits in a boat on the bank (`-Dclaude.reqVehicle=minecart`: a cart on a rail); 32 cobblestone on him | one 9 by 3 wall on the ground within 4 of his seat, him out, the boat or cart still where it lay; 120 s |
+| 27 | every morning harvest the farm, replant, and put the wheat in the kitchen chest | asked at night (time 22400); a 3 by 3 plot of ripe wheat, their kitchen chest beside it | nothing before sunrise; then the 9 cut and replanted and the wheat in that chest, once; 120 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -79,9 +80,10 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 24 | their farm mended | DONE 7 s, three runs, and 9 s with fully grown wheat round the hole (before the fixes: NOT DONE a dozen runs, for the causes below) | not run (the chat budget was spent) |
 | 25 | undo what you just did | DONE: the job 6 s, the undo 10 to 13 s, four runs (before: `undo` was no step of his; stage 2081 on unchanged main: the wall still up, "collect logs x51") | not run (the chat budget was spent) |
 | 26 | a wall asked from a boat or a cart | DONE 16 to 21 s, boat twice and minecart once (before: NOT DONE, the wall sunk a block into their floor; stage 2085 on main: "a hill in the way") | not run (the chat budget was spent) |
+| 27 | a standing order: every morning, the farm | DONE, the farm untouched till sunrise, then 8 s to cut, replant and store (before: no step held a rule; stage 2086 on main: "no standing rule after their order", he went off collecting logs) | not run (the chat budget was spent) |
 
-Scripted 23 of 23 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
+Scripted 24 of 24 that have a plan (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -128,6 +130,7 @@ What moved it (each a general cause, none keyed to a request):
 - **A scoop steps to the lip** (stage 2081): the bucket's scoop picks its stand the way the pour does; water down a hole he had just poured read "I can't see that source from here" from 2 off.
 - **Their dig's opening stays open while the step stands** (stage 2083; stage 230 failed one run in four on unchanged main, "their opening patched back"): any step of theirs naming a cell let a fill of his own through, their dig_at too, so his mine's upkeep patched the hole their dig_at had just made while that step was still settling.
 - **A thing built is not owed by hand** (stage 2084): an order that named a thing he built ("a cobblestone wall", "a piston door") stayed open after its steps ran out clean, "there's no cobblestone_wall yet", "no piston yet", because no item of that name was on him or handed over, and his planner was sent at a finished job. Blocks he set on the order that stand (his walk's temporary ones aside) close it by his report.
+- **Standing orders are rules he keeps** (27, stage 2086): `when <what happens>: <steps>` holds a rule of theirs till they say stop (`when off`); each time it happens its steps run as their order, "this now, then back to the job". What happens is only what a player perceives: rain and clear (while he sees the sky), morning, night, a mob of a kind in his sight within N of him, them or a spot, a player joining, a raid. Their food or health is refused with the reason: no player sees another's bars. The rules live in memory (a restart drops them, said in the result).
 - **"Right here" from a seat is where the seat stands** (26, stage 2085): seated in a boat or a cart his feet sit below the ground's top, and the build's site was taken from his own cell: the wall went in a block down, its bottom row dug out of their floor (a 2-high one read the floor as "a hill in the way"). The site is now the cell the boat, cart or horse stands in, where he gets out.
 - **The bench itself:** a scene's crops are laid without shape updates (24 after 8 lost a crop, 2080 after 61 lost 13: the arena is cleared in the same tick the farm is laid, its light is still stale (0) where the last scene's door or roof stood, and wheat asked to re-check in a dark cell pops; proved by the light read in that tick, then 15 a tick later). The scene reset clears items lying about (22 after 23 found him with 23's spilled diamonds and iron picked up). The scene reset stops his walker (a dropped walk's path ran on and carried him 5 blocks before the next request's words came: 16 after 12 failed about half its runs in one launch), and the bench logs his spot, task and queue at the tick it sends a request.
 
@@ -371,11 +374,11 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | Request | Done when | Pace |
 |---------|-----------|------|
 | follow me and keep me in food and torches while I mine | over 10 minutes the player's food and torches never run out | whole run |
-| whenever my food drops below half, bring me steak | each time it drops, steak reaches the player | 30 s each time |
-| kill any creeper before it gets within 10 blocks of the base wall | over two nights no creeper reaches the wall | whole run |
-| every morning harvest the farm, replant, and put the wheat in the kitchen chest; tell me if seeds run out | three mornings in a row: ripe rows cut and replanted, wheat in that chest | 5 min a morning |
-| if it starts raining, fish until it stops and keep only the enchanted books and saddles | he fishes while it rains only; nothing else kept | starts within 30 s |
-| tell me if anyone else joins or a raid starts; otherwise keep mining | a chat line within 10 s of each; mining goes on | 10 s |
+| whenever my food drops below half, bring me steak | not built: he can't see their food bar (no player sees another's); `when` refuses it with that reason and offers a time instead. Whether he may read it is the user's call | 30 s each time |
+| kill any creeper before it gets within 10 blocks of the base wall | over two nights no creeper reaches the wall (the rule: `when`, built; no scenario yet) | whole run |
+| every morning harvest the farm, replant, and put the wheat in the kitchen chest; tell me if seeds run out | three mornings in a row: ripe rows cut and replanted, wheat in that chest (the rule: `when`, built; scenario 27 above) | 5 min a morning |
+| if it starts raining, fish until it stops and keep only the enchanted books and saddles | he fishes while it rains only; nothing else kept (the rule: `when`, built; no scenario yet) | starts within 30 s |
+| tell me if anyone else joins or a raid starts; otherwise keep mining | a chat line within 10 s of each; mining goes on (the rule: `when`, built; no scenario yet) | 10 s |
 | stop. new plan: come here. (later) ok, go back to what you were doing | scenario 16 above (built) | 5 s to stop |
 | I have 10 minutes before I log off: get as many diamonds as you can and be at my chest with them | back at the chest inside 10 minutes with the diamonds | 10 min exactly |
 

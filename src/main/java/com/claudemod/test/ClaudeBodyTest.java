@@ -2217,6 +2217,7 @@ public final class ClaudeBodyTest {
     }
     private static void scenarioReset(ClaudeEntity c) {
         com.claudemod.director.Undo.reset(c); // (the last stage's order is no job to undo here)
+        com.claudemod.director.When.reset(c); // (nor its standing rules)
         c.work.forgetFight(); // (the last stage's wall-in spot: 1567's box read as his box in 1561)
         com.claudemod.entity.life.CombatLog.closeNow(c); // (the last stage's fight still open: its junk hold kept the next stage's pack full, stage 1504 after 1501)
         com.claudemod.director.Kit.forgetFoodAsk(c); // (the 40-tick food memo answered the next stage with the last one's pack)
@@ -11541,6 +11542,7 @@ public final class ClaudeBodyTest {
             case 2083: return st2083(stage, t, c, h, level, mock);
             case 2084: return st2084(stage, t, c, h, level, mock);
             case 2085: return st2085(stage, t, c, h, level, mock);
+            case 2086: return st2086(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42748,6 +42750,31 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2086 (request bench 27, the user's standing orders 12-11: "if it starts raining ...", "every morning ...": no step held a rule; the order ran once or not at all): a rule set in clear weather does nothing till the rain starts, then its step runs within 5 s, once; "when off" drops it and the next rain does nothing. */
+    private static int s2086At, s2086Phase;
+    private static boolean st2086(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 9)), x = h.absolutePos(new BlockPos(7, 2, 7)); String xs = x.getX() + " " + x.getY() + " " + x.getZ();
+        if (t[0] == 1) { scenarioReset(c); s2086Phase = 0; s2086At = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8)); level.setWeatherParameters(6000, 0, false, false); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("when", "it starts raining: place_at " + xs + " cobblestone", 1), "if it starts raining, put a cobblestone there"); return true; }
+        boolean set = level.getBlockState(x).is(Blocks.COBBLESTONE); String why = null;
+        if (s2086Phase == 0 && t[0] == 110) { if (set) why = "the cobblestone went in before any rain";
+            else if (com.claudemod.director.When.rules(c) != 1) why = "no standing rule after their order (" + com.claudemod.director.When.rules(c) + "): last \"" + c.lastSkillLine + "\"";
+            else { level.setWeatherParameters(0, 6000, true, false); s2086Phase = 1; s2086At = t[0]; } }
+        else if (s2086Phase == 1 && set && hIdle(c)) { if (t[0] - s2086At > 100) why = "the rule's step ran " + (t[0] - s2086At) / 20 + " s after the rain started (5 s at most)";
+            else { level.setBlock(x, Blocks.AIR.defaultBlockState(), 3); level.setWeatherParameters(6000, 0, false, false); com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("when", "off", 1), "stop that"); s2086Phase = 2; s2086At = t[0]; } }
+        else if (s2086Phase == 1 && t[0] - s2086At > 300) why = "15 s into the rain and no cobblestone: last \"" + c.lastSkillLine + "\"";
+        else if (s2086Phase == 2 && t[0] - s2086At == 60) { if (com.claudemod.director.When.rules(c) != 0) why = "\"when off\" left " + com.claudemod.director.When.rules(c) + " rule(s)"; else level.setWeatherParameters(0, 6000, true, false); }
+        else if (s2086Phase == 2 && t[0] - s2086At > 60 && set) why = "the rule fired again after \"when off\"";
+        else if (s2086Phase == 2 && t[0] - s2086At == 220) s2086Phase = 3;
+        if (why == null && s2086Phase != 3) return true;
+        hEnd(c, level, me); flatBox(h); level.setWeatherParameters(6000, 0, false, false);
+        check(why == null, "standing rule: " + why);
+        pass(stage, t, "a rule made in clear weather: nothing till the rain, its step once inside 5 s, and nothing on the next rain after \"when off\"");
+        return true;
+    }
     /** Stage 2085 (request bench 26, "build me a wall right here" asked while he sits in a boat on the bank: the site was taken from his own cell, a block below the ground's top in the seat, and the wall went in a block down, its bottom row dug out of their floor): the wall stands on the ground, the floor whole, the boat where it lay. */
     private static boolean st2085(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos seat = h.absolutePos(new BlockPos(7, 2, 10));
@@ -43362,6 +43389,18 @@ public final class ClaudeBodyTest {
                     for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !(y == 1 && row[z])) stray++; }
                     if (best >= 2 && stray == 0 && hIdle(c)) done = "a deck " + best + " wide from bank to bank, flush with both and clear overhead, the water still under it, nothing else left in the river";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 21: deck {} wide, {} stray block(s) in the river, planks on him {}: last \"{}\", now {}", best, stray, c.inventory.count(x -> x.is(Items.OAK_PLANKS)), c.lastSkillLine, c.currentTask); } }
+            case 27 -> { prompt = "every morning harvest the farm, replant, and put the wheat in the kitchen chest"; limit = 120; // (asked at night: nothing till sunrise; then the ripe rows cut and replanted and the wheat in their chest, once)
+                BlockPos chest = h.absolutePos(new BlockPos(9, 2, 6)); String cx = chest.getX() + " " + chest.getY() + " " + chest.getZ();
+                plan = hSteps("when", "morning: harvest x9; use_on " + cx + "; gui put wheat x64; gui close", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(6, 2, 9)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, me.getX() + 3.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+                    for (int x = 5; x <= 7; x++) for (int z = 5; z <= 7; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 2 | 16); }
+                    level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setDayTime(22400); rqMark = 0; }
+                if (rqT0 > 0) { int ripe = 0, crops = 0, wheat = 0; for (int x = 5; x <= 7; x++) for (int z = 5; z <= 7; z++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, 2, z))); if (s0.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb) { crops++; if (cb.isMaxAge(s0)) ripe++; } }
+                    if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) for (int k = 0; k < box.getContainerSize(); k++) if (box.getItem(k).is(Items.WHEAT)) wheat += box.getItem(k).getCount();
+                    if (!level.isDay() && (ripe < 9 || wheat > 0)) { ClaudeMod.LOGGER.info("[Claude bench] request 27: worked before the morning (time {}): {} ripe of 9, {} wheat in the chest: last \"{}\"", level.getDayTime() % 24000, ripe, wheat, c.lastSkillLine); rqPhase = 3; }
+                    else if (level.isDay() && rqMark == 0) { rqMark = t[0]; ClaudeMod.LOGGER.info("[Claude bench] request 27: sunrise at stage tick {} (time {}), the farm untouched till now", t[0], level.getDayTime() % 24000); }
+                    if (rqMark > 0 && wheat >= 9 && crops == 9 && ripe == 0 && hIdle(c)) done = "nothing till sunrise; then 9 cut and replanted and " + wheat + " wheat in their kitchen chest, " + (t[0] - rqMark) / 20 + " s after it";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 27 (time {}, day {}): {} crops ({} ripe), {} wheat in the chest, {} rule(s): last \"{}\", now {}", level.getDayTime() % 24000, level.isDay(), crops, ripe, wheat, com.claudemod.director.When.rules(c), c.lastSkillLine, c.currentTask); } }
             case 26 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 120; // (asked while he sits in a boat on the bank, or with -Dclaude.reqVehicle=minecart in a cart on a rail: he gets out and builds it where he was; the boat or cart left where it lies)
                 plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
                 BlockPos seat = h.absolutePos(new BlockPos(7, 2, 12)); boolean cart = "minecart".equals(System.getProperty("claude.reqVehicle"));

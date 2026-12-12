@@ -285,6 +285,7 @@ public final class ClaudeChat {
             case com.claudemod.entity.life.Task.Chest ch -> "at the chest";
             case com.claudemod.entity.life.Task.Deposit d -> "storing stuff in the chest";
             case com.claudemod.entity.life.Task.Till tl -> "tilling the ground for crops";
+            case com.claudemod.entity.life.Task.Edge ed -> "leaning out to look down at " + ed.toward().toShortString();
             case com.claudemod.entity.life.Task.UseDoor u -> (u.open() ? "opening" : "closing") + " a door";
             case com.claudemod.entity.life.Task.Leap l -> (l.kind() == com.claudemod.entity.nav.Leaps.DROP ? "dropping " + l.down() + " down to " : "jumping across to ") + l.land().toShortString() + " (" + com.claudemod.entity.nav.Leaps.fmt(l.hp()) + " HP)";
             case com.claudemod.entity.life.Task.Ride r -> "riding to " + r.to().toShortString();

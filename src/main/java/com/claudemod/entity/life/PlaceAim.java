@@ -142,8 +142,11 @@ public final class PlaceAim {
 
     public static boolean standable(ServerLevel level, BlockPos sp) {
         return level.getBlockState(sp).getCollisionShape(level, sp).isEmpty() && level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()
-                && !level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() && fullTop(level.getBlockState(sp.below()).getCollisionShape(level, sp.below())) && level.getFluidState(sp).isEmpty(); // (a top at the cell's full height: on a bed, a chest or a low slab his feet are below the cell he'd be walking to, and the walk never arrives: 45 s on his own bed, stage 2055)
+                && !level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() && (fullTop(level.getBlockState(sp.below()).getCollisionShape(level, sp.below())) || lowGround(level.getBlockState(sp.below()))) && level.getFluidState(sp).isEmpty(); // (a top at the cell's full height: on a bed, a chest or a low slab his feet are below the cell he'd be walking to, and the walk never arrives: 45 s on his own bed, stage 2055)
     }
+
+    /** Farmland or a dirt path: ground a player walks on, its top 1 px under the cell's floor (his feet still read as in the cell). A precise walk to a farm's cell stopped a block short, "that is there", request bench 24. */
+    public static boolean lowGround(net.minecraft.world.level.block.state.BlockState s) { return s.getBlock() instanceof net.minecraft.world.level.block.FarmBlock || s.getBlock() instanceof net.minecraft.world.level.block.DirtPathBlock; }
 
     /** A top to stand on at the cell's full height, over its middle: not a bed, a chest or a low slab (his feet end up below the cell he'd walk to), nor a ladder, a fence or a pane (a sliver along one side). */
     public static boolean fullTop(net.minecraft.world.phys.shapes.VoxelShape shape) {

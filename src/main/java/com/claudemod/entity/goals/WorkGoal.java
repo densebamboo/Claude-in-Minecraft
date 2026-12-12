@@ -730,6 +730,7 @@ public class WorkGoal extends Goal {
                 case Task.Attack t -> doAttack(t);
                 case Task.Flee t -> doFlee(t);
                 case Task.Till t -> doTill(t);
+                case Task.Edge t -> doEdge(t);
                 case Task.Toss t -> doToss(t);
                 case Task.Eat t -> doEat(t);
                 case Task.Pillar t -> doPillar(t);
@@ -2107,7 +2108,7 @@ public class WorkGoal extends Goal {
     private boolean inReach(BlockPos pos) {
         Vec3 eye = g.getEyePosition(); // a player's reach: a face of it he sees, its point inside 4.5 (block_interaction_range), aimed at as blockInTheWay aims; 4.25 to the middle left a floating log 4.37 off, a face 3.8 off, "can't get at it" (reviews 199/200, stage 988)
         if (eye.distanceTo(Vec3.atCenterOf(pos)) > w("reach.block", 4.45) + 0.87) return false; // (no face of it within reach: no rays; a ray to a block far off stepped every cell and loaded every chunk on the way, the test server hung, stages 548, 781)
-        for (Vec3 aim : aims(Vec3.atCenterOf(pos))) { var hit = g.level().clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+        for (Vec3 aim : aims(g.level(), pos)) { var hit = g.level().clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
             if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(pos) && eye.distanceTo(hit.getLocation()) <= w("reach.block", 4.45)) return true; }
         return eye.distanceTo(Vec3.atCenterOf(pos)) <= BREAK_REACH; // 4.25 to the centre: every face he clicks stays inside the 4.75 his hands allow (4.0 left a mine-wall hole "out of reach" that a player reaches with a step)
     }
@@ -3160,25 +3161,27 @@ public class WorkGoal extends Goal {
     }
 
     /** A spot to stand that's in reach of the block with nothing in between, or null. */
-    private BlockPos clearViewSpot(ServerLevel level, BlockPos target) {
+    private BlockPos clearViewSpot(ServerLevel level, BlockPos target) { return clearViewSpot(level, target, false); }
+    /** onTop: the cell on the block itself counts too, taken only when no other spot sees it (a click, never a dig: bare farmland among grown wheat shows from on it alone, and the wheat beside it was dug off "in the way", stage 2080). */
+    private BlockPos clearViewSpot(ServerLevel level, BlockPos target, boolean onTop) {
         BlockPos best = null;
         double bestD = Double.MAX_VALUE;
         for (BlockPos p0 : BlockPos.betweenClosed(target.offset(-3, -4, -3), target.offset(3, 2, 3))) { // (4 down: ore in his 4-tall tunnel's ceiling shows from the floor under it; 2 down left only his hole column, through his fresh patch, D2D 203000-45, stage 1647)
             BlockPos p = p0.immutable();
             if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty() || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()
-                    || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) continue;
-            if (p.below().equals(target)) continue; // never stood on to be mined: broken from on top he drops into what's under it, unseen (live 10:39:54 11-09: a water pocket, 14 min in it, drowned; stage 1353)
+                    || !com.claudemod.director.Primitives.ground(level, p.below())) continue; // (farmland and dirt path, 15/16 high, are ground too)
+            boolean top = p.below().equals(target); if (top && !onTop) continue; // never stood on to be mined: broken from on top he drops into what's under it, unseen (live 10:39:54 11-09: a water pocket, 14 min in it, drowned; stage 1353)
             if (!level.getFluidState(p).isEmpty() || !level.getFluidState(p.above()).isEmpty()) continue; // (lava has no collision box: live 07:14 World 15 a furnace's view spot was a lava cell, a walk at it every minute for 47 min)
             if (g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, p, g.tickCount, 20 * 120) || !p.equals(g.blockPosition()) && g.attempts.within(com.claudemod.entity.life.Attempts.Kind.REACH, p, g.tickCount, 20 * 120)) continue; // (REACH: a view spot he was sent to and didn't stand on; a walk that ends at once is never a WALK failure, and -39,-14,113 was picked again and again, live 23:5x) // (a spot he couldn't get to lately: not picked again, the write-off holds)
-            Vec3 eye = Vec3.atBottomCenterOf(p).add(0, 1.62, 0);
+            Vec3 eye = com.claudemod.director.Primitives.eyeAt(level, p);
             if (eye.distanceTo(Vec3.atCenterOf(target)) > REACH - 0.3) continue;
-            boolean seen = false; Vec3 c0 = Vec3.atCenterOf(target); // any face he'd see from there, the same test as the dig's own (centre only: the lapis over a head-height hole was "hidden" from right under it, and he stood 3 off for good, 05:02)
-            for (Vec3 aim : aims(c0)) {
+            boolean seen = false; // any face he'd see from there, the same test as the dig's own (centre only: the lapis over a head-height hole was "hidden" from right under it, and he stood 3 off for good, 05:02)
+            for (Vec3 aim : aims(level, target)) {
                 var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
                 if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getBlockPos().equals(target)) { seen = true; break; } // (OUTLINE, as blockInTheWay: with COLLIDER a torch at head height let a cell "see" what the dig there found hidden behind it, his torch broken anyway, review 84, stage 1274)
             }
             if (!seen) continue;
-            double dd = p.distSqr(g.blockPosition());
+            double dd = p.distSqr(g.blockPosition()) + (top ? 1e6 : 0);
             if (dd < bestD) { bestD = dd; best = p; }
         }
         return best;
@@ -3188,11 +3191,17 @@ public class WorkGoal extends Goal {
 
     /** The first other block between his eyes and the target, if any (what a player's crosshair would hit: vines and grass count). */
     /** Where a player can aim on a block: the middle, each face's middle, and each face's edges (his own wall torch hid every face middle of the furnace under it, 05:40 World 15: a player aims past the torch at the face's lower edge). */
-    private static Vec3[] aims(Vec3 c) {
+    private static Vec3[] aims(Vec3 c) { return aims(c, 1, 1, 1); }
+    /** The same points on the block's own outline box (farmland, a slab, a chest; a full cube's are as they were): the cube's top points hang in the air over a low block, a look at them lands on nothing, and every look at its middle and sides goes through what stands round it (request bench 24: bare farmland 2 off over young wheat read as in view, no look landed on it, and the seeds went on its hidden north side, "did nothing"). */
+    private static Vec3[] aims(net.minecraft.world.level.BlockGetter level, BlockPos p) {
+        var sh = level.getBlockState(p).getShape(level, p); if (sh.isEmpty()) return aims(Vec3.atCenterOf(p));
+        var b = sh.bounds(); return aims(new Vec3(p.getX() + (b.minX + b.maxX) / 2, p.getY() + (b.minY + b.maxY) / 2, p.getZ() + (b.minZ + b.maxZ) / 2), b.getXsize(), b.getYsize(), b.getZsize());
+    }
+    private static Vec3[] aims(Vec3 c, double sx, double sy, double sz) {
         java.util.List<Vec3> out = new java.util.ArrayList<>(); out.add(c);
         for (Direction d : Direction.values()) {
-            Vec3 f = c.add(d.getStepX() * 0.45, d.getStepY() * 0.45, d.getStepZ() * 0.45); out.add(f);
-            for (Direction e : Direction.values()) if (e.getAxis() != d.getAxis()) out.add(f.add(e.getStepX() * 0.35, e.getStepY() * 0.35, e.getStepZ() * 0.35));
+            Vec3 f = c.add(d.getStepX() * 0.45 * sx, d.getStepY() * 0.45 * sy, d.getStepZ() * 0.45 * sz); out.add(f);
+            for (Direction e : Direction.values()) if (e.getAxis() != d.getAxis()) out.add(f.add(e.getStepX() * 0.35 * sx, e.getStepY() * 0.35 * sy, e.getStepZ() * 0.35 * sz));
         }
         return out.toArray(new Vec3[0]);
     }
@@ -3200,8 +3209,7 @@ public class WorkGoal extends Goal {
     private BlockPos blockInTheWay(ServerLevel level, BlockPos target) {
         // a player can hit any face he can see: only "in the way" if every face (and the middle) is hidden
         BlockPos first = null;
-        Vec3 c = Vec3.atCenterOf(target);
-        for (Vec3 aim : aims(c)) {
+        for (Vec3 aim : aims(level, target)) {
             var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), aim,
                     net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
             if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
@@ -5771,15 +5779,15 @@ public class WorkGoal extends Goal {
                 g.getLookControl().setLookAt(soft.getX() + 0.5, soft.getY() + 0.5, soft.getZ() + 0.5); g.swing(InteractionHand.MAIN_HAND); g.gameMode.destroyBlock(soft);
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {} between him and the {} at {}: punched it out (WorkGoal.reachFor)", name(ss), soft.toShortString(), name(level.getBlockState(target)), target.toShortString());
                 return false; }
-            if (ss != null && g.currentTask != null && ss.getDestroySpeed(level, soft) >= 0 && (ss.getDestroySpeed(level, soft) <= com.claudemod.entity.life.Weights.w("reach.dig_in_way_hardness", 0.6) || digsInTheWay(level, soft, ss) || ss.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) && g.myStations.contains(soft)) /* (his own table by it: broken and picked up, live 00:00 11-08) */ && ss.getFluidState().isEmpty() && !ss.hasBlockEntity() && clearViewSpot(level, target) == null && !com.claudemod.entity.life.PortalMap.frameBlock(g, soft)) { // dirt or gravel over it and no spot that sees it: dug off, like a player (live 23:24 and 23:32 11-07: "in reach: true, in the way: dirt", nudged 10 s into his own cell twice, the charcoal left, the logs burnt out; D2D review 298/368, stage 1021)
+            if (ss != null && g.currentTask != null && ss.getDestroySpeed(level, soft) >= 0 && (ss.getDestroySpeed(level, soft) <= com.claudemod.entity.life.Weights.w("reach.dig_in_way_hardness", 0.6) || digsInTheWay(level, soft, ss) || ss.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) && g.myStations.contains(soft)) /* (his own table by it: broken and picked up, live 00:00 11-08) */ && ss.getFluidState().isEmpty() && !ss.hasBlockEntity() && clearViewSpot(level, target, true) == null && !com.claudemod.entity.life.PortalMap.frameBlock(g, soft)) { // dirt or gravel over it and no spot that sees it: dug off, like a player (live 23:24 and 23:32 11-07: "in reach: true, in the way: dirt", nudged 10 s into his own cell twice, the charcoal left, the logs burnt out; D2D review 298/368, stage 1021)
                 g.tasks.addFirst(g.currentTask); g.tasks.addFirst(new Task.Break(soft.immutable())); g.getNavigation().stop(); if (ss.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) liftFor().add(soft.immutable());
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {} between him and the {} at {}, no spot that sees it: digging it off, then the job (WorkGoal.reachFor)", name(ss), soft.toShortString(), name(level.getBlockState(target)), target.toShortString());
                 exitWhy = "the " + name(ss) + " over the " + name(level.getBlockState(target)) + " dug off first"; return true; } }
-        BlockPos side = clearViewSpot(level, target); if (side == null) side = standSpotBeside(target);
+        BlockPos side = clearViewSpot(level, target, true); if (side == null) side = standSpotBeside(target);
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         if (side.distSqr(feet) <= 4 && side.getY() == feet.getY() && openStep(level, feet, side)) { // (an open straight step only: a spot round the end of a wall 2 off was nudged at through the wall, 10 s, stage 1185) (level only: a nudge can't take a step up, 10 s stood still under his furnace one up the slope, live 11:31) // the spot beside him (or under him, off its centre): a nudge, a walk there "arrives" a block short
             if (ticks > 200) { BlockPos inWay0 = blockInTheWay(level, target); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] couldn't get in reach of {} at {} (he's at {}; nudged 10 s toward {}, {} off it; in reach: {}, in the way: {})", name(level.getBlockState(target)), target.toShortString(), feet.toShortString(), side.toShortString(), String.format("%.1f", Math.sqrt(g.distanceToSqr(side.getX() + 0.5, side.getY(), side.getZ() + 0.5))), inReach(target), inWay0 == null ? "nothing" : name(level.getBlockState(inWay0)) + " at " + inWay0.toShortString());
-                if (inWay0 != null) { var sw = level.getBlockState(inWay0); BlockPos cv = clearViewSpot(level, target); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the {} in the way not dug: view spot {}{}, hardness {}, digsInTheWay {}, built {}, structure {}, his eye {} (WorkGoal.reachFor)", name(sw), cv == null ? "none" : cv.toShortString(), cv != null && cv.equals(feet) ? " (his own cell)" : "", sw.getDestroySpeed(level, inWay0), digsInTheWay(level, inWay0, sw), com.claudemod.entity.life.TempLedger.built(g, inWay0), com.claudemod.entity.nav.ActionPath.structureBlock(level, inWay0), String.format("%.2f %.2f %.2f", g.getEyePosition().x, g.getEyePosition().y, g.getEyePosition().z)); } // (D2D 183600-97: 90 s by his furnace behind his own bridge block, which condition held the dig back unproven)
+                if (inWay0 != null) { var sw = level.getBlockState(inWay0); BlockPos cv = clearViewSpot(level, target, true); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the {} in the way not dug: view spot {}{}, hardness {}, digsInTheWay {}, built {}, structure {}, his eye {} (WorkGoal.reachFor)", name(sw), cv == null ? "none" : cv.toShortString(), cv != null && cv.equals(feet) ? " (his own cell)" : "", sw.getDestroySpeed(level, inWay0), digsInTheWay(level, inWay0, sw), com.claudemod.entity.life.TempLedger.built(g, inWay0), com.claudemod.entity.nav.ActionPath.structureBlock(level, inWay0), String.format("%.2f %.2f %.2f", g.getEyePosition().x, g.getEyePosition().y, g.getEyePosition().z)); } // (D2D 183600-97: 90 s by his furnace behind his own bridge block, which condition held the dig back unproven)
                 failed(com.claudemod.entity.life.Attempts.Kind.REACH, target, com.claudemod.entity.life.Attempts.Reason.OUT_OF_REACH, "couldn't get in reach of " + name(level.getBlockState(target))); return true; }  // (live 02:03 11-07: his furnace 3 off, 11 cooked salmon in it, failed twice with no why, then fishing for food)
             g.getNavigation().stop(); g.getMoveControl().setWantedPosition(side.getX() + 0.5, side.getY(), side.getZ() + 0.5, 0.5); return false;
         }
@@ -8532,7 +8540,7 @@ public class WorkGoal extends Goal {
             if (t.item() != null ? !g.hold(x -> x.is(t.item())) : !com.claudemod.director.Hands.emptyHand(g) && !com.claudemod.entity.ClaudeEntity.usableBlock(level, t.pos()))
                 return com.claudemod.director.Hands.done(g, t.item() != null ? "failed: no " + with + " on me" : "failed: my pack is full, no free slot to empty my hand for a plain click on the " + what);
             Vec3 eye = g.getEyePosition(), hit = null; Direction face = null; // the face his crosshair meets
-            for (Vec3 aim : aims(Vec3.atCenterOf(t.pos()))) { var r = level.clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+            for (Vec3 aim : aims(level, t.pos())) { var r = level.clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
                 if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && r.getBlockPos().equals(t.pos())) { hit = r.getLocation(); face = r.getDirection(); break; } }
             if (hit == null) { hit = Vec3.atCenterOf(t.pos()); face = Direction.getNearest(eye.x - hit.x, eye.y - hit.y, eye.z - hit.z); }
             BlockPos at = t.pos(); // (the face the click goes on: his crosshair's, or the next he can see after one that did nothing, or one beside the empty spot it is meant for: Hands.face)
@@ -8546,8 +8554,10 @@ public class WorkGoal extends Goal {
             if (useBefore == null) { useBefore = s; var be0 = level.getBlockEntity(t.pos()); useData = be0 == null ? null : be0.saveWithoutMetadata(level.registryAccess()); useWear = g.getMainHandItem().getDamageValue(); }
             BlockState beside = level.getBlockState(at.relative(face));
             boolean ok = g.useOnAt(at, face, t.sneak(), hit); useN++;
+            if (!ok) com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] the click on the {} took nothing: its {} at {}, from his eye at {} (feet cell {}), holding {}, beside that face {} (WorkGoal.doUse)", what, com.claudemod.director.Hands.side(face), String.format("%.2f %.2f %.2f", hit.x, hit.y, hit.z), String.format("%.2f %.2f %.2f", g.getEyePosition().x, g.getEyePosition().y, g.getEyePosition().z), BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()).toShortString(), g.getMainHandItem(), name(beside));
             { String put = at.equals(t.pos()) && !t.sneak() ? com.claudemod.director.Hands.placedNote(level, at, face, beside, t.item()) : ""; // (the thing took nothing and the game put his block down by it: said, never "used")
-                if (!put.isEmpty()) return com.claudemod.director.Hands.done(g, "failed: the " + what + " didn't take the " + with + put); }
+                if (!put.isEmpty() && com.claudemod.entity.ClaudeEntity.usableBlock(level, at)) return com.claudemod.director.Hands.done(g, "failed: the " + what + " didn't take the " + with + put);
+                if (!put.isEmpty()) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": it's set down against it now, " + name(level.getBlockState(at.relative(face))) + " at " + at.relative(face).toShortString()); } // (ground that holds nothing: the block going down against it is what the click is for; seeds on farmland read "didn't take the wheat seeds", a failure that ended their plan with the seed in, request bench 24)
             if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
             if (!ok && useN == 1 && com.claudemod.director.Hands.nextFace(g)) { useN = 0; useAim = 2; return false; } // (nothing on that face: the next one he can see)
             boolean still = ok && useN == 1 && t.times() == 1 && level.getBlockState(t.pos()) == useBefore && level.getBlockState(at.relative(face)) == beside && com.claudemod.director.Hands.delta(useHad, g).isEmpty() && g.getMainHandItem().getDamageValue() == useWear; // (taken, and his pack, his tool and the block's look are as they were)
@@ -8632,6 +8642,14 @@ public class WorkGoal extends Goal {
         return false;
     }
 
+    /** The lean: from the cell he's in to its edge toward the next one, 0.1 to 0.25 out over it, on the sneak (his box still on the block; the sneak comes off as the next task starts, leanFor). */
+    private boolean doEdge(Task.Edge t) {
+        double ex = t.cell().getX() + 0.5 + (t.toward().getX() - t.cell().getX()) * 0.75, ez = t.cell().getZ() + 0.5 + (t.toward().getZ() - t.cell().getZ()) * 0.75;
+        boolean on = Math.abs(g.getX() - t.cell().getX() - 0.5) <= 0.85 && Math.abs(g.getZ() - t.cell().getZ() - 0.5) <= 0.85 && Math.abs(g.getY() - t.cell().getY()) < 0.5 /* (at the edge his middle is 0.22 out over the next cell: his box, not his feet cell, is on this one) */, there = Math.hypot(g.getX() - ex, g.getZ() - ez) < 0.16; // (his keys stop steering 0.15 short of a wanted spot, Controls.Move.steer: the lean ends 0.1 to 0.25 out over the edge)
+        if (there || !on || ticks > 30) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] lean at {} toward {}: {} (he's at {}, {} ticks) (WorkGoal.doEdge)", t.cell().toShortString(), t.toward().toShortString(), there ? "at its edge" : !on ? "not on that cell, no lean" : "not at the edge after 1.5 s, as far as he got", String.format("%.2f, %.2f", g.getX(), g.getZ()), ticks); return true; }
+        g.getNavigation().stop(); g.setShiftKeyDown(true); leanFor = t.toward().immutable(); g.getMoveControl().setWantedPosition(ex, g.getY(), ez, 0.6);
+        return false;
+    }
     private boolean doTill(Task.Till t) {
         ServerLevel level = (ServerLevel) g.level();
         BlockState st = level.getBlockState(t.pos());

@@ -42,6 +42,8 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 20 | breed our cows up to 20 and build them a pen | 14 cows loose round him; 32 fences, 2 gates and 32 wheat on him | 20 or more cows, every one inside a fence ring with no gap and its gates shut, him outside; 30 min |
 | 21 | build a bridge over this river wide enough for a horse | a river 5 wide and 2 deep between him and the far bank; 32 oak planks on him | a deck 2 or more wide from bank to bank, flush with both banks, 2 clear over it, the water still under it, no other block left in the river; 1 min |
 | 22 | split the loot evenly among everyone online | three players online (the one who asked beside him, Alex and Sam each about 10 off); 12 diamonds and 18 iron ingots on him | the same count of each with all three players, his own share no bigger, nothing lost; 90 s |
+| 23 | sort all my chests by type | three chests in a row by him, each a mix of blocks, metal and gems, and food (64, 31 and 15 in all) | each chest holds one kind, every item still in a chest, none of it on him, no window left open; 120 s |
+| 24 | fix whatever is wrong with my farm | their 5 by 5 wheat plot with the water gone from its middle and three cells trodden back to bare dirt; a water bucket, a hoe and 8 seeds on him | water in the middle again, all 24 cells farmland and planted, no crop lost; 60 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -71,9 +73,11 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 20 | cows to 20 and a pen | DONE 187 s, 142 s and 146 s (before the fixes: NOT DONE nine runs, for the causes below) | not run (the chat budget was spent) |
 | 21 | a bridge over the river | DONE 5 s, twice (before the fixes: NOT DONE, the first plank "I can't know what's there: never seen it", then "it's sealed in the rock") | not run (the chat budget was spent) |
 | 22 | loot split three ways | DONE 7 s, twice (before the fix: NOT DONE, Alex and Sam with their shares, the one who asked with none and "gave them everything they asked for: 8 diamond, 12 iron_ingot") | not run (the chat budget was spent) |
+| 23 | chests sorted by type | DONE 2 s, three runs (no fix needed) | not run (the chat budget was spent) |
+| 24 | their farm mended | DONE 7 s, three runs, and 9 s with fully grown wheat round the hole (before the fixes: NOT DONE a dozen runs, for the causes below) | not run (the chat budget was spent) |
 
-Scripted 19 of 19 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22 scripted; 9, 16, 17, 18 by chat).
+Scripted 21 of 21 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -113,7 +117,9 @@ What moved it (each a general cause, none keyed to a request):
 - **`give <item> to <player>`** (`director/Receiver`, 18): another online player by name, walked to as he knows where they are; the chat's truth lists the other players.
 - **`light_up` lights a place, not a wall** (17): the mine's standing torch side only in his mine; each torch where no other one's light reaches round the walls; a wall on the straight line to a placing spot is walked round, not nudged into.
 - **`find` looks round** before it says none; `place` says where the block went.
-- **The bench itself:** the scene reset stops his walker (a dropped walk's path ran on and carried him 5 blocks before the next request's words came: 16 after 12 failed about half its runs in one launch), and the bench logs his spot, task and queue at the tick it sends a request.
+- **Water goes in the way a player pours it** (24, stage 2080): a pour picks its stand by the bucket's own look (crop outlines stop it as they stop a player's crosshair), not by a walk "within 2" that left the hole's floor behind its lip; where grown wheat hides the hole from the middle of every cell he leans from a cell's edge on the sneak (`Task.Edge`). Farmland and dirt paths (15/16 high) are ground to stand on and to walk onto: a precise walk to a farm's cell ended a block short as "that is there".
+- **Low blocks are seen, seeds are a use** (24, stage 2080): a block lower than a full cube is seen by its own faces (the farmland he had just tilled read "never seen") and aimed at by its own outline box in reach, sight and click (bare farmland 2 off over young wheat read as in view, no look landed on it, and the seeds went on its hidden side: "did nothing"); a sight spot on farmland is judged from his eye's real height there, 1/16 lower (a spot whose view just cleared the wheat was stood on for 10 s, "couldn't get in reach and sight"); a block item that goes down against plain ground is what the click was for, said as done (seeds on farmland read "didn't take the wheat seeds" and ended the plan with the seed in), while a thing that holds something (a chest, a furnace, a door) still says "NOT taken"; a click's sight spot may be the block's own top when no other spot sees it (bare farmland among grown wheat: the wheat beside it was dug off as "in the way").
+- **The bench itself:** the scene reset clears items lying about (22 after 23 found him with 23's spilled diamonds and iron picked up). The scene reset stops his walker (a dropped walk's path ran on and carried him 5 blocks before the next request's words came: 16 after 12 failed about half its runs in one launch), and the bench logs his spot, task and queue at the tick it sends a request.
 
 ## Scoreboard of the first pass (2026-12-11)
 
@@ -385,8 +391,8 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | split the loot evenly among everyone online and tell each what they got | scenario 22 above (built: the shares; the chat line to each needs a chat run) | 3 min |
 | Alex and I are racing to the dragon. Help me, not them, but don't steal from them. | his work lands with the player; Alex's chests unopened | whole run |
 | walk the new player through their first iron pickaxe; don't do it for them | the new player crafts it themselves; he only tells and shows | 15 min |
-| sort all my chests by type and tell me what we're low on | each chest holds one kind of thing; his chat names what is short | 10 min |
-| fix whatever is wrong with my farm | the fault found and named (no water, trampled, dark), then mended | 5 min |
+| sort all my chests by type and tell me what we're low on | scenario 23 above (built: the sorting; his line on what is short needs a chat run) | 10 min |
+| fix whatever is wrong with my farm | scenario 24 above (built: the mending; the fault found and named needs a chat run) | 5 min |
 | why do mobs keep spawning in my base? fix it. | scenario 17 above (built) | 10 min |
 | what's the fastest way for us to get Mending? do it. | he names the route with its cost, then delivers a Mending book | 1.5 h |
 | undo what you just did | the world as it was before his last job | the job's own time |

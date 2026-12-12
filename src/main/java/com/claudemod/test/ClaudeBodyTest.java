@@ -11527,6 +11527,7 @@ public final class ClaudeBodyTest {
             case 2077: return st2077(stage, t, c, h, level, mock);
             case 2078: return st2078(stage, t, c, h, level, mock);
             case 2079: return st2079(stage, t, c, h, level, mock);
+            case 2080: return st2080(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -35245,6 +35246,7 @@ public final class ClaudeBodyTest {
     private static com.google.gson.JsonArray hSteps(Object... st) { var a = new com.google.gson.JsonArray(); for (int i = 0; i + 2 < st.length; i += 3) { var o = new com.google.gson.JsonObject(); o.addProperty("skill", (String) st[i]); o.addProperty("target", (String) st[i + 1]); o.addProperty("count", (Integer) st[i + 2]); o.addProperty("where", "near_you"); a.add(o); } return a; }
     private static void hStart(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
         flatBox(h); c.getInventory().clearContent(); if (c.containerMenu != c.inventoryMenu) c.closeContainer();
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard(); // (what the last scene's chests spilled as the floor was laid again: bench 22 after 23 found him with 23's diamonds and iron picked up off the ground)
         c.getNavigation().stop(); // (a dropped walk's path ran on with no task: bench 16 after 12 walked 5 blocks to where 12's player had stood before its request came, and "right here" was the arena's edge)
         c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20);
         c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.commandResults.clear(); c.playerGoal = ""; c.goal = ""; c.failCount.clear(); c.failReason.clear(); c.lastSkillLine = ""; c.prefs.put("stay_close", "no"); c.staying = false;
@@ -42677,6 +42679,30 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2080 (request bench 24, "fix whatever is wrong with my farm", 12-12: the water for the dry hole in the middle of their wheat was refused, "no solid face under or beside it I can see from here to pour against": he walked to 2 off, where the hole's lip hides its floor, farmland was no ground to stand on or walk onto ("that is there" a block short), and grown wheat hides every face of the hole from the middle of any cell; the farmland he had tilled read "never seen"; seeds set on it read "didn't take the wheat seeds", a failure that ended the plan): place_at water fills a hole among grown wheat from its edge, and use_on farmland with seeds plants and says so. */
+    private static int s2080At;
+    private static boolean st2080(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 11)), mid = h.absolutePos(new BlockPos(7, 1, 6)), bare = h.absolutePos(new BlockPos(6, 1, 5));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+            for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z));
+                if (q.equals(mid)) { level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); continue; }
+                level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3);
+                if (!q.equals(bare)) level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 3); }
+            c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 4)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 50) return true;
+        if (t[0] == 50) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("place_at", mid.getX() + " " + mid.getY() + " " + mid.getZ() + " water", 1, "use_on", bare.getX() + " " + bare.getY() + " " + bare.getZ() + " wheat_seeds", 1), "put the water back in my farm and plant the bare spot"); s2080At = t[0]; return true; }
+        boolean wet = level.getFluidState(mid).isSource(), sown = level.getBlockState(bare.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock;
+        if (!(wet && sown && hIdle(c)) && t[0] - s2080At < 20 * 30) return true;
+        int land = 0, crops = 0; for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (q.equals(mid)) continue; if (level.getBlockState(q).is(Blocks.FARMLAND)) land++; if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++; }
+        String last = c.lastSkillLine; int secs = (t[0] - s2080At) / 20;
+        String end = !wet ? "no water in the hole in the middle of their wheat after 30 s: " : !sown ? "the water is in but the bare farmland isn't planted after 30 s: " : last.contains("failed") ? "the seed is in and his step's result says it failed: " : land != 24 || crops != 24 ? "their farm took harm: " + land + " of 24 cells farmland, " + crops + " planted: " : !hIdle(c) ? "done and still busy after 30 s (doing " + c.currentTask + "): " : c.isShiftKeyDown() ? "left sneaking after his lean: " : null;
+        hEnd(c, level, me); flatBox(h);
+        check(end == null, "their farm: " + end + "last \"" + last + "\"");
+        pass(stage, t, "water poured into the hole among grown wheat from its edge and the bare cell planted in " + secs + " s, the plot whole, the seed's step said as done");
+        return true;
+    }
     /** Stage 2079 (request bench 22, "split the loot evenly among everyone online", 12-12: the shares he tossed to the other players were counted toward what the one who asked was owed, so their own share read "gave them everything they asked for: 8 diamond" with none handed over): one order with a share for another player and one for the one who asked ends with each holding theirs. */
     private static int s2079At; private static ServerPlayer s2079Alex;
     private static boolean st2079(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -43056,6 +43082,45 @@ public final class ClaudeBodyTest {
                 if (rqOther != null && rqT0 > 0) { int a = rqGot(level, rqOther, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
                     if (a == 4 && th == 0 && his == 4) done = "4 diamonds with Alex, 4 still on him, none with the one who asked";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 18: {} diamond(s) with Alex, {} with the one who asked, {} on him", a, th, his); } }
+            case 24 -> { prompt = "fix whatever is wrong with my farm"; limit = 60; // (their 5x5 wheat plot: its middle water gone, three cells trampled to bare dirt; a water bucket, a hoe and seeds on him; scripted: the water back, the dirt tilled, the seeds in)
+                BlockPos mid = h.absolutePos(new BlockPos(7, 1, 6)); BlockPos[] bare = {h.absolutePos(new BlockPos(5, 1, 4)), h.absolutePos(new BlockPos(6, 1, 4)), h.absolutePos(new BlockPos(9, 1, 8))};
+                java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();
+                { Object[] st = new Object[3 + 18]; int k = 0; st[k++] = "place_at"; st[k++] = xs.apply(mid) + " water"; st[k++] = 1;
+                  for (BlockPos b : bare) { st[k++] = "use_on"; st[k++] = xs.apply(b) + " wooden_hoe"; st[k++] = 1; }
+                  for (BlockPos b : bare) { st[k++] = "use_on"; st[k++] = xs.apply(b) + " wheat_seeds"; st[k++] = 1; }
+                  plan = hSteps(st); }
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 11)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+                    for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); boolean tr = false; for (BlockPos b : bare) if (b.equals(q)) tr = true;
+                        if (q.equals(mid)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+                        else if (tr) level.setBlock(q, Blocks.DIRT.defaultBlockState(), 3);
+                        else { level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, Integer.getInteger("claude.reqWheat", 3)), 3); } }
+                    c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.WOODEN_HOE)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 8)); }
+                if (rqT0 > 0) { int crops = 0, land = 0; boolean wet = level.getFluidState(mid).isSource() && level.getFluidState(mid).is(net.minecraft.tags.FluidTags.WATER);
+                    for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (q.equals(mid)) continue; if (level.getBlockState(q).is(Blocks.FARMLAND)) land++; if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++; }
+                    if (wet && land == 24 && crops == 24 && hIdle(c)) done = "the water back in its middle, all 24 cells tilled and planted";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 24: water in the middle {}, {} of 24 cells farmland, {} planted: last \"{}\", now {}", wet, land, crops, c.lastSkillLine, c.currentTask); } }
+            case 23 -> { prompt = "sort all my chests by type"; limit = 120; // (their three chests in a row, each a mix of blocks, metal and food; scripted: the clicks a player makes, chest by chest: out what doesn't belong, in what does)
+                BlockPos[] ch = {h.absolutePos(new BlockPos(5, 2, 5)), h.absolutePos(new BlockPos(8, 2, 5)), h.absolutePos(new BlockPos(11, 2, 5))};
+                java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();
+                plan = hSteps("use_on", xs.apply(ch[0]), 1, "gui", "take iron_ingot", 64, "gui", "take bread", 64, "gui", "close", 1,
+                    "use_on", xs.apply(ch[1]), 1, "gui", "take dirt", 64, "gui", "put iron_ingot", 64, "gui", "close", 1,
+                    "use_on", xs.apply(ch[2]), 1, "gui", "take cobblestone", 64, "gui", "take gold_ingot", 64, "gui", "put bread", 64, "gui", "close", 1,
+                    "use_on", xs.apply(ch[1]), 1, "gui", "put gold_ingot", 64, "gui", "close", 1,
+                    "use_on", xs.apply(ch[0]), 1, "gui", "put dirt", 64, "gui", "put cobblestone", 64, "gui", "close", 1);
+                net.minecraft.world.item.Item[][] kinds = {{Items.COBBLESTONE, Items.DIRT}, {Items.IRON_INGOT, Items.DIAMOND, Items.GOLD_INGOT}, {Items.BREAD, Items.COOKED_BEEF}}; String[] kn = {"blocks", "metal and gems", "food"};
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+                    ItemStack[][] in = {{new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.IRON_INGOT, 8), new ItemStack(Items.BREAD, 5)}, {new ItemStack(Items.IRON_INGOT, 16), new ItemStack(Items.DIRT, 12), new ItemStack(Items.DIAMOND, 3)}, {new ItemStack(Items.COOKED_BEEF, 10), new ItemStack(Items.COBBLESTONE, 20), new ItemStack(Items.GOLD_INGOT, 4)}};
+                    for (int k = 0; k < 3; k++) { level.setBlock(ch[k], Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+                        if (level.getBlockEntity(ch[k]) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity be) for (int j = 0; j < 3; j++) be.setItem(j * 4, in[k][j]); } }
+                if (rqT0 > 0) { int[] total = new int[3]; String mixed = null; java.util.Set<Integer> homes = new java.util.HashSet<>(); StringBuilder says = new StringBuilder();
+                    for (int k = 0; k < 3; k++) { java.util.Set<Integer> here = new java.util.TreeSet<>(); java.util.Map<String, Integer> has = new java.util.TreeMap<>();
+                        if (level.getBlockEntity(ch[k]) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity be) for (int j = 0; j < be.getContainerSize(); j++) { ItemStack s = be.getItem(j); if (s.isEmpty()) continue; has.merge(s.getItem().toString(), s.getCount(), Integer::sum);
+                            int kind = -1; for (int q = 0; q < 3; q++) for (var it : kinds[q]) if (s.is(it)) kind = q; here.add(kind); if (kind >= 0) total[kind] += s.getCount(); }
+                        says.append(k == 0 ? "" : "; ").append("chest ").append(k + 1).append(' ').append(has);
+                        if (here.size() != 1 || here.contains(-1)) mixed = "chest " + (k + 1) + " holds " + has; else homes.addAll(here); }
+                    int onHim = 0; for (var kk : kinds) for (var it : kk) onHim += c.getInventory().countItem(it); boolean all = total[0] == 64 && total[1] == 31 && total[2] == 15, empty = onHim == 0;
+                    if (mixed == null && homes.size() == 3 && all && empty && c.containerMenu == c.inventoryMenu && hIdle(c)) done = "each chest one kind (" + says + "), all 110 things still in them, none on him, no window left open";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 23: {}; kinds {} of 64/31/15, on him {}: last \"{}\", now {}", says, java.util.Arrays.toString(total), onHim + " of theirs (his pack: " + c.inventory.items + ")", c.lastSkillLine, c.currentTask); } }
             case 22 -> { prompt = "split the loot evenly among everyone online"; limit = 90; // (three players online: the one who asked beside him, Alex and Sam each about 10 off in plain view; 12 diamonds and 18 iron ingots on him)
                 plan = hSteps("give", "diamond to Alex", 4, "give", "iron_ingot to Alex", 6, "give", "diamond to Sam", 4, "give", "iron_ingot to Sam", 6, "give", "diamond", 4, "give", "iron_ingot", 6);
                 if (setup) { c.getInventory().add(new ItemStack(Items.DIAMOND, 12)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 18));

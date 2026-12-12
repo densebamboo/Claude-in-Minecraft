@@ -210,22 +210,33 @@ public final class Primitives {
     static final java.util.Map<java.util.UUID, java.util.Set<BlockPos>> POURED = new java.util.HashMap<>();
     /** Water he poured because they asked (place_at ... water): there on purpose until they have him scoop it (scoop_at). */
     public static boolean pouredOnAsk(ClaudeEntity g, BlockPos p) { var pr = POURED.get(g.getUUID()); return pr != null && pr.contains(p); }
+    /** Where to aim a bucket to pour into p from this eye: a face of a block under or beside it, in reach, that the look lands on (the game's own bucket ray: outlines, crops too). Null: none. */
+    static net.minecraft.world.phys.Vec3 pourAim(ClaudeEntity g, ServerLevel level, net.minecraft.world.phys.Vec3 eye, BlockPos p) {
+        for (Direction d : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) { // the face he clicks: the floor under it first, as a player pours at his feet
+            BlockPos n = p.relative(d); BlockState ns = level.getBlockState(n);
+            if (ns.isAir() || !ns.getFluidState().isEmpty() || ns.canBeReplaced()) continue; // nothing there to click (a bucket pours against any block's face the look lands on, the side of farmland too: the clip below is the test; as faceInSight, which picks his stand)
+            net.minecraft.world.phys.Vec3 f = net.minecraft.world.phys.Vec3.atCenterOf(n).add(d.getOpposite().getStepX() * 0.5, d.getOpposite().getStepY() * 0.5, d.getOpposite().getStepZ() * 0.5);
+            if (f.distanceTo(eye) > 4.5) continue;
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, f.add(d.getStepX() * 0.01, d.getStepY() * 0.01, d.getStepZ() * 0.01), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(n) && hit.getDirection() == d.getOpposite()) return f;
+        }
+        return null;
+    }
     /** A full bucket poured into p: in reach (else a walk there, the step again), aimed at a solid face under or beside p he can see, a right-click with it. */
     public static String pourAt(ClaudeEntity g, ServerPlayer player, Skills.Step st, BlockPos p, Item bucket) {
         ServerLevel level = (ServerLevel) g.level(); String what = "place_at " + xyz(p) + " " + (bucket == net.minecraft.world.item.Items.WATER_BUCKET ? "water" : "lava");
         if (g.inventory.count(x -> x.is(bucket)) == 0) return refuse("pourAt", what, "no " + (bucket == net.minecraft.world.item.Items.WATER_BUCKET ? "water" : "lava") + " bucket on me");
         if (!level.getBlockState(p).canBeReplaced() && level.getFluidState(p).isEmpty()) return refuse("pourAt", what, "the " + name(level.getBlockState(p)) + " is in that spot (dig_at it first)");
-        net.minecraft.world.phys.Vec3 eye = g.getEyePosition(); net.minecraft.world.phys.Vec3 aim = null;
-        for (Direction d : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) { // the face he clicks: the floor under it first, as a player pours at his feet
-            BlockPos n = p.relative(d); BlockState ns = level.getBlockState(n);
-            if (!ns.isFaceSturdy(level, n, d.getOpposite())) continue;
-            net.minecraft.world.phys.Vec3 f = net.minecraft.world.phys.Vec3.atCenterOf(n).add(d.getOpposite().getStepX() * 0.5, d.getOpposite().getStepY() * 0.5, d.getOpposite().getStepZ() * 0.5);
-            if (f.distanceTo(eye) > 4.5) continue;
-            var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, f.add(d.getStepX() * 0.01, d.getStepY() * 0.01, d.getStepZ() * 0.01), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
-            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(n) && hit.getDirection() == d.getOpposite()) { aim = f; break; }
-        }
+        net.minecraft.world.phys.Vec3 aim = pourAim(g, level, g.getEyePosition(), p);
         if (aim == null) {
+            BlockPos stand = st.target() != null && !st.target().contains("#walked") ? viewSpot(g, level, p, e -> pourAim(g, level, e, p) != null) : null; // (a hole in the middle of their farm: from 2 off its lip hides the floor in it; a player steps to its edge and looks down. Request bench 24)
+            if (stand != null && (!stand.equals(g.blockPosition()) || leans(stand, p))) { g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target() + " #walked", st.count(), st.where())); g.tasks.add(new Task.GoTo(stand, 0.3)); if (leans(stand, p)) g.tasks.add(new Task.Edge(stand, p.immutable())); ClaudeMod.LOGGER.info("[Claude prim] {}: no face of it in view from {}: over to {}, which sees one{} (Primitives.pourAt)", what, xyz(g.blockPosition()), xyz(stand), leans(stand, p) ? " (from its edge, a lean)" : ""); return "over to " + xyz(stand) + " to pour it (where I can see a face by it)"; }
             if (p.distSqr(g.blockPosition()) > 9 && st.target() != null && !st.target().contains("#walked")) { g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target() + " #walked", st.count(), st.where())); g.tasks.add(new Task.GoTo(p.immutable(), 2)); ClaudeMod.LOGGER.info("[Claude prim] {}: not in reach: over to it first (Primitives.pourAt)", what); return "over to " + xyz(p) + " to pour it"; }
+            { StringBuilder saw = new StringBuilder(); net.minecraft.world.phys.Vec3 eye = g.getEyePosition(); // (what his look landed on for each face, so the next one is read off the log)
+              for (Direction d : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) { BlockPos n = p.relative(d); BlockState ns = level.getBlockState(n); net.minecraft.world.phys.Vec3 f = net.minecraft.world.phys.Vec3.atCenterOf(n).add(d.getOpposite().getStepX() * 0.5, d.getOpposite().getStepY() * 0.5, d.getOpposite().getStepZ() * 0.5);
+                  var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, f.add(d.getStepX() * 0.01, d.getStepY() * 0.01, d.getStepZ() * 0.01), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+                  saw.append(saw.length() == 0 ? "" : "; ").append(d.getName()).append(' ').append(name(ns)).append(String.format(" %.1f off: ", f.distanceTo(eye))).append(hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? "nothing hit" : "the look lands on " + name(level.getBlockState(hit.getBlockPos())) + " at " + xyz(hit.getBlockPos()) + " (" + hit.getDirection().getName() + ")"); }
+              ClaudeMod.LOGGER.info("[Claude prim] {}: no face to pour against from his eye at {} (feet {}): {} (Primitives.pourAt)", what, String.format("%.2f %.2f %.2f", eye.x, eye.y, eye.z), xyz(g.blockPosition()), saw); }
             return refuse("pourAt", what, "no solid face under or beside it I can see from here to pour against");
         }
         g.hold(x -> x.is(bucket)); g.getLookControl().faceNow(aim);
@@ -381,17 +392,28 @@ public final class Primitives {
         return false;
     }
 
+    /** Ground to stand on: a sturdy top, or farmland or a dirt path (a player walks on them; every cell round a farm's water is farmland). */
+    /** His eye when he stands in cell q: 1.62 over the top of the ground under it (farmland and dirt paths stand 1/16 low: a spot whose view just clears the wheat from a full block's height was picked, he stood on it 10 s with the wheat in the way, "couldn't get in reach and sight of the farmland", request bench 24). */
+    public static Vec3 eyeAt(ServerLevel level, BlockPos q) { var sh = level.getBlockState(q.below()).getCollisionShape(level, q.below()); return new Vec3(q.getX() + 0.5, q.getY() - 1 + (sh.isEmpty() ? 1 : Math.min(1, sh.max(Direction.Axis.Y))) + 1.62, q.getZ() + 0.5); }
+    public static boolean ground(ServerLevel level, BlockPos b) { BlockState s = level.getBlockState(b); return s.isFaceSturdy(level, b, Direction.UP) || com.claudemod.entity.life.PlaceAim.lowGround(s); }
+
+    /** q is beside p and one up: from q a player leans at the edge to look down into p (Task.Edge). */
+    static boolean leans(BlockPos q, BlockPos p) { return p.getY() == q.getY() - 1 && Math.abs(p.getX() - q.getX()) + Math.abs(p.getZ() - q.getZ()) == 1; }
+
     /** Where he can stand to see a face to place against: here, else the nearest cell about it he can walk to. Null: none. */
-    static BlockPos viewSpot(ClaudeEntity g, ServerLevel level, BlockPos p) {
-        if (!g.getBoundingBox().intersects(new AABB(p)) && faceInSight(g, level, g.getEyePosition(), p)) return g.blockPosition(); // (standing in the cell: out of it first, like a player)
+    static BlockPos viewSpot(ClaudeEntity g, ServerLevel level, BlockPos p) { return viewSpot(g, level, p, null); }
+    /** As above with the view's own test from an eye (a bucket's look lands on outlines, a crop's too; null: a face to set a block against). */
+    static BlockPos viewSpot(ClaudeEntity g, ServerLevel level, BlockPos p, java.util.function.Predicate<Vec3> sees) {
+        if (!g.getBoundingBox().intersects(new AABB(p)) && (sees != null ? sees.test(g.getEyePosition()) : faceInSight(g, level, g.getEyePosition(), p))) return g.blockPosition(); // (standing in the cell: out of it first, like a player)
         List<BlockPos> cand = new ArrayList<>();
         for (BlockPos q0 : BlockPos.betweenClosed(p.offset(-4, -4, -4), p.offset(4, 2, 4))) {
             BlockPos q = q0.immutable();
             if (q.equals(p) || q.above().equals(p)) continue;
             if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL) || level.getBlockState(q.above()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) continue; // (a corner of a lit frame: never from inside the portal, it takes him to the nether)
-            if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty() || !level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() || !level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP) || !level.getFluidState(q).isEmpty()) continue;
-            boolean lean = p.getY() == q.getY() - 1 && Math.abs(p.getX() - q.getX()) + Math.abs(p.getZ() - q.getZ()) == 1; // (the floor cell beside the one stood on: its only face is the side of the block under him, out of sight from the cell's middle; a player sneaks to the edge for it, as WorkGoal.doPlace's lean does. The first plank of a bridge read "sealed in the rock", request bench 21)
-            if (lean || faceInSight(g, level, Vec3.atBottomCenterOf(q).add(0, 1.62, 0), p)) cand.add(q);
+            if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty() || !level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() || !ground(level, q.below()) || !level.getFluidState(q).isEmpty()) continue;
+            boolean lean = sees == null && p.getY() == q.getY() - 1 && Math.abs(p.getX() - q.getX()) + Math.abs(p.getZ() - q.getZ()) == 1; // (the floor cell beside the one stood on: its only face is the side of the block under him, out of sight from the cell's middle; a player sneaks to the edge for it, as WorkGoal.doPlace's lean does. The first plank of a bridge read "sealed in the rock", request bench 21)
+            Vec3 e = eyeAt(level, q);
+            if (lean || (sees != null ? sees.test(e) || leans(q, p) && sees.test(e.add((p.getX() - q.getX()) * 0.6, 0, (p.getZ() - q.getZ()) * 0.6)) : faceInSight(g, level, e, p))) cand.add(q); // (the view from the cell's edge, 0.1 out over p, a little short of where the lean ends: grown wheat round a farm's dry hole hides every face of it from the middle of any cell)
         }
         cand.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(g.blockPosition())));
         int tries = 0;

@@ -300,7 +300,7 @@ public final class Hands {
     public static boolean tossing(ClaudeEntity g) { return s(g).toss; }
     /** The click on that face did nothing: on to the next one he can see (false: none left). */
     public static boolean nextFace(ClaudeEntity g) { S s = s(g); if (s.faces == null || s.faceIx + 1 >= s.faces.size()) return false; s.faceIx++; s.low = false; ClaudeMod.LOGGER.info("[Claude hands] nothing on its {}: trying its {} (Hands.nextFace)", side((Direction) s.faces.get(s.faceIx - 1)[0]), side((Direction) s.faces.get(s.faceIx)[0])); return true; }
-    static String side(Direction d) { return d == Direction.UP ? "top" : d == Direction.DOWN ? "underside" : d.getName() + " side"; }
+    public static String side(Direction d) { return d == Direction.UP ? "top" : d == Direction.DOWN ? "underside" : d.getName() + " side"; }
     /** For a click's result: the faces it was tried on when more than the first, the face that took it when not the first, what an empty spot holds now. */
     public static String faceNote(ClaudeEntity g, ServerLevel level, boolean worked) {
         S s = s(g); StringBuilder sb = new StringBuilder();

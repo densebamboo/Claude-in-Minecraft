@@ -29,6 +29,8 @@ public sealed interface Task {
     record Attack(UUID target, int maxTicks) implements Task {}
     /** Get away from the mobs on him (low health, unarmed against a crowd, a creeper), toward the player; then heal up. */
     record Flee(int maxTicks) implements Task {}
+    /** To the edge of the cell he stands in, toward the cell beside it, sneaking (the game holds a sneaking player on his block): a player's lean to look down past a lip, into a hole among grown crops. */
+    record Edge(BlockPos cell, BlockPos toward) implements Task {}
     /** Turn dirt or grass into farmland with a hoe. */
     record Till(BlockPos pos) implements Task {}
     /** Throw items to the player, the way players hand each other things. */

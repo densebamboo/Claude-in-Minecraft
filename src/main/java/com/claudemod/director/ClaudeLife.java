@@ -9607,9 +9607,11 @@ public final class ClaudeLife {
             return hit.getType() == HitResult.Type.BLOCK && ((net.minecraft.world.phys.BlockHitResult) hit).getBlockPos().equals(b);
         }
         // the face centres first; on a miss, 4 points inset toward each open face's corners: part of a face in view is the block seen, as a player sees it (stage 565: the centre ray clipped the pocket's lip, the iron under the one he'd mined unseen, sealed in)
+        var sh0 = bs0.getCollisionShape(level, b); var bb = sh0.isEmpty() ? new net.minecraft.world.phys.AABB(0, 0, 0, 1, 1, 1) : sh0.bounds(); // (air or a fluid has no shape: the cell's cube, as before)
         for (int pass = 0; pass < 2; pass++) for (Direction d : Direction.values()) {
             if (!level.getBlockState(b.relative(d)).getCollisionShape(level, b.relative(d)).isEmpty()) continue; // a covered face
-            Vec3 face = Vec3.atCenterOf(b).add(d.getStepX() * 0.5, d.getStepY() * 0.5, d.getStepZ() * 0.5).add(Vec3.atLowerCornerOf(d.getNormal()).scale(-0.01));
+            // the shape's own box (bb): the top of farmland or a slab and the side of a chest lie inside the cell's cube, and a ray to the cube's face ended short of them: farmland he had just tilled read "never seen" (request bench 24). A full block: the same points as before
+            Vec3 face = new Vec3(b.getX() + (bb.minX + bb.maxX) / 2, b.getY() + (bb.minY + bb.maxY) / 2, b.getZ() + (bb.minZ + bb.maxZ) / 2).add(d.getStepX() * (bb.getXsize() / 2 - 0.01), d.getStepY() * (bb.getYsize() / 2 - 0.01), d.getStepZ() * (bb.getZsize() / 2 - 0.01));
             Vec3 u = d.getAxis() == Direction.Axis.X ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0), v = d.getAxis() == Direction.Axis.Z ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
             Vec3[] pts = pass == 0 ? new Vec3[] {face} : new Vec3[] {face.add(u.scale(0.35)).add(v.scale(0.35)), face.add(u.scale(0.35)).add(v.scale(-0.35)), face.add(u.scale(-0.35)).add(v.scale(0.35)), face.add(u.scale(-0.35)).add(v.scale(-0.35))};
             for (Vec3 pt : pts) {

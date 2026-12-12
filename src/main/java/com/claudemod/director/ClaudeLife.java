@@ -296,6 +296,7 @@ public final class ClaudeLife {
             if (g.tickCount % 200 == 3) logWhere(g, player, g.level() == player.level() ? g.distanceTo(player) : -1);
             if (g.tickCount % 1200 == 9) ClaudeMod.LOGGER.info("[Claude life] away in {} at {} (health {}, food {})", g.level().dimension().location(), g.blockPosition().toShortString(), (int) g.getHealth(), g.getFoodData().getFoodLevel());
             if (g.tickCount % 20 == 13) com.claudemod.entity.life.TempLedger.tick(g, (ServerLevel) g.level()); // his blocks put down for now, away too: this branch returned before it, nothing in the Nether came back up (the user 11-10, 1868 blocks; stage 1393)
+            if (g.tickCount % 10 == 5) pickUpTempStations(g, (ServerLevel) g.level()); // (his table and furnace, away too: this branch returned before it and the temp ledger leaves stations to that pass, so in the Nether a station he walked off from stayed for good: live 03:30 12-12 World 19, his furnace left in the warped forest, then "no furnace within 16, none on him" and home at 2 meals; stage 2118)
             sideJobWhileCooking(g, player); // (away too: the Nether skipped it, and he stared at 10 porkchop cooking for 100 s, live 00:49 11-06)
             runWork(g, player);
             return;
@@ -5918,8 +5919,8 @@ public final class ClaudeLife {
         java.util.Set<Item> junk = JUNK;
         java.util.Map<Item, Integer> kept = new java.util.HashMap<>();
         java.util.List<Integer> toss = new java.util.ArrayList<>(); // what this toss throws, picked before he turns: the turn away from his work is for that, not for the junk list alone (spare cobble and a 4th stone pick went at his feet in his highway tunnel, walked over and taken back, live 22:00:39 / 22:57, stage 788)
-        java.util.Map<Item, Boolean> need = new java.util.HashMap<>(); java.util.List<Integer> order = new java.util.ArrayList<>(); for (int i = 0; i < inv.items.size(); i++) order.add(i);
-        order.sort(java.util.Comparator.comparing((Integer i) -> inv.items.get(i).isEmpty() || !need.computeIfAbsent(inv.items.get(i).getItem(), x -> neededByPlan(g, x))).thenComparing((Integer i) -> { var s0 = inv.items.get(i); return s0.is(Items.COBBLESTONE) || s0.is(Items.COBBLED_DEEPSLATE) || s0.is(Items.NETHERRACK) || s0.is(Items.BLACKSTONE) ? -s0.getCount() : 0; })); // (stacks his queued steps need first: they get the stone kept; then the biggest stone stacks: 5 cobble and 1 deepslate kept in slot order threw the 19 netherrack he was digging, every 5 s, D2D review 125225-43 live 12:50 11-12; stage 1621)
+        java.util.Map<Item, Boolean> need = new java.util.HashMap<>(); java.util.List<Integer> order = new java.util.ArrayList<>(); for (int i = 0; i < inv.items.size(); i++) order.add(i); final int[] toolTop = {-1}; for (int i = 0; i < inv.items.size(); i++) { var s0 = inv.items.get(i); if ((s0.is(Items.COBBLESTONE) || s0.is(Items.COBBLED_DEEPSLATE) || s0.is(Items.BLACKSTONE)) && (toolTop[0] < 0 || s0.getCount() > inv.items.get(toolTop[0]).getCount())) toolTop[0] = i; } /* (his biggest stack of the stone his picks and a furnace are made of is one of the two kept, before any netherrack: live 03:18:42 12-12 World 19, no cobblestone on him, both kept stacks netherrack and "threw out ... 8 blackstone"; from 03:23 a wooden pick and a table every 35 s, and no furnace to be made at 2 meals; stage 2119) */
+        order.sort(java.util.Comparator.comparing((Integer i) -> inv.items.get(i).isEmpty() || !need.computeIfAbsent(inv.items.get(i).getItem(), x -> neededByPlan(g, x))).thenComparing((Integer i) -> i == toolTop[0] ? 0 : 1).thenComparing((Integer i) -> { var s0 = inv.items.get(i); return s0.is(Items.COBBLESTONE) || s0.is(Items.COBBLED_DEEPSLATE) || s0.is(Items.NETHERRACK) || s0.is(Items.BLACKSTONE) ? -s0.getCount() : 0; })); // (stacks his queued steps need first: they get the stone kept; then the biggest stone stacks: 5 cobble and 1 deepslate kept in slot order threw the 19 netherrack he was digging, every 5 s, D2D review 125225-43 live 12:50 11-12; stage 1621)
         for (int i : order) {
             var st = inv.items.get(i);
             if (st.isEmpty() || i == inv.selected) continue;
@@ -9766,7 +9767,8 @@ public final class ClaudeLife {
             return !(s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE) || s.is(Blocks.CHEST)) || (baseArea(g, p) && !g.notches.contains(p) && !inHisMine(g, p)); // gone, or now part of a base (his mine reads as one: a station there only for now stays on the list, picked up as he moves on)
         });
         // Dirt pillars he towered up on: once the work's done, take them down and pick the dirt back up.
-        if (!g.pillarBlocks.isEmpty() && !g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && g.getHealth() >= 10 && com.claudemod.director.ClaudeLife.dayHere(level)) { // (by day only: at night the pillar or the lid beside him IS his cover; taking it down right after a relaunch opened his hole, and a spider got him)
+        final boolean home = level.dimension() == net.minecraft.world.level.Level.OVERWORLD; // (away from home only his stations are this pass's: his pillars and bridges there are the temp ledger's)
+        if (home && !g.pillarBlocks.isEmpty() && !g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && g.getHealth() >= 10 && com.claudemod.director.ClaudeLife.dayHere(level)) { // (by day only: at night the pillar or the lid beside him IS his cover; taking it down right after a relaunch opened his hole, and a spider got him)
             g.pillarBlocks.removeIf(p -> g.distanceToSqr(Vec3.atCenterOf(p)) > 48 * 48 || level.getBlockState(p).isAir());
             if (!g.pillarBlocks.isEmpty() && g.pillarBlocks.stream().anyMatch(p -> p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY())) { // (only a pillar under him: his hole's cover blocks round him are the tidy pass's, and Pillar(-1) did nothing with them, queued again every few ticks)
                 ClaudeMod.LOGGER.info("[Claude life] cleaning up: taking down his pillar ({} blocks)", g.pillarBlocks.size());
@@ -9776,7 +9778,7 @@ public final class ClaudeLife {
             }
         }
         // bridges he laid out in the open: once the job's done, down they come (and the blocks back), like pillars
-        if (!g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && !bridgeBlocks().isEmpty() && com.claudemod.director.ClaudeLife.dayHere(level) && g.getHealth() >= 10) { // (chores wait for daylight: a fresh respawn walked 40 blocks into the night, empty-handed, to take a bridge down, and died)
+        if (home && !g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && !bridgeBlocks().isEmpty() && com.claudemod.director.ClaudeLife.dayHere(level) && g.getHealth() >= 10) { // (chores wait for daylight: a fresh respawn walked 40 blocks into the night, empty-handed, to take a bridge down, and died)
             { int n0 = bridgeBlocks().size(); bridgeBlocks().removeIf(p -> com.claudemod.entity.life.PitGuard.isCap(g, p)); if (bridgeBlocks().size() < n0) ClaudeMod.LOGGER.info("[Claude life] {} of his bridge blocks went into the hole by his door he closed: his build now, they stay (ClaudeLife.pickUpTempStations)", n0 - bridgeBlocks().size()); }
             bridgeBlocks().removeIf(p -> level.isLoaded(p) && (level.getBlockState(p).isAir() || isMineCell(g, p.above()))); // (a block under his mine's walkway is the floor across a cavern, the user's rule: level across, then the stairs resume; never cleaned up) (far ones stay on the list: "forget it past 64 blocks" is how the sea got its causeways)
             BlockPos nearest = bridgeBlocks().stream().filter(p -> level.isLoaded(p) && g.distanceToSqr(Vec3.atCenterOf(p)) <= 64 * 64).min(java.util.Comparator.comparingDouble(p -> g.distanceToSqr(Vec3.atCenterOf(p)))).orElse(null);
@@ -9808,7 +9810,7 @@ public final class ClaudeLife {
                 if (g.tickCount - g.tablePlacedTick < 20 * 5) break; // a table he just put down is for the craft in hand (picked straight back up, the craft put down another: four times over)
                 if (g.distanceToSqr(Vec3.atCenterOf(p)) > 32 * 32 || Math.abs(p.getY() - g.getBlockY()) > 8 || leaveBe.test(p)) continue;
                 if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(p.above())) continue; // out in the open at night: it waits for daylight
-                boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive()) { mobsBy = true; break; }
+                boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry())) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
                 if (mobsBy) continue;
                 g.attempts.any.put(p, g.tickCount); // one go at it every 5 minutes (it may be somewhere he can't get to)
                 refillNotch(g, p, true); // after the pickup: the fill first went in over the station's drop and the sweep skipped it inside the block (live 11:58 11-09, review 41: stage 1263)
@@ -9820,7 +9822,7 @@ public final class ClaudeLife {
             }
             BlockPos top = g.pillarBlocks.peekFirst(); // his towers, top first: never forgotten while they stand
             boolean chopping = g.currentTask instanceof Task.ChopTree || g.currentTask instanceof Task.FinishTree || g.tasks.stream().anyMatch(t -> t instanceof Task.ChopTree || t instanceof Task.FinishTree || t instanceof Task.Pillar); // (his tower at a tree is the chop's own: it comes down when the tree's done)
-            if (top != null && !chopping && !houseMode(g) && !(g.house != null && g.house.centre().distSqr(top) <= 16 * 16 && !g.house.complete(level)) && !level.getBlockState(top).canBeReplaced() && g.distanceToSqr(Vec3.atCenterOf(top)) <= 32 * 32 && Math.abs(top.getY() - g.getBlockY()) <= 8
+            if (home && top != null && !chopping && !houseMode(g) && !(g.house != null && g.house.centre().distSqr(top) <= 16 * 16 && !g.house.complete(level)) && !level.getBlockState(top).canBeReplaced() && g.distanceToSqr(Vec3.atCenterOf(top)) <= 32 * 32 && Math.abs(top.getY() - g.getBlockY()) <= 8
                     && !top.equals(g.blockPosition().below()) && !leaveBe.test(top) && (com.claudemod.director.ClaudeLife.dayHere(level) || !level.canSeeSky(top))) {
                 g.attempts.any.put(top, g.tickCount);
                 g.tasks.addFirst(new Task.Pickup(60));
@@ -9832,12 +9834,14 @@ public final class ClaudeLife {
         // where he's headed: the walk he's on right now, or the next one queued
         boolean walkingNow = g.currentTask instanceof Task.GoTo;
         Task.GoTo go = walkingNow ? (Task.GoTo) g.currentTask : g.tasks.peek() instanceof Task.GoTo n ? n : null;
-        BlockPos headed = go != null ? go.pos() : g.getNavigation().getPath() != null ? g.getNavigation().getPath().getTarget() : null;
+        BlockPos end0 = go != null ? go.pos() : g.getNavigation().getPath() != null ? g.getNavigation().getPath().getTarget() : null;
+        if (go != null) for (Task q : g.tasks) { if (q == go) continue; if (!(q instanceof Task.GoTo gq)) break; end0 = gq.pos(); } // (his route hands a walk over as legs 12 apart: read by its first leg he was "not leaving" a station 10 off, and past 12 from it by the next; stage 2118)
+        final BlockPos headed = end0;
         if (headed == null) return;
         { BlockPos capped = null; for (BlockPos q : g.pillarBlocks) if (com.claudemod.entity.life.PitGuard.isCap(g, q)) { capped = q; break; } // a pillar his pit's fill went over (his build now, never broken): it and what's under it in that column stay, part of the fill (D2D review 15, live 03:00 11-10: breaks re-queued on his own cap, refused, TRIP; stage 1299)
           if (capped != null) { final BlockPos cp = capped; int n0 = g.pillarBlocks.size(); g.pillarBlocks.removeIf(q -> q.getX() == cp.getX() && q.getZ() == cp.getZ() && q.getY() <= cp.getY()); ClaudeMod.LOGGER.info("[Claude life] {} block(s) of his pillar at {} under his pit's fill: they stay, part of it (ClaudeLife.pickUpTempStations)", n0 - g.pillarBlocks.size(), cp.toShortString()); } }
         // walking away from a dirt pillar he built: take it down first (and the dirt back), like he does with tables
-        if (!g.pillarBlocks.isEmpty() && !(g.currentTask instanceof Task.Pillar) && !g.tasks.contains(new Task.Pillar(-1)) && g.getHealth() >= 10) { // (chores wait while he's hurt: at 2 health he came off his tower to take an old pillar down and a skeleton shot him)
+        if (home && !g.pillarBlocks.isEmpty() && !(g.currentTask instanceof Task.Pillar) && !g.tasks.contains(new Task.Pillar(-1)) && g.getHealth() >= 10) { // (chores wait while he's hurt: at 2 health he came off his tower to take an old pillar down and a skeleton shot him)
             BlockPos top = g.pillarBlocks.peekFirst();
             if (level.getBlockState(top).canBeReplaced()) g.pillarBlocks.removeIf(q -> level.getBlockState(q).canBeReplaced()); // gone (air, or water flowed in where it stood)
             else if (g.distanceToSqr(Vec3.atCenterOf(top)) < 12 * 12 && headed.distSqr(top) > 16 * 16
@@ -9859,7 +9863,7 @@ public final class ClaudeLife {
         for (BlockPos p : g.tempStations) {
             if (g.distanceToSqr(Vec3.atCenterOf(p)) > 12 * 12 || headed.distSqr(p) <= 16 * 16) continue; // not leaving it
             if (leaveBe.test(p)) continue;
-            boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive()) { mobsBy = true; break; }
+            boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry())) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
             if (mobsBy) continue; // a table among the mobs that just killed him: it waits (he went back for it unarmed and died again)
             g.attempts.any.put(p, g.tickCount); // one go at it per minute
             BlockPos face = null; for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) { BlockPos n = p.relative(d); if (level.getBlockState(n).getCollisionShape(level, n).isEmpty() && (face == null || n.distSqr(g.blockPosition()) < face.distSqr(g.blockPosition()))) face = n; } // (the cell at an open face of it: where a hand reaches it from)

@@ -11485,6 +11485,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2119: return st2119(stage, t, c, h, level, mock);
+            case 2118: return st2118(stage, t, c, h, level, mock);
             case 2117: return st2117(stage, t, c, h, level, mock);
             case 2116: return st2116(stage, t, c, h, level, mock);
             case 2114: return st2114(stage, t, c, h, level, mock);
@@ -43188,6 +43190,61 @@ public final class ClaudeBodyTest {
                 check(secs <= 60, "out of the pit in " + secs + " s: his own stairs are 2 up beside him, a player is out in 10");
                 pass(stage, t, "out of his pit under the sky in " + secs + " s, at " + at);
             }
+        }
+        return true;
+    }
+    /** Stage 2118 (live 03:30 12-12 World 19: in the warped forest he set his furnace down for one porkchop, the hunt walked on 10 s later and the furnace stayed at 304, 87, 455; 15 s on "hunt hoglins out: no furnace within 16, none on him", and at 2 meals home through his portal, 25 min, 5 of 14 pearls): his furnace out for a job, a calm enderman 5 from it, his walk on queued as three legs: the furnace is back in his pack before he's gone. */
+    private static net.minecraft.world.entity.monster.EnderMan s2118Em;
+    private static boolean st2118(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13100, 70, 9100), f = o.offset(2, 0, 2), far = o.offset(0, 0, 40);
+        if (t[0] == 1) { scenarioReset(c); s2118Em = null; c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] % 10 == 0 || t[0] < 10) { for (int cz = 0; cz <= 48; cz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(0, 0, cz)), 2, o.offset(0, 0, cz));
+            if (t[0] > 5) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) if (e != s2118Em) e.discard(); }
+        if (t[0] == 5) {
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 46; z++) for (int y = -2; y <= 5; y++) nl.setBlock(o.offset(x, y, z), (y < 0 || y == 5 || Math.abs(x) == 5 || z == -5 || z == 46 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+            nsKit(c); c.prefs.put("stay_close", "no"); c.tablePlacedTick = -100000;
+            var em = net.minecraft.world.entity.EntityType.ENDERMAN.create(nl); em.moveTo(f.getX() - 4.5, o.getY(), f.getZ() + 0.5, 0f, 0f); em.setNoAi(true); em.setPersistenceRequired(); nl.addFreshEntity(em); s2118Em = em; // (calm, 5 from his furnace: the forest's own)
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] > 5 && t[0] < 30) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); c.tasks.clear(); }
+        if (t[0] == 30) { nl.setBlock(f, Blocks.FURNACE.defaultBlockState(), 3); c.tempStations.add(f.immutable()); /* (his furnace out for a smelt, the porkchop taken) */ c.lastStep = new com.claudemod.entity.life.Skills.Step("ender_pearls", "ender_pearl", 14); // the hunt walks on, as his route hands it over: three legs
+            c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(0, 0, 12), 1.5)); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(0, 0, 26), 1.5)); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(far, 1.5)); }
+        if (t[0] > 30) c.nextPlanTick = c.tickCount + 20 * 600;
+        boolean there = t[0] > 30 && c.level() == nl && c.blockPosition().distSqr(far) <= 9 && c.tasks.isEmpty() && c.currentTask == null;
+        if (there || t[0] == 30 + 20 * 30) {
+            boolean stands = nl.getBlockState(f).is(Blocks.FURNACE); int on = c.inventory.count(x -> x.is(Items.FURNACE)); boolean calm = s2118Em != null && s2118Em.isAlive(); String at = c.blockPosition().toShortString(); double s0 = (t[0] - 30) / 20.0;
+            if (s2118Em != null) s2118Em.discard(); s2118Em = null; c.tempStations.clear(); c.lastStep = null; c.tasks.clear(); c.currentTask = null;
+            for (int x = -5; x <= 5; x++) for (int z = -5; z <= 46; z++) for (int y = -2; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(calm, "the stage's enderman is gone: it proves nothing");
+            check(there, "not at the end of his walk 40 on in 30 s (at " + at + ")");
+            check(!stands && on >= 1, "his walk on done in " + s0 + " s and his furnace " + (stands ? "still stands where he cooked, 40 behind him" : "is gone but not in his pack") + " (" + on + " on him)");
+            check(s0 <= 20, "40 blocks on with his furnace taken up took " + s0 + " s: a player ~12 s");
+            pass(stage, t, "his furnace back in his pack, the walk 40 on done in " + s0 + " s");
+        }
+        return true;
+    }
+    /** Stage 2119 (live 03:18:42 12-12 World 19, boring to the warped forest, no cobblestone on him: "inventory full: threw out ... 13 netherrack 8 blackstone 64 basalt ..."; his two stacks of stone were both netherrack, so the only stone his picks and a furnace are made of went. 5 min on his last stone pick broke: a wooden pick and a table set down every 35 s from there, and at 2 meals "hunt hoglins out: ... nothing to make a furnace from here"). A full pack with 64 and 29 netherrack, 8 blackstone and three stacks of basalt: the blackstone stays, one netherrack stack stays, the basalt goes. */
+    private static boolean st2119(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.prefs.put("stay_close", "no"); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard(); }
+        if (t[0] == 10) {
+            var inv = c.getInventory(); inv.clearContent(); inv.selected = 0;
+            inv.items.set(0, new ItemStack(Items.IRON_PICKAXE)); inv.items.set(1, new ItemStack(Items.NETHERRACK, 64)); inv.items.set(2, new ItemStack(Items.NETHERRACK, 29)); inv.items.set(3, new ItemStack(Items.BLACKSTONE, 8));
+            inv.items.set(4, new ItemStack(Items.BASALT, 64)); inv.items.set(5, new ItemStack(Items.BASALT, 64)); inv.items.set(6, new ItemStack(Items.BASALT, 35));
+            for (int i = 7; i < inv.items.size() - 1; i++) inv.items.set(i, new ItemStack(Items.IRON_INGOT, 64)); // (a pack of keeps, one slot free)
+            c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) {
+            com.claudemod.director.ClaudeLife.dumpJunkTest(c);
+            int rack = c.getInventory().countItem(Items.NETHERRACK), black = c.getInventory().countItem(Items.BLACKSTONE), bas = c.getInventory().countItem(Items.BASALT);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) e.discard();
+            c.getInventory().clearContent(); c.tasks.clear(); c.prefs.remove("stay_close");
+            check(black == 8, "a full pack, no cobblestone, 8 blackstone: his only stone for picks and a furnace thrown out (left " + black + " blackstone, " + rack + " netherrack, " + bas + " basalt)");
+            check(bas == 0 && rack >= 64, "the junk round left " + bas + " basalt and " + rack + " netherrack: the basalt goes, a stack of netherrack stays");
+            pass(stage, t, "the 8 blackstone kept with " + rack + " netherrack, the basalt out");
         }
         return true;
     }

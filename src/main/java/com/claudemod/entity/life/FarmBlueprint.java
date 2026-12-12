@@ -64,6 +64,12 @@ public final class FarmBlueprint {
     public List<BlockPos> farmlandCells() { List<BlockPos> out = new ArrayList<>(); for (var e : cells().entrySet()) if (e.getValue() == Role.FARMLAND) out.add(e.getKey()); return out; }
     public boolean touches(BlockPos p) { return cells().containsKey(p) || (cells().containsKey(p.below()) && (cells().get(p.below()) == Role.FARMLAND || cells().get(p.below()) == Role.WATER || cells().get(p.below()) == Role.PATH)); }
     public Role roleAt(BlockPos p) { return cells().get(p); }
+    /** Something of it stands: a fence, its gate, tilled ground or its water. A plot with none of them is a plan only, free to move. */
+    public boolean started(ServerLevel level) {
+        for (var e : cells().entrySet()) { BlockState s = level.getBlockState(e.getKey()); Role r = e.getValue();
+            if (r == Role.FENCE && s.is(BlockTags.FENCES) || r == Role.GATE && s.is(BlockTags.FENCE_GATES) || r == Role.FARMLAND && s.is(Blocks.FARMLAND) || r == Role.WATER && !s.getFluidState().isEmpty()) return true; }
+        return false;
+    }
 
     private Item byName(String id) { Item it = BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(id)); return it == Items.AIR ? Items.OAK_FENCE : it; }
     public Item fence() { return byName(wood + "_fence"); }

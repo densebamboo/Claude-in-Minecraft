@@ -6956,10 +6956,9 @@ public final class ClaudeLife {
                 if (f.home() != Direction.getNearest(home.getX() - f.centre().getX(), 0, home.getZ() - f.centre().getZ())) continue; // the gate toward home
                 double d = f.centre().distSqr(home); if (d < 8 * 8 || d >= bd) continue; // (not on the doorstep: room for the grove and the door)
                 if (!com.claudemod.entity.life.FarmBlueprint.fits(level, ground, along, plots)) continue;
-                boolean clash = false;
-                for (BlockPos c : f.cells().keySet()) {
-                    if (g.house != null && (g.house.touches(c) || g.house.grove().stream().anyMatch(s -> s.distSqr(c) <= 2 * 2))) { clash = true; break; }
-                    if (isMineCell(g, c) || touchesMine(g, c) || (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(c))) { clash = true; break; }
+                boolean clash = farmOnHis(g, level, f) != null;
+                if (!clash) for (BlockPos c : f.cells().keySet()) {
+                    if (g.house != null && g.house.grove().stream().anyMatch(s -> s.distSqr(c) <= 2 * 2)) { clash = true; break; }
                     if (nearestBuild(g, player, c, 6) != null) { clash = true; break; }
                 }
                 if (clash) continue;
@@ -6970,10 +6969,33 @@ public final class ClaudeLife {
         return best;
     }
 
+    /** What of his stands on a farm plot (its ring, the ground in it, the two blocks over it that the plan clears): his house, his mine, his portal's frame. Null: the plot is clear of them. */
+    static String farmOnHis(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.FarmBlueprint f) {
+        BlockPos op = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? hisPortal.get(g.getUUID()) : null;
+        boolean shell = bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
+        for (int a = -1; a <= f.width(); a++) for (int d = -1; d <= 9; d++) for (int y = 0; y <= 2; y++) { BlockPos c = f.cell(a, d, y);
+            if (g.house != null && g.house.touches(c)) return "my house";
+            if (isMineCell(g, c) || touchesMine(g, c) || (shell && g.blueprint.isShell(c))) return "my mine";
+            if (op != null && Math.abs(c.getX() - op.getX()) <= 2 && Math.abs(c.getZ() - op.getZ()) <= 2 && Math.abs(c.getY() - op.getY()) <= 4) return "my portal"; }
+        return null;
+    }
+
     /** The farm skill: the site once, then the plan's tasks a round at a time; the water from his bucket; what he lacks gathered (fences from his planks, a hoe, seeds out of the grass, the bucket at the iron stage). */
     public static String farmNow(ClaudeEntity g, ServerPlayer player, ServerLevel level) { return farmBuild(g, player, level, new Skills.Step("farm", "", 1)); } // (tests)
     static String farmBuild(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
         com.claudemod.entity.life.FarmBlueprint f = g.farm;
+        String under = f == null ? null : farmOnHis(g, level, f);
+        if (under != null) { // a plot laid out before what stands on it now (live 01:01:47 12-12: his house built on his farm's plot, the farm's ground to clear was his house's walls, "break 31, 71, -48 ended 0 s ago with nothing changed"; stage 2068): the plot moves, his build stays
+            int up = 0;
+            for (var e : f.cells().entrySet()) { BlockPos q = e.getKey(); BlockState s0 = level.getBlockState(q); // what is left of its ring comes up, to go round the new plot
+                if (!(e.getValue() == com.claudemod.entity.life.FarmBlueprint.Role.FENCE && s0.is(BlockTags.FENCES) || e.getValue() == com.claudemod.entity.life.FarmBlueprint.Role.GATE && s0.is(BlockTags.FENCE_GATES)) || (g.house != null && g.house.touches(q))) continue;
+                g.tasks.add(new Task.GoTo(q, 2.0)); g.tasks.add(new Task.Break(q)); g.tasks.add(new Task.Pickup(60)); up++; } // (up to each piece first: from round his house's corner the break took "oak planks is in the way" for his own wall, stage 2068)
+            // shortcut: the old plot's tilled ground, crops and water stay where they are (ground, not litter), upgrade if a dug water cell left by his house gets in his way
+            ClaudeMod.LOGGER.info("[Claude life] farm: {} stands on its plot at {} now ({}): the plot moves, {} piece(s) of its old fence taken up first (ClaudeLife.farmBuild)", under, f.centre().toShortString(), f, up);
+            g.noteDoing("my farm's plot at " + f.centre().toShortString() + " has " + under + " on it now: moving the farm");
+            g.farm = null; f = null;
+            if (up > 0) { g.skillQueue.addFirst(st); return "my farm's old plot has " + under + " on it: its " + up + " fence(s) up first, then a new plot"; }
+        }
         if (f == null) {
             f = farmChooseSite(g, player, level, 2);
             if (f == null) f = farmChooseSite(g, player, level, 1);
@@ -12807,7 +12829,7 @@ public final class ClaudeLife {
     /**
      * What a new build of his keeps clear of (the user 12-11: "he should have some spatial reasoning in regards to where he builds his
      * base relative to his mine and his portal, and vice versa"; "he built his portal like touching the frame of his mine"): his mine's
-     * shell from its door up with the walk out of that door, his house, his portal's frame, every chest and station on his owner book;
+     * shell from its door up with the walk out of that door, his house, his farm once something of it stands, his portal's frame, every chest and station on his owner book;
      * those within 48 of the spot, less the kind being sited. Overworld only (they are all overworld places).
      */
     static List<BlockPos> layoutKeep(ClaudeEntity g, ServerLevel level, BlockPos near, String self) {
@@ -12820,6 +12842,7 @@ public final class ClaudeLife {
             for (int k = 1; k <= 6; k++) for (int s0 = -1; s0 <= 1; s0++) keep.add(b.entrance.relative(out, k).relative(out.getClockWise(), s0)); // the walk out of its door
         }
         if (!"house".equals(self) && g.house != null) for (BlockPos q : g.house.cells().keySet()) if (q.distSqr(near) <= 48 * 48) keep.add(q);
+        if (!"farm".equals(self) && g.farm != null && g.farm.centre().distSqr(near) <= 64 * 64 && g.farm.started(level)) keep.addAll(g.farm.cells().keySet()); // (a plot with nothing on it yet is a plan: it moves, farmBuild)
         if (!"portal".equals(self)) { BlockPos op = hisPortal.get(g.getUUID()); if (op != null && op.distSqr(near) <= 48 * 48) for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) keep.add(op.offset(i, 0, j)); }
         for (var e : com.claudemod.entity.life.BaseChoice.book(g).entrySet()) if (e.getValue().dim().equals(level.dimension().location().toString()) && e.getKey().distSqr(near) <= 48 * 48) keep.add(e.getKey());
         return keep;

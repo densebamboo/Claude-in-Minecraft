@@ -10809,6 +10809,7 @@ public final class ClaudeBodyTest {
             case 2065: return st2065(stage, t, c, h, level, mock);
             case 2066: return st2066(stage, t, c, h, level, mock, "designed");
             case 2067: return st2066(stage, t, c, h, level, mock, "blueprint");
+            case 2068: return st2068(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -41161,6 +41162,54 @@ public final class ClaudeBodyTest {
             c.teleportTo(level, o.getX() + 0.5, o.getY() + 5, o.getZ() - 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); // (a): the live 34,75,-48
             c.tasks.add(new com.claudemod.entity.life.Task.Place(cellA, net.minecraft.world.item.Items.OAK_PLANKS)); return true; }
         pass(stage, t, "two of his roof's planks, each set first try: one from the cell cornering its hole, one from a spot along the roof that sees a face (" + (t[0] - s2065At) + " ticks)");
+        return true;
+    }
+
+    /** Stage 2068 (live 01:01:47 12-12, World 19: his farm's plot was laid out 12-11 with part of its fence up, his house was then sited onto it and built; "farm" listed his house's walls as the ground to clear: "farm -> failed: break 31, 71, -48 ended 0 s ago with nothing changed", and he has no farm). (a) A plot with fence standing on it is ground his house's site keeps clear of. (b) A plot his house stands on moves: what is left of its old fence comes up, his house keeps every block, the farm goes up beside it. */
+    private static int s2068Phase; private static com.claudemod.entity.life.FarmBlueprint s2068Old; private static java.util.List<BlockPos> s2068Walls = new java.util.ArrayList<>(), s2068Fence = new java.util.ArrayList<>();
+    private static boolean s2068Over(com.claudemod.entity.life.HouseBlueprint hb, com.claudemod.entity.life.FarmBlueprint f) {
+        java.util.Set<Long> cols = new java.util.HashSet<>(); for (int a = -1; a <= f.width(); a++) for (int d = -1; d <= 9; d++) { BlockPos q = f.cell(a, d, 0); cols.add(BlockPos.asLong(q.getX(), 0, q.getZ())); }
+        for (BlockPos q : hb.cells().keySet()) if (cols.contains(BlockPos.asLong(q.getX(), 0, q.getZ()))) return true;
+        return false;
+    }
+    private static boolean st2068(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(43600, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); c.farm = null; s2068Phase = 0; s2068Old = null; s2068Walls.clear(); s2068Fence.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 30);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastSkillLine = null; c.failCount.clear(); c.prefs.put("stay_close", "no"); c.playerGoal = "";
+            for (ItemStack s0 : new ItemStack[] {new ItemStack(Items.STONE_HOE), new ItemStack(Items.STONE_AXE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.OAK_FENCE, 64), new ItemStack(Items.OAK_FENCE, 32), new ItemStack(Items.OAK_FENCE_GATE), new ItemStack(Items.TORCH, 16), new ItemStack(Items.WHEAT_SEEDS, 64), new ItemStack(Items.WHEAT_SEEDS, 64), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COOKED_BEEF, 20)}) c.getInventory().add(s0);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] == 20) {
+            var h0 = com.claudemod.director.ClaudeLife.hbChooseSite(c, mock[0], level); check(h0 != null, "no house site on the flat platform");
+            if (h0 == null) return true;
+            BlockPos hc = h0.centre(); var f0 = new com.claudemod.entity.life.FarmBlueprint(new BlockPos(hc.getX() - 4, o.getY() - 1, hc.getZ() - 4), net.minecraft.core.Direction.EAST, 1); // the plot his house's best site lies in the middle of
+            for (int a = -1; a <= f0.width(); a++) { level.setBlock(f0.cell(a, 9, 1), Blocks.OAK_FENCE.defaultBlockState(), 3); s2068Fence.add(f0.cell(a, 9, 1)); } // its far row of fence up, as live ("the fence (40 to go)")
+            c.farm = f0; s2068Old = f0;
+            var h1 = com.claudemod.director.ClaudeLife.hbChooseSite(c, mock[0], level);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2068 (a): house site with no farm {}, with {} laid out and part fenced: {}", hc.toShortString(), f0, h1 == null ? "none" : h1.centre().toShortString());
+            check(h1 != null && !s2068Over(h1, f0), "(a) his house's site " + (h1 == null ? "none" : h1.centre().toShortString()) + " lies on his farm's plot (" + f0 + ", fence standing on it)");
+            // (b) as live: the house went onto the plot all the same, and stands
+            c.house = h0;
+            for (var e : h0.cells().entrySet()) { var r = e.getValue(); boolean post = r == com.claudemod.entity.life.HouseBlueprint.Role.POST; if (post || r == com.claudemod.entity.life.HouseBlueprint.Role.WALL || r == com.claudemod.entity.life.HouseBlueprint.Role.ROOF) { level.setBlock(e.getKey(), (post ? Blocks.OAK_LOG : Blocks.OAK_PLANKS).defaultBlockState(), 3); s2068Walls.add(e.getKey().immutable()); } } // (the plan's own blocks: a post of planks is a wrong block of his house, his to break)
+            BlockPos out = h0.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2068Phase = 1; return true;
+        }
+        if (s2068Phase != 1) return true;
+        if (t[0] == 40) ClaudeMod.LOGGER.info("[Claude test] stage 2068 (b): farm with his house on its plot -> {}", com.claudemod.director.ClaudeLife.farmNow(c, mock[0], level));
+        if (t[0] <= 40) return true;
+        if (t[0] % 20 == 0) for (BlockPos q : s2068Walls) if (!level.getBlockState(q).is(net.minecraft.tags.BlockTags.PLANKS) && !level.getBlockState(q).is(net.minecraft.tags.BlockTags.LOGS)) { check(false, "(b) his house's block at " + q.toShortString() + " is gone: " + level.getBlockState(q).getBlock().getName().getString() + "; last: " + c.lastSkillLine); return true; }
+        var f = c.farm;
+        if (f != null && f != s2068Old && t[0] % 20 == 0 && !s2068Over(c.house, f) && f.started(level)) {
+            int left = 0; for (BlockPos q : s2068Fence) if (!f.touches(q) && level.getBlockState(q).is(net.minecraft.tags.BlockTags.FENCES)) left++;
+            if (left == 0) { pass(stage, t, "his farm's plot moved off his house to " + f + ", the old fence up, the new one going in, his house's " + s2068Walls.size() + " blocks all standing (" + (t[0] - 40) + " ticks)"); return true; }
+        }
+        if (t[0] >= 40 + 20 * 180) check(false, "(b) 3 min and no farm clear of his house: farm " + (f == null ? "none" : f + (f == s2068Old ? " (the old plot)" : "") + " " + f.stage(level)) + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
         return true;
     }
     /** Stages 2066 (the designed house, the live default) and 2067 (the fixed plan) (Day to Day, live 12-11 World 19: his bed lost with a death pile, wool in his chest; "if your house places a bed, it will need the same source"): his house built with no bed on him and none slept in, three black wool in a chest of his by the site, no sheep about. The house asked for a white bed whatever wool he had. Its bed is made in the colour his wool makes, from the chest, and stands in the house. */

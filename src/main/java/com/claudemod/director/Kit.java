@@ -293,6 +293,10 @@ public final class Kit {
     /** Short of food with every way to it out as last weighed (the night holding the search): no ask, and not "as he is" either; the food waits. */
     public static boolean foodHeld(ClaudeEntity g) { return foodAsk(g) == null && foodShortP.getOrDefault(g.getUUID(), 0.0) > 0 && foodPick.get(g.getUUID()) == null; }
     public static boolean rodPick(ClaudeEntity g) { return foodAsk(g) != null && "fish with a rod".equals(foodPick.get(g.getUUID())); }
+    /** The raw for the kit's food ask already on him: collect's "done" line (the furnace is the kit's from there), null if not. One place for the hunt with an animal in sight and the search with none: the search walked 6 legs east, 100 s, with "cook his raw -> 4 cooked_cod" weighed at every leg and the 4 raw cod on him (live 05:08:01-05:09:43 12-12 World 19; stage 2123). */
+    public static String rawDone(ClaudeEntity g) { FoodAsk fa = foodAsk(g); if (fa == null) return null;
+        for (Item[] rc : RAW_COOKED) if (rc[1] == fa.item() && g.inventory.count(x -> x.is(rc[0])) >= fa.count()) return "done: the kit's food is the raw " + Crafting.name(fa.item()).replace("cooked_", "") + " on me, cooked, not a hunt (Kit.foodAsk)";
+        return null; }
     public static boolean cooksRaw(ClaudeEntity g) { FoodAsk fa = foodAsk(g); if (fa == null) return false; if ("cook his raw".equals(foodPick.get(g.getUUID()))) return true;
         for (Item[] rc : RAW_COOKED) if (rc[1] == fa.item() && g.inventory.count(x -> x.is(rc[0])) >= fa.count()) return true; // the raw for the kit's ask already on him: collect stops there ("the raw on me, cooked, not a hunt"), so the furnace is the kit's too (live 04:28-04:31 11-10, D2D reviews 70 and 14: collect and smelt each said the other did it, re-planned every few seconds for 2 min; stage 1404)
         return false; }

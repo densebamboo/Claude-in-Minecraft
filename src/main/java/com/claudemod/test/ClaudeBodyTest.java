@@ -11485,6 +11485,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2123: return st2123(stage, t, c, h, level, mock);
             case 2125: return st2125(stage, t, c, h, level, mock);
             case 2124: return st2124(stage, t, c, h, level, mock);
             case 2122: return st2122(stage, t, c, h, level, mock);
@@ -43762,6 +43763,27 @@ public final class ClaudeBodyTest {
             check(odds.startsWith("fight"), "20 HP, full diamond, diamond sword, one witch 6 off: the run is the price's pick, on more of her throws than 3 s apart allows: " + odds);
             check(low.startsWith("run"), "the same at 9 HP, two harmings from dead: the fight is the price's pick: " + low);
             pass(stage, t, "one witch 6 off, 13 eyes on him, 1.6 s a swing: at 20 HP " + odds + "; at 9 HP " + low);
+        }
+        return true;
+    }
+    /** Stage 2123 (live 05:08:01-05:09:43 12-12 World 19, 14 eyes on him, topping up food for the stronghold: "collect cod x2 -> no cod in sight: walking east a way to look for some (leg 1)" ... "(leg 6)", 130 blocks the wrong way in 100 s, while the kit weighed "cook his raw -> 4 cooked_cod" at every leg with the 4 raw cod on him; "done: the kit's food is the raw cod on me, cooked, not a hunt" came only once a fish swam into view). Short of trip food, 4 raw cod on him, nothing in sight: collect cod is done at once, no search leg. */
+    private static boolean st2123(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.myStations.clear(); c.commandActive = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) m.discard(); }
+        if (t[0] > 8 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 4, c.blockPosition());
+        if (t[0] == 10) {
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 4)); c.getInventory().add(new ItemStack(Items.COD, 4)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 8));
+            c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 15) {
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) m.discard();
+            var fa = com.claudemod.director.Kit.foodAsk(c); int raw = c.getInventory().countItem(Items.COD);
+            c.tasks.clear(); c.skillQueue.clear();
+            String rc = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "cod", 2);
+            int walks = 0; for (var q : c.tasks) if (q instanceof com.claudemod.entity.life.Task.GoTo) walks++;
+            c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent(); c.myStations.clear();
+            check(fa != null && fa.item() == Items.COOKED_COD && fa.count() <= raw, "the stage's own kit: short of trip food with 4 raw cod on him, the ask should be his cod cooked: " + (fa == null ? "none" : fa.count() + " " + fa.item()) + " (it proves nothing)");
+            check(rc.contains("cooked, not a hunt") && walks == 0, "the kit's food is the 4 raw cod on him, none in sight: a search leg for more: \"" + rc + "\" (" + walks + " walk(s) queued)");
+            pass(stage, t, "collect cod with the kit's cod on him raw: " + rc);
         }
         return true;
     }

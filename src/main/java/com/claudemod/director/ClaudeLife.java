@@ -319,6 +319,7 @@ public final class ClaudeLife {
         if (g.tickCount % 200 == 97 && !bpMode(g)) baseMineNeverAbandoned(g, ((ServerLevel) g.level()));
         if (g.tickCount % 60 == 33) readTheRock(g, ((ServerLevel) g.level()));
         if (g.tickCount % 20 == 9 && (inHisMine(g, g.blockPosition()) || touchesMine(g, g.blockPosition()))) noteSeenOre(g, ((ServerLevel) g.level())); // ore he sees as he goes, remembered
+        if (g.tickCount % 5 == 2) com.claudemod.entity.life.CaveMap.tick(g, ((ServerLevel) g.level())); // the caves he sees and walks, mapped (and the ore he sees in them remembered)
         if (g.tickCount % 100 == 19) noteLava(g, ((ServerLevel) g.level())); // lava he sees, for the portal later
         if (g.tickCount % 100 == 29) noteBeds(g, ((ServerLevel) g.level())); // beds he sees (a village's): the free ones he can sleep in later
         if (g.tickCount % 100 == 13 && g.playerGoal != null && g.playerGoal.toLowerCase().matches("(?s).*\\b(bed|sleep)\\b.*") && !g.isSleeping() && (((ServerLevel) g.level()).getDayTime() % 24000) < 12000 && (((ServerLevel) g.level()).getDayTime() % 24000) > 0) { ClaudeMod.LOGGER.info("[Claude life] morning: the bedtime goal \"{}\" is done", g.playerGoal); g.playerGoal = ""; } // (a "go to bed" goal ends with the night: it outlived the morning and every restart)
@@ -2908,6 +2909,7 @@ public final class ClaudeLife {
                     if (want != null) ClaudeMod.LOGGER.info("[Claude skill] strip_mine {} x{}: have {} (bag+chests), countedOre {}, where {}, queue {} (ClaudeLife strip_mine)", target, count, haveFor(g, level, want), countedOre, st.where(), g.skillQueue);
                     { String light = charcoalForTorches(g, level, st); if (light != null) return light; } // his light before the dig, as on the old path (live 22:23 11-06: 0 torches, no coal, 59 logs, digging on in the dark at y -58; D2D review 210, stage 881)
                     if (countedOre) { String seen = seenOreFirst(g, player, level, st, target); if (seen != null) return seen; } // ore he sees or saw, priced against the walk to his mine (D2D review 080206 11-07)
+                    if (countedOre) { String cave = com.claudemod.entity.life.CaveMap.caveFirst(g, level, st, target, count); if (cave != null) return cave; } // a cave he knows, priced against strip-mining by his time per ore (6.3 h of World 19's 31.4 h went to strip-mining)
                     String r = bpStripMine(g, player, level, st, target, count);
                     if (countedOre && !r.startsWith("failed") && !r.startsWith("done") && !g.skillQueue.contains(st)) { g.skillQueue.addFirst(st); ClaudeMod.LOGGER.info("[Claude skill] strip_mine {}: {} of {} {} so far, the mining step stays on before any dependent step (ClaudeLife.strip_mine)", target, haveFor(g, level, want), count, Crafting.name(want)); }
                     return r;
@@ -3152,31 +3154,7 @@ public final class ClaudeLife {
                 if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && com.claudemod.entity.nav.ActionPath.structureBlock(level, g.blockPosition().below())
                         && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(g.blockPosition().below()).getBlock()).getPath().contains("stone_bricks"))
                     return com.claudemod.entity.life.StrongholdRoom.skill(g, player, level, st);
-                // The fast way: find a cave, walk in, mine what shows, light it up.
-                BlockPos cave = findCave(level, center(g, player, st), 24);
-                if (cave == null) return "failed: no cave nearby (dig_down or explore to find one, or strip_mine instead)";
-                String kit = gearFirst(g, level, st, true); // never into a cave without the full kit, like a careful player
-                if (kit != null) return kit;
-                var kitShort = Kit.missing(g, true);
-                if (!kitShort.isEmpty() && !"no".equals(g.pref("gear_before_caves", "yes"))) return "failed: not kitted out for a cave yet (missing " + Kit.describe(kitShort) + "): gear_up first, the iron comes from strip_mine";
-                String tool = ensureToolFor(g, player, level, Blocks.IRON_ORE.defaultBlockState(), st); // caves are full of iron: bring a stone pickaxe at least
-                if (tool != null) return tool;
-                List<BlockPos> route = caveRoute(level, cave, 6);
-                ensureTorches(g, level, route.size() * 2 + 4);
-                BlockPos lastTorch = null;
-                for (BlockPos wp : route) {
-                    g.tasks.add(new Task.GoTo(wp, 2));
-                    g.tasks.add(new Task.MineVisibleOres(5));
-                    // light the way as he goes: a torch every ~7 blocks wherever it's dark (mobs spawn at block light 0)
-                    boolean dark = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, wp) < 8;
-                    boolean spaced = lastTorch == null || lastTorch.distSqr(wp) >= 7 * 7;
-                    if (dark && spaced && !"no".equals(g.pref("torches_while_digging", "yes"))) {
-                        g.tasks.add(new Task.Place(wp, Items.TORCH));
-                        lastTorch = wp;
-                    }
-                }
-                if (g.mineFace != null && g.mineFace.distSqr(g.blockPosition()) < 128 * 128) g.tasks.add(new Task.GoTo(g.mineFace, 1.0)); // back to the tunnel afterwards, when it's this cave's tunnel (live 01:14: a cave by the stronghold queued the 1800-block walk home)
-                return "exploring a cave (" + route.size() + " spots), mining the ore that shows and lighting it";
+                return exploreCave(g, player, level, st); // a leg a round off his cave map: frontier, ore levels, light, the way out, priced (CaveMap)
             }
             case "ender_pearls": { // the pearl stage (the user, 19:40): endermen on sight, from a 2-deep hole; pearls picked up; in the Nether, a warped forest is where they are
                 int have = g.inventory.count(x -> x.is(Items.ENDER_PEARL) || x.is(Items.ENDER_EYE)), want = st.count() > 1 ? st.count() : pearlsWanted(g);
@@ -9387,50 +9365,41 @@ public final class ClaudeLife {
         return null;
     }
 
-    /** A walk through the cave: standable spots in the connected dark air, spread out, nearest first. */
-    private static List<BlockPos> caveRoute(ServerLevel level, BlockPos start, int stops) {
-        java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>(List.of(start));
-        java.util.Set<BlockPos> seen = new java.util.HashSet<>(todo);
-        List<BlockPos> floor = new ArrayList<>();
-        while (!todo.isEmpty() && seen.size() < 3000) {
-            BlockPos p = todo.poll();
-            if (standable(level, p)) floor.add(p);
-            for (Direction d : Direction.values()) {
-                BlockPos n = p.relative(d);
-                if (n.distSqr(start) > 28 * 28 || !seen.add(n)) continue;
-                if (level.getBlockState(n).isAir() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, n) == 0) todo.add(n);
-            }
-        }
-        List<BlockPos> route = new ArrayList<>();
-        BlockPos at = start;
-        while (route.size() < stops) {
-            BlockPos best = null;
-            double bestD = Double.MAX_VALUE;
-            for (BlockPos f : floor) {
-                boolean spaced = route.stream().allMatch(r -> r.distSqr(f) > 49);
-                double d = f.distSqr(at);
-                if (spaced && d > 25 && d < bestD) { bestD = d; best = f; }
-            }
-            if (best == null) break;
-            route.add(best);
-            at = best;
-        }
-        if (route.isEmpty()) route.add(start);
-        return route;
-    }
-
-    /** Nearest cave air: open, dark, well under the surface, with somewhere to stand. */
-    private static BlockPos findCave(ServerLevel level, BlockPos center, int r) {
-        BlockPos best = null;
-        double bestD = Double.MAX_VALUE;
-        for (BlockPos p : BlockPos.betweenClosed(center.offset(-r, -r, -r), center.offset(r, 8, r))) {
-            if (!level.getBlockState(p).isAir() || level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p) > 0) continue;
-            if (level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - p.getY() < 6) continue;
-            if (!standable(level, p)) continue;
-            double d = p.distSqr(center);
-            if (d < bestD) { bestD = d; best = p.immutable(); }
-        }
-        return best;
+    /**
+     * explore_cave: caving as an expert does it, one leg a round off his cave map (CaveMap): ore he sees (or saw) out first, its vein with it;
+     * then on into the cave or out the way he came, priced each leg (the dark, the mobs he knows of, his health and food: no kit gate); then the
+     * frontier leg for that ore (its level: iron in the stony caves, diamonds low in the deepslate), lit as he goes. Out the way he came when
+     * he has them, the cave is explored, or out wins.
+     */
+    private static String exploreCave(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return "failed: caving is the overworld's (his cave map is), not " + level.dimension().location().getPath();
+        String target = st.target() == null ? "" : st.target(); int need = Math.max(1, st.count());
+        String kit = gearFirst(g, level, st, "yes".equals(g.prefs.get("gear_before_caves"))); if (kit != null) return kit; { String pack = packForTrip(g, level, st); if (pack != null) return pack; } // (a cave trip is a mining trip: the same pack, its logs waived deep down) // their own "gear up before caves" is the full kit; unset, the basic one (a sword, food, light): the rest is priced below
+        String tool = ensureToolFor(g, player, level, Blocks.IRON_ORE.defaultBlockState(), st); if (tool != null) return tool;
+        if (g.inventory.count(t -> t.is(Items.TORCH)) < 4) ensureTorches(g, level, 12);
+        com.claudemod.entity.life.CaveMap.lookRound(g, level); // (a look all round at each stop, as a player does)
+        Item drop = target.isBlank() ? null : oreDrop(target);
+        if (drop != null && haveFor(g, level, drop) >= need) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "have them"); return "done: " + haveFor(g, level, drop) + " " + Crafting.name(drop) + " (" + need + " wanted), out of the cave the way I came (" + out + " blocks)"; }
+        Predicate<BlockState> want = target.isBlank() ? com.claudemod.entity.life.MineBlueprint::ore : blockMatcher(target); if (want == null) want = com.claudemod.entity.life.MineBlueprint::ore;
+        BlockPos at = g.blockPosition(), ore = null; double od = Double.MAX_VALUE;
+        for (BlockPos p : seenOre(g)) { if (!level.isLoaded(p) || p.distSqr(at) > 24 * 24) continue; BlockState s = level.getBlockState(p);
+            if (!want.test(s) && !(p.distSqr(at) <= 6 * 6 && com.claudemod.entity.life.MineBlueprint.ore(s) && (oreDrop(BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) == null || g.inventory.count(x -> x.is(oreDrop(BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()))) < 32))) continue; // (what he came for, or any ore on his way he isn't already carrying a half stack of)
+            if (g.tickCount - g.attempts.counters.getOrDefault("caveOre:" + p.asLong(), -99999) < 20 * 120 || PlayerProfile.placedBy(player).contains(p)) continue;
+            double d = p.distSqr(at); if (d < od) { od = d; ore = p; } }
+        BlockPos next = ore != null ? ore : com.claudemod.entity.life.CaveMap.pick(g, level, target);
+        if (next == null) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "explored"); return (drop == null ? "done" : "failed") + ": explored the cave, no ground left I haven't seen" + (drop == null ? "" : " (" + haveFor(g, level, drop) + "/" + need + " " + Crafting.name(drop) + ")") + ", out the way I came (" + out + " blocks)"; }
+        var go = com.claudemod.entity.life.CaveMap.goOn(g, level, target, drop == null ? need : Math.max(1, need - haveFor(g, level, drop)), next); // (the dig of an ore he sees priced too: it is time down here as much as a leg)
+        if (go == null || !go.name().startsWith("on")) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "priced out"); return "failed: out of the cave the way I came (" + out + " blocks): " + (go == null ? "nothing priced" : go.detail()); }
+        if (ore != null) { String t0 = ensureToolFor(g, player, level, level.getBlockState(ore), st); if (t0 != null) return t0;
+            g.attempts.counters.put("caveOre:" + ore.asLong(), g.tickCount); List<BlockPos> v = vein(level, ore, 16);
+            if (od > 4 * 4) g.tasks.add(new Task.GoTo(ore, 4)); for (BlockPos q : v) g.tasks.add(new Task.Break(q)); g.tasks.add(new Task.Pickup(100)); g.skillQueue.addFirst(st);
+            ClaudeMod.LOGGER.info("[Claude cave] the {} he sees at {} ({} off, a vein of {}): out first (ClaudeLife.exploreCave)", level.getBlockState(ore).getBlock().getName().getString(), ore.toShortString(), (int) Math.sqrt(od), v.size());
+            return "caving: mining the " + level.getBlockState(ore).getBlock().getName().getString() + " I see at " + ore.toShortString() + " (" + (int) Math.sqrt(od) + " off, a vein of " + v.size() + ")"; }
+        com.claudemod.entity.life.CaveMap.setOut(g, next); g.tasks.add(new Task.GoTo(next, 2));
+        BlockPos lt = com.claudemod.entity.life.CaveMap.lastTorch(g); boolean lit = false;
+        if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, next) < 8 && (lt == null || lt.distSqr(next) >= 7 * 7) && !"no".equals(g.pref("torches_while_digging", "yes")) && g.inventory.count(t -> t.is(Items.TORCH)) > 0) { g.tasks.add(new Task.Place(next, Items.TORCH)); com.claudemod.entity.life.CaveMap.torchAt(g, next); lit = true; } // light as he goes: a torch every ~7 where it's dark (mobs spawn at block light 0), and his way back marked
+        g.skillQueue.addFirst(st);
+        return "caving: on to " + next.toShortString() + " (" + (int) Math.sqrt(next.distSqr(at)) + " off, y " + next.getY() + (lit ? ", a torch there" : "") + ") for " + (target.isBlank() ? "the ore that shows" : target.replace('_', ' '));
     }
 
     private static final List<String> WOODS = List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo", "crimson", "warped");

@@ -2233,6 +2233,7 @@ public final class ClaudeBodyTest {
         c.setHealth(20f); c.getFoodData().setFoodLevel(20);
         c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.fallDistance = 0; c.clearFire(); // (the last stage's fall or knock carried into the next: stage 495 began with him dropping onto his spot, seeing over the copper)
         com.claudemod.entity.life.ChestLedger.reset(c);
+        com.claudemod.entity.life.CaveMap.reset(c); // (the last stage's caves are not this one's)
         com.claudemod.entity.life.TempLedger.reset(c);
         com.claudemod.director.Errand.reset(c);
         com.claudemod.entity.life.PortalMap.enterReset(c);
@@ -10677,6 +10678,10 @@ public final class ClaudeBodyTest {
             case 2141: case 2142: return st2141(stage, t, c, h, level, mock);
             case 2143: return st2143(stage, t, c, h, level, mock);
             case 2144: return st2144(stage, t, c, h, level, mock);
+            case 2180: return st2180(stage, t, c, h, level, mock);
+            case 2181: return st2181(stage, t, c, h, level, mock);
+            case 2182: return st2182(stage, t, c, h, level, mock);
+            case 2183: return st2183(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -40509,6 +40514,186 @@ public final class ClaudeBodyTest {
             pass(stage, t, "dug for it right here: " + iron + " raw iron in " + s + " s, " + (int) off + " off; " + l); return true;
         }
         return true;
+    }
+
+    // ---- stages 2180-2183: caving (the cave map, frontier exploration by ore level, caving priced against strip-mining, the kit lock priced) ----
+    private static void cvFill(ServerLevel level, BlockPos a, BlockPos b, net.minecraft.world.level.block.state.BlockState s) { for (BlockPos q : BlockPos.betweenClosed(a, b)) level.setBlock(q, s, 2 | 16); }
+    private static void cvForce(ServerLevel level, BlockPos o, int r, boolean on) { for (int cx = (o.getX() - r) >> 4; cx <= (o.getX() + r) >> 4; cx++) for (int cz = (o.getZ() - r) >> 4; cz <= (o.getZ() + r) >> 4; cz++) level.setChunkForced(cx, cz, on); }
+    private static void cvKit(ClaudeEntity c, net.minecraft.world.item.Item pick) { c.getInventory().clearContent(); for (var st0 : new ItemStack[] {new ItemStack(pick), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COOKED_BEEF, 24), new ItemStack(Items.TORCH, 64), new ItemStack(Items.COAL, 32), new ItemStack(Items.OAK_LOG, 40), new ItemStack(Items.COBBLESTONE, 16)}) c.getInventory().add(st0); } // (the trip pack's logs and cobble: a stage about caves, not the pack)
+    private static void cvPut(ClaudeEntity c, ServerLevel level, BlockPos at, float yaw) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.failCount.clear(); c.lastStep = null; c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.forgetTrail(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); }
+    private static String cvSides(ClaudeEntity c, BlockPos p) { if (p == null) return "-"; StringBuilder b = new StringBuilder(); for (int dy = -1; dy <= 2; dy++) for (var d : new BlockPos[] {p.offset(0, dy, 0), p.offset(1, dy, 0), p.offset(-1, dy, 0), p.offset(0, dy, 1), p.offset(0, dy, -1)}) b.append(d.getX() - p.getX()).append(',').append(dy).append(',').append(d.getZ() - p.getZ()).append('=').append(com.claudemod.entity.life.CaveMap.seenOpen(c, d) ? (com.claudemod.entity.life.CaveMap.near(c, d) ? "on" : "o") : com.claudemod.entity.life.CaveMap.seenSolid(c, d) ? "s" : "?").append(' '); return b.toString(); }
+    private static void cvMobsOut(ServerLevel level, BlockPos o, int r) { for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(r), m -> !m.getTags().contains("cave_stage"))) m.discard(); }
+
+    /** Stage 2180: his cave map, from sight alone. A room he stands in, a passage off it east and then north to a dead end, and a room 2 of rock behind his with iron and a diamond in it. After a look round: his room open and looked over; the hidden room unknown and its ore not remembered (nothing through the rock); the iron in his room's wall remembered; the far passage his frontier; his room's floor dark, lit once a torch is up. Walked to the passage's end: a dead end there, nothing left to explore by it, and his way out back to where he came in. */
+    private static BlockPos s2180O; private static int s2180T = -1;
+    private static boolean st2180(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52000, -30, 52000), end = o.offset(27, 0, 13), start = o.offset(2, 0, 4);
+        if (t[0] == 1) { cvForce(level, o.offset(20, 0, 13), 40, true); lnReset(c); s2180O = null; s2180T = -1; mock[0].teleportTo(level, o.getX() + 0.5, 140, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; cvMobsOut(level, o, 60);
+        if (t[0] == 10) {
+            cvFill(level, o.offset(-4, -4, -4), o.offset(44, 10, 30), Blocks.STONE.defaultBlockState());
+            cvFill(level, o, o.offset(7, 3, 7), Blocks.AIR.defaultBlockState()); // his room
+            cvFill(level, o.offset(8, 0, 3), o.offset(27, 2, 4), Blocks.AIR.defaultBlockState()); // the passage east
+            cvFill(level, o.offset(26, 0, 5), o.offset(27, 2, 14), Blocks.AIR.defaultBlockState()); // and north to its end
+            cvFill(level, o.offset(0, 0, 10), o.offset(7, 3, 16), Blocks.AIR.defaultBlockState()); // the hidden room, 2 of rock behind his room's south wall
+            level.setBlock(o.offset(3, 1, -1), Blocks.IRON_ORE.defaultBlockState(), 2 | 16); // in his room's north wall
+            level.setBlock(o.offset(3, 1, 17), Blocks.IRON_ORE.defaultBlockState(), 2 | 16); // in the hidden room's far wall
+            level.setBlock(o.offset(4, 0, 9), Blocks.DIAMOND_ORE.defaultBlockState(), 2 | 16); // in the rock between, open to the hidden room only
+            cvKit(c, Items.STONE_PICKAXE); cvPut(c, level, start, -90f); c.prefs.put("stay_close", "no"); com.claudemod.director.ClaudeLife.seenOre(c).clear();
+            s2180O = o;
+        }
+        if (s2180O == null || t[0] < 30) return true;
+        if (t[0] == 30) {
+            com.claudemod.entity.life.CaveMap.lookRound(c, level);
+            check(com.claudemod.entity.life.CaveMap.seenOpen(c, o.offset(5, 1, 5)) && com.claudemod.entity.life.CaveMap.near(c, o.offset(5, 1, 5)), "his room not on his map, open and looked over");
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 0, 10), o.offset(7, 3, 16))) check(!com.claudemod.entity.life.CaveMap.seenOpen(c, q), "the hidden room's " + q.toShortString() + " on his map: seen through 2 of rock");
+            check(!com.claudemod.director.ClaudeLife.seenOre(c).contains(o.offset(3, 1, 17)) && !com.claudemod.director.ClaudeLife.seenOre(c).contains(o.offset(4, 0, 9)), "ore in the hidden room remembered: sensed through the rock");
+            check(com.claudemod.director.ClaudeLife.seenOre(c).contains(o.offset(3, 1, -1)), "the iron in his own room's wall, in plain sight, not remembered");
+            var fr = com.claudemod.entity.life.CaveMap.frontier(c, level, 64);
+            check(fr.stream().anyMatch(p -> p.getX() >= o.getX() + 12), "no frontier down the passage east (" + fr.size() + " frontier cells)");
+            check(fr.stream().noneMatch(p -> p.getZ() >= o.getZ() + 10 && p.getX() <= o.getX() + 7), "frontier in the hidden room");
+            check(com.claudemod.entity.life.CaveMap.dark(c, o.offset(1, 0, 1)), "his room's floor not dark on his map (no torch, block light 0)");
+            level.setBlock(o, Blocks.TORCH.defaultBlockState(), 3);
+        }
+        if (t[0] >= 40 && s2180T < 0) {
+            if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, o.offset(1, 0, 1)) == 0 && t[0] < 400) return true; // (the light engine still busy with the arena's fill: the torch's light shows a few seconds on)
+            com.claudemod.entity.life.CaveMap.lookRound(c, level);
+            check(!com.claudemod.entity.life.CaveMap.dark(c, o.offset(1, 0, 1)), "the floor by his torch still dark on his map (block light there " + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, o.offset(1, 0, 1)) + ", the torch cell " + level.getBlockState(o) + ", seen open " + com.claudemod.entity.life.CaveMap.seenOpen(c, o.offset(1, 0, 1)) + ")");
+            com.claudemod.entity.life.CaveMap.setOut(c, end); c.tasks.add(new Task.GoTo(end, 1.2)); s2180T = t[0];
+        }
+        if (s2180T < 0) return true;
+        boolean there = c.blockPosition().distSqr(end) <= 4;
+        if (there || t[0] - s2180T > 20 * 40) {
+            int s = (t[0] - s2180T) / 20; BlockPos at = c.blockPosition();
+            com.claudemod.entity.life.CaveMap.lookRound(c, level); BlockPos next = com.claudemod.entity.life.CaveMap.pick(c, level, "");
+            var near = com.claudemod.entity.life.CaveMap.frontier(c, level, 8); var out = com.claudemod.entity.life.CaveMap.wayOut(c, level); var dead = com.claudemod.entity.life.CaveMap.deadEnds(c); BlockPos entry = com.claudemod.entity.life.CaveMap.entry(c); String sides = cvSides(c, next);
+            c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent(); c.prefs.remove("stay_close"); level.setBlock(o, Blocks.STONE.defaultBlockState(), 2 | 16);
+            cvForce(level, o.offset(20, 0, 13), 40, false); nsHome(c, h, level); com.claudemod.entity.life.CaveMap.reset(c); s2180O = null; s2180T = -1;
+            check(there, "never walked to the passage's end in " + s + " s (at " + at.toShortString() + ")");
+            check(dead.stream().anyMatch(p -> p.distSqr(end) <= 9), "no dead end at the passage's end " + end.toShortString() + ": " + dead + " (next leg " + next + ", he's at " + at.toShortString() + "; its sides: " + sides + ")");
+            check(near.isEmpty(), "frontier left by the passage's end: " + near);
+            check(entry != null && entry.distSqr(start) <= 4, "the trip's entry " + entry + ", not where he came in " + start.toShortString());
+            check(!out.isEmpty() && out.get(out.size() - 1).distSqr(start) <= 9, "his way out ends at " + (out.isEmpty() ? "nothing" : out.get(out.size() - 1).toShortString()) + ", not where he came in " + start.toShortString() + " (" + out.size() + " legs)");
+            pass(stage, t, "mapped from sight: his room open, the hidden room unknown, the iron in his wall remembered, the passage his frontier, dark then lit; walked to its end in " + s + " s: a dead end, the way out " + out.size() + " legs back to " + start.toShortString()); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2181: frontier exploration for diamonds, as an expert goes. A room at y 0; a level passage west 40 to a dead end; a passage east stepping down to y -40, a room there and, round its corner, two diamonds. explore_cave diamond_ore 1: he goes down, not west, lights it as he goes, gets the diamond and walks back out the way he came, at a player's pace. */
+    private static BlockPos s2181O; private static int s2181T = -1, s2181MinX;
+    private static boolean st2181(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52400, 0, 52000);
+        if (t[0] == 1) { cvForce(level, o.offset(6, 0, 4), 64, true); lnReset(c); s2181O = null; s2181T = -1; mock[0].teleportTo(level, o.getX() + 0.5, 140, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; cvMobsOut(level, o, 80);
+        if (t[0] == 10) {
+            cvFill(level, o.offset(-46, 0, -8), o.offset(56, 8, 16), Blocks.STONE.defaultBlockState());
+            cvFill(level, o.offset(-46, -46, -8), o.offset(56, -1, 16), Blocks.DEEPSLATE.defaultBlockState());
+            cvFill(level, o.offset(-3, 0, -3), o.offset(3, 3, 3), Blocks.AIR.defaultBlockState()); // the room
+            cvFill(level, o.offset(-40, 0, -1), o.offset(-4, 2, 1), Blocks.AIR.defaultBlockState()); // west, level, to a dead end
+            for (int i = 0; i < 40; i++) cvFill(level, o.offset(4 + i, -i, -1), o.offset(4 + i, -i + 3, 1), Blocks.AIR.defaultBlockState()); // east, a step down a block
+            cvFill(level, o.offset(44, -40, -4), o.offset(52, -37, 4), Blocks.AIR.defaultBlockState()); // the room at the bottom
+            cvFill(level, o.offset(48, -40, 5), o.offset(52, -38, 12), Blocks.AIR.defaultBlockState()); // round its corner
+            level.setBlock(o.offset(50, -40, 13), Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(51, -39, 13), Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2 | 16);
+            level.setBlock(o.offset(-20, 1, -2), Blocks.COAL_ORE.defaultBlockState(), 2 | 16); // (the west's wall: ore, but not what he came for)
+            cvKit(c, Items.IRON_PICKAXE); cvPut(c, level, o, 180f); c.prefs.put("stay_close", "no"); c.prefs.put("gear_before_caves", "no"); com.claudemod.director.ClaudeLife.seenOre(c).clear();
+            s2181O = o; s2181MinX = o.getX();
+        }
+        if (t[0] == 14 && s2181O != null) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("explore_cave", "diamond_ore", 1)); s2181T = t[0]; }
+        if (s2181T < 0 || t[0] <= s2181T) return true;
+        s2181MinX = Math.min(s2181MinX, c.getBlockX());
+        int dia = c.getInventory().countItem(Items.DIAMOND); boolean back = dia >= 1 && c.blockPosition().distSqr(o) <= 5 * 5 && c.tasks.isEmpty();
+        if (back || t[0] - s2181T > 20 * 150 || !c.isAlive()) {
+            int s = (t[0] - s2181T) / 20, torches = 0; BlockPos at = c.blockPosition(); String l = String.valueOf(c.lastSkillLine);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-46, -46, -8), o.offset(56, 8, 16))) if (level.getBlockState(q).is(Blocks.TORCH) || level.getBlockState(q).is(Blocks.WALL_TORCH)) torches++;
+            c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.prefs.remove("gear_before_caves");
+            for (var ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70))) ie.discard();
+            cvForce(level, o.offset(6, 0, 4), 64, false); nsHome(c, h, level); s2181O = null; s2181T = -1;
+            check(dia >= 1, "no diamond in " + s + " s (at " + at.toShortString() + ", furthest west " + (s2181MinX - o.getX()) + "); last: " + l);
+            check(s2181MinX - o.getX() >= -12, "went " + (o.getX() - s2181MinX) + " down the level passage west, at y 0, for diamonds");
+            check(torches >= 2, "lit " + torches + " torch(es) down a dark cave 40 deep");
+            check(back, "not back out the way he came: at " + at.toShortString() + " after " + s + " s; last: " + l);
+            check(s <= 120, "the diamond 60 off and back took " + s + " s: slower than a player (120)");
+            pass(stage, t, "down for diamonds, not west: " + dia + " diamond(s), " + torches + " torches, back where he came in after " + s + " s; " + l); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2182: caving priced against strip-mining. No mine yet; he stands in a cave at y 20 (iron's level) whose iron shows round a corner 25 in. strip_mine diamond_ore: no diamonds form at 20, the mine it is (no caving). strip_mine iron_ore 3: the cave, not a new staircase: 3 raw iron in a minute, no mine started. */
+    private static BlockPos s2182O; private static int s2182T = -1;
+    private static boolean st2182(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52800, 20, 52000);
+        if (t[0] == 1) { cvForce(level, o.offset(16, 0, 6), 40, true); lnReset(c); s2182O = null; s2182T = -1; mock[0].teleportTo(level, o.getX() + 0.5, 160, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; cvMobsOut(level, o, 60);
+        if (t[0] == 10) {
+            cvFill(level, o.offset(-8, -8, -8), o.offset(40, 10, 24), Blocks.STONE.defaultBlockState());
+            cvFill(level, o.offset(-2, 0, -2), o.offset(2, 2, 2), Blocks.AIR.defaultBlockState());
+            cvFill(level, o.offset(3, 0, -1), o.offset(20, 2, 1), Blocks.AIR.defaultBlockState()); // east
+            cvFill(level, o.offset(18, 0, 2), o.offset(20, 2, 12), Blocks.AIR.defaultBlockState()); // and round the corner south
+            for (BlockPos q : new BlockPos[] {o.offset(19, 0, 13), o.offset(19, 1, 13), o.offset(20, 0, 13), o.offset(18, 1, 13)}) level.setBlock(q, Blocks.IRON_ORE.defaultBlockState(), 2 | 16);
+            cvKit(c, Items.STONE_PICKAXE); cvPut(c, level, o, -90f); c.prefs.put("stay_close", "no"); c.prefs.put("mine_model", "blueprint"); c.prefs.put("gear_before_caves", "no"); com.claudemod.director.ClaudeLife.seenOre(c).clear();
+            s2182O = o;
+        }
+        if (s2182O == null || t[0] < 30) return true;
+        if (t[0] == 30) {
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "strip_mine", "diamond_ore", 1);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.stairStart = null; c.mineFace = null; c.mineCells.clear(); c.mineSpine.clear();
+            check(!r.startsWith("caving"), "caving for diamonds in a cave at y 20, where none form: " + r);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 3)); s2182T = t[0];
+        }
+        if (s2182T < 0 || t[0] <= s2182T) return true;
+        int iron = c.getInventory().countItem(Items.RAW_IRON); String l = String.valueOf(c.lastSkillLine);
+        if (iron >= 3 || t[0] - s2182T > 20 * 75 || !c.isAlive()) {
+            int s = (t[0] - s2182T) / 20; boolean mine = c.stairStart != null || c.blueprint != null && !c.blueprint.isEmpty(); BlockPos at = c.blockPosition();
+            c.tasks.clear(); c.skillQueue.clear(); c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.prefs.remove("gear_before_caves"); c.blueprint = null; c.stairStart = null; c.mineFace = null; c.mineCells.clear(); c.mineSpine.clear();
+            for (var ie : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(50))) ie.discard();
+            cvForce(level, o.offset(16, 0, 6), 40, false); nsHome(c, h, level); s2182O = null; s2182T = -1;
+            check(iron >= 3, "only " + iron + " raw iron in " + s + " s with a cave of iron 25 in (at " + at.toShortString() + "); last: " + l);
+            check(!mine, "started a mine (a staircase) with a cave of iron at hand; last: " + l);
+            check(s <= 60, "3 iron 25 into a cave took " + s + " s: slower than a player (60)");
+            pass(stage, t, "the cave over a new mine: " + iron + " raw iron in " + s + " s, no mine started; " + l); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2183: the full-kit lock gone, the risk priced. A dark cave with iron 25 in. No armor, a stone sword, 24 meals, 64 torches, full health: explore_cave iron_ore goes in. The same at 5 health with five zombies in sight down the passage: out, by the price, not a kit rule. */
+    private static BlockPos s2183O;
+    private static boolean st2183(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53200, -10, 52000);
+        if (t[0] == 1) { cvForce(level, o.offset(12, 0, 0), 40, true); lnReset(c); s2183O = null; mock[0].teleportTo(level, o.getX() + 0.5, 140, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; cvMobsOut(level, o, 60);
+        if (t[0] == 10) {
+            cvFill(level, o.offset(-6, -6, -8), o.offset(30, 8, 8), Blocks.STONE.defaultBlockState());
+            cvFill(level, o.offset(-2, 0, -2), o.offset(2, 2, 2), Blocks.AIR.defaultBlockState());
+            cvFill(level, o.offset(3, 0, -1), o.offset(24, 2, 1), Blocks.AIR.defaultBlockState());
+            level.setBlock(o.offset(25, 0, 0), Blocks.IRON_ORE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(25, 1, 0), Blocks.IRON_ORE.defaultBlockState(), 2 | 16);
+            cvKit(c, Items.STONE_PICKAXE); cvPut(c, level, o, -90f); c.prefs.put("stay_close", "no"); c.prefs.remove("gear_before_caves"); c.gearTick = -100000; com.claudemod.director.ClaudeLife.seenOre(c).clear();
+            s2183O = o;
+        }
+        if (s2183O == null || t[0] < 30) return true;
+        if (t[0] == 30) {
+            var miss = com.claudemod.director.Kit.missing(c, false);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "explore_cave", "iron_ore", 2);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            if (!r.startsWith("caving")) { cvEnd2183(c, h, level, o); check(false, "no armor, a stone sword, 24 meals, full health, a quiet cave: didn't go in: " + r + " (basic kit missing " + com.claudemod.director.Kit.describe(miss) + ")"); }
+            level.setBlock(o.offset(9, 2, 1), Blocks.WALL_TORCH.defaultBlockState().setValue(net.minecraft.world.level.block.WallTorchBlock.FACING, net.minecraft.core.Direction.NORTH), 3); // (light down the passage: he sees them)
+            for (int i = 0; i < 5; i++) { var z = EntityType.ZOMBIE.create(level); if (z == null) continue; z.moveTo(o.getX() + 7.5 + i, o.getY(), o.getZ() + 0.5 - (i % 2), 90f, 0f); z.setNoAi(true); z.setPersistenceRequired(); z.addTag("cave_stage"); level.addFreshEntity(z); }
+            s2183R = r;
+        }
+        if (t[0] == 46) {
+            int known = com.claudemod.entity.life.Decide.hostilesKnown(c); c.setHealth(5);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "explore_cave", "iron_ore", 2);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            cvEnd2183(c, h, level, o);
+            check(known >= 4, "only " + known + " of the 5 zombies down the passage known to him");
+            check(r.startsWith("failed: out of the cave"), "5 health, five zombies in sight: not priced out of the cave: " + r);
+            pass(stage, t, "in at full health with no armor (" + s2183R + "); out at 5 health with " + known + " zombies in sight (" + r + ")"); return true;
+        }
+        return true;
+    }
+    private static String s2183R = "";
+    private static void cvEnd2183(ClaudeEntity c, GameTestHelper h, ServerLevel level, BlockPos o) {
+        for (var z : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, new net.minecraft.world.phys.AABB(o).inflate(40), m -> m.getTags().contains("cave_stage"))) z.discard();
+        c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.setHealth(20); cvForce(level, o.offset(12, 0, 0), 40, false); nsHome(c, h, level); s2183O = null;
     }
 
     /** Stage 1993: no shore in 48, the land he just left behind him. Live 00:36:13 12-10 World 18 at ~1800,62,-30: out in the water after salmon (on land at 1872,77,-37 a minute before), "smelt cooked_salmon x14 -> no ground for a furnace anywhere near (all water): swimming for the shore at -42, 72, -9 first": his mine's entrance, 1870 off, a swim across the sea. Here: water 52 round him, the land he stood on 80 east, his mine 900 west. The shore is the land he left, not his mine. */

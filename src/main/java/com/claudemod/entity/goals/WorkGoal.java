@@ -8743,6 +8743,9 @@ public class WorkGoal extends Goal {
                 if (boatPhT == 1) boatHad = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.BoatItem);
                 if (boat == null) { g.ownBoat = null; boatPh = 6; boatPhT = 0; g.getNavigation().stop(); return false; }
                 if (boatPhT > 20 * 8) { com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] the boat at {} not broken in 8 s: left (WorkGoal.doBoat)", boat.blockPosition().toShortString()); boatId = null; if (boatSwimAfter || g.isInWater()) g.tasks.addFirst(new Task.GoTo(t.landing(), 1.0)); return true; }
+                if (!boatSwimAfter && !g.isInWater() && g.onGround() && boatPhT < 20) { // (to the bank's edge by the boat first: its drop spins out up to a block, and from the landing's middle it floated past his reach; the walk for it went into the water, stage 2242)
+                    double ex = t.landing().getX() + 0.5, ez = t.landing().getZ() + 0.5, bx = boat.getX() - ex, bz = boat.getZ() - ez, bl = Math.hypot(bx, bz); if (bl > 1e-3) { ex += bx / bl * 0.35; ez += bz / bl * 0.35; }
+                    if (Math.hypot(g.getX() - ex, g.getZ() - ez) > 0.25) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(ex, g.getY(), ez, 0.5); g.getLookControl().setLookAt(boat); return false; } }
                 equipWeapon(); g.getLookControl().setLookAt(boat);
                 if (boat.getBoundingBox().distanceToSqr(g.getEyePosition()) > g.entityInteractionRange() * g.entityInteractionRange()) { g.getMoveControl().setWantedPosition(boat.getX(), g.getY(), boat.getZ(), 0.6); return false; }
                 if (g.getAttackStrengthScale(0.5f) >= 0.95f || bestWeapon(g).isEmpty() && boatPhT % 4 == 0) { g.attack(boat); g.swing(InteractionHand.MAIN_HAND); }

@@ -2541,6 +2541,7 @@ public class WorkGoal extends Goal {
     private Task goBestFor; private double goBest; private int goBestTick; // (the walk's best distance to its goal, and when: the 45 s clock spares a walk still getting nearer)
     private boolean doBreak(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();
+        { String pw = com.claudemod.entity.life.Barter.guardWhy(g, level, pos, false); if (pw != null && !g.commandActive) return piglinHold(pos, pw); } // (a gold block, gold ore or chest broken turns every piglin within 16 on him: he waits for them to wander off, as a player does)
         if (plugCells != null && plugCells.stream().anyMatch(pc -> Math.abs(pc.getX() - pos.getX()) <= 1 && Math.abs(pc.getY() - pos.getY()) <= 1 && Math.abs(pc.getZ() - pos.getZ()) <= 1)) { // his own escape plug, or the wall beside it, with what he fled still across it and him hurt: kept shut, he heals behind it (D2D death 75; stage 1359). The wall beside it too: a made way's digs queued ahead of its walk cut round the plug with no walk to hold them (D2D death 11:21:58 11-12; stage 1658)
             net.minecraft.world.entity.Mob across = plugHold(null);
             if (across != null) {
@@ -5217,6 +5218,13 @@ public class WorkGoal extends Goal {
         return true;
     }
 
+    /** A guarded block (Barter.guardWhy) with piglins about: he waits where he is for them to wander off or look away, up to barter.guard_wait_s; then it's left, said why. */
+    private boolean piglinHold(BlockPos pos, String why) {
+        g.getNavigation().stop();
+        if (ticks % 60 == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude barter] waiting at {}: {} (WorkGoal.piglinHold)", pos.toShortString(), why);
+        if (ticks < 20 * com.claudemod.entity.life.Weights.w("barter.guard_wait_s", 30)) return false;
+        return exit("piglins: " + why);
+    }
     private boolean doChest(Task.Chest t) {
         ServerLevel level = (ServerLevel) g.level();
         BlockPos pos = t.pos();
@@ -5238,7 +5246,8 @@ public class WorkGoal extends Goal {
             return false;
         }
         if (g.isInWater() && level.getFluidState(pos.above()).is(net.minecraft.tags.FluidTags.WATER)) { Vec3 over = Vec3.atCenterOf(pos.above()); g.getMoveControl().setWantedPosition(over.x, over.y, over.z, 1.0); } // under water and in reach: the dive's goal kept alive every tick (it expires after 20), or the body floats him back up mid-rummage
-        { Boolean reach = reachFor(pos); if (reach != null) return reach; } // a chest he sees, as his furnaces (review 160, live 17:59:07 11-08: inReach's 4.25-to-the-centre fallback opened a chest through the rock)
+        { Boolean reach = reachFor(pos); if (reach != null) return reach; }
+        { String pw = com.claudemod.entity.life.Barter.guardWhy(g, level, pos, true); if (pw != null && !g.commandActive) return piglinHold(pos, pw); } // (a chest opened in a piglin's sight turns them all on him) // a chest he sees, as his furnaces (review 160, live 17:59:07 11-08: inReach's 4.25-to-the-centre fallback opened a chest through the rock)
         g.getNavigation().stop();
         g.getLookControl().setLookAt(Vec3.atCenterOf(pos));
         Block block = level.getBlockState(pos).getBlock();

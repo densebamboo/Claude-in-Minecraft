@@ -2045,6 +2045,7 @@ public final class ClaudeLife {
         String k = t.replace("minecraft:", "");
         if (k.startsWith("the_")) k = k.substring(4);
         if (Set.of("nether_fortress", "fortress", "nether_bridge", "fortress_chests", "nether_fortress_chests").contains(k)) k = "fortress";
+        else if (k.startsWith("bastion")) k = "bastion_remnant";
         else if (Set.of("", "it", "them", "chests", "this", "that", "here", "structure", "loot", "everything", "all", "chests_and_wart").contains(k)) {
             String near = null; for (var s : Structures.around(g, level)) { String key = Structures.key(s[0]); if (key != null && LOOT_KINDS.contains(key) && Integer.parseInt(s[2]) <= 24 && !(key.equals("village") && knownVillage(g, 24, s0 -> true) == null)) { near = key; break; } } // (a "village" that is his own place or a mineshaft's planks: none)
             String was = k; k = near != null ? near : "chest";
@@ -3189,6 +3190,7 @@ public final class ClaudeLife {
                       g.attempts.any.put(dl.at, g.tickCount); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
                       ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: his pending death pile {} is on this side: the pile first (ClaudeLife ender_pearls)", dl.at.toShortString());
                       return "my things from dying here are on this side at " + dl.at.toShortString() + ": getting them first"; } }
+                if ("barter".equals(nx.kind()) || "cleric".equals(nx.kind())) { g.skillQueue.addFirst(new Skills.Step("barter", "barter".equals(nx.kind()) ? "ender_pearl" : "cleric", want)); return nx.why() + " for the pearls (" + have + "/" + want + ")"; }
                 String here = level.getBiome(g.blockPosition()).unwrapKey().map(k -> k.location().getPath()).orElse("");
                 if (com.claudemod.entity.life.Perception.turningRound(g) || !com.claudemod.entity.life.Perception.lookedRound(g, 200)) { // ponytail: live 13:22, two endermen 5 off at his height and he walked on without turning round once: a look about first, as a player does
                     if (!com.claudemod.entity.life.Perception.turningRound(g)) com.claudemod.entity.life.Perception.lookRound(g, null);
@@ -3935,6 +3937,7 @@ public final class ClaudeLife {
                 g.tasks.add(new Task.Wait(100, false));
                 return "stepping into the portal at " + portal.toShortString();
             }
+            case "barter": return com.claudemod.entity.life.Barter.run(g, player, level, st); // gold to piglins for pearls (or what they give), tallied till the count; "cleric": an expert cleric's pearls
             case "blaze_rods": if (level.dimension() != net.minecraft.world.level.Level.NETHER) return "failed: blazes are only in the Nether: enter_portal first (I'm in the " + level.dimension().location().getPath() + ")"; return com.claudemod.entity.life.FortressFight.blazeRods(g, player, level, st); // (live 10:28 World 15: run in the overworld after the portal hadn't taken him) // obtain blaze_rod N: blazes fought from cover, the rods counted to N
             case "loot": { // a structure's chests the way a player does it: walk in, open what's in view with a click, take what's worth taking, leave the traps alone
                 String what = lootKind(g, level, target);
@@ -3943,6 +3946,7 @@ public final class ClaudeLife {
                 final String kind = what;
                 String idPart = kind.equals("blacksmith") ? "village" : kind.equals("dungeon") || kind.equals("chest") ? null : kind;
                 // 1. get there: the world data only says a structure is about (what F3 says); the chests are found by eye once he's inside
+                if (kind.equals("bastion_remnant") && phase == 0 && !g.commandActive) { String no = com.claudemod.entity.life.Barter.bastionLeave(g, level); if (no != null) return no; } // (in for its gold and chests, or left alone: priced; their order goes in)
                 if (idPart != null && phase == 0) {
                     BlockPos piece = Structures.nearestPiece(g, level, g.blockPosition(), idPart, 96);
                     if (piece == null && visibleChests(g, level, player, 16).isEmpty()) return "failed: no " + kind.replace('_', ' ') + " within 96 that he knows of, and no chest in view";

@@ -795,7 +795,7 @@ public final class Hands {
         return "put " + moved + " " + Knowledge.id(item) + " in by a shift-click: the window sent it to slot " + String.join(", ", where);
     }
 
-    static String trade(ClaudeEntity g, AbstractContainerMenu menu, int n, int times) {
+    public static String trade(ClaudeEntity g, AbstractContainerMenu menu, int n, int times) {
         if (!(menu instanceof net.minecraft.world.inventory.MerchantMenu mm)) return "failed: this window has no trades";
         var offers = mm.getOffers(); int i = n - 1;
         if (i < 0 || i >= offers.size()) return "failed: no trade " + n + " (it has 1-" + offers.size() + ")";

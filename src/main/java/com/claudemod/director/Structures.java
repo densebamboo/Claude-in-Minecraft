@@ -40,7 +40,7 @@ public final class Structures {
     static String what(String id) { String k = key(id); return k == null ? "a generated structure (" + id.replace('_', ' ') + ")" : KNOWN.get(k).what(); }
 
     /** One piece of a generated structure: the structure's id (the registry path) and the piece's box. Server data: what is THERE, not what he knows ({@link Perception#sightings}). */
-    public record Piece(String id, BoundingBox box) {}
+    public record Piece(String id, BoundingBox box, String name) { public Piece(String id, BoundingBox box) { this(id, box, ""); } } // name: a jigsaw piece's template ("minecraft:bastion/treasure/..."), what a player tells its part by
     private static List<Piece> testPieces; // gametest: the box has no generated structures, so a stage lays its own pieces (static: fields added live start null)
     public static List<Piece> testPieces() { if (testPieces == null) testPieces = new ArrayList<>(); return testPieces; }
     private static Map<String, List<Piece>> chunkPieces; // per level and chunk, read once: the structure data never changes, and a start's chunk can be a disk load away
@@ -56,7 +56,7 @@ public final class Structures {
         for (StructureStart st : level.structureManager().startsForStructure(new ChunkPos(cx, cz), s -> true)) {
             var key = reg.getKey(st.getStructure());
             if (key == null) continue;
-            for (StructurePiece p : st.getPieces()) { BoundingBox b = p.getBoundingBox(); if (b.intersects(column)) out.add(new Piece(key.getPath(), new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()))); }
+            for (StructurePiece p : st.getPieces()) { BoundingBox b = p.getBoundingBox(); if (b.intersects(column)) out.add(new Piece(key.getPath(), new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()), p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe ? pe.getElement().toString() : "")); }
         }
         chunkPieces.put(k, out);
         return out;
@@ -150,14 +150,14 @@ public final class Structures {
     /** The structures he has SEEN with a piece within 48 of him, nearest first, as (id, note, distance, "danger" or ""). Never what's in the rock unseen. */
     public static List<String[]> around(ClaudeEntity g, ServerLevel level) {
         BlockPos at = g.blockPosition();
-        java.util.Map<String, Integer> near = new java.util.LinkedHashMap<>();
+        java.util.Map<String, Integer> near = new java.util.LinkedHashMap<>(); java.util.Map<String, BlockPos> cell = new java.util.HashMap<>();
         for (var s : Perception.sightings(g)) {
             if (s.dim() != level.dimension()) continue;
             int d = (int) Math.sqrt(distSqr(s.box(), at));
-            if (d <= 48) near.merge(s.id(), d, Math::min);
+            if (d <= 48 && d <= near.getOrDefault(s.id(), Integer.MAX_VALUE)) { near.put(s.id(), d); cell.put(s.id(), s.saw()); }
         }
         List<String[]> out = new ArrayList<>();
-        near.forEach((id, d) -> out.add(new String[] {id, what(id), String.valueOf(d), danger(id) ? "danger" : ""}));
+        near.forEach((id, d) -> out.add(new String[] {id, id.contains("bastion") ? com.claudemod.entity.life.Barter.bastionNote(com.claudemod.entity.life.Barter.bastionKind(level, cell.get(id))) : what(id), String.valueOf(d), danger(id) ? "danger" : ""})); // (a bastion by its pieces: which of the four, what it holds)
         out.sort(java.util.Comparator.comparingInt(a -> Integer.parseInt(a[2])));
         return out;
     }

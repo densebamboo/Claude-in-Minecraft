@@ -10682,6 +10682,12 @@ public final class ClaudeBodyTest {
             case 2181: return st2181(stage, t, c, h, level, mock);
             case 2182: return st2182(stage, t, c, h, level, mock);
             case 2183: return st2183(stage, t, c, h, level, mock);
+            case 2220: return st2220(stage, t, c, h, level, mock);
+            case 2221: return st2221(stage, t, c, h, level, mock);
+            case 2222: return st2222(stage, t, c, h, level, mock);
+            case 2223: return st2223(stage, t, c, h, level, mock);
+            case 2224: return st2224(stage, t, c, h, level, mock);
+            case 2225: return st2225(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -35399,6 +35405,239 @@ public final class ClaudeBodyTest {
 
     private static String s2140Put = "";
     /** Stage 2140: a window that works as a mod's own (ProjectE's condenser and transmutation table, the user 12-12: "the project e ones should be handled"). The stand-in's altar: slot 0 only marks a thing (a click with it shows a copy, nothing can be taken from it), slot 1 burns what is put in (gone from the slot), slot 2 gives 4 of the marked thing for each one burnt. "gui put ruby_dust 0", "gui put ruby 1", "gui take ruby_dust 8": the burn is said as done (it was "failed: couldn't put ruby in slot 1": nothing stayed in the slot), the take by name goes to the slot that gives it (it went to the marker, "its cost isn't met", with 32 iron waiting beside it in the condenser), and the window names its slots' kinds by its own code ("all 27 empty" said nothing of which one burns). In 20 s. */
+    // ---- stages 2220-2225 (side session barter-bastion): piglin bartering, pearls priced three ways, bastions by their pieces, the piglin guard ----
+    private static final java.util.List<net.minecraft.world.entity.Mob> bxMobs = new java.util.ArrayList<>();
+    private static ServerLevel bxNether(ServerLevel level) { return level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); }
+    /** A shut 21x21 netherrack room in the Nether at o (air 5 high, ceiling and walls netherrack), nothing in it but the stage's own mobs; him at its middle, bare. */
+    private static void bxRoom(ServerLevel nl, ClaudeEntity c, BlockPos o) {
+        nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = -1; y <= 6; y++) { boolean shell = y == -1 || y == 6 || Math.abs(x) >= 11 || Math.abs(z) >= 11; nl.setBlock(o.offset(x, y, z), shell ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+        for (var m : bxMobs) m.discard(); bxMobs.clear();
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.nextPlanTick = c.tickCount + 20 * 600; c.lastSkillLine = ""; c.failCount.clear(); c.failReason.clear();
+    }
+    private static <T extends net.minecraft.world.entity.Mob> T bxMob(ServerLevel nl, EntityType<T> type, BlockPos at, boolean ai) {
+        T m = type.create(nl); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); m.setPersistenceRequired(); m.setNoAi(!ai);
+        if (m instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin p) p.setImmuneToZombification(true);
+        if (m instanceof net.minecraft.world.entity.monster.hoglin.Hoglin hg) hg.setImmuneToZombification(true);
+        nl.addFreshEntity(m); bxMobs.add(m); return m;
+    }
+    /** Every 10 ticks: the room's chunks kept, any mob but the stage's own out of it. */
+    private static void bxTick(ServerLevel nl, BlockPos o, int[] t) {
+        if (t[0] % 10 != 0) return;
+        nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !bxMobs.contains(e))) e.discard();
+    }
+    private static void bxEnd(ClaudeEntity c, GameTestHelper h, ServerLevel level) { for (var m : bxMobs) m.discard(); bxMobs.clear(); if (c.containerMenu != c.inventoryMenu) c.closeContainer(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); nsHome(c, h, level); }
+    private static boolean bxMad(net.minecraft.world.entity.Mob m, ClaudeEntity c) { return m.getTarget() == c || m.getBrain().getMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ANGRY_AT).filter(u -> u.equals(c.getUUID())).isPresent(); }
+
+    private static boolean s2220Mad; private static int s2220T;
+    /** Stage 2220 (World 19: the warped-forest search took 4.9 h of the 31.4 h run; the speedrunner's pearls are bartered). In a Nether room with three adult piglins, gold boots on and 7 gold blocks in his pack: "barter obsidian 2" makes the blocks into ingots, hands them over, picks up the throws and ends done at 2 obsidian with its tally, gold left over, no piglin turned. Red on main: no barter skill. */
+    private static boolean st2220(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = bxNether(level); BlockPos o = new BlockPos(17600, 70, 12000);
+        if (t[0] == 1) { scenarioReset(c); bxRoom(nl, c, o); s2220Mad = false; }
+        bxTick(nl, o, t);
+        if (t[0] == 10) {
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.GOLD_BLOCK, 7)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+            bxMob(nl, EntityType.PIGLIN, o.offset(4, 0, 3), true); bxMob(nl, EntityType.PIGLIN, o.offset(4, 0, -3), true); bxMob(nl, EntityType.PIGLIN, o.offset(-4, 0, 3), true);
+        }
+        if (t[0] == 20) { for (var m : bxMobs) com.claudemod.entity.life.Perception.noteSeenTest(c, m); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("barter", "obsidian", 2)); s2220T = t[0]; }
+        if (t[0] > 20) {
+            for (var m : bxMobs) if (m.isAlive() && bxMad(m, c)) s2220Mad = true;
+            String l = c.lastSkillLine == null ? "" : c.lastSkillLine;
+            boolean end = l.startsWith("barter") && l.contains("handed") && (l.contains("-> done:") || l.contains("-> failed:")) || hIdle(c) && t[0] > 100;
+            if (end || t[0] > 20 + 20 * 200) {
+                int obs = c.getInventory().countItem(Items.OBSIDIAN), ing = c.getInventory().countItem(Items.GOLD_INGOT), blocks = c.getInventory().countItem(Items.GOLD_BLOCK); int secs = (t[0] - s2220T) / 20;
+                bxEnd(c, h, level);
+                check(l.contains("-> done:") && l.contains("obsidian"), "the barter didn't end done at its count in " + secs + " s: " + l);
+                check(obs >= 2, "2 obsidian asked, " + obs + " on him: " + l);
+                check(l.contains("handed") && l.contains("back:"), "its last line has no tally of what the piglins gave: " + l);
+                check(blocks == 0, "his 7 gold blocks weren't made into ingots for the piglins: " + blocks + " left");
+                check(ing > 0, "all 63 ingots handed: it didn't stop at the count (" + l + ")");
+                check(!s2220Mad, "a piglin turned on him during the barter");
+                pass(stage, t, "blocks into ingots, " + secs + " s of bartering: " + l);
+            }
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.Mob s2221A, s2221B, s2221Baby; private static boolean s2221Wore, s2221Gave, s2221Bad; private static String s2221Why;
+    /** Stage 2221: the barter's safety. Golden boots in his pack, not on; three piglins without AI (they stay put): the baby nearest, adult A with a brute 2 from it, adult B clear. The boots go on before any gold changes hands; B gets an ingot; A (the brute's side) and the baby (it keeps gold) never do. Red on main: no barter skill, B gets nothing. */
+    private static boolean st2221(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = bxNether(level); BlockPos o = new BlockPos(17600, 70, 12000);
+        if (t[0] == 1) { scenarioReset(c); bxRoom(nl, c, o); s2221Wore = false; s2221Gave = false; s2221Bad = false; s2221Why = ""; }
+        bxTick(nl, o, t);
+        if (t[0] == 10) {
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().add(new ItemStack(Items.GOLD_INGOT, 10)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+            s2221Baby = bxMob(nl, EntityType.PIGLIN, o.offset(0, 0, 2), false); ((net.minecraft.world.entity.monster.piglin.Piglin) s2221Baby).setBaby(true);
+            s2221A = bxMob(nl, EntityType.PIGLIN, o.offset(6, 0, 0), false); bxMob(nl, EntityType.PIGLIN_BRUTE, o.offset(7, 0, 2), false);
+            s2221B = bxMob(nl, EntityType.PIGLIN, o.offset(-6, 0, 0), false);
+        }
+        if (t[0] == 20) { for (var m : bxMobs) com.claudemod.entity.life.Perception.noteSeenTest(c, m); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("barter", "ender_pearl", 14)); }
+        if (t[0] > 20) {
+            boolean worn = net.minecraft.world.entity.monster.piglin.PiglinAi.isWearingGold(c);
+            if (!s2221Gave && s2221B.getOffhandItem().is(Items.GOLD_INGOT)) { s2221Gave = true; s2221Wore = worn; }
+            if (s2221A.getOffhandItem().is(Items.GOLD_INGOT)) { s2221Bad = true; s2221Why += " adult A by the brute got gold;"; }
+            if (s2221Baby.getOffhandItem().is(Items.GOLD_INGOT) || s2221Baby.getMainHandItem().is(Items.GOLD_INGOT)) { s2221Bad = true; s2221Why += " the baby got gold;"; }
+            if (s2221Gave && t[0] > 20 + 20 * 8 || t[0] > 20 + 20 * 25) {
+                String l = c.lastSkillLine; bxEnd(c, h, level);
+                check(s2221Gave, "adult B, clear of the brute, never got gold in 25 s: " + l);
+                check(s2221Wore, "gold changed hands before his golden boots were on: " + l);
+                check(!s2221Bad, "gold went where it shouldn't:" + s2221Why + " " + l);
+                pass(stage, t, "boots on first, B given gold, A and the baby passed over: " + l);
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2222: the pearls priced three ways (pearls.next). In the Nether with 150 ingots, gold boots on and three adult piglins known, no enderman or forest: the barter is the pick and ender_pearls queues it. No gold: never the barter. 5 ingots, no gold piece on (boots take 4) and one piglin, an enderman 3 off in sight: the enderman. Red on main: the barter is no option. */
+    private static boolean st2222(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = bxNether(level); BlockPos o = new BlockPos(17600, 70, 12000);
+        if (t[0] == 1) { scenarioReset(c); bxRoom(nl, c, o); }
+        bxTick(nl, o, t);
+        if (t[0] == 10) {
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.GOLD_INGOT, 64)); c.getInventory().add(new ItemStack(Items.GOLD_INGOT, 64)); c.getInventory().add(new ItemStack(Items.GOLD_INGOT, 22)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+            bxMob(nl, EntityType.PIGLIN, o.offset(5, 0, 4), false); bxMob(nl, EntityType.PIGLIN, o.offset(5, 0, -4), false); bxMob(nl, EntityType.PIGLIN, o.offset(-5, 0, 4), false);
+        }
+        if (t[0] == 20) {
+            for (var m : bxMobs) com.claudemod.entity.life.Perception.noteSeenTest(c, m);
+            String k1 = com.claudemod.entity.life.HuntPatrol.decide(c, nl, true).kind();
+            c.skillQueue.clear(); c.tasks.clear(); String q = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14);
+            boolean queued = c.skillQueue.stream().anyMatch(s -> s.skill().equals("barter")); String qs = c.skillQueue.toString(); c.skillQueue.clear(); c.tasks.clear();
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+            String k2 = com.claudemod.entity.life.HuntPatrol.decide(c, nl, true).kind();
+            bxMobs.get(1).discard(); bxMobs.get(2).discard(); c.getInventory().add(new ItemStack(Items.GOLD_INGOT, 5)); // (and no gold piece left on him: clearContent took the boots, 4 of the 5 are boots)
+            var em = bxMob(nl, EntityType.ENDERMAN, o.offset(0, 0, 3), false); com.claudemod.entity.life.Perception.noteSeenTest(c, em);
+            String k3 = com.claudemod.entity.life.HuntPatrol.decide(c, nl, true).kind();
+            c.skillQueue.clear(); c.tasks.clear(); bxEnd(c, h, level);
+            check("barter".equals(k1), "150 ingots, gold on, three piglins in sight, no enderman or forest known: pearls.next picked " + k1 + ", not the barter");
+            check(queued, "ender_pearls didn't queue the barter it priced cheapest: " + q + " / " + qs);
+            check(!"barter".equals(k2), "no gold on him: the barter was picked");
+            check("engage".equals(k3), "5 ingots, no gold piece (4 of them are boots) and one piglin against an enderman 3 off in sight: picked " + k3 + ", not the enderman");
+            pass(stage, t, "barter with gold and piglins (" + q + "); " + k2 + " with none; the enderman over 5 ingots and no gold piece");
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.npc.Villager s2223V, s2223V2; private static String s2223K; private static int s2223T;
+    /** Stage 2223: a cleric's pearls. An expert cleric (pearl trade: 5 emeralds) 6 off and an apprentice one, 20 emeralds on him: pearls.next picks the cleric; "barter cleric 3" walks to the expert, opens its window, buys 3 pearls (5 emeralds left) and closes it. Red on main: no cleric option, no barter skill. */
+    private static boolean st2223(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); if (s2223V != null) s2223V.discard(); if (s2223V2 != null) s2223V2.discard(); s2223K = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.EMERALD, 20));
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            for (int i = 0; i < 2; i++) { var v = EntityType.VILLAGER.create(level); v.moveTo(o.getX() + (i == 0 ? 6.5 : -5.5), o.getY(), o.getZ() + 0.5, 0, 0);
+                v.setVillagerData(v.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.CLERIC).setLevel(i == 0 ? 4 : 2));
+                var offers = new net.minecraft.world.item.trading.MerchantOffers(); offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 5), new ItemStack(i == 0 ? Items.ENDER_PEARL : Items.LAPIS_LAZULI), 12, 15, 0.05f)); v.setOffers(offers);
+                v.setPersistenceRequired(); v.setNoAi(true); level.addFreshEntity(v); if (i == 0) s2223V = v; else s2223V2 = v; }
+        }
+        if (t[0] == 20) { com.claudemod.entity.life.Perception.noteSeenTest(c, s2223V); com.claudemod.entity.life.Perception.noteSeenTest(c, s2223V2); s2223K = com.claudemod.entity.life.HuntPatrol.decide(c, level, false).kind(); c.skillQueue.clear(); c.tasks.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("barter", "cleric", 3)); s2223T = t[0]; }
+        if (t[0] > 20) {
+            int pearls = c.getInventory().countItem(Items.ENDER_PEARL);
+            if (pearls >= 3 && hIdle(c) || t[0] > 20 + 20 * 40) {
+                int em = c.getInventory().countItem(Items.EMERALD); boolean open = c.containerMenu != c.inventoryMenu; String l = c.lastSkillLine;
+                if (open) c.closeContainer(); s2223V.discard(); s2223V2.discard(); c.getInventory().clearContent();
+                check("cleric".equals(s2223K), "an expert cleric 6 off and 20 emeralds: pearls.next picked " + s2223K);
+                check(pearls == 3 && em == 5, "barter cleric 3: " + pearls + " pearls, " + em + " emeralds after " + (t[0] - s2223T) / 20 + " s: " + l);
+                check(!open, "the trade window was left open");
+                pass(stage, t, "the cleric priced and its pearls bought: " + l);
+            }
+        }
+        return true;
+    }
+
+    private static int s2224Seen; private static String s2224Desc;
+    /** A real bastion start whose start piece is of that kind ("bastion/treasure", ...), made by the game's own generator at o's chunk and set into the chunks (the start and its references), so the server's data says which piece a block in it is. Null: none of that kind in 64 seeds. */
+    private static net.minecraft.world.level.levelgen.structure.StructureStart bxBastion(ServerLevel nl, BlockPos o, String kind) {
+        var reg = nl.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+        var st = reg.get(net.minecraft.world.level.levelgen.structure.BuiltinStructures.BASTION_REMNANT);
+        var gen = nl.getChunkSource().getGenerator(); var cp = new net.minecraft.world.level.ChunkPos(o);
+        for (long seed = 0; seed < 64; seed++) {
+            var start = st.generate(nl.registryAccess(), gen, gen.getBiomeSource(), nl.getChunkSource().randomState(), nl.getStructureManager(), seed, cp, 0, nl, b -> true);
+            if (!start.isValid() || !(start.getPieces().get(0) instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe) || !pe.getElement().toString().contains(kind)) continue;
+            nl.getChunk(cp.x, cp.z).setStartForStructure(st, start);
+            var bb = start.getBoundingBox();
+            for (int cx = bb.minX() >> 4; cx <= bb.maxX() >> 4; cx++) for (int cz = bb.minZ() >> 4; cz <= bb.maxZ() >> 4; cz++) nl.getChunk(cx, cz).addReferenceForStructure(st, cp.toLong());
+            return start;
+        }
+        return null;
+    }
+    private static BlockPos s2224O;
+    /** Stage 2224: a bastion by its pieces. A real treasure-room bastion start, a room inside its start piece with polished blackstone brick walls in his view: his structure line names the treasure room and what it holds. Four brutes known in it and his pearls in hand: "loot bastion" leaves it alone, priced; no brute and no pearls: he goes in. Red on main: "a bastion" only, and he goes in past four brutes. */
+    private static boolean st2224(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = bxNether(level);
+        if (t[0] == 1) { scenarioReset(c); s2224Seen = 0; s2224Desc = "";
+            var start = bxBastion(nl, new BlockPos(18400, 33, 12800), "bastion/treasure");
+            check(start != null, "setup: no treasure bastion start from the game's generator in 64 seeds");
+            var pb = start.getPieces().get(0).getBoundingBox(); s2224O = new BlockPos((pb.minX() + pb.maxX()) / 2, Math.max(pb.minY() + 2, Math.min(pb.maxY() - 7, 40)), (pb.minZ() + pb.maxZ()) / 2);
+            bxRoom(nl, c, s2224O);
+            for (int x = -10; x <= 10; x++) for (int y = 0; y <= 3; y++) { nl.setBlock(s2224O.offset(x, y, 10), Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(), 2); nl.setBlock(s2224O.offset(x, y, -10), Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(), 2); }
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+        }
+        if (s2224O == null) return true;
+        bxTick(nl, s2224O, t); c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); c.tasks.clear();
+        if (t[0] > 10 && t[0] < 200 && t[0] % 20 == 0) { c.setYRot((t[0] / 20 % 2) * 180f); c.setYHeadRot(c.getYRot()); } // (looking to each brick wall in turn)
+        if (t[0] == 200) {
+            s2224Desc = com.claudemod.director.Structures.describe(c, nl); s2224Seen = com.claudemod.entity.life.Perception.sightings(c).size();
+            for (int i = 0; i < 4; i++) com.claudemod.entity.life.Perception.noteSeenTest(c, bxMob(nl, EntityType.PIGLIN_BRUTE, s2224O.offset(i % 2 == 0 ? 8 : -8, 0, i < 2 ? 8 : -8), false));
+            c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 14));
+            String leave = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "loot", "bastion", 1); c.tasks.clear(); c.skillQueue.clear();
+            for (var m : bxMobs) m.discard(); bxMobs.clear(); c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 10));
+            String go = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "loot", "bastion", 1); c.tasks.clear(); c.skillQueue.clear();
+            bxEnd(c, h, level); com.claudemod.entity.life.Perception.reset(c);
+            check(s2224Seen > 0, "setup: the brick walls in his view made no sighting");
+            check(s2224Desc.contains("treasure room"), "the bastion he sees isn't named by its pieces: " + s2224Desc);
+            check(leave.contains("alone") && leave.contains("treasure"), "four brutes known in the treasure bastion, his pearls in hand: went in: " + leave);
+            check(!go.contains("alone") && !go.startsWith("failed"), "no brute known and 14 pearls short: didn't go in: " + go);
+            pass(stage, t, s2224Desc.trim() + " | " + leave + " | " + go);
+        }
+        return true;
+    }
+
+    private static net.minecraft.world.entity.Mob s2225P; private static boolean s2225Open, s2225Mad, s2225Sight;
+    /** Stage 2225: the piglin guard. Gold boots on, a chest in reach with a calm piglin 9 off in plain view: the chest stays shut while it sees him, and opens once it's gone. A gold block in reach with a piglin 10 off behind a wall (heard): it isn't broken while the piglin is within 16, and is once it's gone; the piglin never turned. Red on main: the chest opened in its sight, the gold block broken with it by. */
+    private static boolean st2225(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(3, 2, 8)), chest = o.offset(-2, 0, 0), gold = o.offset(1, 0, 1); // (all inside the 16x16 box: a piglin past its edge has no line on him)
+        if (t[0] == 1) { scenarioReset(c); s2225Open = false; s2225Mad = false; s2225Sight = false; if (s2225P != null) s2225P.discard(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().items.set(0, new ItemStack(Items.IRON_PICKAXE));
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity cb) cb.setItem(0, new ItemStack(Items.DIAMOND, 5));
+            s2225P = EntityType.PIGLIN.create(level); s2225P.moveTo(o.getX() + 9.5, o.getY(), o.getZ() + 0.5, 0, 0); s2225P.setPersistenceRequired(); s2225P.setNoAi(true); ((net.minecraft.world.entity.monster.piglin.Piglin) s2225P).setImmuneToZombification(true); level.addFreshEntity(s2225P);
+        }
+        if (t[0] == 20) { com.claudemod.entity.life.Perception.noteSeenTest(c, s2225P); c.tasks.add(new Task.Chest(chest, true, Items.AIR)); }
+        if (t[0] > 20 && t[0] < 220 && s2225P.isAlive() && (c.containerMenu != c.inventoryMenu || c.getInventory().countItem(Items.DIAMOND) > 0) && s2225P.hasLineOfSight(c)) s2225Open = true; // (the window opens and shuts inside a tick: the diamonds in his pack say it was opened)
+        if (t[0] > 20 && s2225P.isAlive() && bxMad(s2225P, c)) s2225Mad = true;
+        if (t[0] == 200) s2225Sight = s2225P.hasLineOfSight(c);
+        if (t[0] == 220) s2225P.discard();
+        if (t[0] == 330) {
+            boolean got = c.getInventory().countItem(Items.DIAMOND) >= 5; if (c.containerMenu != c.inventoryMenu) c.closeContainer(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            check(s2225Sight, "setup: the piglin had no line on him while the chest waited"); check(!s2225Open, "the chest was opened with a calm piglin 9 off in plain view (every piglin that sees it turns)");
+            check(got, "the piglin gone, the chest's 5 diamonds weren't taken in 5 s");
+            level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3); level.setBlock(gold, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+            for (int z = -3; z <= 3; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(8, y, z), Blocks.STONE.defaultBlockState(), 3);
+            s2225P = EntityType.PIGLIN.create(level); s2225P.moveTo(o.getX() + 10.5, o.getY(), o.getZ() + 0.5, 0, 0); s2225P.setPersistenceRequired(); s2225P.setNoAi(true); ((net.minecraft.world.entity.monster.piglin.Piglin) s2225P).setImmuneToZombification(true); level.addFreshEntity(s2225P);
+            com.claudemod.entity.life.Perception.noteSeenTest(c, s2225P); c.tasks.add(new Task.Break(gold));
+        }
+        if (t[0] > 330 && t[0] < 530 && t[0] % 20 == 0) com.claudemod.entity.life.Perception.noteSeenTest(c, s2225P); // (heard behind the wall)
+        if (t[0] == 530) { check(level.getBlockState(gold).is(Blocks.GOLD_BLOCK), "the gold block was broken with a calm piglin 10 off (a broken gold block turns every piglin within 16, seen or not)"); s2225P.discard(); }
+        if (t[0] == 650) {
+            boolean broke = !level.getBlockState(gold).is(Blocks.GOLD_BLOCK); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (int z = -3; z <= 3; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(8, y, z), Blocks.AIR.defaultBlockState(), 3);
+            level.setBlock(gold, Blocks.AIR.defaultBlockState(), 3); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            check(!s2225Mad, "a piglin turned on him");
+            check(broke, "the piglin gone, the gold block wasn't broken in 6 s");
+            pass(stage, t, "the chest shut in a piglin's sight, the gold block left with one within 16; both done once it was gone");
+        }
+        return true;
+    }
+
     private static boolean st2140(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), altar = h.absolutePos(new BlockPos(5, 2, 8));
         if (t[0] == 1) { scenarioReset(c); s2140Put = ""; }

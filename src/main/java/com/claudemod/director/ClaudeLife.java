@@ -13142,11 +13142,16 @@ public final class ClaudeLife {
         if (by[1] + by[2] + by[3] > 0) ClaudeMod.LOGGER.info("[Claude mine] shell audit at {}: {} open within 24 (floors {}, walls {}, ceilings {}): {} (ClaudeLife.bpShellAudit)", me.toShortString(), by[1] + by[2] + by[3], by[1], by[2], by[3], open);
     }
 
+    public static void bpIntegrityTest(ClaudeEntity g, ServerLevel level) { bpIntegrity(g, level); }
     static void bpIntegrity(ClaudeEntity g, ServerLevel level) {
         MineBlueprint b = g.blueprint;
         if (b == null || b.isEmpty() || g.isSleeping() || g.getHealth() < 10 || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;
         if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return;
         int r = b.rowOf(g.blockPosition()); if (r < 0) r = b.rowOf(g.blockPosition().above()); if (r < 0) return;
+        for (BlockPos f : b.rows().get(r).feet()) for (int y = 0; y < 2; y++) if (level.getBlockState(f.above(y)).is(Blocks.BEDROCK)) { // a row of his dug into the bedrock: never fixed (its walkway can't be cleared), the blueprint ends above it; the upkeep there looped for over an hour, falls, climbs, "bedrock in the way, going round" (live 13:55-15:19 12-12 World 20, rows 134-138; stage 2307)
+            final int r0 = r; if (b.trimToDug(level)) { bpSync(g); nookSay(g, "bedrockTrim" + r0, "[Claude life] his mine's row " + r0 + " has bedrock in its walkway: the blueprint ends above it (" + b.lastTrimWhy + "), the rows below left be (ClaudeLife.bpIntegrity)"); }
+            return;
+        }
         for (BlockPos f : b.rows().get(r).feet()) for (int y = 0; y < 2; y++) if (level.getFluidState(f.above(y)).is(net.minecraft.tags.FluidTags.WATER)) return; // a flooded row (an aquifer his tunnel ran into): no fixing under the flow, it came back as fast as he patched (7 minutes at y 16); the run is trimmed back to dry rock when he works it next
         int queued = 0; for (Task t : g.tasks) if (t instanceof Task.Place || t instanceof Task.Break) queued++;
         final boolean busy = queued >= 8; // a long dig list: only a hole in the floor near him jumps it (he walked past an open floor over a cave at 27, 17, 64: the check never ran while 300 digs were queued)

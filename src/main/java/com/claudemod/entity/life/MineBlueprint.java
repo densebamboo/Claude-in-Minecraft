@@ -434,6 +434,7 @@ public final class MineBlueprint {
                 if (level.getFluidState(c).is(net.minecraft.tags.FluidTags.LAVA)) { lastTrimWhy += "stopped at row " + mi + ": lava in it"; return n; }
                 for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (level.getFluidState(c.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) { lastTrimWhy += "stopped at row " + mi + ": lava against it"; return n; }
             }
+            for (BlockPos f : r.feet()) for (BlockPos c : new BlockPos[] {f, f.above()}) if (level.getBlockState(c).is(net.minecraft.world.level.block.Blocks.BEDROCK)) { lastTrimWhy += "stopped at row " + mi + ": bedrock in it"; return n; } // (a row dug down into the bedrock: its walkway can never be cleared, the mine ends above it; live 12-12 World 20, rows 134-138 at -58 to -62, stage 2307)
             n++;
         }
         lastTrimWhy += "all " + main.size() + " main rows dug";

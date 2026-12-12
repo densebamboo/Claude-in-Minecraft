@@ -11521,6 +11521,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2307: return st2307(stage, t, c, h, level, mock);
             case 2306: return st2306(stage, t, c, h, level, mock);
             case 2305: return st2305(stage, t, c, h, level, mock);
             case 2303: return st2303(stage, t, c, h, level, mock);
@@ -46025,6 +46026,34 @@ public final class ClaudeBodyTest {
             check(outside.isEmpty(), "8 cobble by his mine's door, 18 torches and food on him: digs queued outside his mine:" + outside + " (" + said + ")");
             check(said != null && !said.contains("right here"), "8 cobble by his mine's door, 18 torches and food on him, his face 13 down: " + said + " (a hole cut by his base)");
             pass(stage, t, "cobble by his base: " + said); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2307: a row of his mine dug into the bedrock ends his blueprint above it. Live 13:55-15:19 12-12 World 20: rows 134-138 had been dug to -62 before the stairs knew the bedrock; his upkeep there worked them for over an hour ("bedrock at 249, -61, -340 in the way, going round", falls, a pillar back up, the same fixes again). Here: a flat mine, bedrock in the head cell of row 12's walkway, he stands in row 12: his upkeep ends the blueprint above row 12 and queues nothing there. */
+    private static boolean st2307(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(7950, 90, 8700);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); c.prefs.put("torches_while_digging", "no"); c.attempts.clear(); c.pendingPatches.clear(); c.pillarBlocks.clear(); c.notches.clear(); c.landingCells.clear(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.teleportTo(o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5); c.fallDistance = 0; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 16) {
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.stairStart = b.entrance;
+            c.mineShape = new ClaudeEntity.MineShape(2, 3, 4, 8, 6, "right"); for (var e : b.roles().entrySet()) if (e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK) c.mineCells.add(e.getKey().immutable());
+            BlockPos row = b.rows().get(12).first(); int fy = row.getY();
+            for (int x = -4; x <= 40; x++) for (int z = -8; z <= 8; z++) for (int y = -7; y <= 5; y++) { BlockPos q = new BlockPos(o.getX() + x, fy + y, row.getZ() + z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2); }
+            BlockPos[] feet = b.rows().get(12).feet(); level.setBlock(feet[feet.length - 1].above(), Blocks.BEDROCK.defaultBlockState(), 2); // (bedrock in the walkway's head cell, as below -59 live)
+            c.teleportTo(row.getX() + 0.5, fy, row.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20) {
+            int before = c.blueprint.rows().size();
+            com.claudemod.director.ClaudeLife.bpIntegrityTest(c, level);
+            var b = c.blueprint; boolean still = b != null && b.rows().size() > 12 && b.rowOf(b.rows().get(12).first()) == 12 && java.util.Arrays.stream(b.rows().get(12).feet()).anyMatch(f -> level.getBlockState(f.above()).is(Blocks.BEDROCK));
+            String q0 = c.tasks.stream().limit(6).map(String::valueOf).toList().toString(); int rows = b == null ? 0 : b.rows().size();
+            c.tasks.clear(); c.blueprint = null; c.prefs.remove("mine_model"); c.mineCells.clear(); c.stairStart = null;
+            check(!still, "his blueprint still runs through row 12 with bedrock in its walkway (" + rows + " rows of " + before + "); queued: " + q0);
+            pass(stage, t, "his blueprint ends above the bedrock row: " + rows + " rows of " + before); return true;
         }
         return true;
     }

@@ -133,19 +133,31 @@ public final class Hands {
 
     /**
      * What he can work with a click, in his sight within 16: every block with a window or a state of its own (a table, an anvil,
-     * a chest, a furnace, another mod's machine), by kind, nearest first, each with its spot; for his planner and his chat, as a
+     * a chest, a furnace, another mod's machine), by kind, nearest first, then other mods' blocks that work by their own click
+     * code (usable), each with its spot; for his planner and his chat, as a
      * player standing there sees the room (request bench 4-6, 12-11: "no table", "no anvil yet, need iron for one", "a brewing
      * stand needs a blaze rod" with each standing 4 blocks from him: his facts named no block round him, so he went to make one).
      */
+    /** A block a click works, by the game's own code: 2, a station (a window or a state of its own: a block entity, a window provider); 1, another mod's block with click code of its own (its class or one it extends, short of the base block, answers a click: a table that opens its window from its click); 0, neither. Vanilla's other clickables (doors, buttons, levers, beds) he knows already, so they stay out (request 114 by chat, 12-12: the table missing from the list, he read its recipe as a need to make one). */
+    public static int usable(ServerLevel level, BlockPos q, BlockState bs) {
+        if (bs.isAir()) return 0;
+        if (bs.hasBlockEntity() || bs.getMenuProvider(level, q) != null) return 2;
+        return clickCode(bs.getBlock().getClass()) && !BuiltInRegistries.BLOCK.getKey(bs.getBlock()).getNamespace().equals("minecraft") ? 1 : 0;
+    }
+    private static final Map<Class<?>, Boolean> CLICK = new java.util.concurrent.ConcurrentHashMap<>();
+    static boolean clickCode(Class<?> c) {
+        return CLICK.computeIfAbsent(c, k -> { for (Class<?> x = k; x != null && x != Block.class && x != net.minecraft.world.level.block.state.BlockBehaviour.class; x = x.getSuperclass())
+            for (var m : x.getDeclaredMethods()) if ((m.getName().equals("useWithoutItem") || m.getName().equals("useItemOn")) && !m.isBridge() && !java.lang.reflect.Modifier.isAbstract(m.getModifiers())) return true;
+            return false; });
+    }
     public static String inSight(ClaudeEntity g) {
         if (!(g.level() instanceof ServerLevel level)) return "";
-        BlockPos me = g.blockPosition(); List<BlockPos> hits = new ArrayList<>();
+        BlockPos me = g.blockPosition(); List<BlockPos> hits = new ArrayList<>(), clicks = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -6, -16), me.offset(16, 6, 16))) {
             if (!level.isLoaded(q)) continue;
-            BlockState bs = level.getBlockState(q);
-            if (!bs.isAir() && (bs.hasBlockEntity() || bs.getMenuProvider(level, q) != null)) hits.add(q.immutable());
+            int u = usable(level, q, level.getBlockState(q)); if (u == 2) hits.add(q.immutable()); else if (u == 1) clicks.add(q.immutable());
         }
-        hits.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
+        hits.sort(Comparator.comparingDouble(q -> q.distSqr(me))); clicks.sort(Comparator.comparingDouble(q -> q.distSqr(me))); hits.addAll(clicks); // (the stations first, then other mods' blocks that work by a click)
         Map<Block, BlockPos> near = new java.util.LinkedHashMap<>(); Map<Block, Integer> n = new HashMap<>();
         for (BlockPos q : hits) {
             Block b = level.getBlockState(q).getBlock();
@@ -821,7 +833,7 @@ public final class Hands {
                 case "close": g.closeContainer(); ClaudeMod.LOGGER.info("[Claude hands] gui close: the {} closed (Hands.gui)", menuName(menu)); return "closed the window";
                 case "take": { int slot = -1; if (w[1].matches("\\d+")) slot = Integer.parseInt(w[1]); else { Item want = ClaudeLife.item(w[1]); // (by name: the first of the window's own slots that holds it)
                         if (want == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1]));
-                        for (int i = 0; i < menu.slots.size(); i++) { Slot ws = menu.getSlot(i); if (ws.container == g.getInventory() || !ws.getItem().is(want)) continue; if (slot < 0) slot = i; if (ws.mayPickup(g)) { slot = i; break; } } // (one that gives it: a slot that only marks the thing shows it too, and gives nothing: a condenser's target, its 32 iron in the slot beside)
+                        int best = 0; for (int i = 0; i < menu.slots.size(); i++) { Slot ws = menu.getSlot(i); if (ws.container == g.getInventory() || !ws.getItem().is(want)) continue; if (slot < 0) slot = i; if (!ws.mayPickup(g)) continue; int rank = ws.mayPlace(ws.getItem()) ? 1 : 2; if (rank > best) { best = rank; slot = i; } } // (one that gives it: a slot that only marks the thing shows it too, and gives nothing: a condenser's target, its 32 iron in the slot beside; and what the window made before what was put in: a slot nothing goes into, a grindstone's result before his own sword in its input, a table's output before his iron in its input slot)
                         if (slot < 0) return refuse("gui", what, "no " + Knowledge.id(want) + " in this window's slots. " + describe(g)); }
                     int brew = menu instanceof net.minecraft.world.inventory.BrewingStandMenu bm && slot < 3 ? bm.getBrewingTicks() : 0;
                     if (brew > 0 && !(w.length > 2 && w[2].equals("now"))) { // a bottle still brewing: he waits it out at the stand, as a player watches the bubbles, then takes it (bench 6: "let the brew finish, then take" took at once, three rounds running)

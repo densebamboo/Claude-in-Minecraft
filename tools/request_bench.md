@@ -245,7 +245,8 @@ load beside him. His jar broke nothing at load. What broke later, and why:
   the blocks in the item's way: the look that lands the most of that chance, from where he stands, a step closer, or the top
   of a jump (a flat throw under the mixer over a basin, where the lob from the ground lands 3 in 4 at best);
   `gui put <item>` with no slot lets the window route it, `gui take <item>` takes from a slot that gives it (not a marker
-  that only shows it: a condenser's target); a slot that only marks a thing is read by its effect, and one that uses up
+  that only shows it: a condenser's target), what the window made before what was put in (a grindstone's result, a
+  table's output); a slot that only marks a thing is read by its effect, and one that uses up
   what goes in (a burn slot) is said as put; the window names its slots by kind from its own code ("0-7 input, 8 lock,
   9 consume, 10 unlearn, 11-26 output"). A result never says plain "used" when the block took nothing: his block going down beside it, a click with no
   effect, or only the block's own data changing (a setting) is said.
@@ -258,7 +259,9 @@ load beside him. His jar broke nothing at load. What broke later, and why:
 - **What his planner is told** (`Lore.worldLine`, in the truth block of every chat and plan): that the world is modded (the
   biggest of the other mods by the game's own item registry), that their things are as real as vanilla's and `look_up` reads
   them, and which of their plain blocks stand in his sight, by name and distance (the ones he can work are in main's
-  "BLOCKS YOU CAN USE" list, `Hands.inSight`). Nothing in a vanilla world.
+  "BLOCKS YOU CAN USE" list, `Hands.inSight`, which now also names other mods' blocks that work by their own click code
+  with no block entity or window provider, after the stations; vanilla's own clickables stay out). Nothing in a vanilla
+  world.
 - **His client** (`director/ClientEcho`): some mods' windows list things only the player's client fills (a transmutation
   table's outputs, a storage terminal's items) and tell the server by the mod's own message before a click. His connection
   keeps what a client would be told (every mod message the server sends him, read for the things and numbers in it, per
@@ -272,7 +275,8 @@ load beside him. His jar broke nothing at load. What broke later, and why:
 Stages (the stand-in mod `test/OtherMod`, vanilla blocks): 2060 the click's place (a setting slot on the stand-in's upper half
 included), 2061 toss (a block over the target included), 2062 look_up and the modded-world line, 1749 the planner's ways, 2140 a window's marker, burn and output
 slots (the stand-in's altar), 2141 his client's message from a list it was sent (a forged count and slot refused), 2142
-a list never sent to his client (refused, nothing sent).
+a list never sent to his client (refused, nothing sent), 2143 a mod's click-code block among those he can use, 2144 a
+grindstone's result taken by name.
 
 ### Scoreboard (Realms & Reactors copy, 12-11)
 
@@ -321,11 +325,14 @@ By chat (the words through his real planner, Haiku; two short runs 12-11, about 
 - **Planner time in a big pack.** 25,000 to 81,000 needs weighed for one modded thing, 0.5 to 2 s on the server thread per
   plan (vanilla: a few hundred needs, no slow plan after the first). The memo's key copies what he has and the steps so far.
 - **What isn't in the world.** A mob that never spawns here or a block nobody placed is priced as a 30 s search like any other.
-- **The table by chat (12-12, one run, 6 Haiku calls).** NOT DONE: he looked the table up, read "made from ... a
-  philosopher's stone" as a need to make one first, and asked about using their diamond for it; he never clicked the table
-  8 blocks off. That table opens its window from its own click code, with no block entity and no window provider, so the
-  "BLOCKS YOU CAN USE" list (`Hands.inSight`) leaves it out; at most it was named among other mods' plain blocks. A planner
-  and knowledge gap, not tried again (the planner budget).
+- **The table by chat (12-12, two runs).** First (6 Haiku calls): NOT DONE, he read the table's recipe as a need to make
+  one and never clicked it; the table opens its window from its own click code, with no block entity or window provider,
+  so "BLOCKS YOU CAN USE" left it out (now listed: stage 2143). Second (33 Haiku calls, roughly 60 cents estimated, far over
+  the budget for one request): NOT DONE, 1 iron handed over. He clicked "the table next to me", burned the diamond in slot 9,
+  his client refused his first message (a count of 32, shown 1) and sent `update_search 0 1 iron_ingot`; but iron wasn't
+  learnt yet (the server kept the slot empty), and once it was, "take iron_ingot" took his own iron back from an input slot
+  (now the window's output first: stage 2144); then one iron at a time, an invented "gui until ..." step, and the 150 s ran
+  out. Open: knowing that a table outputs only what was learnt (its own text says nothing), and taking all at once.
 - **His client's limits.** It can't run a mod's client code, only its registered messages: what a client would display
   (its order, its filters) isn't known, only what the client was told. A thing a mod's data syncs to every client (all of
   ProjectE's EMC values, in a real join) counts as told, though that mod's own screen would list only learnt ones; the

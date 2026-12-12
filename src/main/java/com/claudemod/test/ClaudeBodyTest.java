@@ -10675,6 +10675,8 @@ public final class ClaudeBodyTest {
             case 2062: return st2062(stage, t, c, h, level, mock);
             case 2140: return st2140(stage, t, c, h, level, mock);
             case 2141: case 2142: return st2141(stage, t, c, h, level, mock);
+            case 2143: return st2143(stage, t, c, h, level, mock);
+            case 2144: return st2144(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -35431,6 +35433,47 @@ public final class ClaudeBodyTest {
                     check(forged.contains("failed") && forged.contains("shown 8 at most") && far.contains("failed") && far.contains("900") && sentAfter.equals(sent), "a forged count or slot was sent: " + forged + " | " + far + " | " + sentAfter);
                     pass(stage, t, "the vault's list heard, the pick sent from it and logged, 8 dust taken; a forged count and slot refused");
                 }
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2143: BLOCKS YOU CAN USE (Hands.inSight) names a mod's block that works by its own click code with no block entity and no window provider (ProjectE's transmutation table opens its window from its click: missing from the list, his planner read its recipe as a need to make one and never clicked it 8 blocks off; request 114 by chat, 12-12). The stand-in's altar is such a block: it is listed, after the stations (a chest), and not again among other mods' plain blocks; vanilla's own clickables (a lever) stay out, he knows those. */
+    private static boolean st2143(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), altar = h.absolutePos(new BlockPos(7, 2, 8)), chest = h.absolutePos(new BlockPos(7, 2, 10)), lever = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(altar, OtherMod.ALTAR.get().defaultBlockState(), 3); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(lever, Blocks.LEVER.defaultBlockState().setValue(net.minecraft.world.level.block.LeverBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 3); }
+        if (t[0] == 30) {
+            String use = com.claudemod.director.Hands.inSight(c), truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
+            String plain = truth.contains("PLAIN BLOCKS IN YOUR SIGHT") ? truth.substring(truth.indexOf("PLAIN BLOCKS IN YOUR SIGHT")) : "";
+            for (BlockPos q : new BlockPos[] {altar, chest, lever}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+            hEnd(c, level, o);
+            check(use.contains("othermod:altar"), "a mod's block that works by its own click (no block entity, no window provider) isn't among the blocks he can use: " + use);
+            check(use.indexOf("chest") >= 0 && use.indexOf("chest") < use.indexOf("othermod:altar"), "the stations don't come first: " + use);
+            check(!use.contains("lever"), "vanilla's own clickables crowd the list (a lever): " + use);
+            check(!plain.contains("othermod:altar"), "the altar is told twice, as a plain block too: " + plain);
+            pass(stage, t, "a mod's click-code block listed after the stations, not as a plain block; a lever left out");
+        }
+        return true;
+    }
+
+    private static String s2144Take = "";
+    /** Stage 2144: "gui take <item>" by name takes what the window made, not what he put in: a grindstone with his enchanted iron sword in slot 0 shows a plain one in its result slot 2, and the take gives the plain one (it gave back his own from slot 0; request 114 by chat, 12-12: "took iron_ingot from slot 0", his own iron, with the table's iron waiting in its output 11). In 20 s. */
+    private static boolean st2144(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), stone = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2144Take = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(stone, Blocks.GRINDSTONE.defaultBlockState().setValue(net.minecraft.world.level.block.GrindstoneBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 3);
+            ItemStack sw = new ItemStack(Items.IRON_SWORD); sw.enchant(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS), 1); c.getInventory().items.set(0, sw); }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "grindstone", 1, "gui", "put iron_sword 0", 1, "gui", "take iron_sword", 1, "gui", "close", 1), "take the enchantment off your sword");
+        if (t[0] > 30) {
+            if (c.lastSkillLine != null && c.lastSkillLine.startsWith("gui take")) s2144Take = c.lastSkillLine;
+            boolean plain = c.inventory.count(x -> x.is(Items.IRON_SWORD) && !x.isEnchanted()) > 0, enchanted = c.inventory.count(x -> x.is(Items.IRON_SWORD) && x.isEnchanted()) > 0;
+            if (!s2144Take.isEmpty() && hIdle(c) || t[0] >= 30 + 20 * 20) {
+                c.closeContainer(); level.setBlock(stone, Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o);
+                check(plain && !enchanted, "the take by name gave back what he put in, not what the grindstone made (plain " + plain + ", enchanted " + enchanted + "): " + s2144Take);
+                pass(stage, t, "a grindstone's result taken by name: the sword came out plain");
             }
         }
         return true;

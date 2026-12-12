@@ -199,7 +199,7 @@ public final class Lore {
         ServerLevel level = g.serverLevel(); net.minecraft.core.BlockPos me = g.blockPosition(); Map<net.minecraft.world.level.block.Block, net.minecraft.core.BlockPos> near = new LinkedHashMap<>();
         for (net.minecraft.core.BlockPos p : net.minecraft.core.BlockPos.betweenClosed(me.offset(-10, -3, -10), me.offset(10, 4, 10))) {
             var b = level.getBlockState(p).getBlock(); String ns = BuiltInRegistries.BLOCK.getKey(b).getNamespace(); if (ns.equals("minecraft") || ns.equals(ClaudeMod.MODID)) continue;
-            if (level.getBlockState(p).hasBlockEntity() || level.getBlockState(p).getMenuProvider(level, p) != null) continue; // (those are in BLOCKS YOU CAN USE: Hands.inSight)
+            if (Hands.usable(level, p, level.getBlockState(p)) > 0) continue; // (those are in BLOCKS YOU CAN USE: Hands.inSight)
             net.minecraft.core.BlockPos had = near.get(b); if (had != null && had.distSqr(me) <= p.distSqr(me)) continue;
             if (com.claudemod.entity.life.FarSight.seeCell(g, level, p) != null) near.put(b, p.immutable()); // (by his own eyes only)
         }

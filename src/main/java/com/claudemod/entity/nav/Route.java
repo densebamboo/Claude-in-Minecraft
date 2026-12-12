@@ -49,9 +49,40 @@ public final class Route {
     private static final Map<UUID, Active> active = new HashMap<>(); // the latest
     private static final Map<UUID, List<Active>> routes = new HashMap<>(); // every route whose end is still queued (or walked), oldest first
     private static final Map<UUID, java.util.LinkedHashMap<BlockPos, Integer>> trail = new HashMap<>(); // the cells he's walked through lately (the last 4000), when
+    // His trail is his own way there and back: kept per dimension through a portal and across a relaunch (live 03:09 and 03:33 12-12 World 19: 470 blocks bored and bridged out to the warped forest, the trail gone at a relaunch and at each crossing, "his trail (1770 cells) comes within 291 of the goal", home by a new tunnel at half a block a second and every trip out the same again; stage 2116)
+    private static final Map<UUID, Map<String, List<BlockPos>>> parked = new HashMap<>(); // his trails in the dimensions he isn't in, oldest cell first
+    private static final Map<UUID, String> trailDim = new HashMap<>(); // the dimension the trail in hand is of
+    private static final int OLD = 1000000; // (a kept trail's cells are stamped this long ago, in their order: his way on record, never "the last minutes" a drowning escape or a way-in check asks for)
+    private static String dimKey(ClaudeEntity g) { return g.level().dimension().location().toString(); }
+    private static java.util.LinkedHashMap<BlockPos, Integer> newTrail() { return new java.util.LinkedHashMap<>(512, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<BlockPos, Integer> e) { return size() > 4000; } }; }
+    private static List<BlockPos> inOrder(java.util.LinkedHashMap<BlockPos, Integer> m) { List<Map.Entry<BlockPos, Integer>> es = new ArrayList<>(m.entrySet()); es.sort(Map.Entry.comparingByValue()); List<BlockPos> out = new ArrayList<>(es.size()); for (var e : es) out.add(e.getKey()); return out; }
+    private static java.util.LinkedHashMap<BlockPos, Integer> restamped(ClaudeEntity g, List<BlockPos> cells) { var m = newTrail(); int n = cells.size(); for (int i = 0; i < n; i++) m.put(cells.get(i), g.tickCount - OLD - (n - i)); return m; }
+    /** Through a portal (or any move to another dimension): the trail he walked there is kept, the one he walked here before is his again. */
+    public static void changedDimension(ClaudeEntity g) {
+        String to = dimKey(g), from = trailDim.put(g.getUUID(), to); if (to.equals(from)) return;
+        var by = parked.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); var cur = trail.remove(g.getUUID()); near.remove(g.getUUID());
+        if (cur != null && from != null && !cur.isEmpty()) by.put(from, inOrder(cur));
+        List<BlockPos> back = by.remove(to); if (back != null && !back.isEmpty()) trail.put(g.getUUID(), restamped(g, back));
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] into {}: his trail in {} kept ({} cells), his trail here from before {} cells (Route.changedDimension)", to, from, cur == null ? 0 : cur.size(), back == null ? 0 : back.size());
+    }
+    public static net.minecraft.nbt.CompoundTag save(ClaudeEntity g) {
+        var tag = new net.minecraft.nbt.CompoundTag(); Map<String, List<BlockPos>> all = new HashMap<>(parked.getOrDefault(g.getUUID(), Map.of()));
+        var cur = trail.get(g.getUUID()); if (cur != null && !cur.isEmpty()) all.put(trailDim.getOrDefault(g.getUUID(), dimKey(g)), inOrder(cur));
+        for (var e : all.entrySet()) tag.putLongArray(e.getKey(), e.getValue().stream().mapToLong(BlockPos::asLong).toArray());
+        return tag;
+    }
+    public static void load(ClaudeEntity g, net.minecraft.nbt.CompoundTag tag) {
+        String here = dimKey(g); var by = parked.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); int n = 0;
+        for (String k : tag.getAllKeys()) { List<BlockPos> cells = new ArrayList<>(); for (long l : tag.getLongArray(k)) cells.add(BlockPos.of(l)); if (cells.isEmpty()) continue; n += cells.size();
+            var cur = trail.get(g.getUUID());
+            if (k.equals(here)) { if (cur == null || cur.isEmpty()) { trail.put(g.getUUID(), restamped(g, cells)); trailDim.put(g.getUUID(), here); } } // (memory still in hand: a reload in the same run never rewinds it)
+            else by.putIfAbsent(k, cells); }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} trail cell(s) in {} dimension(s) from his saved state (Route.load)", n, tag.getAllKeys().size());
+    }
     /** Every tick he's on a job: the cell he's in, on his trail (a leg of a route he walked through, whatever walk took him there, is passed). */
     public static void step(ClaudeEntity g) {
-        var m = trail.computeIfAbsent(g.getUUID(), k -> new java.util.LinkedHashMap<>(512, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<BlockPos, Integer> e) { return size() > 4000; } });
+        { String d = dimKey(g), was = trailDim.get(g.getUUID()); if (was == null) trailDim.put(g.getUUID(), d); else if (!was.equals(d)) changedDimension(g); }
+        var m = trail.computeIfAbsent(g.getUUID(), k -> newTrail());
         BlockPos p = g.blockPosition().immutable();
         boolean wet = g.isInWater() || !g.level().getFluidState(p).isEmpty() || g.onClimbable(); // (water cells stay: the drowning escape swims back along them; ladders and vines too)
         if (!wet && g.onGround()) { BlockPos on = g.getOnPos(); if (g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty() && g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty() && !g.level().getBlockState(on).getCollisionShape(g.level(), on).isEmpty()) p = on.above().immutable(); } // (on a ledge's edge his cell is already over the drop: the cell over the block holding him)
@@ -73,7 +104,7 @@ public final class Route {
     /** The cells he passed in the last {@code ticks}, newest first: the way he came (the drowning escape swims back along it). */
     public static boolean walked(ClaudeEntity g, BlockPos p) { var m = trail.get(g.getUUID()); return m != null && m.containsKey(p); }
     public static void trailForTest(ClaudeEntity g, int[][] rows) { var m = new java.util.LinkedHashMap<BlockPos, Integer>(512, 0.75f, true); for (int[] r : rows) m.put(new BlockPos(r[1], r[2], r[3]), g.tickCount + r[0]); trail.put(g.getUUID(), m); } // (tests: a live trail, {ticks before now, x, y, z})
-    public static void forgetTrail(ClaudeEntity g) { trail.remove(g.getUUID()); near.remove(g.getUUID()); } // (another dimension: its cells are nowhere here)
+    public static void forgetTrail(ClaudeEntity g) { trail.remove(g.getUUID()); near.remove(g.getUUID()); parked.remove(g.getUUID()); trailDim.remove(g.getUUID()); } // (no trail at all, in any dimension: the tests' clean slate)
     public static List<BlockPos> wayBack(ClaudeEntity g, int ticks) {
         List<BlockPos> out = new ArrayList<>(); var m = trail.get(g.getUUID()); if (m == null) return out;
         List<Map.Entry<BlockPos, Integer>> es = new ArrayList<>(); for (var e : m.entrySet()) if (g.tickCount - e.getValue() <= ticks && e.getValue() <= g.tickCount) es.add(e); // (entrySet, never get: the map is access-ordered, oldest visit first)

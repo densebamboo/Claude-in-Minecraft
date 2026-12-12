@@ -11485,6 +11485,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2117: return st2117(stage, t, c, h, level, mock);
+            case 2116: return st2116(stage, t, c, h, level, mock);
             case 2114: return st2114(stage, t, c, h, level, mock);
             case 2113: return st2113(stage, t, c, h, level, mock);
             case 2112: return st2112(stage, t, c, h, level, mock);
@@ -43101,6 +43103,7 @@ public final class ClaudeBodyTest {
             c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
         }
         if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80, 24, 24))) e.discard(); // (the roots and fungus the arena's own building knocked loose: his sweeps went 15 blocks after them, the stage timed that and not his stock-up)
             c.tasks.add(new com.claudemod.entity.life.Task.Bore(o.offset(52, 0, 0), o.getY())); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(52, 0, 0), 0.8)); s2114T = t[0]; }
         if (t[0] > 20) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
         if (s2114T > 0) { int dx = c.blockPosition().getX() - o.getX(); if (dx >= 4) s2114Out = true; else if (dx <= 0 && s2114Out) { s2114Out = false; s2114Trips++; } }
@@ -43115,6 +43118,76 @@ public final class ClaudeBodyTest {
             check(trips <= 1, trips + " trips back to the rock for blocks once out over the gap (across in " + s + " s): a player mines what the stretch takes in one go");
             check(s <= 100, "across in " + s + " s (" + trips + " trip(s) back): a player's 48 blocks of floor is about a minute");
             pass(stage, t, "48 across in " + s + " s, " + trips + " trip(s) back to the rock");
+        }
+        return true;
+    }
+    /** Stage 2116 (live 03:09 and 03:33 12-12 World 19: his way out to the warped forest, 470 blocks bored and bridged, was forgotten at a relaunch and again at each portal crossing: "his trail (1770 cells) comes within 291 of the goal", home by a new tunnel at half a block a second, and the next trip out the same work again). Here: 40 blocks walked in the Nether; out to the overworld and back; then a relaunch (saved, memory gone, read back): his own way along it is on record both times. */
+    private static String s2116A, s2116B;
+    private static boolean st2116(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12800, 70, 9100), far = o.offset(0, 0, 40);
+        if (t[0] == 1) { scenarioReset(c); s2116A = null; s2116B = null; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int cz = 0; cz <= 48; cz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(0, 0, cz)), 2, o.offset(0, 0, cz));
+        if (t[0] == 5) {
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 44; z++) for (int y = -2; y <= 4; y++) nl.setBlock(o.offset(x, y, z), (y < 0 || y == 4 || Math.abs(x) == 3 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+            nsKit(c); c.prefs.put("stay_close", "no");
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] > 5) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); c.tasks.clear(); }
+        if (t[0] == 15) { com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); // his walk out: 40 along the tunnel
+            for (int z = 0; z <= 40; z++) { c.setPos(o.getX() + 0.5, o.getY(), o.getZ() + z + 0.5); com.claudemod.entity.nav.Route.step(c); } }
+        if (t[0] == 17) { check(com.claudemod.entity.nav.NetherRoute.road(c, nl, far, o) != null, "the stage's own trail gives no way of his back along it: it proves nothing");
+            BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); } // out through to the overworld
+        if (t[0] == 40) { c.teleportTo(nl, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; } // and back in where he left
+        if (t[0] == 60) {
+            var p1 = com.claudemod.entity.nav.NetherRoute.road(c, nl, c.blockPosition(), o); s2116A = p1 == null ? null : (int) p1.seconds() + " s";
+            c.saveMine(mock[0]); com.claudemod.entity.nav.Route.forgetTrail(c); c.loadMineTest(mock[0]); // (a relaunch: saved, memory gone, read back)
+            var p2 = com.claudemod.entity.nav.NetherRoute.road(c, nl, c.blockPosition(), o); s2116B = p2 == null ? null : (int) p2.seconds() + " s";
+            String a = s2116A, b = s2116B, at = c.blockPosition().toShortString();
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 44; z++) for (int y = -2; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            com.claudemod.entity.nav.Route.forgetTrail(c); nsHome(c, h, level);
+            check(a != null, "back in the Nether where he left it (at " + at + "): no way of his own to where his 40-block walk began; the trail went at the crossing");
+            check(b != null, "after a relaunch: no way of his own back along the 40 blocks he walked; the trail isn't in his saved state");
+            pass(stage, t, "his way back along his trail: after the crossing ~" + a + ", after a relaunch ~" + b);
+        }
+        return true;
+    }
+    /** Stage 2117 (live 03:53-03:58 12-12 World 19: in a pit he'd dug for cobblestone 7 under the surface, 124 from his mine and 84 over its nearest row, the step under his own stairs dug out; sent to his mine's chest, "7 under the surface, the walk to 37, 59, -49 124 off: dig up from here first" queued the same walk again, 5.5 min stood there till a new plan sent him somewhere near). Here: his mine 130 east, him in a pocket 7 under a hill's top with the stairs' bottom step gone, no trail, sent to a cell of his mine's row. He's out under the sky inside a minute. */
+    private static int s2117T;
+    private static boolean st2117(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(21400, 80, 19900); int top = o.getY() + 14; BlockPos pit = new BlockPos(o.getX() - 130, top + 1 - 7, o.getZ());
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -144; k <= 64; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { lnReset(c); c.commandActive = false; s2117T = -1; }
+        if (t[0] == 10) {
+            for (int x = -4; x <= 64; x++) for (int z = -6; z <= 6; z++) for (int y = -34; y <= 14; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            var E = net.minecraft.core.Direction.EAST;
+            var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 56, null)); b.invalidate();
+            for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) level.setBlock(f.above(yy), Blocks.AIR.defaultBlockState(), 2);
+            for (int x = -10; x <= 46; x++) for (int z = -9; z <= 12; z++) for (int y = pit.getY() - 4; y <= top + 6; y++) level.setBlock(new BlockPos(pit.getX() + x, y, pit.getZ() + z), (y <= top ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); // the hill, open sky over it
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int yy = 0; yy < 2; yy++) level.setBlock(pit.offset(x, yy, z), Blocks.AIR.defaultBlockState(), 2); // the pocket he dug
+            for (int yy = 2; yy <= 4; yy++) level.setBlock(pit.offset(0, yy, 1), Blocks.AIR.defaultBlockState(), 2); // the head room where the bottom step stood
+            for (int k = 1; pit.getY() + 1 + k <= top + 1; k++) for (int yy = 0; yy < 3; yy++) level.setBlock(pit.offset(0, 1 + k + yy, 1 + k), Blocks.AIR.defaultBlockState(), 2); // his stairs up south: the first one he can stand on is 2 over the pocket's floor
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.mineFace = b.rows().get(55).first(); c.mineIsTunnel = true; com.claudemod.director.ClaudeLife.bpSync(c); level.setDayTime(1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 9)); c.getInventory().add(new ItemStack(Items.DIRT, 10));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, pit.getX() + 0.5, pit.getY(), pit.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no"); c.prefs.put("torches_while_digging", "no"); mock[0].teleportTo(level, pit.getX() + 0.5, top + 40, pit.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true; c.lastStep = null; c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 20) { com.claudemod.entity.nav.Route.forgetTrail(c); c.tasks.clear(); c.tasks.add(new Task.GoTo(c.blueprint.rows().get(52).first().immutable(), 1.0)); s2117T = t[0]; }
+        if (s2117T > 0 && t[0] > s2117T + 2) {
+            c.nextPlanTick = c.tickCount + 20 * 600;
+            boolean out = c.getBlockY() >= top && level.canSeeSky(c.blockPosition().above()) && c.onGround();
+            if (out || t[0] - s2117T > 20 * 90) {
+                String now = c.currentTask + " " + c.tasks; String at = c.blockPosition().toShortString(); double secs = (t[0] - s2117T) / 20.0;
+                c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.prefs.remove("mine_model"); c.mineFace = null; c.mineShape = null; c.mineCells.clear(); c.mineSpine.clear(); c.prefs.remove("stay_close"); c.prefs.remove("torches_while_digging");
+                for (int x = -4; x <= 64; x++) for (int z = -6; z <= 6; z++) for (int y = -34; y <= 14; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                for (int x = -10; x <= 46; x++) for (int z = -9; z <= 12; z++) for (int y = pit.getY() - 4; y <= top + 6; y++) level.setBlock(new BlockPos(pit.getX() + x, y, pit.getZ() + z), Blocks.AIR.defaultBlockState(), 2);
+                BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+                check(out, "still in his pit after 90 s (at " + at + ", the hill's top at y " + (top + 1) + "): " + (now.length() > 220 ? now.substring(0, 220) : now));
+                check(secs <= 60, "out of the pit in " + secs + " s: his own stairs are 2 up beside him, a player is out in 10");
+                pass(stage, t, "out of his pit under the sky in " + secs + " s, at " + at);
+            }
         }
         return true;
     }

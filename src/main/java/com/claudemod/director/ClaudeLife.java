@@ -12087,7 +12087,8 @@ public final class ClaudeLife {
 
     /** A flat spot for a fresh frame near the lava: 4 cells of level ground, 5 high of air, a free row in front for his pillars, no lava within 3. Sets the origin and axis. */
     static boolean portalSite(ClaudeEntity g, ServerLevel level, BlockPos lava) {
-        BlockPos best = null; Direction bestAlong = null; double bd = Double.MAX_VALUE;
+        BlockPos best = null; Direction bestAlong = null; double bd = Double.MAX_VALUE, bestCrowd = 0, nearest = Double.MAX_VALUE; BlockPos nearestO = null;
+        List<BlockPos> keep = layoutKeep(g, level, lava, "portal");
         for (Direction along : new Direction[] {Direction.EAST, Direction.SOUTH}) {
             Direction front = along.getCounterClockWise();
             for (int dx = -14; dx <= 14; dx++) for (int dz = -14; dz <= 14; dz++) {
@@ -12112,11 +12113,15 @@ public final class ClaudeLife {
                 BlockPos pit = o.relative(front, 2).relative(along, -1).below();
                 if (ok && (!isSolidAt(level, pit) || isSolidAt(level, pit.above()) || lavaWithin(level, pit, 2))) ok = false;
                 if (!ok) continue;
-                double dh = o.distSqr(g.blockPosition());
-                if (dh < bd) { bd = dh; best = o; bestAlong = along; }
+                BlockPos far = o.relative(along, 3).relative(front, 2); // (the frame's row, the front wall's and the pillars': the ground the cast takes)
+                double crowd = layoutCrowd(keep, Math.min(o.getX(), far.getX()), Math.min(o.getZ(), far.getZ()), Math.max(o.getX(), far.getX()), Math.max(o.getZ(), far.getZ()), o.getY());
+                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8); // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
+                if (walk < nearest) { nearest = walk; nearestO = o; }
+                if (dh < bd) { bd = dh; best = o; bestAlong = along; bestCrowd = crowd; }
             }
         }
         if (best == null) return false;
+        if (!keep.isEmpty() && !best.equals(portalOrigin)) ClaudeMod.LOGGER.info("[Claude decide] portal site: {} along {} ({} blocks off, {} short of clear room){}: of the flat spots 5-14 off, the nearest that leaves his mine's door, his house and anyone's things their room (ClaudeLife.portalSite)", best.toShortString(), bestAlong.getName(), (int) Math.sqrt(best.distSqr(g.blockPosition())), (int) bestCrowd, nearestO != null && !nearestO.equals(best) ? "; the nearest flat spot, " + nearestO.toShortString() + ", " + (int) nearest + " off, crowds them" : "");
         portalOrigin = best.immutable(); portalAlong = bestAlong;
         return true;
     }
@@ -12363,17 +12368,22 @@ public final class ClaudeLife {
         BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
         List<BlockPos> theirs = PlayerProfile.placedBy(player); BlockPos theirBed = bed(player);
         HouseBlueprint best = null; double bestScore = -1e9;
+        // base, mine and portal are one layout (the user 12-11): the house goes where his trips start and end, by the walks to his mine's door and his portal, with room left for both
+        final boolean hasMine = g.blueprint != null && !g.blueprint.isEmpty() || g.stairStart != null;
+        final BlockPos mineDoor = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.outside() : hasMine ? around : null;
+        BlockPos portal0 = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? hisPortal.get(g.getUUID()) : null; if (portal0 != null && portal0.distSqr(around) > 96 * 96) portal0 = null; // (a portal a long way off is no part of this layout)
+        final BlockPos portal = portal0; final List<BlockPos> keep = layoutKeep(g, level, around, "house");
+        final BlockPos hub = portal == null ? around : new BlockPos((around.getX() + portal.getX()) / 2, around.getY(), (around.getZ() + portal.getZ()) / 2);
+        List<Object[]> ranked = new ArrayList<>(); // {house, score, straight walk}
+        final double perBlock = com.claudemod.entity.life.Weights.w("layout.site_trips", 12) * 2 / com.claudemod.entity.life.Decide.sprint(); // what a block of walk between his house and his mine's door or portal costs, over the trips he'll make
         for (int dx = -48; dx <= 48; dx += 3) for (int dz = -48; dz <= 48; dz += 3) {
             int x = around.getX() + dx, z = around.getZ() + dz;
             int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
             BlockPos c = new BlockPos(x, y, z);
-            boolean mineEntrance = g.blueprint != null && !g.blueprint.isEmpty() || g.stairStart != null;
-            if (mineEntrance && c.distSqr(around) < 10 * 10) continue; // not on top of the entrance (with no mine yet, "around" is just where he stands)
             boolean nearTheirs = theirBed != null && theirBed.distSqr(c) < 16 * 16; for (BlockPos t : theirs) if (t.distSqr(c) < 24 * 24) { nearTheirs = true; break; }
             if (!nearTheirs) for (BlockPos t : com.claudemod.entity.life.BaseChoice.book(g).keySet()) if (t.distSqr(c) < 24 * 24) { nearTheirs = true; break; } // (anyone's chests and stations on his book, from before this session too)
-            { BlockPos op = hisPortal.get(g.getUUID()); if (op != null && c.distSqr(op) < 14 * 14) continue; } // not on his portal either (the user 12-11: base, mine and portal each sited with room for the others)
             if (nearTheirs) continue;
-            Direction toMine = Direction.getNearest(around.getX() - x, 0, around.getZ() - z);
+            Direction toMine = Direction.getNearest(hub.getX() - x, 0, hub.getZ() - z); // (the door toward where his trips go: his mine's door, or between it and his portal)
             for (Direction f : new Direction[] {toMine, toMine.getClockWise(), toMine.getCounterClockWise(), toMine.getOpposite()}) {
                 HouseBlueprint h = new HouseBlueprint(c.relative(f.getCounterClockWise(), -3).relative(f.getOpposite(), -3), f); // c is the centre: origin = front-left corner
                 h.storeRoom = room;
@@ -12382,11 +12392,29 @@ public final class ClaudeLife {
                 if (overMine) continue;
                 int logs = findAll(level, c, 24, b -> b.is(BlockTags.LOGS), 64).size();
                 int animals = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, new net.minecraft.world.phys.AABB(c).inflate(32, 8, 32), a -> a.isAlive()).size();
-                double score = Math.min(logs, 32) * 1.0 + Math.min(animals, 6) * 2.0 - Math.sqrt(c.distSqr(around)) / 8.0 + (f == toMine ? 3 : 0);
+                BlockPos door = h.outside(), n0 = h.cell(-1, -1, 0), n1 = h.cell(HouseBlueprint.W, h.depth(), 0);
+                double walk = (mineDoor != null ? Math.sqrt(door.distSqr(mineDoor)) : Math.sqrt(c.distSqr(around))) + (portal != null ? Math.sqrt(door.distSqr(portal)) : 0);
+                double crowd = layoutCrowd(keep, Math.min(n0.getX(), n1.getX()), Math.min(n0.getZ(), n1.getZ()), Math.max(n0.getX(), n1.getX()), Math.max(n0.getZ(), n1.getZ()), y);
+                double score = Math.min(logs, 32) * com.claudemod.entity.life.Weights.w("layout.site_log_s", 1.5) + Math.min(animals, 6) * 3.0 - walk * perBlock - crowd * 4 * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) + (f == toMine ? 5 : 0); // in seconds of his time: the walks over the trips he'll make from it, the trees and animals by it, the room it leaves
+                ranked.add(new Object[] {h, score, walk});
                 if (score > bestScore) { bestScore = score; best = h; }
             }
         }
-        return best;
+        if (best == null || mineDoor == null && portal == null) return best;
+        // the few best by the straight line, measured again by the real walk over the land (a ravine or a lake between a site and his mine's door is no short trip)
+        ranked.sort((a, b0) -> Double.compare((double) b0[1], (double) a[1]));
+        HouseBlueprint pick = best; double pickScore = -1e9; List<String> said = new ArrayList<>();
+        for (Object[] r : ranked.subList(0, Math.min(4, ranked.size()))) {
+            HouseBlueprint h = (HouseBlueprint) r[0]; double real = 0; String legs = "";
+            for (BlockPos to : new BlockPos[] {mineDoor, portal}) { if (to == null) continue;
+                double line = Math.sqrt(h.outside().distSqr(to)), len = com.claudemod.entity.nav.Route.walkLength(g, level, h.outside(), to, Math.max(64, line * 4), 4);
+                real += len < 0 ? line * 4 : len; legs += (legs.isEmpty() ? "" : ", ") + (to == mineDoor ? "mine door " : "portal ") + (len < 0 ? "no walk found (" + (int) line + " in a line)" : (int) len + " blocks"); }
+            double sc = (double) r[1] + (double) r[2] * perBlock - real * perBlock;
+            said.add(h.centre().toShortString() + " facing " + h.facing.getName() + ": " + legs + ", score " + String.format("%.1f", sc));
+            if (sc > pickScore) { pickScore = sc; pick = h; }
+        }
+        ClaudeMod.LOGGER.info("[Claude decide] house site{}: {}: {} (ClaudeLife.hbChooseSite)", room ? " (with its storage room)" : "", String.join("; ", said), pick.centre().toShortString());
+        return pick;
     }
 
     /** build_my_place in blueprint mode: the site once, then the house in stages from what he has; what he lacks is gathered by the skill, never substituted (the user: block choice is important). */
@@ -12572,6 +12600,34 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] house: {} fix(es) ({})", ts.size(), h.stage(level));
     }
     /** store, sharing a base: his things into their storage, like with like (BaseChoice.sharedChestFor), when it's nearer than a chest of his own; null: not sharing, or nothing of theirs within 64. */
+    /**
+     * What a new build of his keeps clear of (the user 12-11: "he should have some spatial reasoning in regards to where he builds his
+     * base relative to his mine and his portal, and vice versa"; "he built his portal like touching the frame of his mine"): his mine's
+     * shell from its door up with the walk out of that door, his house, his portal's frame, every chest and station on his owner book;
+     * those within 48 of the spot, less the kind being sited. Overworld only (they are all overworld places).
+     */
+    static List<BlockPos> layoutKeep(ClaudeEntity g, ServerLevel level, BlockPos near, String self) {
+        List<BlockPos> keep = new ArrayList<>();
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || near == null) return keep;
+        if (!"mine".equals(self) && g.blueprint != null && !g.blueprint.isEmpty()) {
+            MineBlueprint b = g.blueprint; int ey = b.entrance.getY();
+            for (BlockPos q : b.roles().keySet()) if (q.getY() >= ey - 2 && q.distSqr(near) <= 48 * 48) keep.add(q);
+            Direction out = b.segments.get(0).dir.getOpposite();
+            for (int k = 1; k <= 6; k++) for (int s0 = -1; s0 <= 1; s0++) keep.add(b.entrance.relative(out, k).relative(out.getClockWise(), s0)); // the walk out of its door
+        }
+        if (!"house".equals(self) && g.house != null) for (BlockPos q : g.house.cells().keySet()) if (q.distSqr(near) <= 48 * 48) keep.add(q);
+        if (!"portal".equals(self)) { BlockPos op = hisPortal.get(g.getUUID()); if (op != null && op.distSqr(near) <= 48 * 48) for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) keep.add(op.offset(i, 0, j)); }
+        for (var e : com.claudemod.entity.life.BaseChoice.book(g).entrySet()) if (e.getValue().dim().equals(level.dimension().location().toString()) && e.getKey().distSqr(near) <= 48 * 48) keep.add(e.getKey());
+        return keep;
+    }
+    /** How many blocks a footprint (x0..x1, z0..z1 at about y) falls short of layout.clear_blocks of room from the nearest thing it keeps clear of (on top of it: one more). */
+    static double layoutCrowd(List<BlockPos> keep, int x0, int z0, int x1, int z1, int y) {
+        double clear = com.claudemod.entity.life.Weights.w("layout.clear_blocks", 5), worst = 0;
+        for (BlockPos q : keep) { if (Math.abs(q.getY() - y) > 8) continue;
+            int gap = Math.max(Math.max(x0 - q.getX(), q.getX() - x1), Math.max(z0 - q.getZ(), q.getZ() - z1));
+            worst = Math.max(worst, gap <= 0 ? clear + 1 : clear - gap); }
+        return Math.max(0, worst);
+    }
     /** A lantern of his house further off than a torch task reaches from: the walk to under it first (the storage room's, asked from the living room 8 off, was dropped as "moved on from that dark spot" and asked again every round: stage 2050). */
     private static List<Task> withTorchWalks(ClaudeEntity g, List<Task> ts) {
         List<Task> out = new ArrayList<>();

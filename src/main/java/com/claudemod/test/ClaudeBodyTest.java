@@ -10792,6 +10792,8 @@ public final class ClaudeBodyTest {
             case 2050: return st2050(stage, t, c, h, level, mock);
             case 2051: return st2051(stage, t, c, h, level, mock);
             case 2052: return st2052(stage, t, c, h, level, mock);
+            case 2053: return st2053(stage, t, c, h, level, mock);
+            case 2054: return st2054(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -40606,6 +40608,91 @@ public final class ClaudeBodyTest {
             default -> {}
         }
         s2052Step++;
+        return true;
+    }
+    // ---- stages 2053-2054 (the user 12-11: "he should have some spatial reasoning in regards to where he builds his base relative to his mine and his portal, and vice versa"; "he built his portal like touching the frame of his mine"): base, mine and portal as one layout ----
+    /** The least Chebyshev gap in the flat between a footprint (x0..x1, z0..z1) and any of the cells. */
+    private static int layoutGap(java.util.Collection<BlockPos> cells, int x0, int z0, int x1, int z1) {
+        int gap = 999; for (BlockPos q : cells) gap = Math.min(gap, Math.max(Math.max(x0 - q.getX(), q.getX() - x1), Math.max(z0 - q.getZ(), q.getZ() - z1)));
+        return gap;
+    }
+    /** His mine's shell from its door up (arch and walk), and the walk out of the door (3 wide, 6 long). */
+    private static java.util.List<BlockPos> mineDoorCells(com.claudemod.entity.life.MineBlueprint bp) {
+        java.util.List<BlockPos> out = new java.util.ArrayList<>(); int ey = bp.entrance.getY();
+        for (BlockPos q : bp.roles().keySet()) if (q.getY() >= ey - 1) out.add(q);
+        net.minecraft.core.Direction o = bp.segments.get(0).dir.getOpposite();
+        for (int k = 1; k <= 6; k++) for (int s = -1; s <= 1; s++) out.add(bp.entrance.relative(o, k).relative(o.getClockWise(), s));
+        return out;
+    }
+    /** A mine blueprint with its door at o heading south, its arch built in cobble and its walk open (World 19's: door 37,71,-61, arch 35-38 x 71-73). */
+    private static com.claudemod.entity.life.MineBlueprint layoutMine(ClaudeEntity c, ServerLevel level, BlockPos o) {
+        var bp = new com.claudemod.entity.life.MineBlueprint(o, net.minecraft.core.Direction.SOUTH, 2, 4); bp.segments.get(0).n = 6; c.blueprint = bp; c.prefs.put("mine_model", "blueprint");
+        com.claudemod.director.ClaudeLife.bpSync(c);
+        for (var e : bp.roles().entrySet()) level.setBlock(e.getKey(), e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK ? Blocks.AIR.defaultBlockState() : bp.isArch(e.getKey()) ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2 | 16);
+        return bp;
+    }
+
+    /** Stage 2053 (live World 19; fix220 took him "up by his mine's door" to build the frame and portalSite then took the nearest flat spot, bare): his mine's door heading south with its arch, him 2 out of the door with the frame's 10 obsidian. Live the frame went up at 32-35,71-75,-62, its post against the arch at 35,-61 and across the walk out of the door. The frame goes where the door and its arch keep their room. */
+    private static boolean st2053(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41600, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 24);
+            var bp = layoutMine(c, level, o);
+            try { for (String f : new String[] {"portalOrigin", "portalAlong", "portalSlots", "portalPit"}) { var fld = com.claudemod.director.ClaudeLife.class.getDeclaredField(f); fld.setAccessible(true); fld.set(null, null); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            BlockPos out = bp.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "", 1));
+        }
+        if (t[0] < 12) return true;
+        BlockPos po; net.minecraft.core.Direction along;
+        try { var f1 = com.claudemod.director.ClaudeLife.class.getDeclaredField("portalOrigin"); f1.setAccessible(true); po = (BlockPos) f1.get(null); var f2 = com.claudemod.director.ClaudeLife.class.getDeclaredField("portalAlong"); f2.setAccessible(true); along = (net.minecraft.core.Direction) f2.get(null); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        if (po != null && along != null) {
+            BlockPos far = po.relative(along, 3);
+            int gap = layoutGap(mineDoorCells(c.blueprint), Math.min(po.getX(), far.getX()), Math.min(po.getZ(), far.getZ()), Math.max(po.getX(), far.getX()), Math.max(po.getZ(), far.getZ()));
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+            check(gap >= 4, "his portal's frame at " + po.toShortString() + " along " + along.getName() + " is " + gap + " from his mine's door, arch and the walk out of it (door " + c.blueprint.entrance.toShortString() + "): no room left between them; last: " + c.lastSkillLine);
+            try { for (String f : new String[] {"portalOrigin", "portalAlong", "portalSlots", "portalPit"}) { var fld = com.claudemod.director.ClaudeLife.class.getDeclaredField(f); fld.setAccessible(true); fld.set(null, null); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            c.blueprint = null; baseStageReset(c); nsHome(c, h, level);
+            pass(stage, t, "the frame's site at " + po.toShortString() + " leaves his mine's door, its arch and the walk out of it " + gap + " blocks of room");
+        } else if (t[0] >= 400) check(false, "portal site: no frame sited in 20 s with 10 obsidian on him by his mine's door: " + c.lastSkillLine);
+        return true;
+    }
+
+    /** Stage 2054: his mine's door, his lit portal 30 west of it, a grove 42 east. The house goes by the walks to the two (the old score took the trees: 30 logs outweighed a 60-block walk to his portal every trip), with room left for the door, its arch and the frame. */
+    private static boolean st2054(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41800, 140, 41000), portal = o.offset(-30, 0, -6);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) { BlockPos q = o.offset(cx * 32, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 4, q); }
+        if (t[0] == 1) { baseStageReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            basePlatform(level, o, 46);
+            layoutMine(c, level, o);
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 5; j++) level.setBlock(portal.offset(i - 1, j - 1, 0), (i == 0 || i == 3 || j == 0 || j == 4 ? Blocks.OBSIDIAN : Blocks.AIR).defaultBlockState(), 3); // his frame, its inside at the portal's own cell
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), portal);
+            for (int[] tr : new int[][] {{40, -4}, {43, -6}, {41, 0}, {44, 2}, {40, 5}, {43, -1}}) baseTree(level, o.offset(tr[0], 0, tr[1]));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            BlockPos out = c.blueprint.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.prefs.put("house_model", "blueprint");
+        }
+        if (t[0] != 30) return true;
+        var site = com.claudemod.director.ClaudeLife.hbChooseSite(c, mock[0], level);
+        check(site != null, "house site: none on a flat platform 93 across");
+        BlockPos door = site.outside(), mineDoor = c.blueprint.outside();
+        double toMine = Math.sqrt(door.distSqr(mineDoor)), toPortal = Math.sqrt(door.distSqr(portal)), apart = Math.sqrt(mineDoor.distSqr(portal));
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BlockPos q : site.cells().keySet()) { x0 = Math.min(x0, q.getX()); z0 = Math.min(z0, q.getZ()); x1 = Math.max(x1, q.getX()); z1 = Math.max(z1, q.getZ()); }
+        java.util.List<BlockPos> frame = new java.util.ArrayList<>(); for (int i = -1; i <= 2; i++) frame.add(portal.offset(i, 0, 0));
+        int gapMine = layoutGap(mineDoorCells(c.blueprint), x0, z0, x1, z1), gapPortal = layoutGap(frame, x0, z0, x1, z1);
+        String where = site + ": its door " + (int) toMine + " from his mine's door and " + (int) toPortal + " from his portal (the two are " + (int) apart + " apart); " + gapMine + " clear of the door and arch, " + gapPortal + " of the frame";
+        c.blueprint = null; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); baseStageReset(c); nsHome(c, h, level);
+        check(toMine + toPortal <= apart + 16, "house site off where his trips go: " + where);
+        check(gapMine >= 3 && gapPortal >= 3, "house site crowds his mine's door or his portal: " + where);
+        pass(stage, t, "the house sited by the walks to his mine's door and his portal, with room for both: " + where);
         return true;
     }
     /** Stage 1999: find_stronghold then light_end_portal, the stronghold found already. Live 02:43:25-02:43:49 12-10 World 18 on fix197: the plan [find_stronghold, light_end_portal] three times, each "find_stronghold -> done: stone bricks at 527, -12, 1567, the stronghold (3 throws)" and the plan cleared (a "done:" is a step with nothing to do: think again), light_end_portal never run; then "ask: ... want me to dig a staircase straight down?". As 1998, the plan as the planner writes it. 1998's text: the stronghold's bricks on his record, far under his feet. Live 02:36:05 12-10 World 18 at 524, 54, 1569 over the bricks found at 527, -12, 1567 (66 down): "light_end_portal -> failed: no stronghold corridor in sight ... (no stronghold bricks known or in sight within 24)" (the known brick dropped by its straight-line distance), then dig_down refused (his home mine's). A player digs down to the bricks he triangulated. Here: a stone column, a stronghold corridor in it 41 under him, a brick of it on his record. He gets down to it and in. */

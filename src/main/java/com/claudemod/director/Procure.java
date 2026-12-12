@@ -91,8 +91,8 @@ public final class Procure {
         if (SOURCES.get(Items.STRING) == null || !"get_string".equals(SOURCES.get(Items.STRING).skill())) SOURCES.put(Items.STRING, new Source("get_string", "string", -1, null)); // (live: the static block doesn't re-run on a hot push)
         if (SOURCES.get(Items.ARROW) == null || !"get_arrows".equals(SOURCES.get(Items.ARROW).skill())) SOURCES.put(Items.ARROW, new Source("get_arrows", "arrow", -1, null));
         if (SOURCES.get(Items.BLAZE_ROD) == null || !"blaze_rods".equals(SOURCES.get(Items.BLAZE_ROD).skill())) { SOURCES.put(Items.BLAZE_ROD, new Source("blaze_rods", "blaze_rod", -1, null)); SOURCES.put(Items.NETHER_WART, new Source("loot", "fortress", -1, null)); } if (SOURCES.get(Items.ENDER_PEARL) == null || !"ender_pearls".equals(SOURCES.get(Items.ENDER_PEARL).skill())) SOURCES.put(Items.ENDER_PEARL, new Source("ender_pearls", "ender_pearl", -1, null)); // (live: the static block doesn't re-run on a hot push)
-        Solver s = new Solver(g, level); long t0 = System.nanoTime();
-        if (s.golemMaybeD >= 0) { Solver dry = new Solver(g, level); dry.golemTrip = false; for (Map.Entry<Item, Integer> e : wants.entrySet()) if (dry.need(e.getKey(), e.getValue(), Set.of(), 0) != null) break; // the iron the whole plan wants, the golem left out: its trip is priced against that, not the first piece's share (D2D review 152442-23, live 15:23:59 11-11: "1 iron" priced, 23 wanted; stage 1562)
+        Solver s = new Solver(g, level); long t0 = System.nanoTime(); s.deadline = t0 + (long) (com.claudemod.entity.life.Weights.w("procure.plan_ms", 1000) * 1e6); // (the whole plan runs in one server tick: past this no new way is weighed, the quickest of those weighed taken. Live 09:44:55 12-12: a white bed weighed 1,780,297 needs over 474 s and froze the game; stage 2133)
+        if (s.golemMaybeD >= 0) { Solver dry = new Solver(g, level); dry.golemTrip = false; dry.deadline = s.deadline; for (Map.Entry<Item, Integer> e : wants.entrySet()) if (dry.need(e.getKey(), e.getValue(), Set.of(), 0) != null) break; // the iron the whole plan wants, the golem left out: its trip is priced against that, not the first piece's share (D2D review 152442-23, live 15:23:59 11-11: "1 iron" priced, 23 wanted; stage 1562)
           s.ironTotal = dry.steps.stream().filter(st -> st.skill().equals("smelt") && st.target().equals("iron_ingot")).mapToInt(Skills.Step::count).sum(); }
         for (Map.Entry<Item, Integer> e : wants.entrySet()) {
             String problem = s.need(e.getKey(), e.getValue(), Set.of(), 0);
@@ -186,6 +186,7 @@ public final class Procure {
             return out;
         }
 
+        long deadline = Long.MAX_VALUE; private boolean late; // (past the plan's time: the ways weighed so far are all it weighs)
         int needs; private static final Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet(); // (a way or a raw source is logged once a session, and again when it comes out otherwise: with 160 mods in, a plan logged a line for each of dozens of logs and ores, every plan)
         // how many needs this plan weighed; the raw sources it has logged (once each)
         /** One way to a thing as tried: what it left him, its steps, his time for it, and whether it takes a trip (anything past crafting and smelting what he carries). */
@@ -220,6 +221,7 @@ public final class Procure {
         /** Gets n of item into the plan. Null when it worked, else why not. */
         String need(Item item, int n, Set<Item> path, int depth) {
             needs++;
+            if (!late && (needs & 255) == 0 && System.nanoTime() > deadline) { late = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] the plan ran past its {} ms at {} needs weighed ({} at depth {}): no more ways weighed, the quickest of those weighed taken (Procure.need)", (int) com.claudemod.entity.life.Weights.w("procure.plan_ms", 1000), needs, Crafting.name(item), depth); }
             Key key = new Key(item, n, Map.copyOf(have), table, furnace, List.copyOf(steps), golemTrip, coalEither, ironTotal, noTrip);
             Set<Item> outer = asked; int outerReach = reach;
             known: for (Memo m : memo.getOrDefault(key, List.of())) {
@@ -272,6 +274,7 @@ public final class Procure {
                 if (wool < 3 * n) { int b = Math.min(n, have.remove(VILLAGE_BEDS)); steps.add(new Skills.Step("village_beds", "", b)); n -= b; if (n == 0) return null; }
             }
             if (depth > 8 || path.contains(item)) return "no way to get " + Crafting.name(item);
+            if (late) return "no time left in the plan to weigh a way to " + Crafting.name(item);
             Set<Item> deeper = new HashSet<>(path);
             deeper.add(item);
             if (item == Items.COAL && !coalEither && !path.contains(Items.CHARCOAL)) { coalEither = true; try { return needAny(Ingredient.of(Items.COAL, Items.CHARCOAL), n, path, depth); } finally { coalEither = false; } } // (coal for his kit, a torch or a furnace: charcoal does the same job, so the cheaper of the two in his time. The kit's "32 coal" went straight to a mine trip, charcoal never weighed: live 22:49 12-05, stage 1917)
@@ -352,7 +355,8 @@ public final class Procure {
                 have = new HashMap<>(snap0); table = table0; furnace = furnace0;
                 steps.subList(mark, steps.size()).clear();
                 boolean stays = grid && stays(opt); int n = stays ? 1 : n0;
-                String r = need(opt, n, path, depth);
+                Set<Item> sib = path; if (options.size() > 1) { sib = new HashSet<>(path); for (Item o : options) if (o != opt) sib.add(o); } // the slot's other options stand on the path while this one is worked out: one made from another (a white bed from a blue one and a dye, a wool from another colour's) is never quicker than that other in the slot itself, and every colour down every recolour to depth 8 froze the game for 474 s (live 09:44:55 12-12, stage 2133). What he has of them is still taken. shortcut: a conversion that gains count (one of them into several of another) is cut too, none in vanilla's multi-option slots; weigh it if a mod's tag has one
+                String r = need(opt, n, sib, depth);
                 if (r == null) {
                     if (stays) have.merge(opt, 1, Integer::sum);
                     double fetchS = chestDrawS(snap0); // (his chest's stock needs no step, but it is a walk: live 00:57 12-10 "craft oak_planks 8 (fetching 3 oak_log 516 blocks off)" with 64 spruce logs on him; stage 1995)
@@ -361,7 +365,7 @@ public final class Procure {
                         Map<Item, Integer> haveC = have; List<Skills.Step> stepsC = new ArrayList<>(steps.subList(mark, steps.size())); boolean tC = table, fC = furnace;
                         double secC = tripS(stepsC, steps.subList(0, mark)) + fetchS;
                         have = new HashMap<>(snap0); have.merge(opt, -chestPart, Integer::sum); table = table0; furnace = furnace0; steps.subList(mark, steps.size()).clear();
-                        String r2 = need(opt, n, path, depth);
+                        String r2 = need(opt, n, sib, depth);
                         double sec2 = Double.MAX_VALUE, fetch2 = 0;
                         if (r2 == null) { have.merge(opt, chestPart + (stays ? 1 : 0), Integer::sum); fetch2 = chestDrawS(snap0); sec2 = tripS(steps.subList(mark, steps.size()), steps.subList(0, mark)) + fetch2; }
                         if (sec2 < secC) { com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} made here (~{} s: {}), not fetched from his chest (~{} s) (Procure.needAny)", Crafting.name(opt), (int) sec2, describe(steps.subList(mark, steps.size())), (int) secC); fetchS = fetch2; }

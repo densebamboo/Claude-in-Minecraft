@@ -11486,6 +11486,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2133: return st2133(stage, t, c, h, level, mock);
             case 2131: return st2131(stage, t, c, h, level, mock);
             case 2130: return st2130(stage, t, c, h, level, mock);
             case 2129: return st2129(stage, t, c, h, level, mock);
@@ -44306,6 +44307,31 @@ public final class ClaudeBodyTest {
             check(deadNext == null, "the dragon dead: the rules still give a step of the run: " + deadNext);
             check(!dead.contains("NEXT: ") && !dead.contains("[ ] ") && dead.contains("the dragon is dead"), "the dragon dead: the card still reads a row open or a NEXT: " + dead);
             pass(stage, t, "the dragon dead: every row of the run behind him, nothing next, no step from the rules");
+        }
+        return true;
+    }
+
+    /** Stage 2133: a white bed with his wool a walk away, planned in a moment. Live 09:44:55 12-12 World 19: "obtain white_bed" at dusk, 3 white wool in his chests 27 and 86 off, planks on him: the plan came out right ("craft white_bed 1, fetching from my chests") after 474,613 ms in ONE server tick, 1,780,297 needs weighed: the wool way needs a walk, so every other way was weighed too, and a bed is also any other colour's bed and a dye, that bed any other bed and a dye, each wool any other wool and a dye, down to depth 8. The game stood frozen 7 min 55 s. Here: his live pack and the chest stock that bears on it (wool of five colours, bones, dyes, an orange bed) in a chest 27 off: the same plan, inside 750 ms. */
+    private static BlockPos s2133C;
+    private static boolean st2133(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 8)), chest = new BlockPos(me.getX() + 27, me.getY(), me.getZ());
+        if (t[0] == 1) { level.setChunkForced(chest.getX() >> 4, chest.getZ() >> 4, true); lnReset(c); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            level.setBlock(chest.below(), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2 | 16);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { int k = 0; for (ItemStack st : new ItemStack[] {new ItemStack(Items.WHITE_WOOL, 2), new ItemStack(Items.BONE_MEAL, 3), new ItemStack(Items.BONE_BLOCK, 7), new ItemStack(Items.STRING, 9), new ItemStack(Items.WHITE_WOOL, 7), new ItemStack(Items.BROWN_WOOL, 1), new ItemStack(Items.GRAY_WOOL, 2), new ItemStack(Items.LIGHT_GRAY_WOOL, 1), new ItemStack(Items.BLACK_WOOL, 1), new ItemStack(Items.BONE, 16), new ItemStack(Items.LAPIS_LAZULI, 64), new ItemStack(Items.WHITE_DYE, 1), new ItemStack(Items.INK_SAC, 1), new ItemStack(Items.LILAC, 1), new ItemStack(Items.ORANGE_BED, 1)}) box.setItem(k++, st); } // (his chests' stock that bears on it, live: wool of five colours, bones, bone meal and blocks, lapis, an ink sac, a lilac, an orange bed)
+            s2133C = chest.immutable(); c.storageChests.add(s2133C); c.myStations.add(s2133C); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, s2133C);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ACACIA_PLANKS, 3)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 64)); c.getInventory().add(new ItemStack(Items.BIRCH_LOG, 21)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.APPLE, 10)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); // (as live)
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 14) {
+            long a = System.nanoTime(); var plan = com.claudemod.director.Procure.plan(c, level, Items.WHITE_BED, 1); long ms = (System.nanoTime() - a) / 1_000_000;
+            String steps = String.valueOf(plan.steps()), fc = String.valueOf(plan.fromChests());
+            c.storageChests.remove(s2133C); c.myStations.remove(s2133C); com.claudemod.entity.life.ChestLedger.reset(c); level.setBlock(s2133C, Blocks.AIR.defaultBlockState(), 2 | 16); level.setChunkForced(s2133C.getX() >> 4, s2133C.getZ() >> 4, false);
+            c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            check(plan.problem() == null, "no plan for a white bed: " + plan.problem());
+            check(steps.contains("white_bed") && fc.contains("white_wool"), "a white bed not planned from the 3 white wool in his chest: " + steps + " from chests " + fc);
+            check(ms <= 750, "the white bed's plan took " + ms + " ms in one tick (750 at most, under the plan's own 1000 ms net; live it was 474,613): " + steps);
+            pass(stage, t, "a white bed from his chest's wool planned in " + ms + " ms: " + steps + " from chests " + fc); return true;
         }
         return true;
     }

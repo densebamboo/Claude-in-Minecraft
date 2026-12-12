@@ -237,8 +237,8 @@ public final class TempLedger {
     /** His dirt at p is a step into the hill, which may stay (the rule read off the block really there: his way may have planned another block). */
     public static boolean dirtHillStep(ClaudeEntity g, ServerLevel level, BlockPos p) { return dirtLike(level.getBlockState(p)) && hillStep(g, level, p); }
     static boolean hillStep(ClaudeEntity g, ServerLevel level, BlockPos p) {
-        if (!solid(level, p.below()) || has(g, p.below())) return false;
-        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (solid(level, n) && solid(level, n.above()) && !has(g, n) && !has(g, n.above())) return true; }
+        if (!solid(level, p.below()) || has(g, p.below()) || WatchBuild.ownsCell(g, p.below())) return false; // (on the floor of a build of his: no hill there)
+        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (solid(level, n) && solid(level, n.above()) && !has(g, n) && !has(g, n.above()) && !WatchBuild.ownsCell(g, n) && !(g.house != null && g.house.touches(n))) return true; } // (a wall of his own build is no hillside: his step up inside the cabin "into the hill: it may stay", stage 2055)
         return false;
     }
 

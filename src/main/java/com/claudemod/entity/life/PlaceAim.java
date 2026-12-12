@@ -142,9 +142,13 @@ public final class PlaceAim {
 
     public static boolean standable(ServerLevel level, BlockPos sp) {
         return level.getBlockState(sp).getCollisionShape(level, sp).isEmpty() && level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()
-                && !level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() && level.getFluidState(sp).isEmpty();
+                && !level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() && fullTop(level.getBlockState(sp.below()).getCollisionShape(level, sp.below())) && level.getFluidState(sp).isEmpty(); // (a top at the cell's full height: on a bed, a chest or a low slab his feet are below the cell he'd be walking to, and the walk never arrives: 45 s on his own bed, stage 2055)
     }
 
+    /** A top to stand on at the cell's full height, over its middle: not a bed, a chest or a low slab (his feet end up below the cell he'd walk to), nor a ladder, a fence or a pane (a sliver along one side). */
+    public static boolean fullTop(net.minecraft.world.phys.shapes.VoxelShape shape) {
+        return !shape.isEmpty() && shape.max(Direction.Axis.Y) >= 1.0 && shape.min(Direction.Axis.X) <= 0.3 && shape.max(Direction.Axis.X) >= 0.7 && shape.min(Direction.Axis.Z) <= 0.3 && shape.max(Direction.Axis.Z) >= 0.7;
+    }
     /** The face is the first thing his eyes meet on the way to that point (what the crosshair would be on). */
     static boolean firstSeen(ClaudeEntity g, ServerLevel level, Vec3 eye, BlockPos clicked, Direction face, Vec3 hit) {
         Vec3 in = hit.subtract(face.getStepX() * 0.05, face.getStepY() * 0.05, face.getStepZ() * 0.05);

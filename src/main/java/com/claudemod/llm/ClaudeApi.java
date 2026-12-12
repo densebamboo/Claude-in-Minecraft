@@ -150,6 +150,16 @@ public final class ClaudeApi {
     /** The log reviewer's read of a few minutes of his log (LogReviewer): {findings: [{what, expert, lines}]} as text. The cheap model, always. */
     public static CompletableFuture<String> review(String prompt, String log) { return complete(prompt, log, REVIEW_SCHEMA, "medium", "claude-haiku-5-5"); }
 
+    /** A build's design, written by his planner in his build language (BuildSpec.DOC) for a request and its site: one call a build. The spec as JSON text. */
+    public static CompletableFuture<String> design(String language, String ask) { return complete("You design buildings for a Minecraft player to build by hand, block by block, in survival. Answer with one build spec in this language and nothing else.\n\n" + language, ask, DESIGN_SCHEMA, "medium", Config.PLAN_MODEL.get()); }
+    private static final JsonObject DESIGN_SCHEMA = JsonParser.parseString("""
+            {"type": "object", "additionalProperties": false, "required": ["name", "palette", "ops"],
+             "properties": {"name": {"type": "string"},
+               "palette": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["role", "block"], "properties": {"role": {"type": "string"}, "block": {"type": "string"}}}},
+               "ops": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["op", "from", "to", "block", "type", "facing"],
+                 "properties": {"op": {"type": "string"}, "from": {"type": "array", "items": {"type": "integer"}}, "to": {"type": "array", "items": {"type": "integer"}}, "block": {"type": "string"}, "type": {"type": "string"}, "facing": {"type": "string"}}}}}}
+            """).getAsJsonObject();
+
     private static final JsonObject REVIEW_SCHEMA = JsonParser.parseString("""
             {"type": "object", "additionalProperties": false, "required": ["findings"],
              "properties": {"findings": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["what", "expert", "lines"],
@@ -186,7 +196,7 @@ public final class ClaudeApi {
                "new_goal": {"type": "string"},
                "plan_change": {"type": "string", "enum": ["none", "replace", "add_after", "do_first"]},
                "standing": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "value"],
-                 "properties": {"key": {"type": "string", "enum": ["torches_while_digging", "torch_every", "torch_side", "tunnel_width", "new_mine", "stay_close", "build_with", "pick_up_stations", "tunnel_height", "branch_every", "branch_length", "ongoing_job", "storage_at", "gear_before_caves", "mine_heading", "village_mode", "mine_model", "house_model", "diamonds_for", "base_role", "house_size"]},
+                 "properties": {"key": {"type": "string", "enum": ["torches_while_digging", "torch_every", "torch_side", "tunnel_width", "new_mine", "stay_close", "build_with", "pick_up_stations", "tunnel_height", "branch_every", "branch_length", "ongoing_job", "storage_at", "gear_before_caves", "mine_heading", "village_mode", "mine_model", "house_model", "diamonds_for", "base_role", "house_size", "house_at_mine"]},
                    "value": {"type": "string"}}}},
                "steps": {"type": "array", "items": {"type": "object", "additionalProperties": false,
                  "required": ["skill", "target", "count", "where"],

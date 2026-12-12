@@ -10798,6 +10798,10 @@ public final class ClaudeBodyTest {
             case 2052: return st2052(stage, t, c, h, level, mock);
             case 2053: return st2053(stage, t, c, h, level, mock);
             case 2054: return st2054(stage, t, c, h, level, mock);
+            case 2055: return st2055(stage, t, c, h, level, mock);
+            case 2056: return st2056(stage, t, c, h, level, mock);
+            case 2057: return st2057(stage, t, c, h, level, mock);
+            case 2058: return st2058(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -40843,6 +40847,195 @@ public final class ClaudeBodyTest {
         pass(stage, t, "the house sited by the walks to his mine's door and his portal, with room for both: " + where);
         return true;
     }
+    // ---- stages 2055-2057 (the user 12-11: "building as a real minecraft player can ... anything a user requests down to the T, as broad or specific the request is"): the general builder. A request or a need becomes a design (a spec in his build language), compiled to exact block states, set on its ground, gathered for, placed by hand and checked. ----
+    private static void buildKit(ClaudeEntity c, String wood) {
+        c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.lastSkillLine = null; c.failCount.clear();
+        java.util.function.BiConsumer<String, Integer> give = (id, n) -> { var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(id)); for (int left = n; left > 0; left -= 64) c.getInventory().add(new ItemStack(it, Math.min(64, left))); };
+        for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.TORCH, 16), new ItemStack(Items.WHITE_BED), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE, 2), new ItemStack(Items.CHEST, 10), new ItemStack(Items.GLASS_PANE, 16), new ItemStack(Items.LADDER, 16), new ItemStack(Items.DIRT, 48)}) c.getInventory().add(s);
+        give.accept("cobblestone", 192); give.accept(wood + "_planks", 320); give.accept(wood + "_log", 64); give.accept(wood + "_stairs", 192); give.accept(wood + "_door", 2); give.accept(wood + "_fence", 32);
+        c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no");
+    }
+    /** The blocks of a kind in a box, as a list. */
+    private static java.util.List<BlockPos> blocksIn(ServerLevel level, BlockPos a, BlockPos b, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> is) {
+        java.util.List<BlockPos> out = new java.util.ArrayList<>(); for (BlockPos q : BlockPos.betweenClosed(a, b)) if (is.test(level.getBlockState(q))) out.add(q.immutable()); return out;
+    }
+    private static String buildLine(ClaudeEntity c) { return String.valueOf(c.lastSkillLine); }
+
+    /** Stage 2055: an exact ask, built exactly: "a 7x9 spruce cabin, cobble base, door facing west, chimney". Seven wide across its front, nine deep, the front to the west with the door in it, the first course cobble and spruce above, a chimney up past the eave, closed over by its roof, every block as planned. */
+    private static int s2055At, s2055Done;
+    private static boolean st2055(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42000, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        if (t[0] == 10) {
+            basePlatform(level, o, 24); buildKit(c, "spruce");
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); // facing east: the cabin goes up east of him
+            mock[0].teleportTo(level, o.getX() - 2.5, o.getY(), o.getZ() + 0.5, -90f, 0f);
+            com.claudemod.director.ClaudeLife.command(c, mock[0], steps1("design_build", "a 7x9 spruce cabin, cobble base, door facing west, chimney", 1, "near_you"), "build me a spruce cabin", "replace");
+            s2055At = t[0]; s2055Done = 0;
+        }
+        if (t[0] < 40) return true;
+        if (t[0] % 1200 == 0) ClaudeMod.LOGGER.info("[Claude test] stage 2055 at {} ticks: {} tasks, last={}", t[0], c.tasks.size(), buildLine(c));
+        String line = buildLine(c); boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (line.startsWith("design_build") && line.contains(" -> failed") || t[0] >= 24000) check(false, "the cabin: " + (t[0] >= 24000 ? "not built in 20 min; " : "") + line);
+        if (!(line.startsWith("design_build") && line.contains(" -> done")) || !idle) return true;
+        BlockPos a = o.offset(-2, 0, -14), b = o.offset(22, 12, 14);
+        var doors = blocksIn(level, a, b, s -> s.is(Blocks.SPRUCE_DOOR) && s.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+        check(doors.size() == 1, "the cabin: " + doors.size() + " spruce door(s) in it, one asked");
+        BlockPos door = doors.get(0);
+        var walls = blocksIn(level, a.atY(o.getY()), b.atY(o.getY() + 2), s -> s.is(Blocks.SPRUCE_PLANKS) || s.is(Blocks.COBBLESTONE) || s.is(Blocks.SPRUCE_LOG) || s.is(Blocks.SPRUCE_DOOR) || s.is(Blocks.GLASS_PANE));
+        int x0 = 99999999, x1 = -99999999, z0 = 99999999, z1 = -99999999; for (BlockPos q : walls) { x0 = Math.min(x0, q.getX()); x1 = Math.max(x1, q.getX()); z0 = Math.min(z0, q.getZ()); z1 = Math.max(z1, q.getZ()); }
+        String got = "walls " + (x1 - x0 + 1) + " east-west by " + (z1 - z0 + 1) + " north-south, door at " + door.toShortString() + " (" + level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.FACING).getName() + ")";
+        check(z1 - z0 + 1 == 7 && x1 - x0 + 1 == 9, "the cabin isn't 7 across its west front and 9 deep: " + got);
+        check(door.getX() == x0 && door.getZ() == (z0 + z1) / 2 && level.getBlockState(door).getValue(net.minecraft.world.level.block.DoorBlock.FACING) == net.minecraft.core.Direction.EAST, "the door isn't in the middle of the west front, hung to look out west: " + got);
+        int cobbleBase = 0, plankBase = 0, plankUp = 0; for (BlockPos q : walls) { boolean ring = q.getX() == x0 || q.getX() == x1 || q.getZ() == z0 || q.getZ() == z1; if (!ring) continue; var s = level.getBlockState(q); if (q.getY() == o.getY()) { if (s.is(Blocks.COBBLESTONE)) cobbleBase++; if (s.is(Blocks.SPRUCE_PLANKS)) plankBase++; } else if (s.is(Blocks.SPRUCE_PLANKS)) plankUp++; }
+        check(cobbleBase >= 20 && plankBase == 0 && plankUp >= 30, "not a cobble base under spruce walls: " + cobbleBase + " cobble and " + plankBase + " planks in the first course, " + plankUp + " planks above");
+        var chimney = blocksIn(level, new BlockPos(x0, o.getY() + 3, z0), new BlockPos(x1, o.getY() + 9, z1), s -> s.is(Blocks.COBBLESTONE));
+        check(chimney.size() >= 3, "no chimney up past the eave: " + chimney.size() + " cobble above the walls");
+        int open = 0; for (int x = x0 + 1; x < x1; x++) for (int z = z0 + 1; z < z1; z++) if (level.canSeeSky(new BlockPos(x, o.getY(), z))) open++;
+        check(open == 0, "the roof doesn't close it: " + open + " floor cell(s) see the sky");
+        check(!blocksIn(level, a, b, s -> s.is(net.minecraft.tags.BlockTags.BEDS)).isEmpty() && !blocksIn(level, a, b, s -> s.is(Blocks.CRAFTING_TABLE)).isEmpty() && !blocksIn(level, a, b, s -> s.is(Blocks.FURNACE)).isEmpty(), "the cabin has no bed, table or furnace in it");
+        var litter = blocksIn(level, o.offset(-6, 0, -18), o.offset(26, 12, 18), s -> s.is(Blocks.DIRT));
+        if (!litter.isEmpty() && s2055Done == 0) { s2055Done = t[0]; ClaudeMod.LOGGER.info("[Claude test] stage 2055: built and right; {} scaffold dirt still standing at {}: his own tidy-up gets a minute", litter.size(), litter); }
+        if (!litter.isEmpty() && t[0] - s2055Done < 1200) return true;
+        check(litter.isEmpty(), litter.size() + " of his scaffold dirt left standing round the cabin a minute after it was done: " + litter);
+        baseStageReset(c); nsHome(c, h, level);
+        pass(stage, t, "the cabin they asked for, exactly: " + got + ", a cobble base under spruce, a chimney, closed over, furnished, no scaffold left (" + (t[0] - s2055At) + " ticks)");
+        return true;
+    }
+
+    /** Stage 2056: his house is designed for where it stands, never the same twice: a desert site and a taiga site give two different, whole houses (sandstone under a flat roof; spruce under a pitched one with a chimney), and plains sites a few blocks apart differ in size, roof or material. Each has a bed, a table, a furnace, a door, sorted chests of five kinds, a roof over every floor cell, and nothing floating. */
+    private static boolean st2056(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] != 5) return true;
+        java.util.function.Function<com.claudemod.entity.life.Designer.Site, String> sig = s -> {
+            var plan = com.claudemod.entity.life.BuildSpec.compile(com.claudemod.entity.life.Designer.house(s));
+            check(plan.errors().isEmpty(), "house for " + s + ": parts of the design didn't read: " + plan.errors());
+            java.util.Map<String, Integer> roles = new java.util.TreeMap<>(); java.util.Set<BlockPos> cells = new java.util.HashSet<>(); int minY = 99, roofLo = 99, roofHi = -99; String wall = "", roof = "";
+            for (var cell : plan.cells()) { String r = cell.role().startsWith("chest:") ? cell.role().substring(0, cell.role().lastIndexOf(':')) : cell.role(); roles.merge(r, 1, Integer::sum); cells.add(cell.at()); minY = Math.min(minY, cell.at().getY());
+                String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(cell.state().getBlock()).getPath();
+                if (cell.role().equals("roof")) { roofLo = Math.min(roofLo, cell.at().getY()); roofHi = Math.max(roofHi, cell.at().getY()); if (roof.isEmpty()) roof = id; }
+                if (cell.role().equals("wall") && wall.isEmpty() && cell.at().getY() >= 1) wall = id; }
+            for (String need : new String[] {"bed", "table", "furnace", "door", "chest:gear", "chest:valuables", "chest:blocks", "chest:food", "chest:misc"}) check(roles.getOrDefault(need, 0) >= (need.startsWith("chest") ? 2 : 1), "house for " + s + ": no " + need + " in it (" + roles + ")");
+            int open = 0; for (var cell : plan.cells()) if (cell.role().equals("floor")) { boolean over = false; for (int up = 3; up <= 12 && !over; up++) over = cells.contains(cell.at().above(up)); if (!over) open++; }
+            check(open == 0, "house for " + s + ": " + open + " floor cell(s) with no roof over them");
+            java.util.Set<BlockPos> held = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); for (BlockPos p : cells) if (p.getY() == minY) { held.add(p); q.add(p); }
+            while (!q.isEmpty()) { BlockPos p = q.poll(); for (var d : net.minecraft.core.Direction.values()) { BlockPos n = p.relative(d); if (cells.contains(n) && held.add(n)) q.add(n); } }
+            check(held.size() == cells.size(), "house for " + s + ": " + (cells.size() - held.size()) + " block(s) float (touch nothing that stands on the ground)");
+            int[] sz = plan.size(); final int eave = roofLo;
+            return sz[0] + "x" + sz[2] + "x" + sz[1] + " walls " + wall + " roof " + roof + (roofHi == roofLo ? " flat" : " pitched") + (plan.cells().stream().anyMatch(x -> x.at().getY() > eave + 1 && !x.role().equals("roof") && x.state().is(Blocks.COBBLESTONE)) ? " chimney" : "");
+        };
+        String desert = sig.apply(new com.claudemod.entity.life.Designer.Site("desert", "acacia", false, false, 0, 1234L)), taiga = sig.apply(new com.claudemod.entity.life.Designer.Site("old_growth_spruce_taiga", "spruce", true, false, 2, 98765L));
+        check(desert.contains("sandstone") && desert.contains(" flat"), "the desert house isn't sandstone under a flat roof: " + desert);
+        check(taiga.contains("walls spruce_planks") && taiga.contains(" pitched") && taiga.contains("chimney"), "the taiga house isn't spruce under a pitched roof with a chimney: " + taiga);
+        java.util.Set<String> plains = new java.util.LinkedHashSet<>(); for (long seed = 1; seed <= 12; seed++) plains.add(sig.apply(new com.claudemod.entity.life.Designer.Site("plains", "oak", false, false, 0, seed * 7919L)));
+        check(plains.size() >= 5, "twelve plains sites gave only " + plains.size() + " different house(s): " + plains);
+        pass(stage, t, "designed for the site: desert " + desert + "; taiga " + taiga + "; twelve plains sites, " + plains.size() + " different houses");
+        return true;
+    }
+
+    /** Stage 2057: solo, their job on, on ground that falls three blocks across the site: his own choice of a house, designed for the spot (house_model designed), set on a foundation where the ground falls away and cut in where it rises, built, furnished and closed; its chests his sorted storage. The fixed plan needed level ground: "no flat spot". */
+    private static int s2057Phase, s2057At;
+    private static boolean st2057(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42200, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); s2057Phase = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        if (t[0] == 10) {
+            basePlatform(level, o, 26);
+            for (int dx = -26; dx <= 26; dx++) for (int dz = -26; dz <= 26; dz++) { int top = Math.floorDiv(dx + 2, 5); // the ground climbs east, a block every five
+                for (int y = -1; y < top; y++) level.setBlock(o.offset(dx, y, dz), (y == top - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2 | 16);
+                for (int y = top; y < -1; y++) level.setBlock(o.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
+                if (top < 0) level.setBlock(o.offset(dx, top - 1, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); }
+            buildKit(c, "oak");
+            c.prefs.put("house_model", "designed"); c.playerGoal = "beat the ender dragon";
+            c.teleportTo(level, o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        var hb = c.house;
+        if (s2057Phase == 0) {
+            if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+            if (t[0] % 1200 == 0) { java.util.List<String> off = new java.util.ArrayList<>(); if (hb != null) for (var e : hb.cells().entrySet()) if (off.size() < 6 && !hb.rightBlock(level, e.getKey(), e.getValue())) off.add(e.getValue() + " " + e.getKey().toShortString() + " is " + level.getBlockState(e.getKey()).getBlock().getName().getString());
+                ClaudeMod.LOGGER.info("[Claude test] stage 2057 at {} ticks: {} off {} last={}", t[0], hb == null ? "no house" : hb + " " + hb.stage(level), off, c.lastSkillLine); }
+            if (t[0] == 2400) check(hb != null, "solo on sloping ground: no house of his own started in 2 min of upkeep passes; last: " + c.lastSkillLine);
+            if (hb != null && idle && hb.complete(level) && c.storageChests.containsAll(hb.chestCells())) {
+                var cells = hb.chestCells();
+                check(cells.size() >= 10, "his house has no storage room: " + cells.size() + " chest cell(s) (" + hb + ")");
+                for (BlockPos q : cells) check(level.getBlockState(q).is(Blocks.CHEST), "house: the chest at " + q.toShortString() + " isn't in");
+                check(level.getBlockState(hb.bedHead()).is(net.minecraft.tags.BlockTags.BEDS) && level.getBlockState(hb.tableCell()).is(Blocks.CRAFTING_TABLE) && level.getBlockState(hb.furnaceCell()).is(Blocks.FURNACE), "house: the bed, table or furnace isn't in");
+                int lo = 999, hi = -999, sky = 0, hang = 0;
+                for (var e : hb.cells().entrySet()) { BlockPos q = e.getKey(); if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.FLOOR) { if (level.canSeeSky(q.above())) sky++; if (level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty() && (q.getX() == hb.box()[0] || q.getX() == hb.box()[2] || q.getZ() == hb.box()[1] || q.getZ() == hb.box()[3])) hang++; } }
+                for (int x = hb.box()[0]; x <= hb.box()[2]; x++) for (int z = hb.box()[1]; z <= hb.box()[3]; z++) { int top = Math.floorDiv(x - o.getX() + 2, 5); lo = Math.min(lo, top); hi = Math.max(hi, top); }
+                check(hi - lo >= 1, "the site he took is level (" + hb + "): the stage's slope wasn't under it");
+                check(sky == 0, "house: " + sky + " floor cell(s) see the sky");
+                check(hang == 0, "house: " + hang + " cell(s) of its floor's edge hang over nothing (no foundation where the ground falls away)");
+                ClaudeMod.LOGGER.info("[Claude test] stage 2057: {} built in {} ticks on ground falling {} block(s) under it", hb, t[0], hi - lo);
+                c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear();
+                for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.RAW_IRON, 5), new ItemStack(Items.WHEAT_SEEDS, 16), new ItemStack(Items.INK_SAC, 8), new ItemStack(Items.BRICKS, 12)}) c.getInventory().add(s);
+                ClaudeMod.LOGGER.info("[Claude test] stage 2057 store -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "store", "", 1));
+                s2057Phase = 1; s2057At = t[0];
+            } else if (t[0] >= 40000) check(false, "his designed house: not finished in 33 min: " + (hb == null ? "no site" : hb + " " + hb.stage(level) + " missing " + hb.missing) + " last=" + c.lastSkillLine);
+            return true;
+        }
+        if (idle && t[0] > s2057At + 40) {
+            var cells = hb.chestCells();
+            java.util.function.BiFunction<Integer, net.minecraft.world.item.Item, Integer> in = (pair, it) -> baseIn(level, cells.get(pair * 2), it) + baseIn(level, cells.get(pair * 2 + 1), it);
+            String got = "valuables " + in.apply(1, Items.DIAMOND) + " diamond " + in.apply(1, Items.RAW_IRON) + " raw iron; blocks " + in.apply(2, Items.BRICKS) + " bricks; food " + in.apply(3, Items.WHEAT_SEEDS) + " seeds; the rest " + in.apply(4, Items.INK_SAC) + " ink sacs";
+            check(in.apply(1, Items.DIAMOND) == 3 && in.apply(1, Items.RAW_IRON) == 5 && in.apply(2, Items.BRICKS) == 12 && in.apply(3, Items.WHEAT_SEEDS) == 16 && in.apply(4, Items.INK_SAC) == 8, "sorted storage in his designed house: not each kind in its own chest: " + got);
+            String what = String.valueOf(hb);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); baseStageReset(c); nsHome(c, h, level);
+            pass(stage, t, "his own house, designed for sloping ground and built on it: " + what + "; " + got);
+        } else if (t[0] > s2057At + 1600) check(false, "sorted storage: the store not done in 80 s: tasks=" + c.tasks + " last=" + c.lastSkillLine);
+        return true;
+    }
+
+    /** Stage 2058: a loose ask, "a cozy little cabin on that hill", them looking at the hill: something fitting goes up there: small, on the hill they look at (cut in where it stands higher, a foundation where it falls away), a door, a bed, closed over. */
+    private static int s2058At;
+    private static boolean st2058(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42400, 140, 41000), hill = o.offset(14, 3, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30);
+            for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) { int top = 3 - Math.max(0, Math.max(Math.abs(dx), Math.abs(dz)) - 4); for (int y = 0; y < top; y++) level.setBlock(hill.offset(dx, y - 3, dz), (y == top - 1 ? Blocks.GRASS_BLOCK : Blocks.DIRT).defaultBlockState(), 2 | 16); } // a hill 14 east: 9x9 flat on top, three up, stepping down a block a ring
+            buildKit(c, "oak");
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            double ex = o.getX() + 3.5, ey = o.getY() + 1.62, ez = o.getZ() + 2.5, tx = hill.getX() - 4.0, ty = hill.getY() - 0.5, tz = hill.getZ() + 0.5, dx = tx - ex, dy = ty - ey, dz = tz - ez;
+            float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
+            mock[0].teleportTo(level, ex, o.getY(), ez, yaw, (float) -(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * 180 / Math.PI)); mock[0].setYHeadRot(yaw); // them in front of him, in his view, looking at the hill's top step (the head too: a mock's doesn't follow its body)
+            com.claudemod.entity.life.Whereabouts.toldQuiet(c, mock[0], mock[0].position());
+        }
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], steps1("design_build", "a cozy little cabin on that hill", 1, "looked_at"), "build a little cabin on that hill", "replace"); s2058At = t[0]; }
+        if (t[0] < 60) return true;
+        if (t[0] % 1200 == 0) ClaudeMod.LOGGER.info("[Claude test] stage 2058 at {} ticks: {} tasks, last={}", t[0], c.tasks.size(), buildLine(c));
+        String line = buildLine(c); boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (line.startsWith("design_build") && line.contains(" -> failed") || t[0] >= 24000) check(false, "the cabin on the hill: " + (t[0] >= 24000 ? "not built in 20 min; " : "") + line);
+        if (!(line.startsWith("design_build") && line.contains(" -> done")) || !idle) return true;
+        BlockPos a = hill.offset(-14, -3, -14), b = hill.offset(14, 14, 14);
+        var doors = blocksIn(level, a, b, s -> s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && s.getValue(net.minecraft.world.level.block.DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+        check(doors.size() == 1, "the cabin on the hill: " + doors.size() + " door(s)");
+        int fy = doors.get(0).getY();
+        var walls = blocksIn(level, a.atY(fy + 1), b.atY(fy + 1), s -> s.is(Blocks.OAK_PLANKS) || s.is(Blocks.OAK_LOG) || s.is(Blocks.GLASS_PANE) || s.is(Blocks.OAK_DOOR) || s.is(Blocks.COBBLESTONE));
+        int x0 = 99999999, x1 = -99999999, z0 = 99999999, z1 = -99999999; for (BlockPos q : walls) { x0 = Math.min(x0, q.getX()); x1 = Math.max(x1, q.getX()); z0 = Math.min(z0, q.getZ()); z1 = Math.max(z1, q.getZ()); }
+        double off = Math.sqrt(new BlockPos((x0 + x1) / 2, hill.getY(), (z0 + z1) / 2).distSqr(hill));
+        int open = 0, hang = 0; for (int x = x0 + 1; x < x1; x++) for (int z = z0 + 1; z < z1; z++) if (level.canSeeSky(new BlockPos(x, fy, z))) open++;
+        for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++) if ((x == x0 || x == x1 || z == z0 || z == z1) && level.getBlockState(new BlockPos(x, fy - 2, z)).getCollisionShape(level, new BlockPos(x, fy - 2, z)).isEmpty()) hang++;
+        String got = (x1 - x0 + 1) + "x" + (z1 - z0 + 1) + " at floor y+" + (fy - o.getY()) + ", " + String.format("%.1f", off) + " from the middle of the hill they looked at, " + open + " floor cell(s) open to the sky, " + hang + " of its edge over nothing";
+        check(fy >= o.getY() + 2 && off <= 7.5, "the cabin isn't on the hill they looked at: " + got);
+        check(Math.min(x1 - x0, z1 - z0) + 1 == 5 && Math.max(x1 - x0, z1 - z0) + 1 == 7 && open == 0 && hang == 0 && !blocksIn(level, a, b, s -> s.is(net.minecraft.tags.BlockTags.BEDS)).isEmpty(), "not a small closed cabin with a bed, set on its ground: " + got);
+        baseStageReset(c); nsHome(c, h, level);
+        pass(stage, t, "a loose ask, something fitting: a little cabin " + got + " (" + (t[0] - s2058At) + " ticks)");
+        return true;
+    }
+
     /** Stage 1999: find_stronghold then light_end_portal, the stronghold found already. Live 02:43:25-02:43:49 12-10 World 18 on fix197: the plan [find_stronghold, light_end_portal] three times, each "find_stronghold -> done: stone bricks at 527, -12, 1567, the stronghold (3 throws)" and the plan cleared (a "done:" is a step with nothing to do: think again), light_end_portal never run; then "ask: ... want me to dig a staircase straight down?". As 1998, the plan as the planner writes it. 1998's text: the stronghold's bricks on his record, far under his feet. Live 02:36:05 12-10 World 18 at 524, 54, 1569 over the bricks found at 527, -12, 1567 (66 down): "light_end_portal -> failed: no stronghold corridor in sight ... (no stronghold bricks known or in sight within 24)" (the known brick dropped by its straight-line distance), then dig_down refused (his home mine's). A player digs down to the bricks he triangulated. Here: a stone column, a stronghold corridor in it 41 under him, a brick of it on his record. He gets down to it and in. */
     private static BlockPos s1999O; private static int s1999Low; private static boolean s1999Find;
     private static boolean st1999(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

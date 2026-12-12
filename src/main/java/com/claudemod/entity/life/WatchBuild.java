@@ -485,6 +485,7 @@ public final class WatchBuild {
         final Skills.Step step; final LearnedBlueprint bp; final Rotation rot; final Direction front; final BlockPos origin; final int baseY; final UUID user; final int startTick;
         final LinkedHashMap<BlockPos, BlockState> cells = new LinkedHashMap<>(); // world spot -> planned state, in their order
         int phase, fixed, fixRounds, gathers; String site = "";
+        boolean lifts; Set<BlockPos> active; int lift, lastWrong = Integer.MAX_VALUE, scaffoldRounds; // a designed plan: built a lift at a time (what he can carry for it), each gathered for, placed and checked before the next
         Build(Skills.Step step, LearnedBlueprint bp, Rotation rot, Direction front, BlockPos origin, UUID user, int startTick) { this.step = step; this.bp = bp; this.rot = rot; this.front = front; this.origin = origin; this.baseY = origin.getY(); this.user = user; this.startTick = startTick; }
     }
     static final int GATHER = 0, PLACE = 1, VERIFY = 2;
@@ -496,7 +497,75 @@ public final class WatchBuild {
         Build b = BUILDS.get(g.getUUID()); if (b != null && b.cells.containsKey(p)) return true;
         Set<BlockPos> done = BUILT.get(g.getUUID()); return done != null && done.contains(p);
     }
+    /** A spot on the build itself to set a high block from: on a block of it that's in by then (full top), feet and head clear, a face of what the block goes against in sight and reach from there, a stair from its low side; the nearest to the block. Null: none. */
+    static BlockPos perchFor(ServerLevel level, Build b, BlockPos p, Set<BlockPos> in) {
+        List<BlockPos> cands = new ArrayList<>();
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = -3; dy <= 1; dy++) {
+            BlockPos sp = p.offset(dx, dy, dz);
+            if (sp.getY() <= b.baseY || sp.equals(p) || sp.above().equals(p) || in.contains(sp) || in.contains(sp.above()) || halfOfPlaced(b, sp, in) || halfOfPlaced(b, sp.above(), in)) continue;
+            if (!willHold(level, b, sp.below(), in) || !fullTop(level, b, sp.below(), in) || solidAt(level, sp) || solidAt(level, sp.above())) continue;
+            cands.add(sp);
+        }
+        cands.sort(Comparator.comparingDouble(sp -> sp.distSqr(p)));
+        for (BlockPos sp : cands) { boolean all = true;
+            for (double[] off : new double[][] {{0, 0}, {0.25, 0.25}, {-0.25, 0.25}, {0.25, -0.25}, {-0.25, -0.25}}) if (!seesASupport(level, b, p, in, Vec3.atBottomCenterOf(sp).add(off[0], 1.62, off[1]))) { all = false; break; }
+            if (all) return sp; }
+        return null;
+    }
+    /** A block of a build of his that is as planned (one going up, or a finished one's cell): never dug out to get at something behind it. */
+    public static boolean keeps(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        Build b = BUILDS.get(g.getUUID()); if (b != null) { BlockState want = b.cells.get(p); if (want != null && !want.isAir() && right(level, p, want)) return true; }
+        Set<BlockPos> done = BUILT.get(g.getUUID()); return done != null && done.contains(p) && !level.getBlockState(p).isAir();
+    }
+    /** A stair comes out facing the way he looks: his eye has to be behind it (the low side), more than beside it. Anything else: any side. */
+    /** Click-decided blocks a lift build's towers aim for themselves (aimOk, seesASupport): a stair from its low side, a ladder or wall torch at the block behind it. The rest take their own spot (doPlace). */
+    static boolean towerAims(BlockState want) { return want.getBlock() instanceof net.minecraft.world.level.block.StairBlock || want.getBlock() instanceof net.minecraft.world.level.block.LadderBlock || want.getBlock() instanceof net.minecraft.world.level.block.WallTorchBlock; }
+    static boolean aimOk(BlockState want, BlockPos p, Vec3 eye) {
+        if (want == null || !(want.getBlock() instanceof net.minecraft.world.level.block.StairBlock)) return true;
+        Direction f = want.getValue(net.minecraft.world.level.block.StairBlock.FACING); double dx = p.getX() + 0.5 - eye.x, dz = p.getZ() + 0.5 - eye.z;
+        double along = dx * f.getStepX() + dz * f.getStepZ(), across = Math.abs(dx * f.getStepZ()) + Math.abs(dz * f.getStepX());
+        return along > across + 0.1;
+    }
     public static BlockPos buildOrigin(ClaudeEntity g) { Build b = BUILDS.get(g.getUUID()); return b == null ? null : b.origin; }
+
+    static final int LIFT = 112;
+    /** In this round: every cell of a learned build, a designed plan's current lift. */
+    static boolean act(Build b, BlockPos p) { return b.active == null || b.active.contains(p); }
+    /** A designed plan's next lift: the first LIFT cells, in plan order, that aren't right yet; false when none are left. */
+    static boolean nextLift(ServerLevel level, Build b) {
+        Set<BlockPos> next = new java.util.LinkedHashSet<>();
+        for (var e : b.cells.entrySet()) { if (right(level, b, e.getKey())) continue; next.add(e.getKey()); if (next.size() >= LIFT) break; }
+        b.active = next; if (!next.isEmpty()) b.lift++;
+        return !next.isEmpty();
+    }
+    /** Is a plan of his going up under this step? */
+    public static boolean building(ClaudeEntity g, Skills.Step st) { Build b = BUILDS.get(g.getUUID()); return b != null && b.step == st; }
+    public static void forget(ClaudeEntity g) { BUILDS.remove(g.getUUID()); }
+    /**
+     * A designed plan (BuildSpec, already set on its ground: world spot -> state, in build order) built with the same hands as a
+     * learned one: what it takes gathered (his pack, his chests, then made or fetched), every block placed by a real click from a
+     * spot that sees a face for it (a tower of his own blocks beside the high ones, taken down after), then checked block by block
+     * and fixed. A big one goes up a lift at a time. The step comes back to itself until "done:" or "failed:".
+     */
+    public static String planBuild(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String name, LinkedHashMap<BlockPos, BlockState> world, BlockPos origin, Direction front) {
+        Build b = BUILDS.get(g.getUUID());
+        if (b == null || b.step != st) {
+            List<LearnedBlueprint.Cell> cs = new ArrayList<>(); int i = 0; for (var e : world.entrySet()) cs.add(new LearnedBlueprint.Cell(e.getKey().subtract(origin), e.getValue(), i++, "designed"));
+            b = new Build(st, new LearnedBlueprint(name, "designed", front, cs), Rotation.NONE, front, origin, player == null ? null : player.getUUID(), g.tickCount);
+            for (var e : world.entrySet()) if (!companion(e.getValue())) b.cells.put(e.getKey().immutable(), e.getValue());
+            b.lifts = true;
+            for (var e : b.cells.entrySet()) { BlockState now = level.getBlockState(e.getKey()); if (!level.isLoaded(e.getKey())) return "failed: the spot at " + xyz(e.getKey()) + " isn't loaded";
+                if (!PlaceAim.same(now, e.getValue()) && (now.hasBlockEntity() && !(now.getBlock() == e.getValue().getBlock()) || now.getDestroySpeed(level, e.getKey()) < 0)) return "failed: there's something there i won't break for it: " + name(now) + " at " + xyz(e.getKey()) + " (somewhere else?)"; }
+            b.site = "fitted to the ground";
+            BUILDS.put(g.getUUID(), b);
+            ClaudeMod.LOGGER.info("[Claude build] {}: a designed plan, {} cells ({} to clear) at {}, its front to the {} (WatchBuild.planBuild)", display(name), b.cells.size(), b.cells.values().stream().filter(BlockState::isAir).count(), xyz(origin), front.getName());
+        }
+        final Build fb = b;
+        if (b.phase == GATHER) { if (b.active == null || b.active.stream().allMatch(p -> right(level, fb, p))) { if (!nextLift(level, b)) { b.phase = VERIFY; b.active = null; return verify(g, level, b, player); } b.gathers = 0; b.fixRounds = 0; ClaudeMod.LOGGER.info("[Claude build] {}: lift {}: {} cell(s), from {} (WatchBuild.planBuild)", display(name), b.lift, b.active.size(), xyz(b.active.iterator().next())); }
+            String r = gather(g, level, b); if (r != null) return r; b.phase = PLACE; }
+        if (b.phase == PLACE) return place(g, level, b);
+        return verify(g, level, b, player);
+    }
 
     static Direction facingIn(String words) { Matcher f = FACING.matcher(words); if (!f.find()) return null; return Direction.byName(f.group(1) != null ? f.group(1) : f.group(2)); }
 
@@ -545,13 +614,22 @@ public final class WatchBuild {
     }
 
     /** The block they're looking at (he sees them and where they point), or null. */
-    static BlockPos lookedAt(ClaudeEntity g, ServerPlayer p) {
+    public static BlockPos lookedAt(ClaudeEntity g, ServerPlayer p) {
         if (!Whereabouts.seesNow(g, p)) return null;
         var hit = p.level().clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(), p.getEyePosition().add(p.getViewVector(1f).scale(48)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? hit.getBlockPos().relative(hit.getDirection()).immutable() : null;
     }
 
     static boolean right(ServerLevel level, BlockPos p, BlockState want) { return PlaceAim.same(level.getBlockState(p), want); }
+    /** The same for a cell of a build: a cell the plan clears (the land in its rooms) is also right once a planned block's other half stands in it (a bed's head, a door's top). */
+    static boolean right(ServerLevel level, Build b, BlockPos p) {
+        BlockState want = b.cells.get(p); if (right(level, p, want)) return true;
+        if (!want.isAir()) return false;
+        BlockState now = level.getBlockState(p), lo = b.cells.get(p.below());
+        if (lo != null && lo.getBlock() instanceof DoorBlock && now.getBlock() == lo.getBlock()) return true;
+        for (Direction d : Direction.Plane.HORIZONTAL) { BlockState f = b.cells.get(p.relative(d)); if (f != null && f.getBlock() instanceof BedBlock && f.getValue(BedBlock.FACING) == d.getOpposite() && now.getBlock() instanceof BedBlock) return true; }
+        return false;
+    }
 
     /** Flat and clear enough: holes under its bottom and ground in its cells counted; refused past a third (filling or digging the ground round it is no part of the build). */
     static String siteCheck(ClaudeEntity g, ServerLevel level, Build b) {
@@ -579,14 +657,14 @@ public final class WatchBuild {
     static String gather(ClaudeEntity g, ServerLevel level, Build b) {
         Map<Item, Integer> need = new LinkedHashMap<>(); List<String> none = new ArrayList<>();
         for (var e : b.cells.entrySet()) {
-            if (e.getValue().isAir() || right(level, e.getKey(), e.getValue())) continue;
+            if (e.getValue().isAir() || !act(b, e.getKey()) || right(level, e.getKey(), e.getValue())) continue;
             Item it = e.getValue().getBlock().asItem();
             if (it == Items.AIR) { none.add(name(e.getValue())); continue; }
             BlockState now = level.getBlockState(e.getKey());
             need.merge(it, PlaceAim.growsInto(now, e.getValue()) ? 1 : need(e.getValue()), Integer::sum);
         }
         if (!none.isEmpty()) ClaudeMod.LOGGER.info("[Claude build] no item places {}: left out of {} (WatchBuild.gather)", none, display(b.bp.name));
-        int up = 0; for (BlockPos p : b.cells.keySet()) if (!b.cells.get(p).isAir() && !right(level, p, b.cells.get(p))) up = Math.max(up, p.getY() - b.baseY - 1);
+        int up = 0; for (BlockPos p : b.cells.keySet()) if (act(b, p) && !b.cells.get(p).isAir() && !right(level, p, b.cells.get(p))) up = Math.max(up, p.getY() - b.baseY - 1);
         if (up > 0) { // his tower beside it: blocks he has spare (they come back up after)
             int spare = 0; for (Item s0 : new Item[] {Items.DIRT, Items.COBBLESTONE, Items.COBBLED_DEEPSLATE}) spare += Math.max(0, g.inventory.count(x -> x.is(s0)) - need.getOrDefault(s0, 0));
             if (spare < up) need.merge(Items.DIRT, up - spare, Integer::sum);
@@ -622,7 +700,7 @@ public final class WatchBuild {
         Set<BlockPos> clearFirst = new HashSet<>(); List<BlockPos> todo = new ArrayList<>();
         for (var e : b.cells.entrySet()) {
             BlockPos p = e.getKey(); BlockState want = e.getValue(), now = level.getBlockState(p);
-            if (PlaceAim.same(now, want)) continue;
+            if (PlaceAim.same(now, want) || !act(b, p) || b.lifts && right(level, b, p)) continue;
             if (!now.canBeReplaced() && !PlaceAim.growsInto(now, want)) clearFirst.add(p);
             todo.add(p);
         }
@@ -652,24 +730,31 @@ public final class WatchBuild {
                 }
                 if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++; continue;
             }
-            if (PlaceAim.directional(want)) { // its click decides its state: its own spot (doPlace: from the ground, or up a pillar of his own), never the tower that only sees a face (request bench 8: a piston third up came out facing wrong from it and the build stopped)
+            if (PlaceAim.directional(want) && !(b.lifts && towerAims(want))) { // its click decides its state: its own spot (doPlace: from the ground, or up a pillar of his own), never the tower that only sees a face (request bench 8: a piston third up came out facing wrong from it and the build stopped)
                 if (tower != null) { out.add(new Task.Pillar(-1)); out.add(new Task.Pickup(40)); at = tower; tower = null; }
                 if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++; continue;
             }
-            boolean fromHere = tower != null && towerH == h && seesFrom(level, b, p, in, tower, h); // (his tower now: a face of what it goes against in sight from up there, as built by then)
+            int[] hs = b.lifts ? new int[] {h, h + 1, h - 1, h - 2, h - 3} : new int[] {h}; // (one higher: the first stair of a roof course goes onto the top of the wall under it, and that face shows only over the course below) // (a designed plan: lower towers too: under a roof going on, the next course up goes in from below it, from the side it climbs from)
+            boolean fromHere = false; if (tower != null) for (int hh : hs) if (hh + b.baseY - tower.getY() == towerH && seesFrom(level, b, p, in, tower, towerH)) fromHere = true; // (his tower now: a face of what it goes against in sight from up there, as built by then)
             if (!fromHere) {
                 if (tower != null) { out.add(new Task.Pillar(-1)); out.add(new Task.Pickup(40)); at = tower; tower = null; }
                 List<BlockPos> next = new ArrayList<>(); // the blocks coming up at this height, in their order (till one on the ground or another height)
                 for (int k = ordered.indexOf(p); k < ordered.size() && next.size() < 12; k++) { BlockPos q = ordered.get(k); if (done.contains(q)) continue; BlockState qs = b.cells.get(q); if (qs.isAir() || q.getY() - b.baseY - 1 != h) break; next.add(q); }
-                BlockPos stand = towerSpot(level, b, next, h, in, at);
+                BlockPos stand = null; int sh = h; for (int hh : hs) { if (hh < 1) continue; stand = towerSpot(level, b, next, hh, in, at); if (stand != null) { sh = hh; break; } }
+                BlockPos perch = stand == null && b.lifts && b.fixRounds > 0 ? perchFor(level, b, p, in) : null; // (a round of fixes: the first pass leaves it to the click's own search for a spot)
+                if (perch != null) { // no tower beside it does: from on the build itself (the roof's lower courses, a platform), as a player lays a roof walking up it
+                    out.add(new Task.GoTo(perch, 0.5)); walks++; at = perch;
+                    if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++;
+                    from.computeIfAbsent(xyz(perch) + " (on the build)", k -> new ArrayList<>()).add(xyz(p)); continue;
+                }
                 if (stand == null) {
                     ClaudeMod.LOGGER.info("[Claude build] {} at {} is {} up and no spot beside it to tower up from sees a face to set it against: placed from where he can reach it (WatchBuild.place)", name(want), xyz(p), h + 1);
                     if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++; continue;
                 }
-                out.add(new Task.GoTo(stand, 0.5)); out.add(new Task.Pillar(h)); towers++; tower = stand; towerH = h;
+                sh += b.baseY - stand.getY(); out.add(new Task.GoTo(stand, 0.5)); out.add(new Task.Pillar(sh)); towers++; tower = stand; towerH = sh; // (towerH: the blocks under his feet, from the tower's own foot)
             }
             if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++;
-            from.computeIfAbsent(xyz(tower) + " (" + h + " up)", k -> new ArrayList<>()).add(xyz(p));
+            from.computeIfAbsent(xyz(tower) + " (" + towerH + " up)", k -> new ArrayList<>()).add(xyz(p));
         }
         if (tower != null) { out.add(new Task.Pillar(-1)); out.add(new Task.Pickup(40)); }
         out.add(new Task.Pickup(60));
@@ -686,6 +771,11 @@ public final class WatchBuild {
         if (l != null && l.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) && l.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) return true;
         for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos f = q.relative(d); BlockState fs = in.contains(f) ? b.cells.get(f) : null; if (fs != null && fs.getBlock() instanceof BedBlock && fs.getValue(BedBlock.FACING) == d.getOpposite()) return true; }
         return false;
+    }
+    /** A top he can stand on at the cell's full height, as built by then (a bed, a chest or a low slab is not: his feet end up below the cell the walk is for). */
+    static boolean fullTop(ServerLevel level, Build b, BlockPos q, Set<BlockPos> in) {
+        BlockState s = in.contains(q) && b.cells.get(q) != null ? b.cells.get(q) : level.getBlockState(q);
+        return PlaceAim.fullTop(s.getCollisionShape(level, q));
     }
     static boolean willHold(ServerLevel level, Build b, BlockPos q, Set<BlockPos> in) {
         if (in.contains(q) || halfOfPlaced(b, q, in)) return true;
@@ -721,7 +811,7 @@ public final class WatchBuild {
         for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) for (int dy = -1; dy <= 1; dy++) {
             BlockPos sp = new BlockPos(p.getX() + dx, b.baseY + dy, p.getZ() + dz);
             if (sp.equals(p) || sp.above().equals(p) || in.contains(sp) || in.contains(sp.above()) || halfOfPlaced(b, sp, in) || halfOfPlaced(b, sp.above(), in)) continue;
-            if (!willHold(level, b, sp.below(), in) || solidAt(level, sp) || solidAt(level, sp.above())) continue; // (feet and head clear, ground under him then)
+            if (!willHold(level, b, sp.below(), in) || !fullTop(level, b, sp.below(), in) || solidAt(level, sp) || solidAt(level, sp.above())) continue; // (feet and head clear, ground under him then, its top at full height)
             BlockState f = b.cells.get(sp), hd = b.cells.get(sp.above());
             if (f != null && !f.isAir() || hd != null && !hd.isAir()) continue; // (in a cell the plan fills he'd be in its way)
             cands.add(sp);
@@ -738,7 +828,11 @@ public final class WatchBuild {
     static boolean seesASupport(ServerLevel level, Build b, BlockPos p, Set<BlockPos> in, Vec3 eye) {
         {
             if (eye.distanceTo(Vec3.atCenterOf(p)) > 4.2) return false; // (doPlace's own reach to the cell)
+            if (b.lifts && !aimOk(b.cells.get(p), p, eye)) return false; // (a designed plan's roof: a stair only from its low side)
+            BlockState wantP = b.cells.get(p); // a ladder or wall torch hangs on one block only, the one behind it: that face, no other
+            Direction hangsOn = b.lifts && wantP != null && (wantP.getBlock() instanceof net.minecraft.world.level.block.LadderBlock || wantP.getBlock() instanceof net.minecraft.world.level.block.WallTorchBlock) ? wantP.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite() : null;
             for (Direction d : Direction.values()) {
+                if (hangsOn != null && d != hangsOn) continue;
                 BlockPos nb = p.relative(d); if (!willHold(level, b, nb, in)) continue;
                 Direction face = d.getOpposite(); Vec3 c = Vec3.atCenterOf(nb).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
                 Vec3 u = face.getAxis() == Direction.Axis.X ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0), v = face.getAxis() == Direction.Axis.Z ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);
@@ -775,17 +869,19 @@ public final class WatchBuild {
         List<BlockPos> cands = new ArrayList<>();
         for (int dx = -3; dx <= 3; dx++) for (int dz = -3; dz <= 3; dz++) {
             BlockPos sp = new BlockPos(p.getX() + dx, b.baseY, p.getZ() + dz);
-            if (b.cells.containsKey(sp) || in.contains(sp) || !willHold(level, b, sp.below(), in) || solidAt(level, sp) || solidAt(level, sp.above())) continue;
-            boolean room = true; for (int k = 1; k <= h + 2; k++) { BlockPos q = sp.above(k); if (solidAt(level, q) || in.contains(q) || b.cells.containsKey(q) && !b.cells.get(q).isAir()) room = false; }
+            if (b.lifts) { int gy = b.baseY + 2; while (gy > b.baseY - 6 && !(willHold(level, b, new BlockPos(sp.getX(), gy - 1, sp.getZ()), in) && !solidAt(level, new BlockPos(sp.getX(), gy, sp.getZ())))) gy--; sp = new BlockPos(sp.getX(), gy, sp.getZ()); if (gy <= b.baseY - 6 || b.baseY + h - gy < 1) continue; } // (a designed plan on a slope: the tower's foot where the ground is, as many blocks as bring his feet to the same height)
+            if (b.cells.containsKey(sp) || in.contains(sp) || !willHold(level, b, sp.below(), in) || !fullTop(level, b, sp.below(), in) || solidAt(level, sp) || solidAt(level, sp.above())) continue;
+            boolean room = true; for (int k = 1; k <= h + 2 + b.baseY - sp.getY(); k++) { BlockPos q = sp.above(k); if (solidAt(level, q) || in.contains(q) || (b.lifts ? next.contains(q) : b.cells.containsKey(q) && !b.cells.get(q).isAir())) room = false; } // (a designed plan: the cells over the tower that come later don't shut it out, it's down before their turn: under a roof going on, the only spots in reach of its middle are inside)
             if (room) cands.add(sp);
         }
         final int ax = x0, az = z0, bx = x1, bz = z1; Vec3 home = Vec3.atBottomCenterOf(from);
         cands.sort(Comparator.comparingDouble(sp -> Vec3.atBottomCenterOf(sp).distanceTo(home) + (sp.getX() >= ax && sp.getX() <= bx && sp.getZ() >= az && sp.getZ() <= bz ? 12 : 0)));
         BlockPos best = null; int run = 0; // the spot that sees the longest run of them in turn, each as built by then (fewest times up and down); the nearer on a tie
         for (BlockPos sp : cands) {
-            if (!seesFrom(level, b, p, in, sp, h)) continue;
+            int up = h + b.baseY - sp.getY(); // (his feet's height over the tower's foot)
+            if (!seesFrom(level, b, p, in, sp, up)) continue;
             Set<BlockPos> then = new HashSet<>(in); then.add(p); int n = 1;
-            for (int k = 1; k < next.size() && seesFrom(level, b, next.get(k), then, sp, h); k++) { then.add(next.get(k)); n++; }
+            for (int k = 1; k < next.size() && seesFrom(level, b, next.get(k), then, sp, up); k++) { then.add(next.get(k)); n++; }
             if (n > run) { run = n; best = sp; }
             if (run == next.size()) break;
         }
@@ -796,11 +892,23 @@ public final class WatchBuild {
     static String verify(ClaudeEntity g, ServerLevel level, Build b, ServerPlayer player) {
         List<String> off = new ArrayList<>(); int wrong = 0;
         for (var e : b.cells.entrySet()) {
-            if (right(level, e.getKey(), e.getValue())) continue;
+            if (!act(b, e.getKey()) || right(level, e.getKey(), e.getValue()) || b.lifts && right(level, b, e.getKey())) continue;
             wrong++;
             if (off.size() < 4) { Integer f = g.attempts.of(Attempts.Kind.PLACE).get(e.getKey()); off.add(xyz(e.getKey()) + ": " + (level.getBlockState(e.getKey()).isAir() ? "empty" : name(level.getBlockState(e.getKey())) + " " + props(level.getBlockState(e.getKey()))) + " for " + (e.getValue().isAir() ? "air" : name(e.getValue()) + " " + props(e.getValue())) + (f != null ? " (placing failed there " + (g.tickCount - f) / 20 + "s ago)" : "") + (!e.getValue().isAir() && !e.getValue().canSurvive(level, e.getKey()) ? " (the game won't hold it there as things stand: under it " + (level.getBlockState(e.getKey().below()).isAir() ? "nothing" : name(level.getBlockState(e.getKey().below()))) + ". If the plan is a design of yours, the design is what's wrong: write it again)" : "")); }
         }
         int n = b.bp.blocks();
+        if (wrong == 0 && b.lifts && b.active != null) { // this lift is right: the next one, or the whole plan checked
+            int left = 0; for (var e : b.cells.entrySet()) if (!right(level, b, e.getKey())) left++;
+            if (left > 0) { b.phase = GATHER; b.lastWrong = Integer.MAX_VALUE; g.skillQueue.addFirst(b.step); ClaudeMod.LOGGER.info("[Claude build] {}: lift {} checked and right, {} cell(s) to go (WatchBuild.verify)", display(b.bp.name), b.lift, left); return "building " + display(b.bp.name) + ": lift " + b.lift + " is in and right, " + left + " block(s) to go"; }
+        }
+        if (wrong == 0 && b.lifts && b.scaffoldRounds < 3) { // a designed plan isn't done with his scaffold still standing in or round it: down first (the clutter rule)
+            int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE; for (BlockPos c : b.cells.keySet()) { x0 = Math.min(x0, c.getX()); z0 = Math.min(z0, c.getZ()); x1 = Math.max(x1, c.getX()); z1 = Math.max(z1, c.getZ()); }
+            List<BlockPos> scaffold = new ArrayList<>(); for (var te : TempLedger.book(g).entrySet()) { BlockPos q = te.getKey(); if (q.getX() >= x0 - 3 && q.getX() <= x1 + 3 && q.getZ() >= z0 - 3 && q.getZ() <= z1 + 3 && !b.cells.containsKey(q) && !level.getBlockState(q).canBeReplaced() && TempLedger.his(level, te.getValue())) scaffold.add(q); }
+            if (!scaffold.isEmpty()) { b.scaffoldRounds++; scaffold.sort(Comparator.comparingInt((BlockPos q) -> -q.getY()));
+                for (BlockPos q : scaffold) { g.attempts.of(Attempts.Kind.BREAK).remove(q); g.tasks.add(new Task.Break(q)); } g.tasks.add(new Task.Pickup(60)); g.skillQueue.addFirst(b.step);
+                ClaudeMod.LOGGER.info("[Claude build] {}: every block right; {} block(s) of his scaffold still standing in or round it ({}): down before it's done, round {} (WatchBuild.verify)", display(b.bp.name), scaffold.size(), scaffold.stream().limit(4).map(WatchBuild::xyz).toList(), b.scaffoldRounds);
+                return "building " + display(b.bp.name) + ": all in and right; taking my scaffold down (" + scaffold.size() + " block(s))"; }
+        }
         if (wrong == 0) {
             BUILDS.remove(g.getUUID()); BUILT.computeIfAbsent(g.getUUID(), k -> new HashSet<>()).addAll(b.cells.keySet());
             String line = "done: built " + display(b.bp.name) + " (" + n + " blocks, " + b.fixed + " fixed)";
@@ -808,12 +916,13 @@ public final class WatchBuild {
             lastLine = line; com.claudemod.director.ClaudeChat.say(player, line, "build: done");
             return line;
         }
-        if (b.fixRounds >= 2) {
+        boolean gaining = b.lifts && wrong < b.lastWrong && b.fixRounds < 8; b.lastWrong = wrong; // (a designed plan: on while each round of fixes gets blocks in; given up when a round gets none)
+        if (b.fixRounds >= 2 && !gaining) {
             BUILDS.remove(g.getUUID()); BUILT.computeIfAbsent(g.getUUID(), k -> new HashSet<>()).addAll(b.cells.keySet());
             ClaudeMod.LOGGER.info("[Claude build] {}: after two rounds of fixes {} block(s) still off: {} (WatchBuild.verify)", display(b.bp.name), wrong, off);
             return "failed: built " + display(b.bp.name) + " but " + wrong + " block(s) still aren't right: " + String.join("; ", off);
         }
-        b.fixRounds++; b.fixed += wrong; b.phase = GATHER; b.gathers = 0;
+        b.fixRounds++; b.fixed += wrong; b.phase = GATHER; b.gathers = 0; if (b.lifts && b.active != null) { b.active = new java.util.LinkedHashSet<>(b.active); b.phase = GATHER; }
         g.skillQueue.addFirst(b.step);
         ClaudeMod.LOGGER.info("[Claude build] checked {} block by block: {} off ({}): fixing them (WatchBuild.verify)", display(b.bp.name), wrong, off);
         return "checked " + display(b.bp.name) + " block by block: " + wrong + " off (" + String.join("; ", off) + "), fixing them";

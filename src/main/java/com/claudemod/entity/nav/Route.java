@@ -117,6 +117,10 @@ public final class Route {
     /** A walk one of his routes queued (its own copy). */
     public static boolean owns(ClaudeEntity g, Task t) { List<Active> rs = routes.get(g.getUUID()); if (rs == null || t == null) return false; for (Active r : rs) if (r.indexOf(t) >= 0) return true; return false; }
 
+    /** {@code t} is the end of a route of his that stopped short: planned again from the leg before it, so that leg is stood on, never run through (stage 2134). */
+    public static boolean plannedAgainAfter(ClaudeEntity g, Task t) { List<Active> rs = routes.get(g.getUUID()); if (rs == null || t == null) return false; for (Active r : rs) if (r.dest == t && !r.destIsLeg) return true; return false; }
+    /** A route that stopped short at {@code legs}, as finish queues it (stages). */
+    public static List<Task> finishForTest(ClaudeEntity g, BlockPos to, double within, List<BlockPos> legs) { List<Double> slack = new ArrayList<>(); for (BlockPos p : legs) slack.add(1.5); return finish(g, to, within, new ArrayList<>(legs), slack, true, "a stage's route that stopped short"); }
     /** A leg of the route he's on (never expanded again). */
     public static boolean isLeg(ClaudeEntity g, BlockPos p) { List<Active> rs = routes.get(g.getUUID()); if (rs != null) for (Active r : rs) if (r.legs.contains(p) && live(g, r)) return true; return false; }
 

@@ -11487,6 +11487,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2134: return st2134(stage, t, c, h, level, mock);
+            case 2132: return st2132(stage, t, c, h, level, mock);
             case 2133: return st2133(stage, t, c, h, level, mock);
             case 2131: return st2131(stage, t, c, h, level, mock);
             case 2130: return st2130(stage, t, c, h, level, mock);
@@ -44396,6 +44398,66 @@ public final class ClaudeBodyTest {
             check(steps.contains("white_bed") && fc.contains("white_wool"), "a white bed not planned from the 3 white wool in his chest: " + steps + " from chests " + fc);
             check(ms <= 750, "the white bed's plan took " + ms + " ms in one tick (750 at most, under the plan's own 1000 ms net; live it was 474,613): " + steps);
             pass(stage, t, "a white bed from his chest's wool planned in " + ms + " ms: " + steps + " from chests " + fc); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2132: leg after leg of a built way, the search that finds none not run again each leg. World 19 (12-10 to 12-12): 650 plain searches of the walker ran out their budget with no way (11.9 min stood still), 229 of them right before the weighted search found the way; stage 538's climb to the fortress: at each of its 10 legs the plain search stood 24-32 ticks for "no way", then the weighted one had the way in 2-21 (448 of the walk's 3140 ticks). Here: an open hall, six legs up through the air (6 across and 4 up each: all pillar and bridge), 3 stacks of netherrack on him. The ticks each leg's own walk is in hand (its planning; the made way's steps are other tasks) are counted: from the second leg on their median is 20 or under. */
+    private static int s2132T0, s2132Leg, s2132Idle; private static final int[] s2132Plan = new int[8];
+    private static boolean st2132(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(9300, 64, 6700); final int legs = 6;
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); s2132Leg = 0; s2132Idle = 0; java.util.Arrays.fill(s2132Plan, 0); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 47; x++) for (int z = -8; z <= 8; z++) for (int y = -3; y <= 33; y++) {
+                boolean open = x >= -3 && x <= 44 && Math.abs(z) <= 5 && y >= 0 && y <= 30;
+                nl.setBlock(o.offset(x, y, z), open ? Blocks.AIR.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState(), 2);
+            }
+            nsKit(c); for (int k = 0; k < 3; k++) c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 30) { c.tasks.clear(); c.skillQueue.clear(); s2132Leg = 1; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(6, 4, 0), 1.5)); s2132T0 = t[0]; }
+        if (t[0] > 30) {
+            BlockPos tgt = o.offset(6 * s2132Leg, 4 * s2132Leg, 0);
+            if (c.currentTask instanceof com.claudemod.entity.life.Task.GoTo gt && gt.pos().equals(tgt)) s2132Plan[s2132Leg]++;
+            boolean at = c.blockPosition().distSqr(tgt) <= 2.5 * 2.5 && c.onGround(), idle = c.currentTask == null && c.tasks.isEmpty();
+            s2132Idle = idle ? s2132Idle + 1 : 0;
+            if (at && idle && s2132Leg < legs) { s2132Leg++; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(6 * s2132Leg, 4 * s2132Leg, 0), 1.5)); return true; }
+            if (at && idle || !c.isAlive() || t[0] - s2132T0 >= 20 * 300 || s2132Idle > 60) {
+                String at0 = c.blockPosition().toShortString(), now = String.valueOf(c.currentTask); int secs = (t[0] - s2132T0) / 20, leg = s2132Leg;
+                int[] later = java.util.Arrays.copyOfRange(s2132Plan, 2, legs + 1); java.util.Arrays.sort(later); int median = later[later.length / 2];
+                String each = "each leg's own walk in hand, ticks: " + java.util.Arrays.toString(java.util.Arrays.copyOfRange(s2132Plan, 1, legs + 1));
+                nsHome(c, h, level);
+                check(at && leg == legs, "leg " + leg + " of " + legs + " not reached in " + secs + " s: at " + at0 + " now " + now + "; " + each);
+                check(median <= 20, "planning stood too long leg after leg: the median of legs 2-" + legs + " is " + median + " ticks (20 or under: a search that found no way on the last leg isn't run again first); " + each);
+                pass(stage, t, legs + " legs up through the air in " + secs + " s; the median of legs 2-" + legs + " " + median + " ticks; " + each); return true;
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2134: the last leg of a route that stopped short is walked to, never run through. Stage 538 (12-12 09:58:30, the walker fix 278's tree): his Nether route to a fortress end stopped at a ledge's edge 2.0 off him ("as far as the edge at -49, 85, 123, a look down and the plan again from there"); the walker's chain rule took that leg as reached (2.0 off, the route's end queued next on his level and no farther from there), the end was planned again from where he stood, the same edge came back, every 0.4 s for 12 min until the stage timed out. Here: a flat floor, a route of his that stopped short at a leg 2.0 ahead, its end off to the side: he steps up to the leg before the end is planned again. */
+    private static Task s2134Leg; private static double s2134Min;
+    private static boolean st2134(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos e = h.absolutePos(new BlockPos(8, 2, 10)), d = h.absolutePos(new BlockPos(1, 2, 13)), f = h.absolutePos(new BlockPos(8, 2, 12));
+        if (t[0] == 1) { flatBox(h); lnReset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no"); s2134Leg = null; s2134Min = 99; }
+        if (t[0] == 10) {
+            c.getNavigation().stop(); c.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); // (set in the tick the route is queued: he drifted a block toward the mock player before it otherwise)
+            var legs = com.claudemod.entity.nav.Route.finishForTest(c, d, 1.5, java.util.List.of(e));
+            s2134Leg = legs.get(0);
+            for (int k = legs.size() - 1; k >= 0; k--) c.tasks.addFirst(legs.get(k));
+        }
+        if (t[0] > 10 && s2134Leg != null) {
+            boolean live = c.currentTask == s2134Leg || c.tasks.stream().anyMatch(q -> q == s2134Leg);
+            double dd = Math.sqrt(BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()).distSqr(e));
+            if (t[0] == 11) check(Math.abs(dd - 2.0) < 0.01, "the scene: he isn't 2.0 off the leg as the route starts (" + String.format("%.2f", dd) + ")");
+            if (live) s2134Min = Math.min(s2134Min, dd);
+            else { c.prefs.remove("stay_close");
+                check(s2134Min <= 1.5, "the leg 2.0 ahead, the last of a route that stopped short, ended with him " + String.format("%.1f", s2134Min) + " off it at best: run through, the route's end planned again from where he stood (538's loop)");
+                pass(stage, t, "the stopped route's last leg walked to: " + String.format("%.1f", s2134Min) + " off it when it ended"); return true;
+            }
+            check(t[0] < 10 + 20 * 15, "the leg 2.0 ahead not ended in 15 s (" + String.format("%.1f", s2134Min) + " off at best)");
         }
         return true;
     }

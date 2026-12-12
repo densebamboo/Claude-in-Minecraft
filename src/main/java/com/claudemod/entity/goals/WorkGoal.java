@@ -3843,10 +3843,15 @@ public class WorkGoal extends Goal {
             int on = 0; for (var it : com.claudemod.entity.life.FortressScout.BORE_FILL) on += g.inventory.count(x -> x.is(it));
             if (on > 0) return false; // blocks on him and no wall beside him to cut a pocket in: the crossing starts on what he has and stocks when it runs out (his pickup leaves more as junk past 100: bench 1698 12-11, '53 across ahead takes 161, 107 on him', 3 digs queued 3777 times, nothing gained)
             if (g.tickCount - boreStockTick < 200) return false; boreStockTick = g.tickCount; // (asked again inside 10 s: the last digs gave nothing)
-            for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, -2, -4), feet.offset(4, 2, 4))) { if (got.size() >= Math.min(16, want + 4)) break;
+            { int k = 0; boolean hot = false; for (int i = 1; i <= 64; i++) { BlockPos q = me.relative(boreDir, i).below(); if (level.getBlockState(q).isFaceSturdy(level, q, Direction.UP)) break; k++; for (int d = 0; d <= 3; d++) if (level.getFluidState(q.below(d)).is(net.minecraft.tags.FluidTags.LAVA)) hot = true; }
+              want = Math.max(want, Math.min(128, k * (hot ? 3 : 1) + 2)); } // (what the open stretch ahead of him takes, as the lip's count: 9 a trip back for a 130-block crossing was a trip per 9 cells, each longer than the last, live 02:11-02:23 12-12; a player mines the lot in one go; stage 2114)
+            for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, -2, -4), feet.offset(4, 2, 4))) { if (got.size() >= Math.min(64, want + 4)) break;
                 if (com.claudemod.entity.life.TempLedger.has(g, q) || com.claudemod.entity.nav.ActionPath.byLava(level, q)) continue; // (never his own bridge or scaffold back up for it, nor a block with lava on it: his lava guard refuses that dig)
                 if (!boreRock(level, q) || eye.distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(q)) > BREAK_REACH || q.getX() == feet.getX() && q.getZ() == feet.getZ() || !com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q))) continue; // (in his reach from where he stands: the far bank's rock 4.5 off across the gap was queued, never dug, and the bore ended there, stage 2112)
                 if (q.getY() < feet.getY() && (Math.abs(q.getX() - feet.getX()) <= 1 && Math.abs(q.getZ() - feet.getZ()) <= 1 || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty())) continue;
+                { boolean gap = false; int sx = q.getX() - feet.getX(), sz = q.getZ() - feet.getZ(), n = Math.max(Math.abs(sx), Math.abs(sz)); // (rock across open air from him: dug, its drop lies where he can't walk; 5 of the far bank dug from his floor's end 2 short of it, none got, the bore ended there: stage 2112)
+                  for (int i = 1; i < n && !gap; i++) { BlockPos c = new BlockPos(feet.getX() + Math.round(sx * i / (float) n), feet.getY() - 1, feet.getZ() + Math.round(sz * i / (float) n)); gap = level.getBlockState(c).getCollisionShape(level, c).isEmpty() && level.getBlockState(c.below()).getCollisionShape(level, c.below()).isEmpty() && level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty(); }
+                  if (gap) continue; }
                 got.add(new Task.Break(q.immutable())); }
             if (got.size() < 3) { // none in reach either (out on his bridge over the drop): back to the nearest rock within 48 that isn't his (the length of a bridge behind him), a few dug there, then the line again, like a player out of blocks mid-bridge (stages 1842/1666: 'no block on him to floor', 400+ times; within 12 found none from a long bridge's end, bench 1842); looked for once in 5 s
                 if (g.tickCount - boreFarTick < 100) return false; boreFarTick = g.tickCount;
@@ -3856,14 +3861,16 @@ public class WorkGoal extends Goal {
                 // the nearest rock with 3 blocks to dig that leave his way standing: at its floor level or beside his feet there, rock under each, never the floor of a lip over a drop (live 02:22-02:23 12-12 World 19: "back to the rock at 20, 88, 405", the shelf's lip he'd walked out on dug from round him, its blocks into the lava 22 down, left on 4 cells with nothing to put down; stage 2112)
                 BlockPos rock = null; java.util.List<Task> far = null; int tried = 0;
                 for (BlockPos r : spots) { java.util.List<Task> f = new java.util.ArrayList<>(); f.add(new Task.GoTo(r.above(), 1.5));
-                    for (BlockPos q : BlockPos.betweenClosed(r.offset(-2, 0, -2), r.offset(2, 1, 2))) { if (f.size() >= 10) break;
+                    java.util.List<BlockPos> cells = new java.util.ArrayList<>(); for (BlockPos q : BlockPos.betweenClosed(r.offset(-4, 0, -4), r.offset(4, 1, 4))) cells.add(q.immutable());
+                    cells.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(r))); // (nearest the rock first: a shallow quarry round it, one block deep, rock left under every cell)
+                    for (BlockPos q : cells) { if (f.size() >= want + 2) break;
                         if (q.getX() == r.getX() && q.getZ() == r.getZ() || !boreRock(level, q) || com.claudemod.entity.life.TempLedger.has(g, q) || com.claudemod.entity.nav.ActionPath.byLava(level, q) || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty()) continue;
-                        f.add(new Task.Break(q.immutable())); }
+                        f.add(new Task.Break(q)); }
                     if (f.size() >= 4) { rock = r; far = f; break; }
                     if (++tried >= 64) break; }
                 if (rock == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: none in reach, and of the {} nearest rock he could stand on within 48 none has 3 blocks to dig that leave his way standing ({} in all): no stock from here (WorkGoal.boreStock)", why, tried, spots.size()); return false; }
                 double rd = rock.distSqr(feet);
-                far.add(new Task.Pickup(120)); g.tasks.addFirst(t); for (int i = far.size() - 1; i >= 0; i--) g.tasks.addFirst(far.get(i));
+                far.add(new Task.Pickup(Math.min(400, 100 + 4 * far.size()))); g.tasks.addFirst(t); for (int i = far.size() - 1; i >= 0; i--) g.tasks.addFirst(far.get(i));
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: none in reach; back to the rock at {} ({} off) for {} block(s) first (WorkGoal.boreStock)", why, rock.toShortString(), (int) Math.sqrt(rd), far.size() - 2); return true; }
             got.add(new Task.Pickup(120)); g.tasks.addFirst(t); for (int i = got.size() - 1; i >= 0; i--) g.tasks.addFirst(got.get(i));
             com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: {} block(s) of the rock in reach round him dug for it first (WorkGoal.boreStock)", why, got.size() - 1); return true; }

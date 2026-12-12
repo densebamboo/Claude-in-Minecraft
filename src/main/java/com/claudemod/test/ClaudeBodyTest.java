@@ -11485,6 +11485,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2114: return st2114(stage, t, c, h, level, mock);
+            case 2113: return st2113(stage, t, c, h, level, mock);
             case 2112: return st2112(stage, t, c, h, level, mock);
             case 2111: return st2111(stage, t, c, h, level, mock);
             case 2110: return st2110(stage, t, c, h, level, mock);
@@ -43051,6 +43053,68 @@ public final class ClaudeBodyTest {
             check(lip == Integer.MIN_VALUE, "out of blocks at the lip's tip: the lip itself dug for them, its cell " + lip + " from the tip gone after " + s + " s (he at " + at + ", " + on + " netherrack on him): the way back cut from under him");
             check(over, "not across in 150 s: at " + at + ", " + on + " netherrack on him, the lip standing");
             pass(stage, t, "the blocks from the plateau, the lip standing, across in " + s + " s");
+        }
+        return true;
+    }
+    /** Stage 2113 (the user 12-11: "he's littering a bit"; live 02:10:21-26 12-12 World 19 by the pond at 165,65,110: up a 3-high bank on two cobbled deepslate, the top one taken back from the ledge 2 s later, the one under it left: 4.17 from his eye, the take-back's own reach 4.0 against the 4.25 his hands have, and the tidy then kept it for good as "his step out of a hollow"; the same again 3 up the cliff at 166,68,110). A ledge 3 up, cobbled deepslate and a pick on him: up on it, both tower blocks back in his pack, him still up there. */
+    private static int s2113T;
+    private static boolean st2113(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(9960, 80, 9900), top = at.offset(4, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); s2113T = -1; c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(96))) m.discard(); }
+        if (t[0] == 10) {
+            for (int x = -6; x <= 10; x++) for (int z = -6; z <= 6; z++) for (int y = -1; y <= 10; y++) level.setBlock(at.offset(x, y, z), (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
+            level.setDayTime(6000);
+            for (int dx = 3; dx <= 7; dx++) for (int dz = -3; dz <= 3; dz++) for (int dy = 0; dy <= 2; dy++) level.setBlock(at.offset(dx, dy, dz), Blocks.OBSIDIAN.defaultBlockState(), 2); // the ledge, 3 up (nothing to cut steps into)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 20)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 40) c.tasks.add(new Task.GoTo(top, 0.6)); // (settled on the ground first)
+        if (t[0] > 40) {
+            boolean up = c.getY() >= at.getY() + 2.9 && c.onGround();
+            if (up && s2113T < 0) s2113T = t[0];
+            if (s2113T > 0 && t[0] - s2113T >= 20 * 6 || t[0] == 40 + 20 * 40) {
+                int left = 0; String where = ""; for (BlockPos q : BlockPos.betweenClosed(at.offset(-6, 0, -6), at.offset(10, 10, 6))) if (level.getBlockState(q).is(Blocks.COBBLED_DEEPSLATE)) { left++; where += " " + q.toShortString() + ";"; }
+                int on = c.inventory.count(x -> x.is(Items.COBBLED_DEEPSLATE)); boolean still = c.getY() >= at.getY() + 2.9, was = s2113T > 0; String pos = c.blockPosition().toShortString();
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); s2113T = -1;
+                for (int x = -6; x <= 10; x++) for (int z = -6; z <= 6; z++) for (int y = 0; y <= 10; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(16))) e.discard();
+                check(was, "never up on the ledge 3 up in 40 s (at " + pos + ")");
+                check(left == 0, left + " of his cobbled deepslate left standing 6 s after he was up (" + on + " of 20 on him):" + where + " a tower step out in the world comes back up");
+                check(still, "back down off the ledge for his blocks (at " + pos + "): the climb undone");
+                pass(stage, t, "up the 3-high ledge, both tower blocks back (" + on + " of 20 on him), still up there");
+            }
+        }
+        return true;
+    }
+    /** Stage 2114 (live 02:11-02:23 12-12 World 19: 111 blocks laid across a Nether void, then "back to the rock" for 9 at a time, the forest still 136 off: a trip back per 9 cells, each longer than the last; a player mines what the stretch takes in one go). Here: a netherrack plateau, the far side 48 across a lava room, no block on him, no wall in reach, a bore across: at most one trip back to the rock once he's out over it, and across in 100 s. */
+    private static int s2114T, s2114Trips; private static boolean s2114Out;
+    private static boolean st2114(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12600, 70, 8700);
+        if (t[0] == 1) { scenarioReset(c); s2114T = -1; s2114Trips = 0; s2114Out = false; }
+        nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) for (int cx = -16; cx <= 64; cx += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx, 0, 0)), 2, o.offset(cx, 0, 0));
+        if (t[0] == 5) {
+            for (int x = -17; x <= 60; x++) for (int z = -12; z <= 12; z++) for (int y = -10; y <= 6; y++) nl.setBlock(o.offset(x, y, z), (y == -10 || y == 6 || Math.abs(z) == 12 || x == -17 || x == 60 ? Blocks.BASALT : y == -9 ? Blocks.LAVA : y <= -1 && (x <= 0 || x >= 49) ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            nl.getFluidTicks().clearArea(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o.offset(-17, -10, -12), o.offset(60, 6, 12)));
+            nsKit(c); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.add(new com.claudemod.entity.life.Task.Bore(o.offset(52, 0, 0), o.getY())); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(52, 0, 0), 0.8)); s2114T = t[0]; }
+        if (t[0] > 20) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (s2114T > 0) { int dx = c.blockPosition().getX() - o.getX(); if (dx >= 4) s2114Out = true; else if (dx <= 0 && s2114Out) { s2114Out = false; s2114Trips++; } }
+        boolean over = s2114T > 0 && c.level() == nl && c.blockPosition().getX() >= o.getX() + 49 && c.getY() >= o.getY() - 0.5 && c.onGround();
+        if (s2114T > 0 && (over || t[0] >= s2114T + 20 * 240)) {
+            double s = (t[0] - s2114T) / 20.0; String at = c.blockPosition().toShortString(); int trips = s2114Trips, on = c.inventory.count(x -> x.is(Items.NETHERRACK));
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.clearFire();
+            for (int x = -17; x <= 60; x++) for (int z = -12; z <= 12; z++) for (int y = -10; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70)) ) e.discard();
+            nsHome(c, h, level);
+            check(over, "not across the 48 in 240 s: at " + at + ", " + trips + " trip(s) back to the rock, " + on + " netherrack on him");
+            check(trips <= 1, trips + " trips back to the rock for blocks once out over the gap (across in " + s + " s): a player mines what the stretch takes in one go");
+            check(s <= 100, "across in " + s + " s (" + trips + " trip(s) back): a player's 48 blocks of floor is about a minute");
+            pass(stage, t, "48 across in " + s + " s, " + trips + " trip(s) back to the rock");
         }
         return true;
     }

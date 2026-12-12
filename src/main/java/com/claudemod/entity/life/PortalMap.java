@@ -240,7 +240,7 @@ public final class PortalMap {
         String d = dim(level); BlockPos me = g.blockPosition(); int R = (int) Weights.w("road.see_radius", 20), min = (int) Weights.w("road.min_run", 8);
         java.util.Set<Long> cells = new java.util.HashSet<>();
         for (BlockPos f : BlockPos.betweenClosed(me.offset(-R, -7, -R), me.offset(R, 5, R))) {
-            if (!level.isLoaded(f) || !road(level.getBlockState(f))) continue;
+            if (!level.isLoaded(f) || !road(level.getBlockState(f)) || TempLedger.built(g, f)) continue; // (his own bridges and pillars are no road someone built: the search followed his own cobble bridge back and forth, stage 1842)
             BlockPos a1 = f.above(), a2 = f.above(2);
             if (!level.getBlockState(a1).getCollisionShape(level, a1).isEmpty() || !level.getBlockState(a2).getCollisionShape(level, a2).isEmpty()) continue;
             if (!FarSight.known(g, f.getX(), f.getY() + 1, f.getZ()) || inHighway(g, d, f.getX(), f.getY(), f.getZ())) continue; // (seen; not on record already)

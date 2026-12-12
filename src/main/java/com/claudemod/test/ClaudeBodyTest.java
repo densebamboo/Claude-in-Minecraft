@@ -11464,6 +11464,17 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 1958: return st1958(stage, t, c, h, level, mock);
+            case 1953: return st1953(stage, t, c, h, level, mock);
+            case 1941: return st1941(stage, t, c, h, level, mock);
+            case 1838: return nsBench(stage, t, c, h, level, new BlockPos(60000, 70, 60000));
+            case 1839: return nsBench(stage, t, c, h, level, new BlockPos(-60000, 70, 61000));
+            case 1842: return nsBench(stage, t, c, h, level, new BlockPos(61000, 70, -60000));
+            case 1890: return nsBench(stage, t, c, h, level, new BlockPos(-61000, 70, -61000));
+            case 1544: return nsBench(stage, t, c, h, level, new BlockPos(90000, 70, 20000));
+            case 1666: return nsBench(stage, t, c, h, level, new BlockPos(-90000, 70, 20000));
+            case 1698: return nsBench(stage, t, c, h, level, new BlockPos(20000, 70, 90000));
+            case 1738: return nsBench(stage, t, c, h, level, new BlockPos(20000, 70, -90000));
             case 1210: return st1210(stage, t, c, h, level, mock);
             case 1211: return st1211(stage, t, c, h, level, mock);
             case 1212: return st1212(stage, t, c, h, level, mock);
@@ -41475,6 +41486,127 @@ public final class ClaudeBodyTest {
             check(placed == 0 && logs >= 64, "in the Nether with a pick: " + placed + " oak log(s) put down on the way up (" + logs + " of 64 left), wood that burns from under him");
             check(s1748At >= 0, "not up on the platform 6 up in 34 s: at " + at.toShortString() + " (o-relative), " + q);
             nsHome(c, h, level); pass(stage, t, "up on the platform in " + s1748At + " ticks, no log put down");
+        }
+        return true;
+    }
+    private static int nsbT0, nsbLegs; private static BlockPos nsbStart, nsbTrue; private static String nsbLine = "";
+    /** Nether search benchmark (the user 12-11: "fix the nether search strategy ... cut down on his times until it reaches a reasonable average"; World 19: four Nether trips, no warped forest found, his nearest approach 173 blocks): from a far start in the test world's Nether, a kit and the mobs kept off, explore warped_forest till he's in one; the time is the score (8 min cap). Stages 1838/1839/1842/1890: four starts. */
+    private static boolean nsBench(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, BlockPos o) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); nsbT0 = -1; nsbLegs = 0; nsbStart = null; nsbTrue = null; nsbLine = ""; }
+        if (t[0] > 10 && t[0] % 10 == 0 && c.level() == nl) {
+            nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 6, c.blockPosition());
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40), m -> m instanceof net.minecraft.world.entity.monster.Enemy)) e.discard();
+            if (c.getHealth() < 14) c.setHealth(20f); if (c.isOnFire()) c.clearFire(); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 5) { BlockPos pick = null; /* a start with the nearest warped forest 120-420 off (biomes read from the generator, no chunk loaded) */
+            for (int step = 0; step < 24 && pick == null; step++) { BlockPos cand = o.offset(step * 700, 0, (step % 3) * 500); double best = Double.MAX_VALUE; BlockPos tr = null;
+                for (int dx = -480; dx <= 480; dx += 16) for (int dz = -480; dz <= 480; dz += 16) for (int y : new int[] {40, 70, 100}) { BlockPos q = cand.offset(dx, y - cand.getY(), dz); if (Math.hypot(dx, dz) < best && nl.getBiome(q).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) { best = Math.hypot(dx, dz); tr = q.immutable(); } }
+                if (tr != null && best >= 120 && best <= 420 && !nl.getBiome(cand).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) { pick = cand; nsbTrue = tr; } }
+            nsbStart = pick == null ? o : pick; nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(nsbStart), 6, nsbStart); }
+        if (t[0] == 10) {
+            BlockPos st = null; for (int y = 70; y <= 110 && st == null; y += 4) st = com.claudemod.entity.life.FortressScout.standAt(nl, nsbStart.getX(), nsbStart.getZ(), y);
+            if (st == null) { st = new BlockPos(nsbStart.getX(), 80, nsbStart.getZ()); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { nl.setBlock(st.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) nl.setBlock(st.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } }
+            nsbStart = st.immutable();
+            nsKit(c); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 16)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 900;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, st.getX() + 0.5, st.getY(), st.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 40) { nsbT0 = t[0]; if (nsbTrue == null) { nsHome(c, h, level); pass(stage, t, "no start with a warped forest 120-420 off found near " + o.toShortString()); return true; } }
+        if (nsbT0 > 0 && !nsbLine.startsWith("done") && c.level() == nl && c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty() && t[0] % 10 == 0) { nsbLine = com.claudemod.director.ClaudeLife.testSkill(c, h.getLevel().getServer().getPlayerList().getPlayers().isEmpty() ? null : h.getLevel().getServer().getPlayerList().getPlayers().get(0), "explore", "warped_forest", 1); nsbLegs++; }
+        boolean in = c.level() == nl && nl.getBiome(c.blockPosition()).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST);
+        if (nsbT0 > 0 && (in || t[0] - nsbT0 >= 20 * 480 || c.isDeadOrDying())) {
+            int secs = (t[0] - nsbT0) / 20; BlockPos at = c.blockPosition(); double gone = Math.sqrt(at.distSqr(nsbStart)); int truth = (int) Math.hypot(nsbTrue.getX() - nsbStart.getX(), nsbTrue.getZ() - nsbStart.getZ());
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.getInventory().clearContent();
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] nether search {}: {} in {} s, {} legs, {} from the start (the nearest warped forest {} off at {}), last \"{}\"", stage[0], in ? "FOUND" : "not found", secs, nsbLegs, (int) gone, truth, nsbTrue.toShortString(), nsbLine);
+            nsHome(c, h, level);
+            check(in, "no warped forest in 8 min from " + nsbStart.toShortString() + " (the nearest " + truth + " off at " + nsbTrue.toShortString() + "): " + nsbLegs + " legs, at " + at.toShortString() + ", " + (int) gone + " from the start, last \"" + nsbLine + "\"");
+            pass(stage, t, "in a warped forest in " + secs + " s, " + nsbLegs + " legs (the nearest " + truth + " off)");
+        }
+        return true;
+    }
+    /** Stage 1941 (bench 1838/1842 12-11: 'walk no path' in 65 of 75 Nether explore legs, every one bridged or bored): a 5-block ledge drop to ground 30 off is a walk to his walker (a Leap), and travel must price it so; vanilla mob paths stop at a 3-block drop. */
+    private static int s1941T0;
+    private static boolean st1941(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17400, 64, 10600), to = o.offset(30, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 36; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 12; y++) {
+                boolean hollow = x >= -4 && x <= 34 && Math.abs(z) <= 3 && y >= 0 && y <= 10, ledge = x <= 4 && y <= 4;
+                nl.setBlock(o.offset(x, y, z), hollow && !ledge ? Blocks.AIR.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState(), 2);
+            }
+            nsKit(c); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY() + 5, o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 30) {
+            c.tasks.clear(); c.skillQueue.clear();
+            var tr = com.claudemod.entity.life.FortressScout.travel(c, nl, to);
+            check(tr instanceof Task.GoTo, "a 5-block drop to open ground 30 off, not walked: " + com.claudemod.entity.life.FortressScout.lastTravel);
+            c.tasks.add(tr); s1941T0 = t[0];
+        }
+        if (t[0] > 30) {
+            check(!c.isInLava() && c.isAlive(), "in lava or dead at " + c.blockPosition().toShortString());
+            if (Math.abs(c.getX() - to.getX() - 0.5) + Math.abs(c.getZ() - to.getZ() - 0.5) <= 4.5 && Math.abs(c.getY() - to.getY()) <= 1) { String m = "dropped off the ledge and walked 30 in " + (t[0] - s1941T0) / 20 + " s: " + com.claudemod.entity.life.FortressScout.lastTravel; nsHome(c, h, level); pass(stage, t, m); return true; }
+            check(t[0] - s1941T0 < 20 * 30, "30 s and not there: at " + c.blockPosition().toShortString() + " now " + c.currentTask);
+        }
+        return true;
+    }
+    /** Stage 1953 (bench 1839 12-11: the bore floored 40 columns out level at y 81 over a cavern to ground at y 70; 'doing Place' half of every search run): a bore off a 6-high ledge to the floor 30 off drops onto the floor he can see from the lip, never a level bridge out over the room. */
+    private static int s1953T0;
+    private static boolean st1953(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17400, 64, 11000), to = o.offset(30, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 36; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 12; y++) {
+                boolean hollow = x >= -4 && x <= 34 && Math.abs(z) <= 3 && y >= 0 && y <= 10, ledge = x <= 4 && y <= 7;
+                nl.setBlock(o.offset(x, y, z), hollow && !ledge ? Blocks.AIR.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState(), 2);
+            }
+            nsKit(c); c.getInventory().clearOrCountMatchingItems(st -> st.is(Items.NETHERRACK) || st.is(Items.COBBLESTONE), -1, c.inventoryMenu.getCraftSlots()); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64));
+            c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 4.5, o.getY() + 8, o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 30) { c.tasks.clear(); c.skillQueue.clear(); c.tasks.add(new Task.Bore(to, to.getY())); s1953T0 = t[0]; }
+        if (t[0] > 30) {
+            check(!c.isInLava() && c.isAlive(), "in lava or dead at " + c.blockPosition().toShortString());
+            int floating = 0; for (int x = 5; x <= 34; x++) for (int z = -3; z <= 3; z++) for (int y = 1; y <= 10; y++) if (nl.getBlockState(o.offset(x, y, z)).is(Blocks.NETHERRACK)) floating++;
+            check(floating <= 3, floating + " netherrack put out over the room (a level bridge off the ledge, not a drop) at " + c.blockPosition().toShortString());
+            if (Math.abs(c.getX() - to.getX() - 0.5) + Math.abs(c.getZ() - to.getZ() - 0.5) <= 4.5 && Math.abs(c.getY() - to.getY()) <= 1) { String m = "off the ledge and along the floor in " + (t[0] - s1953T0) / 20 + " s, " + floating + " block(s) put out, health " + (int) c.getHealth(); nsHome(c, h, level); pass(stage, t, m); return true; }
+            check(t[0] - s1953T0 < 20 * 40, "40 s and not there: at " + c.blockPosition().toShortString() + " now " + c.currentTask);
+        }
+        return true;
+    }
+    /** Stage 1958 (bench 1839 12-11: 19 of 47 blocks walkable, the whole line bridged out at y 81 over the cavern): no walk all the way, the line out over a void, but a walkway along the side 28 of the 40 there: he walks it first and decides the rest from its end, never bridges the whole line. */
+    private static int s1958T0;
+    private static boolean st1958(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17400, 64, 11400), to = o.offset(40, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 46; x++) for (int z = -10; z <= 10; z++) for (int y = -16; y <= 12; y++) {
+                boolean hollow = x >= -4 && x <= 44 && Math.abs(z) <= 8 && y >= -14 && y <= 10;
+                boolean floor = y == -1 && (x <= 1 && Math.abs(z) <= 2 || z >= 3 && x <= 28 || x >= 36 && Math.abs(z) <= 2);
+                nl.setBlock(o.offset(x, y, z), !hollow || floor ? Blocks.NETHERRACK.defaultBlockState() : y == -14 ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            nsKit(c); c.getInventory().clearOrCountMatchingItems(st -> st.is(Items.NETHERRACK) || st.is(Items.COBBLESTONE), -1, c.inventoryMenu.getCraftSlots()); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64));
+            c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 30) {
+            c.tasks.clear(); c.skillQueue.clear();
+            var tr = com.claudemod.entity.life.FortressScout.travel(c, nl, to); String why = com.claudemod.entity.life.FortressScout.lastTravel;
+            check(tr instanceof Task.GoTo gt && !gt.pos().equals(to) && gt.pos().getX() - o.getX() >= 20, "28 of the 40 walkable along the side, the line over a void: " + tr + " (" + why + ")");
+            c.tasks.add(tr); s1958T0 = t[0];
+        }
+        if (t[0] > 30) {
+            check(!c.isInLava() && c.isAlive(), "in lava or dead at " + c.blockPosition().toShortString());
+            int put = 0; for (int x = 2; x <= 35; x++) for (int z = -2; z <= 2; z++) if (nl.getBlockState(o.offset(x, -1, z)).is(Blocks.NETHERRACK)) put++;
+            check(put <= 2, put + " block(s) bridged out over the void on the line");
+            if (c.currentTask == null && c.tasks.isEmpty() && c.getX() - o.getX() >= 24) { String m = "walked the side to " + c.blockPosition().toShortString() + " in " + (t[0] - s1958T0) / 20 + " s, the rest decided from there: " + com.claudemod.entity.life.FortressScout.lastTravel; nsHome(c, h, level); pass(stage, t, m); return true; }
+            check(t[0] - s1958T0 < 20 * 30, "30 s and not along the side: at " + c.blockPosition().toShortString() + " now " + c.currentTask);
         }
         return true;
     }

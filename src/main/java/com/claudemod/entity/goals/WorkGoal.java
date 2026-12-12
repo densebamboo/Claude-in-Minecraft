@@ -3789,6 +3789,20 @@ public class WorkGoal extends Goal {
         return false;
     }
     /** Blocks for the bore's floor, mined first, as a player tops up before a crossing: a pocket into the nearest side wall (square to the bore, within 8, a block of it in sight), its 3x3 face a step, about 9 a step and no walking about; then back to the lip, the drops swept. What's behind the face he finds as he digs (doBreak keeps its own guards: lava he knows of, a structure's blocks). False when no wall is in sight. */
+    private final java.util.Set<BlockPos> boreDrops = new java.util.HashSet<>();
+    /** The line is down and the next column is open air: the floor under it, in sight from the edge, a fall he takes with 8 HP kept and near the line's height, is dropped onto (his walker plans the drop and its damage), never floored out level across the gap; each spot tried once (bench 1839 12-11: the bore floored 40 columns out level at y 81 over a cavern to ground at y 70, 'doing Place' half of every run, stage 1953). */
+    private boolean boreDrop(Task.Bore t, BlockPos me, int wantY) {
+        ServerLevel level = level(); BlockPos col = me.relative(boreDir);
+        if (!level.getBlockState(col).getCollisionShape(level, col).isEmpty() || !level.getBlockState(col.above()).getCollisionShape(level, col.above()).isEmpty() || !level.getFluidState(col).isEmpty()) return false;
+        BlockPos land = null; for (int d = 1; d <= 24; d++) { BlockPos q = col.below(d); if (!level.getFluidState(q).isEmpty()) return false; if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) { land = q.above(); break; } }
+        if (land == null || me.getY() - land.getY() < 2 || land.getY() < wantY - 3 || !level.getFluidState(land.below()).isEmpty() || com.claudemod.entity.life.TempLedger.built(g, land.below())) return false;
+        int hurt = Math.max(0, me.getY() - land.getY() - 3); if (g.getHealth() - hurt < 8 || boreDrops.contains(land)) return false;
+        net.minecraft.world.phys.Vec3 edge = new net.minecraft.world.phys.Vec3(me.getX() + 0.5 + boreDir.getStepX() * 0.45, g.getEyeY(), me.getZ() + 0.5 + boreDir.getStepZ() * 0.45); /* a look down from the edge of his block, as a player steps up to the lip */ if (!com.claudemod.entity.life.Perception.clear(level, edge, net.minecraft.world.phys.Vec3.atCenterOf(land))) return false;
+        if (boreDrops.size() > 64) boreDrops.clear(); boreDrops.add(land.immutable());
+        g.tasks.addFirst(t); g.tasks.addFirst(new Task.GoTo(land.immutable(), 1.0)); boreCol = null;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] the line is down at y {}: off the edge at {} onto the ground at {}, {} down ({} HP, he's at {}), not floored out level over the gap (WorkGoal.boreDrop)", wantY, col.toShortString(), land.toShortString(), me.getY() - land.getY(), hurt, (int) g.getHealth());
+        return true;
+    }
     private boolean boreStock(Task.Bore t, int want, String why) {
         ServerLevel level = level(); BlockPos me = g.blockPosition(); net.minecraft.world.phys.Vec3 eye = g.getEyePosition();
         Direction side = null; int at = 99;
@@ -3797,7 +3811,23 @@ public class WorkGoal extends Goal {
             if (boreRock(level, q) && com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q.relative(sd.getOpposite())))) { side = sd; at = i; break; }
             if (!level.getBlockState(q).isAir() || !level.getBlockState(q.above()).isAir()) break;
         }
-        if (side == null) return false;
+        if (side == null) { // none beside him at his feet (on a ledge, over the drop): the rock in reach round him, above and below, like WorkGoal.netherStock (live 10:35, 14:04 12-11: 'no block on him to floor', the explore re-queued the same bore every 100 ms)
+            java.util.List<Task> got = new java.util.ArrayList<>(); BlockPos feet = me;
+            for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, -2, -4), feet.offset(4, 2, 4))) { if (got.size() >= Math.min(16, want + 4)) break;
+                if (!boreRock(level, q) || q.distSqr(feet) > 20 || q.getX() == feet.getX() && q.getZ() == feet.getZ() || !com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q))) continue;
+                if (q.getY() < feet.getY() && (Math.abs(q.getX() - feet.getX()) <= 1 && Math.abs(q.getZ() - feet.getZ()) <= 1 || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty())) continue;
+                got.add(new Task.Break(q.immutable())); }
+            if (got.size() < 3) { // none in reach either (out on his bridge over the drop): back to the nearest rock within 12 that isn't his, a few dug there, then the line again, like a player out of blocks mid-bridge (stages 1842/1666: 'no block on him to floor', 400+ times)
+                BlockPos rock = null; double rd = Double.MAX_VALUE;
+                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-12, -4, -12), feet.offset(12, 4, 12))) { if (!boreRock(level, q)) continue; BlockPos up = q.above(); if (!level.getBlockState(up).getCollisionShape(level, up).isEmpty() || !level.getBlockState(up.above()).getCollisionShape(level, up.above()).isEmpty()) continue; double dq = q.distSqr(feet); if (dq < rd) { rd = dq; rock = q.immutable(); } }
+                if (rock == null) return false;
+                java.util.List<Task> far = new java.util.ArrayList<>(); far.add(new Task.GoTo(rock.above(), 1.5));
+                for (BlockPos q : BlockPos.betweenClosed(rock.offset(-2, -2, -2), rock.offset(2, 1, 2))) { if (far.size() >= 10) break; if (boreRock(level, q) && !(q.getX() == rock.getX() && q.getZ() == rock.getZ() && q.getY() >= rock.getY() - 1)) far.add(new Task.Break(q.immutable())); }
+                if (far.size() < 4) return false;
+                far.add(new Task.Pickup(120)); g.tasks.addFirst(t); for (int i = far.size() - 1; i >= 0; i--) g.tasks.addFirst(far.get(i));
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: none in reach; back to the rock at {} ({} off) for {} block(s) first (WorkGoal.boreStock)", why, rock.toShortString(), (int) Math.sqrt(rd), far.size() - 2); return true; }
+            got.add(new Task.Pickup(120)); g.tasks.addFirst(t); for (int i = got.size() - 1; i >= 0; i--) g.tasks.addFirst(got.get(i));
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: {} block(s) of the rock in reach round him dug for it first (WorkGoal.boreStock)", why, got.size() - 1); return true; }
         Direction across = side.getClockWise(); int slices = Math.min(12, (want + 8) / 9 + 1);
         java.util.List<Task> out = new java.util.ArrayList<>();
         for (int i = 0; i < slices; i++) {
@@ -3872,6 +3902,7 @@ public class WorkGoal extends Goal {
         if (off == 0 && ny < me.getY()) { BlockPos dfl = me.relative(boreDir).atY(ny).below(); // back down to the line only where there's ground under the step (live 14:47:10 11-05: back on the line out over the lava, the floor 2 down had nothing to go against, the same place asked every tick)
             boolean ownFloor = com.claudemod.entity.life.TempLedger.built(g, dfl.above()); // (the step down is into the floor he put down for this level: the support under it isn't ground to go down onto; live 16:24:57 11-12, review 162740-93: dug his fresh floor, put it back, PLACE_BREAK and a referee fill-dig-fill; stage 1675)
             if (ownFloor || level.getBlockState(dfl).getCollisionShape(level, dfl).isEmpty() && level.getBlockState(dfl.below()).getCollisionShape(level, dfl.below()).isEmpty()) {
+                if (boreDrop(t, me, wantY)) return true;
                 ny = me.getY(); f = me.relative(boreDir).atY(ny);
                 if (!f.equals(boreCol)) com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] the line is down at y {}, {}: on level at y {} till there's ground (WorkGoal.doBore)", wantY, ownFloor ? "the step down is into his own floor at " + dfl.above().toShortString() : "nothing under " + dfl.toShortString() + " to step down onto", ny);
             }

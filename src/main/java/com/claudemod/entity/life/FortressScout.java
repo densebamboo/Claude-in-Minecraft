@@ -455,20 +455,24 @@ public final class FortressScout {
         int mine = lava > 0 ? Math.max(0, need - have) : 0; // blocks short: netherrack is all round him in the Nether, mined first at a pick's pace
         int bridgeDigs = mine + 2 * (rock + Math.abs(dy));
         double bridgeS = can && lava > 0 ? mineS * mine + (bridgeRowS + (shooter != null ? wallS : 0)) * lava + walkRowS * open + boreRowS * (rock + Math.abs(dy)) + bridgeDigs * wear[0] + Math.max(0, bridgeDigs - wear[1]) * Weights.w("travel.no_pick_dig_s", 4) : Double.MAX_VALUE;
-        var path = g.getNavigation().createPath(to, 2); double walkS = Double.MAX_VALUE; int nodes = 0;
-        if (path != null && path.canReach()) { nodes = path.getNodeCount(); double len = 0; for (int i = 1; i < nodes; i++) len += Math.sqrt(path.getNode(i).distanceToSqr(path.getNode(i - 1))); walkS = walkRowS * len; }
+        com.claudemod.entity.nav.ActionPath.lastNear = null; var path = com.claudemod.entity.nav.ActionPath.plan(g, level, me, to, 2.0, false, 8000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount); double walkS = Double.MAX_VALUE; int nodes = 0; // his own walker's plan, drops and gap jumps in it, as GoTo walks it (vanilla mob paths stop at a 3-block drop: 'walk no path' in 65 of 75 Nether legs, all bridged, bench 1838/1842, stage 1941)
+        if (path != null) { nodes = path.acts().size(); double len = 0; BlockPos at0 = me; for (var a : path.acts()) { BlockPos to0 = a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w ? w.feet() : a instanceof com.claudemod.entity.nav.ActionPath.Act.Leap lp ? lp.land() : null; if (to0 == null) { len += 1; continue; } len += Math.sqrt(at0.distSqr(to0)); at0 = to0; } walkS = walkRowS * len; }
         if (lava > 0) boreS = bridgeS; // (lava he can see on the line: the bore meets it too and paves it, the same line at the same price; short of blocks, neither can)
         var road = level.dimension() == net.minecraft.world.level.Level.NETHER ? com.claudemod.entity.nav.NetherRoute.road(g, level, me, to) : null; // his trail or highways: walked, the rest from their end priced as the router prices it (live 07:08 11-09, review 202: bored 160 blocks at y 55 beside his highway at y 59; stage 1244)
         double roadS = road == null ? Double.MAX_VALUE : road.seconds();
         if (roadS < walkS) walkS = roadS;
-        String pick = walkS <= bridgeS && walkS <= boreS ? "walk" : bridgeS <= boreS ? "bridge" : "bore";
-        lastTravelS = Math.min(walkS, Math.min(bridgeS, boreS));
+        BlockPos part = null; double partS = Double.MAX_VALUE; // no walk all the way, but his search got well on toward it on foot: there first and the rest decided from there, as a player walks the ground he has and looks again (bench 1839 12-11: 19 of 47 walkable, the whole line bridged out at y 81 instead; stage 1958)
+        if (path == null && walkS == Double.MAX_VALUE && com.claudemod.entity.nav.ActionPath.lastNear != null) { BlockPos nr = com.claudemod.entity.nav.ActionPath.lastNear; double d0 = Math.sqrt(me.distSqr(to)), d1 = Math.sqrt(nr.distSqr(to)); if (d0 - d1 >= 10 && d1 <= d0 * 0.65) { part = nr; partS = walkRowS * 1.5 * Math.sqrt(me.distSqr(nr)) + Math.min(bridgeS, boreS) * d1 / d0; } }
+        String pick = part != null && partS < bridgeS && partS < boreS ? "walk part way, to " + part.toShortString() + String.format(" (~%.0f s with the rest from there)", partS) : walkS <= bridgeS && walkS <= boreS ? "walk" : bridgeS <= boreS ? "bridge" : "bore";
+        lastTravelS = Math.min(partS, Math.min(walkS, Math.min(bridgeS, boreS)));
         lastTravel = String.format("to %s: walk %s vs bridge %s vs bore %s: %s", to.toShortString(), walkS == Double.MAX_VALUE ? "no path" : walkS == roadS ? String.format("~%.0f s by his own roads (%d legs%s)", walkS, road.legs().size(), road.partial() ? ", the rest from their end" : "") : String.format("~%.0f s (%d steps)", walkS, nodes),
                 bridgeS == Double.MAX_VALUE ? (!can ? "no pick" : "no lava in sight on the line") : String.format("~%.0f s (%s%d paved over lava%s, %d open, %d through rock)", bridgeS, mine > 0 ? mine + " blocks to mine first, " : "", lava, shooter == null ? "" : ", walled against the " + shooter.getType().getDescription().getString().toLowerCase(), open, rock),
                 boreS == Double.MAX_VALUE ? "no pick" : String.format("~%.0f s (%d digs, pick wear %.2f s a dig, %d uses left)", boreS, boreDigs, wear[0], (int) wear[1]), pick);
         ClaudeMod.LOGGER.info("[Claude route] {} (FortressScout.travel)", lastTravel);
-        return pick.equals("walk") ? new Task.GoTo(to, 3) : new Task.Bore(to, to.getY());
+        return pick.startsWith("walk part") ? new Task.GoTo(part, 1.5) : pick.equals("walk") ? new Task.GoTo(to, 3) : new Task.Bore(to, to.getY());
     }
+    /** What a caller of travel() queues: its bore or its walk part way as they are, its walk all the way as the caller's own walk to the spot. */
+    public static Task keep(Task tr, BlockPos to, double within) { return tr instanceof Task.Bore || tr instanceof Task.GoTo gt && !gt.pos().equals(to) ? tr : new Task.GoTo(to, within); }
     /** His picks' wear: {seconds a dig costs of the best pick (its replacement priced over its uses: travel.pick_replace_s.<tier>), digs left in all his picks}. */
     static double[] pickWear(ClaudeEntity g) {
         double perDig = 0, left = 0, bestTier = -1;

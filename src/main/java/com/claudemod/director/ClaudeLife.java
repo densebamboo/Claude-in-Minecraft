@@ -394,8 +394,8 @@ public final class ClaudeLife {
               if (fs == null && tag != null && tag.contains("fishWater") && tag.contains("fishStand")) { fishSeen().put(g.getUUID(), new BlockPos[] {BlockPos.of(tag.getLong("fishWater")), BlockPos.of(tag.getLong("fishStand"))}); ClaudeMod.LOGGER.info("[Claude life] the fishing spot {} back from his saved state", BlockPos.of(tag.getLong("fishWater")).toShortString()); }
               else if (fs != null && tag != null && (!tag.contains("fishWater") || tag.getLong("fishWater") != fs[0].asLong())) { tag.putLong("fishWater", fs[0].asLong()); tag.putLong("fishStand", fs[1].asLong()); PlayerProfile.setMine(player, tag); } }
             if (tag != null) { var srch = g.attempts.counters; int srchT = srch.getOrDefault("searchT", 0), srchP = srch.getOrDefault("searchF", 0); // and what his searching for animals has shown (a relaunch priced the next search as one never tried, live 20:19 12-05)
-              if (searchBack.add(g.getUUID())) { if (tag.getInt("searchT") > 0) { srch.merge("searchT", tag.getInt("searchT"), Integer::sum); srch.merge("searchF", tag.getInt("searchF"), Integer::sum); ClaudeMod.LOGGER.info("[Claude life] his search for animals so far ({} s of legs, {} food points found) back from his saved state", tag.getInt("searchT") / 20, tag.getInt("searchF")); } }
-              else if (tag.getInt("searchT") != srchT || tag.getInt("searchF") != srchP) { tag.putInt("searchT", srchT); tag.putInt("searchF", srchP); PlayerProfile.setMine(player, tag); } }
+              if (searchBack.add(g.getUUID())) { if (tag.getInt("searchT") > 0) { srch.merge("searchT", tag.getInt("searchT"), Integer::sum); srch.merge("searchF", tag.getInt("searchF"), Integer::sum); srch.merge("searchD", tag.getInt("searchD"), Integer::sum); ClaudeMod.LOGGER.info("[Claude life] his search for animals so far ({} s of legs, {} food points found) back from his saved state", tag.getInt("searchT") / 20, tag.getInt("searchF")); } }
+              else if (tag.getInt("searchT") != srchT || tag.getInt("searchF") != srchP) { tag.putInt("searchT", srchT); tag.putInt("searchF", srchP); tag.putInt("searchD", srch.getOrDefault("searchD", 0)); PlayerProfile.setMine(player, tag); } }
             if (tag != null) { // and the bridges he's laid, so they come down even after a relaunch (two 40-block dirt lines across the sea were orphaned by one)
                 if (bridgeBlocks == null && tag.contains("bridges")) { for (long l : tag.getLongArray("bridges")) bridgeBlocks().add(BlockPos.of(l)); ClaudeMod.LOGGER.info("[Claude life] {} bridge block(s) back from his saved state", bridgeBlocks().size()); }
                 else if (bridgeBlocks != null) { long[] arr = bridgeBlocks().stream().mapToLong(BlockPos::asLong).sorted().toArray(); if (!java.util.Arrays.equals(arr, tag.getLongArray("bridges"))) { tag.putLongArray("bridges", arr); PlayerProfile.setMine(player, tag); } }
@@ -15809,7 +15809,7 @@ public final class ClaudeLife {
     /** His search for animals on his own record (Kit.foodAsk prices a herd by it): the ticks since his last leg go on it (he was on that leg; a minute at most, anything longer was something else), and past kit.search_memory_min of searching the record halves, finds and all, so new ground can change it. */
     private static void searched(ClaudeEntity g) {
         var c = g.attempts.counters; Integer at = c.get("searchAt");
-        if (at != null && g.tickCount > at && g.tickCount - at <= 1200) c.merge("searchT", g.tickCount - at, Integer::sum);
+        if (at != null && g.tickCount > at && g.tickCount - at <= 1200) { c.merge("searchT", g.tickCount - at, Integer::sum); c.merge("searchD", g.tickCount - at, Integer::sum); } // (searchD: the legs since the search's last herd, Kit.foodAsk)
         if (c.getOrDefault("searchT", 0) > 20 * 60 * com.claudemod.entity.life.Weights.w("kit.search_memory_min", 30)) { c.computeIfPresent("searchT", (k, v) -> v / 2); c.computeIfPresent("searchF", (k, v) -> v / 2); }
         c.put("searchAt", g.tickCount);
     }
@@ -15818,7 +15818,7 @@ public final class ClaudeLife {
         var c = g.attempts.counters; Integer leg = c.get("searchAt"); boolean bySearch = leg != null && g.tickCount >= leg && g.tickCount - leg <= 1200;
         searched(g); c.remove("searchAt");
         int pts = (int) Math.round(Math.min(16, herd.size()) * Kit.preyPts(herd.get(0)));
-        if (bySearch) c.merge("searchF", pts, Integer::sum);
+        if (bySearch) { c.merge("searchF", pts, Integer::sum); double herdP = com.claudemod.entity.life.Weights.w("kit.herd_cows", 3) * 2 * Kit.pts(Items.COOKED_BEEF); c.computeIfPresent("searchD", (k, v) -> (int) Math.round(v * Math.max(0, 1 - pts / herdP))); } // (a herd found ends the dry spell; a lone chicken ends that much of it)
         ClaudeMod.LOGGER.info("[Claude life] {} {} found: {} (his record: {} s of legs, {} food points found) (ClaudeLife.searchFound)", herd.size(), BuiltInRegistries.ENTITY_TYPE.getKey(herd.get(0).getType()).getPath(), bySearch ? "his search's find (a leg " + (g.tickCount - leg) / 20 + " s ago): " + pts + " food points on his record of searching" : "no search under way, it was there: not on his record of searching", c.getOrDefault("searchT", 0) / 20, c.getOrDefault("searchF", 0));
     }
     private static final java.util.Set<java.util.UUID> searchBack = new java.util.HashSet<>(); // whose record of searching has been read back from his saved state this launch

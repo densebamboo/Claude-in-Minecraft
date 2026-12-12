@@ -11481,6 +11481,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2107: return st2107(stage, t, c, h, level, mock);
             case 2106: return st2106(stage, t, c, h, level, mock);
             case 2105: return st2105(stage, t, c, h, level, mock);
             case 2104: return st2104(stage, t, c, h, level, mock);
@@ -42746,6 +42747,41 @@ public final class ClaudeBodyTest {
         int pending = 0; for (ServerLevel sl : level.getServer().getAllLevels()) pending += sl.getChunkSource().getPendingTasksCount();
         endQuiet = pending == 0 ? endQuiet + 1 : 0; long ms = (System.nanoTime() - endT0) / 1_000_000L;
         return ms < 20_000 && (ms < 2_000 || endQuiet < 20);
+    }
+    private static String[] s2107;
+    /** Stage 2107 (live 00:46-01:19 12-12 World 19, home from the Nether with 4 meals, 28 h of hunting round his base behind him: "search for animals ~344 s (4 cows' worth, a herd priced at 218 s by his search so far (736 s of legs, 365 food points found))" over "fish with a rod ~521 s", and so on 9 times while the next 488 s of legs found 3 chickens: 33 min to 0 meals. The record's average never showed the land was hunted out). Here: his search's record 1216 s of legs and 600 points found, a rod on him by a pond, no animal about: with no dry spell the search is the pick; with its last 480 s of legs empty a herd is priced by that, and the rod is. And a leg of the search goes on the dry spell. */
+    private static boolean st2107(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); flatBox(h); s2107 = new String[6]; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(3000); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+        }
+        if (t[0] > 10 && t[0] != 40 && t[0] != 100) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 40) s2107[0] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 8); // no animal about: a leg of a search
+        if (t[0] == 100) { s2107[1] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 8); s2107[2] = c.attempts.counters.getOrDefault("searchT", 0) + "/" + c.attempts.counters.getOrDefault("searchD", 0); } // the next leg, 3 s on
+        if (t[0] == 110) {
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 2); // a pond, one deep
+            c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.currentTask = null; c.dropCurrent = true;
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            c.attempts.clear(); c.attempts.counters.put("searchT", 20 * 1216); c.attempts.counters.put("searchF", 600); // (his search paid well once: 600 points in 20 min of legs)
+        }
+        if (t[0] == 170) { com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); s2107[3] = String.valueOf(com.claudemod.director.Kit.foodPick(c)) + " | " + com.claudemod.director.Kit.foodSaidTest(c); }
+        if (t[0] == 172) c.attempts.counters.put("searchD", 20 * 480); // (and its last 8 min of legs found nothing)
+        if (t[0] == 230) {
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String pick = String.valueOf(com.claudemod.director.Kit.foodPick(c)), said = com.claudemod.director.Kit.foodSaidTest(c);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close");
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.DIRT.defaultBlockState(), 2);
+            check(s2107[0] != null && s2107[0].contains("(leg 1)") && s2107[1] != null && s2107[1].contains("(leg 2)"), "set up: no animal about, two legs of a search: \"" + s2107[0] + "\", \"" + s2107[1] + "\"");
+            String[] td = s2107[2].split("/"); int legT = Integer.parseInt(td[0]), legD = Integer.parseInt(td[1]);
+            check(legT >= 40 && legD == legT, "two legs of his search 3 s apart with nothing found: " + legT + " ticks on his record of legs, " + legD + " on the legs since its last herd");
+            check(s2107[3] != null && s2107[3].startsWith("search for animals |") && s2107[3].contains("fish with a rod ~"), "set up: his search's record good and no dry spell, a rod and a pond: the search is the pick (" + s2107[3] + ")");
+            check("fish with a rod".equals(pick), "his search's last 8 min of legs empty, a rod on him and a pond by him: the pick is " + pick + " (" + said + ")");
+            pass(stage, t, "a search 8 min dry is priced by that, and the rod is the pick: " + said.substring(Math.max(0, said.indexOf("fish with a rod"))));
+        }
+        return true;
     }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

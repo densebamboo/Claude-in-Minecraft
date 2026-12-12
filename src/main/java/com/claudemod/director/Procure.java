@@ -91,11 +91,12 @@ public final class Procure {
         if (SOURCES.get(Items.STRING) == null || !"get_string".equals(SOURCES.get(Items.STRING).skill())) SOURCES.put(Items.STRING, new Source("get_string", "string", -1, null)); // (live: the static block doesn't re-run on a hot push)
         if (SOURCES.get(Items.ARROW) == null || !"get_arrows".equals(SOURCES.get(Items.ARROW).skill())) SOURCES.put(Items.ARROW, new Source("get_arrows", "arrow", -1, null));
         if (SOURCES.get(Items.BLAZE_ROD) == null || !"blaze_rods".equals(SOURCES.get(Items.BLAZE_ROD).skill())) { SOURCES.put(Items.BLAZE_ROD, new Source("blaze_rods", "blaze_rod", -1, null)); SOURCES.put(Items.NETHER_WART, new Source("loot", "fortress", -1, null)); } if (SOURCES.get(Items.ENDER_PEARL) == null || !"ender_pearls".equals(SOURCES.get(Items.ENDER_PEARL).skill())) SOURCES.put(Items.ENDER_PEARL, new Source("ender_pearls", "ender_pearl", -1, null)); // (live: the static block doesn't re-run on a hot push)
-        Solver s = new Solver(g, level);
+        Solver s = new Solver(g, level); long t0 = System.nanoTime();
         if (s.golemMaybeD >= 0) { Solver dry = new Solver(g, level); dry.golemTrip = false; for (Map.Entry<Item, Integer> e : wants.entrySet()) if (dry.need(e.getKey(), e.getValue(), Set.of(), 0) != null) break; // the iron the whole plan wants, the golem left out: its trip is priced against that, not the first piece's share (D2D review 152442-23, live 15:23:59 11-11: "1 iron" priced, 23 wanted; stage 1562)
           s.ironTotal = dry.steps.stream().filter(st -> st.skill().equals("smelt") && st.target().equals("iron_ingot")).mapToInt(Skills.Step::count).sum(); }
         for (Map.Entry<Item, Integer> e : wants.entrySet()) {
             String problem = s.need(e.getKey(), e.getValue(), Set.of(), 0);
+            if (System.nanoTime() - t0 > 250_000_000L) com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] a slow plan: {} x{} took {} ms over {} needs weighed ({} of them known already){} (Procure.planAll)", Crafting.name(e.getKey()), e.getValue(), (System.nanoTime() - t0) / 1_000_000, s.needs, s.hits, problem == null ? "" : ", no way: " + problem);
             if (problem != null) return new Plan(List.of(), problem);
             if (e.getKey() instanceof PickaxeItem) s.have.merge(e.getKey(), e.getValue(), Integer::sum); // a pick he's to hold is the plan's tool too: the kit's iron pick mines its diamonds (live 13:25 11-29: two iron picks planned; stage 1820)
         }
@@ -125,6 +126,16 @@ public final class Procure {
             else out.set(at, new Skills.Step(st.skill(), st.target(), out.get(at).count() + st.count()));
         }
         return out;
+    }
+
+    private static Object smeltingFor; private static Map<Item, List<RecipeHolder<net.minecraft.world.item.crafting.SmeltingRecipe>>> smeltingBy = Map.of();
+    /** The furnace recipes by what they make, read once per data load (each need walked them all; with other mods in that is thousands, hundreds of times a plan: the pack benchmark, request 107). */
+    private static List<RecipeHolder<net.minecraft.world.item.crafting.SmeltingRecipe>> smelting(ServerLevel level, Item item) {
+        var rm = level.getRecipeManager();
+        if (smeltingFor != rm) { Map<Item, List<RecipeHolder<net.minecraft.world.item.crafting.SmeltingRecipe>>> m = new HashMap<>();
+            for (var h : rm.getAllRecipesFor(RecipeType.SMELTING)) m.computeIfAbsent(h.value().getResultItem(level.registryAccess()).getItem(), k -> new ArrayList<>()).add(h);
+            smeltingBy = m; smeltingFor = rm; }
+        return smeltingBy.getOrDefault(item, List.of());
     }
 
     private static final class Solver {
@@ -175,8 +186,58 @@ public final class Procure {
             return out;
         }
 
+        int needs; private static final Set<String> SAID = java.util.concurrent.ConcurrentHashMap.newKeySet(); // (a way or a raw source is logged once a session, and again when it comes out otherwise: with 160 mods in, a plan logged a line for each of dozens of logs and ores, every plan)
+        // how many needs this plan weighed; the raw sources it has logged (once each)
+        /** One way to a thing as tried: what it left him, its steps, his time for it, and whether it takes a trip (anything past crafting and smelting what he carries). */
+        private record Way(Map<Item, Integer> have, boolean table, boolean furnace, List<Skills.Step> steps, double sec, boolean trip) {}
+        private Way wayNow(int mark, Map<Item, Integer> snap) {
+            double fetch = chestDrawS(snap); List<Skills.Step> mine = new ArrayList<>(steps.subList(mark, steps.size()));
+            return new Way(new HashMap<>(have), table, furnace, mine, tripS(mine, steps.subList(0, mark)) + fetch, fetch > 0 || mine.stream().anyMatch(s -> !s.skill().equals("craft") && !s.skill().equals("smelt")));
+        }
+        /** A thing that stays in the grid when a craft is done with it (a mod's hammer, a stone that transmutes: the game's own crafting remainder): one does for any number of crafts, and he keeps it. */
+        private static boolean stays(Item i) { ItemStack s = new ItemStack(i); return s.hasCraftingRemainingItem() && s.getCraftingRemainingItem().is(i); }
+        private boolean noTrip; private final Map<String, Boolean> showsNow = new HashMap<>(); // (noTrip: inside a raw thing's crafts, where only a way with no trip counts: a branch that comes to one stops there)
+        /** One of what the step is after shows round him now (the block within 24, the mob alive in his sight): no search for it, the walk over. */
+        private boolean shows(Skills.Step st) {
+            Boolean k = showsNow.get(st.skill() + " " + st.target()); if (k != null) return k;
+            boolean y = false;
+            if (st.skill().equals("collect")) { var bl = Knowledge.block(st.target()); if (bl != null) { Boolean sn = seenNow.get(bl); if (sn == null) { sn = Hands.anySeen(g, level, bl, 24); seenNow.put(bl, sn); } y = sn; } }
+            else if (st.skill().equals("fight")) { var et = Knowledge.entity(st.target()); y = et != null && !level.getEntities(et, g.getBoundingBox().inflate(24, 8, 24), x -> x.isAlive() && g.hasLineOfSight(x)).isEmpty(); }
+            showsNow.put(st.skill() + " " + st.target(), y); return y;
+        }
+        /** His pack holds something for every slot of the recipe (how many is the way's own count). */
+        private boolean onHand(CraftingRecipe r, Map<Item, Integer> hv) {
+            for (Ingredient ing : r.getIngredients()) { if (ing.isEmpty()) continue; boolean any = false; for (ItemStack o : ing.getItems()) if (hv.getOrDefault(o.getItem(), 0) > 0) { any = true; break; } if (!any) return false; }
+            return true;
+        }
+        private final Map<net.minecraft.world.level.block.Block, Boolean> seenNow = new HashMap<>(); // (what shows of a block round him, looked up once a plan)
+
+        // The same need from the same state comes up over and over (a pickaxe for each of ten kinds of stone a furnace takes, a table for each plank): worked out once a plan.
+        // An answer holds wherever the state is the same (what he has, the steps so far), the things it asked the path of stand on the path as they did, and the depth limit cuts it no differently.
+        private record Key(Item item, int n, Map<Item, Integer> have, boolean table, boolean furnace, List<Skills.Step> steps, Boolean golemTrip, boolean coalEither, int ironTotal, boolean noTrip) {}
+        private record Memo(int depth, int reach, Set<Item> asked, Set<Item> onPath, String result, Map<Item, Integer> have, boolean table, boolean furnace, List<Skills.Step> added, Boolean golemTrip) {}
+        private final Map<Key, List<Memo>> memo = new HashMap<>(); private Set<Item> asked; private int reach; int hits;
         /** Gets n of item into the plan. Null when it worked, else why not. */
         String need(Item item, int n, Set<Item> path, int depth) {
+            needs++;
+            Key key = new Key(item, n, Map.copyOf(have), table, furnace, List.copyOf(steps), golemTrip, coalEither, ironTotal, noTrip);
+            Set<Item> outer = asked; int outerReach = reach;
+            known: for (Memo m : memo.getOrDefault(key, List.of())) {
+                if (m.depth() != depth && Math.max(m.depth(), depth) + m.reach() > 8) continue;
+                for (Item p : path) if (m.asked().contains(p) != m.onPath().contains(p)) continue known;
+                for (Item p : m.onPath()) if (!path.contains(p)) continue known;
+                hits++; have = new HashMap<>(m.have()); table = m.table(); furnace = m.furnace(); steps.addAll(m.added()); golemTrip = m.golemTrip();
+                if (outer != null) { outer.addAll(m.asked()); reach = Math.max(outerReach, depth + m.reach()); }
+                return m.result();
+            }
+            asked = new HashSet<>(); asked.add(item); if (item == Items.COAL) asked.add(Items.CHARCOAL); reach = depth; int mark0 = steps.size();
+            String r = need0(item, n, path, depth);
+            Set<Item> mine = asked, on = new HashSet<>(); int deepest = reach; for (Item p : path) if (mine.contains(p)) on.add(p);
+            if (memo.size() < 20000) memo.computeIfAbsent(key, k -> new ArrayList<>()).add(new Memo(depth, deepest - depth, mine, on, r, Map.copyOf(have), table, furnace, List.copyOf(steps.subList(mark0, steps.size())), golemTrip));
+            asked = outer; reach = outerReach; if (outer != null) { outer.addAll(mine); reach = Math.max(outerReach, deepest); }
+            return r;
+        }
+        private String need0(Item item, int n, Set<Item> path, int depth) {
             int h = have.getOrDefault(item, 0);
             int take = Math.min(h, n);
             if (take > 0) have.put(item, h - take);
@@ -215,65 +276,71 @@ public final class Procure {
             deeper.add(item);
             if (item == Items.COAL && !coalEither && !path.contains(Items.CHARCOAL)) { coalEither = true; try { return needAny(Ingredient.of(Items.COAL, Items.CHARCOAL), n, path, depth); } finally { coalEither = false; } } // (coal for his kit, a torch or a furnace: charcoal does the same job, so the cheaper of the two in his time. The kit's "32 coal" went straight to a mine trip, charcoal never weighed: live 22:49 12-05, stage 1917)
             Source src = SOURCES.get(item);
+            Map<Item, Integer> snapW = new HashMap<>(have); boolean tableW = table, furnaceW = furnace; int markW = steps.size(), weighed = 0; // every way starts from here; the ways that need a trip are weighed, the quickest taken (the first that worked was taken, whatever it cost: with other mods in, "3 osmium ingots" by its ore, a furnace and coal beside him planned a diamond pickaxe for a storage block nobody ever placed, and "a realmite pickaxe" 54 mimics for iron nuggets: the pack benchmark, tools/request_bench.md, requests 107 and 122; stage 1749)
+            Way best = null; String why = null;
+            List<RecipeHolder<CraftingRecipe>> waysC = Crafting.recipesFor(level, item);
+            if (waysC.size() > 1) { waysC = new ArrayList<>(waysC); waysC.sort(java.util.Comparator.comparingInt(hd -> onHand(hd.value(), snapW) ? 0 : 1)); } // (what his pack makes outright is tried first and taken, the rest never weighed; the sort keeps the recipes' own order otherwise. With other mods in "2 diamonds from these 8 gold ingots and the stone" weighed 1,147,877 needs in 3 s of one tick before it came to the recipe he held everything for: the pack benchmark, request 112)
+            boolean ntW = noTrip; if (src != null) noTrip = true; // (a raw thing's crafts only count with no trip: "a diamond" with nothing on him weighed 975,290 needs down every conversion a mod adds, each to a mine trip of its own, for the strip mine it took anyway)
+            try { for (RecipeHolder<CraftingRecipe> holder : waysC) { // (a recolour, a dye on another colour's wool, bed or carpet, comes after the wool way: Crafting.recipesFor's order, stage 1247)
+                CraftingRecipe r = holder.value();
+                int out = Math.max(1, r.getResultItem(level.registryAccess()).getCount());
+                int crafts = (n + out - 1) / out;
+                have = new HashMap<>(snapW); table = tableW; furnace = furnaceW; steps.subList(markW, steps.size()).clear(); // a table or furnace planned in a way that fails is not planned (the nugget way planned the furnace, failed, and the smelt then had none: live plans smelted with no furnace)
+                String rr = Crafting.isBig(r) ? needTable(deeper, depth + 1) : null;
+                if (rr == null) for (Ingredient ing : r.getIngredients()) {
+                    if (ing.isEmpty()) continue;
+                    rr = needAny(ing, crafts, deeper, depth + 1, true);
+                    if (rr != null) break;
+                }
+                if (rr != null) { if (why == null) why = rr; continue; }
+                steps.add(new Skills.Step("craft", Crafting.name(item), crafts * out)); // what the crafts make (the skill's count is items), so merged trips add up right
+                if (crafts * out > n) have.merge(item, crafts * out - n, Integer::sum); // the extra sticks stay in his pocket
+                Way w = wayNow(markW, snapW); if (!w.trip()) return null; // made from what he carries: this way, no other weighed
+                if (src == null) { weighed++; if (best == null || w.sec() < best.sec()) best = w; } // (a raw thing with a source of its own: only a way with no trip beats the trip for it)
+            } } finally { noTrip = ntW; }
+            have = new HashMap<>(snapW); table = tableW; furnace = furnaceW; steps.subList(markW, steps.size()).clear();
             if (src != null) {
+                if (noTrip) return Crafting.name(item) + " takes a trip";
                 if (src.notYet() != null) return Crafting.name(item) + " comes from " + src.notYet();
                 if ("strip_mine".equals(src.skill()) && level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return Crafting.name(item) + " comes from his mine in the overworld (strip_mine " + src.target() + "): through the portal first"; // (D2D review 23 11-07: obtain flint_and_steel in the Nether planned "strip_mine iron_ore 1" and failed at once, his mine a world away)
                 if (src.tier() >= 0) { String r = needPickaxe(src.tier(), deeper, depth + 1); if (r != null) return r; }
                 steps.add(new Skills.Step(src.skill(), src.target(), n)); // (the skill brings in at least n; nothing counted on beyond that)
                 return null;
             }
-            String why = null;
-            for (RecipeHolder<CraftingRecipe> holder : Crafting.recipesFor(level, item)) { // (a recolour, a dye on another colour's wool, bed or carpet, comes after the wool way: Crafting.recipesFor's order, stage 1247)
-                CraftingRecipe r = holder.value();
-                int out = Math.max(1, r.getResultItem(level.registryAccess()).getCount());
-                int crafts = (n + out - 1) / out;
-                Map<Item, Integer> snap = new HashMap<>(have); boolean table1 = table, furnace1 = furnace; // a table or furnace planned in a way that fails is not planned (the nugget way planned the furnace, failed, and the smelt then had none: live plans smelted with no furnace)
-                int mark = steps.size();
-                String rr = Crafting.isBig(r) ? needTable(deeper, depth + 1) : null;
-                if (rr == null) for (Ingredient ing : r.getIngredients()) {
-                    if (ing.isEmpty()) continue;
-                    rr = needAny(ing, crafts, deeper, depth + 1);
-                    if (rr != null) break;
-                }
-                if (rr == null) {
-                    steps.add(new Skills.Step("craft", Crafting.name(item), crafts * out)); // what the crafts make (the skill's count is items), so merged trips add up right
-                    if (crafts * out > n) have.merge(item, crafts * out - n, Integer::sum); // the extra sticks stay in his pocket
-                    return null;
-                }
-                have = snap; table = table1; furnace = furnace1;
-                steps.subList(mark, steps.size()).clear();
-                if (why == null) why = rr;
-            }
-            for (var holder : level.getRecipeManager().getAllRecipesFor(RecipeType.SMELTING)) {
+            for (var holder : smelting(level, item)) {
                 var r = holder.value();
-                if (!r.getResultItem(level.registryAccess()).is(item) || r.getIngredients().isEmpty()) continue;
+                if (r.getIngredients().isEmpty()) continue;
                 ItemStack[] notGear = java.util.Arrays.stream(r.getIngredients().get(0).getItems()).filter(st -> !st.isDamageableItem()).toArray(ItemStack[]::new);
                 if (notGear.length == 0) continue; // (never his gear into the furnace: live 13:17 World 15 his iron swords smelted into nuggets for a shield; per item, since the nugget recipe also takes horse armour: live 07:00 11-11 his spare armour planned into nuggets for a sword, stage 857)
-                Map<Item, Integer> snap = new HashMap<>(have); boolean table1 = table, furnace1 = furnace; // a table or furnace planned in a way that fails is not planned (the nugget way planned the furnace, failed, and the smelt then had none: live plans smelted with no furnace)
-                int mark = steps.size();
+                have = new HashMap<>(snapW); table = tableW; furnace = furnaceW; steps.subList(markW, steps.size()).clear();
                 String rr = needFurnace(deeper, depth + 1);
                 if (rr == null) rr = needAny(Ingredient.of(notGear), n, deeper, depth + 1);
                 if (rr == null) rr = needFuel(n, deeper, depth + 1);
-                if (rr == null) {
-                    steps.add(new Skills.Step("smelt", Crafting.name(item), n));
-                    return null;
-                }
-                have = snap; table = table1; furnace = furnace1;
-                steps.subList(mark, steps.size()).clear();
-                if (why == null || rr.contains("through the portal")) why = rr; // (the ore's in his overworld mine: that says more than a craft way that failed)
+                if (rr != null) { if (why == null || rr.contains("through the portal")) why = rr; continue; } // (the ore's in his overworld mine: that says more than a craft way that failed)
+                steps.add(new Skills.Step("smelt", Crafting.name(item), n));
+                Way w = wayNow(markW, snapW); if (!w.trip()) return null;
+                weighed++; if (best == null || w.sec() < best.sec()) best = w;
             }
+            have = new HashMap<>(snapW); table = tableW; furnace = furnaceW; steps.subList(markW, steps.size()).clear();
             if (!net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getNamespace().equals("minecraft")) /* (vanilla's raw things have their own ways above, each with its why: only another mod's go by the loot tables) */ { Knowledge.Raw raw = Knowledge.source(level, item); // no recipe gets it: what the game's own loot tables say gives it (a block dug up with the pick its tags ask, a mob that drops it), so another mod's ore or drop is a source like any other (the user 12-04: universal mod support; stage 1830)
-              if (raw != null) {
-                  if (raw.tier() >= 0) { String r = needPickaxe(raw.tier(), deeper, depth + 1); if (r != null) return r; }
-                  boolean mine = raw.block() != null && Knowledge.oreY(level, raw.block()) != null && Hands.seen(g, level, raw.block(), 24, 1).isEmpty(); // (an ore: what shows is dug where it shows; with none showing, his mine at the level its ore features put it)
+              if (raw != null && !noTrip) {
+                  String r = raw.tier() >= 0 ? needPickaxe(raw.tier(), deeper, depth + 1) : null;
+                  if (r != null) { if (why == null) why = r; } else {
+                  boolean mine = raw.block() != null && Knowledge.oreY(level, raw.block()) != null && !seenNow.computeIfAbsent(raw.block(), b -> Hands.anySeen(g, level, b, 24)); // (an ore: what shows is dug where it shows; with none showing, his mine at the level its ore features put it)
                   steps.add(new Skills.Step(mine ? "strip_mine" : raw.skill(), raw.target(), n));
-                  com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} has no recipe that works{}: from the loot tables, {} -> {} {} (Procure.need)", Crafting.name(item), why == null ? "" : " (" + why + ")", raw.how(), raw.skill(), raw.target());
-                  return null; } }
+                  if (SAID.add("raw " + Crafting.name(item) + " " + raw.skill() + " " + raw.target())) com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} has no recipe that works{}: from the loot tables, {} -> {} {} (Procure.need)", Crafting.name(item), why == null ? "" : " (" + why + ")", raw.how(), raw.skill(), raw.target());
+                  Way w = wayNow(markW, snapW); weighed++; if (best == null || w.sec() < best.sec()) best = w; } } }
+            if (best != null) { have = new HashMap<>(best.have()); table = best.table(); furnace = best.furnace(); steps.subList(markW, steps.size()).clear(); steps.addAll(best.steps());
+                if (weighed > 1 && SAID.add("way " + Crafting.name(item) + " " + describe(best.steps()))) com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {}: {} ways that need a trip weighed, the quickest ~{} s: {} (Procure.need)", Crafting.name(item), weighed, (int) best.sec(), describe(best.steps()));
+                return null; }
+            have = new HashMap<>(snapW); table = tableW; furnace = furnaceW; steps.subList(markW, steps.size()).clear();
             return why != null ? why : "no way to get " + Crafting.name(item);
         }
 
         /** One of the things a recipe slot accepts (any plank, any log): what he has first, then whatever can be got. */
-        private String needAny(Ingredient ing, int n, Set<Item> path, int depth) {
+        private String needAny(Ingredient ing, int n, Set<Item> path, int depth) { return needAny(ing, n, path, depth, false); }
+        /** grid: a slot of a crafting grid, where a thing that stays in it (stays) is needed once and kept. */
+        private String needAny(Ingredient ing, int n0, Set<Item> path, int depth, boolean grid) {
             List<Item> options = new ArrayList<>();
             for (ItemStack s : ing.getItems()) if (have.getOrDefault(s.getItem(), 0) > 0) options.add(s.getItem());
             for (ItemStack s : ing.getItems()) if (!options.contains(s.getItem())) options.add(s.getItem());
@@ -284,8 +351,10 @@ public final class Procure {
             for (Item opt : options) {
                 have = new HashMap<>(snap0); table = table0; furnace = furnace0;
                 steps.subList(mark, steps.size()).clear();
+                boolean stays = grid && stays(opt); int n = stays ? 1 : n0;
                 String r = need(opt, n, path, depth);
                 if (r == null) {
+                    if (stays) have.merge(opt, 1, Integer::sum);
                     double fetchS = chestDrawS(snap0); // (his chest's stock needs no step, but it is a walk: live 00:57 12-10 "craft oak_planks 8 (fetching 3 oak_log 516 blocks off)" with 64 spruce logs on him; stage 1995)
                     int chestPart = snap0.getOrDefault(opt, 0) - Math.max(0, pocket.getOrDefault(opt, 0) - (start.getOrDefault(opt, 0) - snap0.getOrDefault(opt, 0))); // (what of it is left in his chests, his pockets taken first)
                     if (fetchS > 0 && chestPart > 0) { // his chests' stock of it is a walk: made from what he carries may be shorter (live World 18, every phase: 197-, 294- and 359-block walks for one iron ingot for a shield, raw iron and a furnace by him; stage 1282)
@@ -294,7 +363,7 @@ public final class Procure {
                         have = new HashMap<>(snap0); have.merge(opt, -chestPart, Integer::sum); table = table0; furnace = furnace0; steps.subList(mark, steps.size()).clear();
                         String r2 = need(opt, n, path, depth);
                         double sec2 = Double.MAX_VALUE, fetch2 = 0;
-                        if (r2 == null) { have.merge(opt, chestPart, Integer::sum); fetch2 = chestDrawS(snap0); sec2 = tripS(steps.subList(mark, steps.size()), steps.subList(0, mark)) + fetch2; }
+                        if (r2 == null) { have.merge(opt, chestPart + (stays ? 1 : 0), Integer::sum); fetch2 = chestDrawS(snap0); sec2 = tripS(steps.subList(mark, steps.size()), steps.subList(0, mark)) + fetch2; }
                         if (sec2 < secC) { com.claudemod.ClaudeMod.LOGGER.info("[Claude procure] {} made here (~{} s: {}), not fetched from his chest (~{} s) (Procure.needAny)", Crafting.name(opt), (int) sec2, describe(steps.subList(mark, steps.size())), (int) secC); fetchS = fetch2; }
                         else { have = haveC; table = tC; furnace = fC; steps.subList(mark, steps.size()).clear(); steps.addAll(stepsC); }
                     }
@@ -313,7 +382,7 @@ public final class Procure {
             have = snap0; table = table0; furnace = furnace0;
             steps.subList(mark, steps.size()).clear();
             if (okOpt != null) { // every way needs a trip: the cheapest in his time (D2D review 080206 11-07: the torch coal went to a 322-block walk to his coal tunnel, charcoal off the log trip already planned never weighed)
-                if (priced.size() > 1 && !priced.get(0).name().equals(Crafting.name(okOpt))) com.claudemod.entity.life.Decide.choose(g, "procure.trip", n + " " + Crafting.name(options.get(0)) + " or the like", true, priced);
+                if (priced.size() > 1 && !priced.get(0).name().equals(Crafting.name(okOpt))) com.claudemod.entity.life.Decide.choose(g, "procure.trip", n0 + " " + Crafting.name(options.get(0)) + " or the like", true, priced);
                 have = okHave; table = okTable; furnace = okFurnace; steps.addAll(okSteps); return null; }
             return why != null ? why : "nothing fits";
         }
@@ -336,10 +405,10 @@ public final class Procure {
                 boolean again = seen.stream().anyMatch(b -> b.skill().equals(st.skill()) && b.target().equals(st.target())); seen.add(st);
                 if (st.skill().equals("craft")) continue;
                 if (st.skill().equals("smelt")) { sec += st.count() * com.claudemod.entity.life.Weights.w("procure.smelt_s", 10); continue; }
-                sec += st.count() * (st.skill().equals("strip_mine") ? mineItemS(st.target()) : com.claudemod.entity.life.Weights.w("procure.item_s", 3));
+                sec += st.count() * (st.skill().equals("strip_mine") ? mineItemS(st.target()) : st.skill().equals("fight") ? com.claudemod.entity.life.Weights.w("procure.kill_s", 12) : com.claudemod.entity.life.Weights.w("procure.item_s", 3)); // (a kill is no pick-up: the chase and the swings)
                 if (again) continue;
                 sec += st.skill().equals("strip_mine") ? com.claudemod.entity.life.Weights.w("procure.mine_s", 60) + (g.stairStart == null ? 0 : 2 * Math.sqrt(g.stairStart.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint())
-                        : com.claudemod.entity.life.Weights.w("procure.trip_s", 30);
+                        : shows(st) ? com.claudemod.entity.life.Weights.w("procure.seen_s", 5) : com.claudemod.entity.life.Weights.w("procure.trip_s", 30); // (what shows round him is the walk over, the rest a search: "a realmite pickaxe from that ore", the ore 8 off, went for 3 of a mob nowhere about that drops the ingot: the pack benchmark, request 107; stage 1749)
             }
             return sec;
         }
@@ -394,6 +463,7 @@ public final class Procure {
                 have.merge(Items.CHARCOAL, -(wantCoal - fromCoal), Integer::sum);
                 return null;
             }
+            if (asked != null) asked.add(Items.CHARCOAL);
             if (path.contains(Items.CHARCOAL)) return needAny(Ingredient.of(ItemTags.LOGS), (int) Math.ceil(items / 1.5), path, depth); // (the batch is charcoal itself: its fuel is the wood it is made of, never a coal trip to make charcoal)
             if (items > 16) return needAny(Ingredient.of(Items.COAL, Items.CHARCOAL), wantCoal, path, depth); // coal or charcoal, priced (never straight to a mine trip)
             return needAny(Ingredient.of(ItemTags.LOGS), (int) Math.ceil(items / 1.5), path, depth);

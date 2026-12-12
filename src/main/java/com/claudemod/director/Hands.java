@@ -17,6 +17,7 @@ import com.claudemod.entity.life.Skills;
 import com.claudemod.entity.life.Task;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,6 +31,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * His hands on anything (the user 12-04: "fully capable of anything a human can do", "universal mod support"). A player's whole
@@ -47,7 +49,12 @@ public final class Hands {
     static final String DONE = "#used"; // the step back on once its clicks are made: its result is what they did
 
     /** What his clicks came to (for the step that asked), and when his window was last worked. */
-    static final class S { final List<String> out = new ArrayList<>(); int guiTick; }
+    static final class S { final List<String> out = new ArrayList<>(); int guiTick;
+        BlockPos cell; List<Object[]> faces; int faceIx, lowWalk; boolean low, lowAsked; // an empty spot the click is meant for (it lands on a face beside it), and the faces a click is tried on: {face, where on it, the block}
+        boolean toss; List<net.minecraft.world.entity.item.ItemEntity> thrown; int tossTick, tossWalk, tossJump, tossBase, tossN; StringBuilder tossPath; } // a toss: what was thrown and when, the steps up to it, how many of the kind lay about before
+    /** A new step's clicks start clean: no result yet, no spot meant, nothing thrown. */
+    static S fresh(ClaudeEntity g) { S s = s(g); s.out.clear(); s.cell = null; s.faces = null; s.faceIx = 0; s.low = false; s.lowAsked = false; s.lowWalk = 0; s.toss = false; s.thrown = null; s.tossWalk = 0; s.tossJump = 0; return s; }
+    static final Direction[] INTO = {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP}; // the faces beside an empty spot, the floor under it first (what a fire or a thing set down stands on)
     private static Map<UUID, S> states; // (static, made on first use: fields added live start null)
     static S s(ClaudeEntity g) { if (states == null) states = new HashMap<>(); return states.computeIfAbsent(g.getUUID(), k -> new S()); }
 
@@ -70,6 +77,7 @@ public final class Hands {
             case "use_on": return useOn(g, player, st);
             case "use_entity": return useEntity(g, player, st);
             case "use_item": return useItem(g, player, st);
+            case "toss": return toss(g, player, st);
             case "gui": return gui(g, player, st);
             case "find": return find(g, player, st);
             case "look_up": return lookUp(g, st);
@@ -149,12 +157,59 @@ public final class Hands {
         for (var e : near.entrySet()) sb.append(i++ > 0 ? "; " : "").append(n.get(e.getKey()) > 1 ? n.get(e.getKey()) + " " : "").append(Knowledge.id(e.getKey())).append(n.get(e.getKey()) > 1 ? ", the nearest at " : " at ").append(Primitives.xyz(e.getValue())).append(" (").append((int) Math.sqrt(e.getValue().distSqr(me))).append(" off)");
         return sb.append(".").toString();
     }
+    /** The lower part of a block's side, where his crosshair can land on it (null: a top or an underside, or out of sight). */
+    static Vec3 lowSpot(ClaudeEntity g, ServerLevel level, BlockPos p, Direction d) {
+        if (d.getAxis() == Direction.Axis.Y) return null;
+        var sh = level.getBlockState(p).getShape(level, p); if (sh.isEmpty()) return null;
+        var b = sh.bounds().move(p); Vec3 c = b.getCenter(), eye = g.getEyePosition();
+        Vec3 in = new Vec3(d.getStepX() > 0 ? b.maxX - 0.02 : d.getStepX() < 0 ? b.minX + 0.02 : c.x, b.minY + (b.maxY - b.minY) * 0.2, d.getStepZ() > 0 ? b.maxZ - 0.02 : d.getStepZ() < 0 ? b.minZ + 0.02 : c.z);
+        var r = level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(in.subtract(eye).scale(1.05)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+        if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && r.getBlockPos().equals(p) && r.getDirection() == d) return r.getLocation(); // (in his sight; past his reach is a step closer: closer())
+        ClaudeMod.LOGGER.info("[Claude hands] the lower part of the {}'s {} isn't in his sight from {}: the look at it meets {} (Hands.lowSpot)", Primitives.name(level.getBlockState(p)), side(d), Primitives.xyz(g.blockPosition()), r.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK ? "nothing" : "the " + Primitives.name(level.getBlockState(r.getBlockPos())) + " at " + Primitives.xyz(r.getBlockPos()) + ", its " + side(r.getDirection()));
+        return null;
+    }
+    /** The lower part of a side can lie past his reach where its middle doesn't (his eyes are over it; he stops as soon as the block is in reach): the last step up to it, as a player leans in. 1: stepping, 0: in reach (or no lower part asked), -1: no closer in 3 s. */
+    public static int closer(ClaudeEntity g) {
+        S s = s(g); if (!(s.low || s.lowAsked) || s.faces == null || s.cell != null || s.faceIx >= s.faces.size()) return 0;
+        Vec3 h = (Vec3) s.faces.get(s.faceIx)[1]; double far = h.distanceTo(g.getEyePosition()); if (far <= 4.5) return 0;
+        if (s.lowWalk++ >= 60) return -1;
+        if (s.lowWalk == 1) ClaudeMod.LOGGER.info("[Claude hands] the lower part of its {} is {} from his eyes (reach 4.5): a step closer (Hands.closer)", side((Direction) s.faces.get(s.faceIx)[0]), String.format("%.2f", far));
+        g.getMoveControl().setWantedPosition(h.x, g.getY(), h.z, 1.0); return 1;
+    }
+    /** A click the game took that changed nothing he can see: the same side lower down, once a face. What a click does can hang on where on the face it lands (another mod's basin keeps a setting slot high on each side, and a click there goes to the slot, not the basin: his take-click got nothing with 4 brass ingots lying in it, tools/request_bench.md request 104). False: no lower part in sight, or tried. */
+    public static boolean nextSpot(ClaudeEntity g, ServerLevel level) {
+        S s = s(g); if (s.faces == null || s.faceIx >= s.faces.size() || s.cell != null || s.low || s.lowAsked) return false;
+        Object[] f = s.faces.get(s.faceIx); Vec3 h = lowSpot(g, level, (BlockPos) f[2], (Direction) f[0]);
+        if (h == null) return false; // (lowSpot said why)
+        s.low = true; s.faces.set(s.faceIx, new Object[] {f[0], h, f[2]});
+        ClaudeMod.LOGGER.info("[Claude hands] its {} took the click and nothing came of it: the same side lower down (Hands.nextSpot)", side((Direction) f[0]));
+        return true;
+    }
+    /** For a click's result: where it worked when not where it was first tried on that side. */
+    public static String spotNote(ClaudeEntity g) { S s = s(g); return s.low && !s.lowAsked ? " (on the lower part of its side: higher up the click was taken and nothing came of it)" : ""; }
+    /** For a click's result: his pack and the block's look are the same and its own saved data is not: which of it, so a click that set something else than was meant is told (a bucket "used" on that basin's side set its filter slot and poured nothing: request 105). */
+    public static String dataNote(net.minecraft.nbt.CompoundTag was, net.minecraft.nbt.CompoundTag now) {
+        if (was == null || now == null || was.equals(now)) return "";
+        List<String> keys = new ArrayList<>(); for (String k : new java.util.TreeSet<>(now.getAllKeys())) if (!java.util.Objects.equals(was.get(k), now.get(k))) keys.add(k);
+        for (String k : new java.util.TreeSet<>(was.getAllKeys())) if (!now.contains(k)) keys.add(k);
+        return keys.isEmpty() ? "" : ": nothing left my pack and the block looks the same; what changed is in its own data (" + String.join(", ", keys.subList(0, Math.min(4, keys.size()))) + "). A click can land on a setting a block keeps on its face: \"low\" after the item clicks the lower part of its side";
+    }
+    /** Whether any one block of that kind shows from where he stands, within r: the planner's question, asked of many kinds a plan, so no list and no sort, and a block with every side buried is never looked along (Hands.seen looked along every one: all the stone under him, 0.3 to 0.5 s a plan). */
+    static boolean anySeen(ClaudeEntity g, ServerLevel level, Block b, int r) {
+        BlockPos me = g.blockPosition();
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r))) {
+            if (!level.isLoaded(q) || !level.getBlockState(q).is(b)) continue;
+            for (Direction d : Direction.values()) if (!level.getBlockState(q.relative(d)).canOcclude()) { if (ClaudeLife.canSee(g, level, q)) return true; break; }
+        }
+        return false;
+    }
 
     /** use_on <x y z | block> [item]: a right-click on that block, with that item in hand (none: an empty hand), count times. */
     public static String useOn(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         ServerLevel level = (ServerLevel) g.level(); String t = target(st);
         if (t.endsWith(DONE)) return result(g, "use_on " + asked(t));
         boolean sneak = (" " + t + " ").contains(" sneak "); if (sneak) t = (" " + t + " ").replace(" sneak ", " ").trim(); // (a sneak-click: the item goes onto a chest or a machine instead of opening it)
+        boolean low = (" " + t + " ").contains(" low "); if (low) t = (" " + t + " ").replace(" low ", " ").trim(); // (the lower part of its side: where on a face a click lands can matter, lowSpot)
         Matcher m = AT.matcher(t); BlockPos p; String itemName;
         if (m.find()) { p = Primitives.coords(m); itemName = m.group(4); }
         else {
@@ -170,7 +225,12 @@ public final class Hands {
         if (!level.isLoaded(p)) return refuse("useOn", what, "that spot isn't loaded (too far off to know it)");
         if (Primitives.knownHow(g, player, level, p) == null) return refuse("useOn", what, "I can't know what's there: never seen it, not one of my builds, and nobody told me of it");
         BlockState bs = level.getBlockState(p);
-        if (bs.isAir()) return refuse("useOn", what, "nothing there to click (it's air)");
+        BlockPos cell = null; // a spot a crosshair can't land on (air, or a thing with no outline: fire): with an item, the click goes on a face beside it that looks into it, as a player's does (a fire lit in a frame, a thing used "in" a space)
+        if (bs.getShape(level, p).isEmpty()) {
+            if (itemName == null) return refuse("useOn", what, bs.isAir() ? "nothing there to click (it's air)" : "the " + Primitives.name(bs) + " there can't be clicked (a crosshair goes through it)");
+            for (Direction d : INTO) { BlockPos n = p.relative(d); if (!level.getBlockState(n).getShape(level, n).isEmpty()) { cell = p.immutable(); p = n; bs = level.getBlockState(n); break; } }
+            if (cell == null) return refuse("useOn", what, "nothing there to click, and no block beside that spot to click toward it");
+        }
         Item item = null;
         if (itemName != null) {
             item = ClaudeLife.item(itemName);
@@ -179,11 +239,183 @@ public final class Hands {
         }
         if (player != null && (bs.hasBlockEntity() || bs.getMenuProvider(level, p) != null) && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !theirJob(g))
             return refuse("useOn", what, "the " + Primitives.name(bs) + " is theirs: I open their things only on a job they gave me (ask first)");
-        s(g).out.clear();
+        { S s0 = fresh(g); s0.cell = cell; s0.lowAsked = low; }
+        Direction front = cell == null ? front(bs) : null; // a thing with a front is worked from its front: he comes round to it when he stands behind or beside it and the ground before it is free
+        if (front != null && onFace(g, level, p, front) == null) { BlockPos at = p.relative(front, 2);
+            if (com.claudemod.entity.life.PlaceAim.standable(level, at) && level.getBlockState(p.relative(front)).getCollisionShape(level, p.relative(front)).isEmpty()) { g.tasks.add(new Task.GoTo(at.immutable(), 0.6));
+                ClaudeMod.LOGGER.info("[Claude hands] {}: the {} faces {}, he's not before it: round to {} first (Hands.useOn)", what, Primitives.name(bs), front.getName(), Primitives.xyz(at)); } }
         g.tasks.add(new Task.Use(p.immutable(), null, item, Math.max(1, Math.min(64, st.count())), sneak));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
-        ClaudeMod.LOGGER.info("[Claude hands] {}: the {}, the click queued{} (Hands.useOn)", what, Primitives.name(bs), item == null ? "" : " with " + Knowledge.id(item));
-        return "to the " + Primitives.name(bs) + " at " + Primitives.xyz(p) + " to " + (item == null ? "click it" : "use " + Knowledge.id(item) + " on it");
+        ClaudeMod.LOGGER.info("[Claude hands] {}: the {}, the click queued{}{} (Hands.useOn)", what, Primitives.name(bs), item == null ? "" : " with " + Knowledge.id(item), cell == null ? "" : " (the spot at " + Primitives.xyz(cell) + " is empty: the click goes on a face beside it that looks into it)");
+        return cell != null ? "to that empty spot at " + Primitives.xyz(cell) + " to use " + Knowledge.id(item) + " in it (on a block face beside it)" : "to the " + Primitives.name(bs) + " at " + Primitives.xyz(p) + " to " + (item == null ? "click it" : "use " + Knowledge.id(item) + " on it");
+    }
+
+    /** The front of a block that holds something or does work, where its state says which way it faces (a furnace, a shelf, a mod's bin or machine): the face a click is tried on first. Null: it has none. */
+    static Direction front(BlockState s) {
+        var f = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        return s.hasBlockEntity() && s.hasProperty(f) ? s.getValue(f) : null;
+    }
+    /** For a click's result: the block he held went down beside the thing instead (the thing took nothing on that face, so the game placed it). */
+    public static String placedNote(ServerLevel level, BlockPos at, Direction face, BlockState was, Item held) {
+        BlockPos n = at.relative(face); BlockState now = level.getBlockState(n);
+        return held instanceof net.minecraft.world.item.BlockItem bi && now.is(bi.getBlock()) && !was.is(bi.getBlock()) ? " (NOT taken: it went down as a block at " + Primitives.xyz(n) + " against its " + side(face) + "; dig_at gets it back" + (front(level.getBlockState(at)) != null ? ", and its front is its " + side(front(level.getBlockState(at))) : "") + ")" : "";
+    }
+
+    /** Where on that face of a block his crosshair can land from where he stands (null: he can't see that face, or there's nothing there to click). */
+    static Vec3 onFace(ClaudeEntity g, ServerLevel level, BlockPos p, Direction d) {
+        var sh = level.getBlockState(p).getShape(level, p); if (sh.isEmpty()) return null;
+        var b = sh.bounds().move(p); Vec3 c = b.getCenter(), eye = g.getEyePosition();
+        Vec3 f = new Vec3(d.getStepX() > 0 ? b.maxX : d.getStepX() < 0 ? b.minX : c.x, d.getStepY() > 0 ? b.maxY : d.getStepY() < 0 ? b.minY : c.y, d.getStepZ() > 0 ? b.maxZ : d.getStepZ() < 0 ? b.minZ : c.z);
+        List<Vec3> aims = new ArrayList<>(); aims.add(f); for (Direction e : Direction.values()) if (e.getAxis() != d.getAxis()) aims.add(f.add(e.getStepX() * 0.3, e.getStepY() * 0.3, e.getStepZ() * 0.3)); // (its middle, then toward each edge: a torch or a rim may hide the middle)
+        for (Vec3 aim : aims) {
+            Vec3 in = aim.subtract(d.getStepX() * 0.02, d.getStepY() * 0.02, d.getStepZ() * 0.02);
+            var r = level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(in.subtract(eye).scale(1.05)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+            if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && r.getBlockPos().equals(p) && r.getDirection() == d && r.getLocation().distanceTo(eye) <= 4.5) return r.getLocation();
+        }
+        return null;
+    }
+
+    /**
+     * The face his click goes on now: {face, where on it, the block}. First the one his crosshair meets; a click that did nothing
+     * goes on to the other faces he can see, the top first (nextFace), as a player tries the top of a thing after its side: what
+     * a block does can hang on the face (another mod's depot takes an item on its top only; a chiseled bookshelf on its front).
+     * For an empty spot it is the faces beside the spot that look into it. Null: none (left) that he can see.
+     */
+    public static Object[] face(ClaudeEntity g, ServerLevel level, BlockPos p, Direction cross, Vec3 crossHit) {
+        S s = s(g);
+        if (s.faces == null) { s.faces = new ArrayList<>(); s.faceIx = 0;
+            if (s.cell != null) { for (Direction d : INTO) { BlockPos n = s.cell.relative(d); Vec3 h = onFace(g, level, n, d.getOpposite()); if (h != null) s.faces.add(new Object[] {d.getOpposite(), h, n.immutable()}); } }
+            else { Direction front = front(level.getBlockState(p)); Vec3 fh = front == null || front == cross ? null : onFace(g, level, p, front);
+                if (fh != null) s.faces.add(new Object[] {front, fh, p}); // (its front first, where he can see it)
+                s.faces.add(new Object[] {cross, crossHit, p});
+                for (Direction d : new Direction[] {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.DOWN}) if (d != cross && (fh == null || d != front)) { Vec3 h = onFace(g, level, p, d); if (h != null) s.faces.add(new Object[] {d, h, p}); } }
+            if (s.lowAsked && s.cell == null) for (int i = 0; i < s.faces.size(); i++) { Object[] f = s.faces.get(i); Vec3 h = lowSpot(g, level, (BlockPos) f[2], (Direction) f[0]); if (h != null) s.faces.set(i, new Object[] {f[0], h, f[2]}); } // ("low": each side's lower part)
+        }
+        return s.faceIx < s.faces.size() ? s.faces.get(s.faceIx) : null;
+    }
+    /** The click task starts (or starts over after a walk): the faces are worked out afresh from where he stands now. */
+    public static void started(ClaudeEntity g) { S s = s(g); if (s.thrown == null) { s.faces = null; s.faceIx = 0; s.low = false; s.lowWalk = 0; } }
+    public static boolean tossing(ClaudeEntity g) { return s(g).toss; }
+    /** The click on that face did nothing: on to the next one he can see (false: none left). */
+    public static boolean nextFace(ClaudeEntity g) { S s = s(g); if (s.faces == null || s.faceIx + 1 >= s.faces.size()) return false; s.faceIx++; s.low = false; ClaudeMod.LOGGER.info("[Claude hands] nothing on its {}: trying its {} (Hands.nextFace)", side((Direction) s.faces.get(s.faceIx - 1)[0]), side((Direction) s.faces.get(s.faceIx)[0])); return true; }
+    static String side(Direction d) { return d == Direction.UP ? "top" : d == Direction.DOWN ? "underside" : d.getName() + " side"; }
+    /** For a click's result: the faces it was tried on when more than the first, the face that took it when not the first, what an empty spot holds now. */
+    public static String faceNote(ClaudeEntity g, ServerLevel level, boolean worked) {
+        S s = s(g); StringBuilder sb = new StringBuilder();
+        if (s.faces != null && s.faceIx > 0 && s.cell == null) { if (worked) sb.append(" (on its ").append(side((Direction) s.faces.get(Math.min(s.faceIx, s.faces.size() - 1))[0])).append(": its ").append(side((Direction) s.faces.get(0)[0])).append(" took nothing)");
+            else { sb.append(" (tried each face I can see: "); for (int i = 0; i < s.faces.size(); i++) sb.append(i > 0 ? ", " : "").append(side((Direction) s.faces.get(i)[0])); sb.append(")"); } }
+        if (s.cell != null) { BlockState now = level.getBlockState(s.cell); sb.append(now.isAir() ? " (the spot at " + Primitives.xyz(s.cell) + " is still empty)" : ": the spot at " + Primitives.xyz(s.cell) + " now holds " + Primitives.name(now)); }
+        return sb.toString();
+    }
+
+    /** toss <item> <x y z | block>: thrown (a player's Q) so it lands on that block, count of them: for what takes things dropped on it and gives a click nothing (a hopper, another mod's millstone, pool or altar, a fire). An empty spot named: onto what lies under it. */
+    public static String toss(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        ServerLevel level = (ServerLevel) g.level(); String t = target(st);
+        if (t.endsWith(DONE)) return result(g, "toss " + asked(t));
+        Matcher m = Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)").matcher(t); BlockPos p = null; String rest = t;
+        if (m.find()) { p = new BlockPos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))); rest = (t.substring(0, m.start()) + " " + t.substring(m.end())).trim(); }
+        List<String> w = words(rest); w.removeIf(x -> List.of("onto", "into", "in", "to").contains(x));
+        if (w.isEmpty() || p == null && w.size() < 2) return refuse("toss", "toss " + t, "toss takes the item, then x y z or a block's name: where it should land");
+        Item item = ClaudeLife.item(w.get(0));
+        if (item == null) return refuse("toss", "toss " + t, "no item called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
+        int have = g.inventory.count(x -> x.is(item));
+        if (have == 0) return refuse("toss", "toss " + t, "no " + Knowledge.id(item) + " on me (get it first)");
+        if (p == null) { Block b = Knowledge.block(w.get(1));
+            if (b == null) return refuse("toss", "toss " + t, "no block called '" + w.get(1) + "' in this game" + Knowledge.like(w.get(1)));
+            List<BlockPos> near = seen(g, level, b, 16, 1);
+            if (near.isEmpty()) return refuse("toss", "toss " + t, "no " + Knowledge.id(b) + " in sight within 16 (go where one is first)");
+            p = near.get(0); }
+        String what = "toss " + Knowledge.id(item) + " " + Primitives.xyz(p);
+        if (!level.isLoaded(p)) return refuse("toss", what, "that spot isn't loaded (too far off to know it)");
+        if (Primitives.knownHow(g, player, level, p) == null) return refuse("toss", what, "I can't know what's there: never seen it, not one of my builds, and nobody told me of it");
+        BlockState bs = level.getBlockState(p);
+        if (bs.isAir()) { if (level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty()) return refuse("toss", what, "nothing there or under it for it to land on"); p = p.below(); bs = level.getBlockState(p); }
+        if (player != null && bs.hasBlockEntity() && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !theirJob(g))
+            return refuse("toss", what, "the " + Primitives.name(bs) + " is theirs: I put things in their things only on a job they gave me (ask first)");
+        int n = Math.max(1, Math.min(st.count(), have));
+        fresh(g).toss = true;
+        g.tasks.add(new Task.Use(p.immutable(), null, item, n, false));
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
+        ClaudeMod.LOGGER.info("[Claude hands] {}: onto the {}, {} of them, the throw queued (Hands.toss)", what, Primitives.name(bs), n);
+        return "to the " + Primitives.name(bs) + " at " + Primitives.xyz(p) + " to toss " + n + " " + Knowledge.id(item) + " onto it";
+    }
+
+    /** The look (pitch, down positive) that lands a dropped item d blocks off and dy above his hand (below: negative), by the game's own throw: 0.3 along the look and 0.1 more upward, and by chance up to a tenth either way on that rise ((rand - rand) * 0.1, the middle likeliest: Player.drop). The look the most of that chance comes down on the block with; null when none does for more than `sure` of it (a step closer does better: from 1.9 off a top 0.7 over his hand 7 throws in 10 land, from beside it all of them: a pack's raised basin, missed, tools/request_bench.md request 104). */
+    public static Float lob(double d, double dy, double sure) { double[] l = lobBest(d, dy, null); return l[1] > sure + 1e-9 ? Float.valueOf((float) l[0]) : null; }
+    /** lob's look and the share of the throw's chance that lands with it ({pitch, share}; share 0: none does), past what stands in the item's way (hits: blocks along and up from his hand; null: open air). */
+    public static double[] lobBest(double d, double dy, java.util.function.BiPredicate<Double, Double> hits) {
+        double best = 0, bestShare = 0;
+        for (float pitch = 80; pitch >= -87.5f; pitch -= 2.5f) {
+            double ok = 0, all = 0;
+            for (int i = -7; i <= 7; i++) { double chance = i * 0.0125, w = 1 - Math.abs(chance) / 0.1; all += w;
+                double vh = 0.3 * Math.cos(Math.toRadians(pitch)), vy = -0.3 * Math.sin(Math.toRadians(pitch)) + 0.1 + chance, x = 0, y = 0; boolean lands = false;
+                for (int k = 0; k < 80; k++) { vy -= 0.04; double nx = x + vh, ny = y + vy; // (an item's tick: gravity, the move, then the air's drag)
+                    if (vy < 0 && y >= dy && ny <= dy) { x += vh * (y - dy) / (y - ny); lands = true; break; }
+                    if (nx > d - 0.5 && ny < dy) break; // (into the block's side, under its top)
+                    if (hits != null && hits.test(nx, ny)) break; // (into a block on the way: one over the thing takes a steep lob on its side)
+                    x = nx; y = ny; vh *= 0.98; vy *= 0.98; }
+                if (lands && Math.abs(x - d) < 0.45) ok += w;
+            }
+            if (ok / all > bestShare + 1e-9) { bestShare = ok / all; best = pitch; }
+        }
+        return new double[] {best, bestShare};
+    }
+    /** What stands in a thrown item's way from a hand at `from` toward (ux, uz): its box against the world's blocks at each point of the flight (a mixer over a basin took a steep lob on its side, the ingots fell beside the basin: tools/request_bench.md, request 104). */
+    static java.util.function.BiPredicate<Double, Double> way(ServerLevel level, Vec3 from, double ux, double uz) {
+        Map<Long, Boolean> known = new HashMap<>(); // (a sixteenth's grid: the flights of one aim cross the same air)
+        return (x, y) -> known.computeIfAbsent(Math.round(x * 16) * 100000L + Math.round(y * 16), k -> { double px = from.x + ux * x, py = from.y + y, pz = from.z + uz * x;
+            return !level.noCollision(new net.minecraft.world.phys.AABB(px - 0.12, py + 0.01, pz - 0.12, px + 0.12, py + 0.25, pz + 0.12)); });
+    }
+
+    /** A toss, once he is in reach and sight of the block (WorkGoal.doUse hands it over each tick): the last steps up to it, the look that lands it, a Q press per stack, then what became of them. True: over. */
+    public static boolean tossAt(ClaudeEntity g, ServerLevel level, Task.Use t, int ticks) {
+        S s = s(g); BlockPos p = t.pos(); BlockState bs = level.getBlockState(p); String what = Primitives.name(bs) + " at " + Primitives.xyz(p), item = Knowledge.id(t.item());
+        var col = bs.getCollisionShape(level, p); double top = col.isEmpty() ? 0.3 : col.max(Direction.Axis.Y);
+        Vec3 land = new Vec3(p.getX() + 0.5, p.getY() + top, p.getZ() + 0.5);
+        java.util.function.Predicate<net.minecraft.world.entity.item.ItemEntity> kind = e -> e.isAlive() && e.getItem().is(t.item());
+        var about = new net.minecraft.world.phys.AABB(p).inflate(3);
+        if (s.thrown == null) {
+            double dx = land.x - g.getX(), dz = land.z - g.getZ(), d = Math.sqrt(dx * dx + dz * dz), dy = land.y - (g.getEyeY() - 0.3);
+            double ux = dx / Math.max(d, 1e-6), uz = dz / Math.max(d, 1e-6); Vec3 hand = new Vec3(g.getX(), g.getEyeY() - 0.3, g.getZ());
+            double[] l = lobBest(d, dy, way(level, hand, ux, uz));
+            if (s.tossJump == 0 && l[1] < 0.97) { // (no sure throw from where he stands: from the top of a jump, where his hand is over more tops and a flat throw passes under what is over the thing, or a step closer: whichever lands it)
+                double up = 1.2; double[] j = g.onGround() && level.noCollision(g, g.getBoundingBox().move(0, up, 0)) ? lobBest(d, dy - up, way(level, hand.add(0, up, 0), ux, uz)) : new double[2];
+                boolean near = d <= 1.05 || s.tossWalk >= 80;
+                if (j[1] >= 0.97 || near && j[1] > l[1] + 0.02) { g.getNavigation().stop(); g.getJumpControl().jump(); s.tossJump = 1;
+                    ClaudeMod.LOGGER.info("[Claude hands] toss: from {} off the {} a throw lands {}% of its chance standing, {}% from the top of a jump: jumping (Hands.tossAt)", String.format("%.2f", d), what, Math.round(l[1] * 100), Math.round(j[1] * 100)); return false; }
+                if (!near) { if (s.tossWalk++ % 10 == 0) g.getNavigation().moveTo(land.x, g.getY(), land.z, 1.0); return false; } // (a lob carries about two blocks: the last steps up to it)
+            }
+            if (s.tossJump > 0 && s.tossJump++ < 12 && (g.onGround() || g.getDeltaMovement().y > 0.03)) return false; // (the jump's rise: the throw goes at its top, from where his hand then is)
+            if (l[1] <= 0) {
+                g.getNavigation().stop();
+                return done(g, "failed: can't lob " + item + " onto the " + what + " from where I can stand (" + String.format("%.1f", d) + " off, its top " + String.format("%.1f", dy) + " from my hand): it wants a stand beside it, its top no higher than my eyes, and nothing close over it");
+            }
+            float pitch = (float) l[0];
+            g.getNavigation().stop();
+            float yaw = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
+            g.setYRot(yaw); g.setYHeadRot(yaw); g.setXRot(pitch);
+            s.tossBase = 0; for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, about, kind)) s.tossBase += e.getItem().getCount();
+            s.thrown = new ArrayList<>(); s.tossTick = ticks; s.tossN = 0; s.tossPath = new StringBuilder(); int want = t.times();
+            for (int i = 0; i < g.inventory.items.getContainerSize() && want > 0; i++) { // the real stacks, a Q press each
+                ItemStack in = g.inventory.items.getItem(i); if (in.isEmpty() || !in.is(t.item())) continue;
+                ItemStack out = in.split(Math.min(want, in.getCount())); if (in.isEmpty()) g.inventory.items.setItem(i, ItemStack.EMPTY);
+                want -= out.getCount(); s.tossN += out.getCount(); var e = g.drop(out, false, true); if (e != null) s.thrown.add(e);
+            }
+            if (s.tossN == 0) return done(g, "failed: no " + item + " on me");
+            g.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            ClaudeMod.LOGGER.info("[Claude hands] toss: {} {} thrown at the {} from {} off (its top {} from his hand{}), pitch {}, {}% of the throw's chance lands (Hands.tossAt)", s.tossN, item, what, String.format("%.2f", d), String.format("%.2f", dy), s.tossJump > 0 ? ", at the top of a jump" : "", pitch, Math.round(l[1] * 100));
+            return false;
+        }
+        if (ticks - s.tossTick < 30) { // (they land, and what takes them takes them)
+            if (s.tossPath != null && !s.thrown.isEmpty() && (ticks - s.tossTick) % 3 == 1) { var e = s.thrown.get(0); s.tossPath.append(String.format(" t%d %.2f,%.2f,%.2f%s", ticks - s.tossTick, e.getX() - land.x, e.getY() - land.y, e.getZ() - land.z, e.isAlive() ? e.onGround() ? "g" : "" : "x")); } // (where the first of them went, from the spot it was thrown at: a miss says how it missed)
+            return false; }
+        int on = 0, beside = 0; BlockPos fell = null;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, about, kind)) {
+            if (Math.abs(e.getX() - land.x) <= 0.5 && Math.abs(e.getZ() - land.z) <= 0.5 && e.getY() >= p.getY()) on += e.getItem().getCount(); else { beside += e.getItem().getCount(); fell = e.blockPosition(); } }
+        int lying = Math.max(0, on + beside - s.tossBase), took = Math.max(0, s.tossN - lying); beside = Math.min(beside, lying); on = lying - beside;
+        String came = took == s.tossN ? "it took them" : (took > 0 ? "it took " + took + ", " : "") + (on > 0 ? on + " lie on it, not taken" + (beside > 0 ? ", " : "") : "") + (beside > 0 ? beside + " fell beside it at " + Primitives.xyz(fell) + " (pick_up gets them back)" : "");
+        if (took < s.tossN) ClaudeMod.LOGGER.info("[Claude hands] toss: {} of {} {} not taken by the {}; the first one's way, from the spot aimed at (x,y,z; g on the ground, x gone):{} (Hands.tossAt)", s.tossN - took, s.tossN, item, what, s.tossPath);
+        return done(g, (took == 0 && on == 0 ? "failed: " : "") + "tossed " + s.tossN + " " + item + " onto the " + what + ": " + came);
     }
 
     /** ride <x y z>: what he's mounted on, steered to that spot (Task.Ride). */
@@ -194,7 +426,7 @@ public final class Hands {
         if (!m.find()) return refuse("ride", "ride " + t, "ride takes the x y z to ride to");
         BlockPos p = Primitives.coords(m); Entity v = g.getVehicle();
         if (v == null) return refuse("ride", "ride " + t, "I'm not riding anything (use_entity the boat or the horse first: that gets me on)");
-        s(g).out.clear();
+        fresh(g);
         g.tasks.add(new Task.Ride(p.immutable()));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
         ClaudeMod.LOGGER.info("[Claude hands] ride {}: on a {}, {} blocks to go (Hands.ride)", Primitives.xyz(p), Knowledge.id(v.getType()), (int) Math.sqrt(v.blockPosition().distSqr(p)));
@@ -223,7 +455,7 @@ public final class Hands {
         if (text.isBlank()) return refuse("write", what, "no text given to write");
         if (lines.size() > 4) return refuse("write", what, "that is " + lines.size() + " lines at 15 letters a line; a sign holds 4 (shorten it, or use a second sign)");
         if (!fin) {
-            s(g).out.clear();
+            fresh(g);
             g.tasks.add(new Task.Use(p, null, null, 1));
             g.skillQueue.addFirst(new Skills.Step(st.skill(), raw + " " + DONE, st.count(), st.where()));
             ClaudeMod.LOGGER.info("[Claude hands] {}: the sign clicked first, {} line(s) to write (Hands.write)", what, lines.size());
@@ -273,7 +505,7 @@ public final class Hands {
         es.sort(Comparator.<Entity>comparingInt(e -> e instanceof net.minecraft.world.entity.AgeableMob a && a.isBaby() ? 2 : e instanceof net.minecraft.world.entity.animal.Animal a && !a.canFallInLove() ? 1 : 0).thenComparingDouble(g::distanceToSqr)); // (grown ones, ready ones first: the fed pair is the one that breeds)
         if (nearTo != null) { final net.minecraft.world.phys.Vec3 nt = net.minecraft.world.phys.Vec3.atCenterOf(nearTo); es.sort(Comparator.comparingDouble(e -> e.distanceToSqr(nt))); }
         int n = Math.max(1, Math.min(st.count(), es.size()));
-        s(g).out.clear();
+        fresh(g);
         for (int i = 0; i < n; i++) { Entity e = es.get(i);
             if (g.distanceTo(e) > 6) g.tasks.add(new Task.GoTo(e.blockPosition(), 3));
             g.tasks.add(new Task.Use(null, e.getUUID(), item, 1, sneak)); }
@@ -290,7 +522,7 @@ public final class Hands {
         Item item = w.isEmpty() ? null : ClaudeLife.item(w.get(0));
         if (item == null) return refuse("useItem", "use_item " + t, w.isEmpty() ? "use_item takes the item to use" : "no item called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
         if (g.inventory.count(x -> x.is(item)) == 0) return refuse("useItem", "use_item " + t, "no " + Knowledge.id(item) + " on me (get it first)");
-        s(g).out.clear();
+        fresh(g);
         g.tasks.add(new Task.Use(null, null, item, Math.max(1, Math.min(64, st.count()))));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
         return "using the " + Knowledge.id(item);
@@ -325,9 +557,11 @@ public final class Hands {
     public static String lookUp(ClaudeEntity g, Skills.Step st) {
         List<String> w = words(target(st));
         if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes an item's, block's or mob's name");
-        String card = Knowledge.card((ServerLevel) g.level(), w.get(0));
-        if (card == null) return refuse("lookUp", "look_up " + w.get(0), "nothing called that in this game" + Knowledge.like(w.get(0)));
-        ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", w.get(0), card);
+        String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name); // ("nether portal": the thing of that name)
+        if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
+            String said = Lore.search(w); if (!said.isEmpty()) { name = String.join(" ", w); card = said + (card == null ? "" : " " + card); } }
+        if (card == null) return refuse("lookUp", "look_up " + name, "nothing called that in this game" + Knowledge.like(w.get(0)));
+        ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", name, card);
         return card;
     }
 
@@ -355,7 +589,7 @@ public final class Hands {
         if (menu instanceof net.minecraft.world.inventory.BrewingStandMenu bm) sb.append(". fuel: ").append(bm.getFuel()).append(" brew(s) left in the stand (blaze powder put in slot 4 is used up into this), brewing: ").append(bm.getBrewingTicks() > 0 ? (bm.getBrewingTicks() + 19) / 20 + " s to go (it does every bottle that is in 0-2 when it ends, so a bottle put in an empty slot before then is brewed with the rest; the bottles stay in till it's done)" : "not running (it starts by itself the moment there are bottles in 0-2, an ingredient that works on them in 3, and fuel; the one ingredient does all the bottles in 0-2)"); // (bench 6: the powder gone from slot 4 read as "no fuel", the bottles pulled before the brew)
         else if (menu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu fm) sb.append(fm.isLit() ? ". fire lit" : ". no fire").append(", the item in it ").append(Math.round(fm.getBurnProgress() * 100)).append("% done");
         else sb.append(gauges(menu));
-        sb.append(". You have ").append(g.experienceLevel).append(" level(s). Work it with gui: take <slot>, put <item> <slot> (a slot can be a run: 0-2), button <n>").append(menu instanceof net.minecraft.world.inventory.MerchantMenu ? ", trade <n>" : "").append(menu instanceof net.minecraft.world.inventory.AnvilMenu ? ", name <text>" : "").append(", close.");
+        sb.append(". You have ").append(g.experienceLevel).append(" level(s). Work it with gui: take <slot or item>, put <item> [slot] (a slot can be a run: 0-2; no slot: the window sends it where it goes), button <n>").append(menu instanceof net.minecraft.world.inventory.MerchantMenu ? ", trade <n>" : "").append(menu instanceof net.minecraft.world.inventory.AnvilMenu ? ", name <text>" : "").append(", close.");
         return sb.toString();
     }
 
@@ -424,18 +658,47 @@ public final class Hands {
             int src = -1; for (int i = 0; i < menu.slots.size(); i++) { Slot sl = menu.getSlot(i); if (sl.container == g.getInventory() && sl.getItem().is(item) && sl.mayPickup(g)) { src = i; break; } }
             if (src < 0) break;
             ItemStack probe = menu.getSlot(src).getItem(); int k = probe.getCount();
-            if (!to.mayPlace(probe)) return moved > 0 ? "put " + moved + " " + Knowledge.id(item) + " in slot " + idx : "failed: slot " + idx + " doesn't take " + Knowledge.id(item);
+            boolean takes = to.mayPlace(probe); String was = stack(to.getItem()); // (a slot that takes nothing may still act on the click: a mod's slot that only marks a thing is set by it, so the click is made and its effect read)
+            if (!takes && moved > 0) return "put " + moved + " " + Knowledge.id(item) + " in slot " + idx;
             int before = to.getItem().is(item) ? to.getItem().getCount() : 0;
             menu.clicked(src, 0, ClickType.PICKUP, g); // the stack on his cursor
             if (left >= k) menu.clicked(idx, 0, ClickType.PICKUP, g); else for (int j = 0; j < left; j++) menu.clicked(idx, 1, ClickType.PICKUP, g); // all of it, or one at a time
             if (!menu.getCarried().isEmpty()) menu.clicked(src, 0, ClickType.PICKUP, g); // the rest back where it was
             stow(g, menu);
             int went = (to.getItem().is(item) ? to.getItem().getCount() : 0) - before;
+            if (!takes) return !stack(to.getItem()).equals(was) ? "clicked slot " + idx + " with " + Knowledge.id(item) + ": it shows " + stack(to.getItem()) + " now" : "failed: slot " + idx + " doesn't take " + Knowledge.id(item) + takers(g, menu, probe);
             if (went <= 0) break;
             left -= went; moved += went;
         }
         if (moved == 0) return "failed: couldn't put " + Knowledge.id(item) + " in slot " + idx + " (" + (g.inventory.count(x -> x.is(item)) == 0 ? "none in my pack" : "the slot is full or holds something else") + ")";
         return "put " + moved + " " + Knowledge.id(item) + " in slot " + idx;
+    }
+
+    /** The window's slots that take a thing, for a put that named one that doesn't. */
+    private static String takers(ClaudeEntity g, AbstractContainerMenu menu, ItemStack probe) {
+        List<String> ok = new ArrayList<>(); for (int i = 0; i < menu.slots.size() && ok.size() < 12; i++) { Slot sl = menu.getSlot(i); if (sl.container != g.getInventory() && sl.mayPlace(probe)) ok.add(String.valueOf(i)); }
+        return ok.isEmpty() ? " (no slot of this window does)" : " (the slots of this window that do: " + String.join(", ", ok) + "; \"gui put " + Knowledge.id(probe.getItem()) + "\" with no slot lets the window place it)";
+    }
+    /** gui put <item>, no slot named: a shift-click, so the window itself sends the thing where it goes (an ore to a machine's input, coal to its fuel), as it does for a player; less than a whole stack goes to the first slot that takes it. */
+    static String putAny(ClaudeEntity g, AbstractContainerMenu menu, Item item, int n) {
+        int left = n, moved = 0; List<String> where = new ArrayList<>();
+        for (int guard = 0; guard < 6 && left > 0; guard++) {
+            int src = -1; for (int i = 0; i < menu.slots.size(); i++) { Slot sl = menu.getSlot(i); if (sl.container == g.getInventory() && sl.getItem().is(item) && sl.mayPickup(g)) { src = i; break; } }
+            if (src < 0) break;
+            ItemStack probe = menu.getSlot(src).getItem(); int k = probe.getCount(), mine = g.inventory.count(x -> x.is(item));
+            if (left < k) { // part of a stack: the first of the window's slots that takes it
+                for (int i = 0; i < menu.slots.size(); i++) { Slot sl = menu.getSlot(i); if (sl.container == g.getInventory() || !sl.mayPlace(probe) || sl.hasItem() && !sl.getItem().is(item)) continue;
+                    String r = put(g, menu, item, i, left); if (r.startsWith("put ")) { where.add(String.valueOf(i)); moved += mine - g.inventory.count(x -> x.is(item)); left = 0; break; } }
+                break;
+            }
+            List<String> was = new ArrayList<>(); for (Slot sl : menu.slots) was.add(sl.container == g.getInventory() ? "" : stack(sl.getItem()));
+            menu.clicked(src, 0, ClickType.QUICK_MOVE, g); stow(g, menu);
+            int went = mine - g.inventory.count(x -> x.is(item)); if (went <= 0) break;
+            for (int i = 0; i < menu.slots.size(); i++) if (menu.getSlot(i).container != g.getInventory() && !stack(menu.getSlot(i).getItem()).equals(was.get(i)) && !where.contains(String.valueOf(i))) where.add(String.valueOf(i));
+            left -= went; moved += went;
+        }
+        if (moved == 0) return "failed: " + (g.inventory.count(x -> x.is(item)) == 0 ? "no " + Knowledge.id(item) + " in my pack" : "this window takes no " + Knowledge.id(item) + " by a shift-click" + takers(g, menu, new ItemStack(item)));
+        return "put " + moved + " " + Knowledge.id(item) + " in by a shift-click: the window sent it to slot " + String.join(", ", where);
     }
 
     static String trade(ClaudeEntity g, AbstractContainerMenu menu, int n, int times) {
@@ -473,13 +736,17 @@ public final class Hands {
         try {
             switch (w[0]) {
                 case "close": g.closeContainer(); ClaudeMod.LOGGER.info("[Claude hands] gui close: the {} closed (Hands.gui)", menuName(menu)); return "closed the window";
-                case "take": { int slot = Integer.parseInt(w[1]); int brew = menu instanceof net.minecraft.world.inventory.BrewingStandMenu bm && slot < 3 ? bm.getBrewingTicks() : 0;
+                case "take": { int slot = -1; if (w[1].matches("\\d+")) slot = Integer.parseInt(w[1]); else { Item want = ClaudeLife.item(w[1]); // (by name: the first of the window's own slots that holds it)
+                        if (want == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1]));
+                        for (int i = 0; i < menu.slots.size() && slot < 0; i++) if (menu.getSlot(i).container != g.getInventory() && menu.getSlot(i).getItem().is(want)) slot = i;
+                        if (slot < 0) return refuse("gui", what, "no " + Knowledge.id(want) + " in this window's slots. " + describe(g)); }
+                    int brew = menu instanceof net.minecraft.world.inventory.BrewingStandMenu bm && slot < 3 ? bm.getBrewingTicks() : 0;
                     if (brew > 0 && !(w.length > 2 && w[2].equals("now"))) { // a bottle still brewing: he waits it out at the stand, as a player watches the bubbles, then takes it (bench 6: "let the brew finish, then take" took at once, three rounds running)
                         g.skillQueue.addFirst(st); g.tasks.add(new com.claudemod.entity.life.Task.Wait(brew + 5, false));
                         ClaudeMod.LOGGER.info("[Claude hands] gui take {}: that bottle is {} s from brewed; waiting it out at the stand, then the take (Hands.gui)", slot, (brew + 19) / 20);
                         return "that bottle is still brewing, " + (brew + 19) / 20 + " s to go: waiting for it here, then taking it (gui take " + slot + " now pulls it out unbrewed)"; }
                     did = take(g, menu, slot, Math.max(1, st.count())); if (brew > 0) did += " (the brew was still running: that bottle came out unbrewed, as it went in)"; break; }
-                case "put": { Item item = ClaudeLife.item(w[1]); if (item == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1])); did = put(g, menu, item, Integer.parseInt(w[2]), Math.max(1, st.count())); break; }
+                case "put": { Item item = ClaudeLife.item(w[1]); if (item == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1])); did = w.length > 2 ? put(g, menu, item, Integer.parseInt(w[2]), Math.max(1, st.count())) : putAny(g, menu, item, Math.max(1, st.count())); break; }
                 case "button": { int b = Integer.parseInt(w[1]); did = menu.clickMenuButton(g, b) ? "pressed button " + b : "failed: button " + b + " did nothing (no such button, or what it costs isn't there)"; break; }
                 case "trade": did = trade(g, menu, Integer.parseInt(w[1]), Math.max(1, st.count())); break;
                 case "name": { if (!(menu instanceof net.minecraft.world.inventory.AnvilMenu am)) return refuse("gui", what, "only an anvil's window names things"); String nm = st.target().trim().substring(4).trim(); did = am.setItemName(nm) ? "named it " + nm + " (take slot 2 for the result)" : "failed: the anvil wouldn't take that name (an item goes in slot 0 first)"; break; }

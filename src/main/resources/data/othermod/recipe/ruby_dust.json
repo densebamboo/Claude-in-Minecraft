@@ -1,0 +1,22 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:item_exists",
+      "item": "othermod:ruby"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "othermod:ruby"
+    },
+    {
+      "item": "othermod:ruby_hammer"
+    }
+  ],
+  "result": {
+    "id": "othermod:ruby_dust",
+    "count": 1
+  }
+}

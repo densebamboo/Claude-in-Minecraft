@@ -1,0 +1,11 @@
+{
+  "block.othermod.ruby_ore": "Ruby Ore",
+  "item.othermod.ruby": "Ruby",
+  "item.othermod.ruby_gear": "Ruby Gear",
+  "item.othermod.ruby_dust": "Ruby Dust",
+  "item.othermod.ruby_plate": "Ruby Plate",
+  "item.othermod.ruby_hammer": "Ruby Hammer",
+  "block.othermod.grinder": "Grinder",
+  "othermod.tooltip.grinder": "Throw rubies onto the top of a Grinder standing on a lit furnace and it grinds them to dust.",
+  "othermod.guide.grinding.1": "Grinding gives three Ruby Dust for every two rubies, where a hammer gives one."
+}

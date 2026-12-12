@@ -82,6 +82,135 @@ Not built, and why:
 - **9, portals to the Nether highway.** No skill links another player's portal to his highway (`build_highway` runs from his own portal only), so it would fail in both modes today; the scenario needs a Nether arena (two portals, a highway on his map, a gap to floor) and the feature is highway work.
 - **10, villager trading room.** Its pace is 4 h and one launch is capped at 15 min; the pieces (a librarian re-rolled until it sells a named book, villagers moved into booths) have no skill yet. The smaller "set up a librarian selling Mending" prompt below is the first step and has the same gap.
 
+## In a modpack (other mods' machines, mobs and windows)
+
+The user 12-11: "look into some of my modpacks and test some complex prompts for mods as well ... without building mod-specific
+infrastructure. should be universal"; "he should be able to figure stuff out on his own based on the mod code and wiki rather
+than having direct infrastructure". So the same benchmark runs inside a pack, and nothing in his code names a pack's mod, block
+or item: a pack's ids live only in a scenario file (`tools/request_bench_mods/*.json`: the scene in `/setblock` and `/give`
+syntax, the plan a good planner would hand on, and what "done" is on the world). `test/RequestScene` reads it.
+
+Run: `bash tools/request_bench_pack.sh <pack copy dir> tools/request_bench_mods/<pack>.json "101 102" [chat]`
+
+The pack copy is a gradle harness with no source of its own: the pack's `mods`, `config` and scripts under `run/`, and his jar
+(built by the script) dropped into `run/mods` like any other mod. `tools/pack_test_world.py` gives the flat test world every
+dimension the pack's mods declare (a mod that reads its own dimension each tick crashes without it). A request that falls short
+says what the scene's blocks hold by the game's item and fluid handlers, and the log says when a click of his was taken by
+another mod's handler before the block got it (`RequestScene.listen`): the two facts that told a miss from a refusal below.
+
+### The user's packs (found 12-11)
+
+| Pack | Loader, game | His jar loads as is |
+|------|--------------|---------------------|
+| CurseForge: Claude in Minecraft (the live game) | NeoForge 1.21.1 | yes |
+| CurseForge: Create, Create 1.21.1, Create Cobblemon, Cobblemon Neoforge (1), Cobblemon Neoforge Create | NeoForge 1.21.1 | yes |
+| CurseForge: Funky Modpack With Friends ("Realms & Reactors"), Gaetano Horror, Gaetano Mod Test, Mod Test ("ProjectFE") | NeoForge 1.21.1 | yes |
+| Prism: Realms & Reactors (185 mods: Create and addons, DivineRPG, ProjectE, Mekanism, AE2, ...), Raft Tuah | NeoForge 1.21.1 | yes |
+| CurseForge: Archipelago Neoforge (1) | NeoForge, game 26.2 | no (another game version) |
+| CurseForge: Archipelago Neoforge (1.21.11), Funky Modpack With Friends 1.21.11 | NeoForge 1.21.11 | no (another game version) |
+| CurseForge: Tale of Kingdoms | Fabric | no (another loader) |
+| CurseForge: Verity | Forge 1.20.1 | no (another loader and version) |
+
+Tested in: a copy of Prism "Realms & Reactors" (`claude-mod-copies/modpack-realms-reactors`), the user's instances untouched.
+The dev launcher there runs NeoForge 21.1.230 (21.1.265, the pack's own, is not whole in the offline gradle cache), so out of
+the copy went: 5 render-only mods a dedicated server can't load, 12 mods that need a newer NeoForge with 3 of their dependents
+(3 swapped for the older jars of the "Create 1.21.1" pack), and 2 whose dev-only classes fail in a dev launch. About 160 mods
+load beside him. His jar broke nothing at load. What broke later, and why:
+
+- He ate, and the server crashed: "Attempted to load class LocalPlayer for invalid dist DEDICATED_SERVER". His body answered
+  `isLocalPlayer()` true always (so the game moves a boat or horse he steers); a pack mod asks that of any player who right-clicks
+  an item and runs its client code for a yes. Now true only while he steers a vehicle (stage 2060; 1834, 1835 still ride).
+- One launch in about 15 died at load with Create's "Found unused register callbacks" (mods load in parallel); the next
+  launch of the same jar was fine.
+- Test rig only: KubeJS sends the mock player a packet (the mock gets a real connection: `RequestScene.them`), and DivineRPG
+  reads its dimensions' weather each tick (the dimension step above).
+
+### What is general (his code, any mod)
+
+- **Hands**: a click that did nothing on one face goes on to the next face he can see (a depot takes items on its top only);
+  a block with a front is clicked from its front (a bin takes items on its front only); a click the game took that changed
+  nothing he can see goes lower down on the same side, with a step closer when that part is past his reach, then to the next
+  face (a basin keeps a filter slot high on each side, and a click there goes to the slot, not the basin), and `low` asks for
+  that spot outright; `use_on <x y z> <item>` on an empty spot clicks a face beside it (the inside of a portal frame);
+  `toss <item> <block>` for what takes dropped things (a millstone, a basin), aimed by the game's own throw, its chance and
+  the blocks in the item's way: the look that lands the most of that chance, from where he stands, a step closer, or the top
+  of a jump (a flat throw under the mixer over a basin, where the lob from the ground lands 3 in 4 at best);
+  `gui put <item>` with no slot lets the window route it, `gui take <item>`; a slot that only marks a thing is read by its
+  effect. A result never says plain "used" when the block took nothing: his block going down beside it, a click with no
+  effect, or only the block's own data changing (a setting) is said.
+- **Knowledge** (`look_up`, `director/Lore`): recipes of the mods' own kinds read off their own data (what goes in, how many,
+  what comes out, where it's made, what it wants beside), and the mods' own text on a thing (tooltips, guide and ponder lines,
+  from the translations every mod ships), by thing or by words. That is "the mod's code and wiki" as the game holds them.
+- **Planner** (`obtain`, `director/Procure`): every way to a thing is weighed (what his pack makes outright first; then the
+  quickest of the ways that need a trip: what shows round him is the walk over, the rest a search; a kill is priced as a kill);
+  a tool that stays in the crafting grid goes back to his pack and is needed once; recipes and sources indexed once a data load.
+- **What his planner is told** (`Lore.worldLine`, in the truth block of every chat and plan): that the world is modded (the
+  biggest of the other mods by the game's own item registry), that their things are as real as vanilla's and `look_up` reads
+  them, and which of their plain blocks stand in his sight, by name and distance (the ones he can work are in main's
+  "BLOCKS YOU CAN USE" list, `Hands.inSight`). Nothing in a vanilla world.
+- **Body**: the `isLocalPlayer` answer above.
+
+Stages (the stand-in mod `test/OtherMod`, vanilla blocks): 2060 the click's place (a setting slot on the stand-in's upper half
+included), 2061 toss (a block over the target included), 2062 look_up and the modded-world line, 1749 the planner's ways.
+
+### Scoreboard (Realms & Reactors copy, 12-11)
+
+Scripted = the plan a good planner would hand on (his hands and knowledge); every row on the final jar.
+
+| N | Request | Mod | Scripted |
+|---|---------|-----|----------|
+| 101 | press these 4 iron ingots into iron sheets and give them to me | Create (depot under a press) | DONE 13 s |
+| 102 | mill this wheat into flour for me | Create (millstone) | DONE 24 s |
+| 103 | make me 2 andesite casing | Create (alloy on a stripped log) | DONE 7 s |
+| 104 | make me 4 brass ingots in the basin | Create (basin on a blaze burner, mixer over it) | DONE 28 s |
+| 105 | pour this water bucket into the basin | Create | DONE 1 s |
+| 106 | roll these 4 iron ingots into iron rods in the rolling mill and give them to me | Create Crafts & Additions | DONE 23 s |
+| 107 | make me a realmite pickaxe from that ore | DivineRPG | DONE 36 s |
+| 108 | kill those crabs and bring me a crab claw | DivineRPG | DONE 11 s |
+| 109 | light that Eden portal | DivineRPG (a clock on the frame) | DONE 1 s |
+| 110 | smelt these 4 raw iron in the coalstone furnace and give me the ingots | DivineRPG (a furnace with no fuel slot) | DONE 55 s |
+| 111 | what does the workshop merchant sell? buy me something from him | DivineRPG | DONE 1 s |
+| 112 | turn these 8 gold ingots into 2 diamonds with the philosopher's stone | ProjectE | DONE 1 s |
+| 113 | condense these 4 gold ingots into iron ingots in the energy condenser: I need 32 iron | ProjectE | NOT DONE: no EMC values in the test rig (the mod works them out on a real world load only), so the condenser's target slot takes nothing; his steps ran as far as "slot 0 doesn't take iron_ingot" |
+| 114 | use the transmutation table to turn my diamond into 32 iron ingots | ProjectE | NOT DONE: the same |
+| 121 | run these 2 iron ore through the enrichment chamber and give me the iron dust (no power line: the redstone will do) | Mekanism | DONE 34 s |
+| 122 | mine that osmium and make me 3 osmium ingots | Mekanism | DONE 36 s |
+| 123 | double this raw iron: enrich it into dust, then smelt the dust. 4 ingots from the 3 | Mekanism | DONE 75 s |
+| 124 | put all your cobblestone in that bin | Mekanism | DONE 2 s |
+| 125 | craft me an iron paxel | Mekanism Tools | DONE 1 s |
+| 126 | fill that tank with your 3 water buckets | Mekanism | DONE 1 s |
+
+By chat (the words through his real planner, Haiku; two short runs 12-11, about 1.40 dollars of planner calls in all):
+
+- Before he was told what stands near him: 102 "no flour in vanilla, sorry", 105 "i've got a water bucket but don't see a basin
+  near you", 121 "where's the enrichment chamber? don't see one near us"; 104 he mixed the brass after four questions and never
+  handed it over in the 240 s. All four NOT DONE.
+- After (`Lore.worldLine`, with every other mod's block in his sight listed; run before main's `Hands.inSight` came in, which
+  now lists the ones he can work; not run again by chat): 105 DONE in 77 s by his own steps (an empty hand, then the bucket, which set the basin's filter,
+  then `low` from the result's hint). 102: milled by his own steps in 20 s ("putting my 8 wheat in the millstone 8 east of
+  me": the click failed, he tossed them, an empty hand took 10 flour) and NOT DONE, because the flour was never handed over:
+  his plan carried the job on after the first step failed, and a plan's own `give` is refused as unasked ("nobody asked me for
+  my wheat_flour"). 104 and 121 not run again (the planner's cost).
+
+### Open (general gaps, none fixed by naming a mod)
+
+- **A setting slot on a block's face, clicked with an item in hand.** He can't see such a slot (the client draws it). An empty
+  hand's click there is now tried lower down by itself. With an item the click sets the slot (a filter): the result says only
+  the block's own data changed and names `low`, so the next step can click right, but the filter he set stays set.
+- **Planner time in a big pack.** 25,000 to 81,000 needs weighed for one modded thing, 0.5 to 2 s on the server thread per
+  plan (vanilla: a few hundred needs, no slow plan after the first). The memo's key copies what he has and the steps so far.
+- **What isn't in the world.** A mob that never spawns here or a block nobody placed is priced as a 30 s search like any other.
+- **ProjectE's EMC.** No mod-agnostic source for "what a thing is worth", and the rig doesn't load it: 113 and 114 are untested
+  past the window.
+- **A click that works by sound alone** (a bell) reads as "taken, nothing came of it" and is tried on up to 4 more spots.
+- **A request his plan carries on can't hand over.** When the first steps of a request fail and his own planning finishes
+  the job, `give` is refused as unasked (102 by chat). The errand rules' family, vanilla too.
+- **Living in the pack on his own** (chat mode, between requests): his everyday rules look for vanilla trees and animals; on
+  the flat test world every such errand failed and he replanned again and again (53 planner calls in 14 minutes, two of them
+  Opus think-throughs: that run alone cost about a dollar).
+- **The loader.** Tested on NeoForge 21.1.230 with about 25 of the pack's 185 mods out; the pack's own 21.1.265 needs a
+  download (the user's call).
+
 ## Waiting for a scenario (the user's prompts, 12-11, and more)
 
 The user 12-11: "he should be capable of any request and should be able to execute any request accurately and in a timely

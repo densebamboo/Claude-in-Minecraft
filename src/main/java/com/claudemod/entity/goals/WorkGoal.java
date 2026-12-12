@@ -8381,7 +8381,7 @@ public class WorkGoal extends Goal {
         if (g.isUsingItem() && g.getUsedItemHand() == InteractionHand.OFF_HAND) g.stopUsingItem();
     }
 
-    private int useN, useAim; private java.util.Map<net.minecraft.world.item.Item, Integer> useHad; private BlockState useBefore;
+    private int useN, useAim; private java.util.Map<net.minecraft.world.item.Item, Integer> useHad; private BlockState useBefore; private net.minecraft.nbt.CompoundTag useData; private int useWear, useSpots;
     /**
      * A right-click like a player's (Task.Use; the user 12-04: anything a human can do): on a block from in reach and sight of it,
      * on a creature from beside it, or in the air with what he holds. Through the game's own code (useItemOn, interactAt/interactOn,
@@ -8391,12 +8391,14 @@ public class WorkGoal extends Goal {
      */
     private boolean doUse(Task.Use t) {
         ServerLevel level = (ServerLevel) g.level();
-        if (ticks == 1) { useN = 0; useAim = 0; useHad = com.claudemod.director.Hands.counts(g); useBefore = null; }
+        if (ticks == 1) { useN = 0; useAim = 0; useSpots = 0; useHad = com.claudemod.director.Hands.counts(g); useBefore = null; }
+        if (ticks == 1 && t.pos() != null) com.claudemod.director.Hands.started(g);
         String with = t.item() == null ? "an empty hand" : itemName(new ItemStack(t.item()));
         if (t.pos() != null) {
             BlockState s = level.getBlockState(t.pos()); String what = name(s) + " at " + t.pos().toShortString();
             if (s.isAir()) return com.claudemod.director.Hands.done(g, "failed: nothing at " + t.pos().toShortString() + " to click (it's air now)");
             { Boolean reach = reachFor(t.pos()); if (reach != null) { if (reach && !g.tasks.contains(t)) com.claudemod.director.Hands.done(g, "failed: couldn't get in reach and sight of the " + what + (exitWhy == null ? "" : " (" + exitWhy + ")")); return reach; } }
+            if (com.claudemod.director.Hands.tossing(g)) return com.claudemod.director.Hands.tossAt(g, level, t, ticks); // (a toss onto it, not a click: Hands.toss)
             g.getNavigation().stop();
             if (t.item() != null ? !g.hold(x -> x.is(t.item())) : !com.claudemod.director.Hands.emptyHand(g) && !com.claudemod.entity.ClaudeEntity.usableBlock(level, t.pos()))
                 return com.claudemod.director.Hands.done(g, t.item() != null ? "failed: no " + with + " on me" : "failed: my pack is full, no free slot to empty my hand for a plain click on the " + what);
@@ -8404,14 +8406,31 @@ public class WorkGoal extends Goal {
             for (Vec3 aim : aims(Vec3.atCenterOf(t.pos()))) { var r = level.clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
                 if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && r.getBlockPos().equals(t.pos())) { hit = r.getLocation(); face = r.getDirection(); break; } }
             if (hit == null) { hit = Vec3.atCenterOf(t.pos()); face = Direction.getNearest(eye.x - hit.x, eye.y - hit.y, eye.z - hit.z); }
+            BlockPos at = t.pos(); // (the face the click goes on: his crosshair's, or the next he can see after one that did nothing, or one beside the empty spot it is meant for: Hands.face)
+            { Object[] f = com.claudemod.director.Hands.face(g, level, t.pos(), face, hit);
+                if (f == null) return com.claudemod.director.Hands.done(g, "failed: no face beside that empty spot that I can see from here to click toward it" + com.claudemod.director.Hands.faceNote(g, level, false));
+                face = (Direction) f[0]; hit = (Vec3) f[1]; at = (BlockPos) f[2]; }
+            { int nearer = com.claudemod.director.Hands.closer(g); if (nearer > 0) { useAim = 0; return false; } // (the lower part of its side, past his reach from where he stopped: Hands.closer)
+                if (nearer < 0) return com.claudemod.director.Hands.done(g, "failed: the lower part of the " + what + "'s side stays out of my reach from where I can stand"); }
             g.getLookControl().setLookAt(hit);
             if (useAim++ < 5) return false; // (the look settles on it, like a player lining up)
-            if (useBefore == null) useBefore = s;
-            boolean ok = g.useOnAt(t.pos(), face, t.sneak(), hit); useN++;
+            if (useBefore == null) { useBefore = s; var be0 = level.getBlockEntity(t.pos()); useData = be0 == null ? null : be0.saveWithoutMetadata(level.registryAccess()); useWear = g.getMainHandItem().getDamageValue(); }
+            BlockState beside = level.getBlockState(at.relative(face));
+            boolean ok = g.useOnAt(at, face, t.sneak(), hit); useN++;
+            { String put = at.equals(t.pos()) && !t.sneak() ? com.claudemod.director.Hands.placedNote(level, at, face, beside, t.item()) : ""; // (the thing took nothing and the game put his block down by it: said, never "used")
+                if (!put.isEmpty()) return com.claudemod.director.Hands.done(g, "failed: the " + what + " didn't take the " + with + put); }
             if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
-            String came = com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g);
-            if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);
+            if (!ok && useN == 1 && com.claudemod.director.Hands.nextFace(g)) { useN = 0; useAim = 2; return false; } // (nothing on that face: the next one he can see)
+            boolean still = ok && useN == 1 && t.times() == 1 && level.getBlockState(t.pos()) == useBefore && level.getBlockState(at.relative(face)) == beside && com.claudemod.director.Hands.delta(useHad, g).isEmpty() && g.getMainHandItem().getDamageValue() == useWear; // (taken, and his pack, his tool and the block's look are as they were)
+            net.minecraft.nbt.CompoundTag dataNow = null; if (still) { var be1 = level.getBlockEntity(t.pos()); dataNow = be1 == null ? null : be1.saveWithoutMetadata(level.registryAccess()); }
+            boolean same = still && java.util.Objects.equals(useData, dataNow); // (and what it holds: nothing he can see came of the click)
+            if (same && useSpots++ < 4 && (com.claudemod.director.Hands.nextSpot(g, level) || com.claudemod.director.Hands.nextFace(g))) { useN = 0; useAim = 2; return false; } // (a click taken for nothing: the same side lower down, then the next face, as a player clicks a thing somewhere else when the first spot did nothing: Hands.nextSpot)
+            String came = com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g) + com.claudemod.director.Hands.faceNote(g, level, ok);
+            if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" + com.claudemod.director.Hands.faceNote(g, level, false) : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);
             if (useN < t.times()) { useAim = 1; return false; }
+            if (same) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": it took the click and nothing changed that I can see (not my pack, not the block, not what it holds)" + (useSpots > 1 ? ", on any spot of it I tried" : "") + (t.item() != null ? ". It may want this another way: toss puts a thing on it, look_up says how it's used" : "")); // (a click the block took and nothing came of is said so: another mod's basin "used" his ingots, held none, and he waited on a mix that never started: the pack benchmark, tools/request_bench.md, request 104)
+            if (still) came += com.claudemod.director.Hands.dataNote(useData, dataNow);
+            came += com.claudemod.director.Hands.spotNote(g);
             return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + (useN > 1 ? " " + useN + " times" : "") + came);
         }
         if (t.entity() != null) {

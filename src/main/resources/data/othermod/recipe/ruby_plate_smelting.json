@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:item_exists",
+      "item": "othermod:ruby"
+    }
+  ],
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "ingredient": {
+    "item": "othermod:ruby_gear"
+  },
+  "result": {
+    "id": "othermod:ruby_plate"
+  },
+  "experience": 0.1,
+  "cookingtime": 200
+}

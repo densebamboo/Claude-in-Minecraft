@@ -718,6 +718,12 @@ public final class ClaudeLife {
         }
         return false;
     }
+    /** That thing goes into the step: it smelts into what the smelt makes, or the craft uses it. */
+    static boolean feeds(ServerLevel sl, Skills.Step step, Item got) {
+        Item made = item(step.target()); if (made == null) return false;
+        return step.skill().equals("smelt") ? sl.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(got)), sl).map(rh -> rh.value().getResultItem(sl.registryAccess()).is(made)).orElse(false) : craftUses(sl, made, got, 3);
+    }
+    public static boolean emptyGatherTest(ClaudeEntity g, Skills.Step step) { return emptyGather(g, step); }
     static boolean emptyGather(ClaudeEntity g, Skills.Step step) {
         Skills.Step prev = g.lastStep;
         if (prev == null || prev == step || !prev.skill().equals("collect") || prev.target().isBlank() || !(step.skill().equals("smelt") || step.skill().equals("craft"))) return false;
@@ -729,8 +735,10 @@ public final class ClaudeLife {
             Item made = item(step.target()), got = prev.target().equals("logs") ? Items.OAK_LOG : item(prev.target()) != null ? item(prev.target()) : item(prev.target().replaceAll("s$", ""));
             if (made != null && got != null && !craftUses(sl1, made, got, 3)) return false; }
         String t = prev.target(); int n = 0;
+        Item drop = g.level() instanceof ServerLevel sl2 && Knowledge.block(t) != null ? Knowledge.dropOf(sl2, Knowledge.block(t)) : null; // (what the block gives when dug, where that goes into this step: another mod's ore gave its raw thing, "collect osmium_ore" read "came up empty" with 3 raw osmium on him and the smelt never ran: the pack benchmark, request 122; stage 1749)
+        if (drop != null && !feeds((ServerLevel) g.level(), step, drop)) drop = null;
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack it = g.inventory.items.getItem(i); if (it.isEmpty()) continue; String id = BuiltInRegistries.ITEM.getKey(it.getItem()).getPath();
-            if (t.equals("logs") ? it.is(ItemTags.LOGS) : id.equals(t) || id.equals(t.replaceAll("s$", ""))) n += it.getCount(); }
+            if (t.equals("logs") ? it.is(ItemTags.LOGS) : id.equals(t) || id.equals(t.replaceAll("s$", "")) || drop != null && it.is(drop)) n += it.getCount(); }
         if (n > 0) return false;
         boolean clock = g.lastSkillLine.contains("it's night") || g.lastSkillLine.contains("it's day,");
         String said = g.lastSkillLine.substring(g.lastSkillLine.indexOf("->") + 3);
@@ -4246,7 +4254,7 @@ public final class ClaudeLife {
                                 && (target.isBlank() || target.equals("hostile") ? e instanceof net.minecraft.world.entity.monster.Monster
                                         && !(e instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngryAt(g)) // (zombified piglins, endermen: neutral till angry at him; 16:30 one swing set a whole pack on him)
                                         && !(e instanceof net.minecraft.world.entity.monster.piglin.Piglin pg && !(pg.getTarget() == g))
-                                    : BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(target)));
+                                    : BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(target) || BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(target))); // (by its full id too: "fight divinerpg:crab" found none with six of them on him, the pack benchmark, request 108)
                 if ((target.isBlank() || target.equals("hostile")) && mobs.isEmpty() && g.inventory.items.countItem(Items.ENDER_PEARL) + g.inventory.items.countItem(Items.ENDER_EYE) < pearlsWanted(g)) { var em = level.getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, area); if (!em.isEmpty()) { mobs.addAll(em); ClaudeMod.LOGGER.info("[Claude skill] fight hostile: no angry mob, but {} enderman within 24 and pearls short: they're the quarry (ClaudeLife fight)", em.size()); } } // ponytail: live 21:35, 'there's 4 on you' became fight hostile, the neutral filter dropped the endermen and he said he couldn't see them
                 if (mobs.isEmpty() && "enderman".equals(target)) { g.skillQueue.addFirst(new Skills.Step("ender_pearls", "ender_pearl", 12)); ClaudeMod.LOGGER.info("[Claude skill] fight enderman: none within 24, the pearl hunt looks for one (ClaudeLife fight)"); return "no enderman close: looking for one"; } // ponytail: live 13:38, fight enderman failed twice in a warped forest; a hunter looks round and walks on (ender_pearls does)
                 if (mobs.isEmpty()) return "failed: no " + (target.isBlank() ? "hostile mob" : target) + " within 24 blocks of you or them" + ("spider".equals(target) ? " (string: spiders come out at night, a mineshaft's cobwebs, my chests; get_string takes what's to hand: never a daylight hunt for spiders)" : "");

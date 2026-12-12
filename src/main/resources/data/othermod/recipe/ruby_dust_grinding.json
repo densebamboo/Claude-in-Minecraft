@@ -1,0 +1,18 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:item_exists",
+      "item": "othermod:ruby"
+    }
+  ],
+  "type": "othermod:grinding",
+  "ingredient": {
+    "item": "othermod:ruby"
+  },
+  "count": 2,
+  "heat": "lit",
+  "result": {
+    "id": "othermod:ruby_dust",
+    "count": 3
+  }
+}

@@ -2,6 +2,7 @@ package com.claudemod.director;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -166,10 +167,21 @@ public final class Knowledge {
 
     /** Where a raw thing comes from when no recipe makes it: the block to dig up (its name as collect takes it) and the pick it takes. Null: no block gives it. */
     public record Raw(String skill, String target, int tier, String how, Block block) {}
+    private static Object sourcesLoot, sourcesRecipes; private static final Map<Item, java.util.Optional<Raw>> sources = new HashMap<>(); private static Set<Item> recipeMade = Set.of();
+    /** (kept per data load: asked of every member of a tag a recipe slot takes, and another mod's pack has hundreds of logs and tens of thousands of recipes: each ask scanned them all, a plan for a modded pickaxe ran minutes inside one tick: the pack benchmark, tools/request_bench.md, request 107) */
     public static Raw source(ServerLevel level, Item item) {
         index(level);
+        var rm = level.getRecipeManager();
+        if (sourcesLoot != indexedFor || sourcesRecipes != rm) { Set<Item> made = new HashSet<>();
+            for (var h : rm.getRecipes()) { try { ItemStack r = h.value().getResultItem(level.registryAccess()); if (!r.isEmpty()) made.add(r.getItem()); } catch (RuntimeException e) { /* a recipe with no plain result */ } }
+            recipeMade = made; sources.clear(); sourcesLoot = indexedFor; sourcesRecipes = rm; }
+        java.util.Optional<Raw> known = sources.get(item);
+        if (known == null) { known = java.util.Optional.ofNullable(source0(level, item)); sources.put(item, known); }
+        return known.orElse(null);
+    }
+    private static Raw source0(ServerLevel level, Item item) {
         List<Block> cands = new ArrayList<>(fromBlocks.getOrDefault(item, List.of()));
-        if (item instanceof BlockItem bi) { cands.remove(bi.getBlock()); if (level.getRecipeManager().getRecipes().stream().noneMatch(h -> h.value().getResultItem(level.registryAccess()).is(item))) cands.add(0, bi.getBlock()); } // (the thing itself, dug up, first; never a block some recipe makes: a block of rubies isn't found lying about, and "9 rubies from a ruby block you collect" is no way to rubies)
+        if (item instanceof BlockItem bi) { cands.remove(bi.getBlock()); if (!recipeMade.contains(item)) cands.add(0, bi.getBlock()); } // (the thing itself, dug up, first; never a block some recipe makes: a block of rubies isn't found lying about, and "9 rubies from a ruby block you collect" is no way to rubies)
         for (Block b : cands) {
             if (b.defaultDestroyTime() < 0 || !givesPlain(level, b, item)) continue;
             return new Raw("collect", BuiltInRegistries.BLOCK.getKey(b).getPath(), pickTier(b.defaultBlockState()), id(b) + " dug up with " + tool(b.defaultBlockState()), b);
@@ -348,16 +360,21 @@ public final class Knowledge {
             if (st.getMaxDamage() > 0) sb.append(", ").append(st.getMaxDamage()).append(" uses");
             int burn = st.getBurnTime(RecipeType.SMELTING); if (burn > 0) sb.append(", fuel (smelts ").append(String.format("%.1f", burn / 200.0)).append(")");
             sb.append(". ");
-            int made = 0; List<String> uses = new ArrayList<>();
+            List<Lore.Way> ways = new ArrayList<>(); List<String> uses = new ArrayList<>();
             for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) {
+                if (Lore.own(h.value())) continue; // (another mod's kind of recipe: read off its own data, below)
                 ItemStack res; try { res = h.value().getResultItem(level.registryAccess()); } catch (RuntimeException e) { continue; }
                 String type = id(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()));
-                if (res.is(item)) { if (made++ < 5) { String in = ings(h.value().getIngredients()); sb.append("Made by ").append(type).append(in.isEmpty() ? "" : " from " + in).append(res.getCount() > 1 ? " (makes " + res.getCount() + ")" : "").append(". "); } continue; }
+                if (res.is(item)) { String in = ings(h.value().getIngredients()); ways.add(new Lore.Way(type, "Made by " + type + (in.isEmpty() ? "" : " from " + in) + (res.getCount() > 1 ? " (makes " + res.getCount() + ")" : ""), (int) h.value().getIngredients().stream().filter(i -> !i.isEmpty()).count())); continue; }
                 if (res.isEmpty() || uses.size() >= 8) continue;
                 for (Ingredient ing : h.value().getIngredients()) if (ing.test(st)) { String u = id(res.getItem()); if (!uses.contains(u)) uses.add(u); break; }
             }
-            if (made > 5) sb.append("(").append(made - 5).append(" more ways.) ");
-            if (made == 0) sb.append("No recipe makes it. ");
+            for (Lore.Made m : Lore.recipes(level)) { // a machine's or a mod's own kind of recipe: what it takes, gives and wants, where it's made (Lore)
+                if (m.out().contains(item)) ways.add(new Lore.Way(m.type(), m.line(), (m.first() == item ? 0 : 100) + m.takes().size()));
+                else if (uses.size() < 8 && m.uses(st)) for (Item o : m.out()) { String u = id(o); if (!uses.contains(u)) { uses.add(u); break; } }
+            }
+            sb.append(Lore.ways(ways, 6)); // (a way of each kind before a second of any: nine-nuggets and block crafts hid the machine that makes it)
+            if (ways.isEmpty()) sb.append("No recipe makes it. ");
             List<String> from = new ArrayList<>(); for (Block b : fromBlocks.getOrDefault(item, List.of())) if (b != block && from.size() < 5 && givesPlain(level, b, item)) from.add(id(b) + " (" + tool(b.defaultBlockState()) + ")");
             if (!from.isEmpty()) sb.append("Drops from the block ").append(String.join(", ", from)).append(". ");
             List<String> mobs = new ArrayList<>(); for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) if (mobs.size() < 6) mobs.add(id(e));
@@ -385,6 +402,9 @@ public final class Knowledge {
             if (!dn.isEmpty()) sb.append(", drops ").append(String.join(", ", dn));
             sb.append(". ");
         }
+        { ResourceLocation k = item != null ? BuiltInRegistries.ITEM.getKey(item) : block != null ? BuiltInRegistries.BLOCK.getKey(block) : BuiltInRegistries.ENTITY_TYPE.getKey(mob); // what the game's own text says of it: a mod's tooltips and guide book (Lore.text)
+          String shown = item != null ? new ItemStack(item).getHoverName().getString() : block != null ? block.getName().getString() : mob.getDescription().getString();
+          sb.append(Lore.text(k.getNamespace(), k.getPath(), shown)); }
         return sb.toString().trim();
     }
 }

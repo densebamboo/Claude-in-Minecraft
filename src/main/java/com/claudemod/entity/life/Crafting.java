@@ -94,8 +94,13 @@ public final class Crafting {
             // the ingredients out first (a craft frees the slot it empties: 4 planks in one slot of a full pack make a table, review 363),
             // then the result in; no room for all of it and the pack goes back as it was (a full pack once ate 12 planks for three tables that never existed)
             List<ItemStack> was = inv.snapshot();
-            for (Ingredient ing : needed) inv.remove(ing::test, 1);
+            List<ItemStack> stays = new ArrayList<>(); // what a craft leaves in the grid goes back in his pack (the bucket of a milk bucket, another mod's hammer whole): it was eaten, so one hammer made one plate
+            for (Ingredient ing : needed) {
+                for (int i = 0; i < inv.items.getContainerSize(); i++) { ItemStack s = inv.items.getItem(i); if (!s.isEmpty() && ing.test(s)) { if (s.hasCraftingRemainingItem()) stays.add(s.getCraftingRemainingItem()); break; } }
+                inv.remove(ing::test, 1);
+            }
             ItemStack rest = inv.add(out);
+            for (ItemStack s : stays) if (rest.isEmpty()) rest = inv.add(s);
             if (!rest.isEmpty()) { inv.restore(was); return new Result(0, "room in my pack (it's full)", false); }
             com.claudemod.entity.life.Watchdog.noteMade(inv.player());
             return new Result(out.getCount(), null, false);
@@ -109,13 +114,22 @@ public final class Crafting {
         return x.length > 0 && y.length > 0 && x[0].getItem() == y[0].getItem() && x.length == y.length;
     }
 
+    private static Object byResultFor; private static java.util.Map<Item, List<RecipeHolder<CraftingRecipe>>> byResult = java.util.Map.of();
+    /** The crafting recipes by what they make, read once per data load (every ask walked them all: 1,300 in vanilla, tens of thousands with other mods in, and a plan asks hundreds of times: the pack benchmark, request 107). */
+    private static List<RecipeHolder<CraftingRecipe>> making(Level level, Item target) {
+        var rm = level.getRecipeManager();
+        if (byResultFor != rm) { java.util.Map<Item, List<RecipeHolder<CraftingRecipe>>> m = new java.util.HashMap<>();
+            for (RecipeHolder<CraftingRecipe> h : rm.getAllRecipesFor(RecipeType.CRAFTING)) m.computeIfAbsent(h.value().getResultItem(level.registryAccess()).getItem(), k -> new ArrayList<>()).add(h);
+            byResult = m; byResultFor = rm; }
+        return byResult.getOrDefault(target, List.of());
+    }
+
     public static List<RecipeHolder<CraftingRecipe>> recipesFor(Level level, Item target) {
         List<RecipeHolder<CraftingRecipe>> out = new ArrayList<>(), recolour = new ArrayList<>();
         String outName = name(target), family = outName.contains("_") ? outName.substring(outName.lastIndexOf('_')) : null;
-        recipes: for (RecipeHolder<CraftingRecipe> h : level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+        recipes: for (RecipeHolder<CraftingRecipe> h : making(level, target)) {
             CraftingRecipe r = h.value();
             if (r.getIngredients().isEmpty()) continue; // special recipes (map cloning, dyes on armor...)
-            if (r.getResultItem(level.registryAccess()).getItem() != target) continue;
             if (family != null) for (Ingredient ing : r.getIngredients()) for (ItemStack st : ing.getItems()) { // a dye on a bed, wool or carpet: the thing itself in another colour, a way that comes after the wool way (stage 1247: left out, "no crafting recipe for black_wool" with brown wool and black dye on him, live 14:50 12-10)
                 String nm = name(st.getItem());
                 if (nm.endsWith(family) && !nm.equals(outName)) { recolour.add(h); continue recipes; }

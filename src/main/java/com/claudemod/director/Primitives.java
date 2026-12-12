@@ -111,7 +111,7 @@ public final class Primitives {
     /** How he knows what's at the spot, or null: in sight now, ore he saw, his own build or events, fluid he saw, told of it, or on the way in to one of those. */
     static String knownHow(ClaudeEntity g, ServerPlayer player, ServerLevel level, BlockPos p) {
         if (ClaudeLife.canSee(g, level, p)) return "in sight";
-        if (level.getBlockState(p).isAir() && g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(p)) <= 8) { // an open cell: seen if nothing stands between his eyes and it (16:15 a portal corner 2 off read "never seen")
+        if (level.getBlockState(p).isAir() && g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(p)) <= 16) { // (16, as far as a named block is looked for: the inside of a portal frame 8.3 off in plain view read "never seen") // an open cell: seen if nothing stands between his eyes and it (16:15 a portal corner 2 off read "never seen")
             var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(p), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
             if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(p)) return "in sight (open)";
         }

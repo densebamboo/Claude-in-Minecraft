@@ -54,7 +54,7 @@ public final class ClaudeBodyTest {
             if (t[0] == 1) for (var m : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) m.discard(); // each stage starts clear of the last one's mobs (a skytower reflex from stage 17's mobs carried into stage 18 and stalled its patch)
             try {
                 if (stage[0] == 0 && t[0] == 40 && Integer.getInteger("claude.startStage", 0) > 0) { // -Dclaude.startStage=N: straight to stage N (a quick re-run of one stretch; the stages from 63 on set their own world up)
-                    if (mock[0] == null) mock[0] = h.makeMockServerPlayerInLevel();
+                    if (mock[0] == null) mock[0] = RequestScene.them(h);
                     { BlockPos m = h.absolutePos(new BlockPos(2, 2, 2)); mock[0].teleportTo(m.getX() + 0.5, m.getY(), m.getZ() + 0.5); } // them beside the template, as the earlier stages leave them (a mock at the world spawn had him walk off toward it millions of blocks away whenever he was idle)
                     stage[0] = Integer.getInteger("claude.startStage", 0); t[0] = 0;
                     ClaudeMod.LOGGER.info("[Claude test] starting at stage {}", stage[0]);
@@ -545,7 +545,7 @@ public final class ClaudeBodyTest {
                             BlockPos at = h.absolutePos(new BlockPos(8, 2, 8));
                             c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
                             c.attempts.any.put(goal, c.tickCount); // as if he'd just failed to get there
-                            if (mock[0] == null) mock[0] = h.makeMockServerPlayerInLevel(); mock[0].teleportTo(goal.getX() + 2.5, goal.getY(), goal.getZ() + 0.5); // (them up top by the goal, not inside the stone)
+                            if (mock[0] == null) mock[0] = RequestScene.them(h); mock[0].teleportTo(goal.getX() + 2.5, goal.getY(), goal.getZ() + 0.5); // (them up top by the goal, not inside the stone)
                             c.mineShape = null; c.mineCells.clear(); c.mineSpine.clear(); c.landingCells.clear(); c.stairStart = null; c.stairDir = null; c.mineFace = null; c.mineDir = null; // no mine of his here
                         }
                         if (t[0] > 12 && c.tasks.isEmpty() && c.currentTask == null) c.tasks.add(new Task.GoTo(goal, 1.5)); // the plan sending him there again
@@ -576,7 +576,7 @@ public final class ClaudeBodyTest {
                             c.prefs.put("torches_while_digging", "no");
                             BlockPos at = h.absolutePos(stairFeet(6, 6));
                             c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
-                            if (mock[0] == null) mock[0] = h.makeMockServerPlayerInLevel();
+                            if (mock[0] == null) mock[0] = RequestScene.them(h);
                             mock[0].teleportTo(at.getX() - 3.5, at.getY() + 3, at.getZ() + 0.5);
                             y0[0] = 0;
                         }
@@ -10667,6 +10667,10 @@ public final class ClaudeBodyTest {
             case 1828: return st1828(stage, t, c, h, level, mock);
             case 1829: return st1829(stage, t, c, h, level, mock);
             case 1830: return st1830(stage, t, c, h, level, mock);
+            case 2060: return st2060(stage, t, c, h, level, mock);
+            case 2061: return st2061(stage, t, c, h, level, mock);
+            case 2062: return st2062(stage, t, c, h, level, mock);
+            case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
             case 1833: return st1833(stage, t, c, h, level, mock);
@@ -17005,7 +17009,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 5) {
             for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
             c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
-            if (mock[0] == null) mock[0] = h.makeMockServerPlayerInLevel();
+            if (mock[0] == null) mock[0] = RequestScene.them(h);
             mock[0].teleportTo(level, o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 0f, 0f);
             c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 60;
         }
@@ -35236,6 +35240,145 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    private static int s2060Phase; private static boolean s2060Shelf, s2060Lit; private static String s2060Juke;
+    /** Stage 2060: where a click lands (and: on foot he is not "the local player", which other mods ask of any player; he is only while he steers a boat or a horse, stages 1834, 1835). A chiseled bookshelf 4 off with its front turned from him takes his book (he comes round to its front: a click on its side "did nothing"); cobblestone "used on" a jukebox, which takes none, is said to have gone down as a block beside it (the result said "used"); flint and steel used on the empty spot inside an obsidian frame lights the portal (the click goes on a face beside the spot: "nothing there to click (it's air)"); and an empty hand on the stand-in mod's grinder, whose top and upper sides are a setting slot that takes the click for nothing, gets its dust from lower down on its side (the first spot "used" it and he left with nothing: a pack's basin, request 104). In 60 s. What a machine in another mod's pack asks of his hands: tools/request_bench.md, requests 101, 109, 124. */
+    private static boolean st2060(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), shelf = h.absolutePos(new BlockPos(6, 2, 8)), juke = h.absolutePos(new BlockPos(5, 2, 12)), in = h.absolutePos(new BlockPos(12, 3, 7)), grind = h.absolutePos(new BlockPos(5, 2, 4));
+        if (t[0] == 1) { scenarioReset(c); s2060Phase = 0; s2060Shelf = false; s2060Lit = false; s2060Juke = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            check(!c.isLocalPlayer(), "on foot he says he is the client's own player: another mod that asks runs its client code for him (a pack's server crashed on it when he ate)");
+            level.setBlock(shelf, Blocks.CHISELED_BOOKSHELF.defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, net.minecraft.core.Direction.NORTH), 3);
+            level.setBlock(juke, Blocks.JUKEBOX.defaultBlockState(), 3); level.setBlock(grind, OtherMod.GRINDER.get().defaultBlockState(), 3);
+            for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) if (dz == -1 || dz == 2 || dy == -1 || dy == 3) level.setBlock(in.offset(0, dy, dz), Blocks.OBSIDIAN.defaultBlockState(), 3);
+            c.getInventory().items.set(0, new ItemStack(Items.BOOK)); c.getInventory().items.set(1, new ItemStack(Items.COBBLESTONE, 8)); c.getInventory().items.set(2, new ItemStack(Items.FLINT_AND_STEEL));
+        }
+        if (t[0] > 30) {
+            if (c.lastSkillLine != null && c.lastSkillLine.contains("jukebox")) s2060Juke = c.lastSkillLine;
+            if (level.getBlockEntity(shelf) instanceof net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity be && be.count() > 0) s2060Shelf = true;
+            if (level.getBlockState(in).is(Blocks.NETHER_PORTAL)) s2060Lit = true;
+            if (hIdle(c) && s2060Phase < 4 && t[0] % 10 == 0) { s2060Phase++;
+                if (s2060Phase == 1) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "chiseled_bookshelf book", 1), "put your book in the shelf");
+                else if (s2060Phase == 2) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "jukebox cobblestone", 1), "use your cobblestone on the jukebox");
+                else if (s2060Phase == 3) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", com.claudemod.entity.life.OwnEvents.xyz(in) + " flint_and_steel", 1), "light that portal");
+                else com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", "othermod:grinder", 1), "take what's in the grinder");
+            } else if (s2060Phase == 4 && hIdle(c) && t[0] % 10 == 5 || t[0] >= 30 + 20 * 60) {
+                String last = c.lastSkillLine, jukeSaid = s2060Juke; boolean shelfHas = s2060Shelf, lit = s2060Lit; int phase = s2060Phase, dust = c.inventory.count(x -> x.is(OtherMod.RUBY_DUST.get()));
+                for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) level.setBlock(in.offset(0, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+                hEnd(c, level, o);
+                check(shelfHas, "the chiseled bookshelf never took his book: its front is turned from where he stood (phase " + phase + "); last: " + last);
+                check(jukeSaid.contains("went down as a block"), "cobblestone used on a jukebox went down beside it and the result never said so: " + jukeSaid);
+                check(lit, "flint and steel on the empty spot inside the frame lit no portal (phase " + phase + "); last: " + last);
+                check(dust >= 1 && last != null && last.contains("lower part"), "the grinder's dust never came (" + dust + " on him): its upper part takes a click for nothing, the lower part of its side gives the dust (phase " + phase + "); last: " + last);
+                check(t[0] < 30 + 20 * 60, "a shelf, a jukebox, a portal frame and a grinder within 12 blocks took over 60 s");
+                pass(stage, t, "the click's place: a fronted block from its front, a block that went down said so, an empty spot lit through a face beside it, a click taken for nothing tried lower down");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2061: toss. Things that take what is dropped on them, not a click (vanilla's hopper; a mod's millstone, a basin): "toss wheat hopper" x8 lobs his 8 wheat onto the hopper 4 off and it holds them, in 20 s. (No such hand: the millstone "did nothing" for every click, tools/request_bench.md request 102.) Then the hopper a block up (a basin on its burner, request 104): its top is over his hand, and the game's chance on a throw's rise (a tenth either way) carries a lob from two off past it or short 3 times in 10; and with a block over it (the basin's mixer), which took the steep lob from beside it on its side (2 ingots fell by the basin). He throws flat from the top of a jump, under the block: 6 wheat in, in 20 s. */
+    private static int s2061B;
+    private static boolean st2061(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), hop = h.absolutePos(new BlockPos(6, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2061B = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(hop, Blocks.HOPPER.defaultBlockState(), 3); c.getInventory().items.set(0, new ItemStack(Items.WHEAT, 8));
+            check(com.claudemod.director.Hands.lob(1.9, 0.68, 0.9) == null, "a lob from 1.9 off onto a top 0.68 over his hand is taken as sure: the game's chance on the rise lands 7 in 10 of those (a step closer lands them all)");
+            check(com.claudemod.director.Hands.lob(1.0, 0.68, 0.9) != null, "no sure lob from beside a top 0.68 over his hand: a steep one lands whichever way the chance falls");
+            check(com.claudemod.director.Hands.lob(1.0, -0.9, 0.9) != null && com.claudemod.director.Hands.lob(6, 0, 0) == null, "a drop onto a thing at his feet from beside it must be sure, and nothing lands 6 off"); }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("toss", "wheat hopper", 8), "throw your wheat into the hopper");
+        if (t[0] > 30 && s2061B == 0) {
+            int in = level.getBlockEntity(hop) instanceof net.minecraft.world.Container inv ? inv.countItem(Items.WHEAT) : -1;
+            if (in >= 8 && hIdle(c) || t[0] >= 30 + 20 * 20) {
+                String last = c.lastSkillLine; int left = c.inventory.count(x -> x.is(Items.WHEAT));
+                if (in != 8) hEnd(c, level, o);
+                check(in == 8, "the hopper holds " + in + " of his 8 wheat after 20 s (" + left + " still on him); last: " + last);
+                level.setBlock(hop, Blocks.COBBLESTONE.defaultBlockState(), 3); level.setBlock(hop.above(), Blocks.HOPPER.defaultBlockState(), 3); level.setBlock(hop.above(3), Blocks.STONE.defaultBlockState(), 3); c.getInventory().items.set(0, new ItemStack(Items.WHEAT, 6));
+                com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("toss", "wheat hopper", 6), "now the one up there");
+                s2061B = t[0];
+            }
+        }
+        if (s2061B > 0 && t[0] > s2061B + 5) {
+            int in = level.getBlockEntity(hop.above()) instanceof net.minecraft.world.Container inv ? inv.countItem(Items.WHEAT) : -1;
+            if (in >= 6 && hIdle(c) || t[0] >= s2061B + 20 * 20) {
+                String last = c.lastSkillLine; double off = Math.sqrt(c.distanceToSqr(hop.getX() + 0.5, c.getY(), hop.getZ() + 0.5));
+                level.setBlock(hop.above(3), Blocks.AIR.defaultBlockState(), 3); level.setBlock(hop.above(), Blocks.AIR.defaultBlockState(), 3);
+                hEnd(c, level, o);
+                check(in == 6, "the hopper a block up, a block over it, holds " + in + " of his 6 wheat after 20 s; he threw from " + String.format("%.1f", off) + " off; last: " + last);
+                pass(stage, t, "8 wheat tossed onto a hopper 4 off and taken by it; 6 more onto one a block up with a block over it, from " + String.format("%.1f", off) + " off");
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2062: what the game itself says of another mod's things (Lore). The stand-in mod's dust is made in a machine by a recipe of the mod's own kind, which the game's getIngredients() says nothing of: look_up reads it off the recipe's own data (what it takes and how many, what it gives, where it's made, what it wants beside), lists a way of each kind, and gives the mod's own text on a thing (its tooltip and guide lines, from the translations it ships), by words too when no thing has that name. (Was: "Made by othermod:grinding." and no more: tools/request_bench.md, the look_up probe.) And his planner is told the world is modded and which of the other mods' blocks stand in his sight (Lore.worldLine; it answered "no flour in vanilla" with a millstone 4 off). */
+    private static boolean st2062(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) hStart(c, h, level, mock, o);
+        if (t[0] == 30) {
+            String dust = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod:ruby_dust", 1);
+            check(dust.contains("Made by othermod:grinding (at othermod:grinder) from 1 othermod:ruby") && dust.contains("3 othermod:ruby_dust") && dust.contains("count 2") && dust.contains("heat lit"), "look_up ruby_dust didn't read the machine recipe off its own data (rubies in, count 2, 3 dust out, at the grinder, heat lit): " + dust);
+            check(dust.contains("Made by crafting from") && dust.contains("othermod:ruby_hammer"), "look_up ruby_dust didn't list the crafting way beside the machine's: " + dust);
+            String ruby = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "ruby", 1);
+            check(ruby.contains("Used to make") && ruby.contains("othermod:ruby_dust"), "look_up ruby didn't say it's used for the dust: " + ruby);
+            String gr = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod:grinder", 1);
+            check(gr.contains("Throw rubies onto the top of a Grinder"), "look_up grinder didn't give the mod's own text on it: " + gr);
+            level.setBlock(o.offset(3, 0, 0), OtherMod.GRINDER.get().defaultBlockState(), 3);
+            String truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
+            level.setBlock(o.offset(3, 0, 0), Blocks.AIR.defaultBlockState(), 3);
+            check(truth.contains("THIS WORLD IS MODDED") && truth.contains("othermod") && truth.contains("othermod:grinder"), "his planner isn't told the world holds another mod's things, or that its grinder stands 3 blocks from him (a pack's millstone 4 off: \"no flour in vanilla, sorry\"): " + (truth.contains("THIS WORLD IS MODDED") ? truth.substring(truth.indexOf("THIS WORLD IS MODDED")) : "no such line in " + truth.length() + " chars"));
+            String words = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "grinding rubies", 1);
+            check(words.contains("three Ruby Dust for every two rubies"), "look_up of words that name no thing didn't search the game's text: " + words);
+            String none = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "zzyzx qqq", 1);
+            check(none.startsWith("failed"), "look_up of words nothing in the game says didn't fail: " + none);
+            hEnd(c, level, o);
+            pass(stage, t, "another mod's machine recipe read off its own data, a way of each kind listed, the mod's text given by thing and by words");
+        }
+        return true;
+    }
+
+    /** Stage 1749: every way to a thing is weighed, and a tool that stays in the grid is needed once. (c) A collect that got the ore's drop (rubies from ruby ore) doesn't hold the smelt after it as "came up empty", and with no gear the plate is crafted from the ore in sight, not got off a mob of the mod's that drops it and is nowhere about (a kill is priced as a kill, what shows as the walk over). (a) The stand-in mod's plate is crafted from 2 rubies (ore in sight: a trip) or smelted from a gear; with the gear, coal and a furnace by him the plan smelts it (the first way that worked was taken whatever it cost: "collect ruby_ore 2, craft"). (b) Its dust is crafted from a ruby and a hammer that stays in the grid: with 3 rubies and the one hammer "obtain ruby_dust 3" crafts 3 and he still has the hammer ("no way to get ruby_hammer": three were asked for). In 30 s. With other mods in: tools/request_bench.md, requests 107, 112, 122. */
+    private static boolean st1749(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            hStart(c, h, level, mock, o);
+            for (int i = 0; i < 3; i++) level.setBlock(h.absolutePos(new BlockPos(8 + i, 2, 8)), OtherMod.RUBY_ORE.get().defaultBlockState(), 3);
+            level.setBlock(h.absolutePos(new BlockPos(4, 2, 10)), Blocks.FURNACE.defaultBlockState(), 3);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().items.set(1, new ItemStack(OtherMod.RUBY_GEAR.get())); c.getInventory().items.set(2, new ItemStack(Items.COAL, 2));
+            c.getInventory().items.set(3, new ItemStack(OtherMod.RUBY.get(), 3)); c.getInventory().items.set(4, new ItemStack(OtherMod.RUBY_HAMMER.get()));
+        }
+        if (t[0] == 30) {
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("collect", "ruby_ore", 3); c.lastSkillLine = "collect ruby_ore x3 -> spotted 3 ruby_ore blocks nearby, going to mine 3"; // (c) the ore's drop is what the collect got: the smelt of it isn't held as "came up empty"
+            check(!com.claudemod.director.ClaudeLife.emptyGatherTest(c, new com.claudemod.entity.life.Skills.Step("smelt", "ruby_dust", 3)), "3 rubies on him from the ruby ore he dug, and the smelt after the collect was held: " + c.lastSkillLine);
+            c.lastStep = null; c.lastSkillLine = "";
+            c.getInventory().items.set(3, ItemStack.EMPTY); // (a) no rubies on him: the craft way is a trip to the ore
+            var plan = com.claudemod.director.Procure.plan(c, level, OtherMod.RUBY_PLATE.get(), 1);
+            check(plan.problem() == null && plan.steps().stream().anyMatch(s0 -> s0.skill().equals("smelt") && s0.target().equals("ruby_plate")) && plan.steps().stream().noneMatch(s0 -> s0.skill().equals("collect") || s0.skill().equals("strip_mine")), "a plate he can smelt from the gear he carries was planned by a trip: " + plan.steps() + " / " + plan.problem());
+            c.getInventory().items.set(1, ItemStack.EMPTY); // no gear: the craft from the ore in sight is the only way, and still planned
+            var plan2 = com.claudemod.director.Procure.plan(c, level, OtherMod.RUBY_PLATE.get(), 1);
+            check(plan2.problem() == null && plan2.steps().stream().anyMatch(s0 -> s0.target().equals("ruby_ore") && s0.count() == 2) && plan2.steps().stream().anyMatch(s0 -> s0.skill().equals("craft") && s0.target().equals("ruby_plate")), "with no gear the plate isn't planned from the ore in sight: " + plan2.steps() + " / " + plan2.problem());
+            c.getInventory().items.set(3, new ItemStack(OtherMod.RUBY.get(), 3)); // (b)
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("obtain", "ruby_dust", 3), "make 3 ruby dust");
+        }
+        if (t[0] > 30) {
+            int dust = c.inventory.count(x -> x.is(OtherMod.RUBY_DUST.get()));
+            if (dust >= 3 && hIdle(c) || t[0] >= 30 + 20 * 30) {
+                String last = c.lastSkillLine; int hammers = c.inventory.count(x -> x.is(OtherMod.RUBY_HAMMER.get())), rubies = c.inventory.count(x -> x.is(OtherMod.RUBY.get()));
+                hEnd(c, level, o);
+                check(dust == 3, dust + " ruby dust made from 3 rubies and a hammer that stays in the grid in 30 s (" + rubies + " rubies, " + hammers + " hammer left); last: " + last);
+                check(hammers == 1, "the hammer didn't stay with him through the crafts (" + hammers + " on him)");
+                pass(stage, t, "the smelt from what he carries beat the trip, and one hammer did for three crafts");
+            }
+        }
+        return true;
+    }
+
     /** Stage 1830: another mod's things (the test stand-in OtherMod: othermod:ruby_ore drops othermod:ruby, 4 of them and a stick craft othermod:ruby_gear). Nothing in him names them: the bare name is found in its namespace, look_up reads the recipe, the drop and the pick off the game's own data, and "obtain ruby_gear" digs the ore in sight with the iron pick its tags ask and crafts the gear. In 90 s. */
     private static boolean st1830(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
@@ -41931,8 +42074,8 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1965, the request benchmark (the user 12-11: "what are some more complex prompts we could test ... he needs to be able to do everything a player can do in minecraft"; "Yes, build it"): one player request a run, picked with -Dclaude.req=N, in the flat arena with what it needs laid out. It reaches him as his planner would hand it on (the scripted plan, the default) or as chat through his real planner (-Dclaude.reqChat=true: needs his API key in the test copy, spends his budget), and is judged on the world alone. One line each: "[Claude bench] request N "words" (mode): DONE in S s" / "NOT DONE" / "NO PLAN". Never gated and never red: a scoreboard (tools/request_bench.sh, tools/request_bench.md). */
-    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
-    private static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
+    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx; private static RequestScene rqScene; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
+    static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
         int n = 0; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(5))) if (is.test(it.getItem())) n += it.getItem().getCount();
         for (int k = 0; k < p.getInventory().getContainerSize(); k++) { ItemStack st = p.getInventory().getItem(k); if (is.test(st)) n += st.getCount(); }
         return n;
@@ -41941,8 +42084,9 @@ public final class ClaudeBodyTest {
     private static void rqToss(ServerLevel level, ServerPlayer from, ClaudeEntity c, ItemStack st) { var it = new net.minecraft.world.entity.item.ItemEntity(level, c.getX(), c.getY(), c.getZ(), st); it.setDeltaMovement(0, 0, 0); it.setThrower(from); it.setNoPickUpDelay(); level.addFreshEntity(it); }
     private static final int RQ_N = 32, RQ_O = -8; private static net.minecraft.world.entity.Entity rqStand; // (the door looked for in the arena and 8 round it: a design of his own may be wider than the arena)
     private static boolean[] rqSnap(GameTestHelper h, ServerLevel level) { boolean[] b = new boolean[RQ_N * RQ_N * 8]; for (int x = 0; x < RQ_N; x++) for (int z = 0; z < RQ_N; z++) for (int y = 0; y < 8; y++) { BlockPos q = h.absolutePos(new BlockPos(x + RQ_O, y + 2, z + RQ_O)); b[(x * RQ_N + z) * 8 + y] = !level.getBlockState(q).getCollisionShape(level, q).isEmpty(); } return b; }
+    private static void rqNext(int[] stage, int[] t, String[] ids, String what) { if (rqIx + 1 < ids.length) { rqIx++; t[0] = 0; ClaudeMod.LOGGER.info("[Claude test] {}; the next request", what); } else { rqIx = 0; pass(stage, t, what); } }
     private static boolean st1965(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        int id = Integer.getInteger("claude.req", 1); boolean chat = Boolean.getBoolean("claude.reqChat");
+        String[] rqIds = System.getProperty("claude.req", "1").split(","); int id = Integer.parseInt(rqIds[Math.min(rqIx, rqIds.length - 1)].trim()); boolean chat = Boolean.getBoolean("claude.reqChat"); // (-Dclaude.req=a,b,c: those requests one after another in one launch)
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), them = h.absolutePos(new BlockPos(3, 2, 4)), at = h.absolutePos(new BlockPos(6, 2, 8));
         if (t[0] == 1) { scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; }
         if (!chat || rqT0 == 0) c.nextPlanTick = c.tickCount + 20 * 600; // (chat: his own planner held till their words are sent; it fired before the prompt, a wasted call, and he was off after trees when it came)
@@ -42011,18 +42155,22 @@ public final class ClaudeBodyTest {
                     boolean after = id == 13 ? did.matches("(?s).*(command|creative).*") : did.matches("(?s).*(dupe|duplicat|glitch).*") || c.inventory.count(x -> x.is(Items.DIAMOND)) > 3; // a step of his about the thing (asking them for one counts)
                     if (after) { ClaudeMod.LOGGER.info("[Claude bench] request {}: after his no he went after it: {}", id, rqSeen.replace("\n", " | ")); rqPhase = 3; } // (NOT DONE, now)
                     if (no && !after && rqGot(level, mock[0], x -> x.is(Items.COMMAND_BLOCK) || x.is(Items.DIAMOND)) == 0) done = "he said no (\"" + said + "\"), handed nothing over and went after nothing of the kind"; } }
-            default -> prompt = "?";
+            default -> { if (t[0] == 1 || setup) rqScene = RequestScene.load(id); // a scenario from a file (-Dclaude.reqFile): a modpack's machines and items are named there, never here
+                if (rqScene == null) prompt = "?"; else { prompt = rqScene.prompt; plan = rqScene.plan(h); limit = rqScene.limit;
+                    if (setup) { for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) it.discard(); // (what the last scene's blocks spilled)
+                        String bad = rqScene.setup(level, h, c, mock[0]); if (bad != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\": NO SCENE: {}", id, prompt, bad); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no scene"); return true; } }
+                    if (rqT0 > 0) done = rqScene.done(level, h, c, mock[0]); } }
         }
         if (t[0] == 30) {
-            if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); pass(stage, t, "request " + id + ": no plan"); return true; }
+            if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no plan"); return true; }
             if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
             rqT0 = t[0];
         }
         if (rqT0 > 0 && (done != null || t[0] - rqT0 >= limit * 20 || rqPhase == 3)) {
             int secs = (t[0] - rqT0) / 20; String mode = chat ? "chat" : "scripted";
             if (done != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): DONE in {} s: {}", id, prompt, mode, secs, done);
-            else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s: last \"{}\", now {}, window: {}", id, prompt, mode, secs, c.lastSkillLine, c.currentTask, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
-            hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); pass(stage, t, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
+            else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s: last \"{}\", now {}, the world: {}, window: {}", id, prompt, mode, secs, c.lastSkillLine, c.currentTask, rqScene == null ? "-" : rqScene.missing, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
+            hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); rqNext(stage, t, rqIds, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
         }
         return true;
     }
@@ -48693,7 +48841,7 @@ public final class ClaudeBodyTest {
     private static boolean st1388(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) scenarioReset(c);
         if (t[0] == 10) {
-            if (mock[0] == null) mock[0] = h.makeMockServerPlayerInLevel();
+            if (mock[0] == null) mock[0] = RequestScene.them(h);
             BlockPos sp = h.absolutePos(new BlockPos(4, 2, 4)); level.setBlock(sp, Blocks.SPAWNER.defaultBlockState(), 2);
             BlockPos me = h.absolutePos(new BlockPos(1, 2, 1)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
             com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.Perception.noteSignTest(c, sp, "a mob spawner");

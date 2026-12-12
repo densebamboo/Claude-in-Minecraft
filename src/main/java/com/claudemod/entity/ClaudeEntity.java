@@ -697,7 +697,7 @@ public class ClaudeEntity extends ServerPlayer {
 
     /** Right click in the air with what he's holding (start eating, drinking...). */
     /** What he steers is moved here, by his inputs: the game moves a ridden boat or horse on its rider's own machine (a real player's client; for him, the server), the way the game's own test player does it (GameTestHelper.makeMockPlayer). Asked only of a vehicle's rider. */
-    @Override public boolean isLocalPlayer() { return true; }
+    @Override public boolean isLocalPlayer() { net.minecraft.world.entity.Entity v = getVehicle(); return v != null && v.getControllingPassenger() == this; } // (only while he steers one: other mods ask this of any player to tell the client's own, and run their client code for him. Eating in a 160-mod pack crashed the server on a mod's client class, "Attempted to load class LocalPlayer for invalid dist DEDICATED_SERVER": the pack benchmark, tools/request_bench.md; stage 2060)
     /** A rider's forward key for this tick (Task.Ride): his own walk inputs are zeroed each tick (Controls.apply), which is where this one goes in. */
     public float rideForward;
 

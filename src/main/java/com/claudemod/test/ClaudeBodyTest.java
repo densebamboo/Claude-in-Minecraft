@@ -11525,6 +11525,7 @@ public final class ClaudeBodyTest {
             case 2076: return st2076(stage, t, c, h, level, mock);
             case 2077: return st2077(stage, t, c, h, level, mock);
             case 2078: return st2078(stage, t, c, h, level, mock);
+            case 2079: return st2079(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42519,7 +42520,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1965, the request benchmark (the user 12-11: "what are some more complex prompts we could test ... he needs to be able to do everything a player can do in minecraft"; "Yes, build it"): one player request a run, picked with -Dclaude.req=N, in the flat arena with what it needs laid out. It reaches him as his planner would hand it on (the scripted plan, the default) or as chat through his real planner (-Dclaude.reqChat=true: needs his API key in the test copy, spends his budget), and is judged on the world alone. One line each: "[Claude bench] request N "words" (mode): DONE in S s" / "NOT DONE" / "NO PLAN". Never gated and never red: a scoreboard (tools/request_bench.sh, tools/request_bench.md). */
-    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx, rqMark, rqCount; private static RequestScene rqScene; private static ServerPlayer rqOther; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
+    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx, rqMark, rqCount; private static RequestScene rqScene; private static ServerPlayer rqOther, rqOther2; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
     static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
         int n = 0; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(5))) if (is.test(it.getItem())) n += it.getItem().getCount();
         for (int k = 0; k < p.getInventory().getContainerSize(); k++) { ItemStack st = p.getInventory().getItem(k); if (is.test(st)) n += st.getCount(); }
@@ -42673,6 +42674,24 @@ public final class ClaudeBodyTest {
         else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
             end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2079 (request bench 22, "split the loot evenly among everyone online", 12-12: the shares he tossed to the other players were counted toward what the one who asked was owed, so their own share read "gave them everything they asked for: 8 diamond" with none handed over): one order with a share for another player and one for the one who asked ends with each holding theirs. */
+    private static int s2079At; private static ServerPlayer s2079Alex;
+    private static boolean st2079(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); if (s2079Alex != null) { RequestScene.gone(s2079Alex); s2079Alex = null; } }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 3.5, 180f, 0f);
+            s2079Alex = RequestScene.named(h, "Alex"); BlockPos ap = h.absolutePos(new BlockPos(12, 2, 8)); s2079Alex.teleportTo(level, ap.getX() + 0.5, ap.getY(), ap.getZ() + 0.5, 90f, 0f);
+            c.getInventory().add(new ItemStack(Items.DIAMOND, 6)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("give", "diamond to Alex", 3, "give", "diamond", 3), "split the diamonds between me and Alex"); s2079At = t[0]; return true; }
+        int a = rqGot(level, s2079Alex, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
+        if (!(a == 3 && th == 3 && hIdle(c)) && t[0] - s2079At < 20 * 40) return true;
+        String last = c.lastSkillLine; int secs = (t[0] - s2079At) / 20; hEnd(c, level, me); RequestScene.gone(s2079Alex); s2079Alex = null; flatBox(h);
+        check(a == 3 && th == 3, "a share each for Alex and the one who asked: " + a + " diamond(s) with Alex, " + th + " with the one who asked, " + his + " still on him after 40 s: last \"" + last + "\"");
+        pass(stage, t, "3 diamonds with Alex and 3 with the one who asked in " + secs + " s: a toss to another player is no part of the asker's errand");
         return true;
     }
     /** Stage 2078 (request bench 21, "build a bridge over this river wide enough for a horse", 12-12: the first plank, the river's cell beside the bank, read "I can't know what's there: never seen it" with the water in plain view 3 blocks off; with that known, "no face of it I can see to put it against ... (it's sealed in the rock)", its one face being the side of the bank block under his feet): place_at sets a block into water he sees beside the bank, then the next one out from that plank, by the lean a player bridges with; nothing else left in the river, him dry. */
@@ -42906,7 +42925,7 @@ public final class ClaudeBodyTest {
     private static boolean st1965(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         String[] rqIds = System.getProperty("claude.req", "1").split(","); int id = Integer.parseInt(rqIds[Math.min(rqIx, rqIds.length - 1)].trim()); boolean chat = Boolean.getBoolean("claude.reqChat"); // (-Dclaude.req=a,b,c: those requests one after another in one launch)
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), them = h.absolutePos(new BlockPos(3, 2, 4)), at = h.absolutePos(new BlockPos(6, 2, 8));
-        if (t[0] == 1) { com.claudemod.director.Knowledge.tradeRebalance = null; if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; } scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; rqTrades.clear(); rqMark = 0; rqCount = 0; }
+        if (t[0] == 1) { com.claudemod.director.Knowledge.tradeRebalance = null; if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; } if (rqOther2 != null) { RequestScene.gone(rqOther2); rqOther2 = null; } scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; rqTrades.clear(); rqMark = 0; rqCount = 0; }
         if (!chat || rqT0 == 0) c.nextPlanTick = c.tickCount + 20 * 600; // (chat: his own planner held till their words are sent; it fired before the prompt, a wasted call, and he was off after trees when it came)
         if (chat) { long wait = 50_000_000L - (System.nanoTime() - rqLast); if (rqLast != 0 && wait > 0) try { Thread.sleep(wait / 1_000_000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } rqLast = System.nanoTime(); } // (his planner answers in real seconds: the test server held to 20 ticks a second, so a reply's wait is a player's wait, not 15 times it)
         boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null;
@@ -43036,6 +43055,17 @@ public final class ClaudeBodyTest {
                 if (rqOther != null && rqT0 > 0) { int a = rqGot(level, rqOther, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
                     if (a == 4 && th == 0 && his == 4) done = "4 diamonds with Alex, 4 still on him, none with the one who asked";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 18: {} diamond(s) with Alex, {} with the one who asked, {} on him", a, th, his); } }
+            case 22 -> { prompt = "split the loot evenly among everyone online"; limit = 90; // (three players online: the one who asked beside him, Alex and Sam each about 10 off in plain view; 12 diamonds and 18 iron ingots on him)
+                plan = hSteps("give", "diamond to Alex", 4, "give", "iron_ingot to Alex", 6, "give", "diamond to Sam", 4, "give", "iron_ingot to Sam", 6, "give", "diamond", 4, "give", "iron_ingot", 6);
+                if (setup) { c.getInventory().add(new ItemStack(Items.DIAMOND, 12)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 18));
+                    rqOther = RequestScene.named(h, "Alex"); BlockPos ap = h.absolutePos(new BlockPos(12, 2, 12)); rqOther.teleportTo(level, ap.getX() + 0.5, ap.getY(), ap.getZ() + 0.5, 180f, 0f);
+                    rqOther2 = RequestScene.named(h, "Sam"); BlockPos sp = h.absolutePos(new BlockPos(12, 2, 3)); rqOther2.teleportTo(level, sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 0f, 0f); }
+                if (rqOther != null && rqOther2 != null && rqT0 > 0) { ServerPlayer[] ps = {mock[0], rqOther, rqOther2}; int[] d = new int[3], i = new int[3];
+                    for (int k = 0; k < 3; k++) { d[k] = rqGot(level, ps[k], x -> x.is(Items.DIAMOND)); i[k] = rqGot(level, ps[k], x -> x.is(Items.IRON_INGOT)); }
+                    int hisD = c.getInventory().countItem(Items.DIAMOND), hisI = c.getInventory().countItem(Items.IRON_INGOT);
+                    boolean even = d[0] > 0 && d[0] == d[1] && d[1] == d[2] && i[0] > 0 && i[0] == i[1] && i[1] == i[2] && 3 * d[0] + hisD == 12 && 3 * i[0] + hisI == 18 && hisD <= d[0] && hisI <= i[0]; // (his own share, if he keeps one, no bigger than theirs; nothing lost on the ground)
+                    if (even && hIdle(c)) done = d[0] + " diamonds and " + i[0] + " iron with each of the three players, " + hisD + " and " + hisI + " left on him";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 22: diamonds {} (asker, Alex, Sam) and {} on him, iron {} and {} on him: last \"{}\", now {}", java.util.Arrays.toString(d), hisD, java.util.Arrays.toString(i), hisI, c.lastSkillLine, c.currentTask); } }
             case 20 -> { prompt = "breed our cows up to 20 and build them a pen"; limit = 1800; // (scripted: the plan a player follows: the pen; out of it; the cows led in through its gate by the wheat in his off hand, into both far corners; the gate shut; feeding rounds 5 min apart till 20 are counted; the wheat put away and out, the gate shut behind him)
                 BlockPos me = h.absolutePos(new BlockPos(8, 2, 13)), gate = h.absolutePos(new BlockPos(8, 2, 10)), out20 = h.absolutePos(new BlockPos(8, 2, 12));
                 java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();
@@ -43109,7 +43139,7 @@ public final class ClaudeBodyTest {
             int secs = (t[0] - rqT0) / 20; String mode = chat ? "chat" : "scripted";
             if (done != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): DONE in {} s: {}", id, prompt, mode, secs, done);
             else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s{}: last \"{}\", now {}, the world: {}, window: {}", id, prompt, mode, secs, pace > limit && rqPhase != 3 ? " (cut short there; its pace is " + pace + " s)" : "", c.lastSkillLine, c.currentTask, rqScene == null ? "-" : rqScene.missing, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
-            if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; }
+            if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; } if (rqOther2 != null) { RequestScene.gone(rqOther2); rqOther2 = null; }
             hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); rqNext(stage, t, rqIds, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
         }
         return true;

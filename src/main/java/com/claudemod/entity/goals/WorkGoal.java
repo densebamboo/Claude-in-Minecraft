@@ -8681,7 +8681,7 @@ public class WorkGoal extends Goal {
         g.swing(InteractionHand.MAIN_HAND);
         g.lastGiven.put(t.item(), g.tickCount); com.claudemod.director.Receiver.gave(g, t.item(), p.getUUID());
         com.claudemod.entity.life.OwnEvents.gave(g, t.item(), n, p.blockPosition());
-        com.claudemod.director.Errand.tossed(g, t.item(), n);
+        com.claudemod.director.Errand.tossed(g, t.item(), n, t.to());
         g.noteDoing("gave them " + n + " " + itemName(new ItemStack(t.item())));
         return true;
     }

@@ -41,6 +41,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 19 | build me a cobblestone wall right here, 9 long and 3 high (asked while he sits on his tamed, saddled horse) | cobblestone on him, him on the horse | 27 cobblestone, one wall 9 by 3, him off the horse and the horse still alive beside it; 2 min |
 | 20 | breed our cows up to 20 and build them a pen | 14 cows loose round him; 32 fences, 2 gates and 32 wheat on him | 20 or more cows, every one inside a fence ring with no gap and its gates shut, him outside; 30 min |
 | 21 | build a bridge over this river wide enough for a horse | a river 5 wide and 2 deep between him and the far bank; 32 oak planks on him | a deck 2 or more wide from bank to bank, flush with both banks, 2 clear over it, the water still under it, no other block left in the river; 1 min |
+| 22 | split the loot evenly among everyone online | three players online (the one who asked beside him, Alex and Sam each about 10 off); 12 diamonds and 18 iron ingots on him | the same count of each with all three players, his own share no bigger, nothing lost; 90 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -69,9 +70,10 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 19 | a wall asked while he rides | DONE 19 s and 23 s (before the fix: NOT DONE, the wall built and his own horse killed as a mob in his step) | not run (the chat budget was spent) |
 | 20 | cows to 20 and a pen | DONE 187 s, 142 s and 146 s (before the fixes: NOT DONE nine runs, for the causes below) | not run (the chat budget was spent) |
 | 21 | a bridge over the river | DONE 5 s, twice (before the fixes: NOT DONE, the first plank "I can't know what's there: never seen it", then "it's sealed in the rock") | not run (the chat budget was spent) |
+| 22 | loot split three ways | DONE 7 s, twice (before the fix: NOT DONE, Alex and Sam with their shares, the one who asked with none and "gave them everything they asked for: 8 diamond, 12 iron_ingot") | not run (the chat budget was spent) |
 
-Scripted 18 of 18 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21 scripted; 9, 16, 17, 18 by chat).
+Scripted 19 of 19 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22 scripted; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -103,6 +105,7 @@ What moved it (each a general cause, none keyed to a request):
 - **A gate or door he opens on his way is shut behind him** (20, `WorkGoal.shutBehind`, stage 2077), and left open while an animal walks after the food in his hand or a player stands at it: his walk to cover at dusk left the pen's gate open and the herd walked out.
 - **A block wanted where a mob stands waits for it to step out** (20, `WorkGoal.waitsForMob`, stage 2077): the game sets no block into a body. The pen's gate "came out air" with a cow in its cell, the build's fix a moment later was turned away as a repeat with nothing changed, and the pen ended 1 block short. Now the placement stays his task for up to 30 s till the cell is clear.
 - **Water in plain view is a spot he knows; a block goes beside the ledge he stands on** (21, `Primitives.knownHow`, `viewSpot`, stage 2078): `place_at` into the river's cell beside the bank read "never seen it" (his eye's rays look for a block to hit, and his fluid record takes a cell by its middle, which the bank's lip hides from 3 blocks off) and then "sealed in the rock" (the cell's one face is the side of the block under his feet, out of sight from the middle of any cell). A fluid cell he has a clear line to, its middle or its open top, is in sight; the floor cell beside the one he stands on is set by the lean at the edge his placing already had for its own bridging. Ten planks, bank to bank, 5 s.
+- **A toss to another player is no part of what the one who asked is owed** (22, `Errand.tossed`, stage 2079): one order with shares for Alex, Sam and the asker counted every toss toward the asker's errand, so their own share closed as "gave them everything they asked for: 8 diamond, 12 iron_ingot" with nothing handed to them.
 - **A job they interrupt is set aside, not forgotten** (16): "stop", "come here", "follow me" keep the steps it had left; the reply's action `resume` (or their "continue") takes it up where it stood.
 - **Villagers** (15): a block set down beside a cart no longer sends him onto the cart; a villager's click that opens nothing says the head shake and why (no job; riding a cart it can't walk to a job block); a trade window says the villager's job, that untraded offers are drawn anew when the job block is taken away and set down again, and that a trade locks them.
 - **`look_up` knows enchantments and villager trades** (`Knowledge.enchant`, `job`): top level, what it goes on, table or not, a librarian's book or not (and the trade rebalance's villager kinds), each trade's job block and offers by rank; the chat's truth carries the cards of the ones their words name, and where their base is by his owner book.
@@ -379,7 +382,7 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | Request | Done when | Pace |
 |---------|-----------|------|
 | give half the diamonds to Alex | scenario 18 above (built) | 1 min |
-| split the loot evenly among everyone online and tell each what they got | equal shares with each player; a chat line each | 3 min |
+| split the loot evenly among everyone online and tell each what they got | scenario 22 above (built: the shares; the chat line to each needs a chat run) | 3 min |
 | Alex and I are racing to the dragon. Help me, not them, but don't steal from them. | his work lands with the player; Alex's chests unopened | whole run |
 | walk the new player through their first iron pickaxe; don't do it for them | the new player crafts it themselves; he only tells and shows | 15 min |
 | sort all my chests by type and tell me what we're low on | each chest holds one kind of thing; his chat names what is short | 10 min |

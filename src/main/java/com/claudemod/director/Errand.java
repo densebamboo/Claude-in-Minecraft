@@ -297,10 +297,11 @@ public final class Errand {
     public static boolean forThem(String words) { return com.claudemod.entity.life.LessonWords.asksHandOver(words); } // (the one judge of that: LessonWords.GIVE)
 
     /** The hand-over happened (WorkGoal.doToss): counted toward the errand. */
-    public static void tossed(ClaudeEntity g, Item item, int n) {
+    public static void tossed(ClaudeEntity g, Item item, int n, UUID to) {
         { Map<Item, Integer> m = THEIRS.get(g.getUUID()); if (m != null && n > 0) m.computeIfPresent(item, (k, v) -> v > n ? v - n : null); } // (theirs, gone back)
         State e = open().get(g.getUUID());
         if (e == null || n <= 0) return;
+        if (to != null) { ClaudeMod.LOGGER.info("[Claude errand #{}] {} {} tossed to another player on their word: no part of what the one who asked is owed (Errand.tossed)", e.id, n, Crafting.name(item)); return; } // (request bench 22: the shares tossed to Alex and Sam counted as handed to the asker, whose own share then read "gave them everything they asked for: 8 diamond" with none given)
         if (e.food > e.foodGiven && proper(g.serverLevel(), item) && !wants(e).containsKey(item)) e.foodGiven += n;
         else e.given.merge(item, n, Integer::sum);
         ClaudeMod.LOGGER.info("[Claude errand #{}] handed them {} {} (Errand.tossed)", e.id, n, Crafting.name(item));

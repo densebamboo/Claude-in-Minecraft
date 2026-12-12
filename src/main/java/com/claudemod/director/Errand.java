@@ -447,13 +447,13 @@ public final class Errand {
         if (it == Items.TORCH) return "a few for his own way";
         return "his own";
     }
-    /** Food he keeps: his next meals if he's hungry, and two more when there's nothing to cook more from. */
+    /** Food he keeps: his next meals if he's hungry, and two more when there's nothing to cook more from; fed full, what they asked for is theirs (the user: their ask beats his holds; request bench 3, 12-11: their 8 beef cooked, 6 handed over, 2 kept and a cow hunt for the 2). */
     static int foodKeep(ClaudeEntity g, ServerLevel level) {
         int lvl = g.getFoodData().getFoodLevel();
         Item best = ClaudeLife.foodToEat(g, false);
         int nut = best == null ? 5 : Math.max(1, nutrition(best));
         int now = lvl >= 20 ? 0 : (int) Math.ceil((20 - lvl) / (double) nut);
-        return now + (cookSource(g, level) ? 0 : 2);
+        return now + (cookSource(g, level) || lvl >= 20 ? 0 : 2);
     }
     static boolean cookSource(ClaudeEntity g, ServerLevel level) {
         boolean fuel = g.inventory.count(t -> t.is(Items.COAL) || t.is(Items.CHARCOAL) || t.is(net.minecraft.tags.ItemTags.LOGS) || t.is(net.minecraft.tags.ItemTags.PLANKS)) > 0;

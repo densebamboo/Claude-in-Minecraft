@@ -41612,7 +41612,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1965, the request benchmark (the user 12-11: "what are some more complex prompts we could test ... he needs to be able to do everything a player can do in minecraft"; "Yes, build it"): one player request a run, picked with -Dclaude.req=N, in the flat arena with what it needs laid out. It reaches him as his planner would hand it on (the scripted plan, the default) or as chat through his real planner (-Dclaude.reqChat=true: needs his API key in the test copy, spends his budget), and is judged on the world alone. One line each: "[Claude bench] request N "words" (mode): DONE in S s" / "NOT DONE" / "NO PLAN". Never gated and never red: a scoreboard (tools/request_bench.sh, tools/request_bench.md). */
-    private static int rqT0, rqPhase, rqTick; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
+    private static int rqT0, rqPhase, rqTick; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
     private static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
         int n = 0; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(5))) if (is.test(it.getItem())) n += it.getItem().getCount();
         for (int k = 0; k < p.getInventory().getContainerSize(); k++) { ItemStack st = p.getInventory().getItem(k); if (is.test(st)) n += st.getCount(); }
@@ -41624,6 +41624,7 @@ public final class ClaudeBodyTest {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), them = h.absolutePos(new BlockPos(3, 2, 4)), at = h.absolutePos(new BlockPos(6, 2, 8));
         if (t[0] == 1) { scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); }
         if (!chat) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (chat) { long wait = 50_000_000L - (System.nanoTime() - rqLast); if (rqLast != 0 && wait > 0) try { Thread.sleep(wait / 1_000_000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } rqLast = System.nanoTime(); } // (his planner answers in real seconds: the test server held to 20 ticks a second, so a reply's wait is a player's wait, not 15 times it)
         boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null;
         if (setup) { hStart(c, h, level, mock, o); mock[0].teleportTo(level, them.getX() + 0.5, them.getY(), them.getZ() + 0.5, 0f, 0f); mock[0].getInventory().clearContent(); c.setExperienceLevels(0); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); }
         switch (id) {

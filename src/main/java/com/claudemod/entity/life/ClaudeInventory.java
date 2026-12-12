@@ -97,6 +97,13 @@ public final class ClaudeInventory {
         }
     }
 
+    /** That log's planks cut in his own 2x2 till he holds {@code want} of them (or those logs run out): their stack, for a furnace's one fuel slot (two kinds of planks don't go in together). Empty: no planks come of it. */
+    public ItemStack planksFrom(ItemStack log, int want) {
+        Item planks = planksFor(log.getItem()); if (planks == null || planks == net.minecraft.world.item.Items.AIR) return ItemStack.EMPTY;
+        while (count(s -> s.is(planks)) < want && !log.isEmpty()) { log.shrink(1); ItemStack rest = add(new ItemStack(planks, 4)); if (!rest.isEmpty()) inv.player.drop(rest, false); }
+        return find(s -> s.is(planks));
+    }
+
     private static Item planksFor(Item log) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(log);
         String path = id.getPath().replace("stripped_", "").replace("_log", "_planks").replace("_wood", "_planks")

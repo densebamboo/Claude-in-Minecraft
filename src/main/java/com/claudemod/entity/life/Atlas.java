@@ -88,8 +88,23 @@ public final class Atlas {
             if (!bk.equals(l.getBiome(st.east(4)).unwrapKey()) || !bk.equals(l.getBiome(st.west(4)).unwrapKey()) || !bk.equals(l.getBiome(st.north(4)).unwrapKey()) || !bk.equals(l.getBiome(st.south(4)).unwrapKey())) continue;
             note(g, l, l.getBiome(st).unwrapKey().map(x -> x.location().getPath()).orElse(""), st);
         }
+        lookFar(g, l);
     }
 
+    /** The Nether by sight: a look round every 2 s, 48 rays on fresh bearings from his eyes out to the fog line a player sees to there (atlas.nether_sight, 96), each stopped by the first block or the edge of loaded land; standing ground by a hit 12+ off in one biome 4 round is that biome seen there, on his atlas (Atlas.note). He found a forest only by walking into it: 430 out and back in 15 min with one 200 off unseen (live 12-11 World 19); stage 1428. */
+    static void lookFar(ClaudeEntity g, ServerLevel l) {
+        if (!l.dimensionType().hasCeiling()) return;
+        net.minecraft.world.phys.Vec3 eye = g.getEyePosition(); int reach = (int) Weights.w("atlas.nether_sight", 96);
+        var rnd = g.getRandom(); for (int k = 0; k < 48; k++) { double pitch = -0.35 + rnd.nextDouble() * 0.8; // a look round: fresh bearings each look, a little down to well up (dy is sin(pitch))
+            double a = rnd.nextDouble() * Math.PI * 2, cp = Math.cos(pitch); double dx = Math.cos(a) * cp, dy = Math.sin(pitch), dz = Math.sin(a) * cp; BlockPos hit = null;
+            for (int r = 4; r <= reach; r++) { BlockPos q = BlockPos.containing(eye.x + dx * r, eye.y + dy * r, eye.z + dz * r); if (!l.hasChunkAt(q)) break; var qs = l.getBlockState(q); if (!qs.getCollisionShape(l, q).isEmpty() || !l.getFluidState(q).isEmpty()) { hit = q; break; } }
+            if (hit == null || hit.distSqr(g.blockPosition()) < 12 * 12 || !l.getFluidState(hit).isEmpty()) continue;
+            BlockPos st = ground(l, hit.above()); if (st == null) continue;
+            var bk = l.getBiome(st).unwrapKey();
+            if (!bk.equals(l.getBiome(st.east(4)).unwrapKey()) || !bk.equals(l.getBiome(st.west(4)).unwrapKey()) || !bk.equals(l.getBiome(st.north(4)).unwrapKey()) || !bk.equals(l.getBiome(st.south(4)).unwrapKey())) continue;
+            note(g, l, bk.map(x -> x.location().getPath()).orElse(""), st);
+        }
+    }
     /** Standing room in that column near its height (8 up to 16 down): a sturdy top, two clear cells, no fluid. */
     static BlockPos ground(ServerLevel l, BlockPos p) {
         for (int dy = 8; dy >= -16; dy--) { BlockPos f = p.above(dy);
@@ -146,6 +161,19 @@ public final class Atlas {
     public static int covered(ClaudeEntity g, ServerLevel l) { Set<Long> c = book(g).covered.get(dim(l)); return c == null ? 0 : c.size(); }
 
     /** The heading with the least ground he's covered along it (48-160 out), sixteen ways round; ties: the one nearest {@code now}. */
+    private static final Map<UUID, Object[]> sweep = new HashMap<>(); // {heading, server tick it was set, his x and z at the last ask, asks in a row with no headway}
+    /** A search's heading, held like a player's straight line: kept till the way ahead is mostly ground he's covered (4+ of its 8 samples 48-160 out) or atlas.sweep_s (240) has gone by, then the freshest way. Re-picked every leg it turned on the noise of 32-block cells and the fallback sides: 0 <-> 225 deg and back, 12-block legs (live 12-11 World 19). */
+    public static double sweepHeading(ClaudeEntity g, ServerLevel l, double now) {
+        Object[] sw = sweep.get(g.getUUID()); long tick = l.getGameTime();
+        if (sw != null && tick - (long) sw[1] < 20 * Weights.w("atlas.sweep_s", 240)) { double h = (double) sw[0]; Set<Long> cov = book(g).covered.getOrDefault(dim(l), Set.of()); int n = 0;
+            for (int r = 48; r <= 160; r += 16) if (cov.contains(cell(g.getBlockX() + (int) (Math.cos(h) * r), g.getBlockZ() + (int) (Math.sin(h) * r)))) n++;
+            int stalls = Math.hypot(g.getX() - (double) sw[2], g.getZ() - (double) sw[3]) >= 6 ? 0 : (int) sw[4] + 1; sw[2] = g.getX(); sw[3] = g.getZ(); sw[4] = stalls;
+            if (stalls >= 3) { double h2 = freshHeading(g, l, h + 2 * Math.PI / 3); // three legs asked from one spot: that way is shut to him (a drop he won't take, lava, out of blocks on his bridge), so another, a third of a turn round, as a player gives a dead end up (bench 1842 12-11: the held heading asked the same dead bridge end 444 times)
+                ClaudeMod.LOGGER.info("[Claude skill] search: no headway {} deg from {} in 3 legs: that way is shut, on {} deg (Atlas.sweepHeading)", (int) Math.toDegrees(h), g.blockPosition().toShortString(), (int) Math.toDegrees(h2));
+                sweep.put(g.getUUID(), new Object[] {h2, tick, g.getX(), g.getZ(), 0}); return h2; }
+            if (n < 4) return h; }
+        double h = freshHeading(g, l, now); sweep.put(g.getUUID(), new Object[] {h, tick, g.getX(), g.getZ(), 0}); return h;
+    }
     public static double freshHeading(ClaudeEntity g, ServerLevel l, double now) {
         Set<Long> cov = book(g).covered.getOrDefault(dim(l), Set.of());
         double best = now, bc = Double.MAX_VALUE; double bTurn = Double.MAX_VALUE;

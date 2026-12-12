@@ -8048,7 +8048,7 @@ public final class ClaudeBodyTest {
         if (stage[0] >= 474 && stage[0] <= 479) return watchdogStages(stage, t, c, h, level, mock);
         if (stage[0] >= 491 && stage[0] <= 492) return mineRecordStages(stage, t, c, h, level, mock);
         if (stage[0] == 493) return bridgeStages(stage, t, c, h, level, mock);
-        if ((stage[0] >= 494 && stage[0] <= 1099 || stage[0] >= 1130 && stage[0] <= 2099) && stages494(stage, t, c, h, level, mock)) return true; // (1150-1199: Big Picture's next range)
+        if ((stage[0] >= 494 && stage[0] <= 1099 || stage[0] >= 1130 && stage[0] <= 2999) && stages494(stage, t, c, h, level, mock)) return true; // (1150-1199: Big Picture's next range)
         if (stage[0] >= 1100 && stage[0] < 1100 + BENCH.length - 16) return bench(stage, t, c, h, level); // (the combat benchmark, part 2: every enemy type, mixed groups)
         if (stage[0] >= 279 && stage[0] <= 285) {
             if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Whereabouts.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ExactSpot.reset(c); com.claudemod.director.Primitives.reset(c);
@@ -11469,6 +11469,9 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 1405: return st1405(stage, t, c, h, level, mock);
+            case 1428: return st1428(stage, t, c, h, level, mock);
+            case 1429: return st1429(stage, t, c, h, level, mock);
             case 1965: return st1965(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
@@ -41665,8 +41668,8 @@ public final class ClaudeBodyTest {
             for (int x = -2; x <= 2; x++) for (int z = 0; z <= 17; z++) for (int y = -2; y <= 3; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(s1743To != null, "from the dead end B no leg at all: \"" + s1743Line + "\" (" + q + ")");
             check(s1743To.distSqr(a) > 16, "from the dead end B the leg goes back to A " + a.toShortString() + ", the ground the last leg started from: \"" + s1743Line + "\"");
-            check(s1743To.getZ() > b.getZ(), "from the dead end B, heading north, the leg isn't on north (to " + s1743To.toShortString() + "): \"" + s1743Line + "\"");
-            nsHome(c, h, level); pass(stage, t, "A -> the dead end B, then on north to " + s1743To.subtract(o).toShortString() + " (o-relative), not back: \"" + s1743Line + "\"");
+            check(s1743To.getZ() > b.getZ() || s1743To.getX() > b.getX() + 8, "from the dead end B the leg isn't on, north the way he came or east along his search's heading (to " + s1743To.toShortString() + "): \"" + s1743Line + "\""); // (fix242: the search's heading is held, east here, not turned to the way he came)
+            nsHome(c, h, level); pass(stage, t, "A -> the dead end B, then on to " + s1743To.subtract(o).toShortString() + " (o-relative), not back: \"" + s1743Line + "\"");
         }
         return true;
     }
@@ -41820,7 +41823,7 @@ public final class ClaudeBodyTest {
                 if (tr != null && best >= 120 && best <= 420 && !nl.getBiome(cand).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) { pick = cand; nsbTrue = tr; } }
             nsbStart = pick == null ? o : pick; nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(nsbStart), 6, nsbStart); }
         if (t[0] == 10) {
-            BlockPos st = null; for (int y = 70; y <= 110 && st == null; y += 4) st = com.claudemod.entity.life.FortressScout.standAt(nl, nsbStart.getX(), nsbStart.getZ(), y);
+            BlockPos st = null; for (int r = 0; r <= 32 && st == null; r += 4) for (int dx = -r; dx <= r && st == null; dx += Math.max(1, r)) for (int dz = -r; dz <= r && st == null; dz += Math.max(1, r)) for (int y = 40; y <= 110 && st == null; y += 4) st = com.claudemod.entity.life.FortressScout.standAt(nl, nsbStart.getX() + dx, nsbStart.getZ() + dz, y); // (real ground within 32 first: the 3x3 platform below is a trap over a 24-block drop, start 1842)
             if (st == null) { st = new BlockPos(nsbStart.getX(), 80, nsbStart.getZ()); for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) { nl.setBlock(st.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) nl.setBlock(st.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } }
             nsbStart = st.immutable();
             nsKit(c); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 16)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 900;
@@ -41990,6 +41993,82 @@ public final class ClaudeBodyTest {
             if (done != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): DONE in {} s: {}", id, prompt, mode, secs, done);
             else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s: last \"{}\", now {}, window: {}", id, prompt, mode, secs, c.lastSkillLine, c.currentTask, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
             hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); pass(stage, t, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
+        }
+        return true;
+    }
+    /** Stage 1428 (live 12-11 World 19: 430 out and back in 15 min, a warped forest 200 off never seen; he found one only by walking into it): a warped forest's slope 50-70 off across open air, in plain view from where he stands, is on his atlas within 10 s by sight alone, his feet never moved. */
+    private static boolean st1428(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17400, 64, 11800);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] % 10 == 0 || t[0] < 10) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(48, 0, 0)), 4, o.offset(48, 0, 0));
+        var src = level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(nl);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 74; x++) for (int z = -12; z <= 12; z++) for (int y = -4; y <= 24; y++) {
+                boolean stand = y == -1 && x >= -4 && x <= 4 && Math.abs(z) <= 3, slope = x >= 50 && x <= 70 && Math.abs(z) <= 10 && (y == x - 51 || y == x - 52);
+                nl.setBlock(o.offset(x, y, z), stand || slope ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() - 8) + " " + (o.getY() - 4) + " " + (o.getZ() - 16) + " " + (o.getX() + 44) + " " + (o.getY() + 24) + " " + (o.getZ() + 16) + " minecraft:nether_wastes");
+            level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() + 46) + " " + (o.getY() - 4) + " " + (o.getZ() - 16) + " " + (o.getX() + 76) + " " + (o.getY() + 24) + " " + (o.getZ() + 16) + " minecraft:warped_forest");
+            nsKit(c); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear();
+        }
+        if (t[0] > 30 && t[0] <= 230 && t[0] % 10 == 0) {
+            BlockPos seen = com.claudemod.entity.life.Atlas.find(c, nl, "warped_forest");
+            if (seen != null || t[0] == 230) {
+                double moved = Math.sqrt(c.blockPosition().distSqr(o));
+                level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() + 46) + " " + (o.getY() - 4) + " " + (o.getZ() - 16) + " " + (o.getX() + 76) + " " + (o.getY() + 24) + " " + (o.getZ() + 16) + " minecraft:nether_wastes");
+                nsHome(c, h, level);
+                check(seen != null, "a warped forest's slope 50-70 off across open air, in plain view for 10 s: not on his atlas");
+                check(seen.getX() - o.getX() >= 46 && moved < 3, "on his atlas at " + seen.toShortString() + ", him " + (int) moved + " from where he stood");
+                pass(stage, t, "the warped forest seen at " + seen.toShortString() + " (" + (seen.getX() - o.getX()) + " off) after " + (t[0] - 10) / 20 + " s, by sight alone");
+            }
+        }
+        return true;
+    }
+    /** Stage 1429 (live 12-11 World 19: the search's heading turned 12 times in 15 min, 22 to 315 to 225 to 247 deg: each leg's way round became the search's way): heading east with no ground east, only a ledge off to the north: he takes the ledge, and the search's heading is still east after it. */
+    private static boolean st1429(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17400, 64, 12200);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -31; x <= 41; x++) for (int z = -61; z <= 13; z++) for (int y = -13; y <= 9; y++) { if (x == -31 || x == 41 || z == -61 || z == 13 || y == 9 || y == -13) { nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); continue; } // (a sealed room: the land round it is no ground to pick)
+                boolean floor = y == -1 && (Math.abs(x) <= 4 && Math.abs(z) <= 4 || Math.abs(x) <= 3 && z < -4 && z >= -55);
+                nl.setBlock(o.offset(x, y, z), floor ? Blocks.NETHERRACK.defaultBlockState() : y == -12 ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            }
+            nsKit(c); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear();
+        }
+        if (t[0] == 40) {
+            c.exploreAngle = 0; c.exploreTick = c.tickCount;
+            String line = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "explore", "crimson_forest", 1);
+            double a = Math.atan2(Math.sin(c.exploreAngle), Math.cos(c.exploreAngle)); Task first = c.tasks.peek();
+            c.tasks.clear(); c.skillQueue.clear(); nsHome(c, h, level);
+            check(line.contains("explore"), "the explore gave: " + line);
+            check(Math.abs(a) <= 0.7, "no ground east, a ledge north: the search's heading went from east to " + (int) Math.toDegrees(a) + " deg with the leg (" + line + "; first task " + first + ")");
+            pass(stage, t, "the ledge north taken (" + first + "), the search's heading still " + (int) Math.toDegrees(a) + " deg");
+        }
+        return true;
+    }
+    /** Stage 1405 (live 20:38 12-11 World 19; the user: "he's using logs as fuel again"): 6 raw porkchops, no coal, 3 acacia planks and 2 birch planks (5 in all, neither stack enough for the batch alone) and 13 acacia logs: the batch cooks on planks, his logs cut for them, never a whole log in the fuel slot. */
+    private static boolean st1405(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(4, 2, 3)), f = h.absolutePos(new BlockPos(3, 2, 3));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            flatBox(h); level.setBlock(f, Blocks.FURNACE.defaultBlockState(), 3); c.myStations.add(f.immutable()); level.setDayTime(1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.PORKCHOP, 6)); c.getInventory().add(new ItemStack(Items.ACACIA_LOG, 13)); c.getInventory().add(new ItemStack(Items.ACACIA_PLANKS, 3)); c.getInventory().add(new ItemStack(Items.BIRCH_PLANKS, 2)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); mock[0].teleportTo(at.getX() + 0.5, at.getY() + 30, at.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("smelt", "cooked_porkchop", 6, "near_you"));
+        if (t[0] > 20) {
+            var fb = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) level.getBlockEntity(f);
+            ItemStack in = fb.getItem(0), fuel = fb.getItem(1);
+            check(!fuel.is(net.minecraft.tags.ItemTags.LOGS), "whole logs burnt as fuel: " + fuel + " (" + c.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS)) + " planks and " + c.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) + " logs left on him)");
+            if (in.is(Items.PORKCHOP) && fuel.is(net.minecraft.tags.ItemTags.PLANKS)) { int logs = c.inventory.count(x -> x.is(Items.ACACIA_LOG)); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; check(fuel.getCount() >= 3, "only " + fuel.getCount() + " planks in for 6 porkchops"); pass(stage, t, "the porkchops cooking on " + fuel.getCount() + " " + fuel.getItem() + ", " + logs + " of 13 logs left, in " + (t[0] - 20) / 20 + " s"); }
+            else check(t[0] < 20 + 20 * 10, "10 s and the porkchops aren't cooking on planks: in " + in + ", fuel " + fuel + ", line " + c.lastSkillLine);
         }
         return true;
     }

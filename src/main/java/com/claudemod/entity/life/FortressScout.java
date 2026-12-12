@@ -168,6 +168,17 @@ public final class FortressScout {
             if (level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), Vec3.atCenterOf(c), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
         return false;
     }
+    /** A sweep's leg in the Nether: ground he sees ~45 out within half a radian of his heading; none, and a pick on him: 32 on along the heading at his height, the way dug or bridged there (FortressScout.travel), the line held; with no pick, the old way round (exploreSpot). A side or back spot sent the next leg back over the same ground (live 12-11). */
+    public static BlockPos sweepSpot(ClaudeEntity g, ServerLevel level, double a) {
+        BlockPos best = null; double bestP = 12; // the ground in sight that gains most along the heading, within ~80 deg of it: walked, not dug (a dug or bridged line ran ~0.5 blocks/s, stages 1838-1890)
+        for (double turn : new double[] {0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4}) for (int d : new int[] {45, 28}) { BlockPos p = alongRay(g, level, a + turn, d); if (p == null) continue; double proj = (p.getX() - g.getX()) * Math.cos(a) + (p.getZ() - g.getZ()) * Math.sin(a); if (proj > bestP) { bestP = proj; best = p; } }
+        if (best != null) return best;
+        return exploreSpot(g, level, a);
+    }
+    /** A Nether explore leg's ground: on a sweep (a biome search) sweepSpot, else exploreSpot. */
+    public static BlockPos legSpot(ClaudeEntity g, ServerLevel level, double a, boolean sweep) { return sweep ? sweepSpot(g, level, a) : exploreSpot(g, level, a); }
+    /** The heading after a leg to nd: its own way; on a sweep only when it's near the heading, else the heading held (a way round isn't the search's way). */
+    public static double legHeading(ClaudeEntity g, ServerLevel level, BlockPos nd, double a, boolean sweep) { double b = Math.atan2(nd.getZ() - g.getZ(), nd.getX() - g.getX()); ClaudeMod.LOGGER.info("[Claude skill] explore in {}: ground at {}, {} blocks off at about his height (y {}), never the roof (the heightmap there reads {}) (ClaudeLife explore)", level.dimension().location().getPath(), nd.toShortString(), (int) Math.sqrt(nd.distSqr(g.blockPosition())), g.getBlockY(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, nd.getX(), nd.getZ())); return !sweep || Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) <= 0.65 ? b : a; }
     /** explore in the Nether: ground about 45 out his way (a little to either side, then across, then back), never the roof. */
     public static BlockPos exploreSpot(ClaudeEntity g, ServerLevel level, double a) {
         for (double turn : new double[] {0, 0.5, -0.5, Math.PI / 2, -Math.PI / 2, Math.PI}) { BlockPos p = alongRay(g, level, a + turn, 45); if (p != null) return p; }

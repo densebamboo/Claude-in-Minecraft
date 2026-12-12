@@ -3789,7 +3789,7 @@ public class WorkGoal extends Goal {
         return false;
     }
     /** Blocks for the bore's floor, mined first, as a player tops up before a crossing: a pocket into the nearest side wall (square to the bore, within 8, a block of it in sight), its 3x3 face a step, about 9 a step and no walking about; then back to the lip, the drops swept. What's behind the face he finds as he digs (doBreak keeps its own guards: lava he knows of, a structure's blocks). False when no wall is in sight. */
-    private final java.util.Set<BlockPos> boreDrops = new java.util.HashSet<>();
+    private final java.util.Set<BlockPos> boreDrops = new java.util.HashSet<>(); private int boreFarTick = -1000, boreStockTick = -1000;
     /** The line is down and the next column is open air: the floor under it, in sight from the edge, a fall he takes with 8 HP kept and near the line's height, is dropped onto (his walker plans the drop and its damage), never floored out level across the gap; each spot tried once (bench 1839 12-11: the bore floored 40 columns out level at y 81 over a cavern to ground at y 70, 'doing Place' half of every run, stage 1953). */
     private boolean boreDrop(Task.Bore t, BlockPos me, int wantY) {
         ServerLevel level = level(); BlockPos col = me.relative(boreDir);
@@ -3813,13 +3813,18 @@ public class WorkGoal extends Goal {
         }
         if (side == null) { // none beside him at his feet (on a ledge, over the drop): the rock in reach round him, above and below, like WorkGoal.netherStock (live 10:35, 14:04 12-11: 'no block on him to floor', the explore re-queued the same bore every 100 ms)
             java.util.List<Task> got = new java.util.ArrayList<>(); BlockPos feet = me;
+            int on = 0; for (var it : com.claudemod.entity.life.FortressScout.BORE_FILL) on += g.inventory.count(x -> x.is(it));
+            if (on > 0) return false; // blocks on him and no wall beside him to cut a pocket in: the crossing starts on what he has and stocks when it runs out (his pickup leaves more as junk past 100: bench 1698 12-11, '53 across ahead takes 161, 107 on him', 3 digs queued 3777 times, nothing gained)
+            if (g.tickCount - boreStockTick < 200) return false; boreStockTick = g.tickCount; // (asked again inside 10 s: the last digs gave nothing)
             for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, -2, -4), feet.offset(4, 2, 4))) { if (got.size() >= Math.min(16, want + 4)) break;
+                if (com.claudemod.entity.life.TempLedger.has(g, q) || com.claudemod.entity.nav.ActionPath.byLava(level, q)) continue; // (never his own bridge or scaffold back up for it, nor a block with lava on it: his lava guard refuses that dig)
                 if (!boreRock(level, q) || q.distSqr(feet) > 20 || q.getX() == feet.getX() && q.getZ() == feet.getZ() || !com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q))) continue;
                 if (q.getY() < feet.getY() && (Math.abs(q.getX() - feet.getX()) <= 1 && Math.abs(q.getZ() - feet.getZ()) <= 1 || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty())) continue;
                 got.add(new Task.Break(q.immutable())); }
-            if (got.size() < 3) { // none in reach either (out on his bridge over the drop): back to the nearest rock within 12 that isn't his, a few dug there, then the line again, like a player out of blocks mid-bridge (stages 1842/1666: 'no block on him to floor', 400+ times)
+            if (got.size() < 3) { // none in reach either (out on his bridge over the drop): back to the nearest rock within 48 that isn't his (the length of a bridge behind him), a few dug there, then the line again, like a player out of blocks mid-bridge (stages 1842/1666: 'no block on him to floor', 400+ times; within 12 found none from a long bridge's end, bench 1842); looked for once in 5 s
+                if (g.tickCount - boreFarTick < 100) return false; boreFarTick = g.tickCount;
                 BlockPos rock = null; double rd = Double.MAX_VALUE;
-                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-12, -4, -12), feet.offset(12, 4, 12))) { if (!boreRock(level, q)) continue; BlockPos up = q.above(); if (!level.getBlockState(up).getCollisionShape(level, up).isEmpty() || !level.getBlockState(up.above()).getCollisionShape(level, up.above()).isEmpty()) continue; double dq = q.distSqr(feet); if (dq < rd) { rd = dq; rock = q.immutable(); } }
+                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-48, -6, -48), feet.offset(48, 6, 48))) { if (g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, q.above(), g.tickCount, 20 * 60)) continue; if (!boreRock(level, q)) continue; BlockPos up = q.above(); if (!level.getBlockState(up).getCollisionShape(level, up).isEmpty() || !level.getBlockState(up.above()).getCollisionShape(level, up.above()).isEmpty()) continue; double dq = q.distSqr(feet); if (dq < rd) { rd = dq; rock = q.immutable(); } }
                 if (rock == null) return false;
                 java.util.List<Task> far = new java.util.ArrayList<>(); far.add(new Task.GoTo(rock.above(), 1.5));
                 for (BlockPos q : BlockPos.betweenClosed(rock.offset(-2, -2, -2), rock.offset(2, 1, 2))) { if (far.size() >= 10) break; if (boreRock(level, q) && !(q.getX() == rock.getX() && q.getZ() == rock.getZ() && q.getY() >= rock.getY() - 1)) far.add(new Task.Break(q.immutable())); }
@@ -5601,6 +5606,7 @@ public class WorkGoal extends Goal {
         if (fuel.isEmpty()) { fuel = g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.PLANKS) && !s.is(net.minecraft.tags.ItemTags.NON_FLAMMABLE_WOOD)); need = (total * 2 + 2) / 3; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack pk = g.inventory.items.getItem(i); if (pk.is(net.minecraft.tags.ItemTags.PLANKS) && !pk.is(net.minecraft.tags.ItemTags.NON_FLAMMABLE_WOOD) && pk.getCount() >= need - fuelSlot.getCount() && (fuel.getCount() < need - fuelSlot.getCount())) fuel = pk; } } // planks before whole logs; a stack that covers it (live 01:27 11-05: 3 oak planks found first, 8 birch ones just made, 5 whole logs went in)
         if (fuel.isEmpty() || (fuel.is(net.minecraft.tags.ItemTags.PLANKS) && fuel.getCount() < need - fuelSlot.getCount() && fuelSlot.isEmpty())) { // (3 planks for 7 iron burnt out halfway, the rest raw in there for good: logs when the planks won't cover it)
             ItemStack logs = g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.LOGS_THAT_BURN));
+            if (!logs.isEmpty()) { ItemStack cut = g.inventory.planksFrom(logs, (total * 2 + 2) / 3 - fuelSlot.getCount()); if (!cut.isEmpty()) logs = cut; } // no one stack of planks covers it: his logs cut to planks of one kind first, never whole logs in (live 20:38 12-11 World 19: 3 acacia and 2 birch planks counted as enough for 6 porkchops, neither stack was, 4 acacia logs burnt; the user: "he's using logs as fuel again"; stage 1405)
             if (!logs.isEmpty() || fuel.isEmpty()) { fuel = logs; need = (total * 2 + 2) / 3; }
         }
         if (fuel.isEmpty()) { fuel = g.inventory.find(s -> s.is(net.minecraft.world.item.Items.STICK)); need = total * 2; } // ponytail: the user 16:50, crimson/warped wood never burns but its sticks do (half an item each): the Nether's fuel

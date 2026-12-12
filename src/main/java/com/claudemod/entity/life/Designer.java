@@ -95,7 +95,7 @@ public final class Designer {
         java.util.Random rnd = new java.util.Random(s.seed() * 0x9E3779B97F4A7C15L); int pick = rnd.nextInt(12); // (each choice its own draw off the site's seed: neighbouring sites share none)
         Site st = ask.containsKey("wood") ? new Site(s.biome(), ask.get("wood"), s.glass(), s.water(), s.slope(), s.seed()) : s;
         Map<String, String> p = paletteFor(st, pick, ask.containsKey("wood"));
-        for (String k : new String[] {"wall", "base", "roof", "roof_form", "floor", "frame", "window"}) if (ask.containsKey(k)) p.put(k, ask.get(k));
+        for (String k : new String[] {"wall", "base", "roof", "roof_form", "floor", "frame", "window", "bed"}) if (ask.containsKey(k)) p.put(k, ask.get(k));
         if (ask.containsKey("roof") && !ask.containsKey("roof_block")) p.remove("roof_block");
         boolean storage = !"no".equals(ask.get("storage"));
         int mine = ask.containsKey("mine") ? Math.max(1, Math.min(3, Integer.parseInt(ask.get("mine")))) : 0; // the house takes in his mine's door: a room behind the storage room, its back wall open onto the door, that wide

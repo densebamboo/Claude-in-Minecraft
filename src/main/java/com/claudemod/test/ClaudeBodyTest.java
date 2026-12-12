@@ -10806,6 +10806,9 @@ public final class ClaudeBodyTest {
             case 2059: return st2059(stage, t, c, h, level, mock);
             case 2063: return st2063(stage, t, c, h, level, mock);
             case 2064: return st2064(stage, t, c, h, level, mock);
+            case 2065: return st2065(stage, t, c, h, level, mock);
+            case 2066: return st2066(stage, t, c, h, level, mock, "designed");
+            case 2067: return st2066(stage, t, c, h, level, mock, "blueprint");
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -40914,7 +40917,7 @@ public final class ClaudeBodyTest {
         if (!litter.isEmpty() && t[0] - s2055Done < 1200) return true;
         check(litter.isEmpty(), litter.size() + " of his scaffold dirt left standing round the cabin a minute after it was done: " + litter);
         baseStageReset(c); nsHome(c, h, level);
-        pass(stage, t, "the cabin they asked for, exactly: " + got + ", a cobble base under spruce, a chimney, closed over, furnished, no scaffold left (" + (t[0] - s2055At) + " ticks)");
+        pass(stage, t, "the cabin they asked for, exactly: " + got + ", a cobble base under spruce, a chimney, closed over, furnished, no scaffold left (" + (t[0] - s2055At) + " ticks), " + com.claudemod.entity.life.WatchBuild.gaveUp(c) + " block(s) given up on the way");
         return true;
     }
 
@@ -41000,7 +41003,7 @@ public final class ClaudeBodyTest {
             check(in.apply(1, Items.DIAMOND) == 3 && in.apply(1, Items.RAW_IRON) == 5 && in.apply(2, Items.BRICKS) == 12 && in.apply(3, Items.WHEAT_SEEDS) == 16 && in.apply(4, Items.INK_SAC) == 8, "sorted storage in his designed house: not each kind in its own chest: " + got);
             String what = String.valueOf(hb);
             mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); baseStageReset(c); nsHome(c, h, level);
-            pass(stage, t, "his own house, designed for sloping ground and built on it: " + what + "; " + got);
+            pass(stage, t, "his own house, designed for sloping ground and built on it: " + what + "; " + got + "; " + com.claudemod.entity.life.WatchBuild.gaveUp(c) + " block(s) given up on the way");
         } else if (t[0] > s2057At + 1600) check(false, "sorted storage: the store not done in 80 s: tasks=" + c.tasks + " last=" + c.lastSkillLine);
         return true;
     }
@@ -41043,7 +41046,7 @@ public final class ClaudeBodyTest {
         check(fy >= o.getY() + 2 && off <= 7.5, "the cabin isn't on the hill they looked at: " + got);
         check(Math.min(x1 - x0, z1 - z0) + 1 == 5 && Math.max(x1 - x0, z1 - z0) + 1 == 7 && open == 0 && hang == 0 && !blocksIn(level, a, b, s -> s.is(net.minecraft.tags.BlockTags.BEDS)).isEmpty(), "not a small closed cabin with a bed, set on its ground: " + got);
         baseStageReset(c); nsHome(c, h, level);
-        pass(stage, t, "a loose ask, something fitting: a little cabin " + got + " (" + (t[0] - s2058At) + " ticks)");
+        pass(stage, t, "a loose ask, something fitting: a little cabin " + got + " (" + (t[0] - s2058At) + " ticks), " + com.claudemod.entity.life.WatchBuild.gaveUp(c) + " block(s) given up on the way");
         return true;
     }
 
@@ -41122,6 +41125,68 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** Stage 2065 (live 23:40-23:45 12-11, World 19: laying his house's roof, 17 planks given up "NO_FACE no face in sight from anywhere he can stand", every one with a solid block beside its cell; the loop watch fired on it). Two of them as they lay. (a) The roof at 23:45:12 round 36,74,-45, him three cells along it (11 of the 17 were of this kind): the spot picked to place from was the nearest whose middle is in line with a face, three cells from it, and from there no face is in sight; he goes to a spot that sees one. (b) The roof at 23:44:55 round 34,74,-48, him on the cell cornering the hole, 0.77 short of the face's plane (6 of the 17): from a standstill he comes into the middle and sets it, before the fix as after; the live give-up there is not reproduced, the scene keeps that case working. */
+    private static int s2065Phase, s2065At;
+    private static boolean st2065(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(43300, 140, 41000), cellA = o.offset(2, 4, 2), o2 = o.offset(10, 0, 0), cellB = o2.offset(2, 4, 2); // (o = the live 34,70,-47: x 34..38 -> 0..4, z -47..-43 -> 0..4, y 73..75 -> 3..5; o2 = the live 32,70,-50 of 23:44:55)
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); s2065Phase = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 12);
+            buildKit(c, "oak");
+            var pl = Blocks.OAK_PLANKS.defaultBlockState();
+            String[] y73 = {"...#.", "...#.", "...#.", "...#.", "####."}, y74 = {"###..", "###..", "##...", "#....", "....."}; // (the log's own map, rows z, columns x)
+            for (int z = 0; z < 5; z++) for (int x = 0; x < 5; x++) { if (y73[z].charAt(x) == '#') level.setBlock(o.offset(x, 3, z), pl, 3); if (y74[z].charAt(x) == '#') level.setBlock(o.offset(x, 4, z), pl, 3); }
+            for (int x = 0; x <= 2; x++) level.setBlock(o.offset(x, 4, -1), pl, 3); // the row he stood on, one out of the map
+            String[] b73 = {"....#", "#####", ".....", ".....", "....."}, b74 = {"#....", "##...", "##...", "##...", "#...."}; // (b), the map of 23:44:55 round 34,74,-48
+            for (int z = 0; z < 5; z++) for (int x = 0; x < 5; x++) { if (b73[z].charAt(x) == '#') level.setBlock(o2.offset(x, 3, z), pl, 3); if (b74[z].charAt(x) == '#') level.setBlock(o2.offset(x, 4, z), pl, 3); }
+            c.teleportTo(level, o2.getX() + 1.23, o2.getY() + 5, o2.getZ() + 1.54, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); // (b) first: the cell cornering its hole, where he stood, 0.77 short of the plane of the one face there is
+        }
+        if (t[0] == 30) { c.tasks.add(new com.claudemod.entity.life.Task.Place(cellB, net.minecraft.world.item.Items.OAK_PLANKS)); s2065At = t[0]; }
+        if (t[0] < 40) return true;
+        BlockPos cell = s2065Phase == 0 ? cellB : cellA; String what = s2065Phase == 0 ? "(b) on the cell cornering it, off its middle" : "(a) three cells along the roof from it";
+        boolean in = level.getBlockState(cell).is(Blocks.OAK_PLANKS);
+        if (!in && c.tasks.isEmpty() && c.currentTask == null && t[0] > s2065At + 2) check(false, what + ": the roof plank at " + cell.toShortString() + " (planks beside its cell) was given up after " + (t[0] - s2065At) + " ticks; he's at " + String.format("%.2f %.2f %.2f", c.getX(), c.getY(), c.getZ()));
+        if (!in && t[0] > s2065At + 20 * 10) check(false, what + ": the roof plank at " + cell.toShortString() + ": not in after 10 s; he's at " + c.blockPosition().toShortString() + ", task " + c.currentTask);
+        if (!in) return true;
+        check(c.getY() >= o.getY() + 4.9, what + ": he fell through the roof setting it (y " + String.format("%.2f", c.getY()) + ")");
+        if (s2065Phase == 0) { ClaudeMod.LOGGER.info("[Claude test] stage 2065 (b): set in {} ticks from {}", t[0] - s2065At, c.blockPosition().toShortString());
+            s2065Phase = 1; s2065At = t[0]; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.teleportTo(level, o.getX() + 0.5, o.getY() + 5, o.getZ() - 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); // (a): the live 34,75,-48
+            c.tasks.add(new com.claudemod.entity.life.Task.Place(cellA, net.minecraft.world.item.Items.OAK_PLANKS)); return true; }
+        pass(stage, t, "two of his roof's planks, each set first try: one from the cell cornering its hole, one from a spot along the roof that sees a face (" + (t[0] - s2065At) + " ticks)");
+        return true;
+    }
+    /** Stages 2066 (the designed house, the live default) and 2067 (the fixed plan) (Day to Day, live 12-11 World 19: his bed lost with a death pile, wool in his chest; "if your house places a bed, it will need the same source"): his house built with no bed on him and none slept in, three black wool in a chest of his by the site, no sheep about. The house asked for a white bed whatever wool he had. Its bed is made in the colour his wool makes, from the chest, and stands in the house. */
+    private static boolean st2066(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, String model) {
+        BlockPos o = new BlockPos(model.equals("designed") ? 43400 : 43500, 140, 41000), chest = o.offset(-14, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        if (t[0] == 10) {
+            basePlatform(level, o, 26);
+            buildKit(c, "oak");
+            for (int i = 0; i < c.getInventory().getContainerSize(); i++) if (c.getInventory().getItem(i).is(net.minecraft.tags.ItemTags.BEDS)) c.getInventory().setItem(i, ItemStack.EMPTY);
+            c.setRespawnPosition(level.dimension(), null, 0f, false, false);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(chest.north(), Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.myStations.add(chest.north()); // (his chest stands against a table of his, as in his nook. With the table 2 off the chest, or none within 15, the craft step fails "missing a crafting table nearby" on the pass after it sent him to one, 184 planks on him: the craft step's own fault, with Day to Day)
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.BLACK_WOOL, 3));
+            c.myStations.add(chest); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
+            c.prefs.put("house_model", model); c.playerGoal = "beat the ender dragon";
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        var hb = c.house;
+        var bed = hb == null ? null : level.getBlockState(hb.bedHead());
+        if (bed != null && bed.is(net.minecraft.tags.BlockTags.BEDS)) { pass(stage, t, "his house's bed made from the wool in his chest: " + bed.getBlock().getName().getString() + " at " + hb.bedHead().toShortString() + " (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 1200) check(false, "his house has no bed after 20 min (three black wool in his chest " + chest.toShortString() + "): house " + (hb == null ? "none" : hb.stage(level)) + ", on him " + c.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.BEDS)) + " bed(s) " + c.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.WOOL)) + " wool, last: " + c.lastSkillLine);
+        return true;
+    }
     /** Stage 2064 (stage 2055, 1 run of 6: on his cabin's bed with a walk up onto the wall beside it, his way was "a block under himself" from the bed; the jump from 0.56 up can't clear a full block, the tower step failed "jump too low" and the same way was planned again for 20 minutes): him on a bed, a wall 2 high beside it, sent onto the wall's top. He steps off the bed and goes up from the floor. */
     private static boolean st2064(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(43200, 140, 41000), goal = o.offset(0, 2, -1);

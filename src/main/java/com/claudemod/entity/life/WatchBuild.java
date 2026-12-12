@@ -519,7 +519,7 @@ public final class WatchBuild {
     }
     /** A stair comes out facing the way he looks: his eye has to be behind it (the low side), more than beside it. Anything else: any side. */
     /** Click-decided blocks a lift build's towers aim for themselves (aimOk, seesASupport): a stair from its low side, a ladder or wall torch at the block behind it. The rest take their own spot (doPlace). */
-    static boolean towerAims(BlockState want) { return want.getBlock() instanceof net.minecraft.world.level.block.StairBlock || want.getBlock() instanceof net.minecraft.world.level.block.LadderBlock || want.getBlock() instanceof net.minecraft.world.level.block.WallTorchBlock; }
+    static boolean towerAims(BlockState want) { return want.getBlock() instanceof net.minecraft.world.level.block.StairBlock || want.getBlock() instanceof net.minecraft.world.level.block.LadderBlock || want.getBlock() instanceof net.minecraft.world.level.block.WallTorchBlock || want.getBlock() instanceof net.minecraft.world.level.block.RotatedPillarBlock; }
     static boolean aimOk(BlockState want, BlockPos p, Vec3 eye) {
         if (want == null || !(want.getBlock() instanceof net.minecraft.world.level.block.StairBlock)) return true;
         Direction f = want.getValue(net.minecraft.world.level.block.StairBlock.FACING); double dx = p.getX() + 0.5 - eye.x, dz = p.getZ() + 0.5 - eye.z;
@@ -541,6 +541,10 @@ public final class WatchBuild {
     /** Is a plan of his going up under this step? */
     public static boolean building(ClaudeEntity g, Skills.Step st) { Build b = BUILDS.get(g.getUUID()); return b != null && b.step == st; }
     public static void forget(ClaudeEntity g) { BUILDS.remove(g.getUUID()); }
+    private static final Map<java.util.UUID, Integer> GAVE_UP = new HashMap<>();
+    /** Placements of his given up since he started his current plan build (stages hold a build to a count of them). */
+    public static int gaveUp(ClaudeEntity g) { return GAVE_UP.getOrDefault(g.getUUID(), 0); }
+    public static void placeGaveUp(ClaudeEntity g, BlockPos pos, String why) { GAVE_UP.merge(g.getUUID(), 1, Integer::sum); }
     /**
      * A designed plan (BuildSpec, already set on its ground: world spot -> state, in build order) built with the same hands as a
      * learned one: what it takes gathered (his pack, his chests, then made or fetched), every block placed by a real click from a
@@ -548,6 +552,7 @@ public final class WatchBuild {
      * and fixed. A big one goes up a lift at a time. The step comes back to itself until "done:" or "failed:".
      */
     public static String planBuild(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String name, LinkedHashMap<BlockPos, BlockState> world, BlockPos origin, Direction front) {
+        if (!building(g, st)) GAVE_UP.remove(g.getUUID()); // (a new build: its own count)
         Build b = BUILDS.get(g.getUUID());
         if (b == null || b.step != st) {
             List<LearnedBlueprint.Cell> cs = new ArrayList<>(); int i = 0; for (var e : world.entrySet()) cs.add(new LearnedBlueprint.Cell(e.getKey().subtract(origin), e.getValue(), i++, "designed"));
@@ -831,8 +836,10 @@ public final class WatchBuild {
             if (b.lifts && !aimOk(b.cells.get(p), p, eye)) return false; // (a designed plan's roof: a stair only from its low side)
             BlockState wantP = b.cells.get(p); // a ladder or wall torch hangs on one block only, the one behind it: that face, no other
             Direction hangsOn = b.lifts && wantP != null && (wantP.getBlock() instanceof net.minecraft.world.level.block.LadderBlock || wantP.getBlock() instanceof net.minecraft.world.level.block.WallTorchBlock) ? wantP.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite() : null;
+            Direction.Axis along = b.lifts && wantP != null && wantP.getBlock() instanceof net.minecraft.world.level.block.RotatedPillarBlock ? wantP.getValue(BlockStateProperties.AXIS) : null; // a log lies along the face clicked: a post goes on the top of the one below, no other face gives it (4 frame logs "no click gives the planned state", stage 2057)
             for (Direction d : Direction.values()) {
                 if (hangsOn != null && d != hangsOn) continue;
+                if (along != null && d.getAxis() != along) continue;
                 BlockPos nb = p.relative(d); if (!willHold(level, b, nb, in)) continue;
                 Direction face = d.getOpposite(); Vec3 c = Vec3.atCenterOf(nb).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
                 Vec3 u = face.getAxis() == Direction.Axis.X ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0), v = face.getAxis() == Direction.Axis.Z ? new Vec3(0, 1, 0) : new Vec3(0, 0, 1);

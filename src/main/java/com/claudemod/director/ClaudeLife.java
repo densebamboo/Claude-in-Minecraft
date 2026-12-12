@@ -12572,6 +12572,8 @@ public final class ClaudeLife {
 
     private static final java.util.Map<java.util.UUID, Object[]> houseJobs = new java.util.HashMap<>(); // {step, the plan set on its ground}
     static double lastSiteScore = -1e9; // the last site search's best score, in seconds of his time (the price the house onto his mine's door is weighed against)
+    /** The bed his house takes: the one he carries, else the colour his wool makes (his pocket's, his chest's, the sheep about; Kit.bedChoice): any bed sleeps the same. It asked for a white one whatever wool he had (stages 2066, 2067). */
+    static String hbBed(ClaudeEntity g) { ItemStack has = g.inventory.find(s0 -> s0.is(ItemTags.BEDS)); return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(has.isEmpty() ? Kit.bedChoice(g) : has.getItem()).getPath(); }
     /**
      * His house set onto his mine's door (the user 12-11: "he may even decide to incorporate his mine and portal into his builds"):
      * designed with a room behind the storage room whose back wall opens exactly onto the walk out of the door, the front looking
@@ -12582,7 +12584,7 @@ public final class ClaudeLife {
         if (g.blueprint == null || g.blueprint.isEmpty() || g.blueprint.rows().isEmpty() || "apart".equals(g.pref("house_at_mine", "auto"))) return null; // (their word: house_at_mine apart keeps it off his mine)
         MineBlueprint b = g.blueprint; Direction out = b.segments.get(0).dir.getOpposite(); BlockPos[] feet = b.rows().get(0).feet();
         if (feet.length == 0 || feet.length > 3) return null;
-        java.util.Map<String, String> ask = new java.util.LinkedHashMap<>(); ask.put("mine", String.valueOf(feet.length)); ask.put("mine_h", String.valueOf(b.rows().get(0).height()));
+        java.util.Map<String, String> ask = new java.util.LinkedHashMap<>(); ask.put("mine", String.valueOf(feet.length)); ask.put("mine_h", String.valueOf(b.rows().get(0).height())); ask.put("bed", hbBed(g));
         com.google.gson.JsonObject spec = com.claudemod.entity.life.Designer.house(site, ask);
         var bp = com.claudemod.entity.life.BuildSpec.compile(spec).blueprint(); var turned = bp.turned(bp.turnTo(out));
         BlockPos mark = null, door = null; int w = 0, d = 0;
@@ -12604,7 +12606,7 @@ public final class ClaudeLife {
         if (h == null) {
             BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
             var site = com.claudemod.entity.life.Designer.site(g, level, around, 9, 12);
-            com.google.gson.JsonObject spec = com.claudemod.entity.life.Designer.house(site); var plan = com.claudemod.entity.life.BuildSpec.compile(spec); int[] sz = plan.size();
+            com.google.gson.JsonObject spec = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g)))); var plan = com.claudemod.entity.life.BuildSpec.compile(spec); int[] sz = plan.size();
             h = hbChooseSite(g, player, level, true, spec, sz);
             { HouseBlueprint on = hbOntoMine(g, level, site); // his mine's door taken into the house: priced against the best site apart from it
               if (on != null) { int[] ob = on.box(); double apart = h == null ? -1e9 : lastSiteScore, onto = -landWork(level, on.corner, ob[2] - ob[0] + 1, ob[3] - ob[1] + 1) * com.claudemod.entity.life.Weights.w("layout.site_land_s", 1.5) - com.claudemod.entity.life.Weights.w("layout.onto_mine_s", 20);
@@ -12636,11 +12638,12 @@ public final class ClaudeLife {
         if (!r.startsWith("done")) return "my house: " + r;
         houseJobs.remove(g.getUUID()); registerHouse(g, level, h); h.invalidate();
         if (h.complete(level)) { if (!h.built) ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage, sorted: gear by the door, then valuables, blocks, food, the rest) (ClaudeLife.hbDesigned)", h, h.chestCells().size()); h.built = true; return "done: my house stands (" + h.stage(level) + ")"; }
-        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain"))) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", "white_bed", 1)); return "my house is up; a bed for it next"; }
+        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain"))) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", hbBed(g), 1)); return "my house is up; a bed for it next"; }
         return "done: my house is up (" + (h.stage(level).equals("done") ? "its rooms to clear of what's left in them" : h.stage(level) + " still to come") + ")";
     }
     /** A material the house needs: out of his chests when it's there, crafted from what he has (planks from his logs, the door, the chest, the table, the furnace), else fetched by the collect/obtain skills. */
-    private static String hbGather(ClaudeEntity g, ServerLevel level, HouseBlueprint h, Item need, int n, Skills.Step st) {
+    private static String hbGather(ClaudeEntity g, ServerLevel level, HouseBlueprint h, Item need0, int n, Skills.Step st) {
+        final Item need = new ItemStack(need0).is(ItemTags.BEDS) ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(hbBed(g))) : need0; // (the plan lists a white bed; any bed is its bed: the one his wool makes)
         String inChest = fromMyChests(g, level, s0 -> s0.is(need), st); if (inChest != null) return inChest; // (it re-queues the step itself)
         boolean table = tableInReach(g, level) != null;
         g.skillQueue.addFirst(st);

@@ -11508,6 +11508,8 @@ public final class ClaudeBodyTest {
             case 1428: return st1428(stage, t, c, h, level, mock);
             case 1429: return st1429(stage, t, c, h, level, mock);
             case 1965: return st1965(stage, t, c, h, level, mock);
+            case 2070: return st2070(stage, t, c, h, level, mock);
+            case 2071: return st2071(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42578,6 +42580,57 @@ public final class ClaudeBodyTest {
             if (!house.contains(v.position())) for (BlockPos q : roofed) if (q.distSqr(v.blockPosition()) <= 3.5 * 3.5 && !house.contains(net.minecraft.world.phys.Vec3.atCenterOf(q))) { joined++; break; } }
         if (need.isEmpty() && booth == sellers.size() && joined == sellers.size()) return "";
         return "not on offer yet: " + (need.isEmpty() ? "nothing" : String.join(", ", need)) + "; " + sellers.size() + " villager(s) sell a named thing, " + booth + " of them shut in a booth, " + joined + " reached under a roof from inside their house";
+    }
+    /** Stage 2071 (request bench 15 by chat, 01:12-01:16 12-12: the lectern he had set 7 off a villager in a minecart. "used an empty hand on the villager", five times, read as clicks that hadn't registered; the villager read as one that would walk over; and his plan's dig of his own lectern was refused as "a station or storage (they stay put)", twice, so he went to make a second one). A jobless villager in a minecart: find says it rides and can't walk, a click on it says it has nothing to trade, and the lectern he set down on their job comes up again on his own plan's dig_at while that job is still the goal. */
+    private static int s2071Ph, s2071At; private static BlockPos s2071P; private static String s2071Seen = "";
+    private static boolean st2071(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(9, 2, 8)), me = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2071Ph = 0; s2071Seen = ""; s2071P = null; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() - 2.5, 0f, 0f);
+            var cart = EntityType.MINECART.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true);
+            c.getInventory().add(new ItemStack(Items.LECTERN)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 50) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("find", "villager", 1, "use_entity", "villager", 1, "place", "lectern", 1), "set up a librarian at my base"); s2071At = t[0]; } // (2 s for his eyes to take the villager in)
+        if (t[0] <= 50) return true;
+        if (!s2071Seen.endsWith("\n" + c.lastSkillLine)) s2071Seen += "\n" + c.lastSkillLine;
+        if (s2071P == null) for (int x = 0; x < 16 && s2071P == null; x++) for (int z = 0; z < 16; z++) { BlockPos p = h.absolutePos(new BlockPos(x, 2, z)); if (level.getBlockState(p).is(Blocks.LECTERN)) { s2071P = p.immutable(); break; } }
+        boolean late = t[0] - s2071At > 20 * 40; String end = null;
+        if (s2071Ph == 0 && (s2071P != null && hIdle(c) || late)) {
+            if (s2071P == null) end = "no lectern down 40 s after their steps: " + s2071Seen.replace("\n", " | ");
+            else if (!s2071Seen.contains("riding a minecart")) end = "find didn't say the villager rides a minecart: " + s2071Seen.replace("\n", " | ");
+            else if (!s2071Seen.contains("nothing to trade")) end = "the click on a villager with no job didn't say it has nothing to trade: " + s2071Seen.replace("\n", " | ");
+            else if (!com.claudemod.director.ClaudeLife.reopen(c, mock[0], "set up a librarian at my base", "lectern's down, watching for mending") || !"set up a librarian at my base".equals(c.playerGoal)) end = "their ask didn't open again on his report that it isn't met (their goal: \"" + c.playerGoal + "\")"; // (what his report's finished: false does; their steps had run out and closed it)
+            else { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("dig_at", s2071P.getX() + " " + s2071P.getY() + " " + s2071P.getZ(), 1, "near_you")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); // (his own plan's next step, as the plan's arrival hands it on: no order of theirs names the cell)
+                if (!c.commandActive) end = "his plan's step for their open ask didn't run as their job"; s2071Ph = 1; s2071At = t[0]; } }
+        else if (s2071Ph == 1 && (level.getBlockState(s2071P).isAir() && c.inventory.count(x -> x.is(Items.LECTERN)) > 0 || late || c.lastSkillLine.contains("station or storage")))
+            end = level.getBlockState(s2071P).isAir() && c.inventory.count(x -> x.is(Items.LECTERN)) > 0 ? "" : "his own lectern didn't come up on his plan's dig_at: last \"" + c.lastSkillLine + "\"";
+        if (end != null && end.isEmpty() && (c.commandActive || !c.playerGoal.startsWith("done (set up a librarian at my base)")) && !late) return true; // (the leg's own report closes the ask again: no API here, so the close it starts with stands)
+        if (end != null) { int took = t[0] - s2071At; String goal = c.playerGoal; hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); check(goal.startsWith("done (set up a librarian at my base)"), "the leg ended and their ask isn't closed by its report: \"" + goal + "\""); pass(stage, t, "the rider said, the head shake said, their ask open again on his report, and his own lectern of this job up " + took + " ticks after his plan's dig_at, run as their job"); }
+        return true;
+    }
+    /** Stage 2070 (request bench 15, 00:40:39 12-12, re-rolling a librarian that rides a minecart, round 3: he stood in the cart's cell with his body over the edge of the lectern's cell; "placing lectern: 3 times in 1 s (first: out of the cell it goes in, then the block from beside)", written off, the job ended there). A villager's minecart in the cell he stands in, his body over the line into the cell beside, a block to go in that cell. The cart and its rider push him off his own cell's middle, so the way out is a free cell beside: the block is in inside 4 s. */
+    private static BlockPos s2070P; private static int s2070At;
+    private static boolean st2070(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(6, 2, 6));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s2070At = 0; }
+        if (t[0] == 10) {
+            flatBox(h); s2070P = o.south().immutable();
+            var cart = EntityType.MINECART.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.LECTERN));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000);
+        }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 14) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.78); c.setDeltaMovement(0, 0, 0); c.fallDistance = 0; c.tasks.add(new Task.Place(s2070P, Items.LECTERN)); s2070At = t[0]; }
+        if (s2070At > 0 && (!level.getBlockState(s2070P).isAir() || t[0] - s2070At > 20 * 8)) {
+            boolean in = level.getBlockState(s2070P).is(Blocks.LECTERN); int took = t[0] - s2070At; String at = String.format("%.2f %.2f %.2f", c.getX(), c.getY(), c.getZ()), last = String.valueOf(c.currentTask);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); s2070At = 0;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(6), x -> x instanceof net.minecraft.world.entity.npc.Villager || x instanceof net.minecraft.world.entity.vehicle.AbstractMinecart || x instanceof net.minecraft.world.entity.item.ItemEntity)) e.discard();
+            level.setBlock(s2070P, Blocks.AIR.defaultBlockState(), 3); flatBox(h); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            check(in, "the lectern isn't in at " + s2070P.toShortString() + " " + took + " ticks on: he is at " + at + ", on " + last);
+            check(took <= 80, "pace: " + took + " ticks to step out to a free cell and set it down (a player: 1-2 s)");
+            pass(stage, t, "out of the cart's cell to a free one beside and the lectern in, " + took + " ticks");
+        }
+        return true;
     }
     /** Scenario 16's wall: how much cobblestone stands in the arena, and whether it is one wall 9 long and 3 high and nothing else. */
     private static int[] rq16Wall(GameTestHelper h, ServerLevel level) { int n = 0; boolean whole = false;

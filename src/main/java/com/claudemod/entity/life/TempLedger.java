@@ -183,6 +183,7 @@ public final class TempLedger {
         String by = builtCells(g).get(p); return by != null && by.startsWith("WorkGoal.blockWaterInflow");
     }
     public static void placed(ClaudeEntity g, ServerLevel level, BlockPos pos, BlockState placed, BlockState replaced) {
+        Consent.putDown(g, pos, placed); // (his own work of the job he is on: his plan's to move, Consent.ownWork)
         if (!replaced.getFluidState().isEmpty()) { if (plugs == null) plugs = new HashMap<>(); var s = plugs.computeIfAbsent(g.getUUID(), k -> new java.util.LinkedHashSet<>()); s.add(pos.immutable()); while (s.size() > 4096) s.remove(s.iterator().next()); } // (before the End's and the builds' returns: a plug is a plug whoever put it there)
         { BlockPos eye = BlockPos.containing(g.getEyePosition()); if (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && pos.getX() == eye.getX() && pos.getZ() == eye.getZ() && pos.getY() > eye.getY() && pos.getY() <= eye.getY() + 3) /* a block over his head while he is under water: does it seal his way up? (D2D death 10:39:46 11-12, proof for the next one) */
             ClaudeMod.LOGGER.info("[Claude plug] {} put down at {} over his head under water (eye {}, air {}, the nearest air now {}, by {}, task {}) (TempLedger.placed)", name(placed), pos.toShortString(), eye.toShortString(), g.getAirSupply(), java.util.Objects.toString(Watchdog.airNear(g, level), "none within 6"), java.util.Objects.toString(buildOrigin(g, pos), "-"), task(g.currentTask)); }

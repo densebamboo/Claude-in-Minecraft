@@ -172,6 +172,15 @@ public final class ClaudeApi {
                 .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
     }
 
+    /** His report when their steps ran out and nothing they named says whether the ask is met: the line for them, and finished (false: those steps were its first part and he goes on with it). Returns {text, finished}. */
+    public static CompletableFuture<JsonObject> report(ServerPlayer player, String truthBlock, String turn) {
+        return complete(Persona.systemPrompt(player.getGameProfile().getName()), contextFor(player, truthBlock, turn), REPORT_SCHEMA, "high", Config.CHAT_MODEL.get())
+                .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
+    }
+    private static final JsonObject REPORT_SCHEMA = JsonParser.parseString("""
+            {"type": "object", "additionalProperties": false, "required": ["text", "finished"], "properties": {"text": {"type": "string"}, "finished": {"type": "boolean"}}}
+            """).getAsJsonObject();
+
     private static final JsonObject LINE_SCHEMA = JsonParser.parseString("""
             {"type": "object", "additionalProperties": false, "required": ["text"], "properties": {"text": {"type": "string"}}}
             """).getAsJsonObject();
@@ -263,7 +272,7 @@ public final class ClaudeApi {
     static long timeoutMs(JsonObject schema) { return schema == REVIEW_SCHEMA || schema == THINK_SCHEMA ? 120_000 : schema == PLAN_SCHEMA ? Math.max(120_000, Config.REQUEST_TIMEOUT_MS.get()) : Config.REQUEST_TIMEOUT_MS.get(); } // (a plan: in the background too, and one that writes a design runs past 20 s; a config written under the old 20 s default still holds it, and both tries of the piston door's plan timed out, request bench 8)
 
     public static String kindOf(JsonObject schema, String effort) {
-        return schema == PLAN_SCHEMA ? "plan-" + effort : schema == THINK_SCHEMA ? "think" : schema == SPEECH_SCHEMA ? "chat" : schema == LINE_SCHEMA ? "line" : schema == READ_SCHEMA ? "notes" : schema == REVIEW_SCHEMA ? "review" : "other";
+        return schema == PLAN_SCHEMA ? "plan-" + effort : schema == THINK_SCHEMA ? "think" : schema == SPEECH_SCHEMA ? "chat" : schema == LINE_SCHEMA ? "line" : schema == REPORT_SCHEMA ? "report" : schema == READ_SCHEMA ? "notes" : schema == REVIEW_SCHEMA ? "review" : "other";
     }
     /** Saves one request body (no key: that's a header) while capturing; a failure never touches the call. */
     public static void capture(String kind, JsonObject body) {

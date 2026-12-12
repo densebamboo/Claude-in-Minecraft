@@ -165,7 +165,7 @@ public final class Primitives {
         if (ClaudeLife.houseMode(g) && g.house != null && g.house.isStructure(p) && g.house.rightBlock(level, p, g.house.roleAt(p)) && !putsBack(g, p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "house", "my house's " + g.house.roleAt(p), null))
             return "it's my house's " + g.house.roleAt(p).name().toLowerCase();
         if (s.is(net.minecraft.tags.BlockTags.BEDS) && !ClaudeLife.bedPickup(p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "bed", "a bed", null)) return "it's a bed (the bed rules take a bed up, never a dig)";
-        if ((s.hasBlockEntity() || s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) && !ClaudeLife.isTempStation(g, p) && !ClaudeLife.stationPickup(p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "station", "a station or storage", null)) return "the " + name(s) + " is a station or storage (they stay put)";
+        if ((s.hasBlockEntity() || s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) && !ClaudeLife.isTempStation(g, p) && !ClaudeLife.stationPickup(p) && !com.claudemod.entity.life.Consent.ownWork(g, p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "station", "a station or storage", null)) return "the " + name(s) + " is a station or storage (they stay put)";
         if (player != null && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !com.claudemod.entity.life.Consent.theirWord(g, p, "their build", "part of their build", null)) return "it's part of their build";
         if (g.farm != null && g.farm.touches(p) && !putsBack(g, p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "farm", "my farm", null)) return "it's my farm";
         return null;

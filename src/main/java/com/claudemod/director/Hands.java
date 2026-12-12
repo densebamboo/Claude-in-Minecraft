@@ -478,7 +478,14 @@ public final class Hands {
         if (e instanceof net.minecraft.world.entity.npc.VillagerDataHolder v) { String p = BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath(); k += " " + (p.equals("none") ? "jobless" : p); }
         if (e instanceof net.minecraft.world.entity.AgeableMob a && a.isBaby()) k += " young";
         if (e instanceof net.minecraft.world.entity.OwnableEntity o && o.getOwnerUUID() != null) k += " tame";
+        if (e.getVehicle() != null) k += " riding a " + BuiltInRegistries.ENTITY_TYPE.getKey(e.getVehicle().getType()).getPath().replace('_', ' ') + " (it can't walk)"; // (a villager in a minecart read as one that would walk to its job block, bench 15 by chat)
         return k;
+    }
+    /** A click on a creature that the game took and that changed nothing he can see (no window, not his pack, not riding it): said so, with what a player sees of it (a villager with nothing to trade shakes its head). */
+    public static String tookNothing(Entity e) {
+        if (e instanceof net.minecraft.world.entity.npc.AbstractVillager av && av.getOffers().isEmpty())
+            return ": it shook its head, it has nothing to trade" + (e instanceof net.minecraft.world.entity.npc.VillagerDataHolder v && v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.NONE ? " (it has no job: a villager trades once it has taken a job block)" : "");
+        return ": it took the click and nothing changed that I can see (no window opened, nothing in my pack)";
     }
 
     /** use_entity <mob> [item]: a right-click on the nearest of them he knows of (count: that many different ones), with that item in hand. */
@@ -590,7 +597,8 @@ public final class Hands {
         sb.append(n <= 12 ? String.join(" | ", all) : full.isEmpty() ? "all " + n + " empty" : String.join(" | ", full) + " (the other " + (n - full.size()) + " of " + n + " empty)");
         if (own0 >= 0) sb.append("; your own pack is slots ").append(own0).append("-").append(own1);
         if (menu instanceof net.minecraft.world.inventory.MerchantMenu mm) { sb.append(". TRADES: "); int i = 1;
-            for (var o : mm.getOffers()) sb.append(i > 1 ? "; " : "").append(i++).append(") ").append(stack(o.getCostA())).append(o.getCostB().isEmpty() ? "" : " + " + stack(o.getCostB())).append(" -> ").append(stack(o.getResult())).append(o.isOutOfStock() ? " (sold out)" : ""); }
+            for (var o : mm.getOffers()) sb.append(i > 1 ? "; " : "").append(i++).append(") ").append(stack(o.getCostA())).append(o.getCostB().isEmpty() ? "" : " + " + stack(o.getCostB())).append(" -> ").append(stack(o.getResult())).append(o.isOutOfStock() ? " (sold out)" : "");
+            if (g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g && v.getVillagerXp() == 0 && v.getVillagerData().getLevel() == 1).size() == 1) sb.append(". Nobody has traded with it yet, so these offers are not fixed: it draws them anew each time it loses its job block and takes one again; one trade fixes them for good"); } // (what a player reads off a fresh villager's empty bar)
         if (menu instanceof net.minecraft.world.inventory.EnchantmentMenu em) for (int i = 0; i < 3; i++) if (em.costs[i] > 0) sb.append(". button ").append(i).append(": needs level ").append(em.costs[i]).append(", costs ").append(i + 1).append(" level(s) and ").append(i + 1).append(" lapis (slot 1)");
         if (menu instanceof net.minecraft.world.inventory.StonecutterMenu sm) for (int i = 0; i < Math.min(sm.getNumRecipes(), 24); i++) sb.append(i == 0 ? ". CUTS: " : ", ").append("button ").append(i).append(" -> ").append(stack(sm.getRecipes().get(i).value().getResultItem(g.level().registryAccess())));
         if (menu instanceof net.minecraft.world.inventory.AnvilMenu am && am.getCost() > 0) sb.append(". costs ").append(am.getCost()).append(" level(s)");

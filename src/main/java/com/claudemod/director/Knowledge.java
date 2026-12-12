@@ -284,7 +284,7 @@ public final class Knowledge {
         if (!sell.isEmpty() && item != Items.EMERALD) for (Trade t : trades(level)) if (t.gives.is(Items.EMERALD) && t.takes2.isEmpty() && whos.contains(t.who) && pays.size() < 3) pays.add(stack(t.takes) + " to a " + t.who + " (" + rank(t) + ") for " + stack(t.gives));
         List<String> jobs = new ArrayList<>(); for (String w : whos) if (jobBlocks.containsKey(w)) jobs.add("a " + w + "'s is " + jobBlocks.get(w));
         return "Villagers trade it: " + String.join("; ", sell) + (sell.isEmpty() || buy.isEmpty() ? "" : "; ") + String.join("; ", buy) + (pays.isEmpty() ? "" : ". Emeralds come from the same trade: " + String.join("; ", pays))
-            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block set down near it: " + String.join(", ", jobs) + ". What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next, and one trade with it fixes its offers for good") + ". ";
+            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block it can walk to (it has the job once it stands within 2 blocks of the block; one that can't walk, riding a minecart or a boat or boxed in, needs the block set down right beside it): " + String.join(", ", jobs) + ". What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next, and one trade with it fixes its offers for good") + ". ";
     }
     /** The trade a block gives a villager with no job ("" for a block that is no job block). */
     public static String jobOf(ServerLevel level, Block b) { trades(level); String n = id(b); for (var e : jobBlocks.entrySet()) if (java.util.Arrays.asList(e.getValue().split(" or ")).contains(n)) return e.getKey(); return ""; }
@@ -389,7 +389,7 @@ public final class Knowledge {
             Set<Item> d = blockDrops.getOrDefault(block, Set.of()); List<String> dn = new ArrayList<>(); for (Item i : d) if (dn.size() < 5 && givesPlain(level, block, i)) dn.add(id(i));
             if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn));
             if (block instanceof net.minecraft.world.level.block.EntityBlock) sb.append("; it holds something or does work: use_on it to see what it opens");
-            { String job = jobOf(level, block); if (!job.isEmpty()) sb.append("; a villager's job block: one with no job near a free one becomes a ").append(job); }
+            { String job = jobOf(level, block); if (!job.isEmpty()) sb.append("; a villager's job block: one with no job that can walk to a free one (or has it right beside it, when it can't walk) becomes a ").append(job); }
             { Integer oy = oreY(level, block); if (oy != null) sb.append("; an ore in the rock, thickest around y ").append(oy).append(" (strip_mine ").append(BuiltInRegistries.BLOCK.getKey(block).getPath()).append(" digs for it at that level)"); }
             sb.append(". ");
         }

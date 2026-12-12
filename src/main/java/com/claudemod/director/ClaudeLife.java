@@ -2017,6 +2017,7 @@ public final class ClaudeLife {
             // when this plan is done, think again soon; if all he's doing is hanging out with them, no need to re-think every 5s
             boolean idle = g.skillQueue.stream().allMatch(s -> s.skill().equals("follow") || s.skill().equals("wait"));
             g.nextPlanTick = g.tickCount + (idle ? 20 * 45 : 100);
+            openLeg(g, player); // (their ask left open by his report: this plan is its next leg, run as their job)
         }));
     }
 
@@ -14855,6 +14856,7 @@ public final class ClaudeLife {
             g.nextPlanTick = g.tickCount;
             return;
         }
+        final String[] open = {null}; // their ask, when only his report can say whether it is met (no thing named in it, no look-up)
         String ongoing = g.prefs.get("ongoing_job");
         if (ongoing != null) {
             // An open-ended job ("let's find food"): this round is done, not the job. On to the next round.
@@ -14872,8 +14874,10 @@ public final class ClaudeLife {
                 return;
             }
             // Their ask is done: don't let his own planning turn it into a bigger project. He sticks with them until the next ask.
+            if (wanted == null && !asked) open[0] = g.playerGoal;
             g.playerGoal = "done (" + g.playerGoal + "): stay with them and wait for their next ask";
         }
+        final boolean laterLeg = open[0] != null && openAsks != null && openAsks.get(g.getUUID()) instanceof Object[] a0 && open[0].equals(a0[0]); // (a leg of an ask his report left open before)
         g.commandResults.clear();
         String truth = ClaudeChat.truthFor(player);
         String turn = Persona.lineTurn(player.getGameProfile().getName(),
@@ -14881,9 +14885,12 @@ public final class ClaudeLife {
                         + ". what actually changed in your inventory during it: " + inventoryChange(g)
                         + ". what you handed over to them during it: " + handedOver(g)
                         + ". only claim what that shows (if what they wanted isn't in it, it didn't work: say so; \"here's your X\" only for an X handed over: one still in your pack is \"made it, want it?\" at most). tell them in one short casual chat line, like a player would (\"got 6 coal\", \"here's your pick\"). no internal details"
-                        + " (no step names, counts of what you're missing, or what failed along the way); honest about the result.");
-        ClaudeApi.line(player, truth, turn).whenComplete((speech, err) -> player.server.execute(() -> {
+                        + " (no step names, counts of what you're missing, or what failed along the way); honest about the result."
+                        + (open[0] == null ? "" : " Those were the steps you had for \"" + open[0] + "\". Also say whether what they asked for is now all done: finished true when it is, or when it can't be done and you are telling them so; false only when a part of what they asked for is plainly still missing and you are going on with it yourself right now (then the line says what you do next, never that it's done). Extras, tidying up and nice-to-haves are never a reason for false."));
+        (open[0] == null ? ClaudeApi.line(player, truth, turn) : ClaudeApi.report(player, truth, turn)).whenComplete((speech, err) -> player.server.execute(() -> {
             if (err != null) return;
+            boolean more = open[0] != null && speech.has("finished") && !speech.get("finished").getAsBoolean() && reopen(g, player, open[0], speech.get("text").getAsString());
+            if (more && laterLeg) return; // (still on it, a later leg: nothing new to tell them; he speaks when it's done or stops)
             ClaudeChat.say(player, ClaudeChat.moveTruth(g, player, ClaudeChat.reportTruth(results, speech.get("text").getAsString())), "report: " + results); // (16:32:19 "jumping off the ledge now" went out with nothing queued that jumps)
         }));
     }
@@ -15056,14 +15063,40 @@ public final class ClaudeLife {
 
     /** The job of theirs they interrupted: its goal and the steps it had left, the one in hand first (the very Step objects: a build goes on at its own site, a loop in its own round). */
     private record Aside(String goal, List<Skills.Step> steps, int tick, String words) {}
+    private static java.util.Map<java.util.UUID, Object[]> openAsks; // their ask his report called unfinished: {the goal, legs so far} (static: fields added live start null)
+    public static final int OPEN_LEGS = 6;
+    /**
+     * Their steps ran out and his own report says the ask isn't met yet: they were its first part ("lectern's down, watching for
+     * mending"). The ask stays open and his planner's next steps run as their job (openLeg), each leg ending in a report that
+     * judges it again; OPEN_LEGS legs at most (his planner's spend), then it stands as he last reported it. True: open again.
+     * (Bench 15 by chat, 01:12 12-12: closed as done 4 s in; his own plans carried it on with none of the job's standing.)
+     */
+    public static boolean reopen(ClaudeEntity g, ServerPlayer player, String open, String said) {
+        if (g.commandActive || !g.playerGoal.equals("done (" + open + "): stay with them and wait for their next ask")) { ClaudeMod.LOGGER.info("[Claude command] his report says \"{}\" isn't met yet, but they have moved him on since (their goal now: \"{}\"): left closed (ClaudeLife.reopen)", open, g.playerGoal); return false; }
+        if (openAsks == null) openAsks = new java.util.HashMap<>();
+        int legs = openAsks.get(g.getUUID()) instanceof Object[] a && open.equals(a[0]) ? (Integer) a[1] : 0;
+        if (legs >= OPEN_LEGS) { ClaudeMod.LOGGER.info("[Claude command] his report says \"{}\" isn't met yet after {} legs of his own: it stands as he reported it (\"{}\"), theirs to send him on (ClaudeLife.reopen)", open, legs, said); return false; }
+        openAsks.put(g.getUUID(), new Object[] {open, legs + 1});
+        g.playerGoal = open; g.playerGoalTick = g.tickCount; g.nextPlanTick = g.tickCount;
+        ClaudeMod.LOGGER.info("[Claude command] his report says their ask isn't met yet (\"{}\"): \"{}\" stays open, his planner's next steps run as their job (leg {} of up to {}) (ClaudeLife.reopen)", said, open, legs + 1, OPEN_LEGS);
+        return true;
+    }
+    /** His planner's steps while their ask stands open by his own report: run as their job, so the report at their end judges the ask again. */
+    public static void openLeg(ClaudeEntity g, ServerPlayer player) {
+        if (openAsks == null || !(openAsks.get(g.getUUID()) instanceof Object[] a) || !a[0].equals(g.playerGoal) || g.commandActive || g.skillQueue.isEmpty()) return;
+        List<Skills.Step> leg = new ArrayList<>(g.skillQueue); g.skillQueue.clear();
+        ClaudeMod.LOGGER.info("[Claude plan] their ask \"{}\" is open by his own report: these steps go on with it as their job (leg {}): {} (ClaudeLife.openLeg)", g.playerGoal, a[1], leg);
+        commandQueue(g, player, leg, g.playerGoal, "replace");
+    }
     private static java.util.Map<java.util.UUID, Aside> asides; // (static: fields added live start null)
     private static java.util.Map<java.util.UUID, Aside> asides() { if (asides == null) asides = new java.util.HashMap<>(); return asides; }
     private static final int ASIDE_TICKS = 20 * 60 * 20; // (kept 20 min: after that "what you were doing" is no longer that)
     /** Their "stop" / "come here" / "follow me" in the middle of a job of theirs: the job is set aside, not forgotten ("ok, go back to what you were doing" planned it anew: a second wall begun by them, the first left at 8 of 27; request bench 16). */
     static void setAside(ClaudeEntity g, String words) {
-        if (!g.commandActive || g.skillQueue.isEmpty() || g.playerGoal.isBlank() || g.playerGoal.startsWith("done")) return;
-        asides().put(g.getUUID(), new Aside(g.playerGoal, new ArrayList<>(g.skillQueue), g.tickCount, words == null ? "" : words.trim()));
-        ClaudeMod.LOGGER.info("[Claude command] set aside: \"{}\" with {} step(s) left ({}), at their \"{}\": \"go back to it\" takes it up where it stood (ClaudeLife.setAside)", g.playerGoal, g.skillQueue.size(), g.skillQueue, words);
+        Order o = orders().get(g.getUUID()); String goal = o != null && !o.goal().isBlank() ? o.goal() : g.playerGoal; // (the job's own goal: the reply that stops him has set its new goal already, "come to them" was kept as the wall's)
+        if (!g.commandActive || g.skillQueue.isEmpty() || goal.isBlank() || goal.startsWith("done")) return;
+        asides().put(g.getUUID(), new Aside(goal, new ArrayList<>(g.skillQueue), g.tickCount, words == null ? "" : words.trim()));
+        ClaudeMod.LOGGER.info("[Claude command] set aside: \"{}\" with {} step(s) left ({}), at their \"{}\": \"go back to it\" takes it up where it stood (ClaudeLife.setAside)", goal, g.skillQueue.size(), g.skillQueue, words);
     }
     /** For his chat prompt: the job set aside and how it is taken up again, or "". */
     public static String asideLine(ClaudeEntity g) {

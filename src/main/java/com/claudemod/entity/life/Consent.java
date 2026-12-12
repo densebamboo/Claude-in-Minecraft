@@ -62,6 +62,7 @@ public final class Consent {
     static final class State {
         Hold last; Grant grant; Ward ward; int saidAt = -100000;
         final Map<String, Integer> logged = new HashMap<>(); final Map<BlockPos, Integer> riskSaid = new HashMap<>(), moved = new HashMap<>(), opened = new HashMap<>(), placed = new HashMap<>();
+        final Map<BlockPos, String> put = new HashMap<>(); // a block he put down himself -> its kind and the job (their goal) he was on
     }
     private static Map<UUID, State> states; // (static, made on first use)
     static State st(ClaudeEntity g) { if (states == null) states = new HashMap<>(); return states.computeIfAbsent(g.getUUID(), k -> new State()); }
@@ -303,6 +304,25 @@ public final class Consent {
         String r = com.claudemod.director.Primitives.pourAt(g, owner(g), new Skills.Step("place_at", xyz(pos) + " water #walked", 1, "near_you"), pos, Items.WATER_BUCKET);
         pours++; w.pouredAt = now;
         ClaudeMod.LOGGER.info("[Claude consent] {}: lava at {} by the hole: the bucket's water into it ({}); the ward on for {} s (Consent.broke)", xyz(pos), xyz(lv), r, WARD_TICKS / 20);
+    }
+
+    /** He put a block down (TempLedger.placed, every block of his): which job of theirs he was on, for ownWork. */
+    public static void putDown(ClaudeEntity g, BlockPos p, BlockState placed) {
+        State s = st(g); if (s.put.size() > 1024) s.put.clear();
+        if (g.playerGoal == null || g.playerGoal.isBlank()) s.put.remove(p); else s.put.put(p.immutable(), block(placed) + "\n" + g.playerGoal);
+    }
+    /**
+     * A block he put down himself on the job he is still on (the block the same, their goal the same): his own work of this job,
+     * his plan's to take up and set again; no station hold. (Bench 15 by chat, 01:14 12-12: the lectern he had set 7 off a
+     * villager that couldn't walk to it; "the lectern is a station or storage (they stay put)", twice, so he went to make a second.)
+     */
+    public static boolean ownWork(ClaudeEntity g, BlockPos p) {
+        String was = st(g).put.get(p);
+        if (was == null || g.playerGoal == null || !was.equals(block(g.level().getBlockState(p)) + "\n" + g.playerGoal)) {
+            if (once(st(g), "not own " + p.asLong(), g.tickCount, 20 * 30)) ClaudeMod.LOGGER.info("[Claude consent] {}: not his own work of this job: on his record of what he put down: {}; now: {} for \"{}\" (Consent.ownWork)", xyz(p), was == null ? "nothing there" : was.replace("\n", " for \"") + "\"", block(g.level().getBlockState(p)), g.playerGoal);
+            return false; }
+        if (once(st(g), "own " + p.asLong(), g.tickCount, 20 * 30)) ClaudeMod.LOGGER.info("[Claude consent] {}: the {} he put down himself on this job (\"{}\"): his to take up again, no station hold (Consent.ownWork)", xyz(p), block(g.level().getBlockState(p)), g.playerGoal.length() > 60 ? g.playerGoal.substring(0, 60) : g.playerGoal);
+        return true;
     }
 
     /** A cell their word opened (kept): counted as dug (Primitives.settle). */

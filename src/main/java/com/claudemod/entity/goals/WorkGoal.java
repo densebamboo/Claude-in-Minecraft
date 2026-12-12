@@ -835,6 +835,7 @@ public class WorkGoal extends Goal {
             boolean open = level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty() && level.getFluidState(p).isEmpty();
             if (!open || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) continue;
             double dd = Math.abs(dy) * 4 + p.distSqr(g.blockPosition());
+            if (!level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.VehicleEntity.class, new net.minecraft.world.phys.AABB(p)).isEmpty()) dd += 30; // a minecart or boat sits there (a villager's): it and its rider push him off the cell's middle, his body stays over the line; a free cell beside first (stage 2070)
             if (stepOutPatch && com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isWalk(p)) dd -= 50; // out of a hole in his mine's wall he's patching: back onto his walkway, never further out into the ore hole
             if (dd < bestD) { bestD = dd; best = p.immutable(); }
         }
@@ -2576,7 +2577,7 @@ public class WorkGoal extends Goal {
             return exit("doBreak line 1475");
         }
         if ((state.hasBlockEntity() || state.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) && !state.is(net.minecraft.tags.BlockTags.BEDS) && !state.is(net.minecraft.world.level.block.Blocks.SPAWNER) // (a spawner is no station: stage 558, the portal room's silverfish spawner was kept "as storage")
-                && !com.claudemod.director.ClaudeLife.isTempStation(g, pos) && !com.claudemod.director.ClaudeLife.stationPickup(pos) && !com.claudemod.entity.life.Consent.theirWord(g, pos, "station", "a station or storage", null)) {
+                && !com.claudemod.director.ClaudeLife.isTempStation(g, pos) && !com.claudemod.director.ClaudeLife.stationPickup(pos) && !com.claudemod.entity.life.Consent.ownWork(g, pos) && !com.claudemod.entity.life.Consent.theirWord(g, pos, "station", "a station or storage", null)) {
             var bpS = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint : null;
             boolean his0 = g.myStations.contains(pos) || g.notches.contains(pos) || com.claudemod.entity.life.TempLedger.has(g, pos);
             boolean inPocket = com.claudemod.director.ClaudeLife.nookWalkCell(g, pos); // (a nook's walkway cell: the pocket, where no station belongs)
@@ -4394,6 +4395,7 @@ public class WorkGoal extends Goal {
     private Task stepOutFor; private int stepOutAt; // the placement he's nudging into his walkway for, and from which of its ticks
     private boolean stepOutPatch; // the cell he's stepping out of is a wall patch (cobble): out onto his walkway first
     private java.util.Map<BlockPos, Integer> stepOutSince; // a cell he stands in that's to be filled -> when he first stepped out of it
+    private Task stepOutWait; private BlockPos stepOutTo; // the wait of his step out of such a cell, and the cell he steps onto (null: none; the wait by identity, every Wait(8) is equal by value)
     private java.util.Map<BlockPos, Integer> stepOutSince() { if (stepOutSince == null) stepOutSince = new java.util.HashMap<>(); if (stepOutSince.size() > 256) stepOutSince.clear(); return stepOutSince; }
     /** The walk he was sent on for this placement failed (a WALK failure at dest since he was sent; not sent yet: one a moment ago, which his walker skips anyway). */
     /** The air round a hole in his mine's rock, when it's a closed pocket (never reaching a walk cell of his mine or him) with a block of his own build in its seal: that block, else null. */
@@ -4574,7 +4576,7 @@ public class WorkGoal extends Goal {
             int since = stepOutSince().computeIfAbsent(pos.immutable(), k -> g.tickCount);
             if (out != null && g.tickCount - since <= 40) { // while his box is still in the cell (the state, not a count of 2): out of it again, a nudge onto the cell beside or a walk to the one up; 2 s of that for a one-block step
                 g.tasks.addFirst(t);
-                if (out.equals(feetC) || out.getY() == from.getY() && out.getY() == feetC.getY() && out.distManhattan(from) == 1) { g.tasks.addFirst(new Task.Wait(8, false)); g.getNavigation().stop(); g.getMoveControl().setWantedPosition(out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0.6); } // (a walk to the cell beside ends at once: a nudge instead; level with his feet only: from the floor of a hole, patching his head cell, the spot beside it is a step up, and a flat nudge pushed him into the wall 3 times a second, live 00:49 11-05: that's a walk, which jumps)
+                if (out.equals(feetC) || out.getY() == from.getY() && out.getY() == feetC.getY() && out.distManhattan(from) == 1) { stepOutWait = new Task.Wait(8, false); stepOutTo = out.immutable(); g.tasks.addFirst(stepOutWait); g.getNavigation().stop(); g.getMoveControl().setWantedPosition(out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0.6); } // (the wait keeps the step going, doWait: the move control walks one tick a call, so one call a wait was 0.1 block a round, half a block in the 2 s and the block never in; stage 2070) // (a walk to the cell beside ends at once: a nudge instead; level with his feet only: from the floor of a hole, patching his head cell, the spot beside it is a step up, and a flat nudge pushed him into the wall 3 times a second, live 00:49 11-05: that's a walk, which jumps)
                 else g.tasks.addFirst(new Task.GoTo(out, 0.6)); // (his own cell is the way out when only his body's edge is over the line: the nudge to its middle; a walk "to" it ends at once, 3 re-queues in 1 s and written off, D2D review 073738-97, live 07:34:48 11-12; stage 1607)
                 return exit("first: out of the cell it goes in, then the block from beside (doPlace 2580)");
             }
@@ -5253,6 +5255,7 @@ public class WorkGoal extends Goal {
 
     private boolean doWait(Task.Wait t) {
         g.getNavigation().stop();
+        if (t == stepOutWait && stepOutTo != null) g.getMoveControl().setWantedPosition(stepOutTo.getX() + 0.5, stepOutTo.getY(), stepOutTo.getZ() + 0.5, 0.6); // a step-out's wait: still stepping, each tick of it
         if (digInTasks != null && digInTasks.stream().anyMatch(x -> x == t)) { // hiding (up out of reach, or down a hole)
             // still in the cover at all? arrows knock a block a hit (five took him off a tower and he stood below it in "wait" to the end), a tower that never went up is just the ground, and a "hole" into a pond is a swim
             boolean tower = !digInTasks.isEmpty() && digInTasks.get(0) instanceof Task.Pillar;
@@ -8506,7 +8509,8 @@ public class WorkGoal extends Goal {
             if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
             if (!r.consumesAction()) return com.claudemod.director.Hands.done(g, "failed: right-clicking the " + what + " with " + with + " did nothing");
             String now = g.getVehicle() == e ? ": riding it now (move dismount gets off)" : e instanceof net.minecraft.world.entity.animal.Animal an && an.isInLove() ? ": it's in love (another fed one beside it and they breed)" : e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isOwnedBy(g) ? ": it's tame, mine" : "";
-            return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + now + com.claudemod.director.Hands.delta(useHad, g));
+            String got = com.claudemod.director.Hands.delta(useHad, g); if (now.isEmpty() && got.isEmpty()) now = com.claudemod.director.Hands.tookNothing(e); // (a click that was taken and changed nothing he can see is said so: "used an empty hand on the villager", five times over, read as a click that hadn't registered; bench 15 by chat)
+            return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + now + got);
         }
         if (g.isUsingItem()) { // held down, like a player's right button: food and drink finish themselves; a bow, trident or crossbow is let go once drawn
             g.getNavigation().stop(); ItemStack u = g.getUseItem(); int dur = u.getUseDuration(g);

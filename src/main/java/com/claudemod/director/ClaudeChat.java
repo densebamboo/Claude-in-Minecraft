@@ -80,6 +80,7 @@ public final class ClaudeChat {
         var me = ClaudeEntity.activeFor(player).orElse(null);
         if (me != null && ask != null && NETHER_ASK.matcher(ask.toLowerCase()).find()) t += netherTalk(me) + "\n";
         if (me != null && ask != null && FALL_ASK.matcher(ask.toLowerCase()).find()) t += com.claudemod.entity.nav.Leaps.talk(me, player.level() == me.level() ? player.position() : null) + "\n"; // (the drops round him with their cost, worked out: "7 down is 4 HP")
+        if (me != null) t += Knowledge.brewsNamed((ServerLevel) me.level(), ask);
         if (me != null) t += com.claudemod.entity.life.FortressFight.mobFacts(me, ask); // the dragon-path mobs near him or named: exact facts, never a guess (live ~17:00 "blazes despawn fast if they wander off")
         return t;
     }
@@ -162,6 +163,7 @@ public final class ClaudeChat {
         sb.append("YOUR BODY'S SITUATION (trust this over anything else): ").append(c.isInWater() ? (c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? "UNDERWATER" : "IN WATER, swimming/treading water") : "on land")
           .append(level.canSeeSky(c.blockPosition()) ? ", under open sky" : ", UNDERGROUND (no sky overhead)")
           .append(", at ").append(c.blockPosition().toShortString()).append(c.onGround() ? "" : ", not on solid ground").append(".\n"); // (he told them "nah not in water, just chopping acacia" from a flooded cave)
+        { String use = Hands.inSight(c); if (!use.isEmpty()) sb.append(use).append('\n'); String win = Hands.describe(c); if (!win.isEmpty()) sb.append(win).append('\n'); String th = Errand.theirsLine(c); if (!th.isEmpty()) sb.append(th).append('\n'); } // (the room as he sees it, and his open window: request bench 4-6, "no table" with one 4 off)
         for (var e0 : new java.util.ArrayList<>(com.claudemod.entity.life.ChestLedger.book(c).keySet())) if (e0.distSqr(c.blockPosition()) <= 24 * 24 && level.isLoaded(e0)) com.claudemod.entity.life.ChestLedger.look(c, level, e0); // (his chests close by, read again as he answers: World 15 23:39 "19 in the one" when it held 23)
         { String chests = com.claudemod.entity.life.ChestLedger.describe(c, level, 8); // what's in his own chests as of his last look in each, from anywhere (the user: "does he know he have 7 diamonds", 190 off: he didn't)
             sb.append("YOUR CHESTS (what was in each when you last looked inside: you know that exactly; what anyone did since you didn't see; raw_copper/raw_iron count as that metal): ").append(chests.isEmpty() ? "none with anything in them that you've seen" : chests).append(". Numbers you say come from these lines and YOUR TOTALS, each chest as written; if they question a number, check these lines again and answer with what they say (\"checked again: 23 in the one at x y z, 4 in the other, 27 in all\"), owning a slip of yours plainly and keeping a figure that was right; never just agree with a sum that doesn't match them.\n"); }
@@ -286,6 +288,8 @@ public final class ClaudeChat {
 
     /** Posts a line in chat as <Claude>. Returns the line, or null if there was nothing to say. */
     public static String lastOffer = ""; public static int lastOfferAt = -100000;
+    /** His last chat line to anyone (tests: the request bench's "he says no" checks). */
+    public static String lastSaid = "";
     /** He offered to do something in the last minute ("want me to bridge straight across?"): a yes to it is an order. */
     public static boolean offerOpen(net.minecraft.server.MinecraftServer server) { return !lastOffer.isEmpty() && server.getTickCount() - lastOfferAt < 20 * 60; }
     public static String answeredOffer = ""; public static int answeredAt = -100000;
@@ -322,6 +326,7 @@ public final class ClaudeChat {
         player.sendSystemMessage(Component.literal("<Claude> " + line));
         ClaudeApi.remember(player, "you", line);
         ClaudeMod.LOGGER.info("[Claude -> {}] \"{}\"  <- {}", player.getGameProfile().getName(), line, reason);
+        lastSaid = line;
         return line;
     }
 

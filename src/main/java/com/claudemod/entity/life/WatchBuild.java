@@ -394,7 +394,7 @@ public final class WatchBuild {
         ClaudeMod.LOGGER.info("[Claude learned] {} learned build(s) for {} read from {}: {} (WatchBuild.library)", lib.size(), bot(g), LearnedStore.dir(bot(g), LearnedStore.Kind.BLUEPRINT), lib.keySet());
         return lib;
     }
-    static boolean keep(ClaudeEntity g, LearnedBlueprint bp) { library(g).put(bp.name.toLowerCase(Locale.ROOT), bp); return LearnedStore.save(bot(g), LearnedStore.Kind.BLUEPRINT, bp.name, bp.toJson()); }
+    public static boolean keep(ClaudeEntity g, LearnedBlueprint bp) { library(g).put(bp.name.toLowerCase(Locale.ROOT), bp); return LearnedStore.save(bot(g), LearnedStore.Kind.BLUEPRINT, bp.name, bp.toJson()); }
     public static LearnedBlueprint get(ClaudeEntity g, String name) { return library(g).get(name.toLowerCase(Locale.ROOT)); }
     public static String latest(ClaudeEntity g) {
         String l = LAST.get(g.getUUID()); if (l != null && get(g, l) != null) return l;
@@ -652,6 +652,10 @@ public final class WatchBuild {
                 }
                 if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++; continue;
             }
+            if (PlaceAim.directional(want)) { // its click decides its state: its own spot (doPlace: from the ground, or up a pillar of his own), never the tower that only sees a face (request bench 8: a piston third up came out facing wrong from it and the build stopped)
+                if (tower != null) { out.add(new Task.Pillar(-1)); out.add(new Task.Pickup(40)); at = tower; tower = null; }
+                if (clearFirst.contains(p)) { out.add(new Task.Break(p)); breaks++; } out.add(placeTask(p, want)); done.add(p); in.add(p); places++; continue;
+            }
             boolean fromHere = tower != null && towerH == h && seesFrom(level, b, p, in, tower, h); // (his tower now: a face of what it goes against in sight from up there, as built by then)
             if (!fromHere) {
                 if (tower != null) { out.add(new Task.Pillar(-1)); out.add(new Task.Pickup(40)); at = tower; tower = null; }
@@ -794,7 +798,7 @@ public final class WatchBuild {
         for (var e : b.cells.entrySet()) {
             if (right(level, e.getKey(), e.getValue())) continue;
             wrong++;
-            if (off.size() < 4) { Integer f = g.attempts.of(Attempts.Kind.PLACE).get(e.getKey()); off.add(xyz(e.getKey()) + ": " + (level.getBlockState(e.getKey()).isAir() ? "empty" : name(level.getBlockState(e.getKey())) + " " + props(level.getBlockState(e.getKey()))) + " for " + (e.getValue().isAir() ? "air" : name(e.getValue()) + " " + props(e.getValue())) + (f != null ? " (placing failed there " + (g.tickCount - f) / 20 + "s ago)" : "")); }
+            if (off.size() < 4) { Integer f = g.attempts.of(Attempts.Kind.PLACE).get(e.getKey()); off.add(xyz(e.getKey()) + ": " + (level.getBlockState(e.getKey()).isAir() ? "empty" : name(level.getBlockState(e.getKey())) + " " + props(level.getBlockState(e.getKey()))) + " for " + (e.getValue().isAir() ? "air" : name(e.getValue()) + " " + props(e.getValue())) + (f != null ? " (placing failed there " + (g.tickCount - f) / 20 + "s ago)" : "") + (!e.getValue().isAir() && !e.getValue().canSurvive(level, e.getKey()) ? " (the game won't hold it there as things stand: under it " + (level.getBlockState(e.getKey().below()).isAir() ? "nothing" : name(level.getBlockState(e.getKey().below()))) + ". If the plan is a design of yours, the design is what's wrong: write it again)" : "")); }
         }
         int n = b.bp.blocks();
         if (wrong == 0) {

@@ -109,6 +109,37 @@ public final class PlaceAim {
         return best;
     }
 
+    /** As standFor, from a pillar of his own: the feet cell 1-2 up over a spot he can stand, from where a click gives {@code want} (a piston third up: its click is the top of the one below, seen only from above it). Null: none. */
+    public static BlockPos raisedFor(ClaudeEntity g, ServerLevel level, BlockPos pos, ItemStack stack, BlockState want) {
+        BlockPos best = null; double bd = Double.MAX_VALUE; BlockPos me = g.blockPosition();
+        for (BlockPos q : BlockPos.betweenClosed(pos.offset(-4, -3, -4), pos.offset(4, 1, 4))) {
+            BlockPos sp = q.immutable(); if (!standable(level, sp)) continue;
+            for (int h = 1; h <= 2; h++) {
+                BlockPos up = sp.above(h);
+                if (!level.getBlockState(up.above()).getCollisionShape(level, up.above()).isEmpty() || up.equals(pos) || up.above().equals(pos) || sp.above(h - 1).equals(pos)) break; // (no headroom, or his pillar or his body where the block goes)
+                double dd = sp.distSqr(me) + h; if (dd >= bd) continue;
+                Vec3 eye = Vec3.atBottomCenterOf(up).add(0, g.getEyeHeight(), 0);
+                if (eye.distanceTo(Vec3.atCenterOf(pos)) > REACH + 0.9) continue;
+                boolean all = true;
+                for (double[] off : new double[][] {{0, 0}, {0.2, 0.2}, {-0.2, 0.2}, {0.2, -0.2}, {-0.2, -0.2}}) if (from(g, level, eye.add(off[0], 0, off[1]), pos, stack, want) == null) { all = false; break; }
+                if (all) { best = up; bd = dd; }
+            }
+        }
+        return best;
+    }
+
+    private static java.lang.reflect.Method placement; private static boolean placementFailed;
+    /** The item's own placement rule (BlockItem.getPlacementState, the game's, protected): which of its two blocks, and how it sits. */
+    static BlockState itemState(BlockItem bi, BlockPlaceContext ctx) {
+        try {
+            if (placement == null) { placement = BlockItem.class.getDeclaredMethod("getPlacementState", BlockPlaceContext.class); placement.setAccessible(true); }
+            return (BlockState) placement.invoke(bi, ctx);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            if (!placementFailed) { placementFailed = true; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] the item's own placement rule can't be read ({}): wall torches and signs are predicted as their standing block (PlaceAim.itemState)", e.toString()); }
+            return bi.getBlock().getStateForPlacement(ctx);
+        }
+    }
+
     public static boolean standable(ServerLevel level, BlockPos sp) {
         return level.getBlockState(sp).getCollisionShape(level, sp).isEmpty() && level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()
                 && !level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() && level.getFluidState(sp).isEmpty();
@@ -133,7 +164,7 @@ public final class PlaceAim {
             BlockItem bi = (BlockItem) stack.getItem();
             ctx = bi.updatePlacementContext(ctx);
             if (ctx == null || !ctx.canPlace() || !ctx.getClickedPos().equals(pos)) return null;
-            BlockState s = bi.getBlock().getStateForPlacement(ctx);
+            BlockState s = bi instanceof net.minecraft.world.item.StandingAndWallBlockItem ? itemState(bi, ctx) : bi.getBlock().getStateForPlacement(ctx); // (a torch, a sign: the item picks the wall block or the standing one by his look; the standing block alone never gave a wall torch, request bench 8)
             return s == null || !s.canSurvive(level, pos) ? null : s;
         } catch (RuntimeException e) {
             return null;

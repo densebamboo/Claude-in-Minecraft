@@ -32,7 +32,7 @@ public sealed interface Task {
     /** Turn dirt or grass into farmland with a hoe. */
     record Till(BlockPos pos) implements Task {}
     /** Throw items to the player, the way players hand each other things. */
-    record Toss(Item item, int count) implements Task {}
+    record Toss(Item item, int count, java.util.function.Predicate<net.minecraft.world.item.ItemStack> only) implements Task { public Toss(Item item, int count) { this(item, count, null); } } // only: which stacks of that item (a potion by what's in the bottle); null: any
     /** Eat something to heal. */
     record Eat(Item food) implements Task {}
     /** Pillar up {@code steps} blocks by placing blocks under himself; steps < 0 mines his pillar back down. */

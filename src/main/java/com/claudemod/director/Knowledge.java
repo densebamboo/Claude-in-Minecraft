@@ -292,7 +292,49 @@ public final class Knowledge {
     }
 
     /** What a player looks up: what it is, how it's made, what gives it, what it takes to dig, what it's used for. Null: nothing by that name in the game. */
+    // ---------------------------------------------------------------- potions: brewed, not crafted (the game's own brewing mixes)
+    /** The potion a name means ("awkward_potion", "potion_of_strength", "splash_potion_of_healing"), or null. */
+    static net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion> potion(String name) {
+        if (name == null || !name.toLowerCase().contains("potion")) return null;
+        String n = name.toLowerCase().trim().replace(' ', '_').replaceAll("^(splash|lingering)_", "").replaceAll("^potions?_of_", "").replaceAll("_potions?$", "");
+        ResourceLocation rl = n.isEmpty() ? null : ResourceLocation.tryParse(n);
+        return rl == null ? null : BuiltInRegistries.POTION.getHolder(rl).orElse(null);
+    }
+    /** The bottle a potion name comes in (potion, splash_potion, lingering_potion); null when it names no potion. shortcut: by bottle kind, not by the potion in it; a give of "awkward_potion" with other potions on him wants a component match. */
+    public static Item potionItem(String name) { if (potion(name) == null) return null; String n = name.toLowerCase(); return n.contains("splash") ? Items.SPLASH_POTION : n.contains("lingering") ? Items.LINGERING_POTION : Items.POTION; }
+    /** How that potion is brewed: the chain from a water bottle, one ingredient a step, read off the game's mixes. Null: no such potion, or no chain. */
+    public static String brew(ServerLevel level, String name) {
+        var want = potion(name); if (want == null) return null;
+        var pb = level.potionBrewing();
+        List<Item> ings = new ArrayList<>(); for (Item i : BuiltInRegistries.ITEM) if (pb.isIngredient(new ItemStack(i))) ings.add(i);
+        Map<net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion>, String> how = new LinkedHashMap<>(); how.put(net.minecraft.world.item.alchemy.Potions.WATER, "a water bottle (glass_bottle filled at water)");
+        List<net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion>> edge = List.of(net.minecraft.world.item.alchemy.Potions.WATER);
+        for (int depth = 0; depth < 5 && !how.containsKey(want); depth++) {
+            List<net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion>> next = new ArrayList<>();
+            for (var from : edge) { ItemStack in = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, from);
+                for (Item i : ings) { ItemStack ing = new ItemStack(i); if (!pb.hasMix(in, ing)) continue;
+                    var pc = pb.mix(ing, in).get(DataComponents.POTION_CONTENTS); var to = pc == null ? null : pc.potion().orElse(null);
+                    if (to != null && !how.containsKey(to)) { how.put(to, how.get(from) + " + " + id(i) + " -> " + to.unwrapKey().map(k -> k.location().getPath()).orElse("?")); next.add(to); } } }
+            edge = next;
+        }
+        String chain = how.get(want); if (chain == null) return null;
+        String n = name.toLowerCase();
+        return name + " is brewed, not crafted: " + chain + (n.contains("splash") || n.contains("lingering") ? ", then + gunpowder -> splash" + (n.contains("lingering") ? ", then + dragon_breath -> lingering" : "") : "") + ". Each step is one brew in a brewing stand: bottles in slots 0-2, the ingredient in slot 3, blaze_powder in slot 4 as fuel; about 20 s, and one ingredient does all three bottles";
+    }
+    /** The brew chains of the potions their words name (only when they speak of a potion or a brew): the chat knows the recipe before it answers ("1 wart, so one awkward for now" with three bottles and a wart on him, bench 6). */
+    public static String brewsNamed(ServerLevel level, String words) {
+        String w = " " + (words == null ? "" : words.toLowerCase().replaceAll("[^a-z]+", " ")) + " ";
+        if (!w.matches(".* (potions?|brew(ing|ed|s)?) .*")) return "";
+        StringBuilder sb = new StringBuilder();
+        for (var e : BuiltInRegistries.POTION.entrySet()) { String p = e.getKey().location().getPath(); if (p.equals("water") || p.startsWith("long_") || p.startsWith("strong_") || !w.contains(" " + p.replace('_', ' ') + " ")) continue;
+            String b = brew(level, p + "_potion"); if (b != null) sb.append("\n").append(b); }
+        return sb.length() == 0 ? "" : "POTIONS THEY NAMED, HOW EACH IS BREWED (no skill brews: use_on brewing_stand, then gui, a wait for the brew, then the takes):" + sb + "\n";
+    }
+    /** A step's target that names no item: said with what it is when the game knows it another way (a potion: how it's brewed). */
+    public static String noItem(com.claudemod.entity.ClaudeEntity g, String target) { String b = brew((ServerLevel) g.level(), target); return "failed: no such item '" + target + "'" + (b == null ? "" : ": " + b + " (use_on brewing_stand, then gui)"); }
+
     public static String card(ServerLevel level, String name) {
+        { String b = brew(level, name); if (b != null) return b; }
         Item item = item(name); Block block = block(name); EntityType<?> mob = entity(name);
         if (item == null && block != null && block.asItem() != Items.AIR) item = block.asItem();
         if (block == null && item instanceof BlockItem bi) block = bi.getBlock();

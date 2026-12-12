@@ -511,7 +511,7 @@ public final class ClaudeLife {
         }
         if (g.planning && g.tickCount - g.planStartTick > planWait(g)) { // an answer that never came back (timeout, a dropped callback): he stops waiting for it
             g.planning = false;
-            ClaudeMod.LOGGER.warn("[Claude] a plan asked for 45s ago never came back: going on without it");
+            ClaudeMod.LOGGER.warn("[Claude] a plan asked for {}s ago never came back: going on without it", (g.tickCount - g.planStartTick) / 20);
             planFallback(g, player, "the plan never came back"); // (08:31-09:03 11-04: 25 min idle, 14 of these, nothing in the gap)
         }
         if (g.tickCount % 20 == 7 && g.currentTask instanceof Task.GoTo && g.getHealth() >= 14) { // the user 14:00: "any endermen he sees in general he should engage 1 at a time on his way there": the pearl hunt's walks (to the warped forest, exploring) give way to one in sight
@@ -1972,7 +1972,10 @@ public final class ClaudeLife {
             planLanded(g); // the meanwhile work makes way
             if (err != null) {
                 ClaudeMod.LOGGER.warn("[Claude] planning failed: {}", err.getMessage());
-                if (g.skillQueue.isEmpty() && !g.commandActive) g.skillQueue.add(ruleStep(g, player)); // (was a 10 s wait)
+                if (g.skillQueue.isEmpty() && !g.commandActive) { // (was a 10 s wait)
+                    boolean theirs = freshOrder(g); // their fresh order: 10 s and planned again, their job before a chore of his own (request bench 8: the door's plan timed out twice, gear_up sent him scouting for trees and no plan was made again in 8 minutes)
+                    if (theirs) ClaudeMod.LOGGER.info("[Claude plan] the plan for their order (\"{}\", {} s old) failed: 10 s, then planned again, before any chore of his own (ClaudeLife.startPlan)", g.playerGoal, (g.tickCount - g.playerGoalTick) / 20);
+                    g.skillQueue.add(theirs ? new Skills.Step("wait", "", 1) : ruleStep(g, player)); }
                 return;
             }
             if (g.commandActive) return; // they gave him a job while he was thinking: theirs wins
@@ -3414,7 +3417,7 @@ public final class ClaudeLife {
             }
             case "obtain": { // anything, from nothing: the whole chain worked out and queued, tools first
                 Item item0 = item(target);
-                if (item0 == null) return "failed: no such item '" + target + "'";
+                if (item0 == null) return Knowledge.noItem(g, target);
                 if (!g.commandActive && !diamondsReserved(g) && Kit.diamondsCover(g, item0) && (item0 == Items.IRON_HELMET || item0 == Items.IRON_CHESTPLATE || item0 == Items.IRON_LEGGINGS || item0 == Items.IRON_BOOTS || item0 == Items.IRON_SWORD)) { // his diamonds cover it: the diamond piece, no iron trip (the user 11-04: "he can gear up with diamond armor"); a diamond pick first (diamondsCover kept its 3)
                     String dt = target.replace("iron_", "diamond_"); g.skillQueue.addFirst(new Skills.Step("obtain", dt, count, st.where()));
                     boolean pick = g.inventory.count(s0 -> s0.is(Items.DIAMOND_PICKAXE) || s0.is(Items.NETHERITE_PICKAXE)) == 0; if (pick) g.skillQueue.addFirst(new Skills.Step("obtain", "diamond_pickaxe", 1, st.where()));
@@ -3440,7 +3443,7 @@ public final class ClaudeLife {
             }
             case "craft": {
                 Item item = item(target);
-                if (item == null) return "failed: no such item '" + target + "'";
+                if (item == null) return Knowledge.noItem(g, target);
                 if (count <= 1 && item instanceof net.minecraft.world.item.ArmorItem && Kit.has(g, item)) return "done: already wearing something as good as " + target; // (given a diamond chestplate, the plan's iron one would have been crafted anyway)
                 // a station he already has (in his pocket, or standing nearby): use that, don't build another
                 if (item == Items.FURNACE || item == Items.CRAFTING_TABLE || item == Items.BLAST_FURNACE || item == Items.SMOKER) {
@@ -3552,7 +3555,7 @@ public final class ClaudeLife {
             }
             case "smelt": {
                 Item item = item(target);
-                if (item == null) return "failed: no such item '" + target + "'";
+                if (item == null) return Knowledge.noItem(g, target);
                 { var fd = new ItemStack(item).get(net.minecraft.core.component.DataComponents.FOOD); // cooking a few raws while fed and carrying cooked food: they ride home to his furnaces (live 11:51 World 15: "cook my raw salmon" for 2, a furnace's cobble dug out of a fresh hole 130 from his mine)
                   if (fd != null && !g.commandActive && g.getFoodData().getFoodLevel() >= 18 && Kit.food(g) >= 4) { int raws = g.inventory.count(x -> x.get(net.minecraft.core.component.DataComponents.FOOD) != null && rawOrBad(level, x) && !x.is(Items.ROTTEN_FLESH) && !x.is(Items.SPIDER_EYE)); boolean furnaceBy = reachableFurnace(g, level, g.blockPosition(), 16) != null;
                     if (raws < 8 && !furnaceBy && !Kit.cooksRaw(g)) return "done: " + raws + " raw food isn't worth a furnace out here (fed, cooked food on me): it cooks at my furnaces back home"; } } // (only the kit's own pick of cooking his raw overrides it: its ask for 10 beef from a hunt made a furnace out here for 2 salmon, stage 511) // (4+ cooked meals only: with 3 the pearl hunt refused "under 4 meals" and this refused the cooking, three plans in 14 s, 11:18 11-05, stage 723)
@@ -4666,9 +4669,9 @@ public final class ClaudeLife {
             case "errand": return Errand.run(g, player, st); // their give asks, one errand: on hand now, the rest made and brought in one delivery
             case "give": {
                 if (!g.commandActive && Errand.isOpen(g)) return Errand.fromPlan(g, player, st); // a plan step for what they asked him for (the queue lost, the planner carrying on): the open errand's
-                if (!g.commandActive) return "done: nobody asked me for my " + target + ": keeping it (a give is only for when they ask for it)"; // 03:34 his own plan tossed them all 9 of his diamonds after "they're on me"; nobody had asked
+                if (!g.commandActive && Errand.theirs(g, item(target)) == 0 && !Errand.forThem(g.playerGoal)) return "done: nobody asked me for my " + target + ": keeping it (a give is only for when they ask for it)"; // 03:34 his own plan tossed them all 9 of his diamonds after "they're on me"; nobody had asked
                 if (player.isSpectator() && !g.commandActive) return "done: they're spectating, nothing can be handed over; keeping it"; // (the planner had him walk his new bucket over to a spectator: theirs to ask for, never his idea)
-                Item item = item(target);
+                Item item = giveItem(target);
                 if (item != null && g.inventory.count(t -> t.is(item)) < Math.max(1, count)) { String fetch = fromMyChests(g, level, t -> t.is(item), st); if (fetch != null) return fetch; } // his chests are his inventory: what they ask for that's stored, he goes and gets first (the user: "a stack of copper from one of your chests", 531 raw copper 13 blocks off, and he went to mine it)
                 if (item != null && g.inventory.count(t -> t.is(item)) == 0) for (var sp0 : com.claudemod.entity.life.ChestLedger.where(g, level, t -> t.is(item))) return "failed: my " + target + " is in my chest at " + sp0.pos().toShortString() + " but I couldn't get to it just now; I'll try that chest again in a few minutes (don't mine or craft a substitute)"; // the truth: it's there, the way failed (it said "you don't have it" and the plan went off to mine copper)
                 if (item == null || g.inventory.count(t -> t.is(item)) == 0) return "failed: you don't have " + target + " on you or in your chests";
@@ -7056,6 +7059,12 @@ public final class ClaudeLife {
     private static java.util.Map<Item, Integer> jobStart() { if (jobStart == null) jobStart = new java.util.HashMap<>(); return jobStart; }
 
     /** "+2 chest, -8 planks" since the job started ("nothing" if it didn't change). */
+    /** What he tossed to them since their job began (the tosses themselves, WorkGoal.doToss), for his report. */
+    private static String handedOver(ClaudeEntity g) {
+        StringBuilder sb = new StringBuilder();
+        for (var e : g.lastGiven.entrySet()) if (e.getValue() >= g.playerGoalTick) sb.append(sb.length() == 0 ? "" : ", ").append(Crafting.name(e.getKey()));
+        return sb.length() == 0 ? "nothing (nothing was tossed to them)" : sb.toString();
+    }
     private static String inventoryChange(ClaudeEntity g) {
         java.util.Map<Item, Integer> now = new java.util.HashMap<>();
         for (var it : g.getInventory().items) if (!it.isEmpty()) now.merge(it.getItem(), it.getCount(), Integer::sum);
@@ -9471,6 +9480,7 @@ public final class ClaudeLife {
         int held = g.inventory.count(s0 -> logs ? s0.is(ItemTags.LOGS) : s0.is(it));
         return held >= Math.max(1, count) ? held + " " + target + " on him already" : null;
     }
+    static Item giveItem(String t) { Item i = item(t); return i != null ? i : Knowledge.potionItem(t); } // ("give awkward_potion": the bottle it comes in)
     static Item item(String t) {
         var rl = t == null ? null : t.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(t) : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; /* (another mod's item by its full id, "create:shaft") */ // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)
         var it = BuiltInRegistries.ITEM.getOptional(rl);
@@ -14362,7 +14372,9 @@ public final class ClaudeLife {
      * not in danger, and the goal is short and single ("get wood", not "get iron then build a house and...").
      */
     /** How long he waits on the planner: 45 s for a plan, 250 s for a think-through (120 s a try, one retry). */
-    static int planWait(ClaudeEntity g) { return g.thinkingThrough ? 20 * 250 : 20 * 45; }
+    static int planWait(ClaudeEntity g) { return g.thinkingThrough ? 20 * 250 : freshOrder(g) ? 20 * 130 : 20 * 45; } // (their fresh order: the whole plan call, 120 s, a plan that writes a design takes most of a minute; his own plans: 45 s as ever)
+    /** Their order, given in the last two minutes: its plan is waited out and, failed, made again, before any chore of his own. */
+    static boolean freshOrder(ClaudeEntity g) { return g.playerGoal != null && !g.playerGoal.isBlank() && g.tickCount - g.playerGoalTick < 20 * 120; }
     private static boolean simpleToPlan(ClaudeEntity g, ServerPlayer player) {
         if (!g.failCount.isEmpty() || inDanger(g, player)) return false;
         String goal = (g.playerGoal.isBlank() ? g.goal : g.playerGoal).toLowerCase();
@@ -14639,7 +14651,8 @@ public final class ClaudeLife {
         String turn = Persona.lineTurn(player.getGameProfile().getName(),
                 "you just finished the thing they asked you to do. what happened: " + results
                         + ". what actually changed in your inventory during it: " + inventoryChange(g)
-                        + ". only claim what that shows (if what they wanted isn't in it, it didn't work: say so). tell them in one short casual chat line, like a player would (\"got 6 coal\", \"here's your pick\"). no internal details"
+                        + ". what you handed over to them during it: " + handedOver(g)
+                        + ". only claim what that shows (if what they wanted isn't in it, it didn't work: say so; \"here's your X\" only for an X handed over: one still in your pack is \"made it, want it?\" at most). tell them in one short casual chat line, like a player would (\"got 6 coal\", \"here's your pick\"). no internal details"
                         + " (no step names, counts of what you're missing, or what failed along the way); honest about the result.");
         ClaudeApi.line(player, truth, turn).whenComplete((speech, err) -> player.server.execute(() -> {
             if (err != null) return;
@@ -14711,7 +14724,7 @@ public final class ClaudeLife {
                 .matcher(raw.toLowerCase());
         if (!m.find()) return false;
         String what = (m.group(1) != null ? m.group(1) : m.group(2)).trim().replaceAll("\\s+(pls|please|now|bro|dude)$", "");
-        if (what.isBlank() || what.equals("it") || what.equals("that")) return false; // too vague: the reply should have asked
+        if (what.isBlank() || what.matches("(it|that|this|them|those|these)\\b.*")) return false; // too vague: the reply should have asked ("give it back": no item called 'it back')
         Item item;
         if (what.matches("food|something to eat|meat|steak|grub")) {
             item = foodToEat(g, true);
@@ -15467,7 +15480,7 @@ public final class ClaudeLife {
     public static String dragonFact(ClaudeEntity g) { var end = g.getServer() == null ? null : g.getServer().getLevel(net.minecraft.world.level.Level.END); var f = end == null ? null : end.getDragonFight();
         return "THE DRAGON: " + (f != null && f.hasPreviouslyKilledDragon() ? "beaten before in this world" : "never beaten in this world (nobody has won the End fight here)") + "\n"; }
     /** His open window as he reads it, and the mods in the game (their things are his to look up and use). */
-    static String handsFacts(ClaudeEntity g) { String w = Hands.describe(g), m = Knowledge.modsLine(); return (w.isEmpty() ? "" : w + "\n") + (m == null ? "" : m); }
+    static String handsFacts(ClaudeEntity g) { String w = Hands.describe(g), m = Knowledge.modsLine(), s = Hands.inSight(g), th = Errand.theirsLine(g); return (w.isEmpty() ? "" : w + "\n") + (s.isEmpty() ? "" : s + "\n") + (th.isEmpty() ? "" : th + "\n") + (m == null ? "" : m); }
     public static String situation(ClaudeEntity g, ServerPlayer player) {
         BlockPos bed = bed(player);
         BlockPos home = PlayerProfile.baseOrigin(player);

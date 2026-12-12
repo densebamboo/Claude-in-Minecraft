@@ -87,7 +87,9 @@ public final class LessonWords {
     static final Pattern COUNT = Pattern.compile("\\b(mine|dig|collect|make|get|break|gather|grab|farm)\\s+(?:out\\s+|up\\s+|me\\s+|another\\s+)?(\\d+)\\b(?:\\s+more)?(?:\\s+(?:of\\s+(?:them|those|these|it)|([a-z_]+(?:\\s+[a-z_]+)?)))?");
     static final Pattern CONTINUE = Pattern.compile("\\b(continu(?:e|ing)|keep going|carry on|carrying on|resume|let'?s go on|back to the lesson|where we left off)\\b");
     static final Pattern MOVE_OFF = Pattern.compile("\\b(come (?:here|over|with me|back)|follow me|get out|leave (?:the|it|this|that)|lesson('?s| is)? (?:over|done)|you can go)\\b");
-    static final Pattern GIVE = Pattern.compile("\\b(give|hand|bring|pass|toss|throw|send|deliver)\\b|\\b(for|to) me\\b|\\b(get|grab|fetch) me\\b|\\b(can|could|may) i (have|get)\\b|\\bi need(?! you\\b)\\b");
+    /** Their words ask for something to end in their hands ("make me a pick", "bring wood", "give it back", "for us"). */
+    public static boolean asksHandOver(String words) { return words != null && GIVE.matcher(norm(words)).find(); }
+    static final Pattern GIVE = Pattern.compile("\\b(give|hand|bring|pass|toss|throw|send|deliver)\\b|\\b(for|to) (me|us)\\b|\\b(get|grab|fetch|make|craft|cook|smelt|bake|brew|find|mine|dig|chop|buy|enchant|repair|grow|catch) (me|us)\\b|\\b(can|could|may) i (have|get)\\b|\\bi need(?! you\\b)\\b");
     static final Pattern GRAB = Pattern.compile("\\b(grab|get|take|fetch|pull|pick up)\\b");
     static final Pattern STACKS = Pattern.compile("\\b(a couple|couple|a few|few|a|one|two|three|four|five|\\d+)\\s+(?:of\\s+)?stacks?\\b|\\b(a couple|a few)\\b");
     /** "a couple (stacks)" = 2 stacks, "a few" = 3, "N stacks", "a stack" = 1: the count in items; 0: none said. */

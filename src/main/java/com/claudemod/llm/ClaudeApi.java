@@ -250,7 +250,7 @@ public final class ClaudeApi {
     public static java.nio.file.Path captureDir() { return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("claude-capture"); }
     static boolean capturing() { return java.nio.file.Files.isDirectory(captureDir()) && CAPTURED.get() < 120; }
     /** The review runs in the background with nothing waiting on it and took 14-19 s when it got through (live 11-05: every call after 03:04 hit the shared 20 s limit), so it gets 120 s. */
-    static long timeoutMs(JsonObject schema) { return schema == REVIEW_SCHEMA || schema == THINK_SCHEMA ? 120_000 : Config.REQUEST_TIMEOUT_MS.get(); }
+    static long timeoutMs(JsonObject schema) { return schema == REVIEW_SCHEMA || schema == THINK_SCHEMA ? 120_000 : schema == PLAN_SCHEMA ? Math.max(120_000, Config.REQUEST_TIMEOUT_MS.get()) : Config.REQUEST_TIMEOUT_MS.get(); } // (a plan: in the background too, and one that writes a design runs past 20 s; a config written under the old 20 s default still holds it, and both tries of the piston door's plan timed out, request bench 8)
 
     public static String kindOf(JsonObject schema, String effort) {
         return schema == PLAN_SCHEMA ? "plan-" + effort : schema == THINK_SCHEMA ? "think" : schema == SPEECH_SCHEMA ? "chat" : schema == LINE_SCHEMA ? "line" : schema == READ_SCHEMA ? "notes" : schema == REVIEW_SCHEMA ? "review" : "other";
@@ -302,7 +302,7 @@ public final class ClaudeApi {
         body.add("messages", messages);
         body.add("output_config", effort);
         // Thinking counts toward max_tokens; reply length is held by the prompt and cleanReply's cap.
-        body.addProperty("max_tokens", schema == REVIEW_SCHEMA || schema == THINK_SCHEMA ? 16000 : 8192); // (8192: live 12-04 a plan's thinking took all 4096 and no plan came back) // room for thinking plus the answer; only used tokens are billed (a review of 5 minutes ran past 4096)
+        body.addProperty("max_tokens", schema == REVIEW_SCHEMA || schema == THINK_SCHEMA || schema == PLAN_SCHEMA ? 16000 : 8192); // (a plan too: one that designs a build thought through all 8192 and came back with no plan, stop_reason=max_tokens, request bench 8; only used tokens are billed) // (8192: live 12-04 a plan's thinking took all 4096 and no plan came back) // room for thinking plus the answer; only used tokens are billed (a review of 5 minutes ran past 4096)
         return body;
     }
 

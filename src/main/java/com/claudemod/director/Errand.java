@@ -69,7 +69,7 @@ public final class Errand {
     private static Map<UUID, State> last() { if (last == null) last = new HashMap<>(); return last; }
 
     // ---------------------------------------------------------------- for the tests and the truth block
-    public static void reset(ClaudeEntity g) { open().remove(g.getUUID()); last().remove(g.getUUID()); }
+    public static void reset(ClaudeEntity g) { open().remove(g.getUUID()); last().remove(g.getUUID()); THEIRS.remove(g.getUUID()); }
     private static State any(ClaudeEntity g) { State e = open().get(g.getUUID()); return e != null ? e : last().get(g.getUUID()); }
     public static boolean isOpen(ClaudeEntity g) { return open().containsKey(g.getUUID()); }
     /** An open errand that asked for diamonds (or diamond gear): those are theirs. */
@@ -274,8 +274,31 @@ public final class Errand {
         return "gave them what I could (" + (given(e).isEmpty() ? "nothing" : given(e)) + "); couldn't get " + String.join(", ", shortOf);
     }
 
+    // ---------------------------------------------------------------- what they handed him
+    private static final Map<UUID, Map<Item, Integer>> THEIRS = new HashMap<>(); // shortcut: not saved across a restart; save it with the errand once a held item must outlive one
+    /** A drop a player threw that he picked up (OwnEvents.onPickup): theirs until it goes back or they say keep it. */
+    public static void handed(ClaudeEntity g, Item item, int n) {
+        THEIRS.computeIfAbsent(g.getUUID(), k -> new LinkedHashMap<>()).merge(item, n, Integer::sum);
+        ClaudeMod.LOGGER.info("[Claude errand] they tossed him {} {}: noted as theirs (Errand.handed)", n, Crafting.name(item));
+    }
+    /** How many of that item in his pack came from their hands. */
+    public static int theirs(ClaudeEntity g, Item item) {
+        Map<Item, Integer> m = THEIRS.get(g.getUUID()); Integer n = m == null ? null : m.get(item);
+        return n == null ? 0 : Math.min(n, g.inventory.count(t -> t.is(item)));
+    }
+    /** The fact line for his chat and his planner: what of theirs he holds. Empty when nothing. */
+    public static String theirsLine(ClaudeEntity g) {
+        Map<Item, Integer> m = THEIRS.get(g.getUUID()); if (m == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Item it : new ArrayList<>(m.keySet())) { int n = theirs(g, it); if (n <= 0) { m.remove(it); continue; } sb.append(sb.length() == 0 ? "" : ", ").append(n).append(' ').append(Crafting.name(it)); }
+        return sb.length() == 0 ? "" : "THEY TOSSED YOU, AND IT'S IN YOUR PACK NOW: " + sb + ". Theirs unless they said keep it: \"my X\", \"this\", \"these\" in what they ask is one of these, the work they ask is done on it, and it goes back to them (give) when the job is done or they ask.";
+    }
+    /** Their words ask for something to end in their hands ("make me a pick", "bring wood", "give it back", "for us"): a give in his own plan for that job is one they asked for. */
+    public static boolean forThem(String words) { return com.claudemod.entity.life.LessonWords.asksHandOver(words); } // (the one judge of that: LessonWords.GIVE)
+
     /** The hand-over happened (WorkGoal.doToss): counted toward the errand. */
     public static void tossed(ClaudeEntity g, Item item, int n) {
+        { Map<Item, Integer> m = THEIRS.get(g.getUUID()); if (m != null && n > 0) m.computeIfPresent(item, (k, v) -> v > n ? v - n : null); } // (theirs, gone back)
         State e = open().get(g.getUUID());
         if (e == null || n <= 0) return;
         if (e.food > e.foodGiven && proper(g.serverLevel(), item) && !wants(e).containsKey(item)) e.foodGiven += n;
@@ -337,6 +360,7 @@ public final class Errand {
             kinds.addAll(rest);
             int total = 0; for (Item f : kinds) total += have(g, f);
             int k = foodKeep(g, level), spare = Math.max(0, total - k);
+            ClaudeMod.LOGGER.info("[Claude errand #{}] food owed {}: {} on him, hunger {}, his own keep {}{} (Errand.plan)", e.id, fo, total, g.getFoodData().getFoodLevel(), k, g.isUsingItem() ? ", eating " + Crafting.name(g.getUseItem().getItem()) : "");
             for (Item f : kinds) { if (fo <= 0 || spare <= 0) break; int n = Math.min(Math.min(fo, spare), have(g, f)); if (n > 0) { p.give.merge(f, n, Integer::sum); fo -= n; spare -= n; } }
             if (fo > 0 && k > 0 && total > 0) p.kept.add("keeping " + Math.min(total, k) + " food (" + (g.getFoodData().getFoodLevel() < 20 ? "hunger " + g.getFoodData().getFoodLevel() + ": his own next meals" : "nothing on him or in his chests to cook more from") + ")");
             if (fo > 0) fo -= fromChests(g, level, s -> proper(level, s.getItem()), fo, them, p);

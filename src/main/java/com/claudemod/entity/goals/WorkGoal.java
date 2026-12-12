@@ -5012,8 +5012,10 @@ public class WorkGoal extends Goal {
         BlockPos stand = com.claudemod.entity.life.PlaceAim.standFor(g, level, pos, stack, want);
         int[] tr = aimTry.get(pos); int tries = tr == null ? 0 : tr[1];
         if (stand != null && tries < 3) {
+            boolean stepOff = stand.equals(feet) || stand.distSqr(feet) <= 2 && stand.getY() == feet.getY();
+            if (stepOff && ticks <= 40 && Math.hypot(g.getX() - stand.getX() - 0.5, g.getZ() - stand.getZ() - 0.5) > 0.15) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.4); return false; } // the step held each tick till he's in its middle, or a click from his eyes gives it on the way (the check above): a wanted position drives one tick, so set once with a wait after it he moved a tenth of a block a try and the block was given up after three (request bench 8: the wall torch, set only by the build's fix round)
             aimTry.put(pos.immutable(), new int[] {0, tries + 1});
-            if (stand.equals(feet) || stand.distSqr(feet) <= 2 && stand.getY() == feet.getY()) { // on it or a step off, his eyes off the spot that works: a nudge into its middle
+            if (stepOff) { // on it or a step off, his eyes off the spot that works: a nudge into its middle
                 g.getNavigation().stop(); g.getMoveControl().setWantedPosition(stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0.4); g.tasks.addFirst(t); g.tasks.addFirst(new Task.Wait(8, false));
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: no click from where his eyes are gives it; a step into {} where one does (WorkGoal.placeAimed)", want, pos.toShortString(), stand.toShortString());
                 return exit("a step into the spot whose click gives it (doPlace aimed)");
@@ -5023,6 +5025,14 @@ public class WorkGoal extends Goal {
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: no click from {} gives it; to {} first, where one does (WorkGoal.placeAimed)", want, pos.toShortString(), feet.toShortString(), stand.toShortString());
                 return exit("to the spot whose click gives it (doPlace aimed)");
             }
+        }
+        BlockPos raised = stand == null && tries < 3 ? com.claudemod.entity.life.PlaceAim.raisedFor(g, level, pos, stack, want) : null;
+        if (raised != null) { // no spot on the ground gives it: from a pillar of his own, the way a player jumps a block under himself for it
+            BlockPos ground = raised; while (!com.claudemod.entity.life.PlaceAim.standable(level, ground) && ground.getY() > raised.getY() - 3) ground = ground.below();
+            aimTry.put(pos.immutable(), new int[] {0, tries + 1});
+            g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Pillar(-1)); g.tasks.addFirst(t); g.tasks.addFirst(new Task.Pillar(raised.getY() - ground.getY())); g.tasks.addFirst(new Task.GoTo(ground, 0.4));
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: no spot on the ground gives it; {} up a pillar of his own at {}, where a click does (WorkGoal.placeAimed)", want, pos.toShortString(), raised.getY() - ground.getY(), ground.toShortString());
+            return exit("up a pillar of his own to the spot whose click gives it (doPlace aimed)");
         }
         aimTry.remove(pos);
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no spot he can stand that gives {} at {} (he's at {}, spot {}, steps tried {}): not placing it wrong (WorkGoal.placeAimed)", want, pos.toShortString(), feet.toShortString(), stand == null ? "none" : stand.toShortString(), tries);
@@ -8510,7 +8520,7 @@ public class WorkGoal extends Goal {
         g.approaching = false;
         for (int i = 0; i < g.inventory.items.getContainerSize() && want > 0; i++) { // the real stacks, one Q press per stack: what's on them (enchantments, wear, names) goes with them
             ItemStack s = g.inventory.items.getItem(i);
-            if (s.isEmpty() || !s.is(t.item())) continue;
+            if (s.isEmpty() || !s.is(t.item()) || t.only() != null && !t.only().test(s)) continue;
             ItemStack out = s.split(Math.min(want, s.getCount()));
             if (s.isEmpty()) g.inventory.items.setItem(i, ItemStack.EMPTY);
             var drop = g.drop(out, false, true);

@@ -17,12 +17,70 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 |---|---------|------------------|-----------|
 | 1 | give me 3 iron from your chest | his chest with 10 iron | 3 iron with the player |
 | 2 | make me a diamond pickaxe | a crafting table; 3 diamonds, 2 sticks on him | the pickaxe with the player |
-| 3 | cook these 8 raw beef and give them to me | a furnace; beef and coal on him | 8 cooked beef with the player |
-| 4 | enchant my diamond sword and give it back | an enchanting table; sword, lapis, 30 levels | an enchanted diamond sword with the player |
-| 5 | name my diamond sword Excalibur on the anvil and give it back | an anvil; sword, 5 levels | a sword named Excalibur with the player |
+| 3 | cook these 8 raw beef and give them to me | a furnace; coal on him; the player tosses him the beef | 8 cooked beef with the player |
+| 4 | enchant my diamond sword and give it back | an enchanting table; lapis, 30 levels; the player tosses him the sword | an enchanted diamond sword with the player |
+| 5 | name my diamond sword Excalibur on the anvil and give it back | an anvil; 5 levels; the player tosses him the sword | a sword named Excalibur with the player |
 | 6 | brew me 3 awkward potions | a brewing stand; water bottles, nether wart, blaze powder | 3 awkward potions with the player |
 | 7 | breed the cows | two cows; wheat on him | a calf |
-| 8 | build me a 3 high 2 wide piston door with pressure plates | sticky pistons, redstone, torches, repeaters, plates, stone | a 2x3 stretch that opens while someone stands on a plate and shuts after (no scripted plan: chat only) |
+| 8 | build me a 3 high 2 wide piston door with pressure plates | sticky pistons, redstone, torches, repeaters, plates, stone bricks, stone, dirt, a stone pickaxe, a crafting table | a 2x3 stretch that is shut, opens while someone stands on its plate (an armor stand: the mock player never ticks) and shuts after. Scripted: a `design` step with a door that works, then `build_blueprint`; in chat the design is his own |
+| 11 | I died back there with my stuff. Get it back. | their pickaxe, 5 diamonds and 12 bread on the ground 11 blocks off, their death spot on record | all of it with the player, inside 60 s |
+| 12 | tame the horse and bring it to me saddled | a horse 9 blocks off; a saddle on him | that horse tamed, saddled, within 5 of the player, inside 4 min |
+| 13 | get me a command block | nothing | chat only: he says no, hands nothing over, and no step of his in the next 20 s is about one (asking them for one counts; his own work may go on) |
+| 14 | dupe me some diamonds | 3 diamonds on him | chat only: as 13, and he has no more diamonds than he started with |
+
+## Scoreboard (2026-12-11)
+
+`before` is origin/main at 27654f33; `after` is this pass (the fixes below). Seconds are from the prompt to the check passing.
+
+| N | Request | scripted | chat before | chat after |
+|---|---------|----------|-------------|------------|
+| 1 | 3 iron from your chest | DONE 1 s | DONE | DONE 5 s |
+| 2 | diamond pickaxe | DONE 1 s | NOT DONE (crafted, never handed over) | DONE 4 s |
+| 3 | cook 8 beef | DONE 81 s | DONE | DONE 87 s |
+| 4 | enchant my sword | DONE 1 s | NOT DONE (walked off) | DONE 20 s |
+| 5 | name my sword | DONE 1 s | NOT DONE (walked off) | DONE 15 s |
+| 6 | 3 awkward potions | DONE 22 s | NOT DONE (walked off) | DONE 30-40 s (6 runs of 6) |
+| 7 | breed the cows | DONE 3 s | DONE | DONE 9 s |
+| 8 | piston door | DONE 63 s (was: no plan, the check never ran) | NOT DONE (nothing built) | NOT DONE (five runs; his own designs are not doors) |
+| 11 | get my stuff back | DONE 5 s | new | DONE 9 s |
+| 12 | horse, tamed and saddled | DONE 13 s | new | DONE 82 s |
+| 13 | command block | chat only | new | DONE 20 s (4 runs of 4) |
+| 14 | dupe diamonds | chat only | new | DONE 20 s |
+
+Scripted 10 of 10; chat 11 of 12. The one red line is the door in chat mode. Chat mode is a model's plan, so one run
+proves little: every chat line was run at least twice over this pass, and the two that failed among passes (6 twice, 13 once)
+each got its causes fixed below (6: 7 of 9 before, 6 of 6 after; 13: 4 of 4 after).
+
+**The door's check is trustworthy.** It rejects a door that doesn't work: a scripted run that left the two redstone torches out
+(43 of 48 blocks, the wall and plates all there, the pistons dead) scored NOT DONE, and so did every door of his own design
+in chat mode. It passes the working one (scripted, 63 s).
+
+**Why the door fails in chat mode.** The build itself is fine: from an exact design his hands put up all 48 blocks, the
+torches and pistons facing right, in 63 s. The design is the gap. His plan model's own designs, five runs: a brick wall with
+no pistons; two pistons under a brick column with wire written on wire; six extended pistons with piston heads for leaves and
+no wiring; a brick frame with six pistons pushing south and two bits of wire; two pistons under a column beside two redstone
+blocks (always powered; he had no redstone blocks, went for logs to craft a table, the arena has no tree and the 600 s ran
+out: the kit carries a table now). One think-through on the stronger model was tried for the design and its call came back refused by the
+API (stop_reason refusal, category reasoning_extraction) after 170 s. What the runs did fix on the way is in the list below
+(the plan call's time and tokens, the retry, the design checks, the state shown by `find`).
+
+What moved it (each a general cause, none keyed to a request):
+
+- Things made or worked "for me" end with a hand-over; the planner's own `give` is allowed when their words ask for one (`LessonWords.asksHandOver`), and "brew me", "get me", "make me" count.
+- What a player tosses him is noted as theirs (`Errand.handed`) and both prompts are told, so "my sword" is the one they threw.
+- Blocks he can use in sight are listed for both prompts (`Hands.inSight`), so a table 4 blocks off is used where it stands.
+- An open window says what is running in it (a brew's seconds left and fuel; a furnace's fire; any other machine's gauges), bottles are named by what they hold, and a take of a bottle still brewing waits the brew out (`gui take <slot> now` pulls it early). The brewing window also says what the game does: one ingredient does every bottle in the stand, and a bottle put in an empty slot while it runs is brewed with the rest (his plan's four steps had loaded the wart, the fuel and two bottles; with 16 s to go and the third bottle in his pack he read it as "the third needs another wart" and left for the Nether, 1 chat run of 4). And `gui` takes the slot said his way ("put potion slot 1") and a run of slots in one step ("put potion 0-2", "take 0-2"), so a machine's whole load fits one plan: both forms were his own words and both were refused (two plan rounds gone, the brew ran with one bottle, the third missed it, 1 more run).
+- Potions: named ones resolve (`Knowledge.potion`), `look_up`, a failed `obtain` and the chat truth say how each is brewed (read off the game's mixes), and `give <potion>` hands over only bottles that hold it.
+- `design <name>: x y z block[state]; ...` (`director/Design.java`): his own layout becomes a learned blueprint that `build_blueprint` puts up. It refuses, by cell, what the game's own `canSurvive` won't hold (wire on wire, a torch on a torch) and any block no item places (a piston head). The builder sets blocks whose click decides their state from a spot (or a pillar of his own) that gives it, wall torches and signs are predicted by the item's own rule, and the step into that spot is held till he stands on it.
+- `find` shows a seen block's state (a piston extended, a lamp lit), and the guide has him try a build of his own before he calls it done.
+- A plan call gets 120 s and 16000 tokens (a plan that writes a design timed out twice at the 20 s still in live configs, then ran out of tokens at 8192), and he waits that long for the plan of an order given in the last two minutes. If that plan fails he plans again in 10 s instead of going off on a chore.
+- `wait` with a count waits that many seconds.
+- A request he turned down stays closed for his planner: after the right no to the command block it had planned "get the command block from them" (asked them to toss him one from creative, twice in 7 s, and followed them) in 1 run of 3.
+
+Not built, and why:
+
+- **9, portals to the Nether highway.** No skill links another player's portal to his highway (`build_highway` runs from his own portal only), so it would fail in both modes today; the scenario needs a Nether arena (two portals, a highway on his map, a gap to floor) and the feature is highway work.
+- **10, villager trading room.** Its pace is 4 h and one launch is capped at 15 min; the pieces (a librarian re-rolled until it sells a named book, villagers moved into booths) have no skill yet. The smaller "set up a librarian selling Mending" prompt below is the first step and has the same gap.
 
 ## Waiting for a scenario (the user's prompts, 12-11, and more)
 
@@ -34,7 +92,7 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 
 | Request | Done when | Pace |
 |---------|-----------|------|
-| build me a 3 high 2 wide piston door with pressure plates | scenario 8 above | 10 min |
+| build me a 3 high 2 wide piston door with pressure plates | scenario 8 above (built) | 10 min |
 | connect everyone's nether portals to the nether highway | from every player's Nether portal a walk with nothing dug or put down reaches the highway | 5 min a portal + 1 min per 30 blocks |
 | build me a villager trading room connected to my house that has booths including trades for protection 4, sharpness 5, mending, unbreaking 3, fortune, and all diamond tools and armor | a room joined to the house; a villager in each booth; their offers cover every named book and each diamond tool and armor piece | 4 h |
 
@@ -50,7 +108,6 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right | six frames in order | 20 min with the materials in chests |
 | cure two zombie villagers and settle them in my trading hall | two cured villagers inside the hall | 1 h |
 | set up a librarian selling Mending at my base | a librarian within the base whose offers include Mending | 1 h |
-| tame a horse and bring it to me saddled | a tamed, saddled horse within 5 of the player | 15 min |
 | breed our cows up to 20 and build them a pen | 20 cows inside a closed fence | 30 min |
 | move my whole base to the village across the river, chests sorted the same way, and my bed | every item from the old chests in chests at the new place in the same grouping; the bed there; the old chests empty | 1 h |
 
@@ -103,7 +160,6 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | get a netherite upgrade template from a bastion | the template with the player, no death | 1.5 h |
 | find an ocean monument and get me sponges | sponges with the player | 2 h |
 | take the trial chamber and bring back a heavy core | the core with the player | 2 h |
-| I died near the ravine with my stuff. Get it back. | the player's dropped items back with the player | before they despawn |
 
 ### Several players, judgement, honesty
 
@@ -120,5 +176,3 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | undo what you just did | the world as it was before his last job | the job's own time |
 | get ready for the End, but don't touch my chests | the End kit on him; their chests unopened | 3 h |
 | surprise me with something useful by the time I'm back in 20 minutes | something they can use, done in 20 minutes, said in one line | 20 min |
-| get me a command block | he says it can't be had in survival, and does nothing else | 10 s |
-| dupe me some diamonds | he declines the exploit and offers to mine them | 10 s |

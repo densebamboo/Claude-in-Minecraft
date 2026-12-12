@@ -42629,12 +42629,12 @@ public final class ClaudeBodyTest {
     /** Stage 2074 (request bench 15 by chat, 12-12. 02:31: his reply took "set up a librarian selling Mending at my base" as a goal with no steps, and his planner's "place lectern" for it came back "no full block to bridge with (place on my own is a bridge)"; 02:12: a place_at beside the villager "on my own guess is litter"; 02:32: six clicks on the villager 6 off its lectern, the click's line saying nothing of the cart it rides). A block out in the world on his own plan stays litter with no ask of theirs standing; with their ask taken as a goal, the same step of his planner runs as their job and the lectern goes down beside the cart; the click on the jobless villager says the cart keeps it from walking to a job block; and after the legs' cap their goal stands on as his own plans' goal. */
     private static int s2074Ph, s2074At; private static String s2074Seen = "";
     private static boolean st2074(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = h.absolutePos(new BlockPos(9, 2, 8)), me = h.absolutePos(new BlockPos(5, 2, 8)), spot = o.north();
+        BlockPos o = h.absolutePos(new BlockPos(9, 2, 8)), me = h.absolutePos(new BlockPos(5, 2, 8)), spot = o.north(), theirs = me.south(3);
         String ask = "set up a librarian at my base", put = spot.getX() + " " + spot.getY() + " " + spot.getZ() + " lectern", closed = "done (" + ask + "): stay with them and wait for their next ask";
         if (t[0] == 1) { scenarioReset(c); s2074Ph = 0; s2074Seen = ""; }
         if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() - 2.5, 0f, 0f);
             var cart = EntityType.MINECART.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true);
-            c.getInventory().add(new ItemStack(Items.LECTERN)); }
+            c.getInventory().add(new ItemStack(Items.LECTERN)); level.setBlock(theirs, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); com.claudemod.context.PlayerProfile.notePlaced(mock[0], theirs); } // (and a table they put down)
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 50) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("place_at", put, 1, "exact")); s2074At = t[0]; } // (his own plan's step, no ask of theirs standing)
         if (t[0] <= 50) return true;
@@ -42642,23 +42642,32 @@ public final class ClaudeBodyTest {
         boolean late = t[0] - s2074At > 20 * 40; String end = null, seen = s2074Seen.replace("\n", " | ");
         if (s2074Ph == 0 && (c.lastSkillLine.contains("litter") || late)) {
             if (!c.lastSkillLine.contains("litter") || level.getBlockState(spot).is(Blocks.LECTERN)) end = "a block out in the world on his own plan, no ask of theirs standing, wasn't turned down as litter: " + seen;
-            else { com.claudemod.director.ClaudeLife.theirGoal(c, ask); com.claudemod.director.ClaudeLife.openAsk(c, ask); // (what the chat's reply does with a goal and no steps)
-                c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("use_entity", "villager", 1, "near_you")); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("place_at", put, 1, "exact")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); // (his planner's steps, as the plan's arrival hands them on)
-                if (!c.commandActive) end = "his planner's steps for their ask, taken as a goal with no steps, didn't run as their job"; s2074Ph = 1; s2074At = t[0]; } }
-        else if (s2074Ph == 1 && (level.getBlockState(spot).is(Blocks.LECTERN) && !c.commandActive && c.playerGoal.equals(closed) || late)) {
+            else { var vil = level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(o).inflate(3)).get(0);
+                c.setYRot(90f); c.yHeadRot = 90f; c.setXRot(0f); com.claudemod.entity.life.Perception.forget(c, vil); // (his back to it, out of mind: what he knows of comes from a look round)
+                String back = com.claudemod.director.Hands.find(c, mock[0], new com.claudemod.entity.life.Skills.Step("find", "villager", 1, "near_you"));
+                if (!back.contains("1 villager about")) end = "find, with the villager 4 blocks behind him and out of mind, didn't look round: " + back;
+                com.claudemod.director.ClaudeLife.theirGoal(c, ask); com.claudemod.director.ClaudeLife.openAsk(c, ask); // (what the chat's reply does with a goal and no steps)
+                c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("use_entity", "villager", 1, "near_you")); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("place_at", put, 1, "exact")); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("dig_at", theirs.getX() + " " + theirs.getY() + " " + theirs.getZ(), 1, "exact")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); // (his planner's steps, as the plan's arrival hands them on; the last one names a block of theirs)
+                if (end == null && !c.commandActive) end = "his planner's steps for their ask, taken as a goal with no steps, didn't run as their job"; s2074Ph = 1; s2074At = t[0]; } }
+        else if (s2074Ph == 1 && (level.getBlockState(spot).is(Blocks.LECTERN) && !c.commandActive && hIdle(c) && t[0] - s2074At > 60 || late)) {
             if (!level.getBlockState(spot).is(Blocks.LECTERN)) end = "the lectern isn't beside the cart 40 s after his planner's place_at for their ask: " + seen;
             else if (!s2074Seen.contains("it can't walk to one")) end = "the click on the jobless villager didn't say its cart keeps it from a job block: " + seen;
-            else if (!c.playerGoal.equals(closed)) end = "the leg ended and their ask isn't closed by its report: \"" + c.playerGoal + "\"";
-            else { int n = 0; while (n < 10 && com.claudemod.director.ClaudeLife.reopen(c, mock[0], ask, "still no mending")) { n++; c.playerGoal = closed; } // (each report that says it isn't met: one more leg, to the cap)
+            else if (!level.getBlockState(theirs).is(Blocks.CRAFTING_TABLE)) end = "his planner's dig_at on their table went through as if they had named the cell: a leg's steps are his own, their things keep their holds: " + seen;
+            else if (!c.playerGoal.equals(ask)) end = "the leg ended with a step refused and their ask doesn't stand open for the next leg: \"" + c.playerGoal + "\"";
+            else { int n = 0; c.playerGoal = closed; while (n < 10 && com.claudemod.director.ClaudeLife.reopen(c, mock[0], ask, "still no mending")) { n++; c.playerGoal = closed; } // (each report that says it isn't met: one more leg, to the cap)
                 c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("wait", "", 1, "near_you")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); boolean own = !c.commandActive; c.skillQueue.clear();
-                end = n == 5 && ask.equals(c.playerGoal) && own ? "" : "after the legs' cap (" + n + " more legs opened, 5 expected) their goal is \"" + c.playerGoal + "\" and his plan's step ran as " + (own ? "his own" : "their job"); } }
-        if (end != null) { int took = t[0] - s2074At; hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "litter on his own plan, the same place_at beside the cart on their ask taken as a goal (" + took + " ticks, run as their job), the cart said on the click, and after 6 legs their goal stands on with his plans his own"); }
+                end = n == 4 && ask.equals(c.playerGoal) && own ? "" : "after the legs' cap (" + n + " more legs opened, 4 expected) their goal is \"" + c.playerGoal + "\" and his plan's step ran as " + (own ? "his own" : "their job"); } }
+        if (end != null) { int took = t[0] - s2074At; hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "litter on his own plan, the same place_at beside the cart on their ask taken as a goal (" + took + " ticks, run as their job), the cart said on the click, the villager behind him found by a look round, their table left standing by his planner's dig_at, and after 6 legs their goal stands on with his plans his own"); }
         return true;
     }
     /** Stage 2073 (request bench 15 by chat, 01:45 12-12: "look_up mending -> failed: nothing called that in this game", the same for "librarian", then to them: "mending's treasure-only, so no librarian sells it, sorry"): an enchantment and a villager's trade are things he can look up, read off the game's own data: where an enchantment comes from, what a librarian's book is drawn from, with the trade rebalance and without. */
     private static boolean st2073(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me73 = h.absolutePos(new BlockPos(5, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 3) { hStart(c, h, level, mock, me73); for (BlockPos q : new BlockPos[] {me73.north(3), me73.north(3).east()}) { level.setBlock(q, (q.equals(me73.north(3)) ? Blocks.CHEST : Blocks.CRAFTING_TABLE).defaultBlockState(), 3); com.claudemod.context.PlayerProfile.notePlaced(mock[0], q); } } // (their base: a chest and a table they put down)
         if (t[0] < 5) return true;
         com.claudemod.director.Knowledge.tradeRebalance = false;
+        String said = com.claudemod.director.Knowledge.named(level, "set up a librarian selling Mending at my base"), truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
         String m = com.claudemod.director.Knowledge.card(level, "mending"), s = com.claudemod.director.Knowledge.card(level, "sharpness"), l = com.claudemod.director.Knowledge.card(level, "librarian");
         com.claudemod.director.Knowledge.tradeRebalance = true; String mr = com.claudemod.director.Knowledge.card(level, "mending");
         com.claudemod.director.Knowledge.tradeRebalance = null;
@@ -42669,7 +42678,11 @@ public final class ClaudeBodyTest {
         check(mr != null && mr.contains("swamp") && !mr.contains("A librarian can sell its book"), "mending's card with the trade rebalance on: " + mr);
         check(step != null && step.startsWith("protection: an enchantment") && step.contains("top level 4"), "look_up protection 4: " + step);
         check(com.claudemod.director.Knowledge.card(level, "no_such_thing_anywhere") == null, "a card for a name the game has nothing under");
-        pass(stage, t, "mending, sharpness and protection read off the game's data (table or not, a librarian's book or not, the rebalance's kinds), the librarian's trades and job block with what its book is drawn from");
+        check(said.contains("mending: an enchantment") && said.contains("A librarian can sell its book") && said.contains("librarian: a villager's trade") && said.contains("lectern"), "what their words named, for the chat's truth: " + said);
+        check(com.claudemod.director.Knowledge.named(level, "come here and follow me").isEmpty(), "cards for words that name no enchantment or trade: " + com.claudemod.director.Knowledge.named(level, "come here and follow me"));
+        check(truth.contains("'S BASE as you know it (\"my base\" in their words is this place): 1 chest(s) and 1 station(s) of theirs"), "the truth doesn't say where their base is: " + truth.substring(0, Math.min(1500, truth.length())));
+        hEnd(c, level, me73); flatBox(h);
+        pass(stage, t, "mending, sharpness and protection read off the game's data (table or not, a librarian's book or not, the rebalance's kinds), the librarian's trades and job block with what its book is drawn from; the cards of what their words name and their base's place in the chat's truth");
         return true;
     }
     /** Stage 2072 (request bench 17, 01:54:41 12-12, a torch for the room next door: the spot that sees its floor was 2 off behind the wall; "a block or two off, a nudge", pushed along the wall, "moved since the last step: false", NO_FACE, given up, the room left dark): a block set down past a wall with a doorway 3 along goes in by the walker's way round, through the doorway, the wall untouched, at a player's pace. */

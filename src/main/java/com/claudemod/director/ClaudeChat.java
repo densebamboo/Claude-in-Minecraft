@@ -81,6 +81,7 @@ public final class ClaudeChat {
         if (me != null && ask != null && NETHER_ASK.matcher(ask.toLowerCase()).find()) t += netherTalk(me) + "\n";
         if (me != null && ask != null && FALL_ASK.matcher(ask.toLowerCase()).find()) t += com.claudemod.entity.nav.Leaps.talk(me, player.level() == me.level() ? player.position() : null) + "\n"; // (the drops round him with their cost, worked out: "7 down is 4 HP")
         if (me != null) t += Knowledge.brewsNamed((ServerLevel) me.level(), ask);
+        if (me != null) t += Knowledge.named((ServerLevel) me.level(), ask);
         if (me != null) t += com.claudemod.entity.life.FortressFight.mobFacts(me, ask); // the dragon-path mobs near him or named: exact facts, never a guess (live ~17:00 "blazes despawn fast if they wander off")
         return t;
     }
@@ -194,6 +195,8 @@ public final class ClaudeChat {
         sb.append(Primitives.describe(c)); // the ore he saw with its spot, and his own patch sealing it (what dig_at / place_at need) // what he did himself, as facts (03:32 he left a diamond "no way to it" and told them he'd found no more)
         sb.append(com.claudemod.entity.life.Clocks.describe(c, level)); // the timers, exact (he told them drops "vanish after 3 min": it's 5)
         sb.append("YOUR PLACES (yours; you know where they are): ").append(places(c, level)).append(".\n");
+        if (c.level() == level) { com.claudemod.entity.life.BaseChoice.read(c, level, player); var tb = com.claudemod.entity.life.BaseChoice.theirs(c, level, player); // (their base by his owner book: "where's your base at?" three chat runs of five, standing 3 blocks from their chest and table; bench 15, 12-12)
+            if (tb != null) sb.append(tb.owner()).append("'S BASE as you know it (\"my base\" in their words is this place): ").append(tb.chests().size()).append(" chest(s) and ").append(tb.stations().size()).append(" station(s) of theirs round ").append(tb.centre().toShortString()).append(" (").append((int) Math.sqrt(tb.centre().distSqr(c.blockPosition()))).append(" blocks from you)").append(tb.bed() != null ? ", their bed at " + tb.bed().toShortString() : "").append(".\n"); }
         sb.append("YOUR TOTALS (on you + in your chests; use these numbers for \"how many X do you have\"): ").append(totals(c, level)).append(".\n");
         { String fz = com.claudemod.entity.life.Atlas.known(c, level, "fortress"); if (!fz.isEmpty()) sb.append("FORTRESSES YOU KNOW IN THIS WORLD (seen yourself or named to you; nearest first; the nearest is the one to go for): ").append(fz).append(".\n"); } // (World 15 23:51: \"no fortress in sight yet\" with one seen 94 off)
         { int free = 0; for (int i = 0; i < c.inventory.items.getContainerSize(); i++) if (c.inventory.items.getItem(i).isEmpty()) free++; sb.append("YOUR PACK THIS MOMENT (read now; say counts from here and YOUR TOTALS, never from an older line of yours): ").append(free).append(" free slot(s)").append(free == 0 ? ", full" : "").append(".\n"); } // (World 15 00:08: "pack's full" with 13 free, "11 rods" with 10)

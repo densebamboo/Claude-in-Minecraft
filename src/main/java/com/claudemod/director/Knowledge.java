@@ -287,7 +287,7 @@ public final class Knowledge {
             + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block it can walk to " + JOB_TAKE + ": " + String.join(", ", jobs) + ". " + JOB_DRAW) + ". ";
     }
     private static final String JOB_TAKE = "(it has the job once it stands within 2 blocks of the block; one that can't walk, riding a minecart or a boat or boxed in, needs the block set down right beside it)";
-    private static final String JOB_DRAW = "What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next, and one trade with it fixes its offers for good";
+    private static final String JOB_DRAW = "What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next; a trade with it locks the offers it has for good, so one trades only once it offers what is wanted";
 
     // ------------------------------------------------------------------ enchantments and villager trades by name
     /** Whether villager trades here are drawn by the trade-rebalance experiment. A test scene that draws the standard trades says so here; null: the world's own flag. */
@@ -317,6 +317,19 @@ public final class Knowledge {
             return sb.append("A book's enchantment goes onto an item at an anvil.").toString();
         }
         return null;
+    }
+    /**
+     * The cards of the enchantments and villager trades their words name: the chat knows what the game says of them before it
+     * answers, as with the potions (brewsNamed). (Bench 15 by chat, 03:07 12-12: "heads up villagers dont normally sell mending,
+     * its treasure only", said before any look_up, and no step taken.)
+     */
+    public static String named(ServerLevel level, String words) {
+        String w = " " + (words == null ? "" : words.toLowerCase().replaceAll("[^a-z]+", " ")) + " ";
+        List<String> cards = new ArrayList<>();
+        for (var x : level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders().toList()) { String p = x.key().location().getPath(); if (cards.size() < 6 && w.contains(" " + p.replace('_', ' ') + " ")) cards.add(enchant(level, p)); } // shortcut: a name that is also a plain word ("power the lamp") brings its card along, upgrade when one misleads a reply
+        for (var e : BuiltInRegistries.VILLAGER_PROFESSION.entrySet()) { String p = e.getKey().location().getPath(), q = " " + p.replace('_', ' ');
+            if (cards.size() < 8 && (w.contains(q + " ") || w.contains(q + "s "))) { String j = job(level, p); if (j != null) cards.add(j); } }
+        return cards.isEmpty() ? "" : "WHAT THE GAME SAYS OF THE ENCHANTMENTS AND VILLAGER TRADES THEY NAMED (read off its data; say nothing of them that goes against it):\n" + String.join("\n", cards) + "\n";
     }
     /** The enchantments a librarian's enchanted book is drawn from, by the game's own sets. */
     private static String bookDraw(ServerLevel level) {

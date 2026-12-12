@@ -97,6 +97,7 @@ public final class Consent {
     /** Their direct step names this cell: their order's step (dig_at / place_at x y z) with it in, or the lesson's. Null: no. */
     public static String theirStepNames(ClaudeEntity g, BlockPos cell) {
         if (!(g.commandActive || lesson(g)) || g.lastStep == null) return null;
+        if (!lesson(g) && com.claudemod.director.ClaudeLife.onLeg(g)) return null; // (a leg of his planner's for their open ask: the cell is his guess, not their word)
         return namesCell(g.lastStep.target(), cell) ? "their step " + g.lastStep.skill() + " " + g.lastStep.target() : null;
     }
 
@@ -106,7 +107,7 @@ public final class Consent {
         String step = theirStepNames(g, cell); if (step != null) return step;
         if (!g.commandActive) return null;
         String b = block(s);
-        if (g.lastStep != null && !g.lastStep.skill().equals("strip_mine") && namesBlock(g.lastStep.target(), b)) return "their job (" + g.lastStep.skill() + " " + g.lastStep.target() + ")";
+        if (g.lastStep != null && !com.claudemod.director.ClaudeLife.onLeg(g) && !g.lastStep.skill().equals("strip_mine") && namesBlock(g.lastStep.target(), b)) return "their job (" + g.lastStep.skill() + " " + g.lastStep.target() + ")";
         String goal = g.playerGoal == null ? "" : g.playerGoal.toLowerCase(Locale.ROOT);
         if (namesBlock(goal, b) && (b.equals("obsidian") || goal.contains("lava"))) return "their job (\"" + (goal.length() > 60 ? goal.substring(0, 60) : goal) + "\")";
         return null;
@@ -121,6 +122,7 @@ public final class Consent {
         String by = instructing(g, cell, level.getBlockState(cell));
         boolean granted = hazard(kind) && s.grant != null && s.grant.cell.equals(cell) && now <= s.grant.until;
         if (by == null && granted) by = "their go-ahead (\"" + s.grant.words + "\")";
+        if (by == null && kind.equals("litter") && com.claudemod.director.ClaudeLife.onLeg(g)) by = "their ask (\"" + (g.playerGoal.length() > 60 ? g.playerGoal.substring(0, 60) : g.playerGoal) + "\"), his plan's step for it"; // (a block set down for the job they asked for is no litter on his own guess; their things and the hazards keep their holds on a leg)
         if (by != null && underFeetLava(g, cell, lavaAt) && !granted && theirStepNames(g, cell) == null) { // (live 15:59: "i told you not to mine the ones below you": the block under his feet with lava under or beside it, never on a lesson's word or a job's; a step naming it, or their go-ahead for it: off it first, from the side)
             refused++;
             if (once(s, "feet " + cell.asLong(), now, 20 * 30)) ClaudeMod.LOGGER.info("[Claude consent] {}: never the block under his feet with lava at {} ({}; {}): refused, his own safety (Consent.theirWord)", xyz(cell), xyz(lavaAt), kind, by);

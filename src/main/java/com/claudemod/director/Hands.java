@@ -543,6 +543,8 @@ public final class Hands {
         String name = w.get(0); Block b = Knowledge.block(name); EntityType<?> et = Knowledge.entity(name); Item it = ClaudeLife.item(name);
         if (b == null && et == null && it == null) return refuse("find", "find " + name, "nothing called that in this game" + Knowledge.like(name));
         List<String> parts = new ArrayList<>();
+        for (int pass = 0; pass < 2 && parts.isEmpty(); pass++) { // (none he knows of: a look round, as a player turns his head, and then the answer; "find villager -> none in sight within 24" twice with it 4 blocks behind him, bench 15 by chat 03:25 12-12)
+        if (pass == 1) { Perception.glance(g); ClaudeMod.LOGGER.info("[Claude hands] find {}: none he knows of as he stands, a look round first (Hands.find)", name); }
         if (b != null) { List<BlockPos> ps = seen(g, level, b, 24, 5);
             if (!ps.isEmpty()) { StringBuilder sb = new StringBuilder(Knowledge.id(b) + " in sight at "); for (int i = 0; i < ps.size(); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(ps.get(i))).append(" (").append((int) Math.sqrt(ps.get(i).distSqr(g.blockPosition()))).append(" off)").append(stateOf(level.getBlockState(ps.get(i)))); parts.add(sb.toString()); } }
         if (et != null) { List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(32), e -> e.getType() == et && e.isAlive() && e != g)); es.sort(Comparator.comparingDouble(g::distanceToSqr));
@@ -550,6 +552,7 @@ public final class Hands {
         if (it != null) { int on = g.inventory.count(x -> x.is(it)); if (on > 0) parts.add(on + " " + Knowledge.id(it) + " on me");
             List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> e.getItem().is(it));
             if (!lying.isEmpty()) parts.add(Knowledge.id(it) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
+        }
         if (parts.isEmpty()) return refuse("find", "find " + name, "none in sight within 24 (look_up " + name + " says what it's made from or what drops it; else explore)");
         ClaudeMod.LOGGER.info("[Claude hands] find {}: {} (Hands.find)", name, parts);
         return String.join("; ", parts);
@@ -600,7 +603,7 @@ public final class Hands {
             for (var v : g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g)) sb.append(". It is a ").append(BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath()).append(": it has its job"); // (the trades alone didn't say so: with a librarian's two offers open he planned "get the villager out to the lectern so it can claim it", bench 15 by chat 02:34 12-12)
             sb.append(". TRADES: ");
             for (var o : mm.getOffers()) sb.append(i > 1 ? "; " : "").append(i++).append(") ").append(stack(o.getCostA())).append(o.getCostB().isEmpty() ? "" : " + " + stack(o.getCostB())).append(" -> ").append(stack(o.getResult())).append(o.isOutOfStock() ? " (sold out)" : "");
-            if (g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g && v.getVillagerXp() == 0 && v.getVillagerData().getLevel() == 1).size() == 1) sb.append(". Nobody has traded with it yet, so these offers are not fixed: it draws them anew each time it loses its job block and takes one again; one trade fixes them for good"); } // (what a player reads off a fresh villager's empty bar)
+            if (g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g && v.getVillagerXp() == 0 && v.getVillagerData().getLevel() == 1).size() == 1) sb.append(". Nobody has traded with it yet, so these offers are not fixed: it draws them anew each time it loses its job block and takes one again. A trade with it locks the offers it has now for good, so trade only once it offers what you are after"); } // (what a player reads off a fresh villager's empty bar)
         if (menu instanceof net.minecraft.world.inventory.EnchantmentMenu em) for (int i = 0; i < 3; i++) if (em.costs[i] > 0) sb.append(". button ").append(i).append(": needs level ").append(em.costs[i]).append(", costs ").append(i + 1).append(" level(s) and ").append(i + 1).append(" lapis (slot 1)");
         if (menu instanceof net.minecraft.world.inventory.StonecutterMenu sm) for (int i = 0; i < Math.min(sm.getNumRecipes(), 24); i++) sb.append(i == 0 ? ". CUTS: " : ", ").append("button ").append(i).append(" -> ").append(stack(sm.getRecipes().get(i).value().getResultItem(g.level().registryAccess())));
         if (menu instanceof net.minecraft.world.inventory.AnvilMenu am && am.getCost() > 0) sb.append(". costs ").append(am.getCost()).append(" level(s)");

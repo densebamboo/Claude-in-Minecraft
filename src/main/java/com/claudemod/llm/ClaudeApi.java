@@ -178,7 +178,7 @@ public final class ClaudeApi {
                 .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
     }
     private static final JsonObject REPORT_SCHEMA = JsonParser.parseString("""
-            {"type": "object", "additionalProperties": false, "required": ["text", "finished"], "properties": {"text": {"type": "string"}, "finished": {"type": "boolean"}}}
+            {"type": "object", "additionalProperties": false, "required": ["left", "finished", "text"], "properties": {"left": {"type": "string"}, "finished": {"type": "boolean"}, "text": {"type": "string"}}}
             """).getAsJsonObject();
 
     private static final JsonObject LINE_SCHEMA = JsonParser.parseString("""

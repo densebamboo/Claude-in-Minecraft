@@ -70,4 +70,6 @@ public sealed interface Task {
     record Use(BlockPos pos, UUID entity, Item item, int times, boolean sneak) implements Task { public Use(BlockPos pos, UUID entity, Item item, int times) { this(pos, entity, item, times, false); } }
     /** Riding what he's mounted on (a boat, a saddled horse, a pig, a strider, a camel) to a spot: steered straight at it with a rider's own inputs. */
     record Ride(BlockPos to) implements Task {}
+    /** Across water (or ice) by boat: from the shore cell, the boat put on at launch, steered through the way's points, out onto landing, the boat taken back up (WorkGoal.doBoat). */
+    record Boat(BlockPos shore, BlockPos launch, java.util.List<BlockPos> way, BlockPos landing, boolean stayOn) implements Task {} // stayOn: the plan ran out on the water (the loaded land's edge): he stays in at landing, the rest planned from the boat
 }

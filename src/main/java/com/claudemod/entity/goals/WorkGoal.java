@@ -671,7 +671,7 @@ public class WorkGoal extends Goal {
         maybeStandUp();
         boolean done;
         if (!(current instanceof Task.Dragon) && !(current instanceof Task.Pillar) && !(current instanceof Task.Leap) && !(current instanceof Task.Break bk && bk.pos().getX() == g.getBlockX() && bk.pos().getZ() == g.getBlockZ() && bk.pos().getY() < g.getBlockY()) /* (the escape's own moves: its dig down was cut off every tick, he stood in the cloud, 20 -> 0 in 4 s, live 03:54) */ && (com.claudemod.entity.life.DragonFight.breathOn(g) || com.claudemod.entity.life.DragonFight.outOfPath(g) != null)) { g.tasks.addFirst(current); com.claudemod.entity.life.DragonFight.again(g, true); com.claudemod.ClaudeMod.LOGGER.info("[Claude dragon] the dragon's breath on him or the dragon coming at him during {}: out of it first, that after (WorkGoal)", current.getClass().getSimpleName()); current = null; return; } // (in the End: its breath outranks a pillar, a walk, a dig)
-        if (g.isPassenger() && !(current instanceof Task.Ride) && !(current instanceof Task.Wait) && !(current instanceof Task.Eat) && !(current instanceof Task.Use) && !(current instanceof Task.Toss) && !(current instanceof Task.Fish)
+        if (g.isPassenger() && !(current instanceof Task.Ride) && !(current instanceof Task.Boat) && !(current instanceof Task.GoTo && g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat vb && vb.getControllingPassenger() == g) && !(current instanceof Task.Wait) && !(current instanceof Task.Eat) && !(current instanceof Task.Use) && !(current instanceof Task.Toss) && !(current instanceof Task.Fish)
             && !((current instanceof Task.GoTo || current instanceof Task.Flee) && g.getVehicle() instanceof net.minecraft.world.entity.LivingEntity lv0 && lv0.getControllingPassenger() == g)) offMount(String.valueOf(current)); // (a walk or a run on a mount he steers is ridden; work for his hands and feet, or a seat that can't walk, he gets off)
         try {
             done = switch (current) {
@@ -717,6 +717,7 @@ public class WorkGoal extends Goal {
                             g.tasks.removeAll(here); g.tasks.removeIf(q0 -> q0.equals(t)); g.tasks.addFirst(t); for (int i0 = here.size() - 1; i0 >= 0; i0--) g.tasks.addFirst(here.get(i0));
                             com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] {} job(s) in reach at {} done first, then the walk to {}", here.size(), g.blockPosition().toShortString(), t.pos().toShortString());
                             exitWhy = "paused for " + here.size() + " job(s) in reach, the walk queued after them"; yield true; } }
+                    if (ticks == 1 && g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat vb && vb.getControllingPassenger() == g) { if (routeOut(t)) yield true; com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] a walk to {} from his boat at {} with no route: rowed straight there, out, the boat picked up, then on foot (WorkGoal GoTo)", t.pos().toShortString(), vb.blockPosition().toShortString()); g.tasks.addFirst(t); g.tasks.addFirst(new Task.Boat(vb.blockPosition(), vb.blockPosition(), List.of(), t.pos(), false)); yield true; } // (a walker can't row: the route plans on from the boat, or a straight row there)
                     yield (ticks == 1 && routeOut(t)) || walkTo(t.pos(), t.within()); }
                 case Task.Break t -> { exitWhy = null; boolean fin = doBreak(t.pos()); if (fin) { var bs0 = g.level().getBlockState(t.pos()); if (!bs0.isAir() && bs0.getFluidState().isEmpty() && !bs0.canBeReplaced() && !(exitWhy != null && exitWhy.startsWith("in the way") && g.tasks.stream().anyMatch(q0 -> q0 instanceof Task.Break b0 && b0.pos().equals(t.pos())))) { boolean again = g.tasks.stream().anyMatch(q0 -> q0 instanceof Task.Break b0 && b0.pos().equals(t.pos())); /* (a block in the way taken first, the target back after it: progress, said by doBreak's "in the way" line, not a refusal: reviews 292/428/441 read each leaf and dirt as one loop) */ StackTraceElement[] st0 = Thread.currentThread().getStackTrace(); com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] {} at {} left standing after {} ticks{} (he's at {})", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bs0.getBlock()).getPath(), t.pos().toShortString(), ticks, again ? ", back in the queue" : ", dropped", g.blockPosition().toShortString() + (exitWhy == null ? "" : "; why: " + exitWhy) + "; queued by " + com.claudemod.entity.ClaudeEntity.originOf(t)); com.claudemod.entity.life.MindLog.refused(g, t.pos(), "breaking " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bs0.getBlock()).getPath() + (exitWhy == null ? "" : " [" + exitWhy + "]") + " queued by " + com.claudemod.entity.ClaudeEntity.originOf(t)); if (!again) com.claudemod.entity.life.Parked.refused(g, t, exitWhy); } } yield fin; } // every dig that ends without the block broken says so (the user: path cells at -17, -17/-18, -150 skipped with no line in the log)
                 case Task.Place t -> { exitWhy = null; placedAs = null; boolean fin = doPlace(t); if (fin && exitWhy != null && g.tasks.contains(t) && !exitWhy.startsWith("first:")) com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] placing {} at {}: {} first, the placement after it (WorkGoal)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(t.item()).getPath(), t.pos().toShortString(), exitWhy); /* (a nudge or a walk to the spot that sees a face: the placement back on his queue, progress; live 11:30 11-08 his Nether bridge read as "gave up" and PLACE_REPEAT with each block down a second later, reviews 502/514/141/171/211) */ if (fin && exitWhy != null && !exitWhy.startsWith("a sealed void") /* (nothing to patch: no give-up, stage 1693) */ && !g.tasks.contains(t) /* (a step first, the placement queued after it: progress, said by that step's own line; review 216 read look-in, diamond, patch in 3 s as a PLACE_REPEAT) */ && !g.level().getBlockState(t.pos()).is(net.minecraft.world.level.block.Block.byItem(t.item())) && !(placedAs != null && g.level().getBlockState(t.pos()).is(net.minecraft.world.level.block.Block.byItem(placedAs))) /* (out of the planned block, a stand-in set down is done, not given up: review 492, cobblestone for cobbled deepslate logged "gave up" per block) */) { com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] placing {} at {} gave up (he's at {}); why: {}", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(t.item()).getPath(), t.pos().toShortString(), g.blockPosition().toShortString(), exitWhy + "; queued by " + com.claudemod.entity.ClaudeEntity.originOf(t)); com.claudemod.entity.life.MindLog.refused(g, t.pos(), "placing [" + exitWhy + "] queued by " + com.claudemod.entity.ClaudeEntity.originOf(t)); com.claudemod.entity.life.Watchdog.placeGaveUp(g, t.item(), t.pos(), exitWhy);  com.claudemod.entity.life.Parked.refused(g, t, exitWhy); dropStepsOn(t.pos()); com.claudemod.entity.life.WatchBuild.placeGaveUp(g, t.pos(), exitWhy); } yield fin; }
@@ -748,6 +749,7 @@ public class WorkGoal extends Goal {
                 case Task.Leap t -> doLeap(t);
                 case Task.Use t -> doUse(t);
                 case Task.Ride t -> doRide(t);
+                case Task.Boat t -> doBoat(t);
                 case Task.Dragon t -> com.claudemod.entity.life.DragonFight.tick(g, this, ticks) || ticks >= t.maxTicks();
             };
         } catch (RuntimeException e) {
@@ -756,7 +758,7 @@ public class WorkGoal extends Goal {
         }
         // Watchdog: no single action should take 45s (cooking and long fights have their own limits). Skip it, never hang.
         boolean longByNature = current instanceof Task.Pocket || current instanceof Task.Smelt || current instanceof Task.FurnaceTake || current instanceof Task.Attack
-                || current instanceof Task.Wait || current instanceof Task.Fish || current instanceof Task.Bore; // (the bore ends itself after 3 s without a step)
+                || current instanceof Task.Wait || current instanceof Task.Fish || current instanceof Task.Bore || current instanceof Task.Boat; // (a boat's ride has its own stuck clock) // (the bore ends itself after 3 s without a step)
         if (current instanceof Task.GoTo go0) { double d0 = Math.sqrt(go0.pos().distToCenterSqr(g.position())); if (goBestFor != current) { goBestFor = current; goBest = d0; goBestTick = ticks; } else if (d0 < goBest - 3) { goBest = d0; goBestTick = ticks; } }
         boolean stillNearing = current instanceof Task.GoTo && current == goBestFor && ticks - goBestTick < 20 * 15 && ticks < 20 * 300; // a walk 3+ nearer in the last 15 s is no stuck one: a long walk is long (D2D review 220203-157, live 21:56 11-11: ~250 blocks in its last 44 s, cut at 45 s, written off NO_PATH 154 short; stage 1578); 5 min at most
         if (current instanceof Task.Break) { float cr = g.digProgressNow(); if (digBestFor != current) { digBestFor = current; digBest = cr; digBestTick = ticks; } else if (cr > digBest) { digBest = cr; digBestTick = ticks; } }
@@ -8656,6 +8658,113 @@ public class WorkGoal extends Goal {
         return false;
     }
 
+    private int boatPh, boatPhT, boatWp, boatT0; private java.util.UUID boatId; private BlockPos boatTable; private Vec3 boatFrom; private java.util.Set<java.util.UUID> boatsBefore = java.util.Set.of(); private boolean boatSwimAfter; private String boatSwimWhy; private int boatHad;
+    private static net.minecraft.world.entity.vehicle.Boat boatOf(ServerLevel level, java.util.UUID id) { return id != null && level.getEntity(id) instanceof net.minecraft.world.entity.vehicle.Boat b && b.isAlive() ? b : null; }
+    /**
+     * Across water (or ice) by boat, as Route priced it against the swim and the walk round: the boat from his pack (made here from
+     * his wood at a table when he has none), put on the water off the shore, in, steered point to point with a rider's keys
+     * (Boats.steer; vanilla's own controlBoat runs them, BoatMixin), out onto the far bank facing it, broken with his best weapon and
+     * picked up. Whatever fails, the swim, said why.
+     */
+    private boolean doBoat(Task.Boat t) {
+        ServerLevel level = (ServerLevel) g.level();
+        if (ticks == 1) { boatPhT = 0; boatWp = 0; boatSwimAfter = false; if (boatT0 <= 0 || g.tickCount - boatT0 > 20 * 120) boatT0 = g.tickCount;
+            if (g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b0 && b0.getControllingPassenger() == g) { boatId = b0.getUUID(); boatPh = 3; } else boatPh = 0; }
+        boatPhT++;
+        var boat = boatOf(level, boatId);
+        switch (boatPh) {
+            case 0 -> { // a boat in his pack: made here from his wood when he has none
+                if (com.claudemod.entity.nav.Boats.has(g)) { boatPh = 1; boatPhT = 0; return false; }
+                net.minecraft.world.item.Item make = com.claudemod.entity.nav.Boats.makes(g);
+                BlockPos table = null; for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-4, -2, -4), g.blockPosition().offset(4, 3, 4))) if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) && g.getEyePosition().distanceTo(Vec3.atCenterOf(q)) <= g.blockInteractionRange()) { table = q.immutable(); break; }
+                if (make == null || table == null && !com.claudemod.entity.nav.Boats.tableToo(g)) return boatSwim(t, "no boat and not the wood for one (5 planks of one kind" + (make == null ? "" : ", and 4 more for a table") + ")");
+                if (table != null) {
+                    var r = com.claudemod.entity.life.Crafting.craft(level, g.inventory, make, 1, true);
+                    if (r.made() == 0) return boatSwim(t, "the boat's craft at " + table.toShortString() + " failed: " + r.missing());
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] made a {} at the table at {} for the water to {} (WorkGoal.doBoat)", BuiltInRegistries.ITEM.getKey(make).getPath(), table.toShortString(), t.landing().toShortString());
+                    if (table.equals(boatTable)) { boatTable = null; g.tasks.addFirst(t); g.tasks.addFirst(new Task.Pickup(30)); g.tasks.addFirst(new Task.Break(table)); return true; } // (his own table, set down for it: back up before he goes)
+                    boatPh = 1; boatPhT = 0; return false;
+                }
+                if (boatTable != null && level.getBlockState(boatTable).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) return boatSwim(t, "his table at " + boatTable.toShortString() + " is out of his reach");
+                if (g.inventory.count(s -> s.is(net.minecraft.world.item.Items.CRAFTING_TABLE)) == 0) com.claudemod.entity.life.Crafting.craft(level, g.inventory, net.minecraft.world.item.Items.CRAFTING_TABLE, 1, false);
+                BlockPos cell = null; for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos q = g.blockPosition().relative(d); if (q.equals(t.launch()) || !level.getBlockState(q).canBeReplaced() || !level.getFluidState(q).isEmpty() || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty() || !level.getFluidState(q.below()).isEmpty()) continue; cell = q.immutable(); if (!q.relative(d).equals(t.launch())) break; }
+                if (cell == null || g.inventory.count(s -> s.is(net.minecraft.world.item.Items.CRAFTING_TABLE)) == 0) return boatSwim(t, cell == null ? "no ground beside him for a table" : "no table and no planks for one");
+                boatTable = cell; com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] a table down at {} to make a boat for the water to {} (WorkGoal.doBoat)", cell.toShortString(), t.landing().toShortString());
+                g.tasks.addFirst(t); g.tasks.addFirst(new Task.Place(cell, net.minecraft.world.item.Items.CRAFTING_TABLE)); return true;
+            }
+            case 1 -> { // on the shore by the launch cell: the boat put on the water there, past the bank (its box is 1.375 wide)
+                double hd = Math.hypot(t.shore().getX() + 0.5 - g.getX(), t.shore().getZ() + 0.5 - g.getZ());
+                if (hd > 3) return boatSwim(t, "not by the shore " + t.shore().toShortString() + " (" + String.format("%.1f", hd) + " off)");
+                if ((hd > 0.6 || g.isInWater() || !g.onGround()) && boatPhT < 20 * 3) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(t.shore().getX() + 0.5, t.shore().getY(), t.shore().getZ() + 0.5, 0.8); return false; } // (the leg there ends 1.5 short: the last steps to the bank's edge)
+                if (!g.hold(s -> s.getItem() instanceof net.minecraft.world.item.BoatItem)) return boatSwim(t, "no boat in hand");
+                double ox = t.launch().getX() - t.shore().getX(), oz = t.launch().getZ() - t.shore().getZ(), ol = Math.max(1e-3, Math.hypot(ox, oz));
+                double top = level.getFluidState(t.launch()).isEmpty() ? t.launch().getY() : t.launch().getY() + level.getFluidState(t.launch()).getHeight(level, t.launch());
+                Vec3 aim = new Vec3(t.launch().getX() + 0.5 + ox / ol * 0.25, top, t.launch().getZ() + 0.5 + oz / ol * 0.25); // (a quarter past its middle: the boat's box clears the bank's edge)
+                g.getLookControl().setLookAt(aim); g.setShiftKeyDown(false);
+                if (boatPhT % 6 != 5) return false; // (the look settles, then the click)
+                g.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, aim);
+                boatsBefore = new java.util.HashSet<>(); for (var b : level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new net.minecraft.world.phys.AABB(t.launch()).inflate(6))) boatsBefore.add(b.getUUID());
+                boolean ok = g.useHeld(); g.swing(InteractionHand.MAIN_HAND);
+                for (var b : level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new net.minecraft.world.phys.AABB(t.launch()).inflate(6))) if (!boatsBefore.contains(b.getUUID())) { boatId = b.getUUID(); boat = b; }
+                if (boat == null) { if (boatPhT > 40) return boatSwim(t, "the boat didn't go down on the water at " + t.launch().toShortString() + " (click taken " + ok + ")"); return false; }
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] boat on the water at {} from the shore {} ({} s in) (WorkGoal.doBoat)", boat.blockPosition().toShortString(), t.shore().toShortString(), String.format("%.1f", (g.tickCount - boatT0) / 20.0));
+                boatPh = 2; boatPhT = 0; return false;
+            }
+            case 2 -> { // in
+                if (boat == null) return boatSwim(t, "the boat is gone before he got in");
+                g.getLookControl().setLookAt(boat); g.setShiftKeyDown(false);
+                if (boat.getBoundingBox().distanceToSqr(g.getEyePosition()) > g.entityInteractionRange() * g.entityInteractionRange()) { g.getMoveControl().setWantedPosition(boat.getX(), g.getY(), boat.getZ(), 0.6); if (boatPhT > 60) { boatSwimAfter = true; boatSwimWhy = "the boat drifted out of his reach"; boatPh = 5; boatPhT = 0; } return false; }
+                if (boatPhT < 2) return false;
+                g.interactOn(boat, InteractionHand.MAIN_HAND);
+                if (g.getVehicle() != boat) { if (boatPhT > 40) { boatSwimAfter = true; boatSwimWhy = "the boat at " + boat.blockPosition().toShortString() + " didn't take him"; boatPh = 5; boatPhT = 0; } return false; }
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] in the boat at {}: {} points to {} (WorkGoal.doBoat)", boat.blockPosition().toShortString(), t.way().size(), t.landing().toShortString());
+                boatPh = 3; boatPhT = 0; boatFrom = boat.position(); g.getNavigation().stop(); return false;
+            }
+            case 3 -> { // the ride: point to point, then onto the bank
+                if (boat == null || g.getVehicle() != boat) { if (boat != null) boat.setInput(false, false, false, false); return boatSwim(t, "off the boat mid-water at " + g.blockPosition().toShortString()); }
+                BlockPos aim = boatWp < t.way().size() ? t.way().get(boatWp) : t.landing();
+                double dx = aim.getX() + 0.5 - boat.getX(), dz = aim.getZ() + 0.5 - boat.getZ(), d = Math.hypot(dx, dz);
+                if (boatWp < t.way().size() && (d < 1.6 || boatWp + 1 < t.way().size() && d < 3.0 && boat.getDeltaMovement().horizontalDistance() > 0.25)) { boatWp++; return false; } // (at speed the next point is turned for a little early: the boat's turn coasts)
+                if (t.stayOn() && boatWp >= t.way().size() && d < 2.5) { com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] at {}, the end of the planned water (the loaded land's edge): on in the boat, the rest planned from it (WorkGoal.doBoat)", boat.blockPosition().toShortString()); boatId = null; return true; }
+                if (boatWp >= t.way().size() && (d < 1.4 || boat.horizontalCollision && d < 2.2)) { boat.setInput(false, false, false, false); boatPh = 4; boatPhT = 0; return false; } // against the far bank
+                com.claudemod.entity.nav.Boats.steer(boat, aim.getX() + 0.5, aim.getZ() + 0.5); g.setYRot(boat.getYRot()); g.setYHeadRot(boat.getYRot());
+                if (boatPhT % 60 == 0) { double made = boat.position().distanceTo(boatFrom); boatFrom = boat.position();
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] at {} toward {} ({} of {}), {} off, {} b/s (WorkGoal.doBoat)", boat.blockPosition().toShortString(), aim.toShortString(), Math.min(boatWp + 1, t.way().size() + 1), t.way().size() + 1, String.format("%.1f", d), String.format("%.1f", made / 3.0));
+                    if (made < 1.0) { boat.setInput(false, false, false, false); if (d < 3.0 && boatWp >= t.way().size()) { boatPh = 4; boatPhT = 0; return false; } boatSwimAfter = true; boatSwimWhy = "the boat stuck at " + boat.blockPosition().toShortString() + ", " + (int) d + " short of " + aim.toShortString(); boatPh = 4; boatPhT = 0; return false; } }
+                return false;
+            }
+            case 4 -> { // out, facing the bank: vanilla puts a rider off the boat ahead of where he looks, on the land there
+                if (boat != null) boat.setInput(false, false, false, false);
+                if (g.getVehicle() != null) { float yaw = (float) (Math.atan2(t.landing().getZ() + 0.5 - g.getZ(), t.landing().getX() + 0.5 - g.getX()) * 180 / Math.PI) - 90f; g.setYRot(yaw); g.setYHeadRot(yaw); if (boatPhT < 2) return false; g.stopRiding(); }
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] out of the boat at {} ({} the water; {} s in) (WorkGoal.doBoat)", String.format("%.2f %.2f %.2f", g.getX(), g.getY(), g.getZ()), g.isInWater() ? "in" : "out of", String.format("%.1f", (g.tickCount - boatT0) / 20.0));
+                boatPh = 5; boatPhT = 0; return false;
+            }
+            case 5 -> { // the boat broken and back in his pack
+                if (boatPhT == 1) boatHad = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.BoatItem);
+                if (boat == null) { boatPh = 6; boatPhT = 0; g.getNavigation().stop(); return false; }
+                if (boatPhT > 20 * 8) { com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] the boat at {} not broken in 8 s: left (WorkGoal.doBoat)", boat.blockPosition().toShortString()); boatId = null; if (boatSwimAfter || g.isInWater()) g.tasks.addFirst(new Task.GoTo(t.landing(), 1.0)); return true; }
+                equipWeapon(); g.getLookControl().setLookAt(boat);
+                if (boat.getBoundingBox().distanceToSqr(g.getEyePosition()) > g.entityInteractionRange() * g.entityInteractionRange()) { g.getMoveControl().setWantedPosition(boat.getX(), g.getY(), boat.getZ(), 0.6); return false; }
+                if (g.getAttackStrengthScale(0.5f) >= 0.95f || bestWeapon(g).isEmpty() && boatPhT % 4 == 0) { g.attack(boat); g.swing(InteractionHand.MAIN_HAND); }
+                return false;
+            }
+            case 6 -> { // the boat item: it drops beside him on the bank, in his reach once its pickup delay (10 ticks) is out; only a drop that doesn't come in is walked for (straight at it, he stepped into the water and climbed back out, 2 s: stage 2243)
+                boolean got = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.BoatItem) > boatHad;
+                if (!got && boatPhT <= 16) { g.getNavigation().stop(); return false; }
+                if (boatSwimAfter || g.isInWater()) g.tasks.addFirst(new Task.GoTo(t.landing(), 1.0));
+                if (!got) g.tasks.addFirst(new Task.Pickup(40));
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] {} to {}: {} s, the boat {} (WorkGoal.doBoat)", boatSwimAfter ? "the boat given up (" + boatSwimWhy + "): swimming on" : "across by boat", t.landing().toShortString(), String.format("%.1f", (g.tickCount - boatT0) / 20.0), got ? "back in his pack" : "dropped out of his reach: picked up");
+                boatId = null; return true;
+            }
+            default -> { return true; }
+        }
+    }
+    /** The boat given up before he's on it: the swim, said why (nothing silent). */
+    private boolean boatSwim(Task.Boat t, String why) {
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude boat] to {}: {}: swimming it (WorkGoal.doBoat)", t.landing().toShortString(), why);
+        g.tasks.addFirst(new Task.GoTo(t.landing(), 1.0)); boatId = null; return true;
+    }
+
     private Vec3 rideFrom;
     /** Riding to a spot: what he's mounted on steered straight at it with a rider's own inputs (a boat's paddles, a mount's reins and the forward key). It ends there, or says where it stuck. */
     private boolean doRide(Task.Ride t) {
@@ -8666,20 +8775,17 @@ public class WorkGoal extends Goal {
         if (v.getControllingPassenger() != g) { g.rideForward = 0; return com.claudemod.director.Hands.done(g, "failed: I'm on the " + what + " but it isn't mine to steer (a horse wants taming and a saddle: use_entity it sneak, gui put saddle 0; a pig a saddle and a carrot_on_a_stick in hand; a strider a warped_fungus_on_a_stick; or someone else sits in front)"); }
         if (ticks == 1) rideFrom = v.position();
         double dx = t.to().getX() + 0.5 - v.getX(), dz = t.to().getZ() + 0.5 - v.getZ(), d = Math.sqrt(dx * dx + dz * dz);
-        if (d < 2.5) { g.rideForward = 0; if (v instanceof net.minecraft.world.entity.vehicle.Boat b) b.setPaddleState(false, false);
+        if (d < 2.5) { g.rideForward = 0; if (v instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(false, false, false, false);
             return com.claudemod.director.Hands.done(g, "rode the " + what + " to " + v.blockPosition().toShortString() + " (still on it: move dismount gets off)"); }
         float want = (float) (Math.atan2(dz, dx) * 180 / Math.PI) - 90f;
-        if (v instanceof net.minecraft.world.entity.vehicle.Boat b) {
-            b.setYRot(b.getYRot() + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(want - b.getYRot()), -9f, 9f)); // (a boat's own top turn: a degree a tick more against its drag)
-            float yr = b.getYRot() * (float) (Math.PI / 180);
-            if (Math.abs(net.minecraft.util.Mth.wrapDegrees(want - b.getYRot())) < 60) b.setDeltaMovement(b.getDeltaMovement().add(net.minecraft.util.Mth.sin(-yr) * 0.04f, 0, net.minecraft.util.Mth.cos(yr) * 0.04f)); // (the forward paddles: Boat.controlBoat's own 0.04 a tick, which only a rider's client runs)
-            b.setPaddleState(true, true); g.setYRot(b.getYRot()); g.setYHeadRot(b.getYRot());
+        if (v instanceof net.minecraft.world.entity.vehicle.Boat b) { // a rider's keys: vanilla's controlBoat turns them into the boat's turn and push (BoatMixin), 8 b/s flat out
+            com.claudemod.entity.nav.Boats.steer(b, t.to().getX() + 0.5, t.to().getZ() + 0.5); g.setYRot(b.getYRot()); g.setYHeadRot(b.getYRot());
         } else {
             g.setYRot(net.minecraft.util.Mth.approachDegrees(g.getYRot(), want, 20f)); g.setYHeadRot(g.getYRot()); g.setXRot(0);
             g.getNavigation().stop(); g.rideForward = Math.abs(net.minecraft.util.Mth.wrapDegrees(want - g.getYRot())) < 60 ? 1f : 0.2f; // (the forward key: a saddled mount goes where its rider faces)
         }
         if (ticks % 100 == 0) { // (5 s with under 2 blocks made: the way is shut for it)
-            if (v.position().distanceTo(rideFrom) < 2) { g.rideForward = 0; if (v instanceof net.minecraft.world.entity.vehicle.Boat b) b.setPaddleState(false, false);
+            if (v.position().distanceTo(rideFrom) < 2) { g.rideForward = 0; if (v instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(false, false, false, false);
                 return com.claudemod.director.Hands.done(g, "failed: the " + what + " is stuck at " + v.blockPosition().toShortString() + ", " + (int) d + " short of " + t.to().toShortString() + " (it goes in a straight line: ride in legs round what's in the way, or get off and walk)"); }
             rideFrom = v.position();
         }
@@ -9114,7 +9220,7 @@ public class WorkGoal extends Goal {
             if (!pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !pickWooden
                     && !race && new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state)) { // no timer: each dig asks again, and the answer follows the state (a table in reach: craft; none: the walk to one goes first, see doBreak) // (a table in reach: craft now, whatever the timer: he walked to the nook table, stood 1 block from it inside the 30 s and walked back on the iron pick)
                 g.retoolTick = g.tickCount;
-                if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; } // (a stone pick only: one waiting on a table is no reason for a diamond one)
+                if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; } // (a stone pick only: one waiting on a table is no reason for a diamond one)
                 if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS)) < 3 /* (a stone pick takes 3: live 13:46 12-11 with 2 cobble his new iron pick wore out on netherrack) */ && new ItemStack(net.minecraft.world.item.Items.WOODEN_PICKAXE).isCorrectToolForDrops(state)) { // no stone pick to be had (no cobble or blackstone on him: the Nether): a wooden one for rock it gets, the good pick spared (live 10:21-10:37 12-11: the stone pick broke, the diamond one dug netherrack 16 min, "stone pick does it, materials 0", and wore out; stage 1745)
                     ItemStack wood = g.inventory.find(x -> x.is(net.minecraft.world.item.Items.WOODEN_PICKAXE));
                     if (!wood.isEmpty()) { g.hold(wood); return; }

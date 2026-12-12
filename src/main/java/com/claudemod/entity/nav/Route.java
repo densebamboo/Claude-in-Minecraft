@@ -217,7 +217,7 @@ public final class Route {
         final int meRow = meNook >= 0 ? meNook : mine ? nearestRow(b, me) : -1, toRow = toNook >= 0 ? toNook : mine ? nearestRow(b, to) : -1; // (from or to a pocket: its mouth row)
         boolean meTop = !under(level, me) || mine && (me.distSqr(b.outside()) <= 9 || me.distSqr(b.entrance) <= 9); // at his mine's door he's out (as meIn says): the arch's roof over its steps is no cover to plan round (live 01:26:52 12-10: no legs from his door to the stronghold 1677 off, the walk written off; stage 1996)
         double across = Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ());
-        List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>(); List<BlockPos> takeUp = new ArrayList<>();
+        List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>(); List<BlockPos> takeUp = new ArrayList<>(); List<Task.Boat> boats = new ArrayList<>();
         String why;
         if (toIn && !meIn) { // down his mine from outside it: over the land to its way in, in, down the rows
             if (!meTop) return null; // (in a cave off his mine: his walker)
@@ -239,8 +239,8 @@ public final class Route {
                 }
                 else if (s == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no way over the land from {} to his mine's door at {} ({} below it): the legs to the door stay, the climb his walker's (Route.expand)", me.toShortString(), out.toShortString(), out.getY() - me.getY());
                 else {
-                    land = s.say(land); for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); }
-                    if (s.partial) return finish(g, to, within, legs, slack, true, "to his mine's way in (as far as the plan goes: planned again from there)");
+                    land = s.say(land); for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
+                    if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, "to his mine's way in (as far as the plan goes: planned again from there)"), boats);
                 }
             }
             for (BlockPos q : b.wayInCells(false)) { // his own station standing in his way in (a temp furnace by the door): taken up on the way in, after the leg to the door
@@ -272,15 +272,15 @@ public final class Route {
             if (flooded(level, b.routeFeet(meRow, toRow), "along")) return null;
             for (BlockPos p : b.walkCells(meRow, toRow)) { legs.add(p); slack.add(0.8); }
             why = meNook >= 0 || toNook >= 0 ? "along his mine's rows (from or to his nook's mouth row)" : "along his mine's rows";
-        } else if (!meIn && !toIn && meTop && across > FAR && (!under(level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
+        } else if (!meIn && !toIn && meTop && (across > FAR || g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) && (!under(level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
             BlockPos aim = under(level, to) ? new BlockPos(to.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to.getX(), to.getZ()), to.getZ()) : to;
             Surface s = surface(g, level, me, aim);
             if (s == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no land plan from {}: his walker's (Route.expand)", to.toShortString(), (int) across, me.toShortString()); return null; }
-            for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); }
-            if (s.partial) return finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)");
+            for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
+            if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)"), boats);
             why = s.say("over the land");
         } else { if (across > FAR) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no legs (in his mine {}, to his mine {}, on top {}, the spot under cover {}): his walker's (Route.expand)", to.toShortString(), (int) across, meIn, toIn, meTop, under(level, to)); return null; }
-        List<Task> plan = finish(g, to, within, legs, slack, false, why);
+        List<Task> plan = withBoats(finish(g, to, within, legs, slack, false, why), boats);
         if (plan != null && !takeUp.isEmpty()) { // after the leg to his door: the station broken (in reach from there) and picked up, then in
             int i0 = 0; while (i0 < plan.size() && !(plan.get(i0) instanceof Task.GoTo go0 && go0.pos().equals(b.outside()))) i0++;
             List<Task> up = new ArrayList<>(); for (BlockPos q : takeUp) up.add(new Task.Break(q)); up.add(new Task.Pickup(40));
@@ -289,6 +289,12 @@ public final class Route {
         return plan;
     }
 
+    /** Each boat crossing goes in right after the leg to its shore (first, when he stands on that shore already). */
+    private static List<Task> withBoats(List<Task> plan, List<Task.Boat> boats) {
+        if (plan == null) return null;
+        for (Task.Boat b : boats) { int k = -1; for (int i = 0; i < plan.size(); i++) if (plan.get(i) instanceof Task.GoTo go && go.pos().equals(b.shore())) { k = i; break; } plan.add(k + 1, b); }
+        return plan;
+    }
     /** A row of his mine with his head under water on it: no legs down it (they swam him 10 cells into a flooded row and he drowned, 12:02 11-04); his walker plans it, his air counted. */
     private static boolean flooded(ServerLevel level, List<BlockPos> cells, String way) {
         for (BlockPos p : cells) if (level.getFluidState(p.above()).is(net.minecraft.tags.FluidTags.WATER)) {
@@ -407,12 +413,12 @@ public final class Route {
 
     // ---- over the land: A* over the ground's columns ----
 
-    private record Surface(List<BlockPos> legs, boolean partial, double cost, int blocks, int swim) {
-        /** "over the land", and how much of it is swimming (22:38 World 17: "7 legs, over the land", then 29.8 s in the water). */
-        String say(String what) { return what + (swim > 0 ? " (" + swim + " of its " + blocks + " blocks swimming)" : ""); }
+    private record Surface(List<BlockPos> legs, boolean partial, double cost, int blocks, int swim, List<Task.Boat> boats, int boat) {
+        /** "over the land", and how much of it is swimming or by boat (22:38 World 17: "7 legs, over the land", then 29.8 s in the water). */
+        String say(String what) { return what + (swim > 0 || boat > 0 ? " (" + (swim > 0 ? swim + " of its " + blocks + " blocks swimming" : "") + (swim > 0 && boat > 0 ? ", " : "") + (boat > 0 ? boat + (swim > 0 ? "" : " of its " + blocks + " blocks") + " by boat in " + boats.size() + " crossing(s)" : "") + ")" : ""); }
     }
     private static final int BAD = Integer.MIN_VALUE, UNKNOWN = Integer.MIN_VALUE + 1;
-    private record Col(int feet, boolean water, double extra) {}
+    private record Col(int feet, boolean water, double extra, boolean deep, boolean ice) { Col(int feet, boolean water, double extra) { this(feet, water, extra, false, false); } } // deep: water under the water he's in (a swim; else a wade); ice: ice under his feet (a boat goes on it)
 
     /**
      * Where he'd stand in column (x, z) coming from feet height `ref`: the same height, a step up, or a drop of up to 4, whichever
@@ -435,7 +441,7 @@ public final class Route {
                 if (gs.is(BlockTags.LEAVES)) continue; // (a tree's canopy is no footing: legs up on it had him pillar 5 high to reach them)
                 if (gs.is(Blocks.MAGMA_BLOCK) || gs.is(Blocks.CACTUS) || gs.is(Blocks.CAMPFIRE) || gs.is(Blocks.SOUL_CAMPFIRE) || fs.is(Blocks.FIRE) || fs.is(Blocks.SWEET_BERRY_BUSH) || fs.is(Blocks.POWDER_SNOW) || fs.is(Blocks.CACTUS)) { c = new Col(BAD, false, 0); break; }
                 if (fs.getFluidState().is(FluidTags.WATER) && !water) continue; // under the water's top: not a walk
-                c = new Col(y, water, water ? com.claudemod.entity.life.Weights.w("route.swim_extra", 2.0) : 0); // (swimming is slower than walking)
+                c = new Col(y, water, 0, water && gs.getFluidState().is(FluidTags.WATER), !water && gs.is(BlockTags.ICE)); // (swimming's price is its time, in surface(): 3.9 b/s sprint-swimming against a 5.6 sprint)
                 break;
             }
         }
@@ -447,7 +453,9 @@ public final class Route {
     public static long colKey(int x, int z, int ref) { return node(x, z, ref); } // (key(x, z) * 31 + ref: (x, z, y) and (x, z - 1, y + 31) shared one entry)
     private static long key(int x, int z) { return ((long) x << 32) | (z & 0xffffffffL); }
 
-    private record N(int x, int z, int feet, double g, double f) {}
+    private record N(int x, int z, int feet, double g, double f, boolean boat) {}
+    private static long nk(int x, int z, int feet, boolean boat) { return (node(x, z, feet) << 1) | (boat ? 1 : 0); } // (a column at a height, on foot or in a boat)
+    private static boolean sitsCol(ServerLevel level, Map<Long, Col> cache, int x, int z, int feet) { Col c = col(level, cache, x, z, feet); return c.feet == feet && (c.water || c.ice); }
 
     /** The way over the land from `from` to `to`'s column, as leg ends every LEG blocks (and at the water's edges); null if there's none in the loaded land. */
     static Surface surface(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to) { return surface(g, level, from, to, BUDGET, Double.MAX_VALUE, -1); }
@@ -481,23 +489,45 @@ public final class Route {
         boolean wantH = atDy < 0;
         if (wantH && (ring != 1)) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan to {}: nowhere to stand at its height right by it (lava, water, a drop): {} (Route.surface)", to.toShortString(), ring > 0 ? "the plan ends " + ring + " out from it at its height" : "nowhere within 4 either: the plan ends by it within 6 of its height");
         int deep = Math.min(from.getY(), ty) - 4; // (more than 4 under both ends: a ravine, a cave; dear)
-        long sk = node(from.getX(), from.getZ(), from.getY());
-        open.add(new N(from.getX(), from.getZ(), from.getY(), 0, h(from.getX(), from.getZ(), tx, tz))); best.put(sk, 0.0); at.put(sk, new int[] {from.getX(), from.getZ(), from.getY()});
+        boolean riding = g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat rb && rb.getControllingPassenger() == g && atDy < 0; // (in his boat: the plan goes on from it, from the water's level under it)
+        if (riding) { BlockPos bp = g.getVehicle().blockPosition(); if (level.getFluidState(bp).isEmpty() && !level.getFluidState(bp.below()).isEmpty()) bp = bp.below(); from = bp; }
+        long sk = nk(from.getX(), from.getZ(), from.getY(), riding);
+        open.add(new N(from.getX(), from.getZ(), from.getY(), 0, h(from.getX(), from.getZ(), tx, tz), riding)); best.put(sk, 0.0); at.put(sk, new int[] {from.getX(), from.getZ(), from.getY(), riding ? 1 : 0});
+        // every step priced in his time, a unit a block of sprint (5.6 b/s): a swim 3.9 b/s sprinting (2.0 paddling when he can't sprint, or wading), a boat 8 on water and 40 on ice, its launch, its landing and its making seconds of their own (the user 12-12: swim or boat, by his time)
+        final double U = com.claudemod.entity.life.Weights.w("route.sprint_bps", 5.6);
+        double swimPB = U / (g.getFoodData().getFoodLevel() > 6 ? com.claudemod.entity.life.Weights.w("route.swim_bps", 3.9) : com.claudemod.entity.life.Weights.w("route.paddle_bps", 2.0)), wadePB = U / com.claudemod.entity.life.Weights.w("route.wade_bps", 2.0);
+        boolean hasBoat = Boats.has(g) || riding, boatOk = atDy < 0 && (hasBoat || Boats.makes(g) != null && Boats.tableToo(g));
+        double launchCost = U * (com.claudemod.entity.life.Weights.w("route.boat_in_s", 1.4) + (hasBoat ? 0 : com.claudemod.entity.life.Weights.w("route.boat_make_s", 5.0))), outCost = U * com.claudemod.entity.life.Weights.w("route.boat_out_s", 1.8);
         long goal = Long.MIN_VALUE, closest = sk; double closestH = h(from.getX(), from.getZ(), tx, tz), closest3 = closestH + (wantH ? 3 * Math.abs(from.getY() - ty) : 0);
         double underG = -1; int underFeet = 0; BlockPos under = null; // the first way to its columns at the wrong height
         int expanded = 0;
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
         while (!open.isEmpty() && expanded++ < budget) {
-            N n = open.poll(); long nk = node(n.x, n.z, n.feet);
+            N n = open.poll(); long nk = nk(n.x, n.z, n.feet, n.boat);
             if (n.g > best.getOrDefault(nk, Double.MAX_VALUE) + 1e-9) continue;
             if (n.f > maxCost) break; // (nothing left that could be that short)
             if (underG >= 0 && n.f > underG * 1.6 + 24) break; // (only the pit's floor under it so far, and no way round to its height a player would walk: as near as it gets)
             double hn = h(n.x, n.z, tx, tz), hn3 = hn + (wantH ? 3 * Math.abs(n.feet - ty) : 0); // (as near as it gets: the height off counts 3 times over)
-            if (hn3 < closest3) { closest3 = hn3; closestH = hn; closest = nk; }
+            if (hn3 < closest3) { closest3 = hn3; closestH = hn; closest = nk; } // (in a boat too: a crossing past the loaded land's edge is ridden to it, the rest planned from the boat)
             boolean atCols = Math.abs(n.x - tx) <= gr && Math.abs(n.z - tz) <= gr;
-            if (atCols && Math.abs(n.feet - ty) <= tol) { goal = nk; goalG = n.g; break; }
-            if (atCols && wantH && underG < 0) { underG = n.g; underFeet = n.feet; under = new BlockPos(n.x, n.feet, n.z); } // under it (or over it), not at it: a way to its height is looked for a while longer
+            if (atCols && !n.boat && Math.abs(n.feet - ty) <= tol) { goal = nk; goalG = n.g; break; }
+            if (atCols && wantH && underG < 0 && !n.boat) { underG = n.g; underFeet = n.feet; under = new BlockPos(n.x, n.feet, n.z); } // under it (or over it), not at it: a way to its height is looked for a while longer
             if (unknown.contains(key(n.x, n.z))) continue; // (the plan stops at the loaded land's edge)
+            if (n.boat) { // in a boat: on over the water (or ice) at its level, room for its 1.375 width, or out onto a bank
+                for (int[] d : dirs) {
+                    int x = n.x + d[0], z = n.z + d[1]; boolean diag = d[0] != 0 && d[1] != 0;
+                    Col c = col(level, cache, x, z, n.feet); if (c.feet == BAD || c.feet == UNKNOWN) continue;
+                    boolean on; double cost;
+                    if (c.feet == n.feet && (c.water || c.ice) && (diag ? sitsCol(level, cache, n.x + d[0], n.z, n.feet) && sitsCol(level, cache, n.x, n.z + d[1], n.feet) : sitsCol(level, cache, x + d[1], z + d[0], n.feet) || sitsCol(level, cache, x - d[1], z - d[0], n.feet))) { on = true; cost = (diag ? 1.414 : 1.0) * U / Boats.bps(level, new BlockPos(x, c.feet, z)); }
+                    else if (!diag && !c.water && !c.ice && (c.feet == n.feet || c.feet == n.feet + 1)) { on = false; cost = 1.0 + (c.feet > n.feet ? 0.4 : 0) + outCost; }
+                    else continue;
+                    long k = nk(x, z, c.feet, on); double ng = n.g + cost;
+                    if (ng >= best.getOrDefault(k, Double.MAX_VALUE)) continue;
+                    best.put(k, ng); parent.put(k, nk); at.put(k, new int[] {x, z, c.feet, on ? 1 : 0});
+                    open.add(new N(x, z, c.feet, ng, ng + h(x, z, tx, tz), on));
+                }
+                continue;
+            }
             for (int[] d : dirs) {
                 int x = n.x + d[0], z = n.z + d[1];
                 boolean start = n.x == from.getX() && n.z == from.getZ() && n.feet == from.getY();
@@ -509,24 +539,28 @@ public final class Route {
                 if (unk) feet = n.feet;
                 int dy = feet - n.feet;
                 Col here = col(level, cache, n.x, n.z, n.feet);
+                if (boatOk && !unk && !here.water && d[0] * d[1] == 0 && (c.water || c.ice) && (dy == 0 || dy == -1) && sitsCol(level, cache, x + d[0], z + d[1], feet)) { // a launch: his boat on the water off this bank (room for it past the edge)
+                    long kb = nk(x, z, feet, true); double ngb = n.g + U / Boats.bps(level, new BlockPos(x, feet, z)) + launchCost;
+                    if (ngb < best.getOrDefault(kb, Double.MAX_VALUE)) { best.put(kb, ngb); parent.put(kb, nk); at.put(kb, new int[] {x, z, feet, 1}); open.add(new N(x, z, feet, ngb, ngb + h(x, z, tx, tz), true)); }
+                }
                 boolean swim = c.water || here.water;
                 if (dy >= 3) continue; // a cliff: round it (a 2-high step is cut into, below)
                 if (dy <= -4 && !c.water && !(start && dy >= -9)) continue; // a drop that hurts: round it, unless into water; from where he stands it's the way down (up a tree he was chopping, every column round him 4+ down: "1 columns looked at", no legs, the walk straight at the goal 150 the wrong way; D2D review 211145-20, stage 1577), his walker's descent, priced below
-                double cost = (d[0] != 0 && d[1] != 0 ? 1.414 : 1.0) * (swim ? com.claudemod.entity.life.Weights.w("route.swim_factor", 2.5) : 1.0) + (dy == 1 ? 0.4 : 0) + (dy == 2 ? 16.0 : 0) + (dy <= -2 ? 1.0 : 0) + c.extra + (unk ? 0.5 : 0)
+                double cost = (d[0] != 0 && d[1] != 0 ? 1.414 : 1.0) * (swim ? (c.water && !c.deep || here.water && !here.deep ? wadePB : swimPB) : 1.0) + (c.water && !here.water ? com.claudemod.entity.life.Weights.w("route.swim_in", 3.0) : 0) + (dy == 1 ? 0.4 : 0) + (dy == 2 ? 16.0 : 0) + (dy <= -2 ? 1.0 : 0) + c.extra + (unk ? 0.5 : 0)
                         + (atDy < 0 && feet < deep ? 0.5 * (deep - feet) : 0) + (start && dy <= -4 ? 2.0 * (-dy - 3) : 0); // (the way down from his start: ~a heart a block past 3; under both ends by more than 4: dear, a ravine's floor only when the spot's down there or nothing else gets there)
                 if (d[0] != 0 && d[1] != 0) { // a diagonal: both sides open at about this height (no corner cutting through a trunk)
                     Col a = col(level, cache, n.x + d[0], n.z, n.feet), b2 = col(level, cache, n.x, n.z + d[1], n.feet);
                     if (a.feet == BAD || b2.feet == BAD || a.feet != UNKNOWN && Math.abs(a.feet - n.feet) > 1 || b2.feet != UNKNOWN && Math.abs(b2.feet - n.feet) > 1) continue;
                 }
                 for (BlockPos f : recentFails) if (Math.abs(f.getX() - x) <= 2 && Math.abs(f.getZ() - z) <= 2) { cost += 40; break; } // where a walk failed lately: round it
-                long k = node(x, z, feet); double ng = n.g + cost;
+                long k = nk(x, z, feet, false); double ng = n.g + cost;
                 if (ng >= best.getOrDefault(k, Double.MAX_VALUE)) continue;
-                best.put(k, ng); parent.put(k, nk); at.put(k, new int[] {x, z, feet}); if (unk) unknown.add(key(x, z));
-                open.add(new N(x, z, feet, ng, ng + h(x, z, tx, tz)));
+                best.put(k, ng); parent.put(k, nk); at.put(k, new int[] {x, z, feet, 0}); if (unk) unknown.add(key(x, z));
+                open.add(new N(x, z, feet, ng, ng + h(x, z, tx, tz), false));
             }
         }
         boolean partial = goal == Long.MIN_VALUE;
-        if (atDy >= 0) return partial ? null : new Surface(List.of(), false, goalG, 0, 0); // (a length asked for, not legs)
+        if (atDy >= 0) return partial ? null : new Surface(List.of(), false, goalG, 0, 0, List.of(), 0); // (a length asked for, not legs)
         long end = partial ? closest : goal;
         boolean edge = false; for (Long k = end; k != null && !edge; k = parent.get(k)) { int[] q = at.get(k); edge = unknown.contains(key(q[0], q[1])); }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan {} -> {}: {} columns looked at, {} ms{}", from.toShortString(), to.toShortString(), expanded, (System.nanoTime() - t0) / 1_000_000, !partial ? "" : edge ? " (to the loaded land's edge)" : " (no way through found: as near as it gets)");
@@ -534,15 +568,25 @@ public final class Route {
         else if (under != null) { int[] q = at.get(end); com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan to {}: its columns are reached only {} below it at {} (a pit beside it) and no way round to its height within {} blocks: as near as it gets, {}, the climb his walker's (Route.surface)", to.toShortString(), ty - underFeet, under.toShortString(), (int) (underG * 1.6 + 24), q[0] + ", " + q[2] + ", " + q[1]); }
         if (partial && closestH > h(from.getX(), from.getZ(), tx, tz) - 12) return null; // nowhere much nearer: no plan
         List<long[]> path = new ArrayList<>(); // x, z, feet
-        for (Long k = end; k != null; k = parent.get(k)) { int[] q = at.get(k); path.add(new long[] {q[0], q[1], q[2]}); }
+        for (Long k = end; k != null; k = parent.get(k)) { int[] q = at.get(k); path.add(new long[] {q[0], q[1], q[2], q[3]}); }
         java.util.Collections.reverse(path);
         // the plan ends where the loaded land does: the rest is planned again from there
         int cut = path.size();
         for (int i = 0; i < path.size(); i++) if (unknown.contains(key((int) path.get(i)[0], (int) path.get(i)[1]))) { cut = i; partial = true; break; }
-        List<BlockPos> legs = new ArrayList<>();
+        List<BlockPos> legs = new ArrayList<>(); List<Task.Boat> boats = new ArrayList<>(); int boat = 0;
         int sinceLeg = 0; boolean wasWater = col(level, cache, from.getX(), from.getZ(), from.getY()).water;
         for (int i = 1; i < cut; i++) {
             long[] p = path.get(i); boolean water = col(level, cache, (int) p[0], (int) p[1], (int) p[2]).water;
+            if (p[3] == 1) { // a boat's crossing: the shore a leg, the boat its own task (Route.expand puts it after the shore's leg), the landing the next leg
+                int j = i; while (j + 1 < cut && path.get(j + 1)[3] == 1) j++;
+                boolean stay = j + 1 >= cut; // (the plan ends on the water, the loaded land's edge: he stays in there, the rest planned from the boat)
+                long[] s0 = path.get(i - 1), l0 = path.get(stay ? j : j + 1); BlockPos shore = new BlockPos((int) s0[0], (int) s0[2], (int) s0[1]), landing = new BlockPos((int) l0[0], (int) l0[2], (int) l0[1]);
+                List<BlockPos> run = new ArrayList<>(); for (int k = i; k <= j; k++) run.add(new BlockPos((int) path.get(k)[0], (int) path.get(k)[2], (int) path.get(k)[1]));
+                if (legs.isEmpty() ? !shore.equals(from) : !legs.get(legs.size() - 1).equals(shore)) legs.add(shore);
+                boats.add(new Task.Boat(shore, run.get(0), Boats.straight(level, run), landing, stay)); boat += run.size();
+                if (stay) { partial = true; break; }
+                legs.add(landing); sinceLeg = 0; wasWater = false; i = j + 1; continue;
+            }
             if (p[2] - path.get(i - 1)[2] >= 2) { // a step to cut: a leg ends at its foot and on its top, the climb a short move of its own
                 long[] q = path.get(i - 1); BlockPos foot = new BlockPos((int) q[0], (int) q[2], (int) q[1]);
                 if (i > 1 && (legs.isEmpty() || !legs.get(legs.size() - 1).equals(foot))) legs.add(foot);
@@ -552,10 +596,11 @@ public final class Route {
             if (sinceLeg >= LEG || water != wasWater || i == cut - 1) { legs.add(new BlockPos((int) p[0], (int) p[2], (int) p[1])); sinceLeg = 0; }
             wasWater = water;
         }
-        if (legs.isEmpty()) return null;
+        if (legs.isEmpty() && boats.isEmpty()) return null;
         com.claudemod.entity.life.PitGuard.planned(g, level, path.subList(0, cut)); // (a hole by his door this way skirts: noted, the second time closed)
-        int swim = 0; for (int i = 1; i < cut; i++) if (col(level, cache, (int) path.get(i)[0], (int) path.get(i)[1], (int) path.get(i)[2]).water) swim++;
-        return new Surface(legs, partial, goalG, cut, swim);
+        int swim = 0; for (int i = 1; i < cut; i++) if (path.get(i)[3] == 0 && col(level, cache, (int) path.get(i)[0], (int) path.get(i)[1], (int) path.get(i)[2]).water) swim++;
+        if (!boats.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan {} -> {}: by boat {} ({} his; launch {} s, out {} s, a swim {} b/s): {} (Route.surface)", from.toShortString(), to.toShortString(), boats.stream().map(b -> b.shore().toShortString() + " -> " + b.landing().toShortString() + " (" + b.way().size() + " points)").toList(), hasBoat ? "a boat of" : "one made from wood of", String.format("%.1f", launchCost / U), String.format("%.1f", outCost / U), String.format("%.1f", U / swimPB));
+        return new Surface(legs, partial, goalG, cut, swim, boats, boat);
     }
     /** The nearest ring round the spot (1 = its 3x3, up to 4) with a column he can stand in within 2 of its height; -1: none within 4. */
     private static int standRing(ServerLevel level, Map<Long, Col> cache, int tx, int tz, int ty) {

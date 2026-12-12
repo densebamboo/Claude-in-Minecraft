@@ -10698,6 +10698,8 @@ public final class ClaudeBodyTest {
             case 2207: return st2207(stage, t, c, h, level, mock);
             case 2208: return st2208(stage, t, c, h, level, mock);
             case 2209: return st2209(stage, t, c, h, level, mock);
+            case 2240: case 2241: return st2240(stage, t, c, h, level, mock);
+            case 2242: case 2243: case 2244: return st2242(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -16985,6 +16987,81 @@ public final class ClaudeBodyTest {
             check(c.isAlive() && c.getAirSupply() > 0, "drowned crossing a lake 29 across");
             if (c.position().distanceTo(to.getBottomCenter()) < 1.5) { double s = (t[0] - st1175T0) / 20.0; check(st1175Cheat <= 10, "sprinting at the surface " + st1175Cheat + " ticks, not swimming (a player's client drops that sprint: he paddles at 2 b/s or sprint-swims), " + String.format("%.1f", st1175Swim) + " s in the swim pose"); check(s <= 11, "29 blocks of lake (35 to walk) in " + s + " s, " + String.format("%.1f", st1175Swim) + " s of it in the swim pose: a player sprint-swims it in ~10"); for (int x = -4; x <= 36; x++) for (int z = -6; z <= 6; z++) for (int y = -5; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); nsHome(c, h, level); pass(stage, t, "across a 29-wide lake in " + s + " s (" + String.format("%.1f", st1175Swim) + " s swimming, " + st1175Cheat + " ticks of surface sprint)"); return true; }
             check(t[0] - st1175T0 < 20 * 30, "a lake 29 across: not over in 30 s, at " + c.blockPosition().subtract(o).toShortString() + ", doing " + c.currentTask + ", swimming " + c.isSwimming());
+        }
+        return true;
+    }
+    /** Stages 2240-2241: across open water at a player's sprint-swim pace. Live World 20 12-12 12:55: "in water 15.8 s ... 44 swum", 2.8 b/s over the lake; the user saw him "hopping on water". A player dips under, holds the swim pose to the far bank (vanilla: 0.0196 a tick of push, x0.9 drag sprinting, ~3.9 b/s) and breathes on the move at the surface. 2240: 40 across (one breath does it); 2241: 90 across, his air runs out on the way. */
+    /** Stages 2242-2244: a boat where it pays, by his time (Route prices the swim, the walk round and the boat; the user 12-12: "hopping on water instead of swimming or using a boat"). 2242: a lake 60 across with an island on the straight line, a boat in his pack: launched at the shore, steered round the island, out on the far bank, the boat broken and back in his pack, at a boat's pace. 2243: a lake 80 across, no boat, 3 oak logs and a stone axe: a table and a boat made on the shore, the table taken back up, across by boat. 2244: a pond 15 across with a boat in his pack: the swim is quicker than the launch and the landing, he swims. */
+    private static int s2242T0, s2242Rode; private static boolean s2242Swam;
+    private static boolean st2242(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int n = stage[0] - 2242, w = n == 0 ? 60 : n == 1 ? 80 : 15; BlockPos o = new BlockPos(8200, 70, 7600 + n * 40), to = o.offset(w + 4, 0, 0);
+        double bound = n == 0 ? 14 : n == 1 ? 20 : 8; // (a player: launch ~1.4 s, 8 b/s on water, out, broken and picked up ~1.8 s, the banks at a sprint; 2243 a table and a boat made too; 2244 a swim at 3.9 b/s)
+        if (t[0] == 1) { level.getServer().getPlayerList().setSimulationDistance(8); level.getServer().getPlayerList().setViewDistance(8); /* (as 2240: a live-like simulation distance) */ scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); level.setDayTime(6000); s2242T0 = -1; s2242Rode = 0; s2242Swam = false; }
+        if (t[0] == 10) {
+            for (int x = -6; x <= w + 7; x++) for (int z = -8; z <= 8; z++) for (int y = -6; y <= 5; y++) { boolean lake = x >= 1 && x <= w && Math.abs(z) <= 6 && y >= -4 && y <= -1, wall = Math.abs(z) >= 7, island = n == 0 && Math.abs(x - w / 2) <= 2 && Math.abs(z) <= 2 && y <= 1;
+                level.setBlock(o.offset(x, y, z), wall || island || y <= -1 ? (lake && !island ? Blocks.WATER : Blocks.STONE).defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            if (n == 1) c.getInventory().add(new ItemStack(Items.OAK_LOG, 3)); else c.getInventory().add(new ItemStack(Items.OAK_BOAT));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply());
+            c.teleportTo(o.getX() - 2.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 100) { c.tasks.add(new Task.GoTo(to, 1.0)); s2242T0 = t[0]; } // (4.5 s for the land round him to load at the view distance set: a plan to the loaded land's edge swims on from there)
+        if (s2242T0 > 0) {
+            if (c.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) s2242Rode++;
+            if (c.isSwimming()) s2242Swam = true;
+            if (t[0] % 20 == 0) ClaudeMod.LOGGER.info("[st{}] t {} at {} vehicle {} task {}", stage[0], t[0] - s2242T0, String.format("%.1f %.1f %.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()), c.getVehicle(), c.currentTask);
+            check(c.isAlive(), "died crossing the water");
+            boolean there = c.position().distanceTo(to.getBottomCenter()) < 1.6 && c.onGround() && c.getVehicle() == null, idle = c.currentTask == null && c.tasks.isEmpty();
+            if (there && idle || t[0] - s2242T0 > 20 * 45) {
+                double s = (t[0] - s2242T0) / 20.0; int boats = c.getInventory().countItem(Items.OAK_BOAT), tables = c.getInventory().countItem(Items.CRAFTING_TABLE), logs = c.getInventory().countItem(Items.OAK_LOG), rode = s2242Rode;
+                long left = level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new net.minecraft.world.phys.AABB(o).inflate(w + 10)).size(); boolean tableDown = false;
+                for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -8), o.offset(w + 7, 5, 8))) if (level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) tableDown = true;
+                String said = (w + 4) + " blocks bank to bank (" + w + " of water) in " + s + " s, " + rode / 20.0 + " s in a boat, swam " + s2242Swam + "; after: boats " + boats + " in his pack, " + left + " in the world, logs " + logs + ", table " + tables + (tableDown ? " (one left standing)" : "") + ", at " + c.blockPosition().subtract(o).toShortString();
+                for (int x = -6; x <= w + 7; x++) for (int z = -8; z <= 8; z++) for (int y = -6; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20), e -> !(e instanceof ServerPlayer))) e.discard();
+                nsHome(c, h, level);
+                check(there, "not across: " + said);
+                if (n == 2) check(rode == 0 && s2242Swam, "15 blocks of water: a swim beats the launch and the landing, yet: " + said);
+                else check(rode > 0 && boats == 1 && left == 0, "across by boat with it back in his pack: " + said);
+                if (n == 1) check(!tableDown && tables == 1, "the table made for the boat taken back up: " + said);
+                check(s <= bound, "slower than a player (" + bound + " s): " + said);
+                pass(stage, t, said); return true;
+            }
+        }
+        return true;
+    }
+    private static int s2240T0, s2240In, s2240Out, s2240Pose, s2240Up, s2240Low; private static double s2240MinAir;
+    private static boolean st2240(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int w = stage[0] == 2241 ? 90 : 40; BlockPos o = new BlockPos(8000, 70, 7600 + (stage[0] - 2240) * 40), to = o.offset(w + 4, 0, 0);
+        if (t[0] == 1) { level.getServer().getPlayerList().setSimulationDistance(8); level.getServer().getPlayerList().setViewDistance(8); /* (the test server sets none: only his own chunk ticked, he stood unticked 5-9 ticks past each chunk's edge; live, the user's simulation distance keeps the chunks round him ticking) */ scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); level.setDayTime(6000); s2240T0 = -1; s2240In = -1; s2240Out = -1; s2240Pose = 0; s2240Up = 0; s2240Low = 300; }
+        if (t[0] == 10) {
+            for (int x = -6; x <= w + 7; x++) for (int z = -6; z <= 6; z++) for (int y = -6; y <= 4; y++) { boolean lake = x >= 1 && x <= w && Math.abs(z) <= 5 && y >= -4 && y <= -1, wall = Math.abs(z) == 6;
+                level.setBlock(o.offset(x, y, z), wall || y <= -1 ? (lake ? Blocks.WATER : Blocks.STONE).defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getFoodData().setFoodLevel(20); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply());
+            c.teleportTo(o.getX() - 2.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 14) { c.tasks.add(new Task.GoTo(to, 1.0)); s2240T0 = t[0]; }
+        if (s2240T0 > 0) {
+            boolean wet = c.isInWater();
+            if (wet && s2240In < 0) s2240In = t[0];
+            if (s2240In > 0 && s2240Out < 0 && !wet && c.getX() > o.getX() + w + 1) s2240Out = t[0];
+            if (wet && c.isSwimming() && s2240In > 0 && s2240Out < 0 && c.getX() - c.xo < 0.15) ClaudeMod.LOGGER.info("[st{}] slow tick {}: dx {} dz {} zza {} xxa {} yaw {} v {} sprint {} task {} nav {}", stage[0], t[0] - s2240In, String.format("%.3f", c.getX() - c.xo), String.format("%.3f", c.getZ() - c.zo), c.zza, c.xxa, String.format("%.1f", c.getYRot()), c.getDeltaMovement(), c.isSprinting(), c.currentTask, c.getNavigation().isDone());
+            if (wet && c.isSwimming()) s2240Pose++; else if (wet && s2240Pose > 0 && s2240Out < 0 && t[0] % 2 == 0) ClaudeMod.LOGGER.info("[st{}] no pose at t {}: sprint {} inWater {} fluid {} zza {} y {} vy {} task {}", stage[0], t[0] - s2240In, c.isSprinting(), c.isInWater(), String.format("%.2f", c.getFluidHeight(net.minecraft.tags.FluidTags.WATER)), c.zza, String.format("%.2f", c.getY() - o.getY()), String.format("%.3f", c.getDeltaMovement().y), c.currentTask);
+            if (wet && !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && !c.isSwimming()) s2240Up++; // (head out and no swim pose: paddling, the bob the user saw)
+            if (wet) s2240Low = Math.min(s2240Low, c.getAirSupply());
+            if (t[0] % 10 == 0 && s2240In > 0 && s2240Out < 0) ClaudeMod.LOGGER.info("[st{}] t {} tc {} x {} y {} z {} swim {} eyeIn {} sprint {} air {} pitch {} v {} task {} node {}", stage[0], t[0] - s2240In, c.tickCount, String.format("%.1f", c.getX() - o.getX()), String.format("%.2f", c.getY() - o.getY()), String.format("%.2f", c.getZ() - o.getZ()), c.isSwimming(), c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER), c.isSprinting(), c.getAirSupply(), String.format("%.0f", c.getXRot()), String.format("%.3f", c.getDeltaMovement().horizontalDistance()), c.currentTask, c.getNavigation().getPath() == null || c.getNavigation().getPath().isDone() ? "-" : c.getNavigation().getPath().getNextNodePos().subtract(o).toShortString());
+            check(c.isAlive() && c.getAirSupply() > 0, "drowned crossing a lake " + w + " across");
+            if (c.position().distanceTo(to.getBottomCenter()) < 1.5 && s2240Out > 0) {
+                double s = (s2240Out - s2240In) / 20.0, pace = w / 3.9 + 1.0; // (vanilla sprint-swim ~3.9 b/s, a second for the dip in and the climb out)
+                String said = w + " blocks of lake in " + s + " s (" + String.format("%.1f", w / s) + " b/s), " + s2240Pose / 20.0 + " s in the swim pose, " + s2240Up / 20.0 + " s paddling head out, lowest air " + s2240Low;
+                for (int x = -6; x <= w + 7; x++) for (int z = -6; z <= 6; z++) for (int y = -6; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                nsHome(c, h, level);
+                check(s <= pace, said + ": a player sprint-swims it in " + String.format("%.1f", pace) + " s");
+                pass(stage, t, said); return true;
+            }
+            check(t[0] - s2240T0 < 20 * (w / 2 + 20), "a lake " + w + " across: not over in " + (w / 2 + 20) + " s, at " + c.blockPosition().subtract(o).toShortString() + ", doing " + c.currentTask + ", swimming " + c.isSwimming());
         }
         return true;
     }

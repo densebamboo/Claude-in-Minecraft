@@ -465,10 +465,11 @@ public final class ActionPath {
     /** Planks and logs past what he keeps back for tools and a table: what WorkGoal.scaffoldBlock towers on when nothing else is left. */
     /** Wood as a block to put down: never in the Nether while he has a pick for its netherrack (fire there burns it from under him: lava, ghast fireballs, fire on netherrack; live 14:07 12-11 death 5, his 37-high log pillar burned away under him; stage 1748); with no pick it stays the last resort (death 109, stage 1004). */
     public static boolean woodScaffold(com.claudemod.entity.ClaudeEntity g) { return !g.level().dimensionType().ultraWarm() || g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0; }
-    public static int spareWood(com.claudemod.entity.ClaudeEntity g) {
-        if (!woodScaffold(g)) return 0;
-        return Math.max(0, g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) - (int) com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8))
-             + Math.max(0, g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) - (int) com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4));
+    /** Wood he may put down where he is: any (woodScaffold), else, in the Nether with a pick, only the kinds no fire takes: crimson and warped stems, hyphae and planks. Live 02:23 12-12 World 19: out of floor blocks on a 4-cell strip 22 over lava with 8 crimson stems on him, "0 blocks to put", no way off it (stage 2111). */
+    public static boolean woodOk(com.claudemod.entity.ClaudeEntity g, net.minecraft.world.item.ItemStack s) { return woodScaffold(g) || s.is(net.minecraft.tags.ItemTags.NON_FLAMMABLE_WOOD); }
+    public static int spareWood(com.claudemod.entity.ClaudeEntity g) { // (the keeps are of all his wood: what he may put down past them)
+        return Math.min(g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS) && woodOk(g, s)), Math.max(0, g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) - (int) com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)))
+             + Math.min(g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS) && woodOk(g, s)), Math.max(0, g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) - (int) com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)));
     }
     /** The rows of a crossing as his tasks: each row's floor (the highway's width, his way on it), its two rails at floor + 1 outside it, then onto the row; on a segment he built before, lined up with it. False when he's short of blocks for it (the 2-wide line is laid instead). */
     static boolean crossingTasks(List<Task> out, List<Act> acts, int i0, int i1, BlockPos from, Item scaffold, ServerLevel level, int rows) {

@@ -2306,10 +2306,7 @@ public class WorkGoal extends Goal {
         ItemStack s = scaffoldBlock();
         if (!s.is(net.minecraft.world.item.Items.GRAVEL) && !s.is(net.minecraft.world.item.Items.SAND)) return s;
         // it falls where nothing holds it: the wood past what he keeps back, as ActionPath.moveBlocks counts it (gravel picked for the made way with 48 logs on him, doPlace refused it over air, the way made again every second, ~2 min, live 21:37 11-09, stage 1283)
-        if (!com.claudemod.entity.nav.ActionPath.woodScaffold(g)) return ItemStack.EMPTY; // (the Nether with a pick: no wood put down, stage 1748)
-        if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)) return g.inventory.find(x -> x.is(net.minecraft.tags.ItemTags.PLANKS));
-        if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)) return g.inventory.find(x -> x.is(net.minecraft.tags.ItemTags.LOGS));
-        return ItemStack.EMPTY;
+        return woodBlock(); // (the Nether with a pick: only wood no fire takes, stages 1748, 2111)
     }
 
     /** The biggest stack on him that fits. */
@@ -2356,8 +2353,8 @@ public class WorkGoal extends Goal {
         return false;
     }
     private ItemStack scaffoldBlock() {
-        ItemStack s = scaffoldBlock0(); if (s.getCount() >= 6 || !com.claudemod.entity.nav.ActionPath.woodScaffold(g)) return s;
-        for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) return w0; } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
+        ItemStack s = scaffoldBlock0(); if (s.getCount() >= 6) return s;
+        for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag) && com.claudemod.entity.nav.ActionPath.woodOk(g, x)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) return w0; } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
         return s;
     }
     private ItemStack scaffoldBlock0() {
@@ -2377,9 +2374,12 @@ public class WorkGoal extends Goal {
         s0 = g.inventory.find(s -> s.is(net.minecraft.world.item.Items.GRAVEL) || s.is(net.minecraft.world.item.Items.SAND));
         if (!s0.isEmpty()) return s0;
         // nothing else on him: planks will do to tower up (keeping 8 back for tools and a table); never in the Nether with a pick (stage 1748)
-        if (!com.claudemod.entity.nav.ActionPath.woodScaffold(g)) return ItemStack.EMPTY;
-        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)) return g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
-        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)) return g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.LOGS)); // logs tower just as well (16 logs on him and "nothing to build with" sent him running to the player's mob camp)
+        return woodBlock(); // logs tower just as well (16 logs on him and "nothing to build with" sent him running to the player's mob camp)
+    }
+    /** The wood he may put down past what he keeps back for tools and a table: planks, then logs; in the Nether with a pick only what no fire takes (ActionPath.woodOk). EMPTY: none. */
+    private ItemStack woodBlock() {
+        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)) { ItemStack p = g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.PLANKS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s)); if (!p.isEmpty()) return p; }
+        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)) return g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.LOGS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s));
         return ItemStack.EMPTY;
     }
 
@@ -3845,17 +3845,24 @@ public class WorkGoal extends Goal {
             if (g.tickCount - boreStockTick < 200) return false; boreStockTick = g.tickCount; // (asked again inside 10 s: the last digs gave nothing)
             for (BlockPos q : BlockPos.betweenClosed(feet.offset(-4, -2, -4), feet.offset(4, 2, 4))) { if (got.size() >= Math.min(16, want + 4)) break;
                 if (com.claudemod.entity.life.TempLedger.has(g, q) || com.claudemod.entity.nav.ActionPath.byLava(level, q)) continue; // (never his own bridge or scaffold back up for it, nor a block with lava on it: his lava guard refuses that dig)
-                if (!boreRock(level, q) || q.distSqr(feet) > 20 || q.getX() == feet.getX() && q.getZ() == feet.getZ() || !com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q))) continue;
+                if (!boreRock(level, q) || eye.distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(q)) > BREAK_REACH || q.getX() == feet.getX() && q.getZ() == feet.getZ() || !com.claudemod.entity.life.Perception.clear(level, eye, net.minecraft.world.phys.Vec3.atCenterOf(q))) continue; // (in his reach from where he stands: the far bank's rock 4.5 off across the gap was queued, never dug, and the bore ended there, stage 2112)
                 if (q.getY() < feet.getY() && (Math.abs(q.getX() - feet.getX()) <= 1 && Math.abs(q.getZ() - feet.getZ()) <= 1 || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty())) continue;
                 got.add(new Task.Break(q.immutable())); }
             if (got.size() < 3) { // none in reach either (out on his bridge over the drop): back to the nearest rock within 48 that isn't his (the length of a bridge behind him), a few dug there, then the line again, like a player out of blocks mid-bridge (stages 1842/1666: 'no block on him to floor', 400+ times; within 12 found none from a long bridge's end, bench 1842); looked for once in 5 s
                 if (g.tickCount - boreFarTick < 100) return false; boreFarTick = g.tickCount;
-                BlockPos rock = null; double rd = Double.MAX_VALUE;
-                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-48, -6, -48), feet.offset(48, 6, 48))) { if (g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, q.above(), g.tickCount, 20 * 60)) continue; if (!boreRock(level, q)) continue; BlockPos up = q.above(); if (!level.getBlockState(up).getCollisionShape(level, up).isEmpty() || !level.getBlockState(up.above()).getCollisionShape(level, up.above()).isEmpty()) continue; double dq = q.distSqr(feet); if (dq < rd) { rd = dq; rock = q.immutable(); } }
-                if (rock == null) return false;
-                java.util.List<Task> far = new java.util.ArrayList<>(); far.add(new Task.GoTo(rock.above(), 1.5));
-                for (BlockPos q : BlockPos.betweenClosed(rock.offset(-2, -2, -2), rock.offset(2, 1, 2))) { if (far.size() >= 10) break; if (boreRock(level, q) && !(q.getX() == rock.getX() && q.getZ() == rock.getZ() && q.getY() >= rock.getY() - 1)) far.add(new Task.Break(q.immutable())); }
-                if (far.size() < 4) return false;
+                java.util.List<BlockPos> spots = new java.util.ArrayList<>();
+                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-48, -6, -48), feet.offset(48, 6, 48))) { if (g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, q.above(), g.tickCount, 20 * 60)) continue; if (!boreRock(level, q)) continue; BlockPos up = q.above(); if (!level.getBlockState(up).getCollisionShape(level, up).isEmpty() || !level.getBlockState(up.above()).getCollisionShape(level, up.above()).isEmpty()) continue; spots.add(q.immutable()); }
+                spots.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(feet)));
+                // the nearest rock with 3 blocks to dig that leave his way standing: at its floor level or beside his feet there, rock under each, never the floor of a lip over a drop (live 02:22-02:23 12-12 World 19: "back to the rock at 20, 88, 405", the shelf's lip he'd walked out on dug from round him, its blocks into the lava 22 down, left on 4 cells with nothing to put down; stage 2112)
+                BlockPos rock = null; java.util.List<Task> far = null; int tried = 0;
+                for (BlockPos r : spots) { java.util.List<Task> f = new java.util.ArrayList<>(); f.add(new Task.GoTo(r.above(), 1.5));
+                    for (BlockPos q : BlockPos.betweenClosed(r.offset(-2, 0, -2), r.offset(2, 1, 2))) { if (f.size() >= 10) break;
+                        if (q.getX() == r.getX() && q.getZ() == r.getZ() || !boreRock(level, q) || com.claudemod.entity.life.TempLedger.has(g, q) || com.claudemod.entity.nav.ActionPath.byLava(level, q) || level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty()) continue;
+                        f.add(new Task.Break(q.immutable())); }
+                    if (f.size() >= 4) { rock = r; far = f; break; }
+                    if (++tried >= 64) break; }
+                if (rock == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: none in reach, and of the {} nearest rock he could stand on within 48 none has 3 blocks to dig that leave his way standing ({} in all): no stock from here (WorkGoal.boreStock)", why, tried, spots.size()); return false; }
+                double rd = rock.distSqr(feet);
                 far.add(new Task.Pickup(120)); g.tasks.addFirst(t); for (int i = far.size() - 1; i >= 0; i--) g.tasks.addFirst(far.get(i));
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] {}: none in reach; back to the rock at {} ({} off) for {} block(s) first (WorkGoal.boreStock)", why, rock.toShortString(), (int) Math.sqrt(rd), far.size() - 2); return true; }
             got.add(new Task.Pickup(120)); g.tasks.addFirst(t); for (int i = got.size() - 1; i >= 0; i--) g.tasks.addFirst(got.get(i));

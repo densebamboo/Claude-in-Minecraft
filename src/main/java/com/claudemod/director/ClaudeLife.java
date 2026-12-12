@@ -2148,6 +2148,7 @@ public final class ClaudeLife {
                 String animal0 = preyOf(target);
                 String animal = "pig".equals(animal0) && level.dimensionType().ultraWarm() ? "hoglin" : animal0; // the Nether's pork
                 if (animal != null) {
+                    { String nh = netherAnimal(g, level, st, animal, target); if (nh != null) return nh; }
                     if (g.getHealth() > 6) { String no = null; boolean upTop0 = level.canSeeSky(g.blockPosition()) || g.getBlockY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8;
                         if (no == null && !com.claudemod.director.ClaudeLife.dayHere(level) && g.getArmorValue() < 10 && !upTop0) no = "failed: it's night and I'm down my mine with no armor; the hunt waits for first light (out the top in the dark is where the skeletons are)"; if (no == null && !upTop0) no = searchNightNo(g, level); /* (armored too: the search up there priced before the climb, stage 1899) */
                         if (no != null) return no; } // (any hunt, fish too: up his stairs at night for salmon, a skeleton at the top shot him dead; starving at 6 or under still goes)
@@ -2297,7 +2298,6 @@ public final class ClaudeLife {
                         }
                         ClaudeMod.LOGGER.info("[Claude skill] collect {}: none got at within 48 ({}) (ClaudeLife collect)", animal, reachNote != null ? reachNote : "none in the area"); // (live 01:46:25 11-12, review 014948-30: "no hoglin within 48" with hoglins 19-21 off on his decide lines; which one it was went unsaid)
                         if (reachNote != null) return "failed: " + reachNote + "; nothing else of it within 48 blocks";
-                        if (level.dimension() == net.minecraft.world.level.Level.NETHER) return "failed: no " + animal + " in the Nether (they live in the overworld): through my portal for them, or hoglins here for pork"; // ("explore up top for them" under the Nether's roof, live 20:25:07 12-11)
                         return "failed: no " + animal + " within 48 blocks of you or them; animals are on the surface, explore up top for them";
                     }
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble));
@@ -3186,10 +3186,7 @@ public final class ClaudeLife {
                     }
                 }
                 if (em == null && !seenEm.isEmpty() && g.tickCount % 200 < 20) ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: {} enderman/endermen in sight, each gone after 3 times in 2 min and not killed (out of his reach): let be, looking for another (ClaudeLife ender_pearls)", seenEm.size());
-                if (em == null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && com.claudemod.director.ClaudeLife.dayHere(level) && !level.isThundering() && hisPortal.get(g.getUUID()) != null && Kit.missing(g, true).isEmpty()) { // the user: by day the Nether's warped forest has endermen; no waiting for dusk with a portal and the kit ready
-                    g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
-                    ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld, kit ready: through his portal at {} to a warped forest, not waiting for dusk (ClaudeLife ender_pearls)", hisPortal.get(g.getUUID()).toShortString());
-                    return "day here: through my portal to a warped forest for endermen (" + have + "/" + want + " pearls)"; }
+                if (em == null) { String pp = pearlByPortal(g, level, st, have, want); if (pp != null) return pp; } // (by day, or at night to a warped forest he knows: through his portal with the kit ready)
                 if (em == null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && com.claudemod.director.ClaudeLife.dayHere(level) && !level.isThundering()) { String kd = pearlKitByDay(g, level, st, have, want); if (kd != null) return kd; ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld at {}, none in sight: endermen spawn in the dark, the hunt waits for dusk (no Nether route: his portal {}, kit missing {}) (ClaudeLife ender_pearls)", g.blockPosition().toShortString(), hisPortal.get(g.getUUID()), Kit.missing(g, true)); return "failed: it's day, endermen spawn in the dark: the pearl hunt waits for dusk (or a warped forest): " + have + "/" + want + " pearls"; } // (01:41-01:49 he walked 900 blocks of daylight surface looking for one)
                 g.skillQueue.addFirst(st); // (on with it after this)
                 boolean nether = level.dimension() == net.minecraft.world.level.Level.NETHER;
@@ -5768,6 +5765,16 @@ public final class ClaudeLife {
      *  Null: keep it; else why it's spare. His chests count as his pack: a craft or a trip takes it back out. */
     /** A cheap spare to make room with when nothing on him is junk: what a player tosses first (D2D 11-11). Null when it isn't one. */
     /** The animal a hunt for this drop is after (out of runSkill0, which is at the JVM's 64 KB a method: a line more there is "code too large"). */
+    /** An overworld animal asked for in the Nether (the plan's "collect beef", the kit's food before a step, the pearl hunt's "food first"): none lives there, and the overworld's night says nothing of it. Home through his portal first, the hunt after; once a minute at most (a portal he can't reach is that step's to say), else what is true there. Live 21:15:04 12-11 World 19, the Nether, 0 meals: "ender_pearls: food first, 14 cooked_beef here", "night.out (...): wait for first light", "collect beef x14 -> failed: it's night and I'm not geared for the open ...: shelter till morning (dig in or bed)", then a furnace-less smelt, and the search went on unfed; 20:25:07 "no cow within 48 blocks ... explore up top for them". Stage 2109. Null anywhere else, and for the Nether's own hoglins. */
+    static String netherAnimal(ClaudeEntity g, ServerLevel level, Skills.Step st, String animal, String target) {
+        if (level.dimension() != net.minecraft.world.level.Level.NETHER || "hoglin".equals(animal)) return null;
+        boolean portal = com.claudemod.entity.life.PortalMap.net(g).portals.stream().anyMatch(p0 -> com.claudemod.entity.life.PortalMap.NETHER.equals(p0.dim) && "lit".equals(p0.state));
+        Integer at = g.attempts.counters.get("netherAnimalAt");
+        if (!portal || at != null && g.tickCount >= at && g.tickCount - at < 20 * 60) return "failed: no " + animal + " in the Nether (they live in the overworld)" + (portal ? ": my portal home is the way to them" : ", and no lit portal of mine on record") + "; hoglins here for pork";
+        g.attempts.counters.put("netherAnimalAt", g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("enter_portal", "home", 1));
+        ClaudeMod.LOGGER.info("[Claude skill] collect {}: no {} in the Nether (overworld animals): home through his portal first, the hunt after (ClaudeLife.netherAnimal)", target, animal);
+        return "no " + animal + " in the Nether: home through my portal for " + target + " first";
+    }
     private static String preyOf(String target) { return java.util.Map.ofEntries(java.util.Map.entry("beef", "cow"), java.util.Map.entry("leather", "cow"), java.util.Map.entry("porkchop", "pig"), java.util.Map.entry("mutton", "sheep"), java.util.Map.entry("wool", "sheep"), java.util.Map.entry("chicken", "chicken"), java.util.Map.entry("feather", "chicken"), java.util.Map.entry("rabbit", "rabbit"), java.util.Map.entry("salmon", "salmon"), java.util.Map.entry("cod", "cod")).get(target.endsWith("_wool") ? "wool" : target.replace("raw_", "").replace("cooked_", "")); }
     static String cheapSpare(ClaudeEntity g, net.minecraft.world.entity.player.Inventory inv, ItemStack st) {
         Item it = st.getItem();
@@ -7124,6 +7131,22 @@ public final class ClaudeLife {
         return true;
     }
     /** By day in the overworld with his portal known and the kit short: the kit now, when dusk is further off than it takes, then through the portal to a warped forest (always dark there), once a day; else null (the wait for dusk). Live 09:55-10:05 12-11 World 19: kit missing 4 cooked chicken ("hunt chicken ~244 s" priced), the hunt "waits for dusk", 9.5 min stood idle; stage 1744. */
+    static String pearlByPortal(ClaudeEntity g, ServerLevel level, Skills.Step st, int have, int want) {
+        BlockPos portal = hisPortal.get(g.getUUID());
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || portal == null || !Kit.missing(g, true).isEmpty()) return null;
+        boolean day = dayHere(level) && !level.isThundering(); BlockPos forest = null;
+        if (!day) { // the night: only for a forest on his atlas, and no enderman he knows of up here (that one is the round's own choice)
+            if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.EnderMan.class, g.getBoundingBox().inflate(48, 16, 48), x -> x.isAlive() && !com.claudemod.entity.life.HuntPatrol.letBe(g, x.getUUID())).isEmpty()) return null;
+            ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos out = new BlockPos(Math.floorDiv(portal.getX(), 8), portal.getY(), Math.floorDiv(portal.getZ(), 8));
+            if (nl != null) for (BlockPos q : com.claudemod.entity.life.Atlas.spots(g, nl, "warped_forest")) if (!com.claudemod.entity.life.Atlas.quietAt(g, nl, q) && (forest == null || q.distSqr(out) < forest.distSqr(out))) forest = q;
+            if (forest == null) return null; }
+        g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
+        if (day) { ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld, kit ready: through his portal at {} to a warped forest, not waiting for dusk (ClaudeLife.pearlByPortal)", portal.toShortString());
+            return "day here: through my portal to a warped forest for endermen (" + have + "/" + want + " pearls)"; }
+        ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: night in the overworld, kit ready, the warped forest at {} in the Nether on his atlas: through his portal at {} to it, no search of the overworld for the few it has (ClaudeLife.pearlByPortal)", forest.toShortString(), portal.toShortString());
+        return "the warped forest I found at " + forest.toShortString() + " in the Nether is where the endermen are: through my portal to it (" + have + "/" + want + " pearls)";
+    }
+    /** By day in the overworld with his portal known and the kit short: see below; pearlByPortal above: in the overworld with his portal known and the kit ready, no enderman in sight: by day through the portal to a warped forest (the user: always dark there, no waiting for dusk); at night too when his atlas has a warped forest in the Nether not judged quiet (the user's order: an enderman seen or heard, a forest he knows, exploring last). Live 02:02:59 12-12 World 19: the kit done at night, the forest he found at 181, 49, 444 on record, "explore for a new forest ~149 s" and off over the overworld (stage 2110). Null: no portal, the kit short, or a night with no forest on record or an enderman known up here. */
     static String pearlKitByDay(ClaudeEntity g, ServerLevel level, Skills.Step st, int have, int want) {
         BlockPos portal = hisPortal.get(g.getUUID()); if (portal == null) return null;
         var miss = Kit.missing(g, true); if (miss.isEmpty()) return null;

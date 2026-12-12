@@ -11484,6 +11484,10 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2112: return st2112(stage, t, c, h, level, mock);
+            case 2111: return st2111(stage, t, c, h, level, mock);
+            case 2110: return st2110(stage, t, c, h, level, mock);
+            case 2109: return st2109(stage, t, c, h, level, mock);
             case 2108: return st2108(stage, t, c, h, level, mock);
             case 2107: return st2107(stage, t, c, h, level, mock);
             case 2106: return st2106(stage, t, c, h, level, mock);
@@ -42881,6 +42885,123 @@ public final class ClaudeBodyTest {
             check(first.equals("enter_portal home") && q.contains("skill=explore"), "5 meals in the Nether, the kit's pick animals through his portal: the first step is " + first + ", not home through his portal with the search after (" + q + ")");
             check(fail != null && !fail.contains("up top"), "a cow hunt asked in the Nether: \"" + fail + "\"");
             pass(stage, t, "home through his portal for the animals, the search after: " + q);
+        }
+        return true;
+    }
+    /** Stage 2109 (live 21:15:04 12-11 World 19, the Nether, 0 meals: "ender_pearls: food first, 14 cooked_beef here", "night.out (...): wait for first light", "collect beef x14 -> failed: it's night and I'm not geared for the open (...): shelter till morning (dig in or bed) and go at first light", a smelt with no furnace, and the search for a forest went on unfed). Here: the Nether, the overworld's clock at midnight, his lit portal 60 off, beef asked for: home through his portal first and the hunt after, nothing of night; asked again inside the minute, a plain failure that names the portal, no second trip queued. */
+    private static boolean st2109(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16600, 64, 9400);
+        if (t[0] == 1) { scenarioReset(c); }
+        if (t[0] < 19 || t[0] > 60) nsTick(nl, c, o, t);
+        if (t[0] > 1 && t[0] <= 50) level.setDayTime(18000);
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.STONE_SWORD));
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(-60, 0, 0), "him", "lit");
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear();
+        }
+        if (t[0] > 10 && t[0] < 50) { c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 50) {
+            String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 14); String q1 = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear();
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 14); String q2 = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.lastStep = null; c.getInventory().clearContent(); c.attempts.clear(); level.setDayTime(3000);
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) nl.setBlock(o.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(r1 != null && !r1.contains("night") && !r1.contains("up top"), "beef asked for in the Nether at the overworld's midnight: \"" + r1 + "\"");
+            check(r1 != null && r1.contains("portal") && q1.startsWith("[Step[skill=enter_portal, target=home") && q1.contains("skill=collect, target=beef"), "beef asked for in the Nether with his lit portal 60 off: \"" + r1 + "\", queue " + q1 + ": not home through his portal first with the hunt after");
+            check(r2 != null && r2.startsWith("failed:") && r2.contains("portal") && !q2.contains("enter_portal"), "asked again the same second: \"" + r2 + "\", queue " + q2 + ": a second trip queued, or no plain failure");
+            pass(stage, t, r1 + " | again: " + r2);
+        }
+        return true;
+    }
+    /** Stage 2110 (live 02:02:59 12-12 World 19: the kit done at night in his mine, the warped forest he found at 181, 49, 444 in the Nether on his atlas, "pearls.next: explore for a new forest ~149 s" and off over the overworld for endermen). Here night in the overworld, his portal on record, the kit ready: with no forest on his atlas the overworld's hunt as before; with one on his Nether atlas, through his portal to it. */
+    private static boolean st2110(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) m.discard(); com.claudemod.entity.life.Perception.reset(c); }
+        if (t[0] > 1 && t[0] <= 20) level.setDayTime(18000);
+        if (t[0] == 10) {
+            flatBox(h); com.claudemod.entity.life.Atlas.reset(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 1)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.CHARCOAL, 8)); c.playerGoal = "dragon run: ender pearls";
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); /* (unloaded far off: taken as standing) */
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) {
+            var miss = com.claudemod.director.Kit.missing(c, true); boolean night = !com.claudemod.director.ClaudeLife.dayHere(level);
+            String r0 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14); String q0 = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null;
+            var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+            com.claudemod.entity.life.Atlas.note(c, nl, "warped_forest", new BlockPos(500, 60, 440));
+            String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14); String q1 = c.skillQueue.toString();
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.attempts.clear(); com.claudemod.entity.life.Atlas.reset(c); level.setDayTime(6000); c.playerGoal = null;
+            check(miss.isEmpty() && night, "the stage's kit is short of " + miss + ", or it isn't night (" + night + "): it proves nothing");
+            check(r0 != null && !q0.contains("enter_portal"), "night, no forest on his atlas: \"" + r0 + "\" queue " + q0 + ": through the portal with nowhere known to go");
+            check(r1 != null && r1.contains("through my portal") && q1.startsWith("[Step[skill=enter_portal") && q1.contains("skill=ender_pearls"), "night, the kit ready, a warped forest on his Nether atlas: \"" + r1 + "\" queue " + q1 + ": not through his portal to it");
+            pass(stage, t, "no forest known: \"" + r0 + "\" | one on his Nether atlas: \"" + r1 + "\"");
+        }
+        return true;
+    }
+    /** Stage 2111 (live 02:23 12-12 World 19: out of floor blocks on a 4-cell strip 22 over a lava lake, 8 crimson stems and 23 logs on him, "no way: every cell reachable tried (4 cells reached, 0 blocks to put)", stood there). Wood stays off the Nether's ground while he has a pick because fire takes it (death 5, stage 1748); crimson and warped wood doesn't burn. Here: a basalt column in a lava room, the far column 5 across, a pick, 20 crimson stems and 16 acacia logs on him: across on the stems (2 wide over lava), no acacia put down. */
+    private static int s2111T;
+    private static boolean st2111(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12400, 70, 8300);
+        if (t[0] == 1) { scenarioReset(c); s2111T = -1; }
+        nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 5) {
+            for (int x = -12; x <= 12; x++) for (int z = -5; z <= 5; z++) for (int y = -8; y <= 5; y++) nl.setBlock(o.offset(x, y, z), (y == -8 || y == 5 || Math.abs(z) == 5 || Math.abs(x) == 12 ? Blocks.BASALT : y == -7 ? Blocks.LAVA : y <= -1 && Math.abs(z) <= 1 && (x >= -5 && x <= -1 || x >= 5 && x <= 9) ? Blocks.BASALT : Blocks.AIR).defaultBlockState(), 2);
+            nl.getFluidTicks().clearArea(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o.offset(-12, -8, -5), o.offset(12, 5, 5)));
+            nsKit(c); c.getInventory().add(new ItemStack(Items.CRIMSON_STEM, 20)); c.getInventory().add(new ItemStack(Items.ACACIA_LOG, 16)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() - 2 + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(7, 0, 0), 0.8)); s2111T = t[0]; }
+        if (t[0] > 20) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        boolean over = s2111T > 0 && c.level() == nl && c.blockPosition().getX() >= o.getX() + 5 && c.getY() >= o.getY() - 0.5 && c.onGround();
+        if (s2111T > 0 && (over || t[0] >= s2111T + 20 * 40)) {
+            int stems = c.inventory.count(x -> x.is(Items.CRIMSON_STEM)), logs = c.inventory.count(x -> x.is(Items.ACACIA_LOG)); double s = (t[0] - s2111T) / 20.0; String at = c.blockPosition().toShortString(); float hp = c.getHealth();
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.clearFire();
+            for (int x = -12; x <= 12; x++) for (int z = -5; z <= 5; z++) for (int y = -8; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(20))) e.discard();
+            nsHome(c, h, level);
+            check(over, "a pick, 20 crimson stems and 16 acacia logs on him, the far column 5 across over lava: not across in 40 s, at " + at + " (" + stems + " stems, " + logs + " logs left, health " + hp + ")");
+            check(logs == 16, (16 - logs) + " acacia log(s) put down in the Nether with a pick on him: wood fire takes");
+            pass(stage, t, "across on " + (20 - stems) + " crimson stem(s) in " + s + " s, the acacia kept");
+        }
+        return true;
+    }
+    /** Stage 2112 (live 02:22-02:23 12-12 World 19: the bore out of floor blocks, "back to the rock at 20, 88, 405 (3 off) for 9 block(s) first": the rock was the lip of the shelf he'd walked out on, dug from round him, its blocks into the lava 22 down, and he stood on 4 cells with nothing to put down). Here: a netherrack plateau, a lip 1 thick, 3 wide and 7 long out over a lava room, the far side 8 across, the room's walls out of his reach, no block on him, a bore across from the lip's tip: the blocks come from the plateau, the lip stands, and he gets across. */
+    private static int s2112T, s2112Lip;
+    private static boolean st2112(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12500, 70, 8500);
+        if (t[0] == 1) { scenarioReset(c); s2112T = -1; s2112Lip = Integer.MIN_VALUE; }
+        nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) for (int cx = -16; cx <= 16; cx += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx, 0, 0)), 2, o.offset(cx, 0, 0));
+        if (t[0] == 5) {
+            for (int x = -17; x <= 15; x++) for (int z = -12; z <= 12; z++) for (int y = -10; y <= 6; y++) nl.setBlock(o.offset(x, y, z), (y == -10 || y == 6 || Math.abs(z) == 12 || x == -17 || x == 15 ? Blocks.BASALT : y == -9 ? Blocks.LAVA : y <= -1 && (x <= -7 || x >= 9) ? Blocks.NETHERRACK : y == -1 && Math.abs(z) <= 1 && x >= -6 && x <= 0 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            nl.getFluidTicks().clearArea(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(o.offset(-17, -10, -12), o.offset(15, 6, 12)));
+            nsKit(c); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.tasks.add(new com.claudemod.entity.life.Task.Bore(o.offset(11, 0, 0), o.getY())); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(11, 0, 0), 0.8)); s2112T = t[0]; }
+        if (t[0] > 20) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (s2112T > 0 && s2112Lip == Integer.MIN_VALUE) for (int x = -6; x <= 0 && s2112Lip == Integer.MIN_VALUE; x++) for (int z = -1; z <= 1; z++) if (!nl.getBlockState(o.offset(x, -1, z)).is(Blocks.NETHERRACK)) { s2112Lip = x; break; }
+        boolean over = s2112T > 0 && c.level() == nl && c.blockPosition().getX() >= o.getX() + 9 && c.getY() >= o.getY() - 0.5 && c.onGround();
+        if (s2112T > 0 && (over || s2112Lip != Integer.MIN_VALUE || t[0] >= s2112T + 20 * 150)) {
+            double s = (t[0] - s2112T) / 20.0; String at = c.blockPosition().toShortString(); int lip = s2112Lip, on = c.inventory.count(x -> x.is(Items.NETHERRACK));
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.clearFire();
+            for (int x = -17; x <= 15; x++) for (int z = -12; z <= 12; z++) for (int y = -10; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+            nsHome(c, h, level);
+            check(lip == Integer.MIN_VALUE, "out of blocks at the lip's tip: the lip itself dug for them, its cell " + lip + " from the tip gone after " + s + " s (he at " + at + ", " + on + " netherrack on him): the way back cut from under him");
+            check(over, "not across in 150 s: at " + at + ", " + on + " netherrack on him, the lip standing");
+            pass(stage, t, "the blocks from the plateau, the lip standing, across in " + s + " s");
         }
         return true;
     }

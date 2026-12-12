@@ -701,6 +701,9 @@ public class ClaudeEntity extends ServerPlayer {
     @Override public boolean isLocalPlayer() { net.minecraft.world.entity.Entity v = getVehicle(); return v != null && v.getControllingPassenger() == this; } // (only while he steers one: other mods ask this of any player to tell the client's own, and run their client code for him. Eating in a 160-mod pack crashed the server on a mod's client class, "Attempted to load class LocalPlayer for invalid dist DEDICATED_SERVER": the pack benchmark, tools/request_bench.md; stage 2060)
     /** A rider's forward key for this tick (Task.Ride): his own walk inputs are zeroed each tick (Controls.apply), which is where this one goes in. */
     public float rideForward;
+    /** The boat he put on the water himself for a crossing (WorkGoal.doBoat), till it's back in his pack: only from his own boat is a walk rowed or planned on (a boat they sat him in, he gets out of; stage 2085). */
+    public java.util.UUID ownBoat;
+    public boolean inOwnBoat() { return getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b && b.getControllingPassenger() == this && b.getUUID().equals(ownBoat); }
 
     public boolean useHeld() {
         return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction();

@@ -10699,7 +10699,7 @@ public final class ClaudeBodyTest {
             case 2208: return st2208(stage, t, c, h, level, mock);
             case 2209: return st2209(stage, t, c, h, level, mock);
             case 2240: case 2241: return st2240(stage, t, c, h, level, mock);
-            case 2242: case 2243: case 2244: return st2242(stage, t, c, h, level, mock);
+            case 2242: case 2243: case 2244: case 2245: return st2242(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -16991,22 +16991,22 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stages 2240-2241: across open water at a player's sprint-swim pace. Live World 20 12-12 12:55: "in water 15.8 s ... 44 swum", 2.8 b/s over the lake; the user saw him "hopping on water". A player dips under, holds the swim pose to the far bank (vanilla: 0.0196 a tick of push, x0.9 drag sprinting, ~3.9 b/s) and breathes on the move at the surface. 2240: 40 across (one breath does it); 2241: 90 across, his air runs out on the way. */
-    /** Stages 2242-2244: a boat where it pays, by his time (Route prices the swim, the walk round and the boat; the user 12-12: "hopping on water instead of swimming or using a boat"). 2242: a lake 60 across with an island on the straight line, a boat in his pack: launched at the shore, steered round the island, out on the far bank, the boat broken and back in his pack, at a boat's pace. 2243: a lake 80 across, no boat, 3 oak logs and a stone axe: a table and a boat made on the shore, the table taken back up, across by boat. 2244: a pond 15 across with a boat in his pack: the swim is quicker than the launch and the landing, he swims. */
+    /** Stages 2242-2245 (2245: a field of packed ice 80 long, a boat in his pack: 40 b/s on ice, over in a few seconds where the walk takes 15): a boat where it pays, by his time (Route prices the swim, the walk round and the boat; the user 12-12: "hopping on water instead of swimming or using a boat"). 2242: a lake 60 across with an island on the straight line, a boat in his pack: launched at the shore, steered round the island, out on the far bank, the boat broken and back in his pack, at a boat's pace. 2243: a lake 80 across, no boat, 3 oak logs and a stone axe: a table and a boat made on the shore, the table taken back up, across by boat. 2244: a pond 15 across with a boat in his pack: the swim is quicker than the launch and the landing, he swims. */
     private static int s2242T0, s2242Rode; private static boolean s2242Swam;
     private static boolean st2242(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        int n = stage[0] - 2242, w = n == 0 ? 60 : n == 1 ? 80 : 15; BlockPos o = new BlockPos(8200, 70, 7600 + n * 40), to = o.offset(w + 4, 0, 0);
-        double bound = n == 0 ? 14 : n == 1 ? 20 : 8; // (a player: launch ~1.4 s, 8 b/s on water, out, broken and picked up ~1.8 s, the banks at a sprint; 2243 a table and a boat made too; 2244 a swim at 3.9 b/s)
+        int n = stage[0] - 2242, w = n == 0 ? 60 : n == 1 ? 80 : n == 2 ? 15 : 80; BlockPos o = new BlockPos(8200, 70, 7600 + n * 40), to = o.offset(w + 4, 0, 0); boolean ice = n == 3;
+        double bound = n == 0 ? 14 : n == 1 ? 20 : n == 2 ? 8 : 9; // (2245: 80 of packed ice, a boat's 40 b/s: ~2 s of it, the walk 15 s) // (a player: launch ~1.4 s, 8 b/s on water, out, broken and picked up ~1.8 s, the banks at a sprint; 2243 a table and a boat made too; 2244 a swim at 3.9 b/s)
         if (t[0] == 1) { level.getServer().getPlayerList().setSimulationDistance(8); level.getServer().getPlayerList().setViewDistance(8); /* (as 2240: a live-like simulation distance) */ scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); level.setDayTime(6000); s2242T0 = -1; s2242Rode = 0; s2242Swam = false; }
         if (t[0] == 10) {
             for (int x = -6; x <= w + 7; x++) for (int z = -8; z <= 8; z++) for (int y = -6; y <= 5; y++) { boolean lake = x >= 1 && x <= w && Math.abs(z) <= 6 && y >= -4 && y <= -1, wall = Math.abs(z) >= 7, island = n == 0 && Math.abs(x - w / 2) <= 2 && Math.abs(z) <= 2 && y <= 1;
-                level.setBlock(o.offset(x, y, z), wall || island || y <= -1 ? (lake && !island ? Blocks.WATER : Blocks.STONE).defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+                level.setBlock(o.offset(x, y, z), wall || island || y <= -1 ? (lake && !island ? (ice ? (y == -1 ? Blocks.PACKED_ICE : Blocks.STONE) : Blocks.WATER) : Blocks.STONE).defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20), e -> !(e instanceof ServerPlayer))) e.discard();
             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
             if (n == 1) c.getInventory().add(new ItemStack(Items.OAK_LOG, 3)); else c.getInventory().add(new ItemStack(Items.OAK_BOAT));
             c.getFoodData().setFoodLevel(20); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply());
             c.teleportTo(o.getX() - 2.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
         }
-        if (t[0] == 100) { c.tasks.add(new Task.GoTo(to, 1.0)); s2242T0 = t[0]; } // (4.5 s for the land round him to load at the view distance set: a plan to the loaded land's edge swims on from there)
+        if (t[0] == 200) { c.tasks.add(new Task.GoTo(to, 1.0)); s2242T0 = t[0]; } // (10 s for the land round him to load at the view distance set: a plan stops at the loaded land's edge)
         if (s2242T0 > 0) {
             if (c.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) s2242Rode++;
             if (c.isSwimming()) s2242Swam = true;
@@ -17017,7 +17017,7 @@ public final class ClaudeBodyTest {
                 double s = (t[0] - s2242T0) / 20.0; int boats = c.getInventory().countItem(Items.OAK_BOAT), tables = c.getInventory().countItem(Items.CRAFTING_TABLE), logs = c.getInventory().countItem(Items.OAK_LOG), rode = s2242Rode;
                 long left = level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new net.minecraft.world.phys.AABB(o).inflate(w + 10)).size(); boolean tableDown = false;
                 for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -8), o.offset(w + 7, 5, 8))) if (level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) tableDown = true;
-                String said = (w + 4) + " blocks bank to bank (" + w + " of water) in " + s + " s, " + rode / 20.0 + " s in a boat, swam " + s2242Swam + "; after: boats " + boats + " in his pack, " + left + " in the world, logs " + logs + ", table " + tables + (tableDown ? " (one left standing)" : "") + ", at " + c.blockPosition().subtract(o).toShortString();
+                String said = (w + 4) + " blocks bank to bank (" + w + (ice ? " of ice" : " of water") + ") in " + s + " s, " + rode / 20.0 + " s in a boat, swam " + s2242Swam + "; after: boats " + boats + " in his pack, " + left + " in the world, logs " + logs + ", table " + tables + (tableDown ? " (one left standing)" : "") + ", at " + c.blockPosition().subtract(o).toShortString();
                 for (int x = -6; x <= w + 7; x++) for (int z = -8; z <= 8; z++) for (int y = -6; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
                 for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20), e -> !(e instanceof ServerPlayer))) e.discard();
                 nsHome(c, h, level);

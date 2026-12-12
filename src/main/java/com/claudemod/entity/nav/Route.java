@@ -272,7 +272,7 @@ public final class Route {
             if (flooded(level, b.routeFeet(meRow, toRow), "along")) return null;
             for (BlockPos p : b.walkCells(meRow, toRow)) { legs.add(p); slack.add(0.8); }
             why = meNook >= 0 || toNook >= 0 ? "along his mine's rows (from or to his nook's mouth row)" : "along his mine's rows";
-        } else if (!meIn && !toIn && meTop && (across > FAR || g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat) && (!under(level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
+        } else if (!meIn && !toIn && meTop && (across > FAR || g.inOwnBoat()) && (!under(level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
             BlockPos aim = under(level, to) ? new BlockPos(to.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to.getX(), to.getZ()), to.getZ()) : to;
             Surface s = surface(g, level, me, aim);
             if (s == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no land plan from {}: his walker's (Route.expand)", to.toShortString(), (int) across, me.toShortString()); return null; }
@@ -489,7 +489,7 @@ public final class Route {
         boolean wantH = atDy < 0;
         if (wantH && (ring != 1)) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan to {}: nowhere to stand at its height right by it (lava, water, a drop): {} (Route.surface)", to.toShortString(), ring > 0 ? "the plan ends " + ring + " out from it at its height" : "nowhere within 4 either: the plan ends by it within 6 of its height");
         int deep = Math.min(from.getY(), ty) - 4; // (more than 4 under both ends: a ravine, a cave; dear)
-        boolean riding = g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat rb && rb.getControllingPassenger() == g && atDy < 0; // (in his boat: the plan goes on from it, from the water's level under it)
+        boolean riding = g.inOwnBoat() && atDy < 0; // (in his boat: the plan goes on from it, from the water's level under it)
         if (riding) { BlockPos bp = g.getVehicle().blockPosition(); if (level.getFluidState(bp).isEmpty() && !level.getFluidState(bp.below()).isEmpty()) bp = bp.below(); from = bp; }
         long sk = nk(from.getX(), from.getZ(), from.getY(), riding);
         open.add(new N(from.getX(), from.getZ(), from.getY(), 0, h(from.getX(), from.getZ(), tx, tz), riding)); best.put(sk, 0.0); at.put(sk, new int[] {from.getX(), from.getZ(), from.getY(), riding ? 1 : 0});
@@ -521,10 +521,11 @@ public final class Route {
                     if (c.feet == n.feet && (c.water || c.ice) && (diag ? sitsCol(level, cache, n.x + d[0], n.z, n.feet) && sitsCol(level, cache, n.x, n.z + d[1], n.feet) : sitsCol(level, cache, x + d[1], z + d[0], n.feet) || sitsCol(level, cache, x - d[1], z - d[0], n.feet))) { on = true; cost = (diag ? 1.414 : 1.0) * U / Boats.bps(level, new BlockPos(x, c.feet, z)); }
                     else if (!diag && !c.water && !c.ice && (c.feet == n.feet || c.feet == n.feet + 1)) { on = false; cost = 1.0 + (c.feet > n.feet ? 0.4 : 0) + outCost; }
                     else continue;
+                    double hf = on ? Math.min(1.0, U / Boats.bps(level, new BlockPos(x, c.feet, z))) : 1.0; // (a boat's rest at its own pace: a walk's block in the guess read a boat crossing as dear as walking, and the walk was found first, stage 2245)
                     long k = nk(x, z, c.feet, on); double ng = n.g + cost;
                     if (ng >= best.getOrDefault(k, Double.MAX_VALUE)) continue;
                     best.put(k, ng); parent.put(k, nk); at.put(k, new int[] {x, z, c.feet, on ? 1 : 0});
-                    open.add(new N(x, z, c.feet, ng, ng + h(x, z, tx, tz), on));
+                    open.add(new N(x, z, c.feet, ng, ng + h(x, z, tx, tz) * hf, on));
                 }
                 continue;
             }
@@ -540,8 +541,8 @@ public final class Route {
                 int dy = feet - n.feet;
                 Col here = col(level, cache, n.x, n.z, n.feet);
                 if (boatOk && !unk && !here.water && d[0] * d[1] == 0 && (c.water || c.ice) && (dy == 0 || dy == -1) && sitsCol(level, cache, x + d[0], z + d[1], feet)) { // a launch: his boat on the water off this bank (room for it past the edge)
-                    long kb = nk(x, z, feet, true); double ngb = n.g + U / Boats.bps(level, new BlockPos(x, feet, z)) + launchCost;
-                    if (ngb < best.getOrDefault(kb, Double.MAX_VALUE)) { best.put(kb, ngb); parent.put(kb, nk); at.put(kb, new int[] {x, z, feet, 1}); open.add(new N(x, z, feet, ngb, ngb + h(x, z, tx, tz), true)); }
+                    double pb = U / Boats.bps(level, new BlockPos(x, feet, z)); long kb = nk(x, z, feet, true); double ngb = n.g + pb + launchCost;
+                    if (ngb < best.getOrDefault(kb, Double.MAX_VALUE)) { best.put(kb, ngb); parent.put(kb, nk); at.put(kb, new int[] {x, z, feet, 1}); open.add(new N(x, z, feet, ngb, ngb + h(x, z, tx, tz) * Math.min(1.0, pb), true)); }
                 }
                 boolean swim = c.water || here.water;
                 if (dy >= 3) continue; // a cliff: round it (a 2-high step is cut into, below)

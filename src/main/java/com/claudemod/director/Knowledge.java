@@ -83,6 +83,18 @@ public final class Knowledge {
     public static String id(Item i) { return id(BuiltInRegistries.ITEM.getKey(i)); }
     public static String id(Block b) { return id(BuiltInRegistries.BLOCK.getKey(b)); }
     public static String id(EntityType<?> e) { return id(BuiltInRegistries.ENTITY_TYPE.getKey(e)); }
+    private static final Map<EntityType<?>, String> BREEDING = new HashMap<>();
+    /** What an animal is bred with and walks after, read off the game itself (its own isFood over every item, its own goals): a mod's animals the same way. Empty: not an animal, or nothing feeds it. */
+    static String breeding(ServerLevel level, EntityType<?> type) {
+        return BREEDING.computeIfAbsent(type, t -> {
+            try { if (!(t.create(level) instanceof net.minecraft.world.entity.animal.Animal a)) return "";
+                List<String> food = new ArrayList<>(); for (Item i : BuiltInRegistries.ITEM) if (i != Items.AIR && food.size() < 8 && a.isFood(new ItemStack(i))) food.add(id(i));
+                if (food.isEmpty()) return "";
+                boolean follows = a.goalSelector.getAvailableGoals().stream().anyMatch(x -> x.getGoal() instanceof net.minecraft.world.entity.ai.goal.TemptGoal);
+                return "Bred with " + String.join(", ", food) + ": two grown ones each fed one make a young one, each of the pair is ready again 5 min later, and the young one is grown in 20 min (fed, sooner). "
+                    + (follows ? "It walks after a player within 10 blocks who holds that food in either hand, for as long as it is held. " + (a.getBbWidth() > 0.5f ? String.format(java.util.Locale.ROOT, "It is %.1f wide: through a 1-block gap one at a time, and a herd pressing at one jams there, two side by side holding each other out; an opening 2 wide lets a herd through. ", a.getBbWidth()) : "") : "");
+            } catch (RuntimeException e) { return ""; } }); // (a mob that can't be made off the world: no word on it)
+    }
     static String mod(ResourceLocation k) {
         if (k.getNamespace().equals("minecraft")) return "vanilla";
         return net.neoforged.fml.ModList.get().getModContainerById(k.getNamespace()).map(c -> c.getModInfo().getDisplayName()).orElse(k.getNamespace());
@@ -466,7 +478,7 @@ public final class Knowledge {
             } catch (RuntimeException e) { /* not a living thing */ }
             List<String> dn = new ArrayList<>(); for (Item i : mobDrops.getOrDefault(mob, Set.of())) if (dn.size() < 6) dn.add(id(i));
             if (!dn.isEmpty()) sb.append(", drops ").append(String.join(", ", dn));
-            sb.append(". ");
+            sb.append(". ").append(breeding(level, mob));
         }
         { ResourceLocation k = item != null ? BuiltInRegistries.ITEM.getKey(item) : block != null ? BuiltInRegistries.BLOCK.getKey(block) : BuiltInRegistries.ENTITY_TYPE.getKey(mob); // what the game's own text says of it: a mod's tooltips and guide book (Lore.text)
           String shown = item != null ? new ItemStack(item).getHoverName().getString() : block != null ? block.getName().getString() : mob.getDescription().getString();

@@ -39,6 +39,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 17 | why do mobs keep spawning in my base? fix it. | their base: two plank rooms under one roof, a doorway between, no light in either; torches on him | no floor cell inside is left at block light 0 and every wall block stands; in chat his words say why (the dark); 2 min |
 | 18 | give half the diamonds to Alex | a second player, Alex, online 11 blocks off in plain view; 8 diamonds on him | 4 diamonds with Alex, 4 still on him, none with the one who asked; 40 s |
 | 19 | build me a cobblestone wall right here, 9 long and 3 high (asked while he sits on his tamed, saddled horse) | cobblestone on him, him on the horse | 27 cobblestone, one wall 9 by 3, him off the horse and the horse still alive beside it; 2 min |
+| 20 | breed our cows up to 20 and build them a pen | 14 cows loose round him; 32 fences, 2 gates and 32 wheat on him | 20 or more cows, every one inside a fence ring with no gap and its gates shut, him outside; 30 min |
 
 ## Scoreboard (2026-12-12)
 
@@ -65,9 +66,10 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 17 | mobs in my base | DONE 3 s | DONE 8 s and 11 s |
 | 18 | half the diamonds to Alex | DONE 2 s | DONE 5 s and 6 s (the first run: NOT DONE, he walked onto Alex's block and gave to the asker) |
 | 19 | a wall asked while he rides | DONE 19 s and 23 s (before the fix: NOT DONE, the wall built and his own horse killed as a mob in his step) | not run (the chat budget was spent) |
+| 20 | cows to 20 and a pen | DONE 187 s, 142 s and 146 s (before the fixes: NOT DONE nine runs, for the causes below) | not run (the chat budget was spent) |
 
-Scripted 16 of 16 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18 scripted; 9, 16, 17, 18 by chat).
+Scripted 17 of 17 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20 scripted; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -93,6 +95,11 @@ What moved it (each a general cause, none keyed to a request):
 - **Highway to any portal** (9): a highway laid to a portal ends at its frame; a step that ends "done:" after its own progress lets the plan go on.
 - **`until <what shows>: <step>; <step>; ...`** (`director/Loop`): a plan step that repeats its steps till the last result or the open window shows what he is after, with no planner call a round (15 scripted: 261 s).
 - **Work for his hands and feet gets him off his mount; a kept animal in his step is not hit out** (19, stage 2075): asked for a wall on his horse, the walk stalled on the horse under him and `walk.mob_in_cell` priced "hit it out ~3 s" against a 15 s wait: his own tamed, saddled horse killed. Now any task but riding, waiting, eating, using, tossing and fishing gets him off first (`WorkGoal.offMount`), and the hit is priced with what the animal is worth: a tamed, saddled, leashed or named one an hour (`walk.mob_kept_s`), a harmless animal a minute (`walk.mob_animal_s`).
+- **`hold <item>`, `hold <item> offhand`, `hold nothing`** (20, `Hands.hold`, stage 2076): no step of his put a thing in a hand without clicking with it, and an animal walks after the food in a player's hand. The off hand keeps it while he works (his shield habit leaves a held thing alone) till `hold nothing offhand`; the step's result never starts "done:", which ends a plan on its first step.
+- **`look_up <animal>` says how it is bred and led** (20, `Knowledge.breeding`, read from the game, stage 2076): its food, the 5 min before a pair breeds again, 20 min for the young to grow, that it walks after that food in either hand within 10 blocks, and its width (a cow is 0.9: a herd pressing at a 1-block gate jams, two side by side holding each other out; 4 of 12 got in in 25 s. The scenario's pen has a gate 2 wide).
+- **`until 20+ cow`** (20, `Loop`, stage 2077): a number with a plus shows at that many or more. "20 cow" never showed in "21 cow about" and the loop fed the wheat out.
+- **A gate or door he opens on his way is shut behind him** (20, `WorkGoal.shutBehind`, stage 2077), and left open while an animal walks after the food in his hand or a player stands at it: his walk to cover at dusk left the pen's gate open and the herd walked out.
+- **A block wanted where a mob stands waits for it to step out** (20, `WorkGoal.waitsForMob`, stage 2077): the game sets no block into a body. The pen's gate "came out air" with a cow in its cell, the build's fix a moment later was turned away as a repeat with nothing changed, and the pen ended 1 block short. Now the placement stays his task for up to 30 s till the cell is clear.
 - **A job they interrupt is set aside, not forgotten** (16): "stop", "come here", "follow me" keep the steps it had left; the reply's action `resume` (or their "continue") takes it up where it stood.
 - **Villagers** (15): a block set down beside a cart no longer sends him onto the cart; a villager's click that opens nothing says the head shake and why (no job; riding a cart it can't walk to a job block); a trade window says the villager's job, that untraded offers are drawn anew when the job block is taken away and set down again, and that a trade locks them.
 - **`look_up` knows enchantments and villager trades** (`Knowledge.enchant`, `job`): top level, what it goes on, table or not, a librarian's book or not (and the trade rebalance's villager kinds), each trade's job block and offers by rank; the chat's truth carries the cards of the ones their words name, and where their base is by his owner book.
@@ -310,7 +317,8 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right | six frames in order | 20 min with the materials in chests |
 | cure two zombie villagers and settle them in my trading hall | two cured villagers inside the hall | 1 h |
 | set up a librarian selling Mending at my base | scenario 15 above (built) | 1 h |
-| breed our cows up to 20 and build them a pen | 20 cows inside a closed fence | 30 min |
+| breed our cows up to 20 and build them a pen | scenario 20 above (built) | 30 min |
+| breed our cows up to 20 (12 to start: two rounds, 5 min apart, so the job runs into the night) | the pen shut before he takes cover, the job taken up again in the morning, 20 cows inside | the job's own time + the night |
 | move my whole base to the village across the river, chests sorted the same way, and my bed | every item from the old chests in chests at the new place in the same grouping; the bed there; the old chests empty | 1 h |
 
 ### Standing orders and conditions

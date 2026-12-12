@@ -77,6 +77,7 @@ public final class Hands {
             case "use_on": return useOn(g, player, st);
             case "use_entity": return useEntity(g, player, st);
             case "use_item": return useItem(g, player, st);
+            case "hold": return hold(g, st);
             case "toss": return toss(g, player, st);
             case "gui": return gui(g, player, st);
             case "find": return find(g, player, st);
@@ -534,6 +535,52 @@ public final class Hands {
         g.tasks.add(new Task.Use(null, null, item, Math.max(1, Math.min(64, st.count()))));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
         return "using the " + Knowledge.id(item);
+    }
+
+    /**
+     * hold <item> [offhand] / hold nothing [offhand]: what a player has in a hand (the hotbar key; for the other hand a click in his
+     * own inventory window). The main hand changes again with the next thing his hands do; the off hand keeps it while he works
+     * (count = how many go there, 1 when none is given). Request bench 20, "breed our cows up to 20 and build them a pen": an animal
+     * walks after the food in a player's hand, and no step of his put anything in a hand without clicking with it.
+     */
+    public static String hold(ClaudeEntity g, Skills.Step st) {
+        String t = (" " + target(st) + " ").replaceAll(" (in )?(my |the |your )?off[ _-]?hand ", " offhand ");
+        boolean off = t.contains(" offhand "); List<String> w = words(t.replace(" offhand ", " "));
+        w.removeIf(x -> List.of("in", "hand", "main", "mainhand", "main_hand").contains(x));
+        var slot = off ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : net.minecraft.world.entity.EquipmentSlot.MAINHAND; String hand = off ? "off hand" : "hand";
+        ItemStack cur = g.getItemBySlot(slot); Inventory inv = g.getInventory();
+        if (w.isEmpty() || w.get(0).equals("nothing") || w.get(0).equals("none")) {
+            if (cur.isEmpty()) return "nothing in my " + hand + " as it is"; // (never "done:" from here: a step that opens with it ends the plan it is a step of)
+            String was = Knowledge.id(cur.getItem());
+            if (off) { if (!g.inventory.hasRoomFor(cur)) return refuse("hold", "hold nothing offhand", "no room in my pack for the " + was + " (store or toss something first)");
+                ItemStack back = cur.copy(); g.setItemSlot(slot, ItemStack.EMPTY); g.inventory.add(back); ClaudeLife.pin(g, slot, null); } // (the hand emptied first: a pickup's add tops up the off hand's own stack before the pack's, and the wheat put "away" into the hand being emptied was gone, stage 2076 with another slot selected)
+            else { int free = -1; for (int i = 0; i < 9 && free < 0; i++) if (inv.items.get(i).isEmpty()) free = i;
+                if (free >= 0) inv.selected = free; // (an empty slot of his hotbar picked)
+                else { int to = inv.getFreeSlot(); if (to < 0) return refuse("hold", "hold nothing", "no empty slot in my pack to put the " + was + " in");
+                    inv.items.set(to, cur); inv.items.set(inv.selected, ItemStack.EMPTY); } }
+            ClaudeMod.LOGGER.info("[Claude hands] hold nothing{}: the {} into his pack (Hands.hold)", off ? " offhand" : "", was);
+            return "the " + was + " put away, nothing in my " + hand + " now";
+        }
+        Item item = ClaudeLife.item(w.get(0));
+        if (item == null) return refuse("hold", "hold " + w.get(0), "no item called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
+        String id = Knowledge.id(item);
+        if (!off) {
+            if (!g.hold(s -> s.is(item))) return refuse("hold", "hold " + id, "no " + id + " on me (get it first)");
+            ClaudeMod.LOGGER.info("[Claude hands] hold {}: in his hand (Hands.hold)", id);
+            return id + " in my hand now (the next thing my hands do changes it: \"hold " + id + " offhand\" keeps it in the other hand while I work)";
+        }
+        int n = Math.max(1, Math.min(st.count(), item.getDefaultMaxStackSize()));
+        if (!cur.is(item) || cur.getCount() < n) {
+            ItemStack from = g.inventory.find(s -> s.is(item));
+            if (from.isEmpty()) return refuse("hold", "hold " + id + " offhand", cur.is(item) ? "no more " + id + " in my pack (" + cur.getCount() + " in my off hand)" : "no " + id + " on me (get it first)");
+            if (!cur.isEmpty()) { if (!g.inventory.hasRoomFor(cur)) return refuse("hold", "hold " + id + " offhand", "no room in my pack for the " + Knowledge.id(cur.getItem()) + " in my off hand (store or toss something first)");
+                g.setItemSlot(slot, ItemStack.EMPTY); g.inventory.add(cur.copy()); from = g.inventory.find(s -> s.is(item)); } // (what was there goes back first: one stack, its own name and enchantments kept)
+            g.setItemSlot(slot, from.split(n));
+        }
+        ClaudeLife.pin(g, slot, BuiltInRegistries.ITEM.getKey(item).toString()); // (his shield habit leaves the slot alone while their choice is in it)
+        int there = g.getItemBySlot(slot).getCount(); boolean shield = g.inventory.count(s -> s.is(net.minecraft.world.item.Items.SHIELD)) > 0;
+        ClaudeMod.LOGGER.info("[Claude hands] hold {} offhand: {} in his off hand, {} left in his pack{} (Hands.hold)", id, there, g.inventory.count(s -> s.is(item)), shield ? ", his shield in his pack meanwhile" : "");
+        return there + " " + id + " in my off hand now; it stays there while I work, till \"hold nothing offhand\"" + (shield ? " (my shield waits in my pack meanwhile)" : "");
     }
 
     /** find <thing>: where the block is in his sight, the mob he knows of, the item on him or lying about (within 24). */

@@ -929,6 +929,29 @@ public class WorkGoal extends Goal {
     private final java.util.Map<BlockPos, Integer> walkSince = new java.util.HashMap<>();
     private final java.util.Map<BlockPos, Double> walkBest = new java.util.HashMap<>();
 
+    private BlockPos openedOnWay, openedFrom; private int openedAt; private boolean openedSaid;
+    /**
+     * The wooden door or fence gate he opened to walk through is shut behind him once he is through it, as a player does (request
+     * bench 20, 05:55 12-12: at dusk he walked out of the pen he had filled, "opened the gate ... on his way", left it open, and the
+     * cows walked out after him). It stays open while he leads animals with their food in a hand (they are coming through after
+     * him) and while a player stands at it. Called every tick, working or not.
+     */
+    public void shutBehind() {
+        if (openedOnWay == null || !(g.level() instanceof ServerLevel level)) return;
+        BlockPos n = openedOnWay; BlockState s = level.getBlockState(n);
+        boolean door = s.getBlock() instanceof DoorBlock, gate = s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock;
+        if (!door && !gate || !(door ? s.getValue(DoorBlock.OPEN) : s.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN)) || g.tickCount - openedAt > 20 * 30) { openedOnWay = null; return; } // (shut already, gone, or 30 s on and he never went through)
+        Vec3 c = Vec3.atBottomCenterOf(n), from = Vec3.atBottomCenterOf(openedFrom), me = g.position();
+        if ((me.x - c.x) * (from.x - c.x) + (me.z - c.z) * (from.z - c.z) >= 0 || g.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(n))) return; // (not through it yet)
+        if (Math.abs(me.y - n.getY()) > 2 || me.distanceToSqr(c) > 4.5 * 4.5) { openedOnWay = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the {} at {} he opened is out of his reach now ({} off): left open (WorkGoal.shutBehind)", door ? "door" : "gate", n.toShortString(), String.format("%.1f", Math.sqrt(me.distanceToSqr(c)))); return; }
+        var led = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class, g.getBoundingBox().inflate(10), a -> a.isAlive() && (a.isFood(g.getMainHandItem()) || a.isFood(g.getOffhandItem())));
+        boolean player = !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, new net.minecraft.world.phys.AABB(n).inflate(1.5), p -> p != g && !p.isSpectator()).isEmpty();
+        if (!led.isEmpty() || player) { if (!openedSaid) { openedSaid = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] through the {} at {}: left open, {} (WorkGoal.shutBehind)", door ? "door" : "gate", n.toShortString(), player ? "a player stands at it" : led.size() + " animal(s) within 10 walk after the food in his hand"); } return; }
+        Vec3 hit = Vec3.atCenterOf(n);
+        g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, Direction.getNearest(me.x - hit.x, 0, me.z - hit.z), n, false));
+        g.swing(InteractionHand.MAIN_HAND); openedOnWay = null;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] shut the {} at {} behind him (WorkGoal.shutBehind)", door ? "door" : "gate", n.toShortString());
+    }
     /** A closed wooden door or fence gate beside him, on the way to where he is going: opened, like a player walking through his own door. */
     private void openDoorAhead(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();
@@ -947,6 +970,7 @@ public class WorkGoal extends Goal {
             g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, d.getOpposite(), n, false));
             g.swing(InteractionHand.MAIN_HAND);
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} the {} at {} on his way to {}{}", wasOpen ? "shut" : "opened", door ? "door" : "gate", n.toShortString(), pos.toShortString(), wasOpen ? " (open, its panel lay across his way)" : "");
+            if (!wasOpen) { openedOnWay = n.immutable(); openedFrom = feet.immutable(); openedAt = g.tickCount; openedSaid = false; }
             return;
         }
     }
@@ -5032,6 +5056,7 @@ public class WorkGoal extends Goal {
             }
         }
         if (bedAim != null && against == Direction.DOWN) hit = bedAim; // (the bed from the corner: aimed at the foot's far half)
+        if (waitsForMob(t, stack, level)) return false; // (the task stays his: no end, no repeat for the gate or the watchdog to count)
         placedAs = stack.getItem();
         g.useOnAt(pos.relative(against), against.getOpposite(), sneak, hit); // sneak only against a chest/table/door
         if (!level.getBlockState(pos).canBeReplaced() && !coveredDrops.isEmpty()) { java.util.Map<String, Integer> cov = new java.util.LinkedHashMap<>(); for (var drop : coveredDrops) cov.merge(drop.getItem().getHoverName().getString() + " at " + drop.blockPosition().toShortString(), drop.getItem().getCount(), Integer::sum); com.claudemod.ClaudeMod.LOGGER.info("[Claude patch] {} at {} covers drops of his: {} (WorkGoal.doPlace)", itemName(stack), pos.toShortString(), cov); } // (one line: three netherrack drops under one floor block read as a conflict, stage 934)
@@ -5047,6 +5072,26 @@ public class WorkGoal extends Goal {
         return exit("doPlace line 2858");
     }
 
+    private BlockPos mobWaitAt; private int mobWaitSince;
+    /**
+     * A block with a body to it, and a mob standing in its cell: the game sets no block into a body, so no click yet; he waits,
+     * the placement still his task, till it steps out, for up to 30 s, as a player waits for the cow to wander on. True: no click
+     * this tick. (Request bench 20, 06:03 12-12: the pen's gate with a cow in its cell "came out air", ended "placed as planned",
+     * and the build's fix a moment later was turned away as a repeat with nothing changed: "built the pen but 1 block(s) still
+     * aren't right".) shortcut: the whole cell is taken as the block's body, so he may wait on a cow a thin post would miss; upgrade with the placed state's own shape if that wait shows.
+     */
+    private boolean waitsForMob(Task.Place t, ItemStack stack, ServerLevel level) {
+        BlockPos pos = t.pos();
+        BlockState st = t.want() != null ? t.want() : stack.getItem() instanceof net.minecraft.world.item.BlockItem bi ? bi.getBlock().defaultBlockState() : null;
+        if (st == null || st.getCollisionShape(level, pos).isEmpty()) return false;
+        if (!level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, g.getBoundingBox().inflate(8), e -> e instanceof net.minecraft.world.entity.monster.Enemy && e.isAlive()).isEmpty()) return false; // (a hostile by him: no standing about for a cell to clear, the click as before)
+        var who = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(pos), e -> e != g && e.isAlive() && !e.isSpectator() && !(e instanceof net.minecraft.world.entity.player.Player));
+        if (who.isEmpty()) { if (pos.equals(mobWaitAt)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: the cell is clear after {} s, placing (WorkGoal.waitsForMob)", itemName(stack), pos.toShortString(), (g.tickCount - mobWaitSince) / 20); mobWaitAt = null; } return false; }
+        if (!pos.equals(mobWaitAt)) { mobWaitAt = pos.immutable(); mobWaitSince = g.tickCount;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {} waits: a {} stands in the cell (the game sets no block into a body); placed once it steps out, up to 30 s (WorkGoal.waitsForMob)", itemName(stack), pos.toShortString(), who.get(0).getName().getString()); }
+        if (g.tickCount - mobWaitSince > 600) { mobWaitAt = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: the {} is still in the cell after 30 s, the click as it is (WorkGoal.waitsForMob)", itemName(stack), pos.toShortString(), who.get(0).getName().getString()); return false; }
+        return true;
+    }
     private net.minecraft.world.item.Item placedAs; // the block doPlace set down this tick (a stand-in when out of the planned one)
     private java.util.Map<BlockPos, int[]> aimTry; // a planned-state placement -> {0, steps taken for it}
     /** A planned state: the click (face, spot, his look) the game turns into that state, from here or the nearest spot that has one; never a click that gives something else. Null: nothing about the click decides it (the usual placement). */
@@ -5056,6 +5101,7 @@ public class WorkGoal extends Goal {
         BlockPos pos = t.pos(); net.minecraft.world.level.block.state.BlockState want = t.want();
         var click = com.claudemod.entity.life.PlaceAim.from(g, level, g.getEyePosition(), pos, stack, want);
         if (click != null) {
+            if (waitsForMob(t, stack, level)) return false; // (the task stays his: no end, no repeat for the gate or the watchdog to count)
             boolean sneak = com.claudemod.entity.ClaudeEntity.usableBlock(level, click.clicked());
             g.useOnAt(click.clicked(), click.face(), sneak, click.hit());
             var got = level.getBlockState(pos);
@@ -5122,6 +5168,7 @@ public class WorkGoal extends Goal {
             g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
                     new net.minecraft.world.phys.BlockHitResult(hit, Direction.getNearest(g.getX() - hit.x, 0, g.getZ() - hit.z), t.pos(), false));
             g.swing(InteractionHand.MAIN_HAND);
+            if (t.open()) { openedOnWay = t.pos().immutable(); openedFrom = g.blockPosition(); openedAt = g.tickCount; openedSaid = false; } // (a path's door act, the gate of his plot: shut behind him once he is through, WorkGoal.shutBehind)
         }
         g.noteDoing((t.open() ? "opened" : "closed") + " a door at their place");
         return true;

@@ -459,6 +459,7 @@ public class ClaudeEntity extends ServerPlayer {
             ClaudeLife.tick(this, owner);
         }
         // his two ways of being: playing (task queue) or hanging out
+        work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)
         if (work.canUse()) { workRunning = true; work.tick(); }
         else if (workRunning) { workRunning = false; work.stop(); }
         com.claudemod.entity.life.Consent.tick(this); // their go-ahead runs out; the ward after a break they had him make

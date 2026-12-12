@@ -59,7 +59,11 @@ public final class Loop {
     private static String shows(ClaudeEntity g, St s, boolean line) {
         String win = Hands.windowOpen(g) ? Hands.describe(g) : "", last = line && g.lastSkillLine != null && g.lastSkillLine.contains(" -> ") ? g.lastSkillLine.substring(g.lastSkillLine.indexOf(" -> ") + 4) : ""; // (the result, not the step's own words: "place_at 4 64 2 lectern" shows no lectern)
         for (String src : new String[] {win, last}) { String low = src.toLowerCase().replace('_', ' ');
-            for (String a : s.any) { int at = low.indexOf(a); if (at < 0) continue;
+            for (String a : s.any) { int at = low.indexOf(a);
+                var plus = java.util.regex.Pattern.compile("^(\\d+)\\+ (.+)$").matcher(a); // ("20+ cow": that many or more of it counted; "20 cow" never showed in "21 cow about", bench 20)
+                if (plus.matches()) { at = -1; var num = java.util.regex.Pattern.compile("(\\d+) " + java.util.regex.Pattern.quote(plus.group(2))).matcher(low);
+                    while (num.find()) if (Long.parseLong(num.group(1)) >= Long.parseLong(plus.group(1))) { at = num.start(); a = num.group(); break; } }
+                if (at < 0) continue;
                 return "\"" + a + "\" in " + (src == win ? "the window: " : "the step's result: ") + "..." + src.substring(Math.max(0, at - 60), Math.min(src.length(), at + a.length() + 40)) + "..."; } }
         return null;
     }

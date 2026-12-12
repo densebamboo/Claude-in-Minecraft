@@ -13777,7 +13777,7 @@ public final class ClaudeLife {
         for (String p : g.wornChoice.split(";")) if (p.startsWith(sl.getName() + "=")) return p.substring(sl.getName().length() + 1);
         return null;
     }
-    private static void pin(ClaudeEntity g, net.minecraft.world.entity.EquipmentSlot sl, String what) {
+    static void pin(ClaudeEntity g, net.minecraft.world.entity.EquipmentSlot sl, String what) {
         StringBuilder sb = new StringBuilder();
         for (String p : (g.wornChoice == null ? "" : g.wornChoice).split(";")) if (!p.isEmpty() && !p.startsWith(sl.getName() + "=")) sb.append(p).append(';');
         if (what != null) sb.append(sl.getName()).append('=').append(what).append(';');

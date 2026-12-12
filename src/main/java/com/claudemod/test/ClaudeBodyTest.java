@@ -11521,6 +11521,8 @@ public final class ClaudeBodyTest {
             case 2073: return st2073(stage, t, c, h, level, mock);
             case 2074: return st2074(stage, t, c, h, level, mock);
             case 2075: return st2075(stage, t, c, h, level, mock);
+            case 2076: return st2076(stage, t, c, h, level, mock);
+            case 2077: return st2077(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42635,6 +42637,70 @@ public final class ClaudeBodyTest {
             else if (y == 2 && s.isAir() && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP) && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p) == 0) n++; }
         return n;
     }
+    /** Stage 2077 (request bench 20, 12-12, three ways the pen went wrong): a gate he opens on his way is shut behind him once he is through (at dusk his walk to cover left the pen's gate open and the herd walked out), and left open while an animal walks after the food in his hand (leading them in); a block wanted in a cell a mob stands in waits for it to step out and then goes in (the gate "came out air" with a cow in its cell and the build ended 1 block short); and "1+ cow" in an until shows in "2 cow about" ("20 cow" never showed in "21 cow about" and the loop fed the wheat out). */
+    private static int s2077Ph, s2077At; private static net.minecraft.world.entity.animal.Cow s2077In, s2077Lead;
+    private static boolean st2077(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos lo = h.absolutePos(new BlockPos(5, 2, 4)), gate = lo.offset(2, 0, 4), in = lo.offset(2, 0, 2), out = lo.offset(2, 0, 7), cell = lo.offset(1, 0, 1);
+        if (t[0] == 1) { scenarioReset(c); s2077Ph = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, in); c.getInventory().add(new ItemStack(Items.OAK_FENCE, 2)); c.getInventory().add(new ItemStack(Items.WHEAT, 4)); // (the fences in his hand: wheat in a hand is what a cow walks after)
+            java.util.List<BlockPos> ring = new java.util.ArrayList<>(); for (int a = 0; a < 5; a++) for (BlockPos q : new BlockPos[] {lo.offset(a, 0, 0), lo.offset(a, 0, 4), lo.offset(0, 0, a), lo.offset(4, 0, a)}) if (!ring.contains(q)) ring.add(q);
+            for (BlockPos q : ring) level.setBlock(q, q.equals(gate) ? Blocks.OAK_FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.SOUTH) : Blocks.OAK_FENCE.defaultBlockState(), 3);
+            for (BlockPos q : ring) level.setBlock(q, net.minecraft.world.level.block.Block.updateFromNeighbourShapes(level.getBlockState(q), level, q), 3); // (the rails joined: a bare post leaves a gap a player fits through)
+            s2077In = EntityType.COW.spawn(level, cell, net.minecraft.world.entity.MobSpawnType.TRIGGERED); s2077In.setNoAi(true); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { c.tasks.add(new Task.GoTo(out, 1.0)); s2077At = t[0]; return true; }
+        boolean late = t[0] - s2077At > 20 * 20, open = level.getBlockState(gate).getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock && level.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN); String end = null;
+        double toOut = Math.sqrt(c.distanceToSqr(out.getX() + 0.5, out.getY(), out.getZ() + 0.5)), toIn = Math.sqrt(c.distanceToSqr(in.getX() + 0.5, in.getY(), in.getZ() + 0.5));
+        if (s2077Ph == 0 && (toOut < 1.6 && hIdle(c) && !open || late)) { // out of the pen through its gate: shut behind him
+            if (toOut >= 1.6) end = "20 s on he is " + String.format("%.1f", toOut) + " from the spot outside the pen: " + c.lastSkillLine + " / " + c.currentTask;
+            else if (open) end = "he walked out of the pen through its gate and left it open behind him";
+            else { s2077Lead = EntityType.COW.spawn(level, out.east(2), net.minecraft.world.entity.MobSpawnType.TRIGGERED); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("hold", "wheat offhand", 1, "near_you")); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("go_to", in.getX() + " " + in.getY() + " " + in.getZ(), 1, "near_you")); s2077Ph = 1; s2077At = t[0]; } }
+        else if (s2077Ph == 1 && (toIn < 1.6 && hIdle(c) && t[0] - s2077At > 100 || late)) { // back in with wheat in his off hand, a cow after him: left open for it
+            if (toIn >= 1.6) end = "20 s on he is " + String.format("%.1f", toIn) + " from the spot inside the pen: " + c.lastSkillLine + " / " + c.currentTask;
+            else if (!open) end = "he shut the gate on the cow walking after the wheat in his off hand (" + String.format("%.1f", s2077Lead.distanceTo(c)) + " from him)";
+            else { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("hold", "nothing offhand", 1, "near_you")); s2077Lead.discard(); c.tasks.add(new Task.Place(cell, Items.OAK_FENCE)); s2077Ph = 2; s2077At = t[0]; } }
+        else if (s2077Ph == 2 && t[0] - s2077At == 80) { // a fence wanted where the cow stands: 4 s on it has neither failed nor been dropped
+            boolean his = c.currentTask instanceof Task.Place || c.tasks.stream().anyMatch(q -> q instanceof Task.Place);
+            if (!level.getBlockState(cell).canBeReplaced()) end = "a fence went into the cell the cow stands in: " + level.getBlockState(cell);
+            else if (!his) end = "the fence for the cell the cow stands in was dropped instead of waiting for it to step out: " + c.lastSkillLine + ", fences on him " + c.inventory.count(x -> x.is(Items.OAK_FENCE));
+            else { BlockPos far = lo.offset(3, 0, 3); s2077In.setPos(far.getX() + 0.5, far.getY(), far.getZ() + 0.5); s2077Ph = 3; s2077At = t[0]; } }
+        else if (s2077Ph == 3 && (level.getBlockState(cell).getBlock() instanceof net.minecraft.world.level.block.FenceBlock || late)) {
+            if (!(level.getBlockState(cell).getBlock() instanceof net.minecraft.world.level.block.FenceBlock)) end = "20 s after the cow left the cell the fence still isn't in it: " + level.getBlockState(cell) + ", doing " + c.currentTask;
+            else { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("until", "1+ cow: find cow; wait 1", 1, "near_you")); s2077Ph = 4; s2077At = t[0]; } }
+        else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
+            end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
+        if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2076 (request bench 20, "breed our cows up to 20 and build them a pen", 12-12: an animal walks after the food in a player's hand, and no step of his put a thing in a hand without clicking with it; look_up cow said nothing of what it eats or follows): hold <item> offhand puts it in his other hand, where it stays through his shield habit; a cow 8 blocks off comes to the wheat; hold nothing offhand puts it away and the shield comes back; look_up says what an animal is bred with and walks after, off the game's own data. */
+    private static int s2076Ph, s2076At;
+    private static boolean st2076(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2076Ph = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); c.getInventory().selected = 3; /* (the wheat not in his hand: put away, it must land in the pack, not on the off hand's own stack) */ c.getInventory().add(new ItemStack(Items.WHEAT, 8)); c.getInventory().add(new ItemStack(Items.SHIELD)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 140) return true; // (his shield habit has had its 5 s)
+        ItemStack off = c.getOffhandItem(); var cows = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(me).inflate(16));
+        double far = cows.isEmpty() ? 99 : cows.get(0).distanceTo(c); int wheat = c.inventory.count(x -> x.is(Items.WHEAT));
+        if (t[0] == 140) { check(off.is(Items.SHIELD), "his shield isn't in his off hand by habit to start with: " + off);
+            EntityType.COW.spawn(level, me.east(8), net.minecraft.world.entity.MobSpawnType.TRIGGERED); // (now, 8 off: put down at the start it had 6 s to stroll past the 10 blocks it follows from)
+            String card = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "cow", 1, "near_you"));
+            check(card.contains("Bred with wheat") && card.contains("walks after a player") && card.contains("0.9 wide"), "look_up cow doesn't say what a cow is bred with, walks after and how wide it is: " + card);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("hold", "wheat offhand", 1, "near_you")); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("wait", "", 5, "near_you")); s2076At = t[0]; return true; } // (a step after it: the plan goes on past the hold)
+        boolean late = t[0] - s2076At > 20 * 20; String end = null;
+        if (s2076Ph == 0 && (off.is(Items.WHEAT) && far < 3.5 && t[0] - s2076At > 130 || late)) {
+            if (!off.is(Items.WHEAT)) end = "20 s after \"hold wheat offhand\" his off hand holds " + off + ": " + c.lastSkillLine;
+            else if (off.getCount() != 1 || wheat != 7) end = "hold wheat offhand: " + off.getCount() + " in his off hand and " + wheat + " in his pack (1 and 7 wanted)";
+            else if (far >= 3.5) end = "wheat in his off hand for 20 s and the cow that stood 8 blocks off is still " + String.format("%.1f", far) + " from him";
+            else if (c.inventory.count(x -> x.is(Items.SHIELD)) != 1) end = "his shield isn't in his pack while the wheat is in his off hand";
+            else if (!c.lastSkillLine.startsWith("wait")) end = "the step after the hold never ran, the plan ended on it: " + c.lastSkillLine;
+            else { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("hold", "nothing offhand", 1, "near_you")); s2076Ph = 1; s2076At = t[0]; } }
+        else if (s2076Ph == 1 && (off.is(Items.SHIELD) || late))
+            end = !off.is(Items.SHIELD) ? "20 s after \"hold nothing offhand\" his off hand holds " + off + ", his shield not back by habit: " + c.lastSkillLine : wheat != 8 ? "the wheat isn't all back in his pack (" + wheat + " of 8)" : "";
+        if (end != null) { hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "look_up cow: bred with wheat, walks after it; hold wheat offhand: 1 in his off hand through his shield habit, 7 in his pack, the cow from 8 blocks off beside him; hold nothing offhand: the wheat back, his shield on again"); }
+        return true;
+    }
     /** Stage 2075 (request bench 19, 05:06 12-12: asked for a wall while he sat on his horse, his walk stalled on the horse under him, walk.mob_in_cell priced "hit it out ~3 s (5 swings)" against a 15 s wait, and he killed his own tamed, saddled horse): a walk is on his own feet, so he gets off first; and an animal someone keeps (tamed, saddled, on a lead, named) standing in his step is priced at what it takes to have another, a harmless animal at more than the walk round it. */
     private static int s2075Ph, s2075At; private static net.minecraft.world.entity.animal.horse.Horse s2075H;
     private static boolean st2075(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -42946,6 +43012,24 @@ public final class ClaudeBodyTest {
                 if (rqOther != null && rqT0 > 0) { int a = rqGot(level, rqOther, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
                     if (a == 4 && th == 0 && his == 4) done = "4 diamonds with Alex, 4 still on him, none with the one who asked";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 18: {} diamond(s) with Alex, {} with the one who asked, {} on him", a, th, his); } }
+            case 20 -> { prompt = "breed our cows up to 20 and build them a pen"; limit = 1800; // (scripted: the plan a player follows: the pen; out of it; the cows led in through its gate by the wheat in his off hand, into both far corners; the gate shut; feeding rounds 5 min apart till 20 are counted; the wheat put away and out, the gate shut behind him)
+                BlockPos me = h.absolutePos(new BlockPos(8, 2, 13)), gate = h.absolutePos(new BlockPos(8, 2, 10)), out20 = h.absolutePos(new BlockPos(8, 2, 12));
+                java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();
+                plan = hSteps("design", "pen: 0..8 0 0 oak_fence; 0..8 0 8 oak_fence; 0 0 1..7 oak_fence; 8 0 1..7 oak_fence; 4 0 8 oak_fence_gate[facing=south]; 5 0 8 oak_fence_gate[facing=south]", 1, "build_blueprint", "pen", 1, /* (a gate 2 wide: a herd jams at one cell, two cows side by side holding each other out) */ "go_to", xs.apply(out20), 1, "hold", "wheat offhand", 1, "wait", "", 5,
+                    "go_to", xs.apply(h.absolutePos(new BlockPos(2, 2, 12))), 1, "wait", "", 4, "go_to", xs.apply(h.absolutePos(new BlockPos(2, 2, 7))), 1, "wait", "", 4, "go_to", xs.apply(h.absolutePos(new BlockPos(2, 2, 1))), 1, "wait", "", 4, "go_to", xs.apply(h.absolutePos(new BlockPos(8, 2, 1))), 1, "wait", "", 4,
+                    "go_to", xs.apply(h.absolutePos(new BlockPos(13, 2, 1))), 1, "wait", "", 4, "go_to", xs.apply(h.absolutePos(new BlockPos(13, 2, 7))), 1, "wait", "", 4, "go_to", xs.apply(h.absolutePos(new BlockPos(13, 2, 12))), 1, "wait", "", 4, "go_to", xs.apply(out20), 1, "wait", "", 5, "use_on", xs.apply(gate), 1, "use_on", xs.apply(gate.east()), 1, // (a lap round the pen with the wheat out, in legs of 6 with a wait: the cows wandered off while he built, one follows from 10 blocks at most and at half his pace; then both gates opened, shut behind him as he came out from building)
+                    "go_to", xs.apply(h.absolutePos(new BlockPos(8, 2, 4))), 1, "wait", "", 25, "use_on", xs.apply(gate), 1, "use_on", xs.apply(gate.east()), 1, // (to the far end, 3 from every fence: a cow stops 2.5 from the wheat, so none can stop outside)
+                    "until", "20+ cow: use_entity cow wheat x14; wait 20; find cow; wait 120; wait 120; wait 100", 30, "hold", "nothing offhand", 1, "hold", "nothing", 1, "go_to", xs.apply(out20), 1); // (14 cows: seven pairs, 21 after one round; a second round only after the 5 min a pair needs. The wheat out of both hands before he leaves, or the herd walks out after him)
+                if (setup) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, me.getX() + 3.5, me.getY(), me.getZ() + 0.5, 180f, 0f); level.setDayTime(1000); // (asked in the morning)
+                    c.getInventory().add(new ItemStack(Items.OAK_FENCE, 32)); c.getInventory().add(new ItemStack(Items.OAK_FENCE_GATE, 2)); c.getInventory().add(new ItemStack(Items.WHEAT, 32));
+                    for (int k = 0; k < 14; k++) EntityType.COW.spawn(level, h.absolutePos(new BlockPos(1 + k % 5, 2, 12 + k / 5)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); }
+                if (rqT0 > 0) { var cows = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(o).inflate(24)); BlockPos lo = h.absolutePos(new BlockPos(4, 2, 2));
+                    int in = 0; for (var cw : cows) { BlockPos p = cw.blockPosition(); if (p.getX() > lo.getX() && p.getX() < lo.getX() + 8 && p.getZ() > lo.getZ() && p.getZ() < lo.getZ() + 8) in++; }
+                    int open = 0; for (int a = 0; a < 9; a++) for (BlockPos q : new BlockPos[] {lo.offset(a, 0, 0), lo.offset(a, 0, 8), lo.offset(0, 0, a), lo.offset(8, 0, a)}) { var bs = level.getBlockState(q);
+                        if (!(bs.getBlock() instanceof net.minecraft.world.level.block.FenceBlock) && !(bs.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock && !bs.getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN))) open++; }
+                    if ((t[0] - rqT0) % 100 == 0 && t[0] - rqT0 < 2400) { StringBuilder sb = new StringBuilder(); for (var cw : cows) sb.append(' ').append(cw.blockPosition().getX() - lo.getX()).append(',').append(cw.blockPosition().getZ() - lo.getZ()); ClaudeMod.LOGGER.info("[Claude bench] request 20 at {} s: him {},{} cows (pen 1..7, gate 4,8):{}", (t[0] - rqT0) / 20, c.blockPosition().getX() - lo.getX(), c.blockPosition().getZ() - lo.getZ(), sb); }
+                    if (cows.size() >= 20 && in == cows.size() && open == 0 && hIdle(c)) done = cows.size() + " cows, every one of them inside the fence, its ring whole and the gate shut, him " + (c.blockPosition().getZ() > gate.getZ() ? "outside" : "inside");
+                    else if ((t[0] - rqT0) % 1200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 20: {} cows, {} inside, {} gap(s) in the ring, off hand {}, wheat {}: last \"{}\", now {}", cows.size(), in, open, c.getOffhandItem(), c.inventory.count(x -> x.is(Items.WHEAT)), c.lastSkillLine, c.currentTask); } }
             case 19 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 120; // (asked while he sits on his horse: the job needs his feet)
                 plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(10, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);

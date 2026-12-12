@@ -115,6 +115,7 @@ public final class Primitives {
             var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(p), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
             if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getBlockPos().equals(p)) return "in sight (open)";
         }
+        if (com.claudemod.entity.life.Perception.seesFluid(g, level, p)) return "in sight (fluid)"; // (water in plain view 3 blocks off read "never seen": no collider for canSee's rays to hit, and the fluid record's scan runs once a second on the cell's middle; request bench 21)
         if (ClaudeLife.seenOre(g).contains(p) || g.spottedDiamonds.contains(p)) return "ore I saw there";
         Seq s = seqs().get(g.getUUID()); if (s != null && s.dug.contains(p)) return "a block I just took out";
         String own = ownBuild(g, p); if (own != null) return own;
@@ -389,7 +390,8 @@ public final class Primitives {
             if (q.equals(p) || q.above().equals(p)) continue;
             if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL) || level.getBlockState(q.above()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) continue; // (a corner of a lit frame: never from inside the portal, it takes him to the nether)
             if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty() || !level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() || !level.getBlockState(q.below()).isFaceSturdy(level, q.below(), Direction.UP) || !level.getFluidState(q).isEmpty()) continue;
-            if (faceInSight(g, level, Vec3.atBottomCenterOf(q).add(0, 1.62, 0), p)) cand.add(q);
+            boolean lean = p.getY() == q.getY() - 1 && Math.abs(p.getX() - q.getX()) + Math.abs(p.getZ() - q.getZ()) == 1; // (the floor cell beside the one stood on: its only face is the side of the block under him, out of sight from the cell's middle; a player sneaks to the edge for it, as WorkGoal.doPlace's lean does. The first plank of a bridge read "sealed in the rock", request bench 21)
+            if (lean || faceInSight(g, level, Vec3.atBottomCenterOf(q).add(0, 1.62, 0), p)) cand.add(q);
         }
         cand.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(g.blockPosition())));
         int tries = 0;

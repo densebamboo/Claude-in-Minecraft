@@ -443,6 +443,17 @@ public final class Perception {
             sawCell(g, level, q);
         }
     }
+    /** The middle of a fluid cell's open top, or null when fluid lies over it: what shows of the first water past a bank's lip, its middle hidden behind the lip (request bench 21). */
+    static Vec3 surface(ServerLevel level, BlockPos q) {
+        var fs = level.getFluidState(q); if (fs.isEmpty() || !level.getFluidState(q.above()).isEmpty()) return null;
+        return new Vec3(q.getX() + 0.5, q.getY() + fs.getHeight(level, q) - 0.01, q.getZ() + 0.5);
+    }
+    /** A fluid cell within 16 he has a clear line to: its middle or its open top (he turns his head, so no view cone). */
+    public static boolean seesFluid(ClaudeEntity g, ServerLevel level, BlockPos q) {
+        if (level.getFluidState(q).isEmpty()) return false;
+        Vec3 eye = g.getEyePosition(), cc = Vec3.atCenterOf(q), top = surface(level, q);
+        return eye.distanceTo(cc) <= 16 && (clear(level, eye, cc) || top != null && clear(level, eye, top));
+    }
 
     // ---- drips: vanilla hangs dripping lava / water under a block with fluid on it, on the client only (ClientLevel.doAnimateTick ->
     // ---- trySpawnDripParticles), so the server never fires them: his eye samples the same way. A drip says "fluid right over this block", nothing more.

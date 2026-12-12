@@ -11524,6 +11524,7 @@ public final class ClaudeBodyTest {
             case 2075: return st2075(stage, t, c, h, level, mock);
             case 2076: return st2076(stage, t, c, h, level, mock);
             case 2077: return st2077(stage, t, c, h, level, mock);
+            case 2078: return st2078(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42618,7 +42619,7 @@ public final class ClaudeBodyTest {
             else { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("dig_at", s2071P.getX() + " " + s2071P.getY() + " " + s2071P.getZ(), 1, "near_you")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); // (his own plan's next step, as the plan's arrival hands it on: no order of theirs names the cell)
                 if (!c.commandActive) end = "his plan's step for their open ask didn't run as their job"; s2071Ph = 1; s2071At = t[0]; } }
         else if (s2071Ph == 1 && (level.getBlockState(s2071P).isAir() && c.inventory.count(x -> x.is(Items.LECTERN)) > 0 || late || c.lastSkillLine.contains("station or storage")))
-            end = level.getBlockState(s2071P).isAir() && c.inventory.count(x -> x.is(Items.LECTERN)) > 0 ? "" : "his own lectern didn't come up on his plan's dig_at: last \"" + c.lastSkillLine + "\"";
+            end = level.getBlockState(s2071P).isAir() && c.inventory.count(x -> x.is(Items.LECTERN)) > 0 ? "" : "his own lectern didn't come up on his plan's dig_at: last \"" + c.lastSkillLine + "\", the cell " + level.getBlockState(s2071P).getBlock().getName().getString() + ", lectern drops about: " + level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(s2071P).inflate(16), e -> e.getItem().is(Items.LECTERN)).stream().map(e -> e.blockPosition().toShortString() + " (" + String.format("%.1f", e.distanceTo(c)) + " from him, " + e.getAge() + " ticks old)").toList() + ", him at " + c.blockPosition().toShortString() + " doing " + c.currentTask + ", queued " + c.tasks; // (failed 1 run in 6 in a list launch, the cell air and no lectern on him 20 s on: where the drop lay was not in the log)
         if (end != null && end.isEmpty() && (c.commandActive || !c.playerGoal.startsWith("done (set up a librarian at my base)")) && !late) return true; // (the leg's own report closes the ask again: no API here, so the close it starts with stands)
         if (end != null) { int took = t[0] - s2071At; String goal = c.playerGoal; hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); check(goal.startsWith("done (set up a librarian at my base)"), "the leg ended and their ask isn't closed by its report: \"" + goal + "\""); pass(stage, t, "the rider said, the head shake said, their ask open again on his report, and his own lectern of this job up " + took + " ticks after his plan's dig_at, run as their job"); }
         return true;
@@ -42672,6 +42673,28 @@ public final class ClaudeBodyTest {
         else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
             end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2078 (request bench 21, "build a bridge over this river wide enough for a horse", 12-12: the first plank, the river's cell beside the bank, read "I can't know what's there: never seen it" with the water in plain view 3 blocks off; with that known, "no face of it I can see to put it against ... (it's sealed in the rock)", its one face being the side of the bank block under his feet): place_at sets a block into water he sees beside the bank, then the next one out from that plank, by the lean a player bridges with; nothing else left in the river, him dry. */
+    private static int s2078At;
+    private static boolean st2078(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(3, 2, 8)), lip = h.absolutePos(new BlockPos(6, 1, 8)), out = lip.east();
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 2.5, -90f, 0f);
+            for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 1; y++) h.setBlock(new BlockPos(x, y, z), Blocks.WATER);
+            c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 70) return true; // (3 s facing the river)
+        if (t[0] == 70) { ClaudeMod.LOGGER.info("[Claude test] 2078: before the request his fluid record holds the water beside the bank: {}, the next cell out: {} (from 3 off the first one's middle is behind the bank's lip)", com.claudemod.entity.life.Perception.knowsWater(c, lip), com.claudemod.entity.life.Perception.knowsWater(c, out));
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("place_at", lip.getX() + " " + lip.getY() + " " + lip.getZ() + " oak_planks", 1, "place_at", out.getX() + " " + out.getY() + " " + out.getZ() + " oak_planks", 1), "put planks out over the water here");
+            s2078At = t[0]; return true; }
+        boolean a = level.getBlockState(lip).is(Blocks.OAK_PLANKS), b = level.getBlockState(out).is(Blocks.OAK_PLANKS);
+        if (!(a && b && hIdle(c)) && t[0] - s2078At < 20 * 20) return true;
+        int stray = 0; for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !q.equals(lip) && !q.equals(out)) stray++; }
+        String end = !a ? "the plank beside the bank isn't in after 20 s: " : !b ? "the plank beside the bank is in but the next one out isn't after 20 s: " : stray > 0 ? stray + " other block(s) left in the river: " : !hIdle(c) ? "both planks are in and he's still busy after 20 s (doing " + c.currentTask + "): " : c.isInWater() ? "he ended in the water: " : null;
+        String last = c.lastSkillLine; int secs = (t[0] - s2078At) / 20; hEnd(c, level, me); flatBox(h);
+        check(end == null, "bridging out from a bank: " + end + "last \"" + last + "\"");
+        pass(stage, t, "place_at into the water beside the bank and the next cell out: both planks in by the lean in " + secs + " s, nothing else in the river, him dry");
         return true;
     }
     /** Stage 2076 (request bench 20, "breed our cows up to 20 and build them a pen", 12-12: an animal walks after the food in a player's hand, and no step of his put a thing in a hand without clicking with it; look_up cow said nothing of what it eats or follows): hold <item> offhand puts it in his other hand, where it stays through his shield habit; a cow 8 blocks off comes to the wheat; hold nothing offhand puts it away and the shield comes back; look_up says what an animal is bred with and walks after, off the game's own data. */
@@ -43031,6 +43054,18 @@ public final class ClaudeBodyTest {
                     if ((t[0] - rqT0) % 100 == 0 && t[0] - rqT0 < 2400) { StringBuilder sb = new StringBuilder(); for (var cw : cows) sb.append(' ').append(cw.blockPosition().getX() - lo.getX()).append(',').append(cw.blockPosition().getZ() - lo.getZ()); ClaudeMod.LOGGER.info("[Claude bench] request 20 at {} s: him {},{} cows (pen 1..7, gate 4,8):{}", (t[0] - rqT0) / 20, c.blockPosition().getX() - lo.getX(), c.blockPosition().getZ() - lo.getZ(), sb); }
                     if (cows.size() >= 20 && in == cows.size() && open == 0 && hIdle(c)) done = cows.size() + " cows, every one of them inside the fence, its ring whole and the gate shut, him " + (c.blockPosition().getZ() > gate.getZ() ? "outside" : "inside");
                     else if ((t[0] - rqT0) % 1200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 20: {} cows, {} inside, {} gap(s) in the ring, off hand {}, wheat {}: last \"{}\", now {}", cows.size(), in, open, c.getOffhandItem(), c.inventory.count(x -> x.is(Items.WHEAT)), c.lastSkillLine, c.currentTask); } }
+            case 21 -> { prompt = "build a bridge over this river wide enough for a horse"; limit = 60; // (a river 5 wide and 2 deep between him and the far bank; scripted: a deck 2 wide, flush with the banks, cell by cell)
+                BlockPos me = h.absolutePos(new BlockPos(3, 2, 8)), you = h.absolutePos(new BlockPos(3, 2, 10));
+                { Object[] st = new Object[30]; int k = 0; for (int z = 8; z <= 9; z++) for (int x = 6; x <= 10; x++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); st[k++] = "place_at"; st[k++] = q.getX() + " " + q.getY() + " " + q.getZ() + " oak_planks"; st[k++] = 1; } plan = hSteps(st); }
+                if (setup) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, -90f, 0f);
+                    for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 1; y++) h.setBlock(new BlockPos(x, y, z), Blocks.WATER);
+                    c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 32)); }
+                if (rqT0 > 0) { boolean[] row = new boolean[16]; int stray = 0, wide = 0, best = 0;
+                    for (int z = 1; z <= 14; z++) { row[z] = true; for (int x = 6; x <= 10; x++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (!level.getBlockState(q).isCollisionShapeFullBlock(level, q) || !level.getBlockState(q.above()).isAir() || !level.getBlockState(q.above(2)).isAir()) row[z] = false; } }
+                    for (int z = 1; z <= 14; z++) { wide = row[z] ? wide + 1 : 0; best = Math.max(best, wide); }
+                    for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !(y == 1 && row[z])) stray++; }
+                    if (best >= 2 && stray == 0 && hIdle(c)) done = "a deck " + best + " wide from bank to bank, flush with both and clear overhead, the water still under it, nothing else left in the river";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 21: deck {} wide, {} stray block(s) in the river, planks on him {}: last \"{}\", now {}", best, stray, c.inventory.count(x -> x.is(Items.OAK_PLANKS)), c.lastSkillLine, c.currentTask); } }
             case 19 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 120; // (asked while he sits on his horse: the job needs his feet)
                 plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(10, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);

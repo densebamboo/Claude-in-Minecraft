@@ -685,6 +685,7 @@ public class WorkGoal extends Goal {
                     if (ticks == 1 && t.pos().distSqr(g.blockPosition()) > 4 * 4 && coverBeforeWalk(t)) yield true;
                     if (ticks == 1) { var ph = plugHold(t.pos()); if (ph == null) plugHeldSince = -1; if (ph != null) { // (any way there, through the plug or the wall beside it: back among them all the same)
                         if (plugHeldSince < 0) plugHeldSince = g.tickCount;
+                        g.tasks.addFirst(t); if (plugLeave()) { exitWhy = "no healing behind his plug with them across it: a tunnel off first"; yield true; } g.tasks.pollFirst();
                         if (g.tickCount - plugHeldSince >= 20 * w("flee.job_drop_s", 60)) { // held as long as going back among them is priced at: the job there is dropped, as the plug's own job drop does, and its spots filed as blocked by them, so the plan takes another (live 20:23-20:31 11-21: "behind his plug" 64 times, 8 min, the walk to his chest again every 5 s; stage 1790)
                             java.util.List<BlockPos> spots = new java.util.ArrayList<>(); spots.add(t.pos()); for (Task q0 : g.tasks) if (q0 instanceof Task.GoTo gq) spots.add(gq.pos());
                             for (BlockPos sp0 : spots) g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, sp0, g.tickCount, g.blockPosition(), com.claudemod.entity.life.Attempts.Reason.BLOCKED_MOB, "back among the ones he shut out behind his plug");
@@ -2465,6 +2466,14 @@ public class WorkGoal extends Goal {
         plugHoldWhy = hurt ? "healing behind it first" : "back among " + across.size() + " ~" + Math.round(back) + " s against flee.job_drop_s " + Math.round(w("flee.job_drop_s", 60)) + ": behind it till they're gone";
         return across.stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).get();
     }
+    private int plugLeaveTick = -100000;
+    /** Behind his plug, them across it, nothing to eat: he heals nothing there and they camp, so by day the priced choice his cover has, hold or a tunnel off that ends clear of them, once in 30 s (live 21:54-22:40 12-11 World 19: health 4, hunger 3, a zombie and a creeper 3 off, held 45 min, a STUCK every 3 min; stage 2101). True: the tunnel is queued. */
+    private boolean plugLeave() {
+        boolean heals = g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null;
+        if (heals || !com.claudemod.director.ClaudeLife.dayHere(g.level()) || g.tickCount - plugLeaveTick <= 20 * 30) return false;
+        plugLeaveTick = g.tickCount; leaveAway = true; try { return leaveCover(600); } finally { leaveAway = false; }
+    }
+    private boolean leaveAway; // (leaveCover asked from behind his plug: only tunnels that end 16+ from every one of them)
     private String plugHoldWhy = ""; private int plugHeldSince = -1; // (when the walks back among them began to be held)
     private java.util.Set<BlockPos> plugCells; private java.util.List<java.util.UUID> plugFrom; private int plugSaid = -100000; // his escape plug and what he fled through it (lazy: fields added live start null)
     private Task digBestFor; private float digBest; private int digBestTick; // (the dig's crack and when it last rose: the 45 s clock spares a dig still cracking)
@@ -2474,6 +2483,7 @@ public class WorkGoal extends Goal {
         if (plugCells != null && plugCells.stream().anyMatch(pc -> Math.abs(pc.getX() - pos.getX()) <= 1 && Math.abs(pc.getY() - pos.getY()) <= 1 && Math.abs(pc.getZ() - pos.getZ()) <= 1)) { // his own escape plug, or the wall beside it, with what he fled still across it and him hurt: kept shut, he heals behind it (D2D death 75; stage 1359). The wall beside it too: a made way's digs queued ahead of its walk cut round the plug with no walk to hold them (D2D death 11:21:58 11-12; stage 1658)
             net.minecraft.world.entity.Mob across = plugHold(null);
             if (across != null) {
+                if (plugLeave()) return exit("no healing behind his plug with them across it: a tunnel off instead");
                 if (g.tickCount - plugSaid > 20 * 30) { plugSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not opening his plug or the wall beside it at {}: health {}, the {} he shut out {} off: {} (WorkGoal.doBreak)", pos.toShortString(), (int) g.getHealth(), across.getType().getDescription().getString(), (int) across.distanceTo(g), plugHoldWhy); }
                 g.tasks.addFirst(new Task.Wait(20 * 5, false));
                 net.minecraft.world.item.Item meal = com.claudemod.director.ClaudeLife.foodToEat(g, g.getHealth() <= 6); if (meal != null && g.getFoodData().needsFood()) g.tasks.addFirst(new Task.Eat(meal));
@@ -5278,7 +5288,7 @@ public class WorkGoal extends Goal {
         if (Double.isInfinite(Math.min(heal, wait))) opts.add(com.claudemod.entity.life.Decide.Option.out("hold", "heals nothing (food " + g.getFoodData().getFoodLevel() + ", none on him) and the blazes of the spawner at " + cage.toShortString() + " keep coming: no end to it"));
         else opts.add(com.claudemod.entity.life.Decide.Option.of("hold", Math.min(heal, wait) + (dest == null ? 0 : Math.sqrt(feet.distSqr(dest)) * w("cover.trip_block_s", 1.5)), heal < wait ? "heals to " + (int) (hp + want) + " in ~" + Math.round(heal) + " s" : "heals nothing (food " + g.getFoodData().getFoodLevel() + ", none on him): waits the camper out"));
         int len = (int) w("cover.tunnel_blocks", 16); java.util.Map<String, Integer> lens = new java.util.HashMap<>();
-        int rise = Math.max(0, g.getBlockY() - digInAt.getY()); // (up his skytower: its own blocks first, down to its foot, then on down into the ground)
+        int rise = digInAt == null ? 0 : Math.max(0, g.getBlockY() - digInAt.getY()); // (up his skytower: its own blocks first, down to its foot, then on down into the ground)
         for (int depth : new int[] {rise, rise + (int) w("cover.tunnel_down_blocks", 3)}) for (Direction d : Direction.Plane.HORIZONTAL) { // (level, or down under the floor first: under a cave's floor nothing out there sees in)
             String name = (depth > 0 ? "down " + depth + ", " : "") + "tunnel " + d.getName(); BlockPos base = feet.below(depth);
             double dig = 0; int seen = 0, n = 0; String no = null;
@@ -5299,6 +5309,7 @@ public class WorkGoal extends Goal {
             }
             if (no != null || n == 0) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, no == null ? "goes nowhere nearer" : no)); continue; }
             BlockPos end = base.relative(d, n); lens.put(name, n);
+            if (leaveAway) { net.minecraft.world.entity.Mob by = null; for (var m : near) if (m.blockPosition().distSqr(end) < 16 * 16) by = m; if (by != null) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, "ends " + (int) Math.sqrt(by.blockPosition().distSqr(end)) + " from the " + by.getType().getDescription().getString().toLowerCase() + ": still by them")); lens.remove(name); continue; } }
             double rest = dest == null ? 0 : Math.sqrt(end.distSqr(dest)) * w("cover.trip_block_s", 1.5);
             double hits = seen * w("cover.seen_cell_hits", 0.5);
             opts.add(com.claudemod.entity.life.Decide.Option.of(name, dig + n * w("cover.tunnel_walk_s", 0.3) + rest + (hits > 0 ? com.claudemod.entity.life.Decide.hpS(g, hp, 0, hits, perHit, Integer.MAX_VALUE) : 0), n + " blocks, ~" + Math.round(dig) + " s digging, " + seen + " cell(s) in their sight" + (dest == null ? "" : ", " + (int) Math.sqrt(end.distSqr(dest)) + " left to " + dest.toShortString())));
@@ -5311,7 +5322,7 @@ public class WorkGoal extends Goal {
         BlockPos end = feet.below(depth).relative(d, n);
         leaveBore = new Task.Bore(end.immutable(), end.getY());
         java.util.List<Task> dig = new java.util.ArrayList<>(); for (int k = 1; k <= depth; k++) dig.add(new Task.Break(feet.below(k).immutable())); dig.add(leaveBore); // (the bore's own steps: dug and walked as one, no walker to turn it back at the camper; no coming up at the end: the camper follows him along the top, what's next is the planner's)
-        tunnelOut().add(digInAt.immutable()); dropCover();
+        if (digInAt != null) { tunnelOut().add(digInAt.immutable()); dropCover(); }
         for (int i = dig.size() - 1; i >= 0; i--) g.tasks.addFirst(dig.get(i));
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] hurt in his cover with {} about: {}, {} blocks (WorkGoal.leaveCover)", near.size(), pick.name(), n);
         return true;
@@ -5822,7 +5833,7 @@ public class WorkGoal extends Goal {
         if (!coverToBeHad()) opts.removeIf(o -> o.name().equals("cover")); // (no cover he can make here: underground with 2 gravel and no pick it won "build 2.5 s" under a skeleton's arrows and he ran for it till dead, live 02:42 11-10, stage 1363)
         // the fight itself, as fight.flee prices it (a shield's share of the arrows, the swings, the HP): a lone skeleton with a shield on him is an 8 s fight, not a cover to wait out all night with it camped round it (D2D 1059, live 20:29-20:33 11-07: cover won "~77 s" against "carry on" alone, three covers under its arrows, dead)
         net.minecraft.world.entity.Mob foe = null; for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy && !(x instanceof net.minecraft.world.entity.monster.Phantom))) if (foe == null || m.distanceTo(g) < foe.distanceTo(g)) foe = m;
-        if (foe != null && armed()) { shouldFlee(foe, false); if (!Double.isNaN(pricedFightS)) opts.add(com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS, fightOdds)); }
+        if (foe != null && armed() && plugHold(null) == null) { shouldFlee(foe, false); if (!Double.isNaN(pricedFightS)) opts.add(com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS, fightOdds)); } // (not the ones across his own plug: that fight is the plug opened, which he won't; 'fight' won cover.dig_in 1200 times in 45 min, each Attack dropped unseen, live 12-11)
         String ctx = why + ", " + n + " hostile(s), health " + (int) g.getHealth() + ", armor " + g.getArmorValue() + (com.claudemod.director.ClaudeLife.dayHere(lv) ? "" : ", night");
         var pick = com.claudemod.entity.life.Decide.choose(g, "cover.dig_in", ctx, false, opts);
         if (pick != null && pick.name().equals("fight")) { com.claudemod.entity.life.Decide.choose(g, "cover.dig_in", ctx, true, opts); if (!(current instanceof Task.Attack)) g.tasks.addFirst(new Task.Attack(foe.getUUID(), 20 * 60)); return false; }

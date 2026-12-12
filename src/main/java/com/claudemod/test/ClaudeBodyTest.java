@@ -11469,6 +11469,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2101: return st2101(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);
@@ -42100,6 +42101,42 @@ public final class ClaudeBodyTest {
             check(nx != null, "no pick at all");
             check("ready".equals(nx.kind()) || "food".equals(nx.kind()), meals + " meal(s) on him, his portal 35 off, no enderman known: the hunt's next move is " + nx.kind() + " (" + nx.why() + "), a search on no food");
             pass(stage, t, meals + " meal(s), the portal 35 off: " + nx.kind() + " (" + nx.why() + "), no search unfed");
+        }
+        return true;
+    }
+    /** Stage 2101 (live 21:54-22:40 12-11 World 19: behind his escape plug at health 4 and hunger 3 with nothing to eat, a zombie and a creeper 3 off across it; "healing behind it first" healed nothing and he held 45 min): by day, hurt, no food, a zombie across his plug: he leaves by a tunnel off the other way inside a minute, the plug never opened. */
+    private static net.minecraft.world.entity.monster.Zombie s2101Z; private static BlockPos s2101At; private static String s2101Broke; private static int s2101Plugged = -1;
+    private static boolean st2101(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); if (s2101Z != null) s2101Z.discard(); s2101Z = null; s2101Broke = null; s2101Plugged = -1; c.nextPlanTick = c.tickCount + 20 * 600; }
+        BlockPos g0 = h.absolutePos(new BlockPos(8, 2, 5)), g1 = g0.above();
+        if (t[0] == 10) {
+            for (int x = -24; x <= 40; x++) for (int z = -24; z <= 30; z++) for (int y = -3; y <= 7; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), x > -3 && x < 20 && z > -3 && z < 16 && y > 1 && y < 7 && !(z == 5 && !(x == 8 && y <= 3)) ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2); // a room in solid stone, split by a wall at z 5 with a 1-wide gap at x 8
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) e.discard();
+            level.setDayTime(1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 10)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 4)); s2101At = me; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(0); c.setHealth(4); c.getFoodData().setFoodLevel(3); c.getFoodData().setSaturation(0f); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+            s2101Z = EntityType.ZOMBIE.create(level); BlockPos wp = h.absolutePos(new BlockPos(8, 2, 9)); s2101Z.moveTo(wp.getX() + 0.5, wp.getY(), wp.getZ() + 0.5, 180, 0); s2101Z.setNoAi(true); s2101Z.setPersistenceRequired(); level.addFreshEntity(s2101Z);
+        }
+        if (t[0] == 14) {
+            try {
+                var wg = com.claudemod.entity.goals.WorkGoal.class;
+                var se = wg.getDeclaredMethod("setEscape", String.class, BlockPos.class, BlockPos.class); se.setAccessible(true); se.invoke(c.work, "gap", c.blockPosition().immutable(), g0);
+                var ae = wg.getDeclaredMethod("atEscape", java.util.List.class); ae.setAccessible(true); Object r = ae.invoke(c.work, java.util.List.of(s2101Z));
+                var ce = wg.getDeclaredMethod("clearEscape"); ce.setAccessible(true); ce.invoke(c.work);
+                c.tasks.addLast(new Task.GoTo(h.absolutePos(new BlockPos(8, 2, 13)), 1.0)); // (his job on, past the plug)
+                if (!Integer.valueOf(2).equals(r)) s2101Broke = "setup: atEscape returned " + r + ", no plug";
+            } catch (Exception e) { s2101Broke = "setup threw " + e; }
+        }
+        if (t[0] > 14) {
+            if (s2101Broke != null) { String b = s2101Broke; if (s2101Z != null) s2101Z.discard(); check(false, b); }
+            c.setHealth(4); c.getFoodData().setFoodLevel(3); level.setDayTime(1000); // (held hurt and hungry, by day)
+            boolean shut = !level.getBlockState(g0).getCollisionShape(level, g0).isEmpty() && !level.getBlockState(g1).getCollisionShape(level, g1).isEmpty();
+            double off = Math.sqrt(c.blockPosition().distSqr(s2101At));
+            if (t[0] == 30 && !shut) { level.setBlock(g0, Blocks.COBBLESTONE.defaultBlockState(), 3); level.setBlock(g1, Blocks.COBBLESTONE.defaultBlockState(), 3); shut = true; } // (the plug whole, as live: his food trip dropped its second block here)
+            if (s2101Plugged < 0) { if (shut) s2101Plugged = t[0]; else { check(t[0] < 14 + 20 * 10, "10 s and the gap isn't plugged: the stage proves nothing"); return true; } }
+            check(shut, "his plug opened with the zombie across it (at " + c.blockPosition().toShortString() + ", " + (t[0] - s2101Plugged) / 20 + " s after it went in)");
+            if (off >= 8 && shut) { String at = c.blockPosition().toShortString(); s2101Z.discard(); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20); pass(stage, t, "off by a tunnel to " + at + ", " + (int) off + " from his plug, in " + (t[0] - 14) / 20 + " s, the plug shut"); return true; }
+            if (t[0] >= 14 + 20 * 60) { String now = String.valueOf(c.currentTask); s2101Z.discard(); c.tasks.clear(); c.skillQueue.clear(); c.setHealth(20); c.getFoodData().setFoodLevel(20); check(false, "a minute behind his plug at health 4 with nothing to eat and the zombie 5 off across it: still " + (int) off + " from where he stood, doing " + now); }
         }
         return true;
     }

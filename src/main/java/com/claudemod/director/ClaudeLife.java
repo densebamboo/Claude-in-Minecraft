@@ -4242,7 +4242,7 @@ public final class ClaudeLife {
                         b -> b.getBlock() instanceof net.minecraft.world.level.block.CropBlock c && c.isMaxAge(b), Math.min(count, 12));
                 if (ripe.isEmpty()) return "failed: nothing ripe nearby";
                 for (BlockPos b : ripe) g.tasks.add(new Task.Break(b));
-                g.tasks.add(new Task.Pickup(40)); // the seeds, before the replant
+                g.tasks.add(new Task.Pickup(40 + 10 * ripe.size())); // the seeds and the crop, before the replant: a second a crop at most (it ends when nothing's left; 2 s for 12 crops' drops left wheat lying, stage 2087)
                 BlockPos stand = null; // a spot beside the farm to plant from: a place task won't put a block where he stands, and he'd be standing in the row
                 for (BlockPos b : ripe) { for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos q = b.relative(d); if (!level.getBlockState(q.below()).is(Blocks.FARMLAND) && !(level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.CropBlock) && standable(level, q) && level.getFluidState(q).isEmpty()) { stand = q.immutable(); break; } } if (stand != null) break; }
                 if (stand != null) g.tasks.add(new Task.GoTo(stand, 0.8));

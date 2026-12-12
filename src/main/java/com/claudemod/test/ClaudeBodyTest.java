@@ -11543,6 +11543,7 @@ public final class ClaudeBodyTest {
             case 2084: return st2084(stage, t, c, h, level, mock);
             case 2085: return st2085(stage, t, c, h, level, mock);
             case 2086: return st2086(stage, t, c, h, level, mock);
+            case 2087: return st2087(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42748,6 +42749,27 @@ public final class ClaudeBodyTest {
         else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
             end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2087 (request bench 27 after the rebase, 12-12: 8 wheat of 9 in their kitchen chest; the harvest's pickup had 2 s for every crop's drops, "task tick 6/40 ... 13 drop(s) left", and one wheat stayed on the ground): 12 ripe wheat harvested, all 12 wheat on him and none left lying, the plot replanted. */
+    private static int s2087At;
+    private static boolean st2087(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); s2087At = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 3.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+            for (int x = 4; x <= 7; x++) for (int z = 4; z <= 6; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 2 | 16); } }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("harvest", "", 12), "harvest the wheat"); return true; }
+        int crops = 0, ripe = 0; for (int x = 4; x <= 7; x++) for (int z = 4; z <= 6; z++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, 2, z))); if (s0.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb) { crops++; if (cb.isMaxAge(s0)) ripe++; } }
+        int lying = 0; for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(16), e -> e.isAlive() && e.getItem().is(Items.WHEAT))) lying += e.getItem().getCount();
+        boolean idle = hIdle(c) && ripe == 0 && crops == 12;
+        if (!idle && t[0] - 30 < 20 * 30) return true;
+        int on = c.getInventory().countItem(Items.WHEAT); int secs = (t[0] - 30) / 20; String last = c.lastSkillLine;
+        hEnd(c, level, me); flatBox(h);
+        check(idle, "the harvest isn't done in 30 s (" + crops + " crops, " + ripe + " ripe): last \"" + last + "\"");
+        check(on == 12 && lying == 0, "the harvest left wheat lying: " + on + " of 12 on him, " + lying + " on the ground");
+        pass(stage, t, "12 cut, 12 wheat on him, none left lying, the plot replanted in " + secs + " s");
         return true;
     }
     /** Stage 2086 (request bench 27, the user's standing orders 12-11: "if it starts raining ...", "every morning ...": no step held a rule; the order ran once or not at all): a rule set in clear weather does nothing till the rain starts, then its step runs within 5 s, once; "when off" drops it and the next rain does nothing. */

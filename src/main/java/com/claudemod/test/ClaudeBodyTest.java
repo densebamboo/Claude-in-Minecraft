@@ -35231,6 +35231,7 @@ public final class ClaudeBodyTest {
     private static com.google.gson.JsonArray hSteps(Object... st) { var a = new com.google.gson.JsonArray(); for (int i = 0; i + 2 < st.length; i += 3) { var o = new com.google.gson.JsonObject(); o.addProperty("skill", (String) st[i]); o.addProperty("target", (String) st[i + 1]); o.addProperty("count", (Integer) st[i + 2]); o.addProperty("where", "near_you"); a.add(o); } return a; }
     private static void hStart(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
         flatBox(h); c.getInventory().clearContent(); if (c.containerMenu != c.inventoryMenu) c.closeContainer();
+        c.getNavigation().stop(); // (a dropped walk's path ran on with no task: bench 16 after 12 walked 5 blocks to where 12's player had stood before its request came, and "right here" was the arena's edge)
         c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20);
         c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.commandResults.clear(); c.playerGoal = ""; c.goal = ""; c.failCount.clear(); c.failReason.clear(); c.lastSkillLine = ""; c.prefs.put("stay_close", "no"); c.staying = false;
         mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
@@ -42938,6 +42939,7 @@ public final class ClaudeBodyTest {
         int pace = limit; limit = Math.min(Integer.getInteger("claude.reqLimit", limit), 2900); // (a long scenario cut short: said NOT DONE at that many seconds; one launch holds 50 min of game time, the game test's 60000 ticks)
         if (t[0] == 30) {
             if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no plan"); return true; }
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} sent at stage tick {}: him at {} (riding {}), doing {}, queued {}, drop {}", id, t[0], c.blockPosition().toShortString(), c.isPassenger(), c.currentTask, c.tasks, c.dropCurrent);
             if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
             rqT0 = t[0];
         }

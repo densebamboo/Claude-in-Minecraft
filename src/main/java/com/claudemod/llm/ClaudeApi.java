@@ -192,7 +192,7 @@ public final class ClaudeApi {
             {"type": "object", "additionalProperties": false, "required": ["text", "action", "new_goal", "steps", "plan_change", "standing"],
              "properties": {
                "text": {"type": "string"},
-               "action": {"type": "string", "enum": ["none", "follow", "stay", "come", "fight", "stop"]},
+               "action": {"type": "string", "enum": ["none", "follow", "stay", "come", "fight", "stop", "resume"]},
                "new_goal": {"type": "string"},
                "plan_change": {"type": "string", "enum": ["none", "replace", "add_after", "do_first"]},
                "standing": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "value"],

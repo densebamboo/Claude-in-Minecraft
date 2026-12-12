@@ -113,6 +113,7 @@ public final class Highway {
         state(g).built = b.rows.size() - rowsLeft(level, b, 0); // (the rows laid, not the first gap: "31 of 710 rows laid" with the road laid past 529 told the planner it was stuck at the start, and sized the chest fetch from there; D2D 11-09, stage 1194)
         if (next >= b.rows.size()) return finish(g, player, b, "all " + b.rows.size() + " rows laid");
         var row0 = b.rows.get(next);
+        if (next > 0 && portalRow(level, row0, lo, hi)) return finish(g, player, b, "it meets the portal at row " + (next + 1) + " (" + row0.centre().above().toShortString() + ") and ends there, at its frame: " + next + " rows laid"); // (a highway to a portal: up to it, never through it)
         if (fortress(level, row0, lo, hi)) { // it meets the fortress: one doorway through its wall, 3 tall across the walkway (the user: "3 tall"), and in (the user 12:37 11-07: "he hit the fortress ... all he has to do is break a wall to get in"; 07:17 it ended here with "the join is the next pass", a pass that never existed, and the way in went round the outside)
             Direction right = row0.dir().getClockWise(); List<BlockPos> wall = new ArrayList<>();
             for (int o = lo; o <= hi; o++) for (int y = 1; y <= 3; y++) { BlockPos q = row0.centre().relative(right, o).above(y); if (solid(level, q) && FortressScout.fortressBlock(level.getBlockState(q))) wall.add(q.immutable()); }
@@ -138,7 +139,7 @@ public final class Highway {
         List<Task> out = new ArrayList<>();
         for (int i = next; i < (apron ? 1 : b.rows.size()) && rows < batch; i++) {
             var r = b.rows.get(i);
-            if (!level.hasChunkAt(r.centre()) || fortress(level, r, lo, hi)) break;
+            if (!level.hasChunkAt(r.centre()) || fortress(level, r, lo, hi) || i > 0 && portalRow(level, r, lo, hi)) break;
             List<Task> one = new ArrayList<>(); int[] c1 = new int[4];
             boolean rk = rockRow(level, r, lo, hi), rkBack = i > 0 && rockRow(level, b.rows.get(i - 1), lo, hi);
             Shell sh = rk ? (i == 0 || !rkBack || i == b.rows.size() - 1 ? Shell.FRAME : Shell.PATCH) : shelled(level, b, i, lo, hi) ? Shell.PATCH : Shell.NONE; // (entering the rock: its first row framed)
@@ -179,6 +180,7 @@ public final class Highway {
             if (!PortalMap.NETHER.equals(p.dim)) continue;
             String n = "#" + p.id; byName.put(n, p);
             if (level.isLoaded(p.at) && p.at.distSqr(g.blockPosition()) <= 16 * 16) { String now = PortalMap.stateAt(level, p.at); if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} is {} now (was {}) (Highway.makePlan)", p.id, now, p.state); p.state = now; } } // (the one he's by, as it is: a record 300 min old said unlit with him stood in it lit, D2D live 13:53; stage 909)
+            if (Math.abs(dest.getX() - p.at.getX()) + Math.abs(dest.getZ() - p.at.getZ()) <= 2) { opts.add(Decide.Option.out(n, "it is where this highway goes: nothing to lay from it to itself")); continue; } // (a highway TO a portal: that portal priced as its start, 0 rows and the cheapest, then "straight off the side of portal #2"; request bench 9)
             if (!"lit".equals(p.state)) { opts.add(Decide.Option.out(n, p.state + ("unlit".equals(p.state) ? ": the plan reads its face off the lit portal, relight it first" : ""))); continue; } // shortcut: an unlit frame is out (live 15:05 picked #4 "to relight", its frame gone); price a relight step once enter/light runs before the plan
             double relight = 0;
             int rowsN = Math.abs(dest.getX() - p.at.getX()) + Math.abs(dest.getZ() - p.at.getZ()); double walk = PortalMap.NETHER.equals(PortalMap.dim((ServerLevel) g.level())) ? com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), p.at) : Math.sqrt(g.blockPosition().distSqr(p.at)) * com.claudemod.entity.nav.NetherRoute.offRoad(g) / sprint;
@@ -233,6 +235,14 @@ public final class Highway {
     static boolean rock(ServerLevel level, BlockPos p) { if (!solid(level, p)) return false; var st = level.getBlockState(p); return !(st.is(net.minecraft.tags.BlockTags.LOGS) || st.is(net.minecraft.tags.BlockTags.WART_BLOCKS) || st.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) || st.is(net.minecraft.tags.BlockTags.LEAVES)); }
     /** A shell block left as it is: a portal frame, bedrock, anything with contents. */
     static boolean keep(ServerLevel level, BlockPos p) { var st = level.getBlockState(p); return st.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) || st.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN) || st.getDestroySpeed(level, p) < 0 || st.hasBlockEntity(); }
+    /** The row runs into a standing portal (a portal block in it, or frame obsidian with one beside it): the road ends in front of it, the frame never dug (request bench 9: its rows went on through the portal they were laid to). */
+    static boolean portalRow(ServerLevel level, BridgeBlueprint.Row r, int lo, int hi) {
+        Direction right = r.dir().getClockWise();
+        for (int o = lo; o <= hi; o++) for (int y = 0; y <= clear(r); y++) { BlockPos q = r.centre().relative(right, o).above(y); var st = level.getBlockState(q);
+            if (st.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return true;
+            if (st.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) || st.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) for (BlockPos n : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 1, 1))) if (level.getBlockState(n).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return true; }
+        return false;
+    }
     static boolean fortress(ServerLevel level, BridgeBlueprint.Row r, int lo, int hi) {
         Direction right = r.dir().getClockWise();
         for (int o = lo; o <= hi; o++) for (int y = 0; y <= 3; y++) { BlockPos q = r.centre().relative(right, o).above(y); if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock()).getPath().contains("nether_brick")) return true; }

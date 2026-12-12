@@ -153,6 +153,7 @@ public final class ClaudeChat {
         ClaudeEntity c = found.get();
         if (!c.prefs.isEmpty()) sb.append("THEIR STANDING INSTRUCTIONS (keep following these): ").append(c.prefs).append('\n');
         if (!c.playerGoal.isBlank()) sb.append("WHAT THEY WANT THE TWO OF YOU TO DO: ").append(c.playerGoal).append('\n');
+        { String aside = ClaudeLife.asideLine(c); if (!aside.isEmpty()) sb.append(aside).append('\n'); }
         String queued = c.skillQueue.isEmpty() ? "" : "; still to do: " + c.skillQueue.stream()
                 .map(s -> s.skill() + (s.target().isBlank() ? "" : " " + s.target())).collect(Collectors.joining(", "));
         sb.append("WHAT YOUR BODY IS DOING RIGHT NOW: ").append(c.staying ? "staying put where they told you"

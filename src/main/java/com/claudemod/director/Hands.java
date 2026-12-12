@@ -84,6 +84,7 @@ public final class Hands {
             case "ride": return ride(g, st);
             case "write": return write(g, player, st);
             case "design": return Design.skill(g, st);
+            case "until": return Loop.step(g, player, st);
             case "give": return Knowledge.potion(target(st)) != null ? givePotion(g, player, st) : null;
             case "wait": if (st.count() <= 1) return null; g.tasks.add(new com.claudemod.entity.life.Task.Wait(20 * Math.min(st.count(), 120), false)); return "waiting " + Math.min(st.count(), 120) + " s"; // (count = seconds: a brew, a smelt; a bare wait stays the 10 s it was)
             default: return null;
@@ -568,8 +569,15 @@ public final class Hands {
     // ------------------------------------------------------------------ the window a click opened
 
     static String menuName(AbstractContainerMenu menu) { try { var k = BuiltInRegistries.MENU.getKey(menu.getType()); return k == null ? "window" : Knowledge.id(k); } catch (UnsupportedOperationException e) { return "window"; } }
+    /** A stack's enchantments by name and level, on it or stored in it (a book's), as a player reads them off it: " (enchanted: sharpness 5, unbreaking 3)"; "" with none. */
+    static String enchants(ItemStack in) {
+        List<String> out = new ArrayList<>();
+        for (var kind : List.of(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS)) { var e = in.get(kind); if (e == null) continue;
+            for (var en : e.entrySet()) out.add(en.getKey().unwrapKey().map(k -> k.location().getPath()).orElse("an enchantment") + " " + en.getIntValue()); }
+        return out.isEmpty() ? "" : " (enchanted: " + String.join(", ", out) + ")";
+    }
     static String stack(ItemStack in) { var pc = in.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS); String holds = pc == null ? "" : " (" + pc.potion().flatMap(p -> p.unwrapKey()).map(k -> k.location().getPath()).orElse("nothing brewed") + ")"; // (a water bottle and an awkward potion are both "potion" by item: a player reads which off its name)
-        return in.getCount() + " " + Knowledge.id(in.getItem()) + holds + (in.isEnchanted() ? " (enchanted)" : "") + (in.isDamaged() ? " (" + (in.getMaxDamage() - in.getDamageValue()) + " uses left)" : ""); }
+        return in.getCount() + " " + Knowledge.id(in.getItem()) + holds + enchants(in) + (in.isDamaged() ? " (" + (in.getMaxDamage() - in.getDamageValue()) + " uses left)" : ""); }
 
     /** The window he has open, as a player reads it: each of its slots, its trades or buttons, and the gui steps that work it. "" when none is open. */
     public static String describe(ClaudeEntity g) {
@@ -721,6 +729,7 @@ public final class Hands {
     /** gui <take slot | put item slot | button n | trade n | name text | close>: the window he has open, worked with a player's own clicks; count is how many (items, or trades; 64 = all of it). */
     public static String gui(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         AbstractContainerMenu menu = g.containerMenu; String t = target(st); String[] w = t.split("[ ,]+"); String what = "gui " + t;
+        if (menu == g.inventoryMenu && w[0].equals("close")) return "no window was open: nothing to close"; // (as asked, no failure: in a loop a click that opened nothing went on to its close and the "failed" ended the loop)
         if (menu == g.inventoryMenu) return refuse("gui", what, "no window is open (use_on the block or use_entity the villager first: that opens it)");
         if (w[0].equals("take") || w[0].equals("put")) { // the slot said his way ("put potion slot 1", "take slots 0-2"), and a run of slots: one step each, in order (bench 6, 23:09 12-11: both refused, two plan rounds gone, the brew ran with one bottle in)
             w = t.replaceAll("\\b(slots?|in|into|from)\\b", " ").trim().split("[ ,]+"); int si = w[0].equals("take") ? 1 : 2;

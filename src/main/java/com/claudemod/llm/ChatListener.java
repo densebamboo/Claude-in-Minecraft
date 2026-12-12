@@ -113,6 +113,9 @@ public final class ChatListener {
         g.awaitingAnswerUntil = 0; // they said something back ("good", "sure"): that's the answer, carry on
         if (!goal.isBlank() && !action.equals("fight")) { ClaudeLife.theirGoal(g, goal); g.prefs.remove("diamonds_for"); } // (whose diamonds is per order: the new one's standing says it again, or it's unset)
         if (reply.getAsJsonArray("standing").size() > 0) ClaudeLife.standing(g, reply.getAsJsonArray("standing"));
+        if (action.equals("resume") && ClaudeLife.resume(g, player)) { // (the job set aside, on again where it stood: steps of the reply's own would start it over)
+            if (reply.getAsJsonArray("steps").size() > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude reply] action=resume: the job set aside goes on as it stood, the reply's own {} step(s) dropped (ChatListener.act)", reply.getAsJsonArray("steps").size());
+            reply.add("steps", new JsonArray()); }
         switch (action) {
             case "follow" -> ClaudeLife.follow(g, player);
             case "stay" -> ClaudeLife.stay(g);
@@ -157,6 +160,7 @@ public final class ChatListener {
             ClaudeLife.command(g, player, reply.getAsJsonArray("steps"), goal.isBlank() ? goal : goal + " (their words: \"" + rawMessage + "\")", reply.get("plan_change").getAsString()); // (their own words kept with the goal: "a stack of copper" lost "from your chest", and his own planning went back to mining it)
         } else if (action.equals("none") && rawMessage.toLowerCase().matches(".*\\b(help|save me|hurry)\\b.*")) {
             ClaudeLife.helpThem(g, player); // a cry for help is an order even if the reply forgot to make it one
+        } else if (action.equals("none") && rawMessage.toLowerCase().trim().matches("(ok |okay |yeah |yes )?(continue|keep going|carry on|resume|go on|back to it|keep at it)[^a-z]*") && ClaudeLife.resume(g, player)) { // ("continue" with a job set aside: that job, where it stood)
         } else if (action.equals("none") && rawMessage.toLowerCase().trim().matches("(ok |okay |yeah |yes )?(continue|keep going|carry on|resume|go on|back to it|keep at it)[^a-z]*")
                 && (!g.playerGoal.isBlank() && !g.playerGoal.startsWith("done") || !g.pausedGoal.isBlank())) {
             String job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done") ? g.playerGoal : g.pausedGoal;

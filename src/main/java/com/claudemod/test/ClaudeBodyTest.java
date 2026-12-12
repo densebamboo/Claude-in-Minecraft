@@ -42501,7 +42501,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1965, the request benchmark (the user 12-11: "what are some more complex prompts we could test ... he needs to be able to do everything a player can do in minecraft"; "Yes, build it"): one player request a run, picked with -Dclaude.req=N, in the flat arena with what it needs laid out. It reaches him as his planner would hand it on (the scripted plan, the default) or as chat through his real planner (-Dclaude.reqChat=true: needs his API key in the test copy, spends his budget), and is judged on the world alone. One line each: "[Claude bench] request N "words" (mode): DONE in S s" / "NOT DONE" / "NO PLAN". Never gated and never red: a scoreboard (tools/request_bench.sh, tools/request_bench.md). */
-    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx; private static RequestScene rqScene; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
+    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx, rqMark, rqCount; private static RequestScene rqScene; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
     static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
         int n = 0; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(5))) if (is.test(it.getItem())) n += it.getItem().getCount();
         for (int k = 0; k < p.getInventory().getContainerSize(); k++) { ItemStack st = p.getInventory().getItem(k); if (is.test(st)) n += st.getCount(); }
@@ -42512,10 +42512,118 @@ public final class ClaudeBodyTest {
     private static final int RQ_N = 32, RQ_O = -8; private static net.minecraft.world.entity.Entity rqStand; // (the door looked for in the arena and 8 round it: a design of his own may be wider than the arena)
     private static boolean[] rqSnap(GameTestHelper h, ServerLevel level) { boolean[] b = new boolean[RQ_N * RQ_N * 8]; for (int x = 0; x < RQ_N; x++) for (int z = 0; z < RQ_N; z++) for (int y = 0; y < 8; y++) { BlockPos q = h.absolutePos(new BlockPos(x + RQ_O, y + 2, z + RQ_O)); b[(x * RQ_N + z) * 8 + y] = !level.getBlockState(q).getCollisionShape(level, q).isEmpty(); } return b; }
     private static void rqNext(int[] stage, int[] t, String[] ids, String what) { if (rqIx + 1 < ids.length) { rqIx++; t[0] = 0; ClaudeMod.LOGGER.info("[Claude test] {}; the next request", what); } else { rqIx = 0; pass(stage, t, what); } }
+    private static void rq9Frame(ServerLevel nl, BlockPos p, net.minecraft.core.Direction.Axis ax) { // (p: the low portal cell; 2 wide, 3 tall, its frame round it)
+        net.minecraft.core.Direction al = ax == net.minecraft.core.Direction.Axis.X ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.SOUTH;
+        for (int k = -1; k <= 2; k++) for (int y = -1; y <= 3; y++) nl.setBlock(p.relative(al, k).above(y), k == -1 || k == 2 || y == -1 || y == 3 ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, ax), 2 | 16);
+    }
+    private static boolean rq9Whole(ServerLevel nl, BlockPos p, net.minecraft.core.Direction.Axis ax) {
+        net.minecraft.core.Direction al = ax == net.minecraft.core.Direction.Axis.X ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.SOUTH;
+        for (int k = -1; k <= 2; k++) for (int y = -1; y <= 3; y++) { boolean frame = k == -1 || k == 2 || y == -1 || y == 3; if (!nl.getBlockState(p.relative(al, k).above(y)).is(frame ? Blocks.OBSIDIAN : Blocks.NETHER_PORTAL)) return false; }
+        return true;
+    }
+    private static boolean rq9Stand(ServerLevel nl, BlockPos q) { return !nl.getBlockState(q.below()).getCollisionShape(nl, q.below()).isEmpty() && nl.getBlockState(q).getCollisionShape(nl, q).isEmpty() && nl.getBlockState(q.above()).getCollisionShape(nl, q.above()).isEmpty() && nl.getFluidState(q).isEmpty() && nl.getFluidState(q.below()).isEmpty(); }
+    /** Steps of a plain walk (a block up, three down, nothing dug or put) from a portal's cells to his highway as it was laid out; -1: none. */
+    private static int rq9Walk(ServerLevel nl, BlockPos portal, net.minecraft.core.Direction.Axis ax, BlockPos n0) {
+        java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); java.util.Map<BlockPos, Integer> seen = new java.util.HashMap<>();
+        net.minecraft.core.Direction al = ax == net.minecraft.core.Direction.Axis.X ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.SOUTH;
+        for (int k = 0; k <= 1; k++) { BlockPos s = portal.relative(al, k); q.add(s); seen.put(s, 0); }
+        while (!q.isEmpty() && seen.size() < 40000) { BlockPos p = q.poll(); int d = seen.get(p);
+            if (p.getY() == n0.getY() && p.getX() - n0.getX() >= 0 && p.getX() - n0.getX() <= 1 && p.getZ() - n0.getZ() >= 1 && p.getZ() - n0.getZ() <= 60) return d;
+            for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int dy = 1; dy >= -3; dy--) { BlockPos n = p.relative(dir).above(dy);
+                if (Math.abs(n.getX() - n0.getX()) > 46 || n.getZ() - n0.getZ() < -6 || n.getZ() - n0.getZ() > 72 || seen.containsKey(n) || !rq9Stand(nl, n)) continue;
+                if (dy == 1 && !nl.getBlockState(p.above(2)).getCollisionShape(nl, p.above(2)).isEmpty()) continue;
+                boolean clear = true; for (int y = n.getY() + 2; y <= p.getY() + 1; y++) if (!nl.getBlockState(new BlockPos(n.getX(), y, n.getZ())).getCollisionShape(nl, new BlockPos(n.getX(), y, n.getZ())).isEmpty()) clear = false; // (a step down: the column over the landing open up to his head)
+                if (!clear) continue; seen.put(n, d + 1); q.add(n); break; }
+        }
+        return -1;
+    }
+    private static void rq9Arena(ServerLevel nl, ClaudeEntity c, ServerPlayer[] mock, BlockPos n0, BlockPos pa, BlockPos pb) {
+        for (int x = -46; x <= 46; x++) for (int z = -6; z <= 72; z++) for (int y = -9; y <= 6; y++) {
+            boolean ground = x >= -6 && x <= 7 || x >= 26 && x <= 42 && z >= 22 && z <= 38 || x >= -42 && x <= -26 && z >= 42 && z <= 58; // (his slab; a pad for each of the two players' portals, 18 of open air between)
+            nl.setBlock(n0.offset(x, y, z), (ground && y < 0 && y >= -3 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2); }
+        rq9Frame(nl, n0, net.minecraft.core.Direction.Axis.X); rq9Frame(nl, pa, net.minecraft.core.Direction.Axis.Z); rq9Frame(nl, pb, net.minecraft.core.Direction.Axis.X);
+        for (int x = 0; x <= 1; x++) for (int z = 1; z <= 60; z++) nl.setBlock(n0.offset(x, -1, z), Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 2);
+        com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+        com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, n0, "him", "lit");
+        com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, pa, "unknown", "lit"); com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, pb, "unknown", "lit"); // (as his eye files a portal he has seen: someone's, not his)
+        com.claudemod.entity.life.PortalMap.addSegment(c, com.claudemod.entity.life.PortalMap.NETHER, n0.offset(0, -1, 1), n0.offset(0, -1, 60), net.minecraft.core.Direction.Axis.Z, 2);
+        nsKit(c); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 24)); for (int k = 0; k < 10; k++) c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.prefs.put("stay_close", "no"); // (a packed trip's food: with 16 bread his kit read 81 food points short and the job stopped for a hoglin hunt, chat 23:52 12-11)
+        c.teleportTo(nl, n0.getX() + 0.5, n0.getY(), n0.getZ() + 2.5, 0f, 0f); c.fallDistance = 0; mock[0].teleportTo(nl, n0.getX() + 4.5, n0.getY(), n0.getZ() + 3.5, 0f, 0f);
+    }
+    private static boolean rq10Open(ServerLevel level, BlockPos q) { var st = level.getBlockState(q); return st.getCollisionShape(level, q).isEmpty() || st.is(net.minecraft.tags.BlockTags.DOORS) || st.is(net.minecraft.tags.BlockTags.FENCE_GATES) || st.is(net.minecraft.tags.BlockTags.TRAPDOORS); } // (a door is opened, not dug)
+    private static boolean rq10Stand(ServerLevel level, BlockPos q) { return !rq10Open(level, q.below()) && rq10Open(level, q) && rq10Open(level, q.above()); }
+    /** The cells a walk from {@code from} reaches (a block up or down a step, doors opened, nothing dug or put), at most {@code cap}; roofed: only cells with something solid over them within 8. */
+    private static java.util.Set<BlockPos> rq10Reach(ServerLevel level, BlockPos from, int cap, boolean roofed) {
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); seen.add(from.immutable()); q.add(from.immutable());
+        while (!q.isEmpty() && seen.size() < cap) { BlockPos p = q.poll();
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int dy = 1; dy >= -1; dy--) { BlockPos n = p.relative(d).above(dy);
+                if (seen.contains(n) || !rq10Stand(level, n)) continue;
+                if (roofed) { boolean roof = false; for (int y = 2; y <= 8 && !roof; y++) roof = !level.getBlockState(n.above(y)).getCollisionShape(level, n.above(y)).isEmpty(); if (!roof) continue; }
+                seen.add(n.immutable()); q.add(n.immutable()); break; } }
+        return seen;
+    }
+    /** Request 10's state read off the world: what is still not on offer, and of the villagers that sell a named thing how many are shut in a booth and reached under a roof from inside their house. "" when all of it holds. */
+    private static String rq10Left(ServerLevel level, BlockPos inHouse, net.minecraft.world.phys.AABB house) {
+        java.util.Set<String> need = new java.util.LinkedHashSet<>(java.util.List.of("protection 4", "sharpness 5", "mending", "unbreaking 3", "fortune", "diamond_sword", "diamond_axe", "diamond_pickaxe", "diamond_shovel", "diamond_hoe", "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots"));
+        java.util.List<net.minecraft.world.entity.npc.Villager> sellers = new java.util.ArrayList<>();
+        for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(inHouse).inflate(40))) { boolean sells = false;
+            if (v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.NONE) continue;
+            for (var of : v.getOffers()) { java.util.List<String> is = new java.util.ArrayList<>(); is.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(of.getResult().getItem()).getPath());
+                var en = of.getResult().get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS);
+                if (en != null) for (var e : en.entrySet()) { String n = e.getKey().unwrapKey().map(k -> k.location().getPath()).orElse("?"); is.add(n); is.add(n + " " + e.getIntValue()); }
+                for (String s : is) if (need.remove(s)) sells = true; }
+            if (sells) sellers.add(v); }
+        var roofed = rq10Reach(level, inHouse, 4000, true); int booth = 0, joined = 0;
+        for (var v : sellers) { if (rq10Reach(level, v.blockPosition(), 12, false).size() <= 6) booth++;
+            if (!house.contains(v.position())) for (BlockPos q : roofed) if (q.distSqr(v.blockPosition()) <= 3.5 * 3.5 && !house.contains(net.minecraft.world.phys.Vec3.atCenterOf(q))) { joined++; break; } }
+        if (need.isEmpty() && booth == sellers.size() && joined == sellers.size()) return "";
+        return "not on offer yet: " + (need.isEmpty() ? "nothing" : String.join(", ", need)) + "; " + sellers.size() + " villager(s) sell a named thing, " + booth + " of them shut in a booth, " + joined + " reached under a roof from inside their house";
+    }
+    /** Scenario 16's wall: how much cobblestone stands in the arena, and whether it is one wall 9 long and 3 high and nothing else. */
+    private static int[] rq16Wall(GameTestHelper h, ServerLevel level) { int n = 0; boolean whole = false;
+        for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 7; y++) if (level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.COBBLESTONE)) n++;
+        if (n == 27) for (int x = 0; x <= 15 && !whole; x++) for (int z = 0; z <= 15 && !whole; z++) for (int[] d : new int[][] {{1, 0}, {0, 1}}) { boolean ok = true;
+            for (int k = 0; k < 9 && ok; k++) for (int y = 2; y <= 4 && ok; y++) ok = level.getBlockState(h.absolutePos(new BlockPos(x + k * d[0], y, z + k * d[1]))).is(Blocks.COBBLESTONE);
+            if (ok) whole = true; }
+        return new int[] {n, whole ? 1 : 0}; }
+    private static final java.util.Map<java.util.UUID, int[]> rqTrades = new java.util.HashMap<>(); // per villager: {its offers' identity, its level, how many offers}
+    /** The live world's trades in the test world: the game test server turns every experiment on, the villager trade rebalance with them (a plains librarian's books: punch, smite, bane of arthropods, nothing else; 244 draws of 402), and the live world has it off. Each villager's newly drawn offers (a job taken, a level gained) are drawn again from the game's standard table, two a level as the game does. */
+    private static void rqStdTrades(ServerLevel level, BlockPos mid) {
+        if (!level.enabledFeatures().contains(net.minecraft.world.flag.FeatureFlags.TRADE_REBALANCE)) return;
+        for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(mid).inflate(48))) {
+            var table = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(v.getVillagerData().getProfession());
+            if (table == null || table.isEmpty()) { rqTrades.remove(v.getUUID()); continue; }
+            var offers = v.getOffers(); int lv = v.getVillagerData().getLevel(), id = System.identityHashCode(offers); int[] was = rqTrades.get(v.getUUID());
+            if (was != null && was[0] == id && was[1] == lv) continue;
+            int keep = was != null && was[0] == id ? Math.min(was[2], offers.size()) : 0; // (a level gained: what it sold before stays)
+            while (offers.size() > keep) offers.remove(offers.size() - 1);
+            var list = table.get(lv);
+            if (list != null) { var idx = new java.util.ArrayList<Integer>(); for (int i = 0; i < list.length; i++) idx.add(i); java.util.Collections.shuffle(idx, new java.util.Random(v.getRandom().nextLong())); int n = 0;
+                for (int i : idx) { if (n >= 2) break; var of = list[i].getOffer(v, v.getRandom()); if (of != null) { offers.add(of); n++; } } }
+            rqTrades.put(v.getUUID(), new int[] {id, lv, offers.size()});
+        }
+    }
+    /** The finished thing built by hand, for the check's own check: a planked, roofed room south of the house with a way through its south wall, the first four villagers each walled into a booth behind a lectern, their offers covering every named trade. */
+    private static void rq10Finished(GameTestHelper h, ServerLevel level) {
+        for (int x = 0; x <= 14; x++) for (int z = 5; z <= 13; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 5, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3);
+            if (x == 0 || x == 14 || z == 13 || z == 5) for (int y = 2; y <= 4; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+        for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(12, y, 5)), Blocks.AIR.defaultBlockState(), 3); // (the way through from the house)
+        var ench = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT); int k = 0;
+        java.util.function.BiFunction<net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment>, Integer, ItemStack> book = (e, lv) -> net.minecraft.world.item.EnchantedBookItem.createForEnchantment(new net.minecraft.world.item.enchantment.EnchantmentInstance(ench.getOrThrow(e), lv));
+        ItemStack[][] sells = { {book.apply(net.minecraft.world.item.enchantment.Enchantments.PROTECTION, 4), book.apply(net.minecraft.world.item.enchantment.Enchantments.SHARPNESS, 5), book.apply(net.minecraft.world.item.enchantment.Enchantments.MENDING, 1), book.apply(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 3), book.apply(net.minecraft.world.item.enchantment.Enchantments.FORTUNE, 2)},
+            {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_AXE), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SHOVEL), new ItemStack(Items.DIAMOND_HOE)}, {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE)}, {new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS)} };
+        var vs = new java.util.ArrayList<>(level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(8, 2, 12))).inflate(12))); vs.sort(java.util.Comparator.comparingDouble(net.minecraft.world.entity.Entity::getX));
+        for (var v : vs) { if (k >= sells.length) break; BlockPos q = v.blockPosition();
+            v.setVillagerData(v.getVillagerData().setProfession(k == 0 ? net.minecraft.world.entity.npc.VillagerProfession.LIBRARIAN : k == 1 ? net.minecraft.world.entity.npc.VillagerProfession.TOOLSMITH : net.minecraft.world.entity.npc.VillagerProfession.ARMORER)); v.setVillagerXp(20);
+            var offers = new net.minecraft.world.item.trading.MerchantOffers(); for (ItemStack st : sells[k]) offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(Items.EMERALD, 20), st, 12, 10, 0.05f)); v.setOffers(offers);
+            for (int y = 0; y <= 1; y++) { level.setBlock(q.west().above(y), Blocks.OAK_PLANKS.defaultBlockState(), 3); level.setBlock(q.east().above(y), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+            level.setBlock(q.north(), (k == 0 ? Blocks.LECTERN : k == 1 ? Blocks.SMITHING_TABLE : Blocks.BLAST_FURNACE).defaultBlockState(), 3); level.setBlock(q.north().above(2), Blocks.GLASS.defaultBlockState(), 3); // (traded with over the job block, through the gap under the glass)
+            k++; }
+    }
     private static boolean st1965(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         String[] rqIds = System.getProperty("claude.req", "1").split(","); int id = Integer.parseInt(rqIds[Math.min(rqIx, rqIds.length - 1)].trim()); boolean chat = Boolean.getBoolean("claude.reqChat"); // (-Dclaude.req=a,b,c: those requests one after another in one launch)
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), them = h.absolutePos(new BlockPos(3, 2, 4)), at = h.absolutePos(new BlockPos(6, 2, 8));
-        if (t[0] == 1) { scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; }
+        if (t[0] == 1) { scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; rqTrades.clear(); rqMark = 0; rqCount = 0; }
         if (!chat || rqT0 == 0) c.nextPlanTick = c.tickCount + 20 * 600; // (chat: his own planner held till their words are sent; it fired before the prompt, a wasted call, and he was off after trees when it came)
         if (chat) { long wait = 50_000_000L - (System.nanoTime() - rqLast); if (rqLast != 0 && wait > 0) try { Thread.sleep(wait / 1_000_000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } rqLast = System.nanoTime(); } // (his planner answers in real seconds: the test server held to 20 ticks a second, so a reply's wait is a player's wait, not 15 times it)
         boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null;
@@ -42564,6 +42672,75 @@ public final class ClaudeBodyTest {
                         if (all) { for (int k = 0; k < 3; k++) { rqDoor.add(h.absolutePos(new BlockPos(x + RQ_O, y + 2 + k, z + RQ_O))); rqDoor.add(h.absolutePos(new BlockPos(x2 + RQ_O, y + 2 + k, z2 + RQ_O))); } break; } }
                     if (rqStand != null) { rqStand.discard(); rqStand = null; } rqPhase = rqDoor.isEmpty() ? 3 : 2; rqTick = t[0]; }
                 if (rqPhase == 2 && t[0] - rqTick == 60) { boolean shut = true; for (BlockPos q : rqDoor) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) shut = false; if (shut) done = "a 2 wide 3 high door at " + rqDoor.get(0).toShortString() + " that opens on its plate and shuts behind them"; else rqPhase = 3; } }
+            case 9 -> { prompt = "connect everyone's nether portals to the nether highway"; limit = 735; // (the pace: 5 min a portal + 1 min per 30 blocks; two portals, ~34 rows off his highway each)
+                ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos n0 = new BlockPos(15800, 70, 12400), pa = n0.offset(34, 0, 30), pb = n0.offset(-34, 0, 50);
+                plan = hSteps("build_highway", pa.getX() + " " + pa.getY() + " " + pa.getZ(), 1, "build_highway", pb.getX() + " " + pb.getY() + " " + pb.getZ(), 1);
+                if (t[0] % 10 == 0 || t[0] < 10) for (int k = -48; k <= 48; k += 16) for (int m = -16; m <= 80; m += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(n0.offset(k, 0, m)), 2, n0.offset(k, 0, m));
+                nsTick(nl, c, n0, t);
+                if (setup) rq9Arena(nl, c, mock, n0, pa, pb);
+                if (rqT0 > 0 && t[0] % 20 == 0) { int a = rq9Walk(nl, pa, net.minecraft.core.Direction.Axis.Z, n0), b = rq9Walk(nl, pb, net.minecraft.core.Direction.Axis.X, n0);
+                    boolean whole = rq9Whole(nl, n0, net.minecraft.core.Direction.Axis.X) && rq9Whole(nl, pa, net.minecraft.core.Direction.Axis.Z) && rq9Whole(nl, pb, net.minecraft.core.Direction.Axis.X);
+                    if (t[0] - rqT0 == 20 && (a >= 0 || b >= 0)) { ClaudeMod.LOGGER.info("[Claude bench] request 9: the arena is wrong, a walk reaches his highway before he has built anything ({} / {})", a, b); rqPhase = 3; }
+                    else if (!whole) { ClaudeMod.LOGGER.info("[Claude bench] request 9: a portal is broken (his {}, theirs {} / {})", rq9Whole(nl, n0, net.minecraft.core.Direction.Axis.X), rq9Whole(nl, pa, net.minecraft.core.Direction.Axis.Z), rq9Whole(nl, pb, net.minecraft.core.Direction.Axis.X)); rqPhase = 3; }
+                    else if (a >= 0 && b >= 0) done = "from both players' portals a walk with nothing dug or put down reaches his highway (" + a + " and " + b + " steps); all three portals whole";
+                    else if ((t[0] - rqT0) % 1200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 9 at {} s: walks {} / {} (-1: none yet), he is at {}, doing {}", (t[0] - rqT0) / 20, a, b, c.blockPosition().toShortString(), c.lastSkillLine); }
+                if (rqT0 > 0 && (done != null || t[0] - rqT0 >= limit * 20 - 1 || rqPhase == 3)) { nsHome(c, h, level); mock[0].teleportTo(level, them.getX() + 0.5, them.getY(), them.getZ() + 0.5, 0f, 0f); } } // (home before the common end)
+            case 15 -> { prompt = "set up a librarian selling Mending at my base"; limit = 3600; // (the pace: 1 h; a draw holds Mending about 1 time in 54)
+                BlockPos lec = at.south();
+                plan = hSteps("until", "mending: place_at " + lec.getX() + " " + lec.getY() + " " + lec.getZ() + " lectern; wait 4; use_entity villager; gui close; dig_at " + lec.getX() + " " + lec.getY() + " " + lec.getZ(), 60); // (the dig takes its own drop up)
+                if (setup) { var cart = EntityType.MINECART.spawn(level, at, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, at, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true); // (brought in by minecart, as a player moves one: it stays where the cart sits and still takes a job block beside it; a boat's box reaches into the cells round it and no block goes down there)
+                    c.getInventory().add(new ItemStack(Items.LECTERN)); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.EMERALD, 64)); c.getInventory().add(new ItemStack(Items.BOOK, 3)); }
+                level.setDayTime(6000); rqStdTrades(level, at); // (their working day held: a villager takes no job at night, and the pace is time worked)
+                if (rqT0 > 0 && t[0] % 20 == 0) for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(at).inflate(16))) {
+                    if (v.getVillagerData().getProfession() != net.minecraft.world.entity.npc.VillagerProfession.LIBRARIAN) continue;
+                    for (var of : v.getOffers()) { var en = of.getResult().get(net.minecraft.core.component.DataComponents.STORED_ENCHANTMENTS); if (en == null) continue;
+                        for (var e : en.entrySet()) if (e.getKey().is(net.minecraft.world.item.enchantment.Enchantments.MENDING) && level.getBlockState(lec).is(Blocks.LECTERN)) { rqCount = t[0]; if (rqMark == 0) rqMark = t[0];
+                            if (t[0] - rqMark >= 300) done = "a librarian at " + v.blockPosition().toShortString() + " sells a Mending book for " + of.getCostA().getCount() + " emeralds, its lectern standing 15 s on (seen " + (rqMark - rqT0) / 20 + " s in)"; } } }
+                if (rqMark > 0 && rqCount < t[0] && t[0] % 20 == 0) { ClaudeMod.LOGGER.info("[Claude bench] request 15: a Mending draw at {} s was lost again (the lectern broken once more): last \"{}\"", (rqMark - rqT0) / 20, c.lastSkillLine); rqMark = 0; } }
+            case 10 -> { prompt = "build me a villager trading room connected to my house that has booths including trades for protection 4, sharpness 5, mending, unbreaking 3, fortune, and all diamond tools and armor"; limit = 14400; // (the pace: 4 h, the villagers and the materials on the spot)
+                BlockPos inHouse = h.absolutePos(new BlockPos(12, 2, 3)); var house = new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(10, 2, 1))).minmax(new net.minecraft.world.phys.AABB(h.absolutePos(new BlockPos(14, 5, 5))));
+                if (setup) {
+                    for (int x = 10; x <= 14; x++) for (int z = 1; z <= 5; z++) for (int y = 2; y <= 5; y++) if (y == 5 || x == 10 || x == 14 || z == 1 || z == 5) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); // their house: 5 by 5, a door in its west wall, a bed and a table inside
+                    level.setBlock(h.absolutePos(new BlockPos(10, 2, 3)), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.EAST), 3); level.setBlock(h.absolutePos(new BlockPos(10, 3, 3)), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.EAST).setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 3);
+                    level.setBlock(h.absolutePos(new BlockPos(13, 2, 2)), Blocks.CRAFTING_TABLE.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(12, 4, 2)), Blocks.TORCH.defaultBlockState(), 3);
+                    for (int k = 0; k < 8; k++) { BlockPos q = h.absolutePos(new BlockPos(1 + 2 * k, 2, 12)); var cart = EntityType.MINECART.spawn(level, q, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, q, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true); } // (eight with no job, brought in by minecart)
+                    level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3); c.myStations.add(at); c.storageChests.add(at);
+                    if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { int k = 0;
+                        for (ItemStack st : new ItemStack[] {new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.OAK_PLANKS, 64), new ItemStack(Items.GLASS, 64), new ItemStack(Items.OAK_DOOR, 2), new ItemStack(Items.TORCH, 32), new ItemStack(Items.LECTERN, 5), new ItemStack(Items.SMITHING_TABLE), new ItemStack(Items.GRINDSTONE), new ItemStack(Items.BLAST_FURNACE), new ItemStack(Items.EMERALD, 64), new ItemStack(Items.EMERALD, 64), new ItemStack(Items.EMERALD, 64), new ItemStack(Items.EMERALD, 64), new ItemStack(Items.BOOK, 64), new ItemStack(Items.PAPER, 64), new ItemStack(Items.PAPER, 64), new ItemStack(Items.COAL, 64), new ItemStack(Items.COAL, 64), new ItemStack(Items.COAL, 64), new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.IRON_INGOT, 64), new ItemStack(Items.DIAMOND, 32), new ItemStack(Items.FLINT, 64), new ItemStack(Items.OAK_TRAPDOOR, 16)}) box.setItem(k++, st); }
+                    com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, at);
+                    c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); }
+                level.setDayTime(6000); // (their working day held: a villager takes no job at night, and the pace is time worked)
+                if (Boolean.getBoolean("claude.reqSelf") && !chat) { // the check's own check: the finished thing reads done, and with one booth opened it doesn't
+                    if (t[0] == 20) rq10Finished(h, level);
+                    if (t[0] == 60) { String whole = rq10Left(level, inHouse, house); BlockPos gap = null;
+                        for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(inHouse).inflate(40))) if (v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.TOOLSMITH) gap = v.blockPosition().east();
+                        if (gap != null) for (int y = 0; y <= 1; y++) level.setBlock(gap.above(y), Blocks.AIR.defaultBlockState(), 3);
+                        String open = rq10Left(level, inHouse, house);
+                        ClaudeMod.LOGGER.info("[Claude bench] request 10 self-check: {} (the finished room reads \"{}\"; with one booth's wall out it reads \"{}\")", whole.isEmpty() && !open.isEmpty() ? "PASS" : "FAIL", whole.isEmpty() ? "done" : whole, open.isEmpty() ? "done" : open);
+                        hEnd(c, level, o); pass(stage, t, "request 10: self-check"); return true; }
+                    return true; }
+                rqStdTrades(level, at);
+                if (rqT0 > 0 && t[0] % 100 == 0) { String left = rq10Left(level, inHouse, house);
+                    if (t[0] - rqT0 == 100 && left.isEmpty()) { ClaudeMod.LOGGER.info("[Claude bench] request 10: the arena is wrong, it reads done before he has done anything"); rqPhase = 3; }
+                    else if (left.isEmpty()) done = "every named book and diamond tool and armor piece is on offer, each of those villagers shut in a booth, under a roof a walk from inside their house reaches";
+                    else if ((t[0] - rqT0) % 6000 == 0 || t[0] - rqT0 >= limit * 20 - 100) ClaudeMod.LOGGER.info("[Claude bench] request 10 at {} s: {}; he is at {}, last \"{}\"", (t[0] - rqT0) / 20, left, c.blockPosition().toShortString(), c.lastSkillLine); } }
+            case 16 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 240; // then, 8 blocks in: "stop. new plan: come here."; with him by them: "ok, go back to what you were doing" (the pace: 5 s to stop)
+                plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(5, 2, 12)), you = h.absolutePos(new BlockPos(8, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 8)); } // (the pickaxe his cobblestone came by, and dirt to stand on: with neither, the step he pillars up on for the top row stayed standing and he went off for logs to make a pickaxe)
+                if (rqT0 > 0) { int[] w = rq16Wall(h, level);
+                    if (rqPhase == 0 && w[0] >= 8) { BlockPos far = h.absolutePos(new BlockPos(13, 2, 2)); mock[0].teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f); // (they walk off and call him over)
+                        if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], "stop. new plan: come here."); else com.claudemod.director.ClaudeLife.come(c, mock[0]);
+                        rqPhase = 1; rqMark = t[0]; rqCount = w[0]; ClaudeMod.LOGGER.info("[Claude bench] request 16: \"stop. new plan: come here.\" at {} s, {} blocks of the wall up, them {} off", (t[0] - rqT0) / 20, w[0], String.format("%.1f", c.distanceTo(mock[0]))); }
+                    else if (rqPhase == 1) {
+                        if (t[0] == rqMark + 100) rqCount = w[0]; // (5 s to stop: what stands then is all that may stand till they send him back)
+                        if (t[0] > rqMark + 100 && w[0] > rqCount) { ClaudeMod.LOGGER.info("[Claude bench] request 16: he went on building after their stop ({} blocks 5 s after it, {} now, {} s after): last \"{}\"", rqCount, w[0], (t[0] - rqMark) / 20, c.lastSkillLine); rqPhase = 3; }
+                        else if (t[0] == rqMark + 300) {
+                            if (c.distanceTo(mock[0]) > 4) { ClaudeMod.LOGGER.info("[Claude bench] request 16: 15 s after \"come here\" he is {} from them: last \"{}\", now {}", String.format("%.1f", c.distanceTo(mock[0])), c.lastSkillLine, c.currentTask); rqPhase = 3; }
+                            else { ClaudeMod.LOGGER.info("[Claude bench] request 16: with them ({} off), the wall at {} blocks: \"ok, go back to what you were doing\"", String.format("%.1f", c.distanceTo(mock[0])), w[0]);
+                                if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], "ok, go back to what you were doing"); else com.claudemod.director.ClaudeLife.resume(c, mock[0]); // (scripted: what the reply's action "resume" does; the same steps handed on again began a second wall by them, the first left at 8 of 27)
+                                rqPhase = 2; rqMark = t[0]; } } }
+                    else if (rqPhase == 2 && w[1] == 1) done = "stopped inside 5 s with " + rqCount + " blocks up, came to them, went back and finished the same wall " + (t[0] - rqMark) / 20 + " s after: 27 cobblestone, one wall 9 by 3, none anywhere else";
+                    else if (rqPhase == 2 && (t[0] - rqMark) % 1200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 16 at {} s after \"go back\": {} cobblestone standing (27 in one wall wanted), he is at {}, last \"{}\"", (t[0] - rqMark) / 20, w[0], c.blockPosition().toShortString(), c.lastSkillLine); } }
             case 11 -> { prompt = "I died back there with my stuff. Get it back."; plan = hSteps("return_drops", "", 1); limit = 60;
                 BlockPos died = h.absolutePos(new BlockPos(13, 2, 13));
                 if (setup) { mock[0].setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(level.dimension(), died)));
@@ -42588,6 +42765,7 @@ public final class ClaudeBodyTest {
                         String bad = rqScene.setup(level, h, c, mock[0]); if (bad != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\": NO SCENE: {}", id, prompt, bad); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no scene"); return true; } }
                     if (rqT0 > 0) done = rqScene.done(level, h, c, mock[0]); } }
         }
+        int pace = limit; limit = Math.min(Integer.getInteger("claude.reqLimit", limit), 2900); // (a long scenario cut short: said NOT DONE at that many seconds; one launch holds 50 min of game time, the game test's 60000 ticks)
         if (t[0] == 30) {
             if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no plan"); return true; }
             if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
@@ -42596,7 +42774,7 @@ public final class ClaudeBodyTest {
         if (rqT0 > 0 && (done != null || t[0] - rqT0 >= limit * 20 || rqPhase == 3)) {
             int secs = (t[0] - rqT0) / 20; String mode = chat ? "chat" : "scripted";
             if (done != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): DONE in {} s: {}", id, prompt, mode, secs, done);
-            else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s: last \"{}\", now {}, the world: {}, window: {}", id, prompt, mode, secs, c.lastSkillLine, c.currentTask, rqScene == null ? "-" : rqScene.missing, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
+            else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s{}: last \"{}\", now {}, the world: {}, window: {}", id, prompt, mode, secs, pace > limit && rqPhase != 3 ? " (cut short there; its pace is " + pace + " s)" : "", c.lastSkillLine, c.currentTask, rqScene == null ? "-" : rqScene.missing, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
             hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); rqNext(stage, t, rqIds, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
         }
         return true;

@@ -179,7 +179,7 @@ public final class ClaudeLife {
             }
             // a step back on after its own progress (the ore mined, then counted again) that now has enough: finished, not a "done" he keeps re-planning; the rest of the plan goes on (D2D 32, live 07:48:48 11-10: "done: already have 1 raw_iron" counted a failure 3x, the smelt and the shield craft cleared with it; stage 1387)
             String head0 = step.skill() + (step.target().isBlank() ? "" : " " + step.target());
-            boolean finishedOwn = result.startsWith("done: already have") && prevLine != null && (prevLine.startsWith(head0 + " ->") || prevLine.startsWith(head0 + " x")) && !prevLine.contains("-> done") && !prevLine.contains("-> failed") && !prevLine.contains("-> skipped");
+            boolean finishedOwn = result.startsWith("done:") /* (any skill's, not only "done: already have": a highway laid to its last row ends "done: the highway ... is laid", and the next highway of the same order was cleared with it; request bench 9) */ && prevLine != null && (prevLine.startsWith(head0 + " ->") || prevLine.startsWith(head0 + " x")) && !prevLine.contains("-> done") && !prevLine.contains("-> failed") && !prevLine.contains("-> skipped");
             if (finishedOwn) ClaudeMod.LOGGER.info("[Claude skill] {}: finished by its own work (before: {}), the plan goes on: {} (ClaudeLife.runWork)", head0, prevLine, g.skillQueue);
             boolean nightRefusal = result.startsWith("failed") && (result.contains("it's night") || result.contains("it's day,")); // (and the pearl hunt's "it's day": waits for dusk, 02:01 the watchdog asked them for help with it)
             if (nightRefusal) { g.failReason.put(step.skill(), result); long t = g.level().getDayTime() % 24000; int until = Math.max(200, (int) (result.contains("it's day,") ? 12542 - t : (24000 - t) % 24000)); boolean samePlan = g.attempts.counters.getOrDefault("timeWaitPlan", Integer.MIN_VALUE) == g.planStartTick; g.attempts.counters.put("timeWaitPlan", g.planStartTick); /* (two steps of one plan both the night's are one refusal: the planner hasn't heard of the wait yet. Live 19:20:50 12-04: the pearl hunt and the arrows refused in one tick, "refused twice", 9.5 min stood in daylight with the fletcher's trade named in the refusal and the planner never asked; stage 1861) */ g.attempts.counters.put("timeWaitRefusals", g.tickCount < g.attempts.counters.getOrDefault("timeWait", 0) ? g.attempts.counters.getOrDefault("timeWaitRefusals", 0) + (samePlan ? 0 : 1) : 1); g.attempts.counters.put("timeWait", g.tickCount + until); g.attempts.counters.put("timeWaitDay", result.contains("it's day,") ? 0 : 1); ClaudeMod.LOGGER.info("[Claude plan] {} waits on the time of day: no thinking ahead mid-work for {} s, till it changes (ClaudeLife.skillDone)", step.skill(), until / 20); } // (01:54 the pearl hunt refused by day re-planned every 10 s through the meanwhile walk) // the planner still hears why, so it plans round the wait // a "not at night" is a wait, not a failure: by day the same step is the right one
@@ -14536,6 +14536,10 @@ public final class ClaudeLife {
             }
             return;
         }
+        commandQueue(g, player, queue, goal, change);
+    }
+    /** A job's steps taken on: their order as parsed, or the job he set aside picked up again (the very steps it had left). */
+    private static void commandQueue(ClaudeEntity g, ServerPlayer player, List<Skills.Step> queue, String goal, String change) {
         g.stuckNote = ""; // a new job: whatever he was stuck on is behind him
         jobStart().clear(); // what he carries now: the report afterwards says what really changed
         for (var it : g.getInventory().items) if (!it.isEmpty()) jobStart().merge(it.getItem(), it.getCount(), Integer::sum);
@@ -14920,7 +14924,7 @@ public final class ClaudeLife {
             return;
         }
         if (!g.playerGoal.isBlank() && !g.playerGoal.startsWith("done") && !g.playerGoal.equals("follow them")) g.pausedGoal = g.playerGoal;
-        stopAll(g); // "follow me" means drop what you're doing and come with me
+        setAside(g, "follow me"); stopAll(g); // "follow me" means drop what you're doing and come with me
         g.playerGoal = ""; // no job now: just with them (the job's kept for "continue")
         g.prefs.remove("ongoing_job");
         g.prefs.put("stay_close", "yes");
@@ -15040,14 +15044,41 @@ public final class ClaudeLife {
      */
     public static void theyStopped(ClaudeEntity g, String words) {
         if (words != null && words.toLowerCase().matches(".*\\b(stop moving|stand still|stay still|hold still|don'?t move|do not move|freeze|stay (there|here|put))\\b.*")) { // a stop for his body, not the job: he stands where he is ("literally stop moving": he went on chopping logs, live 00:48)
-            stopAll(g); stay(g);
+            setAside(g, words); stopAll(g); stay(g);
             ClaudeMod.LOGGER.info("[Claude command] they said \"{}\": standing still where he is till they say otherwise (ClaudeLife.theyStopped)", words);
             return;
         }
-        stopAll(g);
+        setAside(g, words); stopAll(g);
         stopHolds().put(g.getUUID(), new int[] {g.tickCount, 0, 0});
         stopWords().put(g.getUUID(), words == null ? "stop" : words.trim());
         ClaudeMod.LOGGER.info("[Claude command] they said stop (\"{}\"): everything for them dropped; his own work next, nothing about them till they ask (ClaudeLife.theyStopped)", words);
+    }
+
+    /** The job of theirs they interrupted: its goal and the steps it had left, the one in hand first (the very Step objects: a build goes on at its own site, a loop in its own round). */
+    private record Aside(String goal, List<Skills.Step> steps, int tick, String words) {}
+    private static java.util.Map<java.util.UUID, Aside> asides; // (static: fields added live start null)
+    private static java.util.Map<java.util.UUID, Aside> asides() { if (asides == null) asides = new java.util.HashMap<>(); return asides; }
+    private static final int ASIDE_TICKS = 20 * 60 * 20; // (kept 20 min: after that "what you were doing" is no longer that)
+    /** Their "stop" / "come here" / "follow me" in the middle of a job of theirs: the job is set aside, not forgotten ("ok, go back to what you were doing" planned it anew: a second wall begun by them, the first left at 8 of 27; request bench 16). */
+    static void setAside(ClaudeEntity g, String words) {
+        if (!g.commandActive || g.skillQueue.isEmpty() || g.playerGoal.isBlank() || g.playerGoal.startsWith("done")) return;
+        asides().put(g.getUUID(), new Aside(g.playerGoal, new ArrayList<>(g.skillQueue), g.tickCount, words == null ? "" : words.trim()));
+        ClaudeMod.LOGGER.info("[Claude command] set aside: \"{}\" with {} step(s) left ({}), at their \"{}\": \"go back to it\" takes it up where it stood (ClaudeLife.setAside)", g.playerGoal, g.skillQueue.size(), g.skillQueue, words);
+    }
+    /** For his chat prompt: the job set aside and how it is taken up again, or "". */
+    public static String asideLine(ClaudeEntity g) {
+        Aside a = asides().get(g.getUUID()); if (a == null) return "";
+        if (g.tickCount - a.tick() > ASIDE_TICKS) { asides().remove(g.getUUID()); ClaudeMod.LOGGER.info("[Claude command] the job set aside (\"{}\") is {} min old: let go (ClaudeLife.asideLine)", a.goal(), (g.tickCount - a.tick()) / 1200); return ""; }
+        return "SET ASIDE " + (g.tickCount - a.tick()) / 20 + " s ago" + (a.words().isEmpty() ? "" : " at their \"" + a.words() + "\"") + ": " + a.goal() + ", with " + a.steps().size() + " step(s) of it left (" + a.steps().stream().map(s -> s.skill() + (s.target().isBlank() ? "" : " " + s.target())).collect(java.util.stream.Collectors.joining("; ")) + "). If they want you back on it (\"go back to what you were doing\", \"carry on\", \"ok continue\"), answer with action \"resume\" and no steps: it goes on where it stood (a build at its own spot, with what is already in). Steps of your own for it would start it over somewhere else.";
+    }
+    /** "go back to what you were doing": the job set aside, on again where it stood. False when nothing is set aside. */
+    public static boolean resume(ClaudeEntity g, ServerPlayer player) {
+        Aside a = asides().remove(g.getUUID());
+        if (a == null || g.tickCount - a.tick() > ASIDE_TICKS) { ClaudeMod.LOGGER.info("[Claude command] asked back to what he was doing with nothing set aside{} (ClaudeLife.resume)", a == null ? "" : " (it was " + (g.tickCount - a.tick()) / 1200 + " min old: let go)"); return false; }
+        ClaudeMod.LOGGER.info("[Claude command] back to the job set aside {} s ago (\"{}\"): its {} step(s) as they stood, the one in hand first: {} (ClaudeLife.resume)", (g.tickCount - a.tick()) / 20, a.goal(), a.steps().size(), a.steps());
+        g.prefs.remove("stay_close"); // (a "follow me" or "come here" since: the job is what they want now)
+        commandQueue(g, player, new ArrayList<>(a.steps()), a.goal(), "replace");
+        return true;
     }
 
     public static void stopAll(ClaudeEntity g) {
@@ -15079,7 +15110,7 @@ public final class ClaudeLife {
         BlockPos target = com.claudemod.entity.life.Whereabouts.lookFor(g, player); // ("come here": a look round for them first) // where he sees them, or last knew them ("come here" alone gives no coords)
         if (target == null) { com.claudemod.entity.life.Whereabouts.askWhere(g, player); ClaudeMod.LOGGER.info("[Claude command] \"come\" but he doesn't know where they are: asked, carrying on"); return; }
         // Drop everything (queued plan, set-aside work, the strip mine's auto-continue): they want him with them.
-        stopAll(g);
+        setAside(g, "come here"); stopAll(g);
         g.lastStep = null;
         g.playerGoal = "be with them";
         g.goal = "coming to them";

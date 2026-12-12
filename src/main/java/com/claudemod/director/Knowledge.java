@@ -284,7 +284,7 @@ public final class Knowledge {
         if (!sell.isEmpty() && item != Items.EMERALD) for (Trade t : trades(level)) if (t.gives.is(Items.EMERALD) && t.takes2.isEmpty() && whos.contains(t.who) && pays.size() < 3) pays.add(stack(t.takes) + " to a " + t.who + " (" + rank(t) + ") for " + stack(t.gives));
         List<String> jobs = new ArrayList<>(); for (String w : whos) if (jobBlocks.containsKey(w)) jobs.add("a " + w + "'s is " + jobBlocks.get(w));
         return "Villagers trade it: " + String.join("; ", sell) + (sell.isEmpty() || buy.isEmpty() ? "" : "; ") + String.join("; ", buy) + (pays.isEmpty() ? "" : ". Emeralds come from the same trade: " + String.join("; ", pays))
-            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block set down near it: " + String.join(", ", jobs)) + ". ";
+            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block set down near it: " + String.join(", ", jobs) + ". What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next, and one trade with it fixes its offers for good") + ". ";
     }
     /** The trade a block gives a villager with no job ("" for a block that is no job block). */
     public static String jobOf(ServerLevel level, Block b) { trades(level); String n = id(b); for (var e : jobBlocks.entrySet()) if (java.util.Arrays.asList(e.getValue().split(" or ")).contains(n)) return e.getKey(); return ""; }

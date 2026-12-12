@@ -11537,6 +11537,7 @@ public final class ClaudeBodyTest {
             case 2082: return st2082(stage, t, c, h, level, mock);
             case 2083: return st2083(stage, t, c, h, level, mock);
             case 2084: return st2084(stage, t, c, h, level, mock);
+            case 2085: return st2085(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42711,6 +42712,26 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2085 (request bench 26, "build me a wall right here" asked while he sits in a boat on the bank: the site was taken from his own cell, a block below the ground's top in the seat, and the wall went in a block down, its bottom row dug out of their floor): the wall stands on the ground, the floor whole, the boat where it lay. */
+    private static boolean st2085(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos seat = h.absolutePos(new BlockPos(7, 2, 10));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, seat); mock[0].teleportTo(level, seat.getX() + 3.5, seat.getY(), seat.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            var b = new net.minecraft.world.entity.vehicle.Boat(level, seat.getX() + 0.5, seat.getY(), seat.getZ() + 0.5); level.addFreshEntity(b); c.startRiding(b, true); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "wall: 0..2 0..1 0 cobblestone", 1, "build_blueprint", "wall", 1), "build me a cobblestone wall right here, 3 long and 2 high"); return true; }
+        int up = 0, sunk = 0, holes = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) { BlockPos g0 = h.absolutePos(new BlockPos(x, 1, z)); if (level.getBlockState(g0).is(Blocks.COBBLESTONE)) sunk++; else if (!level.getBlockState(g0).is(Blocks.GRASS_BLOCK)) holes++; for (int y = 2; y <= 4; y++) if (level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.COBBLESTONE)) up++; }
+        boolean idle = hIdle(c) && !c.isPassenger();
+        if (!(idle && up + sunk >= 6) && t[0] - 30 < 20 * 40) return true;
+        var boats = level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new net.minecraft.world.phys.AABB(seat).inflate(24)); double moved = boats.isEmpty() ? 99 : Math.sqrt(boats.get(0).distanceToSqr(seat.getX() + 0.5, seat.getY(), seat.getZ() + 0.5)); String last = c.lastSkillLine;
+        hEnd(c, level, seat); flatBox(h);
+        check(up + sunk >= 6, "the wall isn't up in 40 s (" + up + " on the ground, " + sunk + " in it): last \"" + last + "\"");
+        check(sunk == 0 && holes == 0, "the wall went in a block down: " + sunk + " of its blocks in their floor, " + holes + " floor cell(s) dug out (the site from his seat's cell, below the ground's top)");
+        check(boats.size() == 1 && moved < 1.5, "the boat isn't where it lay: " + boats.size() + " boat(s), " + String.format("%.1f", moved) + " off");
+        pass(stage, t, "out of the boat, the wall on the ground beside his seat (" + up + " blocks), the floor whole, the boat " + String.format("%.1f", moved) + " from where it lay");
+        return true;
+    }
     /** Stage 2084 (12-12, read off stage 2082's and the bench's logs: "steps ran out but there's no cobblestone_wall yet: keeping at \"build me a cobblestone wall right here, 3 long\"", and for the door "no piston yet"): an order naming a thing he built into the world stayed open after its steps ran out clean, because no item of that name was on him or handed over, and his planner was sent at a finished job. A thing built is not owed by hand: the order closes. */
     private static int s2084At; private static final java.util.Set<BlockPos> rq24Crops = new java.util.HashSet<>(), rq24Set = new java.util.HashSet<>(); // (bench 24: the crops standing, to log one that goes)
     private static boolean st2084(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -43305,6 +43326,19 @@ public final class ClaudeBodyTest {
                     for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !(y == 1 && row[z])) stray++; }
                     if (best >= 2 && stray == 0 && hIdle(c)) done = "a deck " + best + " wide from bank to bank, flush with both and clear overhead, the water still under it, nothing else left in the river";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 21: deck {} wide, {} stray block(s) in the river, planks on him {}: last \"{}\", now {}", best, stray, c.inventory.count(x -> x.is(Items.OAK_PLANKS)), c.lastSkillLine, c.currentTask); } }
+            case 26 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 120; // (asked while he sits in a boat on the bank, or with -Dclaude.reqVehicle=minecart in a cart on a rail: he gets out and builds it where he was; the boat or cart left where it lies)
+                plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
+                BlockPos seat = h.absolutePos(new BlockPos(7, 2, 12)); boolean cart = "minecart".equals(System.getProperty("claude.reqVehicle"));
+                if (setup) { BlockPos you = h.absolutePos(new BlockPos(10, 2, 12)); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 8));
+                    if (cart) for (int x = 4; x <= 10; x++) level.setBlock(h.absolutePos(new BlockPos(x, 2, 12)), Blocks.RAIL.defaultBlockState(), 3);
+                    net.minecraft.world.entity.Entity v = cart ? new net.minecraft.world.entity.vehicle.Minecart(level, seat.getX() + 0.5, seat.getY() + 0.0625, seat.getZ() + 0.5) : new net.minecraft.world.entity.vehicle.Boat(level, seat.getX() + 0.5, seat.getY(), seat.getZ() + 0.5);
+                    level.addFreshEntity(v); c.teleportTo(seat.getX() + 0.5, seat.getY(), seat.getZ() + 0.5); c.startRiding(v, true); }
+                if (rqT0 > 0) { int[] w = rq16Wall(h, level); var vs = level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(24), e -> cart ? e instanceof net.minecraft.world.entity.vehicle.AbstractMinecart : e instanceof net.minecraft.world.entity.vehicle.Boat);
+                    double near = 99; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 4; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); if (level.getBlockState(q).is(Blocks.COBBLESTONE)) near = Math.min(near, Math.sqrt(q.distSqr(seat))); }
+                    double moved = vs.isEmpty() ? 99 : Math.sqrt(vs.get(0).distanceToSqr(seat.getX() + 0.5, seat.getY(), seat.getZ() + 0.5));
+                    if (w[1] == 1 && !c.isPassenger() && vs.size() == 1 && moved < 1.5 && near <= 4 && hIdle(c)) done = "27 cobblestone, one wall 9 by 3 " + String.format("%.0f", near) + " from his seat, him out of the " + (cart ? "minecart" : "boat") + " and it " + String.format("%.1f", moved) + " from where it lay";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 26 ({}): {} cobblestone up, whole {}, nearest {} from his seat, riding {}, {} {}(s), {} from where it lay: last \"{}\", now {}", cart ? "minecart" : "boat", w[0], w[1] == 1, String.format("%.1f", near), c.isPassenger(), vs.size(), cart ? "minecart" : "boat", String.format("%.1f", moved), c.lastSkillLine, c.currentTask); } }
             case 19 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 120; // (asked while he sits on his horse: the job needs his feet)
                 plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(10, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);

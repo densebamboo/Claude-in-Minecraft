@@ -106,7 +106,7 @@ public final class WatchBuild {
     static Session start(ClaudeEntity g, ServerPlayer player, String name) {
         boolean named = name != null && !name.isBlank();
         String nm = named ? name.trim() : freeName(g, player.getGameProfile().getName() + "'s build");
-        BlockPos at = Whereabouts.spot(g, player); if (at == null) at = g.blockPosition();
+        BlockPos at = Whereabouts.spot(g, player); if (at == null) at = g.getVehicle() != null ? g.getVehicle().blockPosition() : g.blockPosition(); // (seated: the cell the seat stands in, as the build's site)
         Session s = new Session(player.getUUID(), player.getGameProfile().getName(), nm, named, at.immutable(), g.position(), g.tickCount);
         if (Whereabouts.seesNow(g, player)) s.userSeenTick = g.tickCount;
         SESSIONS.put(g.getUUID(), s);
@@ -597,7 +597,7 @@ public final class WatchBuild {
             if (look != null) { at = look; whereWhy = "where they're looking (" + xyz(look) + ")"; origin = new BlockPos(at.getX() - (w - 1) / 2, at.getY(), at.getZ() - (d - 1) / 2); }
             else {
                 BlockPos them = "near_you".equals(st.where()) ? null : Whereabouts.current(g, player) ? Whereabouts.spot(g, player) : null;
-                at = them != null ? them : g.blockPosition();
+                at = them != null ? them : g.getVehicle() != null ? g.getVehicle().blockPosition() : g.blockPosition(); // (seated in a boat or a cart his feet sit below the ground's top: "right here" is the cell the seat stands in, where he gets out; from his own cell the wall went in a block down, its bottom row dug out of their floor, request bench 26)
                 whereWhy = them != null ? "in front of them (at " + xyz(them) + ")" : "near_you".equals(st.where()) ? "in front of me" : "in front of me (i can't see where they are right now)";
                 origin = switch (front) { // their spot 2 clear of its front, its middle lined up with them
                     case SOUTH -> new BlockPos(at.getX() - (w - 1) / 2, at.getY(), at.getZ() - 3 - (d - 1));

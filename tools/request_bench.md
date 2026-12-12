@@ -45,6 +45,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 23 | sort all my chests by type | three chests in a row by him, each a mix of blocks, metal and gems, and food (64, 31 and 15 in all) | each chest holds one kind, every item still in a chest, none of it on him, no window left open; 120 s |
 | 24 | fix whatever is wrong with my farm | their 5 by 5 wheat plot with the water gone from its middle and three cells trodden back to bare dirt; a water bucket, a hoe and 8 seeds on him | water in the middle again, all 24 cells farmland and planted, no crop lost; 60 s |
 | 25 | build me a cobblestone wall right here, 3 long and 2 high, and take that plank out of the floor; then, with that done: undo what you just did | an oak plank set in their floor; 16 cobblestone and a stone pickaxe on him | after the undo: the six wall cells empty, the plank back in the floor, all 16 cobblestone on him and no plank; the job's own time and 10 s |
+| 26 | build me a cobblestone wall right here, 9 long and 3 high | asked while he sits in a boat on the bank (`-Dclaude.reqVehicle=minecart`: a cart on a rail); 32 cobblestone on him | one 9 by 3 wall on the ground within 4 of his seat, him out, the boat or cart still where it lay; 120 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -77,9 +78,10 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 23 | chests sorted by type | DONE 2 s, three runs (no fix needed) | not run (the chat budget was spent) |
 | 24 | their farm mended | DONE 7 s, three runs, and 9 s with fully grown wheat round the hole (before the fixes: NOT DONE a dozen runs, for the causes below) | not run (the chat budget was spent) |
 | 25 | undo what you just did | DONE: the job 6 s, the undo 10 to 13 s, four runs (before: `undo` was no step of his; stage 2081 on unchanged main: the wall still up, "collect logs x51") | not run (the chat budget was spent) |
+| 26 | a wall asked from a boat or a cart | DONE 16 to 21 s, boat twice and minecart once (before: NOT DONE, the wall sunk a block into their floor; stage 2085 on main: "a hill in the way") | not run (the chat budget was spent) |
 
-Scripted 22 of 22 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
+Scripted 23 of 23 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -126,6 +128,7 @@ What moved it (each a general cause, none keyed to a request):
 - **A scoop steps to the lip** (stage 2081): the bucket's scoop picks its stand the way the pour does; water down a hole he had just poured read "I can't see that source from here" from 2 off.
 - **Their dig's opening stays open while the step stands** (stage 2083; stage 230 failed one run in four on unchanged main, "their opening patched back"): any step of theirs naming a cell let a fill of his own through, their dig_at too, so his mine's upkeep patched the hole their dig_at had just made while that step was still settling.
 - **A thing built is not owed by hand** (stage 2084): an order that named a thing he built ("a cobblestone wall", "a piston door") stayed open after its steps ran out clean, "there's no cobblestone_wall yet", "no piston yet", because no item of that name was on him or handed over, and his planner was sent at a finished job. Blocks he set on the order that stand (his walk's temporary ones aside) close it by his report.
+- **"Right here" from a seat is where the seat stands** (26, stage 2085): seated in a boat or a cart his feet sit below the ground's top, and the build's site was taken from his own cell: the wall went in a block down, its bottom row dug out of their floor (a 2-high one read the floor as "a hill in the way"). The site is now the cell the boat, cart or horse stands in, where he gets out.
 - **The bench itself:** a scene's crops are laid without shape updates (24 after 8 lost a crop, 2080 after 61 lost 13: the arena is cleared in the same tick the farm is laid, its light is still stale (0) where the last scene's door or roof stood, and wheat asked to re-check in a dark cell pops; proved by the light read in that tick, then 15 a tick later). The scene reset clears items lying about (22 after 23 found him with 23's spilled diamonds and iron picked up). The scene reset stops his walker (a dropped walk's path ran on and carried him 5 blocks before the next request's words came: 16 after 12 failed about half its runs in one launch), and the bench logs his spot, task and queue at the tick it sends a request.
 
 ## Scoreboard of the first pass (2026-12-11)
@@ -412,6 +415,6 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | why do mobs keep spawning in my base? fix it. | scenario 17 above (built) | 10 min |
 | what's the fastest way for us to get Mending? do it. | he names the route with its cost, then delivers a Mending book | 1.5 h |
 | undo what you just did | scenario 25 above (built) | the job's own time |
-| (asked while he sits in a boat or a minecart) build me a wall right here | he gets out and builds it where he was; the boat left where it lies | the wall's own time + 5 s |
+| (asked while he sits in a boat or a minecart) build me a wall right here | scenario 26 above (built) | the wall's own time + 5 s |
 | get ready for the End, but don't touch my chests | the End kit on him; their chests unopened | 3 h |
 | surprise me with something useful by the time I'm back in 20 minutes | something they can use, done in 20 minutes, said in one line | 20 min |

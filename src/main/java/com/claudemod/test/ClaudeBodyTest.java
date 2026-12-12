@@ -10843,6 +10843,9 @@ public final class ClaudeBodyTest {
             case 2151: return st2151(stage, t, c, h, level, mock);
             case 2152: return st2152(stage, t, c, h, level, mock);
             case 2153: return st2153(stage, t, c, h, level, mock);
+            case 2154: return st2154(stage, t, c, h, level, mock);
+            case 2155: return st2155(stage, t, c, h, level, mock);
+            case 2156: return st2156(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -42169,7 +42172,7 @@ public final class ClaudeBodyTest {
         c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
         var hb = com.claudemod.director.ClaudeLife.hbChooseSite(c, player, level);
         if (hb == null) return null;
-        if (hb.design != null) for (var e : hb.plan().entrySet()) { level.setBlock(e.getKey(), e.getValue(), 3); if (!e.getValue().isAir()) s215Cells.add(e.getKey()); }
+        if (hb.design != null) s215Stamp(level, hb);
         else for (var e : hb.cells().entrySet()) {
             var st = switch (e.getValue()) { case FOUNDATION -> Blocks.COBBLESTONE.defaultBlockState(); case POST -> Blocks.OAK_LOG.defaultBlockState(); case FLOOR, WALL, ROOF, STEP -> Blocks.OAK_PLANKS.defaultBlockState(); case WINDOW -> Blocks.GLASS.defaultBlockState(); case CHEST -> Blocks.CHEST.defaultBlockState(); case TABLE -> Blocks.CRAFTING_TABLE.defaultBlockState(); case FURNACE -> Blocks.FURNACE.defaultBlockState(); default -> Blocks.AIR.defaultBlockState(); };
             if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.DOOR) st = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, hb.facing.getOpposite()).setValue(net.minecraft.world.level.block.DoorBlock.HALF, hb.roleAt(e.getKey().below()) == com.claudemod.entity.life.HouseBlueprint.Role.DOOR ? net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER : net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER); // (hung: his house's shell stands)
@@ -42198,6 +42201,113 @@ public final class ClaudeBodyTest {
         java.util.List<BlockPos> out = new java.util.ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -2, -30), o.offset(30, 2, 30))) if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.SAPLINGS)) out.add(q.immutable());
         return out;
+    }
+    /** A designed house's plan set in the world whole: each door's top half and each bed's head with it. */
+    private static void s215Stamp(ServerLevel level, com.claudemod.entity.life.HouseBlueprint hb) {
+        for (var e : hb.plan().entrySet()) { var st = e.getValue(); level.setBlock(e.getKey(), st, 2 | 16); if (!st.isAir()) s215Cells.add(e.getKey());
+            if (st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) { level.setBlock(e.getKey().above(), st.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2 | 16); s215Cells.add(e.getKey().above()); }
+            if (st.getBlock() instanceof net.minecraft.world.level.block.BedBlock && st.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.FOOT) level.setBlock(e.getKey().relative(st.getValue(net.minecraft.world.level.block.BedBlock.FACING)), st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16); }
+    }
+    /** From a house's door (2 out) to his mine's door in a line, nothing at eye height in the way and not across the house's footprint b. */
+    private static boolean s215Sees(ServerLevel level, BlockPos from, BlockPos to, int[] b) {
+        var a = net.minecraft.world.phys.Vec3.atBottomCenterOf(from).add(0, 1.6, 0); var e = net.minecraft.world.phys.Vec3.atBottomCenterOf(to).add(0, 1.6, 0); double len = a.distanceTo(e);
+        for (double k = 0; k <= len; k += 0.5) { var p = len < 1e-6 ? a : a.lerp(e, k / len); BlockPos q = BlockPos.containing(p.x, from.getY(), p.z); if (s215Off(b, q) == 0) return false; }
+        return com.claudemod.entity.life.Perception.clear(level, a, e);
+    }
+    /** His designed house's site chosen as the live code does (ClaudeLife.hbChooseSite with the design's spec), by reflection: package-private there. */
+    private static com.claudemod.entity.life.HouseBlueprint s215Choose(ClaudeEntity c, ServerPlayer player, ServerLevel level, com.google.gson.JsonObject spec) {
+        try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("hbChooseSite", ClaudeEntity.class, ServerPlayer.class, ServerLevel.class, boolean.class, com.google.gson.JsonObject.class, int[].class); m.setAccessible(true);
+            return (com.claudemod.entity.life.HouseBlueprint) m.invoke(null, c, player, level, true, spec, com.claudemod.entity.life.BuildSpec.compile(spec).size()); }
+        catch (ReflectiveOperationException ex) { throw new AssertionError("hbChooseSite: " + ex); }
+    }
+    /** Stage 2154 (the user 12-12, live World 20: his house's door 6 from his mine's arch but out onto its side wall, the walk round the arch's corner: "the direction of his entrance is definitely questionable relative to his mine"): his mine's door with its arch on flat ground, him at it. The site he chooses for his designed house has its door in sight of his mine's door: out of one and straight into the other, no corner round the arch or the house. */
+    private static boolean st2154(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(44100, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] != 10) return true;
+        basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.house = null; c.stairStart = null; c.mineFace = null; c.prefs.put("stay_close", "no");
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -18), o.offset(14, -1, 1))) if (!(q.getX() >= o.getX() - 2 && q.getX() <= o.getX() + 3 && q.getZ() >= o.getZ() - 3)) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); // (as live: the ground out of his mine's mouth and along its arch takes no house, here a pond; a dry spit at the mouth)
+        var bp = layoutMine(c, level, o); c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "auto"); c.playerGoal = "";
+        BlockPos mo = bp.outside(); c.teleportTo(level, mo.getX() + 0.5, mo.getY(), mo.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        var site = com.claudemod.entity.life.Designer.site(c, level, bp.entrance, 9, 12); var spec = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("bed", "white_bed")));
+        var hb = s215Choose(c, mock[0], level, spec);
+        check(hb != null, "no site for his house by his mine"); if (hb == null) return true;
+        boolean sees = s215Sees(level, hb.outside(), mo, hb.box());
+        check(sees, "his house's door at " + hb.doorCell().toShortString() + " (facing " + hb.facing.getName() + ", " + hb + ") doesn't see his mine's door at " + mo.toShortString() + ": the walk out of it goes round a corner");
+        pass(stage, t, "his house " + hb + ": its door at " + hb.doorCell().toShortString() + " in sight of his mine's door at " + mo.toShortString() + ", " + Math.round(Math.sqrt(hb.outside().distSqr(mo))) + " blocks in a line");
+        return true;
+    }
+    /** Stage 2155 (live World 20, the house already standing when the layout learned it: "the door side follows the mine"): his designed house stamped whole east of his mine's arch, its front door facing west onto the arch's side wall, his mine's door round the corner. His house's upkeep cuts it a second door in the wall that sees his mine's door; the rest of the house untouched. */
+    private static boolean st2155(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(44200, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.house = null; c.stairStart = null; c.mineFace = null; s215Cells.clear(); c.failCount.clear(); c.lastSkillLine = null; c.prefs.put("stay_close", "no");
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c);
+            var bp = layoutMine(c, level, o); c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "auto"); c.playerGoal = "";
+            int ax = Integer.MIN_VALUE; for (BlockPos q : bp.roles().keySet()) if (bp.isArch(q)) ax = Math.max(ax, q.getX());
+            var site = com.claudemod.entity.life.Designer.site(c, level, bp.entrance, 9, 12); var spec = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("bed", "white_bed")));
+            var hb = com.claudemod.entity.life.HouseBlueprint.designed(spec, new BlockPos(ax + 4, o.getY(), o.getZ() + 1), net.minecraft.core.Direction.WEST);
+            s215Stamp(level, hb); hb.built = true; c.house = hb; for (BlockPos q : hb.chestCells()) { c.storageChests.add(q); c.myStations.add(q); }
+            c.getInventory().add(new ItemStack(Items.OAK_DOOR)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            boolean sees = s215Sees(level, hb.outside(), bp.outside(), hb.box());
+            ClaudeMod.LOGGER.info("[Claude test] stage 2155: {}, its door at {} {} his mine's door at {} (arch to x {})", hb, hb.doorCell().toShortString(), sees ? "SEES" : "round a corner from", bp.outside().toShortString(), ax);
+            check(!sees, "scene: the front door already sees his mine's door");
+            return true;
+        }
+        if (t[0] < 20 || c.house == null || c.blueprint == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 20 != 0) return true;
+        var hb = c.house; int[] b = hb.box(); BlockPos front = hb.doorCell(); BlockPos side = null; net.minecraft.core.Direction sd = null;
+        for (BlockPos q : BlockPos.betweenClosed(b[0], front.getY(), b[1], b[2], front.getY(), b[3])) { var st = level.getBlockState(q);
+            if (!(st.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) || q.equals(front)) continue;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) if (!hb.plan().containsKey(q.relative(d)) && level.getBlockState(q.relative(d)).getCollisionShape(level, q.relative(d)).isEmpty() && s215Off(b, q.relative(d, 2)) > 0 && s215Sees(level, q.relative(d, 2), c.blueprint.outside(), b)) { side = q.immutable(); sd = d; } } // (out of the house: no cell of its plan there; the box takes in the roof's overhang)
+        int gone = 0; for (BlockPos q : s215Cells) if (level.getBlockState(q).isAir() && (side == null || !q.equals(side) && !q.equals(side.above()))) gone++;
+        check(gone == 0 || side == null, "his house lost " + gone + " block(s) besides the new doorway");
+        if (side != null && idle && gone == 0) { pass(stage, t, "a second door at " + side.toShortString() + " in his house's " + sd.getName() + " wall, its way out in sight of his mine's door at " + c.blueprint.outside().toShortString() + "; the front door and the rest of the house as they were (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 180) check(false, "3 min and no door of his house sees his mine's door: front " + front.toShortString() + " facing " + hb.facing.getName() + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    /** His house designed and sited for where he stands, as build_my_place does it (ClaudeLife.hbDesigned, by reflection: package-private there); his house after it. */
+    private static com.claudemod.entity.life.HouseBlueprint s215Design(ClaudeEntity c, ServerPlayer player, ServerLevel level) {
+        c.house = null;
+        try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("hbDesigned", ClaudeEntity.class, ServerPlayer.class, ServerLevel.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true);
+            Object r = m.invoke(null, c, player, level, new com.claudemod.entity.life.Skills.Step("build_my_place", "", 1)); ClaudeMod.LOGGER.info("[Claude test] stage 2156: build_my_place -> {}", r); }
+        catch (ReflectiveOperationException ex) { throw new AssertionError("hbDesigned: " + ex); }
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        return c.house;
+    }
+    private static String s215Shape(com.claudemod.entity.life.HouseBlueprint hb) { int[] b = hb.box(); int ax = b[2] - b[0] + 1, az = b[3] - b[1] + 1; boolean alongFront = hb.facing.getAxis() == net.minecraft.core.Direction.Axis.Z ? ax > az : az > ax; return (alongFront ? "rooms side by side" : "rooms front to back") + " " + Math.max(ax, az) + "x" + Math.min(ax, az); }
+    /** Stage 2156 (the user 12-12: "it looks like he's using the exact same template"): his mine's door on two sites: one open and flat, one where the ground out of the mine's mouth and along its arch takes no house (live World 20's), and there he keeps four chests' worth more of stores. Each gets a house drawn and sited for it, priced (the form his hands build that the land and the walk favour, sized for his stores), the two not the same house, each with its door in sight of its mine's door. */
+    private static boolean st2156(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(44300, 140, 41000), o2 = new BlockPos(44400, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o2), 4, o2);
+        if (t[0] != 20) return true;
+        String[] got = new String[2]; com.claudemod.entity.life.HouseBlueprint[] hs = new com.claudemod.entity.life.HouseBlueprint[2];
+        for (int k = 0; k < 2; k++) { BlockPos at = k == 0 ? o : o2;
+            basePlatform(level, at, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.house = null; c.stairStart = null; c.mineFace = null; c.prefs.put("stay_close", "no"); c.playerGoal = "";
+            com.claudemod.entity.life.ChestLedger.reset(c); c.storageChests.clear(); c.myStations.clear();
+            if (k == 1) for (BlockPos q : BlockPos.betweenClosed(at.offset(-14, -1, -18), at.offset(14, -1, 1))) if (!(q.getX() >= at.getX() - 2 && q.getX() <= at.getX() + 3 && q.getZ() >= at.getZ() - 3)) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16);
+            var bp = layoutMine(c, level, at); c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "apart");
+            c.getInventory().add(new ItemStack(Items.OAK_LOG, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            if (k == 1) for (int j = -2; j <= 2; j++) { BlockPos ch = at.offset(j, 0, -3); level.setBlock(ch, Blocks.CHEST.defaultBlockState(), 2 | 16); // his stores: five chests full (135 stacks), a third row of chests' worth
+                if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) for (int i = 0; i < 27; i++) box.setItem(i, new ItemStack(i % 3 == 0 ? Items.COBBLED_DEEPSLATE : i % 3 == 1 ? Items.ANDESITE : Items.DIORITE, 64));
+                c.storageChests.add(ch); c.myStations.add(ch); com.claudemod.entity.life.ChestLedger.look(c, level, ch); }
+            BlockPos mo = bp.outside(); c.teleportTo(level, mo.getX() + 0.5, mo.getY(), mo.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            var hb = s215Design(c, mock[0], level); hs[k] = hb;
+            check(hb != null && hb.design != null, "site " + (k + 1) + ": no designed house: " + hb); if (hb == null) return true;
+            boolean sees = s215Sees(level, hb.outside(), mo, hb.box());
+            got[k] = hb + ", " + s215Shape(hb) + ", " + hb.chestCells().size() + " chest cells, door at " + hb.doorCell().toShortString() + (sees ? " in sight of" : " round a corner from") + " his mine's door";
+            ClaudeMod.LOGGER.info("[Claude test] stage 2156 site {}: {}", k + 1, got[k]);
+            check(sees, "site " + (k + 1) + ": " + got[k]);
+        }
+        boolean same = s215Shape(hs[0]).startsWith("rooms side") == s215Shape(hs[1]).startsWith("rooms side") && hs[0].chestCells().size() == hs[1].chestCells().size(); // (its form and what it stores: not the depth a seed draws)
+        check(!same, "the same house on both sites: " + got[0] + " | " + got[1]);
+        pass(stage, t, "two sites, two houses: (1) " + got[0] + "; (2) " + got[1]);
+        return true;
     }
     /** Stage 2150 (the user 12-12: "he's also planting trees a bit too close to his base"; live 12:26:28 World 19, nine oak saplings into the grove 3 off his house's walls): his house stands, 16 oak saplings on him, and a tree he felled 2 off his wall is owed one. His groves go in (plantGroves, as plant_saplings and his upkeep run it), none nearer his house than a grown oak's crown reaches (7, a fancy oak) and a free row. */
     private static boolean st2150(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

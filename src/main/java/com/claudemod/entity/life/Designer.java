@@ -100,11 +100,13 @@ public final class Designer {
         boolean storage = !"no".equals(ask.get("storage"));
         int mine = ask.containsKey("mine") ? Math.max(1, Math.min(3, Integer.parseInt(ask.get("mine")))) : 0; // the house takes in his mine's door: a room behind the storage room, its back wall open onto the door, that wide
         int w = ask.containsKey("w") ? Integer.parseInt(ask.get("w")) : 7; rnd.nextBoolean(); if (w % 2 == 0) w++; w = Math.max(5, w); // shortcut: 7 across and 3 high unless asked: the span and height whose roof his hands reach from his towers and its own courses; wider and taller once the walk up onto a high roof is reliable
-        int living = rnd.nextBoolean() ? 6 : 7, d = ask.containsKey("d") ? Math.max(5, Integer.parseInt(ask.get("d"))) : (storage ? living + 5 : living) + (mine > 0 ? 4 : 0);
+        int rows = mine == 0 && ask.containsKey("rows") ? Math.max(2, Math.min(3, Integer.parseInt(ask.get("rows")))) : 2; // chest pairs down each side of the storage room: a third when his stores need it
+        int living = rnd.nextBoolean() ? 6 : 7, d = ask.containsKey("d") ? Math.max(5, Integer.parseInt(ask.get("d"))) : (storage ? living + 2 * rows + 1 : living) + (mine > 0 ? 4 : 0);
         if (ask.containsKey("d")) { storage = storage && d >= 11; living = storage ? d - 5 : d; mine = 0; }
         int h = ask.containsKey("h") ? Math.max(3, Integer.parseInt(ask.get("h"))) : 3; rnd.nextInt(3);
         boolean footing = rnd.nextBoolean() || ask.containsKey("base"), chimney = rnd.nextInt(3) == 0; chimney = ask.containsKey("chimney") ? !"no".equals(ask.get("chimney")) : chimney || s.biome().contains("taiga") || s.biome().contains("snowy");
         String form = p.getOrDefault("roof_form", "gable"); p.remove("roof_form");
+        if ("wide".equals(ask.get("form")) && storage && mine == 0 && !ask.containsKey("w") && !ask.containsKey("d")) return wide(ask, p, h, footing, chimney, form, rows);
         JsonArray ops = new JsonArray(); int mid = w / 2, back = d - 1;
         op(ops, "fill", 0, -1, 0, w - 1, -1, back, "floor", "", "");
         if (footing) op(ops, "walls", 0, 0, 0, w - 1, 0, back, "base", "", "");
@@ -134,7 +136,40 @@ public final class Designer {
         if (storage) {
             op(ops, "chest", 1, 0, living, 1, 0, living + 1, "", "valuables", "right"); op(ops, "chest", 1, 0, living + 2, 1, 0, living + 3, "", "blocks", "right");
             op(ops, "chest", w - 2, 0, living, w - 2, 0, living + 1, "", "food", "left"); op(ops, "chest", w - 2, 0, living + 2, w - 2, 0, living + 3, "", "misc", "left");
+            if (rows == 3) { op(ops, "chest", 1, 0, living + 4, 1, 0, living + 5, "", "blocks", "right"); op(ops, "chest", w - 2, 0, living + 4, w - 2, 0, living + 5, "", "misc", "left"); }
             op(ops, "set", mid - 1, h - 1, back - 1, mid - 1, h - 1, back - 1, "wall_torch[facing=north]", "light", ""); }
+        JsonObject spec = new JsonObject();
+        spec.addProperty("name", ask.getOrDefault("name", "house")); spec.add("palette", palette(p)); spec.add("ops", ops);
+        return spec;
+    }
+
+    /**
+     * The rooms side by side (the user 12-12: "it looks like he's using the exact same template"): the living room and the storage
+     * room under one ridge along the front, the door in the living room's front, a doorway between them; across the ridge the same
+     * 7-block span as the long house, the roof his hands reach. rows: chest pairs along the storage room's back wall (its far side
+     * takes food and the rest). Which form a site gets is priced by the site chooser (ClaudeLife.hbDesigned), never drawn.
+     */
+    static JsonObject wide(Map<String, String> ask, Map<String, String> p, int h, boolean footing, boolean chimney, String form, int rows) {
+        int lw = 7, sw = 2 * rows + 3, W = lw + sw - 1, D = 7, sx = lw - 1, mid = lw / 2, back = D - 1, wy = h >= 4 ? 2 : 1;
+        JsonArray ops = new JsonArray();
+        op(ops, "fill", 0, -1, 0, W - 1, -1, back, "floor", "", "");
+        if (footing) op(ops, "walls", 0, 0, 0, W - 1, 0, back, "base", "", "");
+        op(ops, "walls", 0, footing ? 1 : 0, 0, W - 1, h - 1, back, "wall", "", "");
+        op(ops, "frame", 0, 0, 0, W - 1, h - 1, back, "frame", "", "");
+        op(ops, "fill", sx, 0, 1, sx, h - 1, back - 1, "wall", "", ""); op(ops, "frame", sx, 0, 0, sx, h - 1, back, "frame", "", ""); op(ops, "clear", sx, 0, 3, sx, 1, 3, "", "", ""); // the wall between the rooms, its doorway in the middle
+        op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
+        if (!"no".equals(ask.get("windows"))) { for (int[] wv : new int[][] {{0, 3}, {W - 1, 3}, {sx + sw / 2, 0}, {mid, back}}) op(ops, "window", wv[0], wy, wv[1], wv[0], wy, wv[1], "window", "", ""); }
+        op(ops, "roof", 0, h, 0, W - 1, h, back, "roof", form, "");
+        if (chimney) op(ops, "fill", lw - 2, h, 0, lw - 2, h + (form.equals("flat") ? 1 : 2), 0, "base", "", ""); // over the furnace, up through the front eave
+        op(ops, "chest", 1, 0, 1, 1, 0, 2, "", "gear", "right");
+        op(ops, "bed", 1, 0, back - 2, 1, 0, back - 2, "", "", "back");
+        op(ops, "furnace", lw - 2, 0, 1, lw - 2, 0, 1, "", "", "left");
+        op(ops, "table", lw - 2, 0, back - 1, lw - 2, 0, back - 1, "", "", "");
+        op(ops, "set", 2, h - 1, 1, 2, h - 1, 1, "wall_torch[facing=south]", "light", "");
+        String[] kinds = rows == 3 ? new String[] {"valuables", "blocks", "blocks"} : new String[] {"valuables", "blocks"};
+        for (int k = 0; k < rows; k++) op(ops, "chest", sx + 1 + 2 * k, 0, back - 1, sx + 2 + 2 * k, 0, back - 1, "", kinds[k], "front");
+        op(ops, "chest", W - 2, 0, 1, W - 2, 0, 2, "", "food", "left"); op(ops, "chest", W - 2, 0, 3, W - 2, 0, 4, "", "misc", "left");
+        op(ops, "set", sx + sw / 2, h - 1, 1, sx + sw / 2, h - 1, 1, "wall_torch[facing=south]", "light", "");
         JsonObject spec = new JsonObject();
         spec.addProperty("name", ask.getOrDefault("name", "house")); spec.add("palette", palette(p)); spec.add("ops", ops);
         return spec;

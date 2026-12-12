@@ -56,6 +56,8 @@ public class HouseBlueprint {
     public com.google.gson.JsonObject design; // the spec
     public BlockPos corner; // the turned plan's low corner in the world (y: the level his feet stand at inside)
     private LinkedHashMap<BlockPos, BlockState> want; private Map<BlockPos, String> wantRole; // world cell -> its state and what it is for, in build order
+    public BlockPos sideDoor; public Direction sideFacing; // a second door the plan took on in a side wall (its lower cell, the way it opens out): its line out meets his mine's door (ClaudeLife.hbSideDoor)
+    public void addSideDoor(BlockPos p, Direction out) { sideDoor = p.immutable(); sideFacing = out; want = null; wantRole = null; invalidate(); com.claudemod.ClaudeMod.LOGGER.info("[Claude design] his house at {}: a second door at {} in its {} wall, straight out to his mine (HouseBlueprint.addSideDoor)", corner == null ? origin.toShortString() : corner.toShortString(), p.toShortString(), out.getName()); }
     public final Set<BlockPos> skip = new HashSet<>(); // cells of its plan that are something else of his (his mine's arch and walk, where the house takes in the mine's door): never the house's to set or mend
     /** Those cells are another build's: out of this plan for good. */
     public void leave(Collection<BlockPos> cells) { if (skip.addAll(cells)) { want = null; wantRole = null; invalidate(); } }
@@ -70,6 +72,10 @@ public class HouseBlueprint {
         LinkedHashMap<BlockPos, BlockState> w = new LinkedHashMap<>(); Map<BlockPos, String> r = new HashMap<>();
         LearnedBlueprint bp = BuildSpec.compile(design).blueprint();
         for (LearnedBlueprint.Cell c : bp.turned(bp.turnTo(facing))) { BlockPos p = corner.offset(c.at()); if (skip.contains(p)) continue; w.put(p, c.state()); r.put(p, c.how()); }
+        if (sideDoor != null) { BlockState fd = null; for (var e : w.entrySet()) if ("door".equals(r.get(e.getKey())) && e.getValue().getBlock() instanceof DoorBlock) { fd = e.getValue(); break; }
+            if (fd != null) { BlockPos up = sideDoor.above(); w.remove(sideDoor); r.remove(sideDoor); w.remove(up); r.remove(up);
+                w.put(up, Blocks.AIR.defaultBlockState()); r.put(up, "clear"); // (cleared first, then the door: its top half's cell)
+                w.put(sideDoor, fd.setValue(DoorBlock.FACING, fd.getValue(DoorBlock.FACING) == facing ? sideFacing : sideFacing.getOpposite())); r.put(sideDoor, "door"); } }
         want = w; wantRole = r; return w;
     }
     /** The footprint: x0, z0, x1, z1 (a designed house's whole plan, the fixed one's roof print). */
@@ -205,7 +211,7 @@ public class HouseBlueprint {
             case STEP -> true; // optional
             case POST -> s.is(BlockTags.LOGS);
             case WALL, ROOF -> s.is(BlockTags.PLANKS);
-            case DOOR -> s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.FACING).getAxis() == facing.getAxis(); // hung across the front: one hung sideways opens across the doorway (live 10:01 12-10, stage 1186)
+            case DOOR -> s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.FACING).getAxis() == (sideDoor != null && (p.equals(sideDoor) || p.equals(sideDoor.above())) ? sideFacing : facing).getAxis(); // hung across the front: one hung sideways opens across the doorway (live 10:01 12-10, stage 1186)
             case WINDOW -> s.isAir() || s.is(BlockTags.FENCES) || s.getBlock() instanceof StainedGlassPaneBlock || s.is(Blocks.GLASS_PANE) || s.is(Blocks.GLASS);
             case INTERIOR -> s.getCollisionShape(level, p).isEmpty() || s.is(Blocks.WALL_TORCH) || s.is(Blocks.TORCH) || s.is(BlockTags.BEDS) || s.is(Blocks.CHEST) || s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE);
             case BED -> s.is(BlockTags.BEDS);
@@ -251,6 +257,7 @@ public class HouseBlueprint {
                 if (it == Items.AIR) continue;
                 int left = budget.computeIfAbsent(it, have::applyAsInt); if (left <= 0) { missing.merge(it, 1, Integer::sum); continue; } budget.put(it, left - 1);
                 if (!now.isAir() && !now.canBeReplaced()) out.add(new Task.Break(p));
+                if (r == Role.DOOR && !(level.getBlockState(p.above()).getBlock() instanceof DoorBlock) && !level.getBlockState(p.above()).canBeReplaced()) out.add(new Task.Break(p.above())); // (a door cut into a standing wall: its top half's block out too)
                 out.add(new Task.Place(p, it, null, w)); }
             for (var e : cells().entrySet()) { if (out.size() >= max) break; if (e.getValue() == Role.INTERIOR && !protectedCell.test(e.getKey()) && !rightBlock(level, e.getKey(), Role.INTERIOR)) out.add(new Task.Break(e.getKey())); }
             return out; }
@@ -334,6 +341,7 @@ public class HouseBlueprint {
         if (wood != null) t.putString("wood", wood); t.putBoolean("stairsRoof", stairsRoof); t.putBoolean("storeRoom", storeRoom); t.putBoolean("built", built);
         if (design != null) t.putString("design", design.toString());
         if (!skip.isEmpty()) t.putLongArray("skip", skip.stream().mapToLong(BlockPos::asLong).toArray());
+        if (sideDoor != null) { t.putLong("sideDoor", sideDoor.asLong()); t.putString("sideFacing", sideFacing.getName()); }
         return t;
     }
     public static HouseBlueprint fromNbt(CompoundTag t) {
@@ -341,6 +349,7 @@ public class HouseBlueprint {
         HouseBlueprint h = new HouseBlueprint(new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")), f);
         if (t.contains("design")) { try { h.design = com.google.gson.JsonParser.parseString(t.getString("design")).getAsJsonObject(); h.corner = h.origin; } catch (RuntimeException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] his house's design doesn't read back ({}): the fixed plan at its spot", e.toString()); } }
         for (long l : t.getLongArray("skip")) h.skip.add(BlockPos.of(l));
+        if (t.contains("sideDoor")) { Direction sf = Direction.byName(t.getString("sideFacing")); if (sf != null && sf.getAxis().isHorizontal()) { h.sideDoor = BlockPos.of(t.getLong("sideDoor")); h.sideFacing = sf; } }
         if (t.contains("wood")) h.wood = t.getString("wood"); h.stairsRoof = t.getBoolean("stairsRoof"); h.storeRoom = t.getBoolean("storeRoom"); h.built = t.getBoolean("built"); // (a house saved before the room: the starter house it was)
         return h;
     }

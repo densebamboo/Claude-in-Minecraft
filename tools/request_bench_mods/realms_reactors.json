@@ -98,7 +98,7 @@
  {"id": 114, "prompt": "use the transmutation table to turn my diamond into 32 iron ingots", "limit": 150,
   "blocks": [{"at": [10,2,8], "block": "projecte:transmutation_table"}],
   "his": ["minecraft:iron_ingot 1", "minecraft:diamond 1"],
-  "plan": [["use_on", "projecte:transmutation_table", 1], ["gui", "put iron_ingot 9", 1], ["gui", "put diamond 9", 1], ["gui", "take iron_ingot", 32], ["gui", "close", 1], ["give", "iron_ingot", 32]],
+  "plan": [["use_on", "projecte:transmutation_table", 1], ["gui", "put iron_ingot 9", 1], ["gui", "put diamond 9", 1], ["gui", "send projecte:update_search 0 iron_ingot", 1], ["gui", "take iron_ingot", 32], ["gui", "close", 1], ["give", "iron_ingot", 32]],
   "done": {"them": "minecraft:iron_ingot", "count": 32}},
 
  {"id": 121, "prompt": "run these 2 iron ore through the enrichment chamber and give me the iron dust. there's no power line to it, the redstone will do", "limit": 200,

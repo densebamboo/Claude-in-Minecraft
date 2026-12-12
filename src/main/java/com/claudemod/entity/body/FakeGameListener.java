@@ -12,7 +12,8 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 
 /**
  * The server side of Claude's connection. Packets "to Claude" go nowhere (no client), which also skips
- * NeoForge's check that a client registered for modded packets (a fake client never registers any).
+ * NeoForge's check that a client registered for modded packets (a fake client never registers any). A mod's own
+ * messages are read on the way for what they tell his client (ClientEcho.heard), as a client keeps what it is sent.
  */
 public final class FakeGameListener extends ServerGamePacketListenerImpl {
     public FakeGameListener(MinecraftServer server, Connection connection, ServerPlayer player, CommonListenerCookie cookie) {
@@ -20,5 +21,8 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
     }
 
     @Override
-    public void send(Packet<?> packet, @Nullable PacketSendListener listener) {}
+    public void send(Packet<?> packet, @Nullable PacketSendListener listener) { // (dropped, but a mod's message is read for what it tells his client: ClientEcho)
+        if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket cp) com.claudemod.director.ClientEcho.heard(player, cp.payload());
+        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bp) for (var sub : bp.subPackets()) if (sub instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket cp) com.claudemod.director.ClientEcho.heard(player, cp.payload());
+    }
 }

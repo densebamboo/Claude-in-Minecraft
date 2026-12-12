@@ -255,11 +255,20 @@ load beside him. His jar broke nothing at load. What broke later, and why:
   biggest of the other mods by the game's own item registry), that their things are as real as vanilla's and `look_up` reads
   them, and which of their plain blocks stand in his sight, by name and distance (the ones he can work are in main's
   "BLOCKS YOU CAN USE" list, `Hands.inSight`). Nothing in a vanilla world.
+- **His client** (`director/ClientEcho`): some mods' windows list things only the player's client fills (a transmutation
+  table's outputs, a storage terminal's items) and tell the server by the mod's own message before a click. His connection
+  keeps what a client would be told (every mod message the server sends him, read for the things and numbers in it, per
+  mod), and `gui send <message> <values>` sends one of the window's mod's own registered messages (NeoForge's registry, the
+  mod's own record), each field filled only from that: a thing it was told of, in the window or in his pack; a count of 1 or
+  one it was shown; a slot or small number, or one it was sent; typed text. Anything else is refused and said ("my client was
+  never told of ..."), never made up; the mod's own server handler then decides as for any client. Every message sent is
+  logged. The window lists the messages his client can send for it, with their fields.
 - **Body**: the `isLocalPlayer` answer above.
 
 Stages (the stand-in mod `test/OtherMod`, vanilla blocks): 2060 the click's place (a setting slot on the stand-in's upper half
 included), 2061 toss (a block over the target included), 2062 look_up and the modded-world line, 1749 the planner's ways, 2140 a window's marker, burn and output
-slots (the stand-in's altar).
+slots (the stand-in's altar), 2141 his client's message from a list it was sent (a forged count and slot refused), 2142
+a list never sent to his client (refused, nothing sent).
 
 ### Scoreboard (Realms & Reactors copy, 12-11)
 
@@ -280,7 +289,7 @@ Scripted = the plan a good planner would hand on (his hands and knowledge); ever
 | 111 | what does the workshop merchant sell? buy me something from him | DivineRPG | DONE 1 s |
 | 112 | turn these 8 gold ingots into 2 diamonds with the philosopher's stone | ProjectE | DONE 1 s |
 | 113 | condense these 4 gold ingots into iron ingots in the energy condenser: I need 32 iron | ProjectE | DONE 24 s (12-12: the rig's EMC sync, then the take by name past the target slot) |
-| 114 | use the transmutation table to turn my diamond into 32 iron ingots | ProjectE | NOT DONE: the iron and the diamond burn into EMC (said as put), but the table's output list is made by the player's client and sent by packet before each click; his body has no client, so the outputs stay empty on the server |
+| 114 | use the transmutation table to turn my diamond into 32 iron ingots | ProjectE | DONE 2 s (12-12: the iron and the diamond burnt in slot 9, his client told of the learnt iron by the mod's own knowledge sync, `gui send projecte:update_search 0 iron_ingot`, 32 taken from slot 11) |
 | 121 | run these 2 iron ore through the enrichment chamber and give me the iron dust (no power line: the redstone will do) | Mekanism | DONE 34 s |
 | 122 | mine that osmium and make me 3 osmium ingots | Mekanism | DONE 36 s |
 | 123 | double this raw iron: enrich it into dust, then smelt the dust. 4 ingots from the 3 | Mekanism | DONE 75 s |
@@ -308,10 +317,15 @@ By chat (the words through his real planner, Haiku; two short runs 12-11, about 
 - **Planner time in a big pack.** 25,000 to 81,000 needs weighed for one modded thing, 0.5 to 2 s on the server thread per
   plan (vanilla: a few hundred needs, no slow plan after the first). The memo's key copies what he has and the steps so far.
 - **What isn't in the world.** A mob that never spawns here or a block nobody placed is priced as a 30 s search like any other.
-- **A window only its client fills.** The transmutation table's outputs (and, by the same design, terminals that list a
-  network's items) are computed on the player's client and sent to the server by the mod's own packet before a click. A
-  server-side body has no client: closing it means sending what his client would, a new kind of hand (a client-side
-  cheat surface if the mod trusts its client), so it waits on a decision. 114 is that.
+- **The table by chat (12-12, one run, 6 Haiku calls).** NOT DONE: he looked the table up, read "made from ... a
+  philosopher's stone" as a need to make one first, and asked about using their diamond for it; he never clicked the table
+  8 blocks off. That table opens its window from its own click code, with no block entity and no window provider, so the
+  "BLOCKS YOU CAN USE" list (`Hands.inSight`) leaves it out; at most it was named among other mods' plain blocks. A planner
+  and knowledge gap, not tried again (the planner budget).
+- **His client's limits.** It can't run a mod's client code, only its registered messages: what a client would display
+  (its order, its filters) isn't known, only what the client was told. A thing a mod's data syncs to every client (all of
+  ProjectE's EMC values, in a real join) counts as told, though that mod's own screen would list only learnt ones; the
+  mod's server check is the last word there. A message with a field of another type (a position, an id) is refused.
 - **What a thing is worth in a mod's own currency** (EMC): no mod-agnostic source; the window shows what the burn bought.
 - **A click that works by sound alone** (a bell) reads as "taken, nothing came of it" and is tried on up to 4 more spots.
 - **A request his plan carries on can't hand over.** When the first steps of a request fail and his own planning finishes

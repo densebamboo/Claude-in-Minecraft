@@ -40,6 +40,39 @@ public final class OtherMod {
             if (!level.isClientSide) p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new AltarMenu(id, inv), net.minecraft.network.chat.Component.literal("Altar")));
             return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide); } });
     public static final DeferredItem<BlockItem> ALTAR_ITEM = ITEMS.registerSimpleBlockItem("altar", ALTAR);
+    // (stages 2141, 2142) a vault whose window lists its stock only on the client, as a storage terminal does: on opening, the server sends the player the list (vault_list); the client sends back which entry it shows in a slot (pick), and the server fills that slot from its stock. The sealed vault never sends its list.
+    public record VaultList(java.util.List<net.minecraft.world.item.ItemStack> items) implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+        public static final Type<VaultList> TYPE = new Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ID, "vault_list"));
+        static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, VaultList> CODEC = net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC.apply(net.minecraft.network.codec.ByteBufCodecs.list()).map(VaultList::new, VaultList::items);
+        @Override public Type<VaultList> type() { return TYPE; } }
+    public record Pick(int slot, net.minecraft.world.item.ItemStack stack) implements net.minecraft.network.protocol.common.custom.CustomPacketPayload {
+        public static final Type<Pick> TYPE = new Type<>(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ID, "pick"));
+        static final net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, Pick> CODEC = net.minecraft.network.codec.StreamCodec.composite(net.minecraft.network.codec.ByteBufCodecs.VAR_INT, Pick::slot, net.minecraft.world.item.ItemStack.OPTIONAL_STREAM_CODEC, Pick::stack, Pick::new);
+        @Override public Type<Pick> type() { return TYPE; } }
+    static java.util.List<net.minecraft.world.item.ItemStack> stock() { return java.util.List.of(new net.minecraft.world.item.ItemStack(RUBY_DUST.get(), 8), new net.minecraft.world.item.ItemStack(RUBY_PLATE.get(), 3)); }
+    public static final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<VaultMenu>> VAULT_MENU = MENUS.register("vault", () -> new net.minecraft.world.inventory.MenuType<>(VaultMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    static Block vault(boolean tells) { return new Block(BlockBehaviour.Properties.of().strength(2f)) {
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos, net.minecraft.world.entity.player.Player p, net.minecraft.world.phys.BlockHitResult hit) {
+            if (!level.isClientSide && p instanceof net.minecraft.server.level.ServerPlayer sp) { sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new VaultMenu(id, inv), net.minecraft.network.chat.Component.literal("Vault")));
+                if (tells) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new VaultList(stock())); }
+            return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide); } }; }
+    public static final DeferredBlock<Block> VAULT = BLOCKS.register("vault", () -> vault(true));
+    public static final DeferredBlock<Block> SEALED_VAULT = BLOCKS.register("sealed_vault", () -> vault(false));
+    public static final class VaultMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+        final net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(4);
+        public VaultMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(VAULT_MENU.get(), id);
+            for (int i = 0; i < 4; i++) addSlot(new net.minecraft.world.inventory.Slot(box, i, 20 + i * 18, 20) { @Override public boolean mayPlace(net.minecraft.world.item.ItemStack s) { return false; } });
+            for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, 9 + r * 9 + c, 8 + c * 18, 84 + r * 18));
+            for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, c, 8 + c * 18, 142)); }
+        @Override public net.minecraft.world.item.ItemStack quickMoveStack(net.minecraft.world.entity.player.Player p, int i) { return net.minecraft.world.item.ItemStack.EMPTY; }
+        @Override public boolean stillValid(net.minecraft.world.entity.player.Player p) { return true; }
+        @Override public void removed(net.minecraft.world.entity.player.Player p) { super.removed(p); box.clearContent(); } // (the list's slots only show the stock)
+    }
+    /** The vault's server side of a pick: the slot shows that entry of its stock, whatever count the client sent. */
+    static void onPick(Pick m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        if (!(ctx.player().containerMenu instanceof VaultMenu vm) || m.slot() < 0 || m.slot() >= 4) return;
+        for (var s : stock()) if (s.is(m.stack().getItem())) { vm.box.setItem(m.slot(), s.copy()); vm.broadcastChanges(); }
+    }
     public static final class AltarMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
         final net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(3);
         public AltarMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(ALTAR_MENU.get(), id);
@@ -87,7 +120,8 @@ public final class OtherMod {
     static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> MOBS = DeferredRegister.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, ID);
     /** A mob of the mod's own that drops the plate (data/othermod/loot_table/entities): none ever stands in a stage, so its drop is a search where the ore in sight is a walk. */
     public static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<net.minecraft.world.entity.monster.Zombie>> RUBY_CRAWLER = MOBS.register("ruby_crawler", () -> net.minecraft.world.entity.EntityType.Builder.<net.minecraft.world.entity.monster.Zombie>of(net.minecraft.world.entity.monster.Zombie::new, net.minecraft.world.entity.MobCategory.MONSTER).build("ruby_crawler"));
-    public static void register(IEventBus bus) { BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus); TYPES.register(bus); SERIALIZERS.register(bus); MOBS.register(bus);
+    public static void register(IEventBus bus) { BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus);
+        bus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) -> { var r = e.registrar("1"); r.playToServer(Pick.TYPE, Pick.CODEC, OtherMod::onPick); r.playToClient(VaultList.TYPE, VaultList.CODEC, (m, ctx) -> {}); }); TYPES.register(bus); SERIALIZERS.register(bus); MOBS.register(bus);
         bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> e.put(RUBY_CRAWLER.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().build()));
         // The grinder keeps a "setting slot" on its top and the upper part of each side, as some mods' blocks do on a face: an empty hand's click there is taken before the block gets it and nothing comes of it; lower down the grinder hands out a dust (stage 2060).
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {

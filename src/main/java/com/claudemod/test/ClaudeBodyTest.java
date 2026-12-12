@@ -10673,6 +10673,7 @@ public final class ClaudeBodyTest {
             case 2061: return st2061(stage, t, c, h, level, mock);
             case 2062: return st2062(stage, t, c, h, level, mock);
             case 2140: return st2140(stage, t, c, h, level, mock);
+            case 2141: case 2142: return st2141(stage, t, c, h, level, mock);
             case 1749: return st1749(stage, t, c, h, level, mock);
             case 1831: return st1831(stage, t, c, h, level, mock);
             case 1832: return st1832(stage, t, c, h, level, mock);
@@ -35394,6 +35395,39 @@ public final class ClaudeBodyTest {
                 check(dust >= 9 && ruby == 0, "the altar's 8 dust never reached his pack (" + dust + " dust, " + ruby + " ruby on him): the take by name went to the marker, which shows the dust and gives none; last: " + last);
                 check(kinds.contains("mark") && kinds.contains("burn") && kinds.contains("out"), "the window doesn't name its slots' kinds by its own code: " + kinds);
                 pass(stage, t, "a marker set, a burn slot said as used, the dust taken from the slot that gives it, the slots' kinds named");
+            }
+        }
+        return true;
+    }
+
+    private static String s2141Send = "";
+    /** Stages 2141 and 2142: his client, for a window whose list only the client fills (ProjectE's transmutation table: its outputs are worked out on the player's client and sent by the mod's own message before a click; a storage terminal's items the same). The stand-in's vault sends its stock to the player's client when it opens; "gui send othermod:pick 0 ruby_dust" (the mod's own registered message, its record filled from what his client was told) makes the server show the dust in slot 0, and he takes the 8. Its message is logged as sent; a count he was never shown (64) and a slot number neither the window nor the vault gave (900) are refused, not sent. 2142: the sealed vault never sends its list, so his client knows of no dust: the same send is refused ("never told"), nothing is sent and nothing taken, though the vault's server would have filled it. Before: gui send didn't exist ("gui takes: take, put, ..."), and the table's 33 iron of EMC stayed out of reach. In 20 s. */
+    private static boolean st2141(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean sealed = stage[0] == 2142; BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), vault = h.absolutePos(new BlockPos(5, 2, 8)); String name = sealed ? "othermod:sealed_vault" : "othermod:vault";
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.director.ClientEcho.reset(c); s2141Send = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); level.setBlock(vault, (sealed ? OtherMod.SEALED_VAULT : OtherMod.VAULT).get().defaultBlockState(), 3); }
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], sealed ? hSteps("use_on", name, 1, "gui", "send othermod:pick 0 ruby_dust", 1) : hSteps("use_on", name, 1, "gui", "send othermod:pick 0 ruby_dust", 1, "gui", "take ruby_dust", 8), "get me the ruby dust out of the vault");
+        if (t[0] > 30) {
+            if (c.lastSkillLine != null && c.lastSkillLine.startsWith("gui send")) s2141Send = c.lastSkillLine;
+            int dust = c.inventory.count(x -> x.is(OtherMod.RUBY_DUST.get()));
+            if ((sealed ? !s2141Send.isEmpty() : dust >= 8) && hIdle(c) || t[0] >= 30 + 20 * 20) {
+                String last = c.lastSkillLine, sent = com.claudemod.director.ClientEcho.lastSent, window = c.containerMenu instanceof OtherMod.VaultMenu ? com.claudemod.director.Hands.describe(c) : "";
+                String forged = "", far = "";
+                if (!sealed && c.containerMenu instanceof OtherMod.VaultMenu) { forged = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "send othermod:pick 1 64 ruby_dust", 1); far = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "gui", "send othermod:pick 900 ruby_dust", 1); }
+                String sentAfter = com.claudemod.director.ClientEcho.lastSent;
+                c.closeContainer(); level.setBlock(vault, Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o);
+                if (sealed) {
+                    check(s2141Send.contains("failed") && s2141Send.contains("never told of othermod:ruby_dust"), "a list his client never got: the send wasn't refused as never told: " + s2141Send);
+                    check(sent.isEmpty() && dust == 0, "from the sealed vault his client sent " + sent + " and " + dust + " dust came: he made up an entry it never showed him");
+                    pass(stage, t, "a list never sent to his client: the pick refused (\"never told\"), nothing sent, nothing taken");
+                } else {
+                    check(window.contains("othermod:pick(slot int, stack [count] item)"), "the vault's window doesn't list the message his client can send for it: " + window);
+                    check(sent.contains("othermod:pick (slot=0, stack=1 othermod:ruby_dust)"), "the pick wasn't sent (and logged) as his client would: " + sent + "; " + s2141Send);
+                    check(dust >= 8, "the vault's 8 dust never reached his pack (" + dust + "); last: " + last);
+                    check(forged.contains("failed") && forged.contains("shown 8 at most") && far.contains("failed") && far.contains("900") && sentAfter.equals(sent), "a forged count or slot was sent: " + forged + " | " + far + " | " + sentAfter);
+                    pass(stage, t, "the vault's list heard, the pick sent from it and logged, 8 dust taken; a forged count and slot refused");
+                }
             }
         }
         return true;

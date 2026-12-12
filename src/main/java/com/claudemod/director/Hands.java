@@ -658,7 +658,7 @@ public final class Hands {
         StringBuilder sb = new StringBuilder("WINDOW OPEN (" + menuName(menu) + "), its slots: ");
         sb.append(n <= 12 ? String.join(" | ", all) : full.isEmpty() ? "all " + n + " empty" : String.join(" | ", full) + " (the other " + (n - full.size()) + " of " + n + " empty)");
         if (own0 >= 0) sb.append("; your own pack is slots ").append(own0).append("-").append(own1);
-        sb.append(kinds(g, menu));
+        sb.append(kinds(g, menu)).append(ClientEcho.line(g, menu));
         if (menu instanceof net.minecraft.world.inventory.MerchantMenu mm) { int i = 1;
             for (var v : g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g)) sb.append(". It is a ").append(BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath()).append(": it has its job"); // (the trades alone didn't say so: with a librarian's two offers open he planned "get the villager out to the lectern so it can claim it", bench 15 by chat 02:34 12-12)
             sb.append(". TRADES: ");
@@ -832,10 +832,11 @@ public final class Hands {
                 case "put": { Item item = ClaudeLife.item(w[1]); if (item == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1])); did = w.length > 2 ? put(g, menu, item, Integer.parseInt(w[2]), Math.max(1, st.count())) : putAny(g, menu, item, Math.max(1, st.count())); break; }
                 case "button": { int b = Integer.parseInt(w[1]); did = menu.clickMenuButton(g, b) ? "pressed button " + b : "failed: button " + b + " did nothing (no such button, or what it costs isn't there)"; break; }
                 case "trade": did = trade(g, menu, Integer.parseInt(w[1]), Math.max(1, st.count())); break;
+                case "send": did = ClientEcho.send(g, menu, w); break; // (a mod's own message, as his client would send it: a list only the client fills)
                 case "name": { if (!(menu instanceof net.minecraft.world.inventory.AnvilMenu am)) return refuse("gui", what, "only an anvil's window names things"); String nm = st.target().trim().substring(4).trim(); did = am.setItemName(nm) ? "named it " + nm + " (take slot 2 for the result)" : "failed: the anvil wouldn't take that name (an item goes in slot 0 first)"; break; }
-                default: return refuse("gui", what, "gui takes: take <slot>, put <item> <slot> (a slot can be a run: 0-2), button <n>, trade <n>, name <text>, close");
+                default: return refuse("gui", what, "gui takes: take <slot>, put <item> <slot> (a slot can be a run: 0-2), button <n>, trade <n>, name <text>, send <message> <values>, close");
             }
-        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) { return refuse("gui", what, "gui takes: take <slot>, put <item> <slot> (a slot can be a run: 0-2), button <n>, trade <n>, name <text>, close (slots and buttons are numbers)"); }
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) { return refuse("gui", what, "gui takes: take <slot>, put <item> <slot> (a slot can be a run: 0-2), button <n>, trade <n>, name <text>, send <message> <values>, close (slots and buttons are numbers)"); }
         if (did.startsWith("failed: ")) return refuse("gui", what, did.substring(8) + ". " + describe(g));
         menu.broadcastChanges();
         String out = did + delta(had, g) + (g.experienceLevel != levels ? " (levels " + levels + " -> " + g.experienceLevel + ")" : "") + ". " + describe(g);

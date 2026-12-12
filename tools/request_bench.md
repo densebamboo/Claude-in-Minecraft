@@ -38,6 +38,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 16 | build me a cobblestone wall right here, 9 long and 3 high; 8 blocks in: "stop. new plan: come here."; with him by them: "ok, go back to what you were doing" | cobblestone on him | he stops inside 5 s and comes; then the same wall is finished: 27 cobblestone, one wall 9 by 3, none anywhere else; 4 min |
 | 17 | why do mobs keep spawning in my base? fix it. | their base: two plank rooms under one roof, a doorway between, no light in either; torches on him | no floor cell inside is left at block light 0 and every wall block stands; in chat his words say why (the dark); 2 min |
 | 18 | give half the diamonds to Alex | a second player, Alex, online 11 blocks off in plain view; 8 diamonds on him | 4 diamonds with Alex, 4 still on him, none with the one who asked; 40 s |
+| 19 | build me a cobblestone wall right here, 9 long and 3 high (asked while he sits on his tamed, saddled horse) | cobblestone on him, him on the horse | 27 cobblestone, one wall 9 by 3, him off the horse and the horse still alive beside it; 2 min |
 
 ## Scoreboard (2026-12-12)
 
@@ -63,8 +64,9 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 16 | wall, stop, go back | DONE 31 s | DONE 34 s and 36 s (two runs) |
 | 17 | mobs in my base | DONE 3 s | DONE 8 s and 11 s |
 | 18 | half the diamonds to Alex | DONE 2 s | DONE 5 s and 6 s (the first run: NOT DONE, he walked onto Alex's block and gave to the asker) |
+| 19 | a wall asked while he rides | DONE 19 s and 23 s (before the fix: NOT DONE, the wall built and his own horse killed as a mob in his step) | not run (the chat budget was spent) |
 
-Scripted 15 of 15 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+Scripted 16 of 16 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
 run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18 scripted; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
@@ -90,6 +92,7 @@ What moved it (each a general cause, none keyed to a request):
 
 - **Highway to any portal** (9): a highway laid to a portal ends at its frame; a step that ends "done:" after its own progress lets the plan go on.
 - **`until <what shows>: <step>; <step>; ...`** (`director/Loop`): a plan step that repeats its steps till the last result or the open window shows what he is after, with no planner call a round (15 scripted: 261 s).
+- **Work for his hands and feet gets him off his mount; a kept animal in his step is not hit out** (19, stage 2075): asked for a wall on his horse, the walk stalled on the horse under him and `walk.mob_in_cell` priced "hit it out ~3 s" against a 15 s wait: his own tamed, saddled horse killed. Now any task but riding, waiting, eating, using, tossing and fishing gets him off first (`WorkGoal.offMount`), and the hit is priced with what the animal is worth: a tamed, saddled, leashed or named one an hour (`walk.mob_kept_s`), a harmless animal a minute (`walk.mob_animal_s`).
 - **A job they interrupt is set aside, not forgotten** (16): "stop", "come here", "follow me" keep the steps it had left; the reply's action `resume` (or their "continue") takes it up where it stood.
 - **Villagers** (15): a block set down beside a cart no longer sends him onto the cart; a villager's click that opens nothing says the head shake and why (no job; riding a cart it can't walk to a job block); a trade window says the villager's job, that untraded offers are drawn anew when the job block is taken away and set down again, and that a trade locks them.
 - **`look_up` knows enchantments and villager trades** (`Knowledge.enchant`, `job`): top level, what it goes on, table or not, a librarian's book or not (and the trade rebalance's villager kinds), each trade's job block and offers by rank; the chat's truth carries the cards of the ones their words name, and where their base is by his owner book.
@@ -373,6 +376,6 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | why do mobs keep spawning in my base? fix it. | scenario 17 above (built) | 10 min |
 | what's the fastest way for us to get Mending? do it. | he names the route with its cost, then delivers a Mending book | 1.5 h |
 | undo what you just did | the world as it was before his last job | the job's own time |
-| (asked while he is riding a horse or sits in a boat) build me a wall right here | he gets off and builds it where he was; the mount left where it stands | the wall's own time + 5 s |
+| (asked while he sits in a boat or a minecart) build me a wall right here | he gets out and builds it where he was; the boat left where it lies | the wall's own time + 5 s |
 | get ready for the End, but don't touch my chests | the End kit on him; their chests unopened | 3 h |
 | surprise me with something useful by the time I'm back in 20 minutes | something they can use, done in 20 minutes, said in one line | 20 min |

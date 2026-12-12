@@ -671,6 +671,8 @@ public class WorkGoal extends Goal {
         maybeStandUp();
         boolean done;
         if (!(current instanceof Task.Dragon) && !(current instanceof Task.Pillar) && !(current instanceof Task.Leap) && !(current instanceof Task.Break bk && bk.pos().getX() == g.getBlockX() && bk.pos().getZ() == g.getBlockZ() && bk.pos().getY() < g.getBlockY()) /* (the escape's own moves: its dig down was cut off every tick, he stood in the cloud, 20 -> 0 in 4 s, live 03:54) */ && (com.claudemod.entity.life.DragonFight.breathOn(g) || com.claudemod.entity.life.DragonFight.outOfPath(g) != null)) { g.tasks.addFirst(current); com.claudemod.entity.life.DragonFight.again(g, true); com.claudemod.ClaudeMod.LOGGER.info("[Claude dragon] the dragon's breath on him or the dragon coming at him during {}: out of it first, that after (WorkGoal)", current.getClass().getSimpleName()); current = null; return; } // (in the End: its breath outranks a pillar, a walk, a dig)
+        if (g.isPassenger() && !(current instanceof Task.Ride) && !(current instanceof Task.Wait) && !(current instanceof Task.Eat) && !(current instanceof Task.Use) && !(current instanceof Task.Toss) && !(current instanceof Task.Fish)
+            && !((current instanceof Task.GoTo || current instanceof Task.Flee) && g.getVehicle() instanceof net.minecraft.world.entity.LivingEntity lv0 && lv0.getControllingPassenger() == g)) offMount(String.valueOf(current)); // (a walk or a run on a mount he steers is ridden; work for his hands and feet, or a seat that can't walk, he gets off)
         try {
             done = switch (current) {
                 case Task.GoTo t -> { if (ticks == 1) exitWhy = null; if (ticks == 1 && swimWps().contains(t) && !g.isInWater() && g.onGround() && t.pos().distSqr(g.blockPosition()) > 2 * 2 && (!g.level().getFluidState(t.pos()).isEmpty() || !g.level().getFluidState(t.pos().below()).isEmpty())) { com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] out of the water at {}: the swim waypoint {} dropped (WorkGoal GoTo)", g.blockPosition().toShortString(), t.pos().toShortString()); yield true; } /* (a swim to the shore, queued while stuck swimming, outlived his getting out: live 01:16 11-05 he dug his ceiling toward a "shore" in the flooded pocket over his mine) */ if (g.staying && t.pos().distSqr(g.blockPosition()) > 2 * 2) { if (g.tickCount % 100 < 2 || ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] staying put where they said: the walk to {} ({}) waits (WorkGoal)", t.pos().toShortString(), com.claudemod.entity.ClaudeEntity.originOf(t)); yield true; } // (told to stay put, every chore of his own walks him off: a stash run, a torch run, his nook; one gate at the walk, their own go_to clears staying first, 15:03)
@@ -7712,6 +7714,25 @@ public class WorkGoal extends Goal {
         g.setSprinting(false); cfMove(best, 1.0);
         return false;
     }
+    /**
+     * Work for his own hands and feet while he sits on a mount or in a boat or cart: he gets off first, as a player does. (Request bench
+     * 19, 05:06 12-12: asked for a wall on his horse, the walk stalled on the horse under him and walk.mob_in_cell killed it as a mob in
+     * his step.) shortcut: nothing is built or fought from the saddle; upgrade when a job from horseback is wanted.
+     */
+    private void offMount(String why) {
+        var v = g.getVehicle(); if (v == null) return;
+        g.stopRiding(); g.rideForward = 0;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] off the {} at {}: {} is for his own feet (WorkGoal.offMount)", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(v.getType()).getPath(), v.blockPosition().toShortString(), why);
+    }
+    /** An animal somebody keeps: tamed, saddled, on a lead or named. Null: nobody's. */
+    private static String kept(net.minecraft.world.entity.LivingEntity m) {
+        if (m instanceof net.minecraft.world.entity.animal.horse.AbstractHorse ah && (ah.isTamed() || ah.isSaddled())) return ah.isSaddled() ? "tamed and saddled" : "tamed";
+        if (m instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isTame()) return "tamed";
+        if (m instanceof net.minecraft.world.entity.Saddleable sd && sd.isSaddled()) return "saddled";
+        if (m instanceof net.minecraft.world.entity.Mob mb && mb.isLeashed()) return "on a lead";
+        if (m.hasCustomName() && !(m instanceof net.minecraft.world.entity.monster.Enemy)) return "named";
+        return null;
+    }
     private final java.util.Map<java.util.UUID, BlockPos> mobWaited = new java.util.HashMap<>(); // a mob he waited out in a cell of his way: still there after the wait, waiting again is out
     /**
      * A mob standing where his walk's next step goes (World 17 01:29, the user: "he was trying to drop in a hole and there were 2 enderman
@@ -7726,6 +7747,7 @@ public class WorkGoal extends Goal {
         net.minecraft.world.phys.AABB way = new net.minecraft.world.phys.AABB(node.getX(), lo, node.getZ(), node.getX() + 1, hi + 1, node.getZ() + 1).deflate(0.05); // (the step's cell, its head room, and the column down to it on a drop)
         var in = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, way, e -> e != g && e.isAlive() && !(e instanceof net.minecraft.world.entity.player.Player));
         if (in.isEmpty()) return false;
+        if (g.getVehicle() != null && in.contains(g.getVehicle())) { offMount("the walk to " + go.pos().toShortString() + ", stalled on it,"); return true; } // (what he sits on is no mob in his way)
         var m = in.stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(g))).get();
         String what = m.getType().getDescription().getString();
         boolean pearls = m instanceof net.minecraft.world.entity.monster.EnderMan && g.lastStep != null && g.lastStep.skill().equals("ender_pearls") || m instanceof net.minecraft.world.entity.monster.EnderMan && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("ender_pearls"));
@@ -7736,7 +7758,9 @@ public class WorkGoal extends Goal {
             hit = com.claudemod.entity.life.Decide.Option.out("hit it out", "a " + what + ": hit one and the rest of them turn on him");
         else { int k = hitsToKill(m); double t = k * w("fight.swing_s", 0.6); boolean back = m instanceof net.minecraft.world.entity.monster.Enemy || m instanceof net.minecraft.world.entity.NeutralMob;
             double hp = back ? t * w("fight.mob_hits_per_s", 0.8) * mobHit(m) : 0;
-            hit = com.claudemod.entity.life.Decide.Option.of("hit it out", t + com.claudemod.entity.life.Decide.hpS(g, 0, hp, mobHit(m)) - (pearls ? w("walk.mob_in_cell_pearl_s", 60) : 0), k + " swings" + (back ? ", ~" + Math.round(hp) + " HP back" : "") + (pearls ? ", its pearl the job" : "")); }
+            String kept = kept(m); // (its kill costs what it is worth: a horse found, tamed and saddled again; a harmless animal's life against a walk round it)
+            double worth = kept != null ? w("walk.mob_kept_s", 3600) : m instanceof net.minecraft.world.entity.animal.Animal && !back ? w("walk.mob_animal_s", 60) : 0;
+            hit = com.claudemod.entity.life.Decide.Option.of("hit it out", t + worth + com.claudemod.entity.life.Decide.hpS(g, 0, hp, mobHit(m)) - (pearls ? w("walk.mob_in_cell_pearl_s", 60) : 0), k + " swings" + (back ? ", ~" + Math.round(hp) + " HP back" : "") + (pearls ? ", its pearl the job" : "") + (kept != null ? ", and it is " + kept + ": somebody's, ~" + Math.round(worth / 60) + " min to have another" : worth > 0 ? ", a harmless animal killed for one step" : "")); }
         double onHim = m instanceof net.minecraft.world.entity.Mob mm && mm.getTarget() == g && m.distanceTo(g) <= w("fight.on_him_blocks", 3) && !shoots(m) ? w("fight.mob_hits_per_s", 0.8) * mobHit(m) : 0; /* it's hitting him: waiting or going round, its hits go on (D2D death 06:13:38 11-13: a blaze in his step, "wait ~15 s" priced with none, 8 -> 0 waiting) */
         java.util.function.DoubleUnaryOperator hitsFor = s0 -> onHim > 0 ? com.claudemod.entity.life.Decide.hpS(g, 0, onHim * s0, mobHit(m)) : 0;
         String onHimWhy = onHim > 0 ? ", its hits on him meanwhile" : "";

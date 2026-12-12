@@ -11515,6 +11515,7 @@ public final class ClaudeBodyTest {
             case 2072: return st2072(stage, t, c, h, level, mock);
             case 2073: return st2073(stage, t, c, h, level, mock);
             case 2074: return st2074(stage, t, c, h, level, mock);
+            case 2075: return st2075(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42629,6 +42630,32 @@ public final class ClaudeBodyTest {
             else if (y == 2 && s.isAir() && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP) && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p) == 0) n++; }
         return n;
     }
+    /** Stage 2075 (request bench 19, 05:06 12-12: asked for a wall while he sat on his horse, his walk stalled on the horse under him, walk.mob_in_cell priced "hit it out ~3 s (5 swings)" against a 15 s wait, and he killed his own tamed, saddled horse): a walk is on his own feet, so he gets off first; and an animal someone keeps (tamed, saddled, on a lead, named) standing in his step is priced at what it takes to have another, a harmless animal at more than the walk round it. */
+    private static int s2075Ph, s2075At; private static net.minecraft.world.entity.animal.horse.Horse s2075H;
+    private static boolean st2075(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 8)), to = h.absolutePos(new BlockPos(11, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2075Ph = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); s2075H = EntityType.HORSE.spawn(level, me, net.minecraft.world.entity.MobSpawnType.TRIGGERED); s2075H.setTamed(true); s2075H.equipSaddle(new ItemStack(Items.SADDLE), null); s2075H.setNoAi(true); c.startRiding(s2075H, true); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { check(c.isPassenger(), "he isn't on the horse to start with"); level.setBlock(to.east(), Blocks.DIRT.defaultBlockState(), 3);
+            boolean dealt0 = c.work.mobInCell(new Task.GoTo(to, 1.0), c.blockPosition()); // (his walk stalled on the horse under him)
+            check(dealt0 && !c.isPassenger() && c.tasks.stream().noneMatch(x -> x instanceof Task.Attack), "stalled on the horse he sits on: " + (c.isPassenger() ? "still on it" : "off it") + ", queued " + c.tasks);
+            c.tasks.clear(); c.startRiding(s2075H, true); c.tasks.add(new Task.Break(to.east())); s2075At = t[0]; return true; } // (work for his hands, 8 blocks off, asked of him on the horse)
+        String end = null;
+        if (!s2075H.isAlive()) end = "his own tamed, saddled horse is dead (phase " + s2075Ph + "): " + c.lastSkillLine + ", now " + c.currentTask;
+        else if (s2075Ph == 0 && level.getBlockState(to.east()).isAir() && !c.isPassenger() && hIdle(c)) { // (the block out, him on his feet: now the horse in his next step)
+            int took = t[0] - s2075At; BlockPos step = c.blockPosition().west(); s2075H.teleportTo(step.getX() + 0.5, step.getY(), step.getZ() + 0.5);
+            boolean dealt = c.work.mobInCell(new Task.GoTo(me, 1.0), step); boolean kill = c.tasks.stream().anyMatch(x -> x instanceof Task.Attack);
+            if (!dealt || kill) end = "his tamed, saddled horse in his next step: " + (kill ? "a kill queued for it" : "not dealt with as a choice") + " (" + c.tasks + ")";
+            else { c.tasks.clear(); c.dropCurrent = true; var cow = EntityType.COW.spawn(level, step, net.minecraft.world.entity.MobSpawnType.TRIGGERED); s2075H.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+                boolean dealt2 = c.work.mobInCell(new Task.GoTo(me, 1.0), step); boolean kill2 = c.tasks.stream().anyMatch(x -> x instanceof Task.Attack); if (cow != null) cow.discard();
+                if (!dealt2 || kill2) end = "a cow in his next step: " + (kill2 ? "a kill queued for it, a 3 s swing against a 15 s wait" : "not dealt with as a choice") + " (" + c.tasks + ")";
+                else { s2075Ph = 1; s2075At = took; end = ""; } } }
+        else if (s2075Ph == 0 && t[0] - s2075At > 20 * 20) end = "20 s after a dig 8 blocks off was queued with him on the horse: the block " + (level.getBlockState(to.east()).isAir() ? "out" : "still there") + ", he is " + c.blockPosition().distManhattan(to) + " from it, riding " + c.isPassenger() + ", now " + c.currentTask;
+        if (end != null) { hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "stalled on the horse under him: off it, no kill; a dig asked of him mounted: off the horse, there and done in " + s2075At + " ticks, the horse alive; his tamed, saddled horse and a cow in his next step each waited out or walked round, no kill queued"); }
+        return true;
+    }
     /** Stage 2074 (request bench 15 by chat, 12-12. 02:31: his reply took "set up a librarian selling Mending at my base" as a goal with no steps, and his planner's "place lectern" for it came back "no full block to bridge with (place on my own is a bridge)"; 02:12: a place_at beside the villager "on my own guess is litter"; 02:32: six clicks on the villager 6 off its lectern, the click's line saying nothing of the cart it rides). A block out in the world on his own plan stays litter with no ask of theirs standing; with their ask taken as a goal, the same step of his planner runs as their job and the lectern goes down beside the cart; the click on the jobless villager says the cart keeps it from walking to a job block; and after the legs' cap their goal stands on as his own plans' goal. */
     private static int s2074Ph, s2074At; private static String s2074Seen = "";
     private static boolean st2074(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -42914,6 +42941,14 @@ public final class ClaudeBodyTest {
                 if (rqOther != null && rqT0 > 0) { int a = rqGot(level, rqOther, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
                     if (a == 4 && th == 0 && his == 4) done = "4 diamonds with Alex, 4 still on him, none with the one who asked";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 18: {} diamond(s) with Alex, {} with the one who asked, {} on him", a, th, his); } }
+            case 19 -> { prompt = "build me a cobblestone wall right here, 9 long and 3 high"; limit = 120; // (asked while he sits on his horse: the job needs his feet)
+                plan = hSteps("design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(10, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 8));
+                    var hs = EntityType.HORSE.spawn(level, me, net.minecraft.world.entity.MobSpawnType.TRIGGERED); if (hs != null) { hs.setTamed(true); hs.equipSaddle(new ItemStack(Items.SADDLE), null); c.startRiding(hs, true); } }
+                if (rqT0 > 0) { int[] w = rq16Wall(h, level); var hs = level.getEntitiesOfClass(net.minecraft.world.entity.animal.horse.Horse.class, new net.minecraft.world.phys.AABB(o).inflate(24));
+                    if (w[1] == 1 && !c.isPassenger() && !hs.isEmpty()) done = "27 cobblestone, one wall 9 by 3, him off the horse and the horse still there, " + String.format("%.0f", Math.sqrt(hs.get(0).distanceToSqr(c))) + " off";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 19: {} cobblestone up, whole {}, riding {}, {} horse(s): last \"{}\", now {}", w[0], w[1] == 1, c.isPassenger(), hs.size(), c.lastSkillLine, c.currentTask); } }
             case 11 -> { prompt = "I died back there with my stuff. Get it back."; plan = hSteps("return_drops", "", 1); limit = 60;
                 BlockPos died = h.absolutePos(new BlockPos(13, 2, 13));
                 if (setup) { mock[0].setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(level.dimension(), died)));

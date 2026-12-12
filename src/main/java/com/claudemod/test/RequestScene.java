@@ -171,8 +171,13 @@ final class RequestScene {
     static ServerPlayer them(GameTestHelper h) {
         boolean pack = net.neoforged.fml.ModList.get().getMods().stream().anyMatch(m -> !java.util.Set.of("minecraft", "neoforge", com.claudemod.ClaudeMod.MODID).contains(m.getModId()));
         if (!pack) return h.makeMockServerPlayerInLevel();
+        return named(h, "test-mock-player");
+    }
+    /** Another player online, by name (the tab list has them; "give half the diamonds to Alex"): a mock of our own making, as the pack's. */
+    @SuppressWarnings("unchecked")
+    static ServerPlayer named(GameTestHelper h, String name) {
         var server = h.getLevel().getServer();
-        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "test-mock-player");
+        var profile = new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), name);
         ServerPlayer p = new ServerPlayer(server, h.getLevel(), profile, net.minecraft.server.level.ClientInformation.createDefault()) {
             @Override public boolean isSpectator() { return false; }
             @Override public boolean isCreative() { return true; }
@@ -188,4 +193,6 @@ final class RequestScene {
         h.getLevel().addNewPlayer(p);
         return p;
     }
+    /** That player logs off (the scenario over). */
+    static void gone(ServerPlayer p) { p.server.getPlayerList().remove(p); }
 }

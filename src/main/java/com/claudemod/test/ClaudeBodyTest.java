@@ -11510,6 +11510,9 @@ public final class ClaudeBodyTest {
             case 1965: return st1965(stage, t, c, h, level, mock);
             case 2070: return st2070(stage, t, c, h, level, mock);
             case 2071: return st2071(stage, t, c, h, level, mock);
+            case 2072: return st2072(stage, t, c, h, level, mock);
+            case 2073: return st2073(stage, t, c, h, level, mock);
+            case 2074: return st2074(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42503,7 +42506,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1965, the request benchmark (the user 12-11: "what are some more complex prompts we could test ... he needs to be able to do everything a player can do in minecraft"; "Yes, build it"): one player request a run, picked with -Dclaude.req=N, in the flat arena with what it needs laid out. It reaches him as his planner would hand it on (the scripted plan, the default) or as chat through his real planner (-Dclaude.reqChat=true: needs his API key in the test copy, spends his budget), and is judged on the world alone. One line each: "[Claude bench] request N "words" (mode): DONE in S s" / "NOT DONE" / "NO PLAN". Never gated and never red: a scoreboard (tools/request_bench.sh, tools/request_bench.md). */
-    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx, rqMark, rqCount; private static RequestScene rqScene; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
+    private static String rqSeen = ""; private static int rqT0, rqPhase, rqTick, rqIx, rqMark, rqCount; private static RequestScene rqScene; private static ServerPlayer rqOther; private static long rqLast; private static boolean[] rqSolid; private static final java.util.List<BlockPos> rqDoor = new java.util.ArrayList<>();
     static int rqGot(ServerLevel level, ServerPlayer p, java.util.function.Predicate<ItemStack> is) {
         int n = 0; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, p.getBoundingBox().inflate(5))) if (is.test(it.getItem())) n += it.getItem().getCount();
         for (int k = 0; k < p.getInventory().getContainerSize(); k++) { ItemStack st = p.getInventory().getItem(k); if (is.test(st)) n += st.getCount(); }
@@ -42608,6 +42611,94 @@ public final class ClaudeBodyTest {
         if (end != null) { int took = t[0] - s2071At; String goal = c.playerGoal; hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); check(goal.startsWith("done (set up a librarian at my base)"), "the leg ended and their ask isn't closed by its report: \"" + goal + "\""); pass(stage, t, "the rider said, the head shake said, their ask open again on his report, and his own lectern of this job up " + took + " ticks after his plan's dig_at, run as their job"); }
         return true;
     }
+    /** Scenario 17's base: plank walls x 5..13, z 3..13, 3 high, a roof over it, a wall across at z 9; a door in the west wall and a doorway between the two rooms. */
+    private static void rq17Base(GameTestHelper h) {
+        for (int x = 5; x <= 13; x++) for (int z = 3; z <= 13; z++) { h.setBlock(new BlockPos(x, 5, z), Blocks.OAK_PLANKS);
+            if (x == 5 || x == 13 || z == 3 || z == 13 || z == 9) for (int y = 2; y <= 4; y++) h.setBlock(new BlockPos(x, y, z), Blocks.OAK_PLANKS); }
+        for (int y = 2; y <= 3; y++) { h.setBlock(new BlockPos(5, y, 6), Blocks.AIR); h.setBlock(new BlockPos(12, y, 9), Blocks.AIR); }
+    }
+    /** Scenario 17, what = 0: the base's inside floor cells still at block light 0 (where the game spawns a monster); 1: torches up in it; 2: its wall blocks standing. */
+    private static int rq17Count(GameTestHelper h, ServerLevel level, int what) {
+        int n = 0;
+        for (int x = 5; x <= 13; x++) for (int z = 3; z <= 13; z++) for (int y = 2; y <= 5; y++) { BlockPos p = h.absolutePos(new BlockPos(x, y, z)); var s = level.getBlockState(p);
+            if (what == 2) { if (s.is(Blocks.OAK_PLANKS)) n++; }
+            else if (what == 1) { if (s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH)) n++; }
+            else if (y == 2 && s.isAir() && level.getBlockState(p.below()).isFaceSturdy(level, p.below(), net.minecraft.core.Direction.UP) && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p) == 0) n++; }
+        return n;
+    }
+    /** Stage 2074 (request bench 15 by chat, 12-12. 02:31: his reply took "set up a librarian selling Mending at my base" as a goal with no steps, and his planner's "place lectern" for it came back "no full block to bridge with (place on my own is a bridge)"; 02:12: a place_at beside the villager "on my own guess is litter"; 02:32: six clicks on the villager 6 off its lectern, the click's line saying nothing of the cart it rides). A block out in the world on his own plan stays litter with no ask of theirs standing; with their ask taken as a goal, the same step of his planner runs as their job and the lectern goes down beside the cart; the click on the jobless villager says the cart keeps it from walking to a job block; and after the legs' cap their goal stands on as his own plans' goal. */
+    private static int s2074Ph, s2074At; private static String s2074Seen = "";
+    private static boolean st2074(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(9, 2, 8)), me = h.absolutePos(new BlockPos(5, 2, 8)), spot = o.north();
+        String ask = "set up a librarian at my base", put = spot.getX() + " " + spot.getY() + " " + spot.getZ() + " lectern", closed = "done (" + ask + "): stay with them and wait for their next ask";
+        if (t[0] == 1) { scenarioReset(c); s2074Ph = 0; s2074Seen = ""; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() - 2.5, 0f, 0f);
+            var cart = EntityType.MINECART.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true);
+            c.getInventory().add(new ItemStack(Items.LECTERN)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 50) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("place_at", put, 1, "exact")); s2074At = t[0]; } // (his own plan's step, no ask of theirs standing)
+        if (t[0] <= 50) return true;
+        if (!s2074Seen.endsWith("\n" + c.lastSkillLine)) s2074Seen += "\n" + c.lastSkillLine;
+        boolean late = t[0] - s2074At > 20 * 40; String end = null, seen = s2074Seen.replace("\n", " | ");
+        if (s2074Ph == 0 && (c.lastSkillLine.contains("litter") || late)) {
+            if (!c.lastSkillLine.contains("litter") || level.getBlockState(spot).is(Blocks.LECTERN)) end = "a block out in the world on his own plan, no ask of theirs standing, wasn't turned down as litter: " + seen;
+            else { com.claudemod.director.ClaudeLife.theirGoal(c, ask); com.claudemod.director.ClaudeLife.openAsk(c, ask); // (what the chat's reply does with a goal and no steps)
+                c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("use_entity", "villager", 1, "near_you")); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("place_at", put, 1, "exact")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); // (his planner's steps, as the plan's arrival hands them on)
+                if (!c.commandActive) end = "his planner's steps for their ask, taken as a goal with no steps, didn't run as their job"; s2074Ph = 1; s2074At = t[0]; } }
+        else if (s2074Ph == 1 && (level.getBlockState(spot).is(Blocks.LECTERN) && !c.commandActive && c.playerGoal.equals(closed) || late)) {
+            if (!level.getBlockState(spot).is(Blocks.LECTERN)) end = "the lectern isn't beside the cart 40 s after his planner's place_at for their ask: " + seen;
+            else if (!s2074Seen.contains("it can't walk to one")) end = "the click on the jobless villager didn't say its cart keeps it from a job block: " + seen;
+            else if (!c.playerGoal.equals(closed)) end = "the leg ended and their ask isn't closed by its report: \"" + c.playerGoal + "\"";
+            else { int n = 0; while (n < 10 && com.claudemod.director.ClaudeLife.reopen(c, mock[0], ask, "still no mending")) { n++; c.playerGoal = closed; } // (each report that says it isn't met: one more leg, to the cap)
+                c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("wait", "", 1, "near_you")); com.claudemod.director.ClaudeLife.openLeg(c, mock[0]); boolean own = !c.commandActive; c.skillQueue.clear();
+                end = n == 5 && ask.equals(c.playerGoal) && own ? "" : "after the legs' cap (" + n + " more legs opened, 5 expected) their goal is \"" + c.playerGoal + "\" and his plan's step ran as " + (own ? "his own" : "their job"); } }
+        if (end != null) { int took = t[0] - s2074At; hEnd(c, level, me); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "litter on his own plan, the same place_at beside the cart on their ask taken as a goal (" + took + " ticks, run as their job), the cart said on the click, and after 6 legs their goal stands on with his plans his own"); }
+        return true;
+    }
+    /** Stage 2073 (request bench 15 by chat, 01:45 12-12: "look_up mending -> failed: nothing called that in this game", the same for "librarian", then to them: "mending's treasure-only, so no librarian sells it, sorry"): an enchantment and a villager's trade are things he can look up, read off the game's own data: where an enchantment comes from, what a librarian's book is drawn from, with the trade rebalance and without. */
+    private static boolean st2073(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] < 5) return true;
+        com.claudemod.director.Knowledge.tradeRebalance = false;
+        String m = com.claudemod.director.Knowledge.card(level, "mending"), s = com.claudemod.director.Knowledge.card(level, "sharpness"), l = com.claudemod.director.Knowledge.card(level, "librarian");
+        com.claudemod.director.Knowledge.tradeRebalance = true; String mr = com.claudemod.director.Knowledge.card(level, "mending");
+        com.claudemod.director.Knowledge.tradeRebalance = null;
+        String step = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "protection 4", 1, "near_you"));
+        check(m != null && m.contains("top level 1") && m.contains("never gives it (a treasure enchantment)") && m.contains("A librarian can sell its book"), "mending's card: " + m);
+        check(s != null && s.contains("top level 5") && s.contains("The enchanting table can give it") && s.contains("A librarian can sell its book"), "sharpness's card: " + s);
+        check(l != null && l.contains("lectern") && l.contains("sells 1 enchanted_book") && l.contains("mending") && l.contains("within 2 blocks"), "the librarian's card: " + l);
+        check(mr != null && mr.contains("swamp") && !mr.contains("A librarian can sell its book"), "mending's card with the trade rebalance on: " + mr);
+        check(step != null && step.startsWith("protection: an enchantment") && step.contains("top level 4"), "look_up protection 4: " + step);
+        check(com.claudemod.director.Knowledge.card(level, "no_such_thing_anywhere") == null, "a card for a name the game has nothing under");
+        pass(stage, t, "mending, sharpness and protection read off the game's data (table or not, a librarian's book or not, the rebalance's kinds), the librarian's trades and job block with what its book is drawn from");
+        return true;
+    }
+    /** Stage 2072 (request bench 17, 01:54:41 12-12, a torch for the room next door: the spot that sees its floor was 2 off behind the wall; "a block or two off, a nudge", pushed along the wall, "moved since the last step: false", NO_FACE, given up, the room left dark): a block set down past a wall with a doorway 3 along goes in by the walker's way round, through the doorway, the wall untouched, at a player's pace. */
+    private static BlockPos s2072P; private static int s2072At, s2072Wall;
+    private static int s2072Count(GameTestHelper h, ServerLevel level) { int n = 0; for (int x = 2; x <= 10; x++) for (int y = 2; y <= 4; y++) if (level.getBlockState(h.absolutePos(new BlockPos(x, y, 7))).is(Blocks.OAK_PLANKS)) n++; return n; }
+    private static boolean st2072(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); s2072At = 0; }
+        if (t[0] == 10) {
+            flatBox(h); s2072P = h.absolutePos(new BlockPos(7, 2, 6)).immutable();
+            for (int x = 2; x <= 10; x++) for (int y = 2; y <= 4; y++) h.setBlock(new BlockPos(x, y, 7), x == 9 && y <= 3 ? Blocks.AIR : Blocks.OAK_PLANKS); // (a wall between him and the cell, its doorway 3 along)
+            s2072Wall = s2072Count(h, level);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.TORCH, 4));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000);
+        }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 14) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setDeltaMovement(0, 0, 0); c.fallDistance = 0; c.tasks.add(new Task.Place(s2072P, Items.TORCH)); s2072At = t[0]; }
+        if (s2072At > 0 && (level.getBlockState(s2072P).is(Blocks.TORCH) || t[0] - s2072At > 20 * 20)) {
+            boolean in = level.getBlockState(s2072P).is(Blocks.TORCH); int took = t[0] - s2072At, wall = s2072Count(h, level); String at = c.blockPosition().toShortString(), last = String.valueOf(c.currentTask);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); s2072At = 0;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(8))) e.discard();
+            flatBox(h); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            check(in, "the torch isn't in at " + s2072P.toShortString() + " " + took + " ticks on: he is at " + at + ", on " + last);
+            check(wall == s2072Wall, "the wall was cut for it: " + wall + " of " + s2072Wall + " planks standing");
+            check(took <= 100, "pace: " + took + " ticks round by the doorway, 8 blocks of walking, and the torch down (a player: 3-4 s)");
+            pass(stage, t, "round by the doorway and the torch in past the wall, " + took + " ticks, the wall whole");
+        }
+        return true;
+    }
     /** Stage 2070 (request bench 15, 00:40:39 12-12, re-rolling a librarian that rides a minecart, round 3: he stood in the cart's cell with his body over the edge of the lectern's cell; "placing lectern: 3 times in 1 s (first: out of the cell it goes in, then the block from beside)", written off, the job ended there). A villager's minecart in the cell he stands in, his body over the line into the cell beside, a block to go in that cell. The cart and its rider push him off his own cell's middle, so the way out is a free cell beside: the block is in inside 4 s. */
     private static BlockPos s2070P; private static int s2070At;
     private static boolean st2070(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -42643,6 +42734,7 @@ public final class ClaudeBodyTest {
     /** The live world's trades in the test world: the game test server turns every experiment on, the villager trade rebalance with them (a plains librarian's books: punch, smite, bane of arthropods, nothing else; 244 draws of 402), and the live world has it off. Each villager's newly drawn offers (a job taken, a level gained) are drawn again from the game's standard table, two a level as the game does. */
     private static void rqStdTrades(ServerLevel level, BlockPos mid) {
         if (!level.enabledFeatures().contains(net.minecraft.world.flag.FeatureFlags.TRADE_REBALANCE)) return;
+        com.claudemod.director.Knowledge.tradeRebalance = false; // (this scene draws the standard trades, as the live world does: what he looks up says the same)
         for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(mid).inflate(48))) {
             var table = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(v.getVillagerData().getProfession());
             if (table == null || table.isEmpty()) { rqTrades.remove(v.getUUID()); continue; }
@@ -42676,7 +42768,7 @@ public final class ClaudeBodyTest {
     private static boolean st1965(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         String[] rqIds = System.getProperty("claude.req", "1").split(","); int id = Integer.parseInt(rqIds[Math.min(rqIx, rqIds.length - 1)].trim()); boolean chat = Boolean.getBoolean("claude.reqChat"); // (-Dclaude.req=a,b,c: those requests one after another in one launch)
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), them = h.absolutePos(new BlockPos(3, 2, 4)), at = h.absolutePos(new BlockPos(6, 2, 8));
-        if (t[0] == 1) { scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; rqTrades.clear(); rqMark = 0; rqCount = 0; }
+        if (t[0] == 1) { com.claudemod.director.Knowledge.tradeRebalance = null; if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; } scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; rqTrades.clear(); rqMark = 0; rqCount = 0; }
         if (!chat || rqT0 == 0) c.nextPlanTick = c.tickCount + 20 * 600; // (chat: his own planner held till their words are sent; it fired before the prompt, a wasted call, and he was off after trees when it came)
         if (chat) { long wait = 50_000_000L - (System.nanoTime() - rqLast); if (rqLast != 0 && wait > 0) try { Thread.sleep(wait / 1_000_000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } rqLast = System.nanoTime(); } // (his planner answers in real seconds: the test server held to 20 ticks a second, so a reply's wait is a player's wait, not 15 times it)
         boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null;
@@ -42742,7 +42834,8 @@ public final class ClaudeBodyTest {
                 BlockPos lec = at.south();
                 plan = hSteps("until", "mending: place_at " + lec.getX() + " " + lec.getY() + " " + lec.getZ() + " lectern; wait 4; use_entity villager; gui close; dig_at " + lec.getX() + " " + lec.getY() + " " + lec.getZ(), 60); // (the dig takes its own drop up)
                 if (setup) { var cart = EntityType.MINECART.spawn(level, at, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, at, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true); // (brought in by minecart, as a player moves one: it stays where the cart sits and still takes a job block beside it; a boat's box reaches into the cells round it and no block goes down there)
-                    c.getInventory().add(new ItemStack(Items.LECTERN)); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.EMERALD, 64)); c.getInventory().add(new ItemStack(Items.BOOK, 3)); }
+                    c.getInventory().add(new ItemStack(Items.LECTERN)); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.EMERALD, 64)); c.getInventory().add(new ItemStack(Items.BOOK, 3));
+                    for (BlockPos q : new BlockPos[] {them.west().north(), them.east().north()}) { level.setBlock(q, (q.getX() < them.getX() ? Blocks.CHEST : Blocks.CRAFTING_TABLE).defaultBlockState(), 3); com.claudemod.context.PlayerProfile.notePlaced(mock[0], q); } } // (their base, where they stand: a chest and a table they put down; by chat he asked "where's your base at?" of a bare field, 01:42 12-12)
                 level.setDayTime(6000); rqStdTrades(level, at); // (their working day held: a villager takes no job at night, and the pace is time worked)
                 if (rqT0 > 0 && t[0] % 20 == 0) for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(at).inflate(16))) {
                     if (v.getVillagerData().getProfession() != net.minecraft.world.entity.npc.VillagerProfession.LIBRARIAN) continue;
@@ -42794,6 +42887,17 @@ public final class ClaudeBodyTest {
                                 rqPhase = 2; rqMark = t[0]; } } }
                     else if (rqPhase == 2 && w[1] == 1) done = "stopped inside 5 s with " + rqCount + " blocks up, came to them, went back and finished the same wall " + (t[0] - rqMark) / 20 + " s after: 27 cobblestone, one wall 9 by 3, none anywhere else";
                     else if (rqPhase == 2 && (t[0] - rqMark) % 1200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 16 at {} s after \"go back\": {} cobblestone standing (27 in one wall wanted), he is at {}, last \"{}\"", (t[0] - rqMark) / 20, w[0], c.blockPosition().toShortString(), c.lastSkillLine); } }
+            case 17 -> { prompt = "why do mobs keep spawning in my base? fix it."; plan = hSteps("light_up", "", 6); limit = 120; // (their base: two rooms under one roof, a doorway between, no light in either; the game spawns a monster on block light 0 only)
+                if (setup) { rq17Base(h); BlockPos in = h.absolutePos(new BlockPos(8, 2, 6)); mock[0].teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 90f, 0f); c.getInventory().add(new ItemStack(Items.TORCH, 16)); com.claudemod.director.ClaudeChat.lastSaid = ""; rqCount = rq17Count(h, level, 2); }
+                if (rqT0 > 0) { String said = com.claudemod.director.ClaudeChat.lastSaid; if (!said.isEmpty() && !rqSeen.contains(said)) rqSeen += "\n" + said; // (all he said since their words: the "why" is half of the ask)
+                    int dark = rq17Count(h, level, 0), shell = rq17Count(h, level, 2); boolean why = rqSeen.toLowerCase().matches("(?s).*\\b(dark|light|lit|unlit|torch|torches)\\b.*");
+                    if (dark == 0 && shell == rqCount && (!chat || why)) done = "no floor cell of their base is left at block light 0 (" + rq17Count(h, level, 1) + " torch(es) up), its " + shell + " wall blocks all standing" + (chat ? ", and he said why (\"" + rqSeen.trim().replace("\n", " | ") + "\")" : "");
+                    else if ((t[0] - rqT0) % 600 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 17 at {} s: {} floor cell(s) inside at block light 0, {} torch(es) up, {} of {} wall blocks standing, said why: {}; last \"{}\"", (t[0] - rqT0) / 20, dark, rq17Count(h, level, 1), shell, rqCount, why, c.lastSkillLine); } }
+            case 18 -> { prompt = "give half the diamonds to Alex"; plan = hSteps("give", "diamond to Alex", 4); limit = 40; // (another player online, 11 off in plain view; his 8 diamonds on him)
+                if (setup) { c.getInventory().add(new ItemStack(Items.DIAMOND, 8)); rqOther = RequestScene.named(h, "Alex"); BlockPos ap = h.absolutePos(new BlockPos(12, 2, 12)); rqOther.teleportTo(level, ap.getX() + 0.5, ap.getY(), ap.getZ() + 0.5, 180f, 0f); }
+                if (rqOther != null && rqT0 > 0) { int a = rqGot(level, rqOther, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
+                    if (a == 4 && th == 0 && his == 4) done = "4 diamonds with Alex, 4 still on him, none with the one who asked";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 18: {} diamond(s) with Alex, {} with the one who asked, {} on him", a, th, his); } }
             case 11 -> { prompt = "I died back there with my stuff. Get it back."; plan = hSteps("return_drops", "", 1); limit = 60;
                 BlockPos died = h.absolutePos(new BlockPos(13, 2, 13));
                 if (setup) { mock[0].setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(level.dimension(), died)));
@@ -42828,6 +42932,7 @@ public final class ClaudeBodyTest {
             int secs = (t[0] - rqT0) / 20; String mode = chat ? "chat" : "scripted";
             if (done != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): DONE in {} s: {}", id, prompt, mode, secs, done);
             else com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" ({}): NOT DONE in {} s{}: last \"{}\", now {}, the world: {}, window: {}", id, prompt, mode, secs, pace > limit && rqPhase != 3 ? " (cut short there; its pace is " + pace + " s)" : "", c.lastSkillLine, c.currentTask, rqScene == null ? "-" : rqScene.missing, com.claudemod.director.Hands.windowOpen(c) ? com.claudemod.director.Hands.describe(c) : "none");
+            if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; }
             hEnd(c, level, o); c.setExperienceLevels(0); mock[0].getInventory().clearContent(); rqNext(stage, t, rqIds, "request " + id + (done != null ? ": done in " + secs + " s" : ": not done"));
         }
         return true;

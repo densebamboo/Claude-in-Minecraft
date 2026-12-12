@@ -94,6 +94,7 @@ public final class ClaudeChat {
         boolean sees = me != null && com.claudemod.entity.life.Whereabouts.seesNow(me, player);
         // where they are and what they look like, as far as he can see it (the user: no knowing their coords unless he sees or hears them)
         sb.append("WHERE THEY ARE (what you know of it; never claim more): ").append(me == null ? "you're not in the world" : com.claudemod.entity.life.Whereabouts.describe(me, player)).append(".\n");
+        if (me != null) { String ot = Receiver.truthLine(me, player); if (!ot.isEmpty()) sb.append("OTHER PLAYERS ONLINE (the tab list; where each one is, only as your own eyes and ears have it; \"them\" in each is that player): ").append(ot).append(". Handing one of them something is a give whose target is <item> to <their name>; a give with a bare item goes to the player you are talking with, wherever you stand.\n"); }
         if (me != null && me.lessonOpen != null && !me.lessonOpen.isBlank()) sb.append("LESSON OPEN (\"").append(me.lessonOpen).append("\"): you stay by them between its steps; it ends only when they say so (\"lesson over\", or set the goal \"lesson over: <their next job>\" when they clearly move you on).\n");
         if (me != null) { String dk = ClaudeLife.deathKitLines(me); if (!dk.isEmpty()) sb.append("YOUR LAST DEATHS (newest first; what you had on you is exact, answer from this):\n").append(dk); }
         if (me != null) sb.append("YOUR FEET vs THEIR BLOCK (exact): ").append(com.claudemod.entity.life.ExactSpot.feetTalk(me, player)).append(".\n");

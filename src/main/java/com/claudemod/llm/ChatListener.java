@@ -111,7 +111,7 @@ public final class ChatListener {
         String action = reply.get("action").getAsString();
         com.claudemod.ClaudeMod.LOGGER.info("[Claude reply] action={} change={} goal=\"{}\" steps={}", action, reply.get("plan_change").getAsString(), goal, reply.getAsJsonArray("steps"));
         g.awaitingAnswerUntil = 0; // they said something back ("good", "sure"): that's the answer, carry on
-        if (!goal.isBlank() && !action.equals("fight")) { ClaudeLife.theirGoal(g, goal); g.prefs.remove("diamonds_for"); } // (whose diamonds is per order: the new one's standing says it again, or it's unset)
+        if (!goal.isBlank() && !action.equals("fight")) { ClaudeLife.theirGoal(g, goal); g.prefs.remove("diamonds_for"); if (action.equals("none") && reply.getAsJsonArray("steps").size() == 0) ClaudeLife.openAsk(g, goal); } // (whose diamonds is per order: the new one's standing says it again, or it's unset)
         if (reply.getAsJsonArray("standing").size() > 0) ClaudeLife.standing(g, reply.getAsJsonArray("standing"));
         if (action.equals("resume") && ClaudeLife.resume(g, player)) { // (the job set aside, on again where it stood: steps of the reply's own would start it over)
             if (reply.getAsJsonArray("steps").size() > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude reply] action=resume: the job set aside goes on as it stood, the reply's own {} step(s) dropped (ChatListener.act)", reply.getAsJsonArray("steps").size());

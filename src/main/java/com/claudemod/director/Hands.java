@@ -484,7 +484,7 @@ public final class Hands {
     /** A click on a creature that the game took and that changed nothing he can see (no window, not his pack, not riding it): said so, with what a player sees of it (a villager with nothing to trade shakes its head). */
     public static String tookNothing(Entity e) {
         if (e instanceof net.minecraft.world.entity.npc.AbstractVillager av && av.getOffers().isEmpty())
-            return ": it shook its head, it has nothing to trade" + (e instanceof net.minecraft.world.entity.npc.VillagerDataHolder v && v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.NONE ? " (it has no job: a villager trades once it has taken a job block)" : "");
+            return ": it shook its head, it has nothing to trade" + (e instanceof net.minecraft.world.entity.npc.VillagerDataHolder v && v.getVillagerData().getProfession() == net.minecraft.world.entity.npc.VillagerProfession.NONE ? " (it has no job: a villager trades once it has taken a job block" + (e.getVehicle() != null ? "; riding a " + BuiltInRegistries.ENTITY_TYPE.getKey(e.getVehicle().getType()).getPath().replace('_', ' ') + " it can't walk to one, so the block has to be set down right beside it" : "") + ")" : ""); // (the click's own line said nothing of the cart: six clicks on a villager 6 off its lectern, bench 15 by chat 02:32 12-12)
         return ": it took the click and nothing changed that I can see (no window opened, nothing in my pack)";
     }
 
@@ -596,7 +596,9 @@ public final class Hands {
         StringBuilder sb = new StringBuilder("WINDOW OPEN (" + menuName(menu) + "), its slots: ");
         sb.append(n <= 12 ? String.join(" | ", all) : full.isEmpty() ? "all " + n + " empty" : String.join(" | ", full) + " (the other " + (n - full.size()) + " of " + n + " empty)");
         if (own0 >= 0) sb.append("; your own pack is slots ").append(own0).append("-").append(own1);
-        if (menu instanceof net.minecraft.world.inventory.MerchantMenu mm) { sb.append(". TRADES: "); int i = 1;
+        if (menu instanceof net.minecraft.world.inventory.MerchantMenu mm) { int i = 1;
+            for (var v : g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g)) sb.append(". It is a ").append(BuiltInRegistries.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession()).getPath()).append(": it has its job"); // (the trades alone didn't say so: with a librarian's two offers open he planned "get the villager out to the lectern so it can claim it", bench 15 by chat 02:34 12-12)
+            sb.append(". TRADES: ");
             for (var o : mm.getOffers()) sb.append(i > 1 ? "; " : "").append(i++).append(") ").append(stack(o.getCostA())).append(o.getCostB().isEmpty() ? "" : " + " + stack(o.getCostB())).append(" -> ").append(stack(o.getResult())).append(o.isOutOfStock() ? " (sold out)" : "");
             if (g.level().getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, g.getBoundingBox().inflate(8), v -> v.getTradingPlayer() == g && v.getVillagerXp() == 0 && v.getVillagerData().getLevel() == 1).size() == 1) sb.append(". Nobody has traded with it yet, so these offers are not fixed: it draws them anew each time it loses its job block and takes one again; one trade fixes them for good"); } // (what a player reads off a fresh villager's empty bar)
         if (menu instanceof net.minecraft.world.inventory.EnchantmentMenu em) for (int i = 0; i < 3; i++) if (em.costs[i] > 0) sb.append(". button ").append(i).append(": needs level ").append(em.costs[i]).append(", costs ").append(i + 1).append(" level(s) and ").append(i + 1).append(" lapis (slot 1)");

@@ -2098,12 +2098,15 @@ public final class ClaudeLife {
     private static String runSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         int ref0 = com.claudemod.entity.life.Gate.refused(g), q0 = g.tasks.size();
         if (st.skill().equals("smelt") && item(st.target()) instanceof Item it0) { Item to = smeltRawNamed((ServerLevel) g.level(), g, it0, st.target()); if (to != null) st = new Skills.Step("smelt", Crafting.name(to), st.count(), st.where()); } // (here, not in runSkill0: it's at the 64 KB method limit)
+        if (st.skill().equals("give")) { st = Receiver.plain(player, st); Receiver.before(g, player, st); } // ("X to me" is the ordinary give)
         String r = Hands.step(g, player, st);
+        if (r == null) r = Receiver.give(g, player, st); // (a give to another player by name, "diamond to Alex"; here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("design_build") && g.level() instanceof ServerLevel sl1) r = designBuild(g, player, sl1, st); // (a build designed for the ask and its site: BuildSpec, Designer, WatchBuild's hands)
         if (r == null && st.skill().equals("store") && g.level() instanceof ServerLevel sl0) r = storeShared(g, sl0); // (the base he shares: its storage first; here, not in runSkill0: that method is at the JVM's 64 KB limit)
         if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
+        if (r != null && st.skill().equals("place") && r.endsWith(" next to them")) r = r.substring(0, r.length() - 4) + player.getGameProfile().getName() + ", the player you are with"; // (who "them" is: his plan meant the villager and read "putting lectern next to them" as done, the lectern 6 off it; chat 15, 02:11 12-12)
         if (com.claudemod.entity.life.Gate.refused(g) > ref0 && g.tasks.size() <= q0 && (r == null || !r.startsWith("failed"))) {
             String why = com.claudemod.entity.life.Gate.LAST_WHY.get(g.getUUID());
             ClaudeMod.LOGGER.info("[Claude gate] {} {}: all it queued was refused ({}); was going to say \"{}\" (ClaudeLife.runSkill)", st.skill(), st.target(), why, r);
@@ -4609,7 +4612,7 @@ public final class ClaudeLife {
                         && g.blockPosition().distSqr(g.mineFace) < 24 * 24 && !"near_them".equals(st.where()) && !"looked_at".equals(st.where())) {
                     return "done: torches already go up as you dig the mine";
                 }
-                String side = g.pref("torch_side", "");
+                String side = lightSide(g, st);
                 if (side.equals("left") || side.equals("right")) {
                     // "on the right wall": right of the way the tunnel runs (or the way they face, outside a mine)
                     Direction facing = g.mineDir != null && g.mineFace != null && g.blockPosition().distSqr(g.mineFace) < 24 * 24
@@ -7971,7 +7974,7 @@ public final class ClaudeLife {
         if (target.contains("gravel")) return "failed: no gravel lying open within 44 blocks; gravel lies in blobs in the rock underground (strip_mine or dig_down turns it up, my mine's walls too) and on river and sea beds; for arrows, skeletons drop them by night";
         return "failed: no " + target + " anywhere nearby; explore first";
     }
-    private static String fromMyChests(ClaudeEntity g, ServerLevel level, Predicate<ItemStack> want, Skills.Step st) {
+    static String fromMyChests(ClaudeEntity g, ServerLevel level, Predicate<ItemStack> want, Skills.Step st) {
         BlockPos best = null; Item bi0 = null; double bestD = Double.MAX_VALUE; int bestN = 0, bestWalk = 0; // his chests by his last look in each (his ledger, from anywhere: 7 diamonds 190 off at his nook were "none" past 48): the nearest that has it (the user: "use the closest one available")
         for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, want)) {
             if (!com.claudemod.entity.life.BaseChoice.mayTake(g, sp.pos(), sp.item())) { var o9 = com.claudemod.entity.life.BaseChoice.ownerOf(g, sp.pos()); if (g.tickCount - baseLogTick > 20 * 60) { baseLogTick = g.tickCount; ClaudeMod.LOGGER.info("[Claude base] {} {} in {}'s chest at {}: theirs, left there ({}) (ClaudeLife.fromMyChests)", sp.count(), Crafting.name(sp.item()), o9 == null ? "their" : o9.name(), sp.pos().toShortString(), com.claudemod.entity.life.BaseChoice.shares(g, sp.pos()) ? "dear things come out only on their order or for their job" : "not a base he shares"); } continue; }
@@ -9204,7 +9207,31 @@ public final class ClaudeLife {
         return out;
     }
 
-    /** Dark floor spots (where mobs could spawn), spaced apart like a player lights a cave. */
+    /**
+     * Which wall light_up's torches run along: the side their ask names (its target, "left" / "right"), or in his mine
+     * their standing torch side. Anywhere else none: the dark spots get the torches. (The mine's standing side, "right"
+     * from the start, sent every light_up down a wall: a dark two-room base got one torch on a wall; bench 17.)
+     */
+    static String lightSide(ClaudeEntity g, Skills.Step st) {
+        String t = st.target() == null ? "" : st.target().toLowerCase();
+        if (t.contains("left")) return "left";
+        if (t.contains("right")) return "right";
+        boolean mine = g.mineFace != null && g.blockPosition().distSqr(g.mineFace) < 24 * 24;
+        String side = g.pref("torch_side", "");
+        if (!mine && (side.equals("left") || side.equals("right"))) ClaudeMod.LOGGER.info("[Claude light] light_up away from his mine with no side in the ask: the dark spots, not his mine's \"{}\" wall (ClaudeLife.lightSide)", side);
+        return mine ? side : "";
+    }
+    /** The cells a torch at c lights to 8 or more: 6 steps from it through cells that let light by, as the game's block light runs (14 at the torch, one less a step; a wall is no light). */
+    private static void torchReach(ServerLevel level, BlockPos c, java.util.Set<BlockPos> lit) {
+        java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>(); java.util.Map<BlockPos, Integer> steps = new java.util.HashMap<>();
+        open.add(c); steps.put(c, 0);
+        while (!open.isEmpty()) {
+            BlockPos p = open.poll(); lit.add(p); int k = steps.get(p);
+            if (k < 6) for (Direction dir : Direction.values()) { BlockPos q = p.relative(dir); if (!steps.containsKey(q) && level.getBlockState(q).getLightBlock(level, q) == 0) { steps.put(q, k + 1); open.add(q); } }
+        }
+    }
+
+    /** Dark floor spots (where mobs could spawn), nearest first, each one where no torch picked before it reaches (a room behind a wall gets its own). */
     private static List<BlockPos> darkSpots(ServerLevel level, BlockPos center, int r, int want) {
         List<BlockPos> candidates = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(center.offset(-r, -4, -r), center.offset(r, 4, r))) {
@@ -9212,17 +9239,17 @@ public final class ClaudeLife {
             if (!level.getBlockState(p).isFaceSturdy(level, p, Direction.UP)) continue;
             if (!level.getBlockState(above).isAir() || !level.getBlockState(above.above()).isAir()) continue;
             if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, above) >= 8) continue;
-            if (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, above) >= 8 && com.claudemod.director.ClaudeLife.dayHere(level)) continue;
+            if (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, above) >= 15 && com.claudemod.director.ClaudeLife.dayHere(level)) continue; // (by day, only what lies open to the sky; was 8 and up: a room's cells by its doorway, lit by the day through it, were passed over, and the night has them dark)
             candidates.add(above.immutable());
         }
         candidates.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
-        List<BlockPos> picked = new ArrayList<>();
-        for (BlockPos c : candidates) {
+        List<BlockPos> picked = new ArrayList<>(); java.util.Set<BlockPos> lit = new java.util.HashSet<>();
+        for (BlockPos c : candidates) { // (was: 6 apart in a straight line, through walls: the room next door, 4 off behind its wall, got none)
             if (picked.size() >= want) break;
-            boolean spaced = true;
-            for (BlockPos q : picked) if (q.distSqr(c) < 36) { spaced = false; break; }
-            if (spaced) picked.add(c);
+            if (lit.contains(c)) continue;
+            picked.add(c); torchReach(level, c, lit);
         }
+        if (!candidates.isEmpty()) ClaudeMod.LOGGER.info("[Claude light] {} dark floor cell(s) within {} of {}: {} torch spot(s), each where no torch before it reaches: {}{} (ClaudeLife.darkSpots)", candidates.size(), r, center.toShortString(), picked.size(), picked.stream().map(BlockPos::toShortString).collect(java.util.stream.Collectors.joining("; ")), candidates.stream().anyMatch(c -> !lit.contains(c)) ? "; more dark is left past these (the count asked for is used up)" : "");
         return picked;
     }
 
@@ -14549,6 +14576,7 @@ public final class ClaudeLife {
         if ("replace".equals(change) && g.ongoingSetTick != g.tickCount) g.prefs.remove("ongoing_job");
         g.stoppedTick = g.tickCount; // and any plan he was mid-way through thinking up is stale
         { List<Skills.Step> q0 = com.claudemod.entity.life.LessonWords.unaskedGive(g, player, queue, goal); if (q0 != queue) { queue.clear(); queue.addAll(q0); } } // (in a lesson: a give only when their words ask for it; 15:50 the planner's own "and hand it to them" gave away 10 he never mined)
+        queue.replaceAll(s0 -> Receiver.plain(player, s0)); // ("X to me" is the ordinary give, their errand's)
         change = byUrgency(g, player, queue, change);
         { List<Skills.Step> rest = Errand.take(g, player, queue, change); // their give asks: one errand (what's on him now, the rest made and brought in one delivery), a new ask merged into the open one as it comes (live 04:31: a pick, stone picks, food, torches in a row walked him 217 blocks with 65 torches on him)
           if (rest == null) { g.commandActive = true; g.awaitingAnswerUntil = 0; g.staying = false; endStopHold(g, "a job from them"); ClaudeMod.LOGGER.info("[Claude command] merged into their open errand, nothing else asked (ClaudeLife.command)"); return; }
@@ -14874,7 +14902,7 @@ public final class ClaudeLife {
                 return;
             }
             // Their ask is done: don't let his own planning turn it into a bigger project. He sticks with them until the next ask.
-            if (wanted == null && !asked) open[0] = g.playerGoal;
+            if (wanted == null) open[0] = g.playerGoal; // (a find or a look-up that was their whole ask is finished by its answer, and his report says so; one that was the first step of a job isn't: chat 15, 02:10 12-12, "going to find a villager near your base first", the find ran, the job was closed)
             g.playerGoal = "done (" + g.playerGoal + "): stay with them and wait for their next ask";
         }
         final boolean laterLeg = open[0] != null && openAsks != null && openAsks.get(g.getUUID()) instanceof Object[] a0 && open[0].equals(a0[0]); // (a leg of an ask his report left open before)
@@ -15074,12 +15102,26 @@ public final class ClaudeLife {
     public static boolean reopen(ClaudeEntity g, ServerPlayer player, String open, String said) {
         if (g.commandActive || !g.playerGoal.equals("done (" + open + "): stay with them and wait for their next ask")) { ClaudeMod.LOGGER.info("[Claude command] his report says \"{}\" isn't met yet, but they have moved him on since (their goal now: \"{}\"): left closed (ClaudeLife.reopen)", open, g.playerGoal); return false; }
         if (openAsks == null) openAsks = new java.util.HashMap<>();
-        int legs = openAsks.get(g.getUUID()) instanceof Object[] a && open.equals(a[0]) ? (Integer) a[1] : 0;
-        if (legs >= OPEN_LEGS) { ClaudeMod.LOGGER.info("[Claude command] his report says \"{}\" isn't met yet after {} legs of his own: it stands as he reported it (\"{}\"), theirs to send him on (ClaudeLife.reopen)", open, legs, said); return false; }
-        openAsks.put(g.getUUID(), new Object[] {open, legs + 1});
+        Object[] was = openAsks.get(g.getUUID()) instanceof Object[] a && open.equals(a[0]) ? a : null;
+        int legs = was != null ? (Integer) was[1] : 0; boolean theirGoal = was != null && was.length > 2;
+        if (legs >= OPEN_LEGS) {
+            if (theirGoal) { openAsks.remove(g.getUUID()); g.playerGoal = open; g.playerGoalTick = g.tickCount; } // (a goal of theirs stands till they change it, as it always did: his own plans carry it from here)
+            ClaudeMod.LOGGER.info("[Claude command] his report says \"{}\" isn't met yet after {} legs of his own: {} (\"{}\") (ClaudeLife.reopen)", open, legs, theirGoal ? "it stays their goal, his plans toward it his own from here" : "it stands as he reported it, theirs to send him on", said); return false; }
+        openAsks.put(g.getUUID(), theirGoal ? new Object[] {open, legs + 1, true} : new Object[] {open, legs + 1});
         g.playerGoal = open; g.playerGoalTick = g.tickCount; g.nextPlanTick = g.tickCount;
         ClaudeMod.LOGGER.info("[Claude command] his report says their ask isn't met yet (\"{}\"): \"{}\" stays open, his planner's next steps run as their job (leg {} of up to {}) (ClaudeLife.reopen)", said, open, legs + 1, OPEN_LEGS);
         return true;
+    }
+    /**
+     * Their ask that his reply took as a goal with no steps of its own ("sure, where's your base?", then his planner's "place lectern"):
+     * open from the start, so his planner's steps toward it run as their job like those after a report that leaves it open.
+     * (Bench 15 by chat, 02:31 12-12: his plan's "place lectern" for their librarian was "no full block to bridge with (place on my
+     * own is a bridge)", and 02:12 a place_at beside the villager "on my own guess is litter"; the pack bench's 102: his own give "unasked".)
+     */
+    public static void openAsk(ClaudeEntity g, String goal) {
+        if (openAsks == null) openAsks = new java.util.HashMap<>();
+        openAsks.put(g.getUUID(), new Object[] {goal, 1, true});
+        ClaudeMod.LOGGER.info("[Claude command] their ask came as a goal with no steps (\"{}\"): open, his planner's next steps run as their job (leg 1 of up to {}) (ClaudeLife.openAsk)", goal, OPEN_LEGS);
     }
     /** His planner's steps while their ask stands open by his own report: run as their job, so the report at their end judges the ask again. */
     public static void openLeg(ClaudeEntity g, ServerPlayer player) {

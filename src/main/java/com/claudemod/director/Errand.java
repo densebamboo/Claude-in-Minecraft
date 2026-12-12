@@ -119,7 +119,7 @@ public final class Errand {
     public static List<Skills.Step> take(ClaudeEntity g, ServerPlayer player, List<Skills.Step> queue, String change) {
         ServerLevel level = g.serverLevel();
         List<Item> giveItems = new ArrayList<>();
-        for (Skills.Step s : queue) if (s.skill().equals("give")) { Item it = resolve(g, s.target()); if (it != null) giveItems.add(it); }
+        for (Skills.Step s : queue) if (s.skill().equals("give") && Receiver.name(player, s.target()) == null) { Item it = resolve(g, s.target()); if (it != null) giveItems.add(it); } // (a give to another player by name isn't their errand: Receiver's)
         if (giveItems.isEmpty()) return queue;
         State e = open().get(g.getUUID());
         if (e != null && stale(g, e)) { close(g, e, "nothing of it queued and nothing asked for " + (g.tickCount - e.lastAsk) / 20 + " s: a new errand"); e = null; }
@@ -128,7 +128,7 @@ public final class Errand {
         e.lastAsk = g.tickCount;
         List<Skills.Step> rest = new ArrayList<>(); int at = -1; List<String> took = new ArrayList<>();
         for (Skills.Step s : queue) {
-            if (s.skill().equals("give")) {
+            if (s.skill().equals("give") && Receiver.name(player, s.target()) == null) {
                 Item it = resolve(g, s.target());
                 if (it == null) { rest.add(s); ClaudeMod.LOGGER.info("[Claude errand #{}] \"give {}\" names no item: left to the give skill to say so (Errand.take)", e.id, s.target()); continue; }
                 if (at < 0) at = rest.size();

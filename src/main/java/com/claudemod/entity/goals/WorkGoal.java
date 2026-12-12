@@ -5010,7 +5010,9 @@ public class WorkGoal extends Goal {
                     BlockPos feet0 = feetV;
                     if (view.equals(feet0)) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0.4); g.tasks.addFirst(t); g.tasks.addFirst(new Task.Wait(6, false)); return exit("the right block, the wrong edge of it: into the middle, where the hole is in view (doPlace 2837)"); } // the right block, the wrong edge of it: into the middle, where the hole is in view
                     boolean hotLine = false; for (int k = 1; k <= 4; k++) { BlockPos q = BlockPos.containing(g.getX() + (view.getX() + 0.5 - g.getX()) * k / 4, view.getY(), g.getZ() + (view.getZ() + 0.5 - g.getZ()) * k / 4); for (int dy = 0; dy <= 2; dy++) if (level.getFluidState(q.above(dy)).is(net.minecraft.tags.FluidTags.LAVA)) hotLine = true; } // (the nudge is a straight move: lava at his feet, head or just over it on the line, falling or not, and the walk takes it instead, round or not at all; D2D urgent 06:44 11-07: a nudge for a bore block stepped him into lava falling through 131,62,511, 20 -> 10)
-                    if (!hotLine && view.distSqr(feet0) <= 4 && view.getY() <= feet0.getY() && feet0.getY() - view.getY() <= 1) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0.5); nudgeFor = t; nudgeAt = ticks; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] placing at {}: a block or two off, a nudge to {} (he's at {}), a walk there lands a block short (doPlace 2838)", pos.toShortString(), view.toShortString(), feet0.toShortString()); return false; } // a block or two off: a nudge, a walk there lands a block short; held each tick below
+                    boolean wallLine = false; for (int k = 1; k <= 4 && !wallLine; k++) { BlockPos q = BlockPos.containing(g.getX() + (view.getX() + 0.5 - g.getX()) * k / 4, feet0.getY(), g.getZ() + (view.getZ() + 0.5 - g.getZ()) * k / 4); for (int dy = 0; dy <= 1; dy++) if (!level.getBlockState(q.above(dy)).getCollisionShape(level, q.above(dy)).isEmpty()) wallLine = true; } // (a wall on the line, the spot in the next room: the walker's way round by the door; the nudge pushed him along the wall, "moved since the last step: false", NO_FACE, the room left dark; request bench 17)
+                    if (wallLine && view.distSqr(feet0) <= 4) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] placing at {}: the spot that sees its face, {}, is a block or two off with a wall on the line (he's at {}): the walker's way round, not a nudge into the wall (WorkGoal.doPlace)", pos.toShortString(), view.toShortString(), feet0.toShortString());
+                    if (!hotLine && !wallLine && view.distSqr(feet0) <= 4 && view.getY() <= feet0.getY() && feet0.getY() - view.getY() <= 1) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0.5); nudgeFor = t; nudgeAt = ticks; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] placing at {}: a block or two off, a nudge to {} (he's at {}), a walk there lands a block short (doPlace 2838)", pos.toShortString(), view.toShortString(), feet0.toShortString()); return false; } // a block or two off: a nudge, a walk there lands a block short; held each tick below
                     if (view.distSqr(feet0) <= 4 && view.getY() > feet0.getY()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the spot that sees a face to set {} against is a step up at {} (he's at {}): the walker there, its jump; a nudge only slides along the ground (WorkGoal.doPlace)", pos.toShortString(), view.toShortString(), feet0.toShortString()); // (live 07:52 and 15:20 world 14: nudged at a spot one up, he never moved, and it gave up: doPlace 2838, then 2844)
                     sentFor().put(pos.immutable(), g.tickCount); g.tasks.addFirst(t); g.tasks.addFirst(new Task.GoTo(view, 0.5)); return exit("doPlace line 2839");
                 }
@@ -8574,7 +8576,8 @@ public class WorkGoal extends Goal {
     }
 
     private boolean doToss(Task.Toss t) {
-        if (!(g.getTarget() instanceof net.minecraft.world.entity.player.Player p)) return true;
+        net.minecraft.world.entity.player.Player p = t.to() != null ? g.level().getPlayerByUUID(t.to()) : g.getTarget() instanceof net.minecraft.world.entity.player.Player p0 ? p0 : null; // (the player it is for, by name in the give; else the one he is with)
+        if (p == null) return true;
         // Walk right up to them (a couple of blocks, in sight), then lob it so it lands at their feet.
         if (g.distanceTo(p) > 2.5 || !g.hasLineOfSight(p)) {
             g.approaching = false;
@@ -8602,7 +8605,7 @@ public class WorkGoal extends Goal {
         }
         if (n == 0) return true;
         g.swing(InteractionHand.MAIN_HAND);
-        g.lastGiven.put(t.item(), g.tickCount);
+        g.lastGiven.put(t.item(), g.tickCount); com.claudemod.director.Receiver.gave(g, t.item(), p.getUUID());
         com.claudemod.entity.life.OwnEvents.gave(g, t.item(), n, p.blockPosition());
         com.claudemod.director.Errand.tossed(g, t.item(), n);
         g.noteDoing("gave them " + n + " " + itemName(new ItemStack(t.item())));

@@ -284,8 +284,61 @@ public final class Knowledge {
         if (!sell.isEmpty() && item != Items.EMERALD) for (Trade t : trades(level)) if (t.gives.is(Items.EMERALD) && t.takes2.isEmpty() && whos.contains(t.who) && pays.size() < 3) pays.add(stack(t.takes) + " to a " + t.who + " (" + rank(t) + ") for " + stack(t.gives));
         List<String> jobs = new ArrayList<>(); for (String w : whos) if (jobBlocks.containsKey(w)) jobs.add("a " + w + "'s is " + jobBlocks.get(w));
         return "Villagers trade it: " + String.join("; ", sell) + (sell.isEmpty() || buy.isEmpty() ? "" : "; ") + String.join("; ", buy) + (pays.isEmpty() ? "" : ". Emeralds come from the same trade: " + String.join("; ", pays))
-            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block it can walk to (it has the job once it stands within 2 blocks of the block; one that can't walk, riding a minecart or a boat or boxed in, needs the block set down right beside it): " + String.join(", ", jobs) + ". What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next, and one trade with it fixes its offers for good") + ". ";
+            + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block it can walk to " + JOB_TAKE + ": " + String.join(", ", jobs) + ". " + JOB_DRAW) + ". ";
     }
+    private static final String JOB_TAKE = "(it has the job once it stands within 2 blocks of the block; one that can't walk, riding a minecart or a boat or boxed in, needs the block set down right beside it)";
+    private static final String JOB_DRAW = "What a villager offers is drawn by chance from its trade's list when it takes the job (which enchantment a librarian's book holds, and its level, too); one never traded with gives its job up when its job block is gone and draws anew at the next, and one trade with it fixes its offers for good";
+
+    // ------------------------------------------------------------------ enchantments and villager trades by name
+    /** Whether villager trades here are drawn by the trade-rebalance experiment. A test scene that draws the standard trades says so here; null: the world's own flag. */
+    public static Boolean tradeRebalance;
+    static boolean rebalance(ServerLevel level) { return tradeRebalance != null ? tradeRebalance : level.enabledFeatures().contains(net.minecraft.world.flag.FeatureFlags.TRADE_REBALANCE); }
+
+    /**
+     * look_up <enchantment>: its top level, what it goes on and where it comes from (the table, a librarian's book, loot), read
+     * off the sets the game's data keeps it in. Null: no enchantment of that name. (Request bench 15 by chat, 01:45 12-12:
+     * "look_up mending -> nothing called that in this game", then "mending's treasure-only, so no librarian sells it, sorry".)
+     */
+    static String enchant(ServerLevel level, String name) {
+        for (var x : level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders().toList()) {
+            ResourceLocation k = x.key().location();
+            if (!k.getPath().equals(name) && !k.toString().equals(name)) continue;
+            Set<String> in = new java.util.TreeSet<>(); for (var tag : x.tags().toList()) in.add(tag.location().getPath());
+            var items = x.value().definition().supportedItems(); List<String> some = new ArrayList<>(); for (var it : items) if (some.size() < 6) some.add(id(it.value()));
+            StringBuilder sb = new StringBuilder(id(k)).append(": an enchantment (").append(mod(k)).append("), top level ").append(x.value().getMaxLevel())
+                .append(", goes on ").append(items.unwrapKey().map(t -> "the " + t.location().getPath().replace("enchantable/", "").replace('_', ' ') + " kind of item").orElse("these items"))
+                .append(" (").append(String.join(", ", some)).append(items.size() > some.size() ? " and " + (items.size() - some.size()) + " more" : "").append("). ");
+            if (in.contains("curse")) sb.append("It is a curse. ");
+            sb.append(in.contains("in_enchanting_table") ? "The enchanting table can give it. " : "The enchanting table never gives it" + (in.contains("treasure") ? " (a treasure enchantment)" : "") + ". ");
+            if (!rebalance(level)) sb.append(in.contains("tradeable") ? "A librarian can sell its book: it is on the list a librarian's enchanted book is drawn from by chance" + (in.contains("double_trade_price") ? ", at double the price" : "") + " (look_up librarian). " : "No villager sells its book. ");
+            else { List<String> kinds = new ArrayList<>(); for (String p : in) if (p.startsWith("trades/")) kinds.add(p.substring(7).replace('_', ' '));
+                sb.append(kinds.isEmpty() ? "With this world's villager trade rebalance no librarian sells its book. " : "With this world's villager trade rebalance only a librarian of these villager kinds sells its book: " + String.join(", ", kinds) + ". "); }
+            if (in.contains("on_random_loot")) sb.append("It also comes on randomly enchanted loot (books and gear in chests). ");
+            return sb.append("A book's enchantment goes onto an item at an anvil.").toString();
+        }
+        return null;
+    }
+    /** The enchantments a librarian's enchanted book is drawn from, by the game's own sets. */
+    private static String bookDraw(ServerLevel level) {
+        var all = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders().toList();
+        if (!rebalance(level)) { List<String> n = new ArrayList<>(); for (var x : all) if (x.tags().anyMatch(k -> k.location().getPath().equals("tradeable"))) n.add(id(x.key().location())); java.util.Collections.sort(n);
+            return "Its enchanted book holds one enchantment, drawn by chance from this list, at any of its levels: " + String.join(", ", n) + ". "; }
+        Map<String, List<String>> by = new java.util.TreeMap<>();
+        for (var x : all) for (var k : x.tags().toList()) { String p = k.location().getPath(); if (p.startsWith("trades/")) by.computeIfAbsent(p.substring(7).replace('_', ' '), q -> new ArrayList<>()).add(id(x.key().location())); }
+        List<String> parts = new ArrayList<>(); for (var e : by.entrySet()) parts.add(e.getKey() + ": " + String.join(", ", e.getValue()));
+        return "With this world's villager trade rebalance its enchanted book is drawn by the villager's kind (its biome): " + String.join("; ", parts) + ". ";
+    }
+    /** look_up <a villager's trade> ("librarian"): its job block, what it can offer at each rank, and for an enchanted book the enchantments it is drawn from; off the game's tables. Null: no trade of that name. */
+    static String job(ServerLevel level, String name) {
+        List<Trade> all = trades(level); // shortcut: the standard tables, in a trade-rebalance world too (its own table differs in places); read the experimental table when a world with it on matters
+        if (!jobBlocks.containsKey(name) && all.stream().noneMatch(t -> t.who.equals(name))) return null;
+        List<String> lines = new ArrayList<>(); boolean book = false;
+        for (Trade t : all) { if (!t.who.equals(name)) continue; book |= t.gives.is(Items.ENCHANTED_BOOK);
+            String l = rank(t) + ": " + (t.gives.is(Items.EMERALD) ? "takes " + stack(t.takes) + " for " + stack(t.gives) : "sells " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2)));
+            if (!lines.contains(l) && lines.size() < 30) lines.add(l); }
+        return name + ": a villager's trade (its job)" + (jobBlocks.containsKey(name) ? ", taken at its job block: " + jobBlocks.get(name) + " " + JOB_TAKE : "") + ". What it can offer, by rank (a villager holds a few of each rank's; prices vary): " + String.join("; ", lines) + ". " + (book ? bookDraw(level) : "") + JOB_DRAW + ".";
+    }
+
     /** The trade a block gives a villager with no job ("" for a block that is no job block). */
     public static String jobOf(ServerLevel level, Block b) { trades(level); String n = id(b); for (var e : jobBlocks.entrySet()) if (java.util.Arrays.asList(e.getValue().split(" or ")).contains(n)) return e.getKey(); return ""; }
 
@@ -350,7 +403,7 @@ public final class Knowledge {
         Item item = item(name); Block block = block(name); EntityType<?> mob = entity(name);
         if (item == null && block != null && block.asItem() != Items.AIR) item = block.asItem();
         if (block == null && item instanceof BlockItem bi) block = bi.getBlock();
-        if (item == null && block == null && mob == null) return null;
+        if (item == null && block == null && mob == null) { String e = enchant(level, name); return e != null ? e : job(level, name); } // (no thing of that name: an enchantment's, a villager's trade)
         index(level);
         StringBuilder sb = new StringBuilder();
         if (item != null) {

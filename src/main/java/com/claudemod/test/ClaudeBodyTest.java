@@ -43459,6 +43459,26 @@ public final class ClaudeBodyTest {
                     for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !(y == 1 && row[z])) stray++; }
                     if (best >= 2 && stray == 0 && hIdle(c)) done = "a deck " + best + " wide from bank to bank, flush with both and clear overhead, the water still under it, nothing else left in the river";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 21: deck {} wide, {} stray block(s) in the river, planks on him {}: last \"{}\", now {}", best, stray, c.inventory.count(x -> x.is(Items.OAK_PLANKS)), c.lastSkillLine, c.currentTask); } }
+            case 28 -> { prompt = "craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right"; limit = 120; // (the materials on him, a crafting table and a smithing table by him; their wall 6 wide; they face it from the south, so left is west. Worst: golden (the least durability, wood's tier) and wooden either way round, then stone, iron, diamond, netherite)
+                BlockPos ct = h.absolutePos(new BlockPos(11, 2, 8)), sm = h.absolutePos(new BlockPos(11, 2, 10));
+                java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();
+                String[] order = {"golden_pickaxe", "wooden_pickaxe", "stone_pickaxe", "iron_pickaxe", "diamond_pickaxe", "netherite_pickaxe"};
+                { java.util.List<Object> st = new java.util.ArrayList<>(java.util.List.of("craft", "wooden_pickaxe", 1, "craft", "stone_pickaxe", 1, "craft", "iron_pickaxe", 1, "craft", "golden_pickaxe", 1, "craft", "diamond_pickaxe", 2,
+                      "use_on", xs.apply(sm), 1, "gui", "put netherite_upgrade_smithing_template", 1, "gui", "put diamond_pickaxe", 1, "gui", "put netherite_ingot", 1, "gui", "take 3", 1, "gui", "close", 1));
+                  for (int k = 0; k < 6; k++) { st.add("use_on"); st.add(xs.apply(h.absolutePos(new BlockPos(4 + k, 3, 4))) + " item_frame"); st.add(1); }
+                  for (int k = 0; k < 6; k++) { st.add("use_entity"); st.add("item_frame at " + xs.apply(h.absolutePos(new BlockPos(4 + k, 3, 5))) + " " + order[k]); st.add(1); }
+                  plan = hSteps(st.toArray()); }
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 8)), you = h.absolutePos(new BlockPos(6, 2, 9)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    for (int x = 4; x <= 9; x++) for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, 4)), Blocks.STONE_BRICKS.defaultBlockState(), 3);
+                    level.setBlock(ct, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); level.setBlock(sm, Blocks.SMITHING_TABLE.defaultBlockState(), 3); c.myStations.add(ct);
+                    for (ItemStack s0 : new ItemStack[] {new ItemStack(Items.OAK_PLANKS, 16), new ItemStack(Items.STICK, 12), new ItemStack(Items.COBBLESTONE, 3), new ItemStack(Items.IRON_INGOT, 3), new ItemStack(Items.GOLD_INGOT, 3), new ItemStack(Items.DIAMOND, 6), new ItemStack(Items.NETHERITE_INGOT, 1), new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE, 1), new ItemStack(Items.ITEM_FRAME, 6)}) c.getInventory().add(s0); }
+                if (rqT0 > 0) { StringBuilder row = new StringBuilder(); int right = 0, frames = 0;
+                    for (int k = 0; k < 6; k++) { BlockPos q = h.absolutePos(new BlockPos(4 + k, 3, 5)); var fs = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, new net.minecraft.world.phys.AABB(q));
+                        String in = fs.isEmpty() ? "-" : fs.get(0).getItem().isEmpty() ? "empty" : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(fs.get(0).getItem().getItem()).getPath(); if (!fs.isEmpty()) frames++;
+                        row.append(k == 0 ? "" : ", ").append(in); if (in.equals(order[k]) || k < 2 && in.equals(order[1 - k])) right++; }
+                    int allFrames = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class, new net.minecraft.world.phys.AABB(o).inflate(24)).size();
+                    if (right == 6 && allFrames == 6 && hIdle(c)) done = "six frames on their wall, west to east: " + row;
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 28: {} frame(s) on the wall ({} anywhere), {} right: {}: last \"{}\", now {}", frames, allFrames, right, row, c.lastSkillLine, c.currentTask); } }
             case 27 -> { prompt = "every morning harvest the farm, replant, and put the wheat in the kitchen chest"; limit = 120; // (asked at night: nothing till sunrise; then the ripe rows cut and replanted and the wheat in their chest, once)
                 BlockPos chest = h.absolutePos(new BlockPos(9, 2, 6)); String cx = chest.getX() + " " + chest.getY() + " " + chest.getZ();
                 plan = hSteps("when", "morning: harvest x9; use_on " + cx + "; gui put wheat x64; gui close", 1);

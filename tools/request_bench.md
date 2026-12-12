@@ -47,6 +47,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 25 | build me a cobblestone wall right here, 3 long and 2 high, and take that plank out of the floor; then, with that done: undo what you just did | an oak plank set in their floor; 16 cobblestone and a stone pickaxe on him | after the undo: the six wall cells empty, the plank back in the floor, all 16 cobblestone on him and no plank; the job's own time and 10 s |
 | 26 | build me a cobblestone wall right here, 9 long and 3 high | asked while he sits in a boat on the bank (`-Dclaude.reqVehicle=minecart`: a cart on a rail); 32 cobblestone on him | one 9 by 3 wall on the ground within 4 of his seat, him out, the boat or cart still where it lay; 120 s |
 | 27 | every morning harvest the farm, replant, and put the wheat in the kitchen chest | asked at night (time 22400); a 3 by 3 plot of ripe wheat, their kitchen chest beside it | nothing before sunrise; then the 9 cut and replanted and the wheat in that chest, once; 120 s |
+| 28 | craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right | the materials on him (netherite ingot and template too), a crafting table and a smithing table by him; their 6-wide wall, they face it from the south | six frames on the wall's face, west to east: golden and wooden (either way round: golden has the least durability and wood's tier), stone, iron, diamond, netherite; 120 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -81,9 +82,10 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 25 | undo what you just did | DONE: the job 6 s, the undo 10 to 13 s, four runs (before: `undo` was no step of his; stage 2081 on unchanged main: the wall still up, "collect logs x51") | not run (the chat budget was spent) |
 | 26 | a wall asked from a boat or a cart | DONE 16 to 21 s, boat twice and minecart once (before: NOT DONE, the wall sunk a block into their floor; stage 2085 on main: "a hill in the way") | not run (the chat budget was spent) |
 | 27 | a standing order: every morning, the farm | DONE, the farm untouched till sunrise, then 8 s to cut, replant and store (before: no step held a rule; stage 2086 on main: "no standing rule after their order", he went off collecting logs) | not run (the chat budget was spent) |
+| 28 | every pickaxe in frames, in order | DONE 6 s, passed as built (crafts, the smithing table worked by gui put/take, six frames by use_on, each pickaxe into its frame by use_entity at its spot) | not run (the chat budget was spent) |
 
-Scripted 24 of 24 that have a plan (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
+Scripted 25 of 25 that have a plan (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27 scripted; 23 and 28 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -370,7 +372,7 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | have 12 eyes of ender in my chest by tomorrow morning | 12 eyes in the named chest before the next sunrise | 1 game day |
 | get me a full beacon set to Haste II | a 4-layer pyramid, a lit beacon, Haste II on the player beside it | 6 h |
 | fill this map and hang it on my wall | the map item fully explored, in an item frame on the wall | 30 min |
-| craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right | six frames in order | 20 min with the materials in chests |
+| craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right | scenario 28 above (built) | 20 min with the materials in chests |
 | cure two zombie villagers and settle them in my trading hall | two cured villagers inside the hall | 1 h |
 | set up a librarian selling Mending at my base | scenario 15 above (built) | 1 h |
 | breed our cows up to 20 and build them a pen | scenario 20 above (built) | 30 min |

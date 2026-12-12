@@ -42688,7 +42688,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 2084 (12-12, read off stage 2082's and the bench's logs: "steps ran out but there's no cobblestone_wall yet: keeping at \"build me a cobblestone wall right here, 3 long\"", and for the door "no piston yet"): an order naming a thing he built into the world stayed open after its steps ran out clean, because no item of that name was on him or handed over, and his planner was sent at a finished job. A thing built is not owed by hand: the order closes. */
-    private static int s2084At;
+    private static int s2084At; private static final java.util.Set<BlockPos> rq24Crops = new java.util.HashSet<>(), rq24Set = new java.util.HashSet<>(); // (bench 24: the crops standing, to log one that goes)
     private static boolean st2084(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
         if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Consent.reset(c); s2084At = 0; }
@@ -42785,7 +42785,7 @@ public final class ClaudeBodyTest {
             for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z));
                 if (q.equals(mid)) { level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); continue; }
                 level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3);
-                if (!q.equals(bare)) level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 3); }
+                if (!q.equals(bare)) level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 2 | 16); } // (no shape update for the crops: the arena was cleared this same tick and its light is still stale where the last scene's roof stood, and a crop asked to re-check in a dark cell pops; after 61 its stone roof cost 13 of the 23)
             c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 4)); }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] < 50) return true;
@@ -43206,10 +43206,16 @@ public final class ClaudeBodyTest {
                     for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); boolean tr = false; for (BlockPos b : bare) if (b.equals(q)) tr = true;
                         if (q.equals(mid)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
                         else if (tr) level.setBlock(q, Blocks.DIRT.defaultBlockState(), 3);
-                        else { level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, Integer.getInteger("claude.reqWheat", 3)), 3); } }
-                    c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.WOODEN_HOE)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 8)); }
+                        else { level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, Integer.getInteger("claude.reqWheat", 3)), 2 | 16); rq24Set.add(q.above().immutable()); } }
+                    c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.WOODEN_HOE)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 8)); rq24Crops.clear();
+                    for (BlockPos q : rq24Set) if (!(level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.CropBlock)) ClaudeMod.LOGGER.info("[Claude bench] request 24: at the scene's end the crop cell {} holds {}, raw light {} (stale in this tick where the last scene's blocks stood: 8 and a crop's checks, bench 24 after 8)", q.toShortString(), level.getBlockState(q).getBlock().getName().getString(), level.getRawBrightness(q, 0)); }
+                if (t[0] > 10 && rqT0 == 0) for (BlockPos q : new java.util.ArrayList<>(rq24Set)) if (!(level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.CropBlock)) { rq24Set.remove(q); // (a crop of the scene gone before the ask: what stands there and round it)
+                    StringBuilder nb = new StringBuilder(); for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) nb.append(d.getName()).append(' ').append(level.getBlockState(q.relative(d)).getBlock().getName().getString()).append("; ");
+                    ClaudeMod.LOGGER.info("[Claude bench] request 24: the scene's crop at {} is gone before the ask (stage tick {}, raw light there {}): {} there now, by it: {}block entity {}", q.toShortString(), t[0], level.getRawBrightness(q, 0), level.getBlockState(q).getBlock().getName().getString(), nb, level.getBlockEntity(q)); }
                 if (rqT0 > 0) { int crops = 0, land = 0; boolean wet = level.getFluidState(mid).isSource() && level.getFluidState(mid).is(net.minecraft.tags.FluidTags.WATER);
-                    for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (q.equals(mid)) continue; if (level.getBlockState(q).is(Blocks.FARMLAND)) land++; if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++; }
+                    for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (q.equals(mid)) continue; if (level.getBlockState(q).is(Blocks.FARMLAND)) land++;
+                        boolean crop = level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock; if (crop) crops++;
+                        if (crop) rq24Crops.add(q.above()); else if (rq24Crops.remove(q.above())) ClaudeMod.LOGGER.info("[Claude bench] request 24: the crop at {} is gone ({} there now, {} under it) {} s in: him at {}, doing {}, queued {}, his last \"{}\", entities by it {}", q.above().toShortString(), level.getBlockState(q.above()).getBlock().getName().getString(), level.getBlockState(q).getBlock().getName().getString(), (t[0] - rqT0) / 20, c.blockPosition().toShortString(), c.currentTask, c.tasks, c.lastSkillLine, level.getEntities((net.minecraft.world.entity.Entity) null, new net.minecraft.world.phys.AABB(q.above()).inflate(2), e -> true).stream().map(e -> e.getType().toShortString() + "@" + e.blockPosition().toShortString()).toList()); } // (a crop that vanished with no line of his: request 24 after 8, 12-12)
                     if (wet && land == 24 && crops == 24 && hIdle(c)) done = "the water back in its middle, all 24 cells tilled and planted";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 24: water in the middle {}, {} of 24 cells farmland, {} planted: last \"{}\", now {}", wet, land, crops, c.lastSkillLine, c.currentTask); } }
             case 23 -> { prompt = "sort all my chests by type"; limit = 120; // (their three chests in a row, each a mix of blocks, metal and food; scripted: the clicks a player makes, chest by chest: out what doesn't belong, in what does)

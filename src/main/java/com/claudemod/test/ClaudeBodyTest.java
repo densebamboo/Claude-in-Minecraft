@@ -11491,6 +11491,11 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2135: return st2135(stage, t, c, h, level, mock);
+            case 2136: return st2136(stage, t, c, h, level, mock);
+            case 2137: return st2137(stage, t, c, h, level, mock);
+            case 2138: return st2138(stage, t, c, h, level, mock);
+            case 2139: return st2139(stage, t, c, h, level, mock);
             case 2134: return st2134(stage, t, c, h, level, mock);
             case 2132: return st2132(stage, t, c, h, level, mock);
             case 2133: return st2133(stage, t, c, h, level, mock);
@@ -44596,6 +44601,166 @@ public final class ClaudeBodyTest {
                 pass(stage, t, "the stopped route's last leg walked to: " + String.format("%.1f", s2134Min) + " off it when it ended"); return true;
             }
             check(t[0] < 10 + 20 * 15, "the leg 2.0 ahead not ended in 15 s (" + String.format("%.1f", s2134Min) + " off at best)");
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- stages 2135-2139: a village's houses walked for their chests and beds
+    /** Live 12:46-12:54 12-12 World 20: two 200+ block trips to one village (village_beds "no free bed in view" at its edge three times, then village_iron), "loot blacksmith -> no chest in view: walking the blacksmith" one GoTo 4 off the dirt path under his feet (5 blocks, 1.2 s), "walked the blacksmith" and the village off his iron plans: no house walked into, no chest opened, no bed found. The scene: three closed oak houses on flat grass (no windows, doors shut, none facing him: A 8 east door east, B door south, C door north), a bell by him, a wall of each seen. */
+    private static final StringBuilder sVilSaid = new StringBuilder(); private static int sVilT0 = -1, sVilWalls; private static BlockPos[] sVilIn;
+    /** An oak house 5x5 round its middle `in` (3x3 inside, 3 high, a plank roof, a cobble floor), its door in the wall toward `door`, its piece on the test list. */
+    private static void vilHouse(ServerLevel level, BlockPos in, net.minecraft.core.Direction door) {
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+            boolean wall = Math.abs(dx) == 2 || Math.abs(dz) == 2;
+            level.setBlock(in.offset(dx, -1, dz), Blocks.COBBLESTONE.defaultBlockState(), 2);
+            for (int y = 0; y <= 2; y++) level.setBlock(in.offset(dx, y, dz), (wall ? Blocks.OAK_PLANKS : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(in.offset(dx, 3, dz), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+        }
+        BlockPos d = in.relative(door, 2); var ds = Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, door);
+        level.setBlock(d, ds.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER), 2);
+        level.setBlock(d.above(), ds.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
+        com.claudemod.director.Structures.testPieces().add(new com.claudemod.director.Structures.Piece("village_plains", net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(in.offset(-2, -1, -2), in.offset(2, 3, 2))));
+    }
+    private static void vilTickets(GameTestHelper h, ServerLevel level) { for (int cx = -1; cx <= 2; cx++) for (int cz = -1; cz <= 2; cz++) { BlockPos q = h.absolutePos(new BlockPos(cx * 16, 3, cz * 16)); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); } }
+    /** The village's walls, floors and doors standing (planks, cobble, doors in the houses' boxes). */
+    private static int vilWalls(ServerLevel level, int houses) { int n = 0; for (int i = 0; i < houses; i++) for (BlockPos q : BlockPos.betweenClosed(sVilIn[i].offset(-2, -1, -2), sVilIn[i].offset(2, 3, 2))) { var s = level.getBlockState(q); if (s.is(Blocks.OAK_PLANKS) || s.is(Blocks.COBBLESTONE) || s.is(Blocks.OAK_DOOR)) n++; } return n; }
+    private static void vilChest(ServerLevel level, BlockPos p, ItemStack... items) { level.setBlock(p, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) for (int i = 0; i < items.length; i++) box.setItem(i, items[i]); }
+    private static void vilBed(ServerLevel level, BlockPos head) { var st = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH); level.setBlock(head.south(), st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3); }
+    /** The scene (see above) with the first `houses` houses, him at (2, 2, 8) facing `yaw`. */
+    private static void vilStart(ClaudeEntity c, ServerPlayer[] mock, GameTestHelper h, ServerLevel level, int houses, float yaw) {
+        c.prefs.put("stay_close", "no"); c.commandActive = false; sVilSaid.setLength(0); sVilT0 = -1; com.claudemod.director.ClaudeLife.bedsSeen(c).clear();
+        for (int x = -4; x <= 24; x++) for (int z = -2; z <= 22; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.STONE.defaultBlockState(), 2); level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int yy = 2; yy <= 9; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), Blocks.AIR.defaultBlockState(), 2); }
+        sVilIn = new BlockPos[] {h.absolutePos(new BlockPos(10, 2, 8)), h.absolutePos(new BlockPos(10, 2, 16)), h.absolutePos(new BlockPos(18, 2, 8))};
+        var dirs = new net.minecraft.core.Direction[] {net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.NORTH};
+        for (int i = 0; i < houses; i++) vilHouse(level, sVilIn[i], dirs[i]);
+        BlockPos bell = h.absolutePos(new BlockPos(3, 2, 5)), me = h.absolutePos(new BlockPos(2, 2, 8)); level.setBlock(bell, Blocks.BELL.defaultBlockState(), 2);
+        c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+        c.setHealth(20); c.getFoodData().setFoodLevel(20); level.setDayTime(1000);
+        c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(yaw); c.setYHeadRot(yaw); c.setXRot(0); c.fallDistance = 0;
+        mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+        com.claudemod.entity.life.FarSight.testSaw(c, level, bell);
+        for (int i = 0; i < houses; i++) com.claudemod.entity.life.FarSight.testSaw(c, level, sVilIn[i].offset(-2, 1, 0)); // (a west wall of each: he has seen the house from outside)
+        sVilWalls = vilWalls(level, houses);
+    }
+    private static void vilSaid(ClaudeEntity c) { String l = c.lastSkillLine == null ? "" : c.lastSkillLine; if (!l.isEmpty() && !sVilSaid.toString().endsWith(l + " | ")) sVilSaid.append(l).append(" | "); }
+    /** The loot step's last line said and his hands free (an idle body goes to gear_up at once). */
+    private static boolean vilDone(ClaudeEntity c) { return (sVilSaid.indexOf("the village looted") >= 0 || sVilSaid.indexOf("-> failed") >= 0) && c.tasks.isEmpty() && c.currentTask == null; }
+    private static boolean vilIdle(ClaudeEntity c) { return c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty(); }
+    private static void vilQueue(ClaudeEntity c, int[] t, String skill, String target) { c.tasks.clear(); c.skillQueue.clear(); c.lastSkillLine = ""; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step(skill, target, 1)); sVilT0 = t[0]; }
+    private static void vilEnd(ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.prefs.remove("stay_close"); c.prefs.remove("village_mode");
+        com.claudemod.director.Structures.testPieces().clear(); com.claudemod.director.ClaudeLife.bedsSeen(c).clear(); c.getInventory().clearContent();
+        for (int x = -4; x <= 24; x++) for (int z = -2; z <= 22; z++) for (int yy = 1; yy <= 9; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), (yy == 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+    }
+    /** Stage 2135 (live 12:54:53 12-12, the village by 359,73,-12): "loot blacksmith -> no chest in view: walking the blacksmith", "failed: no chest in view here (walked the blacksmith)" 1.2 s later. The walk was Structures.nearestPiece("village"), the nearest village cell he had seen (the dirt path under his feet, 355,71,-15), offset 4,4 (he ended at 359,73,-12), and a blacksmith got no second walk (phase >= 1). Here: the smith's house (grindstone, chest) 8 east, its door on the far side. He walks into it and opens the smith's chest; the houses stand. */
+    private static boolean st2135(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); resetLoot(c, mock[0]); com.claudemod.entity.life.Perception.reset(c); sVilT0 = -1; }
+        if (t[0] % 100 == 5) vilTickets(h, level);
+        if (t[0] == 10) { vilStart(c, mock, h, level, 3, 90f); BlockPos a = sVilIn[0];
+            level.setBlock(a.offset(1, 0, -1), Blocks.GRINDSTONE.defaultBlockState().setValue(net.minecraft.world.level.block.GrindstoneBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 2);
+            vilChest(level, a.offset(1, 0, 1), new ItemStack(Items.IRON_INGOT, 3), new ItemStack(Items.BREAD, 2)); }
+        if (t[0] == 20) vilQueue(c, t, "loot", "blacksmith");
+        if (sVilT0 < 0 || t[0] <= sVilT0) return true;
+        vilSaid(c);
+        BlockPos chest = sVilIn[0].offset(1, 0, 1); boolean looted = com.claudemod.director.ClaudeLife.lootedChests().contains(chest);
+        if (looted && c.tasks.isEmpty() && c.currentTask == null || sVilSaid.indexOf("-> failed") >= 0 || vilIdle(c) && t[0] > sVilT0 + 5 || t[0] - sVilT0 > 20 * 60) {
+            int walls = vilWalls(level, 3), s = (t[0] - sVilT0) / 20; String said = sVilSaid.toString(), at = c.blockPosition().toShortString(); int iron = c.getInventory().countItem(Items.IRON_INGOT);
+            vilEnd(c, h, level);
+            check(looted && iron >= 3, "the smith's chest in the house 8 east (door on its far side) not opened (looted " + looted + ", iron " + iron + "): at " + at + " after " + s + " s; said: " + said);
+            check(walls == sVilWalls, "the village's houses not left standing: " + walls + " of " + sVilWalls + " wall/floor/door blocks");
+            pass(stage, t, "into the smith's house, its chest opened in " + s + " s; said: " + said); return true;
+        }
+        return true;
+    }
+    /** Stage 2136 (the user 12-12: "im noticing he's not looting the village too"): loot village walks its houses one by one, nearest next, opens every chest he sees (one he looted before left alone), and says how many in how many houses; the houses stand. A: iron by a grindstone, B: bread, C: a chest he emptied before (an emerald left in it) and one with emeralds. */
+    private static boolean st2136(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); resetLoot(c, mock[0]); com.claudemod.entity.life.Perception.reset(c); sVilT0 = -1; }
+        if (t[0] % 100 == 5) vilTickets(h, level);
+        if (t[0] == 10) { vilStart(c, mock, h, level, 3, 90f);
+            level.setBlock(sVilIn[0].offset(1, 0, -1), Blocks.GRINDSTONE.defaultBlockState().setValue(net.minecraft.world.level.block.GrindstoneBlock.FACE, net.minecraft.world.level.block.state.properties.AttachFace.FLOOR), 2);
+            vilChest(level, sVilIn[0].offset(1, 0, 1), new ItemStack(Items.IRON_INGOT, 3));
+            vilChest(level, sVilIn[1].offset(-1, 0, -1), new ItemStack(Items.BREAD, 6));
+            vilChest(level, sVilIn[2].offset(-1, 0, 1), new ItemStack(Items.EMERALD, 1)); com.claudemod.director.ClaudeLife.lootedChests().add(sVilIn[2].offset(-1, 0, 1).immutable()); // (emptied on an earlier visit: what's left in it stays)
+            vilChest(level, sVilIn[2].offset(1, 0, 1), new ItemStack(Items.EMERALD, 2), new ItemStack(Items.IRON_INGOT, 1)); }
+        if (t[0] == 20) vilQueue(c, t, "loot", "village");
+        if (sVilT0 < 0 || t[0] <= sVilT0) return true;
+        vilSaid(c);
+        BlockPos[] want = {sVilIn[0].offset(1, 0, 1), sVilIn[1].offset(-1, 0, -1), sVilIn[2].offset(1, 0, 1)}; BlockPos old = sVilIn[2].offset(-1, 0, 1);
+        if (vilDone(c) || vilIdle(c) && t[0] > sVilT0 + 5 || t[0] - sVilT0 > 20 * 90) {
+            int got = 0; for (BlockPos q : want) if (com.claudemod.director.ClaudeLife.lootedChests().contains(q)) got++;
+            boolean oldKept = level.getBlockEntity(old) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ob && ob.getItem(0).is(Items.EMERALD);
+            int walls = vilWalls(level, 3), s = (t[0] - sVilT0) / 20; String said = sVilSaid.toString(), at = c.blockPosition().toShortString();
+            vilEnd(c, h, level);
+            check(got == 3, got + " of the 3 houses' chests opened: at " + at + " after " + s + " s; said: " + said);
+            check(oldKept, "the chest he emptied before opened again (its emerald gone); said: " + said);
+            check(said.contains("the village looted: 3 chests in 3 houses"), "the tour's end not told as 'the village looted: 3 chests in 3 houses'; said: " + said);
+            check(walls == sVilWalls, "the village's houses not left standing: " + walls + " of " + sVilWalls + " wall/floor/door blocks");
+            check(s <= 60, "the three houses took " + s + " s (a player: well under a minute)");
+            pass(stage, t, "3 houses walked, 3 chests opened in " + s + " s, the old one left; said: " + said); return true;
+        }
+        return true;
+    }
+    /** Stage 2137: plain "loot chests" (and "loot", "loot them") at a village is the village's chests: lootKind read it as "chest", the one in view, "failed: no chest in view here" with the house's chest 8 off behind its wall. */
+    private static boolean st2137(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); resetLoot(c, mock[0]); com.claudemod.entity.life.Perception.reset(c); sVilT0 = -1; }
+        if (t[0] % 100 == 5) vilTickets(h, level);
+        if (t[0] == 10) { vilStart(c, mock, h, level, 1, 90f); vilChest(level, sVilIn[0].offset(1, 0, 1), new ItemStack(Items.BREAD, 4), new ItemStack(Items.IRON_INGOT, 2)); }
+        if (t[0] == 20) vilQueue(c, t, "loot", "chests");
+        if (sVilT0 < 0 || t[0] <= sVilT0) return true;
+        vilSaid(c);
+        if (vilDone(c) || vilIdle(c) && t[0] > sVilT0 + 5 || t[0] - sVilT0 > 20 * 60) {
+            boolean looted = com.claudemod.director.ClaudeLife.lootedChests().contains(sVilIn[0].offset(1, 0, 1)); String said = sVilSaid.toString(); int s = (t[0] - sVilT0) / 20;
+            vilEnd(c, h, level);
+            check(looted, "\"loot chests\" at the village: its house's chest not opened after " + s + " s; said: " + said);
+            pass(stage, t, "\"loot chests\" at a village: its house walked, its chest opened; said: " + said); return true;
+        }
+        return true;
+    }
+    /** Stage 2138 (live 12:46-12:54 12-12: two trips to one village, its chests never opened): village_food at a village whose houses he hasn't walked: the hay as before ("village food: ..."), then its houses' chests in the same visit. */
+    private static boolean st2138(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); resetLoot(c, mock[0]); com.claudemod.entity.life.Perception.reset(c); sVilT0 = -1; }
+        if (t[0] % 100 == 5) vilTickets(h, level);
+        if (t[0] == 10) { vilStart(c, mock, h, level, 2, -90f);
+            for (BlockPos q : new BlockPos[] {h.absolutePos(new BlockPos(5, 2, 10)), h.absolutePos(new BlockPos(5, 2, 11))}) { level.setBlock(q, Blocks.HAY_BLOCK.defaultBlockState(), 2); com.claudemod.entity.life.FarSight.testSaw(c, level, q); }
+            c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8));
+            vilChest(level, sVilIn[0].offset(1, 0, 1), new ItemStack(Items.IRON_INGOT, 2)); vilChest(level, sVilIn[1].offset(-1, 0, -1), new ItemStack(Items.BREAD, 3)); }
+        if (t[0] == 20) vilQueue(c, t, "village_food", "");
+        if (sVilT0 < 0 || t[0] <= sVilT0) return true;
+        vilSaid(c);
+        if (sVilSaid.indexOf("crafted 6 bread") >= 0 && c.tasks.isEmpty() && c.currentTask == null || sVilSaid.indexOf("-> failed") >= 0 || vilIdle(c) && t[0] > sVilT0 + 5 || t[0] - sVilT0 > 20 * 120) {
+            int got = 0; for (BlockPos q : new BlockPos[] {sVilIn[0].offset(1, 0, 1), sVilIn[1].offset(-1, 0, -1)}) if (com.claudemod.director.ClaudeLife.lootedChests().contains(q)) got++;
+            boolean hay = level.getBlockState(h.absolutePos(new BlockPos(5, 2, 10))).is(Blocks.HAY_BLOCK) || level.getBlockState(h.absolutePos(new BlockPos(5, 2, 11))).is(Blocks.HAY_BLOCK);
+            int walls = vilWalls(level, 2), s = (t[0] - sVilT0) / 20; String said = sVilSaid.toString();
+            vilEnd(c, h, level);
+            check(said.contains("village food: 2 hay bales"), "village_food's own result changed: " + said);
+            check(!hay, "the hay not taken; said: " + said);
+            check(said.contains("crafted 6 bread"), "the bread village_food planned not made after the tour (its plan cleared?); said: " + said);
+            check(got == 2, "village_food at a village with its houses unwalked: " + got + " of its 2 houses' chests opened in the same visit (" + s + " s); said: " + said);
+            check(walls == sVilWalls, "the village's houses not left standing: " + walls + " of " + sVilWalls);
+            pass(stage, t, "the hay, then its houses' 2 chests in the same visit (" + s + " s); said: " + said); return true;
+        }
+        return true;
+    }
+    /** Stage 2139 (live 12:46-12:48 12-12: 272 blocks to the village for a bed, "village_beds -> failed: no free bed in view" three times at its edge, off again; that night he dug in, no armor; the user: "he could have fled to the village or stolen a bed from the village to use to skip night"): the beds are indoors. He walks its houses, takes one, and the other one he saw is on his record for the night's pick ("a free bed"). */
+    private static boolean st2139(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); resetLoot(c, mock[0]); com.claudemod.entity.life.Perception.reset(c); sVilT0 = -1; }
+        if (t[0] % 100 == 5) vilTickets(h, level);
+        if (t[0] == 10) { vilStart(c, mock, h, level, 2, 90f); vilBed(level, sVilIn[1].offset(-1, 0, 0)); vilBed(level, sVilIn[1].offset(1, 0, 0)); }
+        if (t[0] == 20) vilQueue(c, t, "village_beds", "");
+        if (sVilT0 < 0 || t[0] <= sVilT0) return true;
+        vilSaid(c);
+        if (c.getInventory().hasAnyMatching(s0 -> s0.is(net.minecraft.tags.ItemTags.BEDS)) && c.tasks.isEmpty() && c.currentTask == null || sVilSaid.indexOf("village_beds -> failed") >= 0 || vilIdle(c) && t[0] > sVilT0 + 5 || t[0] - sVilT0 > 20 * 90) {
+            int beds = 0; for (int i = 0; i < c.getInventory().getContainerSize(); i++) { var s0 = c.getInventory().getItem(i); if (s0.is(net.minecraft.tags.ItemTags.BEDS)) beds += s0.getCount(); }
+            BlockPos left = null; for (BlockPos q : new BlockPos[] {sVilIn[1].offset(-1, 0, 0), sVilIn[1].offset(1, 0, 0)}) if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.BEDS)) left = q;
+            boolean onRecord = left != null && com.claudemod.director.ClaudeLife.bedsSeen(c).contains(left);
+            java.util.List<String> night = new java.util.ArrayList<>(); long was = level.getDayTime(); level.setDayTime(11800); com.claudemod.entity.life.Decide.nightSpot(c, level, 11800, night, false); level.setDayTime(was);
+            int walls = vilWalls(level, 2), s = (t[0] - sVilT0) / 20; String said = sVilSaid.toString();
+            vilEnd(c, h, level);
+            check(beds >= 1, "no bed taken from the village's house (" + s + " s); said: " + said);
+            check(left != null && onRecord, "the other bed he walked past not on his record (still there " + (left != null) + "); said: " + said);
+            check(night.toString().contains("a free bed"), "dusk: the village bed he saw not among his night's options: " + night);
+            check(walls == sVilWalls, "the village's houses not left standing: " + walls + " of " + sVilWalls);
+            pass(stage, t, beds + " bed taken from inside its house in " + s + " s, the other on his record (" + night + "); said: " + said); return true;
         }
         return true;
     }

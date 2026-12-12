@@ -122,7 +122,7 @@ public final class Structures {
 
     /** The player's-eye summary by structure id (the registry path, "village_plains" matched by prefix). */
     static final Map<String, Note> KNOWN = Map.ofEntries(
-            Map.entry("village", new Note("a village: hay and crops (replanted), the smith's chest, a bed to sleep in, villagers to trade with; take what's useful, leave the village standing", false)),
+            Map.entry("village", new Note("a village: hay and crops (replanted), chests in its houses (bread, iron, tools, saplings, emeralds; walk in and open each: loot village), beds indoors to sleep in or take, villagers to trade with; take what's useful, leave the village standing", false)),
             Map.entry("pillager_outpost", new Note("a pillager outpost: pillagers with crossbows, a captain (killing it gives Bad Omen, which starts a raid at a village); steer clear", true)),
             Map.entry("mineshaft", new Note("a mineshaft: minecart chests with loot, rails, cobwebs and cave spider spawners in the cobweb corridors; stay out of the cobwebs", true)),
             Map.entry("stronghold", new Note("a stronghold: the end portal room is in there (12 eyes of ender light it), silverfish in the stone; don't dig it up, remember where it is", true)),

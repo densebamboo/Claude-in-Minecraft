@@ -952,13 +952,17 @@ public final class ClaudeLife {
     static boolean bedBlockedAt(ServerLevel level, BlockPos head, BlockPos foot) { return level.getBlockState(head.above()).isSuffocating(level, head.above()) || level.getBlockState(foot.above()).isSuffocating(level, foot.above()); }
 
     /** Beds in his view now (Perception: in the frustum, a clear line), into his memory of beds: the free ones he can go back to. */
-    static void noteBeds(ClaudeEntity g, ServerLevel level) {
+    static void noteBeds(ClaudeEntity g, ServerLevel level) { noteBeds(g, level, false); }
+    /** lookRound: he looks round where he stands (a village house he walked into): every bed in a clear line, not the frustum's alone. */
+    static void noteBeds(ClaudeEntity g, ServerLevel level, boolean lookRound) {
         var seen = bedsSeen(g);
         seen.removeIf(q -> level.isLoaded(q) && bedHeadOf(level, q) == null); // (taken up since)
         for (BlockPos p : findAll(level, g.blockPosition(), 20, b -> b.is(BlockTags.BEDS) && b.hasProperty(net.minecraft.world.level.block.BedBlock.PART) && b.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD, 12)) {
             if (seen.contains(p) || g.myStations.contains(p)) continue;
-            if (!com.claudemod.entity.life.Perception.seesBlock(g, level, p) && !com.claudemod.entity.life.Perception.seesBlock(g, level, bedFootOf(level, p))) continue;
+            BlockPos ft = bedFootOf(level, p);
+            if (lookRound ? !visibleBlock(g, level, p) && !visibleBlock(g, level, ft) : !com.claudemod.entity.life.Perception.seesBlock(g, level, p) && !com.claudemod.entity.life.Perception.seesBlock(g, level, ft)) continue;
             seen.addFirst(p.immutable()); while (seen.size() > 12) seen.removeLast();
+            if (lookRound) ClaudeMod.LOGGER.info("[Claude sense] a bed at {} in view from {}: on his record (village_beds and the night's pick take it from there) (ClaudeLife.noteBeds)", p.toShortString(), g.blockPosition().toShortString());
         }
     }
 
@@ -2032,7 +2036,7 @@ public final class ClaudeLife {
     private static java.util.Map<java.util.UUID, int[]> fortressLoot; private static java.util.Map<BlockPos, Integer> wartTried; // a fortress loot run: {chests, wart}; each ripe wart's last go (static: fields added live start null)
     private static java.util.Map<java.util.UUID, int[]> fortressLoot() { if (fortressLoot == null) fortressLoot = new java.util.HashMap<>(); return fortressLoot; }
     private static java.util.Map<BlockPos, Integer> wartTried() { if (wartTried == null) wartTried = new java.util.HashMap<>(); if (wartTried.size() > 512) wartTried.clear(); return wartTried; }
-    private static final java.util.Set<String> LOOT_KINDS = java.util.Set.of("ruined_portal", "shipwreck", "desert_pyramid", "mineshaft", "igloo", "fortress", "jungle_pyramid", "bastion_remnant");
+    private static final java.util.Set<String> LOOT_KINDS = java.util.Set.of("ruined_portal", "shipwreck", "desert_pyramid", "mineshaft", "igloo", "fortress", "jungle_pyramid", "bastion_remnant", "village");
     /** The loot skill's target as a kind it knows: "nether_fortress" is the fortress; "it", "them", "chests" the lootable structure he has seen within 24 (else the chest in view); the "@n" phase kept. */
     static String lootKind(ClaudeEntity g, ServerLevel level, String target) {
         String t = target == null ? "" : target.trim(), ph = "";
@@ -2041,7 +2045,7 @@ public final class ClaudeLife {
         if (k.startsWith("the_")) k = k.substring(4);
         if (Set.of("nether_fortress", "fortress", "nether_bridge", "fortress_chests", "nether_fortress_chests").contains(k)) k = "fortress";
         else if (Set.of("", "it", "them", "chests", "this", "that", "here", "structure", "loot", "everything", "all", "chests_and_wart").contains(k)) {
-            String near = null; for (var s : Structures.around(g, level)) { String key = Structures.key(s[0]); if (key != null && LOOT_KINDS.contains(key) && Integer.parseInt(s[2]) <= 24) { near = key; break; } }
+            String near = null; for (var s : Structures.around(g, level)) { String key = Structures.key(s[0]); if (key != null && LOOT_KINDS.contains(key) && Integer.parseInt(s[2]) <= 24 && !(key.equals("village") && knownVillage(g, 24, s0 -> true) == null)) { near = key; break; } } // (a "village" that is his own place or a mineshaft's planks: none)
             String was = k; k = near != null ? near : "chest";
             if (ph.isEmpty()) ClaudeMod.LOGGER.info("[Claude life] loot \"{}\" read as {} ({}) (ClaudeLife.lootKind)", was, k, near != null ? "the structure he's at" : "no lootable structure seen within 24: the chest in view");
         }
@@ -4064,6 +4068,7 @@ public final class ClaudeLife {
                 if (kind.equals("ruined_portal")) { // the chest sits by the frame, sometimes under netherrack; lava and magma about, none of it walked on
                     for (BlockPos p : findAll(level, g.blockPosition(), 8, b -> b.is(Blocks.NETHERRACK), 8)) { BlockPos b = p.below(); if (level.getBlockState(b).getBlock() instanceof net.minecraft.world.level.block.ChestBlock && !canSee(g, level, b) && canSee(g, level, p)) g.tasks.add(new Task.Break(p)); }
                 }
+                if (kind.equals("village") || kind.equals("blacksmith")) { String vt = villageTour(g, level, player, st, kind, phase, count); if (vt != null) return vt; } // its houses one by one (null: the smith's chest in view, opened below)
                 // 3. the chests in view
                 List<BlockPos> chests = visibleChests(g, level, player, 16);
                 if (kind.equals("blacksmith")) chests.removeIf(c0 -> findNear(level, c0, 4, b -> b.is(Blocks.GRINDSTONE)) == null); // the smith's chest is the one by the grindstone; the rest are the villagers' own
@@ -4071,10 +4076,9 @@ public final class ClaudeLife {
                     if (!g.tasks.isEmpty()) { g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + Math.max(phase, 1), count, st.where())); return "clearing the way to the chest first"; } // (netherrack to dig)
                     if (idPart != null && phase < 4) { // not in view yet: a few steps into the piece and look again (a player walks the rooms)
                         BlockPos piece = Structures.nearestPiece(g, level, g.blockPosition(), idPart, 64);
-                        if (piece != null && !(kind.equals("blacksmith") && phase >= 1)) { g.tasks.add(new Task.GoTo(surfaceOver(level, piece.offset(phase % 2 == 0 ? 4 : -4, 0, phase < 2 ? 4 : -4)), 1.5)); g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + (phase + 1), count, st.where())); return "no chest in view: walking the " + kind.replace('_', ' '); }
+                        if (piece != null) { g.tasks.add(new Task.GoTo(surfaceOver(level, piece.offset(phase % 2 == 0 ? 4 : -4, 0, phase < 2 ? 4 : -4)), 1.5)); g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + (phase + 1), count, st.where())); return "no chest in view: walking the " + kind.replace('_', ' '); }
                     }
                     if (kind.equals("fortress")) { int[] got = fortressLoot().getOrDefault(g.getUUID(), new int[2]); if (got[0] + got[1] > 0) { ClaudeMod.LOGGER.info("[Claude life] fortress looted: {} chest(s), {} wart; nothing more in view (ClaudeLife.runSkill loot)", got[0], got[1]); return "done: the fortress's " + got[0] + " chest" + (got[0] == 1 ? "" : "s") + " and " + got[1] + " ripe wart in view are in; nothing more in view here"; } }
-                    if (kind.equals("blacksmith")) { villageNoIron().put(g.blockPosition().immutable(), level.getGameTime()); ClaudeMod.LOGGER.info("[Claude skill] the village by {}: no golem in sight and the smith's house walked with no chest: nothing in it for iron, off his iron plans for {} s (ClaudeLife.runSkill loot)", g.blockPosition().toShortString(), (int) com.claudemod.entity.life.Weights.w("village.no_iron_s", 1200)); } // (gear_up planned village_iron for it again at once: golem none, smith chest none, every ~8 s, live 22:37 11-10, D2D hourly 3, stage 1445)
                     return "failed: no chest in view here" + (idPart == null ? "" : " (walked the " + kind.replace('_', ' ') + ")");
                 }
                 int n = 0, want = Math.min(6, Math.max(count, 4));
@@ -4152,14 +4156,14 @@ public final class ClaudeLife {
                     int wheat = bales * 9 + g.inventory.count(s -> s.is(Items.WHEAT)) + ripe.size();
                     g.skillQueue.addFirst(new Skills.Step("craft", "bread", Math.max(1, Math.min(16, wheat / 3))));
                     if (bales > 0) g.skillQueue.addFirst(new Skills.Step("craft", "wheat", bales * 9)); // a hay bale is 9 wheat at the table
+                    lootVillageToo(g, level, st); // (one trip a visit: its houses' chests next, after the harvest)
                     if (!ripe.isEmpty()) g.skillQueue.addFirst(new Skills.Step("harvest", "", 12, st.where())); // (harvest replants: the farm goes on)
                     return "village food: " + bales + " hay bale" + (bales == 1 ? "" : "s") + ", " + ripe.size() + " ripe crops -> bread";
                 }
                 if (st.skill().equals("village_beds")) {
                     if (!raid) return "failed: guest mode: their beds stay (sleep in one at night instead)";
-                    List<BlockPos> beds = findAll(level, g.blockPosition(), 32, b -> b.is(BlockTags.BEDS) && b.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD && !b.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED), 12);
-                    beds.removeIf(p -> !visibleBlock(g, level, p));
-                    if (beds.isEmpty()) return "failed: no free bed in view";
+                    List<BlockPos> beds = villageBeds(g, level, player); // in view, and the ones he saw in its houses
+                    if (beds.isEmpty()) return bedsByTour(g, level, st); // (indoors: its houses walked for one, live 12:48 12-12)
                     int n = Math.min(beds.size(), Math.max(1, Math.min(count, 6)));
                     for (int i = 0; i < n; i++) {
                         BlockPos head = beds.get(i), foot = head.relative(level.getBlockState(head).getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
@@ -4167,11 +4171,11 @@ public final class ClaudeLife {
                         bedPickups().add(head.immutable()); bedPickups().add(foot.immutable());
                         g.tasks.add(new Task.Break(head));
                     }
-                    g.tasks.add(new Task.Pickup(60));
+                    g.tasks.add(new Task.Pickup(60)); lootVillageToo(g, level, st);
                     return "taking " + n + " bed" + (n == 1 ? "" : "s") + " (the dragon fight wants them)";
                 }
                 // village_iron
-                if (!raid) { g.skillQueue.addFirst(new Skills.Step("loot", "blacksmith", 1, st.where())); return "guest mode: the smith's chest; the golem stays"; }
+                if (!raid) { boolean guest = mode.equals("guest"); g.skillQueue.addFirst(new Skills.Step("loot", guest ? "blacksmith" : "village", 1, st.where())); return guest ? "guest mode: the smith's chest; the golem stays" : "the golem stays (not short of iron): the village's chests, the smith's among them"; }
                 var golems = new java.util.ArrayList<>(level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, g.getBoundingBox().inflate(96), e -> e.isAlive() && (com.claudemod.entity.life.Perception.aware(g, e) || e.distanceTo(g) <= 32 && g.hasLineOfSight(e)))); // (what he knows of, or sees this moment)
                 golems.sort(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(g)));
                 if (!golems.isEmpty() && !(golems.get(0).distanceTo(g) <= 32 && g.hasLineOfSight(golems.get(0)))) { // one he saw further off (live 12:48 World 17: 74 and 81 off, below him, and "no golem in sight"): over to it, like a player
@@ -4190,7 +4194,7 @@ public final class ClaudeLife {
                         return "no golem in sight: into the village's middle at " + mid.toShortString() + " to look for it";
                     }
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude skill] village_iron: no golem known within 96 and no walk into the village: its nearest seen cell {} ({}) (ClaudeLife village_iron)", mid == null ? "none within 96" : mid.toShortString(), mid == null ? "-" : mid.distSqr(g.blockPosition()) <= 10 * 10 ? "within 10 of him" : "walked there in the last 5 min");
-                    g.skillQueue.addFirst(new Skills.Step("loot", "blacksmith", 1, st.where())); return "no golem in sight: the smith's chest then";
+                    g.skillQueue.addFirst(new Skills.Step("loot", "village", 1, st.where())); return "no golem in sight: the village's chests then, the smith's among them";
                 }
                 if (g.getHealth() < 12 || g.inventory.count(s -> s.has(net.minecraft.core.component.DataComponents.FOOD)) < 4) return "failed: a golem hits for 7-21: 6 hearts and 4 meals first";
                 if (g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.AxeItem || s.getItem() instanceof net.minecraft.world.item.SwordItem) == 0) return "failed: an axe (a stone one crits for 13) before a golem";
@@ -4217,7 +4221,7 @@ public final class ClaudeLife {
                 g.tasks.add(new Task.Pillar(3 + rise)); // it can't hit what stands 2.75 above it; crits from up here: 100 HP is 8 stone-axe crits
                 g.tasks.add(new Task.Attack(golem.getUUID(), 20 * 90));
                 g.tasks.add(new Task.Pillar(-(3 + rise)));
-                g.tasks.add(new Task.Pickup(60));
+                g.tasks.add(new Task.Pickup(60)); lootVillageToo(g, level, st);
                 return "the golem: 3 up beside it, axe crits from where it can't reach (3-5 iron)";
             }
             case "fish": { // a rod at open water, like a player: steady food where the land has no animals
@@ -15945,6 +15949,126 @@ public final class ClaudeLife {
     public static com.claudemod.entity.life.Perception.Sighting knownVillage(ClaudeEntity g, String skill, ServerLevel level) {
         if (skill.equals("village_iron")) return knownVillage(g, VILLAGE_WALK, s -> !villageNoIron(level, s.nearestCell(g.position())));
         return skill.equals("village_food") ? knownVillage(g, VILLAGE_FOOD_WALK, s -> villageHay(level, s)) : knownVillage(g, VILLAGE_WALK, s -> true);
+    }
+    // ---- a village's houses walked for their chests and beds (live 12:46-12:54 12-12 World 20: two 200+ block trips to one village, for its beds and its golem; "no free bed in view" three times at its edge, then "walking the blacksmith" was one GoTo 4 off the dirt path under his feet, 5 blocks in 1.2 s, never into a house, "walked the blacksmith" and the village off his iron plans; none of its chests ever opened) ----
+    private static final class VillageTour { boolean done = true; int phase, houses, iron; BlockPos at; final java.util.Set<BlockPos> opened = new java.util.HashSet<>(); }
+    private static java.util.Map<java.util.UUID, VillageTour> villageTours; // (static: fields added live start null)
+    private static java.util.Map<BlockPos, Long> housesWalked; // the spot inside each village house he walked into (or set out for) -> game time
+    static java.util.Map<BlockPos, Long> housesWalked() { if (housesWalked == null) housesWalked = new java.util.HashMap<>(); if (housesWalked.size() > 512) housesWalked.clear(); return housesWalked; } // shortcut: a cap, not an age-out
+    /** Walked into this visit: within village.rewalk_s (a later visit looks again; its chests he opened stay opened, lootedChests). */
+    static boolean houseWalked(ServerLevel level, BlockPos spot) { Long t = housesWalked().get(spot); long d = t == null ? -1 : level.getGameTime() - t; return d >= 0 && d < 20 * com.claudemod.entity.life.Weights.w("village.rewalk_s", 1200); }
+    static int ironHeld(ClaudeEntity g) { return g.inventory.count(s -> s.is(Items.IRON_INGOT) || s.is(Items.RAW_IRON)); }
+    /** A golem he knows of within 96, or sees within 32 (village_iron's own look). */
+    static boolean golemKnown(ClaudeEntity g, ServerLevel level) { return !level.getEntitiesOfClass(net.minecraft.world.entity.animal.IronGolem.class, g.getBoundingBox().inflate(96), e -> e.isAlive() && (com.claudemod.entity.life.Perception.aware(g, e) || e.distanceTo(g) <= 32 && g.hasLineOfSight(e))).isEmpty(); }
+    /**
+     * The houses of the villages he has seen, within r: a village piece house-sized (4+ across both ways) with a roof over a floor
+     * in it, and one of his village cells in its box (a house he has looked at from outside, never one behind the rest); each as the
+     * floor cell inside nearest its middle, the ground floor first (where he stands to look round), nearest him first. Its walls and
+     * floor are the world's as the walker's are; what's in it he still finds by eye (visibleChests, noteBeds).
+     */
+    public static List<BlockPos> villageHouses(ClaudeEntity g, ServerLevel level, int r) {
+        List<com.claudemod.entity.life.Perception.Sighting> vils = new ArrayList<>();
+        for (var s : com.claudemod.entity.life.Perception.landmarks(g)) if (com.claudemod.entity.life.FarSight.kindMatches("village", s.id()) && com.claudemod.entity.life.FarSight.weight(g, s) >= 0) vils.add(s);
+        List<BlockPos> out = new ArrayList<>(); if (vils.isEmpty()) return out;
+        for (var pc : Structures.piecesNear(level, g.blockPosition(), r)) {
+            var b = pc.box();
+            if (!"village".equals(Structures.key(pc.id())) || b.getXSpan() < 4 || b.getZSpan() < 4) continue; // (a lamp post, a well's corner: no house)
+            var b1 = b.inflatedBy(1); boolean seen = false;
+            for (var s : vils) { for (BlockPos q : s.cells()) if (b1.isInside(q)) { seen = true; break; } if (seen) break; }
+            if (!seen) continue;
+            double mx = (b.minX() + b.maxX() + 1) / 2.0, mz = (b.minZ() + b.maxZ() + 1) / 2.0, bd = Double.MAX_VALUE; BlockPos in = null;
+            for (BlockPos p : BlockPos.betweenClosed(b.minX() + 1, b.minY(), b.minZ() + 1, b.maxX() - 1, b.maxY() - 2, b.maxZ() - 1)) {
+                if (!level.isLoaded(p) || !standable(level, p)) continue;
+                boolean roof = false; for (int k = 2; k <= 6 && !roof; k++) { BlockPos u = p.above(k); var us = level.getBlockState(u); roof = !us.getCollisionShape(level, u).isEmpty() && !(us.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock); } // (a street under a tree is no house)
+                if (!roof) continue;
+                double d = Math.pow(p.getX() + 0.5 - mx, 2) + Math.pow(p.getZ() + 0.5 - mz, 2) + 4 * (p.getY() - b.minY());
+                if (d < bd) { bd = d; in = p.immutable(); }
+            }
+            if (in != null && !out.contains(in)) out.add(in);
+        }
+        final BlockPos me = g.blockPosition(); out.sort(Comparator.comparingDouble(p -> p.distSqr(me)));
+        return out;
+    }
+    /** Its houses he hasn't walked this visit and whose walk hasn't just failed, nearest him first. */
+    static List<BlockPos> housesLeft(ClaudeEntity g, ServerLevel level, List<BlockPos> houses) {
+        List<BlockPos> left = new ArrayList<>(); for (BlockPos hs : houses) if (!houseWalked(level, hs) && !g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, hs, g.tickCount, 20 * 300)) left.add(hs); return left;
+    }
+    /**
+     * loot village / loot blacksmith: a village's chests the way a player loots one: into its houses one by one (nearest next), a look
+     * round inside each, every chest in view opened (what's worth taking taken; a chest he looted before is left, lootedChests), the beds
+     * in view on his record (bedsSeen: village_beds and the night's pick take them from there). Nothing of the village is broken: a chest
+     * with a block over it is left. blacksmith: the same walk for the smith's chest (the one by the grindstone); null once it's in view
+     * (the loot code opens it). Done is told with its count.
+     */
+    static String villageTour(ClaudeEntity g, ServerLevel level, ServerPlayer player, Skills.Step st, String kind, int phase, int count) {
+        if (g.pref("village_mode", "useful").equals("off")) return "failed: villages are theirs (village_mode off)";
+        boolean smith = kind.equals("blacksmith");
+        VillageTour tour = (villageTours == null ? villageTours = new java.util.HashMap<>() : villageTours).computeIfAbsent(g.getUUID(), k -> new VillageTour());
+        if (phase == 0 || tour.done || phase <= tour.phase) { tour.done = false; tour.houses = 0; tour.iron = ironHeld(g); tour.at = null; tour.opened.clear(); } // (a new tour: each step of one goes a phase on)
+        tour.phase = phase;
+        BlockPos me = g.blockPosition();
+        if (tour.at != null) { if (tour.at.closerThan(me, 2.5)) tour.houses++; else ClaudeMod.LOGGER.info("[Claude skill] village tour: the walk into the house at {} ended at {}, {} off it: on to the next (ClaudeLife.villageTour)", tour.at.toShortString(), me.toShortString(), (int) Math.sqrt(tour.at.distSqr(me))); tour.at = null; }
+        noteBeds(g, level, true); // (a look round where he stands: the beds in view on his record)
+        List<BlockPos> chests = visibleChests(g, level, player, 16); chests.removeIf(tour.opened::contains);
+        if (smith) chests.removeIf(c0 -> findNear(level, c0, 4, b -> b.is(Blocks.GRINDSTONE)) == null);
+        if (smith && !chests.isEmpty()) { tour.done = true; return null; }
+        if (!chests.isEmpty()) {
+            int n = 0;
+            for (BlockPos c0 : chests) {
+                if (n >= 6) break; tour.opened.add(c0);
+                if (net.minecraft.world.level.block.ChestBlock.isChestBlockedAt(level, c0)) { ClaudeMod.LOGGER.info("[Claude skill] village tour: the chest at {} has {} over it: no chest opens under one, and the house stays standing (ClaudeLife.villageTour)", c0.toShortString(), level.getBlockState(c0.above()).getBlock().getName().getString()); continue; }
+                n++; g.tasks.add(new Task.Chest(c0, true, Items.AIR)); g.tasks.add(new Task.Pickup(10)); // (Items.AIR: loot mode, everything worth taking)
+            }
+            g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + (phase + 1), count, st.where()));
+            return n == 0 ? "the chests in view here can't be opened (a block over each): on round the village" : "looting " + n + " chest" + (n == 1 ? "" : "s") + " in the village, the nearest at " + chests.get(0).toShortString();
+        }
+        List<BlockPos> houses = villageHouses(g, level, 64), left = housesLeft(g, level, houses);
+        if (!left.isEmpty()) {
+            BlockPos next = left.get(0); housesWalked().put(next, level.getGameTime()); tour.at = next; // (marked as he sets out: a house whose walk fails isn't picked again this visit)
+            g.tasks.add(new Task.GoTo(next, 0.8));
+            g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + (phase + 1), count, st.where()));
+            return "no " + (smith ? "smith's chest" : "more chests") + " in view: into the next of its houses, at " + next.toShortString() + " (" + left.size() + " of " + houses.size() + " not walked yet)";
+        }
+        tour.done = true;
+        int got = 0; for (BlockPos c0 : tour.opened) if (lootedChests().contains(c0)) got++;
+        int iron = ironHeld(g) - tour.iron; boolean golem = golemKnown(g, level);
+        ClaudeMod.LOGGER.info("[Claude skill] village tour by {}: {} chest(s) opened of {} seen in {} house(s) walked into, {} house(s) of it seen, none left to walk this visit; {} iron from it{} (ClaudeLife.villageTour)", me.toShortString(), got, tour.opened.size(), tour.houses, houses.size(), iron, golem ? ", a golem known" : "");
+        if (!golem && (smith || iron <= 0)) { villageNoIron().put(me.immutable(), level.getGameTime()); ClaudeMod.LOGGER.info("[Claude skill] the village by {}: no golem in sight and {}: nothing in it for iron, off his iron plans for {} s (ClaudeLife.villageTour)", me.toShortString(), smith ? "no smith's chest in the " + tour.houses + " house(s) walked" : "no iron in its chests", (int) com.claudemod.entity.life.Weights.w("village.no_iron_s", 1200)); } // (gear_up planned village_iron for it again at once: golem none, smith chest none, every ~8 s, live 22:37 11-10, D2D hourly 3, stage 1445)
+        if (smith) return "failed: no smith's chest (the one by the grindstone) in view in the " + tour.houses + " house" + (tour.houses == 1 ? "" : "s") + " of the village walked into (" + houses.size() + " seen)";
+        if (houses.isEmpty() && tour.opened.isEmpty()) return "failed: no house of the village seen to walk into, and no chest in view";
+        return "the village looted: " + got + " chest" + (got == 1 ? "" : "s") + " in " + tour.houses + " house" + (tour.houses == 1 ? "" : "s"); // (no "done:": that ends the plan, the bed or the bread it was walked for with it)
+    }
+    /**
+     * One trip a visit: a village skill at a village whose houses he hasn't walked this time queues the tour next (after its own work),
+     * priced: the walk round them now (nearest next at a sprint, village.house_look_s in each, the night's price of being out) against
+     * what's in a house's chests for him (village.house_loot_s each: bread, iron, tools, saplings, emeralds; coming back for them is the
+     * walk here again). village_mode off or guest leaves their chests.
+     */
+    static void lootVillageToo(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        String mode = g.pref("village_mode", "useful"); if (mode.equals("off") || mode.equals("guest")) return;
+        for (Skills.Step q : g.skillQueue) if (q.skill().equals("loot") && q.target() != null && q.target().startsWith("village")) return; // (queued already)
+        List<BlockPos> left = housesLeft(g, level, villageHouses(g, level, 64)); if (left.isEmpty()) return;
+        double walk = 0; BlockPos at = g.blockPosition(); List<BlockPos> rest = new ArrayList<>(left);
+        while (!rest.isEmpty()) { final BlockPos a = at; BlockPos n = rest.stream().min(Comparator.comparingDouble(p -> p.distSqr(a))).get(); walk += Math.sqrt(n.distSqr(a)); at = n; rest.remove(n); }
+        double s = walk / com.claudemod.entity.life.Decide.sprint() + left.size() * com.claudemod.entity.life.Weights.w("village.house_look_s", 4), night = nightOutS(g, level, g.blockPosition(), s);
+        var now = com.claudemod.entity.life.Decide.Option.of("walk its houses now", s + night, left.size() + " house(s), ~" + (int) walk + " blocks round them" + (night > 0 ? ", the night's price ~" + (int) night + " s" : ""));
+        var leave = com.claudemod.entity.life.Decide.Option.of("leave its chests", left.size() * com.claudemod.entity.life.Weights.w("village.house_loot_s", 20), "what a house's chests are worth to him (bread, iron, tools, saplings, emeralds); coming back for them is the walk here again");
+        if (com.claudemod.entity.life.Decide.choose(g, "village.loot", st.skill() + " at the village by " + g.blockPosition().toShortString(), true, List.of(now, leave)) == now) g.skillQueue.addFirst(new Skills.Step("loot", "village", 1, st.where()));
+    }
+    /** village_beds' beds: free ones (head halves, nobody asleep in them) in view, then the ones he saw in its houses (bedsSeen, still there and free) within 48; never one they put down. */
+    static List<BlockPos> villageBeds(ClaudeEntity g, ServerLevel level, ServerPlayer player) {
+        java.util.function.Predicate<BlockState> free = b -> b.is(BlockTags.BEDS) && b.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD && !b.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED);
+        List<BlockPos> beds = findAll(level, g.blockPosition(), 32, free, 12); beds.removeIf(p -> !visibleBlock(g, level, p));
+        for (BlockPos p : bedsSeen(g)) if (!beds.contains(p) && p.closerThan(g.blockPosition(), 48) && level.isLoaded(p) && free.test(level.getBlockState(p))) beds.add(p); // (the bed in the house he just walked out of: a player remembers it)
+        if (player != null) beds.removeAll(PlayerProfile.placedBy(player));
+        return beds;
+    }
+    /** No free bed in view or on his record at the village: its houses walked for one (the tour, their chests on the way; village_beds again after it, from what he saw), or why not. */
+    static String bedsByTour(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        List<BlockPos> houses = villageHouses(g, level, 64), left = housesLeft(g, level, houses);
+        if (!left.isEmpty()) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("loot", "village", 1, st.where())); return "no free bed in view: into the village's houses for one (" + left.size() + " not walked yet; their chests on the way)"; }
+        ClaudeMod.LOGGER.info("[Claude skill] village_beds at {}: no free bed in view or on his record within 48, and {} (ClaudeLife.bedsByTour)", g.blockPosition().toShortString(), houses.isEmpty() ? "no house of it seen to walk into" : "its " + houses.size() + " house(s) seen all walked this visit");
+        return "failed: no free bed in view" + (houses.isEmpty() ? "" : " or in its " + houses.size() + " house" + (houses.size() == 1 ? "" : "s") + " walked");
     }
     private static java.util.Map<BlockPos, Long> villageNoIron; // where he walked a village's smith house with no chest and saw no golem (game time); static: fields added live start null
     static java.util.Map<BlockPos, Long> villageNoIron() { if (villageNoIron == null) villageNoIron = new java.util.HashMap<>(); return villageNoIron; }

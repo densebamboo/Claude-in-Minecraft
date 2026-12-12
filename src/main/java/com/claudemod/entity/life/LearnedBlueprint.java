@@ -37,9 +37,9 @@ public final class LearnedBlueprint {
     public int blocks() { int n = 0; for (Cell c : cells) if (!c.state().isAir()) n++; return n; }
     /** Its size: x, y, z. */
     public int[] size() {
-        int mx = 0, my = 0, mz = 0;
-        for (Cell c : cells) { mx = Math.max(mx, c.at().getX()); my = Math.max(my, c.at().getY()); mz = Math.max(mz, c.at().getZ()); }
-        return new int[] {mx + 1, my + 1, mz + 1};
+        int mx = 0, my = 0, mz = 0, ly = 0;
+        for (Cell c : cells) { mx = Math.max(mx, c.at().getX()); my = Math.max(my, c.at().getY()); mz = Math.max(mz, c.at().getZ()); ly = Math.min(ly, c.at().getY()); }
+        return new int[] {mx + 1, my - ly + 1, mz + 1}; // (a design's cells below 0 are in the ground: its height counts them)
     }
     /** "24 blocks, 3 wide 4 deep 3 tall, its front to the south". */
     public String summary() {

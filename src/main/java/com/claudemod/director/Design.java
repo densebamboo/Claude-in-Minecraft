@@ -61,7 +61,7 @@ public final class Design {
         for (BlockPos p : at.keySet()) { minX = Math.min(minX, p.getX()); minY = Math.min(minY, p.getY()); minZ = Math.min(minZ, p.getZ()); }
         List<LearnedBlueprint.Cell> cells = new ArrayList<>(); Map<Item, Integer> need = new LinkedHashMap<>(); int order = 0;
         for (var e : at.entrySet()) {
-            cells.add(new LearnedBlueprint.Cell(e.getKey().offset(-minX, -minY, -minZ), e.getValue(), order++, "designed"));
+            cells.add(new LearnedBlueprint.Cell(e.getKey().offset(-minX, minY > 0 ? -minY : 0, -minZ), e.getValue(), order++, "designed")); // (y 0 stands on the ground: a cell below it is in the ground and stays there, a cellar or a foundation; shifted up to 0 it went in above ground, request bench 29)
             Item it = e.getValue().getBlock().asItem(); if (it != Items.AIR) need.merge(it, 1, Integer::sum);
         }
         LearnedBlueprint bp = new LearnedBlueprint(name, "me", Direction.SOUTH, cells);

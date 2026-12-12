@@ -11551,6 +11551,7 @@ public final class ClaudeBodyTest {
             case 2085: return st2085(stage, t, c, h, level, mock);
             case 2086: return st2086(stage, t, c, h, level, mock);
             case 2087: return st2087(stage, t, c, h, level, mock);
+            case 2088: return st2088(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42799,6 +42800,23 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2088 (request bench 29, "dig a room under my house": a design's cells below ground were lifted above it, its air cells read as "a hill in the way", and no build went at an exact spot): a pit designed 3 deep below the ground, built at x y z, is dug, every cell of it and none round it or under it. */
+    private static boolean st2088(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 10)), o = h.absolutePos(new BlockPos(6, 2, 5));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_SHOVEL)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "pit: 0..2 -3..-1 0..2 air", 1, "build_blueprint", "pit at " + o.getX() + " " + o.getY() + " " + o.getZ(), 1), "dig a pit 3 by 3 and 3 deep right there"); return true; }
+        int dug = 0, round = 0; for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) for (int y = -2; y <= 1; y++) { boolean in = x >= 6 && x <= 8 && z >= 5 && z <= 7 && y >= -1; boolean air = level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).isAir(); if (in && air) dug++; if (!in && air) round++; }
+        if (!(dug == 27 && hIdle(c)) && t[0] - 30 < 20 * 60) return true;
+        String last = c.lastSkillLine; int secs = (t[0] - 30) / 20;
+        hEnd(c, level, me); flatBox(h);
+        check(dug == 27, "the pit isn't dug in 60 s: " + dug + " of its 27 cells open: last \"" + last + "\"");
+        check(round == 0, "the pit's dig took " + round + " cell(s) round or under it (outside the plan)");
+        pass(stage, t, "a pit designed below the ground, built at its spot: 27 cells dug and none round it, in " + secs + " s");
+        return true;
+    }
     /** Stage 2087 (request bench 27 after the rebase, 12-12: 8 wheat of 9 in their kitchen chest; the harvest's pickup had 2 s for every crop's drops, "task tick 6/40 ... 13 drop(s) left", and one wheat stayed on the ground): 12 ripe wheat harvested, all 12 wheat on him and none left lying, the plot replanted. */
     private static int s2087At;
     private static boolean st2087(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -43459,6 +43477,30 @@ public final class ClaudeBodyTest {
                     for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !(y == 1 && row[z])) stray++; }
                     if (best >= 2 && stray == 0 && hIdle(c)) done = "a deck " + best + " wide from bank to bank, flush with both and clear overhead, the water still under it, nothing else left in the river";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 21: deck {} wide, {} stray block(s) in the river, planks on him {}: last \"{}\", now {}", best, stray, c.inventory.count(x -> x.is(Items.OAK_PLANKS)), c.lastSkillLine, c.currentTask); } }
+            case 29 -> { prompt = "dig a 5 by 5 room under my house with stairs down from the kitchen"; limit = 240; // (their house: plank floor at y 1 inside x 4..8 z 4..8, cobblestone walls, a roof, the kitchen's furnace at 8 2 4; scripted: the cellar a player works out, its 0 0 0 cell at the house's inner north-west corner: the room 3 deep under the floor, an opening in the floor by the kitchen, three stairs down to the west)
+                BlockPos o29 = h.absolutePos(new BlockPos(4, 2, 4));
+                plan = hSteps("design", "cellar: 3 -2 2 oak_stairs[facing=east]; 2 -3 2 oak_stairs[facing=east]; 1 -4 2 oak_stairs[facing=east]; 1..3 -1 2 air; 0..4 -2 0..1 air; 0..4 -2 3..4 air; 0..2 -2 2 air; 4 -2 2 air; 0..4 -3 0..1 air; 0..4 -3 3..4 air; 0..1 -3 2 air; 4 -3 2 air; 0..4 -4 0..1 air; 0..4 -4 3..4 air; 0 -4 2 air; 4 -4 2 air", 1, "build_blueprint", "cellar at " + o29.getX() + " " + o29.getY() + " " + o29.getZ(), 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(6, 2, 7)), you = h.absolutePos(new BlockPos(5, 2, 7)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    for (int x = 3; x <= 9; x++) for (int z = 3; z <= 9; z++) { boolean ring = x == 3 || x == 9 || z == 3 || z == 9;
+                        level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), ring ? Blocks.COBBLESTONE.defaultBlockState() : Blocks.OAK_PLANKS.defaultBlockState(), 3);
+                        if (ring && !(x == 6 && z == 9)) for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.COBBLESTONE.defaultBlockState(), 3);
+                        level.setBlock(h.absolutePos(new BlockPos(x, 4, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+                    level.setBlock(h.absolutePos(new BlockPos(8, 2, 4)), Blocks.FURNACE.defaultBlockState().setValue(net.minecraft.world.level.block.FurnaceBlock.FACING, net.minecraft.core.Direction.SOUTH), 3);
+                    c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.OAK_STAIRS, 3)); }
+                if (rqT0 > 0) { int open = 0, stairs = 0, house = 0; java.util.Set<BlockPos> st29 = java.util.Set.of(h.absolutePos(new BlockPos(7, 0, 6)), h.absolutePos(new BlockPos(6, -1, 6)), h.absolutePos(new BlockPos(5, -2, 6))), under29 = java.util.Set.of(h.absolutePos(new BlockPos(7, -1, 6)), h.absolutePos(new BlockPos(7, -2, 6)), h.absolutePos(new BlockPos(6, -2, 6))); int kept = 0;
+                    for (int x = 4; x <= 8; x++) for (int z = 4; z <= 8; z++) for (int y = -2; y <= 0; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var s0 = level.getBlockState(q);
+                        if (st29.contains(q)) { if (s0.is(Blocks.OAK_STAIRS) && s0.getValue(net.minecraft.world.level.block.StairBlock.FACING) == net.minecraft.core.Direction.EAST) stairs++; } else if (under29.contains(q)) { if (s0.is(Blocks.STONE)) kept++; } else if (s0.isAir()) open++; }
+                    int hole = 0; for (int x = 5; x <= 7; x++) if (level.getBlockState(h.absolutePos(new BlockPos(x, 1, 6))).isAir()) hole++;
+                    for (int x = 3; x <= 9; x++) for (int z = 3; z <= 9; z++) { boolean ring = x == 3 || x == 9 || z == 3 || z == 9; if (!ring && z == 6 && x >= 5 && x <= 7) continue;
+                        if (level.getBlockState(h.absolutePos(new BlockPos(x, 1, z))).is(ring ? Blocks.COBBLESTONE : Blocks.OAK_PLANKS)) house++; if (level.getBlockState(h.absolutePos(new BlockPos(x, 4, z))).is(Blocks.OAK_PLANKS)) house++;
+                        if (ring && !(x == 6 && z == 9)) for (int y = 2; y <= 3; y++) if (level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.COBBLESTONE)) house++; }
+                    boolean furnace = level.getBlockState(h.absolutePos(new BlockPos(8, 2, 4))).is(Blocks.FURNACE);
+                    if (open == 69 && stairs == 3 && kept == 3 && hole == 3 && house == 46 + 46 + 46 && furnace && hIdle(c)) done = "a 5 by 5 room 3 high under their floor, three stairs on their stone down to it from the kitchen's opening, the rest of the house whole";
+                    else if ((t[0] - rqT0) % 200 == 0) { StringBuilder off = new StringBuilder(); for (int x = 3; x <= 9; x++) for (int z = 3; z <= 9; z++) for (int y = 1; y <= 4; y++) { boolean ring = x == 3 || x == 9 || z == 3 || z == 9; BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var s0 = level.getBlockState(q);
+                            var want = y == 4 ? Blocks.OAK_PLANKS : y == 1 ? (ring ? Blocks.COBBLESTONE : Blocks.OAK_PLANKS) : ring && !(x == 6 && z == 9) ? Blocks.COBBLESTONE : null; if (want == null || y == 1 && !ring && z == 6 && x >= 5 && x <= 7) continue;
+                            if (!s0.is(want)) off.append(x).append(',').append(y).append(',').append(z).append('=').append(s0.getBlock().getName().getString()).append(' '); }
+                        ClaudeMod.LOGGER.info("[Claude bench] request 29: house cells off: {}", off); }
+                    if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 29: {} of 69 room cells open, {} of 3 stairs, {} of 3 kept under them, {} of 3 floor cells opened, house {} of {}, furnace {}: last \"{}\", now {}", open, stairs, kept, hole, house, 46 + 46 + 46, furnace, c.lastSkillLine, c.currentTask); } }
             case 28 -> { prompt = "craft one of every pickaxe and hang them in item frames on that wall, worst to best, left to right"; limit = 120; // (the materials on him, a crafting table and a smithing table by him; their wall 6 wide; they face it from the south, so left is west. Worst: golden (the least durability, wood's tier) and wooden either way round, then stone, iron, diamond, netherite)
                 BlockPos ct = h.absolutePos(new BlockPos(11, 2, 8)), sm = h.absolutePos(new BlockPos(11, 2, 10));
                 java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();

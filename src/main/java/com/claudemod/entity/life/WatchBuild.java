@@ -419,6 +419,7 @@ public final class WatchBuild {
 
     static final Pattern WATCH = Pattern.compile("\\b(watch|see|look at|learn|study|copy)\\b\\s+(what|how|me|while)\\b(\\s+(i|me|im|i'm))?\\s+(build|make|making|building|do)\\b(\\s+(a|an|the|my|this|some|me a)\\s+(?<name>[a-z0-9' -]{1,40}))?");
     static final Pattern DONE = Pattern.compile("(ok(ay)?|alright|right|and|so|ok so)?[ ,]*(done|i'?m done|im done|that'?s it|thats it|finished|i'?m finished|all done|there|there you go|that'?s all|done building|it'?s done|that'?s the build)([ ,]+claude)?[ .!]*");
+    static final Pattern AT_SPOT = Pattern.compile("\\bat\\s+(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)\\b");
     static final Pattern FACING = Pattern.compile("\\b(?:facing|face|faced|pointing|front (?:to|toward|towards|facing)(?: the)?)\\s+(north|south|east|west)\\b|\\b(north|south|east|west)[- ]facing\\b");
 
     /** Their words about watching or rebuilding: handled here (true), or left to the chat (false). */
@@ -513,6 +514,12 @@ public final class WatchBuild {
         return null;
     }
     /** A block of a build of his that is as planned (one going up, or a finished one's cell): never dug out to get at something behind it. */
+    /** A block outside the build he is working, in the way of one of its cells, that stays: a made one (their floor over the cellar he dug for them: a plank broken for each cell under it) or the footing of one of its planned blocks (the stone left under its stairs, dug as "in the way"; request bench 29). He steps round instead, as a player keeps to the plan. Ground and growth elsewhere may go (a cabin cut into a hill digs the hill: stage 2058). */
+    public static boolean outside(ClaudeEntity g, ServerLevel level, BlockPos target, BlockPos inWay) {
+        Build b = BUILDS.get(g.getUUID()); if (b == null || !b.cells.containsKey(target) || b.cells.containsKey(inWay)) return false;
+        BlockState s = level.getBlockState(inWay); if (s.isAir() || TempLedger.built(g, inWay)) return false;
+        BlockState over = b.cells.get(inWay.above()); return !natural(s) || over != null && !over.isAir();
+    }
     public static boolean keeps(ClaudeEntity g, ServerLevel level, BlockPos p) {
         Build b = BUILDS.get(g.getUUID()); if (b != null) { BlockState want = b.cells.get(p); if (want != null && !want.isAir() && right(level, p, want)) return true; }
         Set<BlockPos> done = BUILT.get(g.getUUID()); return done != null && done.contains(p) && !level.getBlockState(p).isAir();
@@ -580,6 +587,7 @@ public final class WatchBuild {
         if (b == null || b.step != st) { // a new ask
             String words = target.replace('_', ' ').trim();
             Direction facing = facingIn(words);
+            BlockPos exact = null; { Matcher am = AT_SPOT.matcher(words); if (am.find()) { exact = new BlockPos(Integer.parseInt(am.group(1)), Integer.parseInt(am.group(2)), Integer.parseInt(am.group(3))); words = (words.substring(0, am.start()) + " " + words.substring(am.end())).trim(); } } // ("at x y z": its 0 0 0 cell there, for an ask that names the spot: under their house from the kitchen, request bench 29)
             String nameWords = FACING.matcher(words).replaceAll("").trim();
             LearnedBlueprint bp = find(g, nameWords);
             if (bp == null) {
@@ -594,7 +602,8 @@ public final class WatchBuild {
             BlockPos at; String whereWhy;
             BlockPos look = "looked_at".equals(st.where()) ? lookedAt(g, player) : null;
             BlockPos origin;
-            if (look != null) { at = look; whereWhy = "where they're looking (" + xyz(look) + ")"; origin = new BlockPos(at.getX() - (w - 1) / 2, at.getY(), at.getZ() - (d - 1) / 2); }
+            if (exact != null) { at = exact; origin = exact; whereWhy = "at " + xyz(exact) + " (its 0 0 0 cell there, as they said)"; }
+            else if (look != null) { at = look; whereWhy = "where they're looking (" + xyz(look) + ")"; origin = new BlockPos(at.getX() - (w - 1) / 2, at.getY(), at.getZ() - (d - 1) / 2); }
             else {
                 BlockPos them = "near_you".equals(st.where()) ? null : Whereabouts.current(g, player) ? Whereabouts.spot(g, player) : null;
                 at = them != null ? them : g.getVehicle() != null ? g.getVehicle().blockPosition() : g.blockPosition(); // (seated in a boat or a cart his feet sit below the ground's top: "right here" is the cell the seat stands in, where he gets out; from his own cell the wall went in a block down, its bottom row dug out of their floor, request bench 26)
@@ -638,12 +647,12 @@ public final class WatchBuild {
 
     /** Flat and clear enough: holes under its bottom and ground in its cells counted; refused past a third (filling or digging the ground round it is no part of the build). */
     static String siteCheck(ClaudeEntity g, ServerLevel level, Build b) {
-        int blocked = 0, holes = 0, base = 0; List<String> hard = new ArrayList<>();
+        int blocked = 0, holes = 0, base = 0, dig = 0; List<String> hard = new ArrayList<>();
         for (var e : b.cells.entrySet()) {
             BlockPos p = e.getKey(); BlockState now = level.getBlockState(p), want = e.getValue();
             if (!level.isLoaded(p)) return "the spot at " + xyz(p) + " isn't loaded";
             if (!PlaceAim.same(now, want) && !now.canBeReplaced()) {
-                blocked++;
+                if (want.isAir()) dig++; else blocked++; // (a cell of air in it is the build's own dig, a cellar or a doorway: no hill in the way; it read as one and every room dug out was refused, request bench 29)
                 if (now.hasBlockEntity() || now.is(BlockTags.BEDS) || now.getDestroySpeed(level, p) < 0) hard.add(name(now) + " at " + xyz(p));
             }
             if (p.getY() == b.baseY && !want.isAir()) { base++; BlockPos u = p.below(); if (level.getBlockState(u).getCollisionShape(level, u).isEmpty() && !b.cells.containsKey(u)) holes++; }
@@ -651,7 +660,7 @@ public final class WatchBuild {
         if (!hard.isEmpty()) return "there's something there i won't break for it: " + String.join(", ", hard.subList(0, Math.min(3, hard.size()))) + " (somewhere else?)";
         if (base > 0 && holes * 3 > base) return "the ground there isn't flat enough: " + holes + " of the " + base + " spots under it are holes, and filling the ground round it isn't part of the build (somewhere flatter?)";
         if (blocked * 3 > b.cells.size()) return "there's a hill in the way there: " + blocked + " of its " + b.cells.size() + " cells have ground in them, and digging the land away isn't part of the build (somewhere clearer?)";
-        b.site = (holes > 0 ? holes + " dip(s) under it, built over and not filled" : "flat") + ", " + (blocked > 0 ? blocked + " of its own cells to clear first" : "clear");
+        b.site = (holes > 0 ? holes + " dip(s) under it, built over and not filled" : "flat") + ", " + (blocked > 0 ? blocked + " of its own cells to clear first" : "clear") + (dig > 0 ? ", " + dig + " to dig out" : "");
         return null;
     }
 
@@ -701,6 +710,20 @@ public final class WatchBuild {
     static boolean needsFloor(BlockState s) { return s.getBlock() instanceof DoorBlock || s.getBlock() instanceof BedBlock || s.is(BlockTags.WOOL_CARPETS) || s.getBlock() instanceof net.minecraft.world.level.block.PressurePlateBlock; }
 
     /** The blocks in their order, one held back only until something it can go against is in (bottom-up where their order allows), then the tasks: from the ground, or from a tower of his beside it for the high ones. */
+    /** Its digs (cells of air with ground in them) in the order a player reaches them: from the open air in, each beside one already open; the places keep their own slots. In the written order a cellar's first cell lay under their floor's far corner, and he broke their planks to reach it (request bench 29). Digs no open air reaches go last, in their order, said in the log. */
+    static void reach(ServerLevel level, Build b, List<BlockPos> todo, Set<BlockPos> clearFirst) {
+        List<Integer> slots = new ArrayList<>(); Set<BlockPos> digs = new java.util.LinkedHashSet<>();
+        for (int k = 0; k < todo.size(); k++) { BlockPos p = todo.get(k); if (b.cells.get(p).isAir() && clearFirst.contains(p)) { slots.add(k); digs.add(p); } }
+        if (digs.size() < 2) return;
+        List<BlockPos> order = new ArrayList<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
+        for (BlockPos p : digs) for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (!digs.contains(n) && level.getBlockState(n).getCollisionShape(level, n).isEmpty() && level.getFluidState(n).isEmpty()) { q.add(p); break; } }
+        Set<BlockPos> seen = new HashSet<>(q);
+        while (!q.isEmpty()) { BlockPos p = q.poll(); order.add(p); for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (digs.contains(n) && seen.add(n)) q.add(n); } }
+        int shut = 0; for (BlockPos p : digs) if (!seen.contains(p)) { order.add(p); shut++; }
+        for (int k = 0; k < slots.size(); k++) todo.set(slots.get(k), order.get(k));
+        ClaudeMod.LOGGER.info("[Claude build] {}: {} dig(s) in the order he reaches them, from the open air in (first {}){} (WatchBuild.reach)", display(b.bp.name), digs.size(), xyz(order.get(0)), shut > 0 ? "; " + shut + " no open air reaches, last" : "");
+    }
+
     static String place(ClaudeEntity g, ServerLevel level, Build b) {
         Set<BlockPos> clearFirst = new HashSet<>(); List<BlockPos> todo = new ArrayList<>();
         for (var e : b.cells.entrySet()) {
@@ -709,6 +732,7 @@ public final class WatchBuild {
             if (!now.canBeReplaced() && !PlaceAim.growsInto(now, want)) clearFirst.add(p);
             todo.add(p);
         }
+        reach(level, b, todo, clearFirst);
         Set<BlockPos> soon = new HashSet<>(); List<BlockPos> ordered = new ArrayList<>(), waiting = new ArrayList<>(); int heldBack = 0;
         for (BlockPos p : todo) {
             if (supported(level, b, p, soon, clearFirst)) { ordered.add(p); if (!b.cells.get(p).isAir()) soon.add(p); }

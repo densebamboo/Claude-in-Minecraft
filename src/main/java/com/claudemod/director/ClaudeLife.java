@@ -2297,6 +2297,7 @@ public final class ClaudeLife {
                         }
                         ClaudeMod.LOGGER.info("[Claude skill] collect {}: none got at within 48 ({}) (ClaudeLife collect)", animal, reachNote != null ? reachNote : "none in the area"); // (live 01:46:25 11-12, review 014948-30: "no hoglin within 48" with hoglins 19-21 off on his decide lines; which one it was went unsaid)
                         if (reachNote != null) return "failed: " + reachNote + "; nothing else of it within 48 blocks";
+                        if (level.dimension() == net.minecraft.world.level.Level.NETHER) return "failed: no " + animal + " in the Nether (they live in the overworld): through my portal for them, or hoglins here for pork"; // ("explore up top for them" under the Nether's roof, live 20:25:07 12-11)
                         return "failed: no " + animal + " within 48 blocks of you or them; animals are on the surface, explore up top for them";
                     }
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble));
@@ -10296,6 +10297,13 @@ public final class ClaudeLife {
         }
         var fa = Kit.foodNow(g); noteFoodTrip(g);
         if (fa == null) { ClaudeMod.LOGGER.info("[Claude life] {} meal(s) left in {} (food {}): no food trip, the pricing says go as he is (kit.food line above) (ClaudeLife.netherFood)", meals, level.dimension().location().getPath(), g.getFoodData().getFoodLevel()); return; }
+        if (level.dimension() == net.minecraft.world.level.Level.NETHER && "search for animals".equals(Kit.foodPick(g))) { // the kit's pick is animals: they're through his portal (its price is that trip and back), never a cow hunt in the Nether. Live 20:25:07 12-11: hoglins in sight but no furnace for their pork, "search for animals ~1037 s" the pick, "off for 8 cooked_beef first", "collect beef x8 -> failed: no cow within 48 blocks ... explore up top for them" at once, and the search for a forest went on unfed to 0 meals; stage 2108
+            Skills.Step job = g.lastStep; int n = g.tasks.size(); clearTasks(g); g.dropCurrent = true;
+            if (job != null && !job.skill().equals("obtain") && !job.skill().equals("enter_portal") && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals(job.skill()) && s0.target().equals(job.target()))) g.skillQueue.addFirst(job);
+            g.skillQueue.addFirst(new Skills.Step("enter_portal", "home", 1));
+            ClaudeMod.LOGGER.info("[Claude life] {} meal(s) left in the_nether (food {}, health {}){}: the kit's pick is animals, and those are through his portal: home for food; then {} ({} task(s) set aside) (ClaudeLife.netherFood)", meals, g.getFoodData().getFoodLevel(), (int) g.getHealth(), starving ? ", nothing to eat" : "", job == null ? "-" : job.skill() + " " + job.target(), n);
+            return;
+        }
         Skills.Step job = g.lastStep; int n = g.tasks.size(); clearTasks(g); g.dropCurrent = true;
         if (job != null && !job.skill().equals("obtain") && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals(job.skill()) && s0.target().equals(job.target()))) g.skillQueue.addFirst(job);
         g.skillQueue.addFirst(new Skills.Step("obtain", Crafting.name(fa.item()), fa.count() + g.inventory.count(x -> x.is(fa.item())))); // (the kit's count is the shortfall, the step's the total held: Kit.totals, stage 1281)

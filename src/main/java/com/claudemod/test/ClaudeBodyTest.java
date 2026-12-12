@@ -11481,6 +11481,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2108: return st2108(stage, t, c, h, level, mock);
             case 2107: return st2107(stage, t, c, h, level, mock);
             case 2106: return st2106(stage, t, c, h, level, mock);
             case 2105: return st2105(stage, t, c, h, level, mock);
@@ -42780,6 +42781,41 @@ public final class ClaudeBodyTest {
             check(s2107[3] != null && s2107[3].startsWith("search for animals |") && s2107[3].contains("fish with a rod ~"), "set up: his search's record good and no dry spell, a rod and a pond: the search is the pick (" + s2107[3] + ")");
             check("fish with a rod".equals(pick), "his search's last 8 min of legs empty, a rod on him and a pond by him: the pick is " + pick + " (" + said + ")");
             pass(stage, t, "a search 8 min dry is priced by that, and the rod is the pick: " + said.substring(Math.max(0, said.indexOf("fish with a rod"))));
+        }
+        return true;
+    }
+    /** Stage 2108 (live 20:25:07 12-11 World 19, searching the Nether for a warped forest with 5 meals, hoglins in sight, no furnace nor stone for one: kit.food "hunt hoglins out (its pork would stay raw ...); search for animals ~1037 s", then "5 meal(s) left in the_nether: off for 8 cooked_beef first", "collect beef x8 -> failed: no cow within 48 blocks of you or them; animals are on the surface, explore up top for them" the same tick, and the search went on unfed to 0 meals 600 blocks out). Here: the same, a hoglin 8 off in sight, his portal 60 off: the food trip is home through his portal first, the search after; no cow hunt queued in the Nether. */
+    private static boolean st2108(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16400, 64, 9400);
+        if (t[0] == 1) { scenarioReset(c); }
+        if (t[0] < 19 || t[0] > 60) nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+            for (int x = -26; x <= 26; x++) for (int z = -26; z <= 26; z++) for (int y = -26; y <= 26; y++) if (nl.getBlockState(o.offset(x, y, z)).is(Blocks.BLACKSTONE)) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); // (no stone for a furnace about)
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(-60, 0, 0), "him", "lit");
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear();
+            var hog = EntityType.HOGLIN.create(nl); hog.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5, 90f, 0f); hog.setNoAi(true); hog.setPersistenceRequired(); hog.setImmuneToZombification(true); nl.addFreshEntity(hog);
+        }
+        if (t[0] > 10 && t[0] < 50) { c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 50) {
+            int hogs = com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.hoglin.Hoglin.class, c.getBoundingBox().inflate(24), e -> e.isAlive()).size();
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("explore", "warped_forest", 1); c.skillQueue.clear(); c.tasks.clear();
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.ClaudeLife.netherFoodTest(c, nl);
+            String q = c.skillQueue.toString(), first = c.skillQueue.isEmpty() ? "-" : c.skillQueue.peekFirst().skill() + " " + c.skillQueue.peekFirst().target(), pick = String.valueOf(com.claudemod.director.Kit.foodPick(c)), said = com.claudemod.director.Kit.foodSaidTest(c);
+            String fail = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "beef", 8);
+            c.skillQueue.clear(); c.tasks.clear(); c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) nl.setBlock(o.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+            nsHome(c, h, level);
+            check(hogs > 0 && "search for animals".equals(pick), "set up: a hoglin in his sight (" + hogs + ") with no furnace for its pork, and the kit's pick the animals up top: " + pick + " (" + said + ")");
+            check(first.equals("enter_portal home") && q.contains("skill=explore"), "5 meals in the Nether, the kit's pick animals through his portal: the first step is " + first + ", not home through his portal with the search after (" + q + ")");
+            check(fail != null && !fail.contains("up top"), "a cow hunt asked in the Nether: \"" + fail + "\"");
+            pass(stage, t, "home through his portal for the animals, the search after: " + q);
         }
         return true;
     }

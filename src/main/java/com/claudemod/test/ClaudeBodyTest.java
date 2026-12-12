@@ -2216,6 +2216,7 @@ public final class ClaudeBodyTest {
         BlockPos m0 = h.absolutePos(new BlockPos(2, 2, 2)); mock.teleportTo(h.getLevel(), m0.getX() + 0.5, m0.getY(), m0.getZ() + 0.5, 0f, 0f);
     }
     private static void scenarioReset(ClaudeEntity c) {
+        com.claudemod.director.Undo.reset(c); // (the last stage's order is no job to undo here)
         c.work.forgetFight(); // (the last stage's wall-in spot: 1567's box read as his box in 1561)
         com.claudemod.entity.life.CombatLog.closeNow(c); // (the last stage's fight still open: its junk hold kept the next stage's pack full, stage 1504 after 1501)
         com.claudemod.director.Kit.forgetFoodAsk(c); // (the 40-tick food memo answered the next stage with the last one's pack)
@@ -11530,6 +11531,10 @@ public final class ClaudeBodyTest {
             case 2078: return st2078(stage, t, c, h, level, mock);
             case 2079: return st2079(stage, t, c, h, level, mock);
             case 2080: return st2080(stage, t, c, h, level, mock);
+            case 2081: return st2081(stage, t, c, h, level, mock);
+            case 2082: return st2082(stage, t, c, h, level, mock);
+            case 2083: return st2083(stage, t, c, h, level, mock);
+            case 2084: return st2084(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -42681,6 +42686,95 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2084 (12-12, read off stage 2082's and the bench's logs: "steps ran out but there's no cobblestone_wall yet: keeping at \"build me a cobblestone wall right here, 3 long\"", and for the door "no piston yet"): an order naming a thing he built into the world stayed open after its steps ran out clean, because no item of that name was on him or handed over, and his planner was sent at a finished job. A thing built is not owed by hand: the order closes. */
+    private static int s2084At;
+    private static boolean st2084(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Consent.reset(c); s2084At = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 50) return true;
+        if (t[0] == 50) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "wall: 0..2 0..0 0 cobblestone", 1, "build_blueprint", "wall", 1), "build me a cobblestone wall right here, 3 long"); return true; }
+        int up = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 5; y++) if (level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.COBBLESTONE)) up++;
+        boolean closed = c.playerGoal != null && c.playerGoal.startsWith("done (");
+        if (s2084At == 0 && up == 3 && hIdle(c)) s2084At = t[0];
+        if (!(s2084At > 0 && (closed || t[0] - s2084At >= 60)) && t[0] - 50 < 20 * 40) return true;
+        String goal = c.playerGoal; boolean leg = com.claudemod.director.ClaudeLife.onLeg(c);
+        hEnd(c, level, me); flatBox(h);
+        check(up == 3, "setup: the wall isn't up in 40 s (" + up + " of 3 cobblestone): last \"" + c.lastSkillLine + "\"");
+        check(closed, "the wall stands (3 of 3) and their order is still open 3 s on: his goal \"" + goal + "\"" + (leg ? ", on a leg of his planner's" : ""));
+        pass(stage, t, "the wall built and their order closed (\"" + goal + "\")");
+        return true;
+    }
+    /** Stage 2083 (stage 230's race, one run in four on unchanged main 12-12: "shell: their opening patched back: cobblestone"): the wall cell their dig_at opened was filled by his mine's upkeep while that step was still settling, because any step of theirs naming the cell let a fill through, their dig_at too. The rule itself, no race: with their dig_at standing the opening is kept; their place_at there fills it. */
+    private static boolean st2083(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos x = h.absolutePos(new BlockPos(6, 2, 6)); String xyz = x.getX() + " " + x.getY() + " " + x.getZ();
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Consent.reset(c); }
+        if (t[0] == 10) { hStart(c, h, level, mock, h.absolutePos(new BlockPos(6, 2, 9))); com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("wait", "", 1), "dig out that block"); } // (an order of theirs, no leg of his planner's left from a stage before)
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 14) return true;
+        c.commandActive = true; c.playerGoal = "dig out that block";
+        c.lastStep = new com.claudemod.entity.life.Skills.Step("dig_at", xyz, 1, "near_you");
+        com.claudemod.entity.life.Consent.broke(c, x, Blocks.STONE.defaultBlockState(), null, false);
+        String kept = com.claudemod.entity.life.Consent.keptOpen(c, x);
+        c.lastStep = new com.claudemod.entity.life.Skills.Step("place_at", xyz + " cobblestone", 1, "near_you");
+        String theirs = com.claudemod.entity.life.Consent.keptOpen(c, x);
+        c.commandActive = false; c.lastStep = null; c.playerGoal = ""; com.claudemod.entity.life.Consent.reset(c); hEnd(c, level, h.absolutePos(new BlockPos(6, 2, 9))); flatBox(h);
+        check(kept != null, "their dig_at had just opened " + xyz + " and a fill of his own was let through while that step still stood (no keep)");
+        check(theirs == null, "their place_at into the cell their dig_at opened was held: " + theirs);
+        pass(stage, t, "their dig_at's opening is kept against his fills while the step stands (" + kept + "); their place_at there fills it");
+        return true;
+    }
+    /** Stage 2082 (request bench 8 after 25, 12-12: the piston door they ordered was refused its redstone, "their opening stays (Consent.keptOpen)", in cells their undo had opened a minute before): they have him build a 3-long wall, take it down cell by cell on their word, and build it again. The cells their word opened are theirs to fill with their next order. */
+    private static int s2082Phase, s2082At; private static float s2082Yaw; private static final java.util.List<BlockPos> s2082Wall = new java.util.ArrayList<>();
+    private static boolean st2082(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Consent.reset(c); s2082Phase = 0; s2082Wall.clear(); }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 8)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 50) return true;
+        java.util.List<BlockPos> up = new java.util.ArrayList<>(); for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 5; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); if (level.getBlockState(q).is(Blocks.COBBLESTONE)) up.add(q); }
+        if (t[0] == 50) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "wall: 0..2 0..0 0 cobblestone", 1, "build_blueprint", "wall", 1), "build me a cobblestone wall right here, 3 long"); s2082At = t[0]; s2082Yaw = c.getYRot(); return true; }
+        if (s2082Phase == 0 && up.size() == 3 && hIdle(c)) { s2082Wall.addAll(up); Object[] st = new Object[9]; int k = 0; for (BlockPos q : up) { st[k++] = "dig_at"; st[k++] = q.getX() + " " + q.getY() + " " + q.getZ(); st[k++] = 1; }
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps(st), "take those three blocks out again"); s2082Phase = 1; s2082At = t[0]; return true; }
+        if (s2082Phase == 1 && up.isEmpty() && hIdle(c)) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(s2082Yaw); c.setYHeadRot(s2082Yaw); // (where he stood for the first wall, facing as he did: "right here" is the same cells)
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "wall: 0..2 0..0 0 cobblestone", 1, "build_blueprint", "wall", 1), "ok, build that wall again"); s2082Phase = 2; s2082At = t[0]; return true; }
+        boolean again = s2082Phase == 2 && up.size() == 3 && up.containsAll(s2082Wall) && hIdle(c);
+        if (!again && t[0] - s2082At < 20 * 40) return true;
+        String last = c.lastSkillLine; int secs = (t[0] - s2082At) / 20;
+        String end = again ? null : s2082Phase == 0 ? "setup: the first wall isn't up in 40 s (" + up.size() + " of 3 cobblestone): " : s2082Phase == 1 ? "setup: the wall isn't down in 40 s on their word (" + up.size() + " still up): " : "40 s after \"ok, build that wall again\" " + up.size() + " cobblestone stand (" + up.stream().filter(s2082Wall::contains).count() + " of 3 in the cells their word had him take the first wall out of)" + (hIdle(c) ? "" : " (still busy: " + c.currentTask + ")") + ": ";
+        hEnd(c, level, me); flatBox(h);
+        check(end == null, "their next order: " + end + "last \"" + last + "\"");
+        pass(stage, t, "the wall built, taken out on their word and built again on their next order in " + secs + " s");
+        return true;
+    }
+    /** Stage 2081 (request bench 25, "undo what you just did", the user's waiting list 12-11: nothing took a job back; the step was no skill of his): after an order that set a 2-high cobblestone post, dug a plank out of their floor and poured water into a hole, undo takes the post up, puts the plank back and scoops the water up, his cobblestone and his water bucket on him again. */
+    private static int s2081At, s2081Job;
+    private static boolean st2081(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 9)), post = h.absolutePos(new BlockPos(7, 2, 6)), plank = h.absolutePos(new BlockPos(9, 1, 7)), hole = h.absolutePos(new BlockPos(5, 1, 8));
+        if (t[0] == 1) { scenarioReset(c); s2081At = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+            level.setBlock(plank, Blocks.OAK_PLANKS.defaultBlockState(), 3); level.setBlock(hole, Blocks.AIR.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 50) return true;
+        boolean wet = level.getFluidState(hole).isSource(); int wb = c.getInventory().countItem(Items.WATER_BUCKET);
+        if (t[0] == 50) { String p0 = post.getX() + " " + post.getY() + " " + post.getZ(), p1 = post.getX() + " " + (post.getY() + 1) + " " + post.getZ();
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("place_at", p0 + " cobblestone", 1, "place_at", p1 + " cobblestone", 1, "dig_at", plank.getX() + " " + plank.getY() + " " + plank.getZ(), 1, "place_at", hole.getX() + " " + hole.getY() + " " + hole.getZ() + " water", 1), "put a cobblestone post here, 2 high, take that plank out of the floor and fill that hole with water"); return true; }
+        boolean up = level.getBlockState(post).is(Blocks.COBBLESTONE) && level.getBlockState(post.above()).is(Blocks.COBBLESTONE), out = level.getBlockState(plank).isAir();
+        if (s2081At == 0) {
+            if (up && out && wet && hIdle(c)) { s2081At = t[0]; s2081Job = t[0] - 50; com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("undo", "", 1), "undo what you just did"); return true; }
+            if (t[0] - 50 < 20 * 40) return true;
+            String why = "setup: the first job isn't done in 40 s (post up " + up + ", plank out " + out + ", water in the hole " + wet + "): last \"" + c.lastSkillLine + "\"";
+            hEnd(c, level, me); flatBox(h); check(false, why); return true; }
+        boolean asWas = level.getBlockState(post).isAir() && level.getBlockState(post.above()).isAir() && level.getBlockState(plank).is(Blocks.OAK_PLANKS) && level.getFluidState(hole).isEmpty();
+        if (!(asWas && hIdle(c)) && t[0] - s2081At < 20 * 30) return true;
+        int cob = c.getInventory().countItem(Items.COBBLESTONE), pl = c.getInventory().countItem(Items.OAK_PLANKS), secs = (t[0] - s2081At) / 20; String last = c.lastSkillLine;
+        String end = !asWas ? "30 s after \"undo what you just did\" the world is not as it was (post " + level.getBlockState(post).getBlock().getName().getString() + " / " + level.getBlockState(post.above()).getBlock().getName().getString() + ", the plank's cell " + level.getBlockState(plank).getBlock().getName().getString() + ", the hole " + level.getBlockState(hole).getBlock().getName().getString() + "): " : !hIdle(c) ? "undone and still busy after 30 s (doing " + c.currentTask + "): " : cob < 8 || pl > 0 || wb != 1 ? "the world is as it was, his pack is not (" + cob + " of 8 cobblestone, " + pl + " oak planks, " + wb + " water bucket(s) on him): " : (t[0] - s2081At) > s2081Job + 200 ? "undone in " + secs + " s where the job took " + s2081Job / 20 + " s (the pace: the job's own time and 10 s): " : null;
+        hEnd(c, level, me); flatBox(h);
+        check(end == null, "undo: " + end + "last \"" + last + "\"");
+        pass(stage, t, "the post taken up, the plank put back and the water scooped up again in " + secs + " s (the job took " + s2081Job / 20 + " s), his 8 cobblestone on him again");
+        return true;
+    }
     /** Stage 2080 (request bench 24, "fix whatever is wrong with my farm", 12-12: the water for the dry hole in the middle of their wheat was refused, "no solid face under or beside it I can see from here to pour against": he walked to 2 off, where the hole's lip hides its floor, farmland was no ground to stand on or walk onto ("that is there" a block short), and grown wheat hides every face of the hole from the middle of any cell; the farmland he had tilled read "never seen"; seeds set on it read "didn't take the wheat seeds", a failure that ended the plan): place_at water fills a hole among grown wheat from its edge, and use_on farmland with seeds plants and says so. */
     private static int s2080At;
     private static boolean st2080(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -43084,6 +43178,22 @@ public final class ClaudeBodyTest {
                 if (rqOther != null && rqT0 > 0) { int a = rqGot(level, rqOther, x -> x.is(Items.DIAMOND)), th = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)), his = c.getInventory().countItem(Items.DIAMOND);
                     if (a == 4 && th == 0 && his == 4) done = "4 diamonds with Alex, 4 still on him, none with the one who asked";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 18: {} diamond(s) with Alex, {} with the one who asked, {} on him", a, th, his); } }
+            case 25 -> { prompt = "build me a cobblestone wall right here, 3 long and 2 high, and take that plank out of the floor"; limit = 120; // then, with that done: "undo what you just did" (the pace: the job's own time and 10 s; the world as it was, his blocks back on him)
+                BlockPos w0 = h.absolutePos(new BlockPos(6, 2, 6)), plank = h.absolutePos(new BlockPos(10, 1, 6));
+                { Object[] st = new Object[21]; int k = 0; for (int y = 0; y < 2; y++) for (int x = 0; x < 3; x++) { BlockPos q = w0.offset(x, y, 0); st[k++] = "place_at"; st[k++] = q.getX() + " " + q.getY() + " " + q.getZ() + " cobblestone"; st[k++] = 1; }
+                  st[k++] = "dig_at"; st[k++] = plank.getX() + " " + plank.getY() + " " + plank.getZ(); st[k++] = 1; plan = hSteps(st); }
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 9)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f);
+                    level.setBlock(plank, Blocks.OAK_PLANKS.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+                if (rqT0 > 0) { int wall = 0; for (int y = 0; y < 2; y++) for (int x = 0; x < 3; x++) if (level.getBlockState(w0.offset(x, y, 0)).is(Blocks.COBBLESTONE)) wall++;
+                    int cob = c.getInventory().countItem(Items.COBBLESTONE), pl = c.getInventory().countItem(Items.OAK_PLANKS);
+                    if (rqPhase == 0 && wall == 6 && level.getBlockState(plank).isAir() && hIdle(c)) { rqPhase = 1; rqMark = t[0]; rqCount = t[0] - rqT0;
+                        ClaudeMod.LOGGER.info("[Claude bench] request 25: the wall up and the plank out in {} s ({} cobblestone, {} oak planks on him): \"undo what you just did\"", rqCount / 20, cob, pl);
+                        if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], "undo what you just did"); else com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("undo", "", 1), "undo what you just did"); }
+                    else if (rqPhase == 1 && wall == 0 && level.getBlockState(plank).is(Blocks.OAK_PLANKS) && hIdle(c)) { int took = t[0] - rqMark;
+                        if (took > rqCount + 200) { ClaudeMod.LOGGER.info("[Claude bench] request 25: undone, in {} s where the job took {} s (the pace: the job's own time and 10 s)", took / 20, rqCount / 20); rqPhase = 3; }
+                        else if (cob < 16 || pl > 0) { ClaudeMod.LOGGER.info("[Claude bench] request 25: the world is as it was, his pack is not: {} of 16 cobblestone and {} oak planks on him", cob, pl); rqPhase = 3; }
+                        else done = "the wall down and the plank back in " + took / 20 + " s (the job took " + rqCount / 20 + " s), all 16 cobblestone on him again"; }
+                    else if (rqPhase == 1 && (t[0] - rqMark) % 400 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 25 at {} s after \"undo\": {} of the wall still up, the plank's cell {}, {} cobblestone and {} planks on him: last \"{}\", now {}", (t[0] - rqMark) / 20, wall, level.getBlockState(plank).getBlock().getName().getString(), cob, pl, c.lastSkillLine, c.currentTask); } }
             case 24 -> { prompt = "fix whatever is wrong with my farm"; limit = 60; // (their 5x5 wheat plot: its middle water gone, three cells trampled to bare dirt; a water bucket, a hoe and seeds on him; scripted: the water back, the dirt tilled, the seeds in)
                 BlockPos mid = h.absolutePos(new BlockPos(7, 1, 6)); BlockPos[] bare = {h.absolutePos(new BlockPos(5, 1, 4)), h.absolutePos(new BlockPos(6, 1, 4)), h.absolutePos(new BlockPos(9, 1, 8))};
                 java.util.function.Function<BlockPos, String> xs = q -> q.getX() + " " + q.getY() + " " + q.getZ();

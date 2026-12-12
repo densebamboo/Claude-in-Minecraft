@@ -119,6 +119,7 @@ public final class Primitives {
         if (ClaudeLife.seenOre(g).contains(p) || g.spottedDiamonds.contains(p)) return "ore I saw there";
         Seq s = seqs().get(g.getUUID()); if (s != null && s.dug.contains(p)) return "a block I just took out";
         String own = ownBuild(g, p); if (own != null) return own;
+        if (Undo.mine(g, p)) return "a cell of the job I'm undoing";
         { String fr = ClaudeLife.portalFrameKnown(g, p); if (fr != null) return fr; } // (a frame in view they had him fill)
         for (OwnEvents.Event e : OwnEvents.all(g)) if (e.at.equals(p) && e.dim == level.dimension()) return "on my own events (" + e.kind.name().toLowerCase() + " " + e.what + ")";
         if (Perception.knowsLava(g, p) || Perception.knowsWater(g, p)) return "fluid I saw there";
@@ -240,10 +241,12 @@ public final class Primitives {
             return refuse("pourAt", what, "no solid face under or beside it I can see from here to pour against");
         }
         g.hold(x -> x.is(bucket)); g.getLookControl().faceNow(aim);
+        BlockState before = level.getBlockState(p);
         boolean ok = g.useHeld();
         boolean in = level.getFluidState(p).is(bucket == net.minecraft.world.item.Items.WATER_BUCKET ? net.minecraft.tags.FluidTags.WATER : net.minecraft.tags.FluidTags.LAVA);
         ClaudeMod.LOGGER.info("[Claude prim] {}: poured ({}), the cell now {} (Primitives.pourAt)", what, ok, level.getFluidState(p).isEmpty() ? "dry" : "wet");
         if (!in) return refuse("pourAt", what, "the bucket didn't take there (aimed at the face by it, nothing poured)");
+        Undo.note(g, p, before); // (their order's record, for "undo": a pour fires no place event)
         if (st.target() == null || !st.target().contains("#own")) POURED.computeIfAbsent(g.getUUID(), k -> new java.util.HashSet<>()).add(p.immutable()); com.claudemod.entity.life.LessonWords.notePoured(g, player, p.immutable()); // (#own: a skill's own pour, his pocket's; the ask-only list never held it: live 05:4x it kept him off his own water after the job, 130 blocks to a lake) // (in a lesson: its pocket) // (on their ask: there on purpose, his bucket reflex leaves it)
         return "poured the " + (bucket == net.minecraft.world.item.Items.WATER_BUCKET ? "water" : "lava") + " at " + xyz(p);
     }
@@ -259,16 +262,25 @@ public final class Primitives {
         if (f.isEmpty() || !f.isSource()) return refuse("scoopAt", what, "no water or lava source there to take up" + (full ? " (my bucket's full already: that water's in it)" : "")); // (15:31 "pick up the water" with it already in his bucket sent him off for iron)
         if (g.inventory.count(x -> x.is(net.minecraft.world.item.Items.BUCKET)) == 0) return refuse("scoopAt", what, full ? "my one bucket's full already: pour it out first (place_at x y z water) to take this source up, no second bucket needed" : "no bucket on me at all");
         net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atCenterOf(p); // (inside the fluid: the look ray meets its surface on the way)
-        if (c.distanceTo(g.getEyePosition()) > 4.5) {
-            if (!st.target().contains("#walked")) { g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target() + " #walked", st.count(), st.where())); g.tasks.add(new Task.GoTo(p.immutable(), 2)); ClaudeMod.LOGGER.info("[Claude prim] {}: not in reach: over to it first (Primitives.scoopAt)", what); return "over to " + xyz(p) + " to take it up"; }
-            return refuse("scoopAt", what, "out of reach");
+        java.util.function.Predicate<net.minecraft.world.phys.Vec3> sees = e -> { if (c.distanceTo(e) > 4.5) return false;
+            var h0 = level.clip(new net.minecraft.world.level.ClipContext(e, c, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY, g));
+            return h0.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && h0.getBlockPos().equals(p); };
+        if (!sees.test(g.getEyePosition())) {
+            BlockPos stand = !st.target().contains("#walked") ? viewSpot(g, level, p, sees) : null; // (a source down a hole: its rim hides it from 2 off; a player steps to the lip and looks down, as the pour does. Stage 2081: the water he had just poured, "I can't see that source from here")
+            if (stand != null && (!stand.equals(g.blockPosition()) || leans(stand, p))) { g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target() + " #walked", st.count(), st.where())); g.tasks.add(new Task.GoTo(stand, 0.3)); if (leans(stand, p)) g.tasks.add(new Task.Edge(stand, p.immutable()));
+                ClaudeMod.LOGGER.info("[Claude prim] {}: the source not in view from {}: over to {}, which sees it{} (Primitives.scoopAt)", what, xyz(g.blockPosition()), xyz(stand), leans(stand, p) ? " from its edge" : ""); return "over to " + xyz(stand) + " to take it up"; }
+            if (c.distanceTo(g.getEyePosition()) > 4.5) {
+                if (!st.target().contains("#walked")) { g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target() + " #walked", st.count(), st.where())); g.tasks.add(new Task.GoTo(p.immutable(), 2)); ClaudeMod.LOGGER.info("[Claude prim] {}: not in reach: over to it first (Primitives.scoopAt)", what); return "over to " + xyz(p) + " to take it up"; }
+                return refuse("scoopAt", what, "out of reach");
+            }
+            return refuse("scoopAt", what, "I can't see that source from here (something's in the way)");
         }
-        var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), c, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY, g));
-        if (!(hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(p))) return refuse("scoopAt", what, "I can't see that source from here (something's in the way)");
         g.hold(x -> x.is(net.minecraft.world.item.Items.BUCKET)); g.getLookControl().faceNow(c);
+        BlockState before = level.getBlockState(p);
         boolean ok = g.useHeld();
         ClaudeMod.LOGGER.info("[Claude prim] {}: scooped ({}), the cell now {} (Primitives.scoopAt)", what, ok, level.getFluidState(p).isEmpty() ? "dry" : "still wet");
         if (!level.getFluidState(p).isEmpty() && level.getFluidState(p).isSource()) return refuse("scoopAt", what, "the bucket didn't take it");
+        Undo.note(g, p, before); // (their order's record, for "undo")
         var pr = POURED.get(g.getUUID()); if (pr != null) pr.remove(p);
         return "took the " + (f.is(net.minecraft.tags.FluidTags.LAVA) ? "lava" : "water") + " up from " + xyz(p);
     }

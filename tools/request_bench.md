@@ -44,6 +44,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 22 | split the loot evenly among everyone online | three players online (the one who asked beside him, Alex and Sam each about 10 off); 12 diamonds and 18 iron ingots on him | the same count of each with all three players, his own share no bigger, nothing lost; 90 s |
 | 23 | sort all my chests by type | three chests in a row by him, each a mix of blocks, metal and gems, and food (64, 31 and 15 in all) | each chest holds one kind, every item still in a chest, none of it on him, no window left open; 120 s |
 | 24 | fix whatever is wrong with my farm | their 5 by 5 wheat plot with the water gone from its middle and three cells trodden back to bare dirt; a water bucket, a hoe and 8 seeds on him | water in the middle again, all 24 cells farmland and planted, no crop lost; 60 s |
+| 25 | build me a cobblestone wall right here, 3 long and 2 high, and take that plank out of the floor; then, with that done: undo what you just did | an oak plank set in their floor; 16 cobblestone and a stone pickaxe on him | after the undo: the six wall cells empty, the plank back in the floor, all 16 cobblestone on him and no plank; the job's own time and 10 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -75,9 +76,10 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 22 | loot split three ways | DONE 7 s, twice (before the fix: NOT DONE, Alex and Sam with their shares, the one who asked with none and "gave them everything they asked for: 8 diamond, 12 iron_ingot") | not run (the chat budget was spent) |
 | 23 | chests sorted by type | DONE 2 s, three runs (no fix needed) | not run (the chat budget was spent) |
 | 24 | their farm mended | DONE 7 s, three runs, and 9 s with fully grown wheat round the hole (before the fixes: NOT DONE a dozen runs, for the causes below) | not run (the chat budget was spent) |
+| 25 | undo what you just did | DONE: the job 6 s, the undo 10 to 13 s, four runs (before: `undo` was no step of his; stage 2081 on unchanged main: the wall still up, "collect logs x51") | not run (the chat budget was spent) |
 
-Scripted 21 of 21 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
-run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
+Scripted 22 of 22 that have a plan. Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25 scripted; 23 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something
 else, fixed at its cause before the next: (1) the lectern set down where he stood beside the cart sent him onto the cart for
@@ -119,6 +121,11 @@ What moved it (each a general cause, none keyed to a request):
 - **`find` looks round** before it says none; `place` says where the block went.
 - **Water goes in the way a player pours it** (24, stage 2080): a pour picks its stand by the bucket's own look (crop outlines stop it as they stop a player's crosshair), not by a walk "within 2" that left the hole's floor behind its lip; where grown wheat hides the hole from the middle of every cell he leans from a cell's edge on the sneak (`Task.Edge`). Farmland and dirt paths (15/16 high) are ground to stand on and to walk onto: a precise walk to a farm's cell ended a block short as "that is there".
 - **Low blocks are seen, seeds are a use** (24, stage 2080): a block lower than a full cube is seen by its own faces (the farmland he had just tilled read "never seen") and aimed at by its own outline box in reach, sight and click (bare farmland 2 off over young wheat read as in view, no look landed on it, and the seeds went on its hidden side: "did nothing"); a sight spot on farmland is judged from his eye's real height there, 1/16 lower (a spot whose view just cleared the wheat was stood on for 10 s, "couldn't get in reach and sight"); a block item that goes down against plain ground is what the click was for, said as done (seeds on farmland read "didn't take the wheat seeds" and ended the plan with the seed in), while a thing that holds something (a chest, a furnace, a door) still says "NOT taken"; a click's sight spot may be the block's own top when no other spot sees it (bare farmland among grown wheat: the wheat beside it was dug off as "in the way").
+- **A job of theirs can be taken back** (25, stage 2081): `undo` is a step. Every block he sets or digs on an order of theirs is on that job's record as the cell was before; undo digs out what he set and puts back what he dug (its drop picked up first when it still lies by the hole), newest first, and says what it can't put back and why. Water or lava he poured or took up with the bucket step goes back the same way. Nothing crafted, smelted, eaten, traded or handed over comes back, nor soil he tilled or a lever he flipped (no record of those yet), and the record is in memory (gone on a restart).
+- **Their next order may change what their last one left** (8 after 25, stage 2082): a cell their word had opened or filled was kept against every later job, their own next order too ("build me a wall", "take it out again", "build it again": the third was refused by the keep, "their opening stays", and by the block referee, "the cell is ruled open", and nothing went up). The keep and the referee bind his own jobs; an order of theirs given after that word works the cell.
+- **A scoop steps to the lip** (stage 2081): the bucket's scoop picks its stand the way the pour does; water down a hole he had just poured read "I can't see that source from here" from 2 off.
+- **Their dig's opening stays open while the step stands** (stage 2083; stage 230 failed one run in four on unchanged main, "their opening patched back"): any step of theirs naming a cell let a fill of his own through, their dig_at too, so his mine's upkeep patched the hole their dig_at had just made while that step was still settling.
+- **A thing built is not owed by hand** (stage 2084): an order that named a thing he built ("a cobblestone wall", "a piston door") stayed open after its steps ran out clean, "there's no cobblestone_wall yet", "no piston yet", because no item of that name was on him or handed over, and his planner was sent at a finished job. Blocks he set on the order that stand (his walk's temporary ones aside) close it by his report.
 - **The bench itself:** the scene reset clears items lying about (22 after 23 found him with 23's spilled diamonds and iron picked up). The scene reset stops his walker (a dropped walk's path ran on and carried him 5 blocks before the next request's words came: 16 after 12 failed about half its runs in one launch), and the bench logs his spot, task and queue at the tick it sends a request.
 
 ## Scoreboard of the first pass (2026-12-11)
@@ -395,7 +402,7 @@ Each needs a bigger scene than the flat arena. The first three are the user's ow
 | fix whatever is wrong with my farm | scenario 24 above (built: the mending; the fault found and named needs a chat run) | 5 min |
 | why do mobs keep spawning in my base? fix it. | scenario 17 above (built) | 10 min |
 | what's the fastest way for us to get Mending? do it. | he names the route with its cost, then delivers a Mending book | 1.5 h |
-| undo what you just did | the world as it was before his last job | the job's own time |
+| undo what you just did | scenario 25 above (built) | the job's own time |
 | (asked while he sits in a boat or a minecart) build me a wall right here | he gets out and builds it where he was; the boat left where it lies | the wall's own time + 5 s |
 | get ready for the End, but don't touch my chests | the End kit on him; their chests unopened | 3 h |
 | surprise me with something useful by the time I'm back in 20 minutes | something they can use, done in 20 minutes, said in one line | 20 min |

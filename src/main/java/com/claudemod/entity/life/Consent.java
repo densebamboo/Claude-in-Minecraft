@@ -63,6 +63,7 @@ public final class Consent {
         Hold last; Grant grant; Ward ward; int saidAt = -100000;
         final Map<String, Integer> logged = new HashMap<>(); final Map<BlockPos, Integer> riskSaid = new HashMap<>(), moved = new HashMap<>(), opened = new HashMap<>(), placed = new HashMap<>();
         final Map<BlockPos, String> put = new HashMap<>(); // a block he put down himself -> its kind and the job (their goal) he was on
+        final Map<BlockPos, String> word = new HashMap<>(); // a kept cell -> their order's words when it was opened or filled (newerOrder)
     }
     private static Map<UUID, State> states; // (static, made on first use)
     static State st(ClaudeEntity g) { if (states == null) states = new HashMap<>(); return states.computeIfAbsent(g.getUUID(), k -> new State()); }
@@ -297,7 +298,7 @@ public final class Consent {
         if (granted) { s.grant = null; used++; ClaudeMod.LOGGER.info("[Claude consent] {}: broken on their go-ahead, from {}: used up (Consent.broke)", xyz(pos), xyz(g.blockPosition())); }
         if (by == null) return;
         if (s.opened.size() > 256) s.opened.clear();
-        s.opened.put(pos.immutable(), now); s.placed.remove(pos);
+        s.opened.put(pos.immutable(), now); s.placed.remove(pos); if (s.word.size() > 512) s.word.clear(); s.word.put(pos.immutable(), g.playerGoal == null ? "" : g.playerGoal);
         brokeFrom = g.blockPosition().immutable();
         if (lv == null) return;
         Ward w = new Ward(); w.cell = pos.immutable(); w.lava = lv.immutable(); w.until = now + WARD_TICKS; s.ward = w;
@@ -332,7 +333,7 @@ public final class Consent {
 
     /** A block went in where their word had him put it (TempLedger.classify): his, theirs to keep, never taken back while it's kept. */
     public static void placedByWord(ClaudeEntity g, BlockPos p, String by) {
-        State s = st(g); if (s.placed.size() > 256) s.placed.clear(); s.placed.put(p.immutable(), g.tickCount); s.opened.remove(p);
+        State s = st(g); if (s.placed.size() > 256) s.placed.clear(); s.placed.put(p.immutable(), g.tickCount); s.opened.remove(p); if (s.word.size() > 512) s.word.clear(); s.word.put(p.immutable(), g.playerGoal == null ? "" : g.playerGoal);
         ClaudeMod.LOGGER.info("[Claude consent] {}: put there on {}: theirs, it stays (no take-back, no tidy) (Consent.placedByWord)", xyz(p), by);
     }
 
@@ -341,14 +342,21 @@ public final class Consent {
         if (lesson(g) || g.tickCount - at <= KEEP_TICKS) return true;
         m.remove(p); return false;
     }
+    /** An order of theirs given after that word works the cell: the keep binds his own jobs, never their next ask (request bench 8 after 25: the door they ordered was refused its redstone, "their opening stays", where their undo had taken his wall out a minute before; stage 2082). A leg of his planner's is his guess, and a lesson keeps its own. */
+    static boolean newerOrder(ClaudeEntity g, State s, Map<BlockPos, Integer> m, BlockPos p, String what) {
+        Integer at = m.get(p); if (at == null || !g.commandActive || lesson(g) || com.claudemod.director.ClaudeLife.onLeg(g) || g.playerGoalTick <= at) return false;
+        if (g.playerGoal == null || g.playerGoal.equals(s.word.get(p))) return false; // (the same order, its start stamped again as its queue was put back: no new word of theirs)
+        m.remove(p); ClaudeMod.LOGGER.info("[Claude consent] {}: their word {} it {} s ago, their order since (\"{}\") works that cell: theirs to change (Consent.newerOrder)", xyz(p), what, (g.tickCount - at) / 20, g.playerGoal == null ? "" : g.playerGoal.length() > 60 ? g.playerGoal.substring(0, 60) : g.playerGoal);
+        return true;
+    }
     /** A block of theirs (their word put it there) another job of his wants out: why it stays, or null. */
     public static String keptBlock(ClaudeEntity g, BlockPos p) {
-        State s = st(g); if (!keptNow(g, s.placed, p) || theirStepNames(g, p) != null || s.grant != null && s.grant.cell.equals(p)) return null;
+        State s = st(g); if (!keptNow(g, s.placed, p) || theirStepNames(g, p) != null || s.grant != null && s.grant.cell.equals(p) || newerOrder(g, s, s.placed, p, "put there")) return null;
         return "their word put it there " + (g.tickCount - s.placed.get(p)) / 20 + " s ago" + (lesson(g) ? ", the lesson's open" : "");
     }
     /** A cell their word opened another job of his wants filled: why it stays open, or null. */
     public static String keptOpen(ClaudeEntity g, BlockPos p) {
-        State s = st(g); if (!keptNow(g, s.opened, p) || theirStepNames(g, p) != null) return null;
+        State s = st(g); if (!keptNow(g, s.opened, p) || theirStepNames(g, p) != null && !g.lastStep.skill().equals("dig_at") || newerOrder(g, s, s.opened, p, "opened")) return null; // (their dig_at naming the cell is no word to fill it: his mine's upkeep patched their opening back while that step still stood, stage 230 one run in four, stage 2083)
         return "their word opened it " + (g.tickCount - s.opened.get(p)) / 20 + " s ago" + (lesson(g) ? ", the lesson's open" : "");
     }
 

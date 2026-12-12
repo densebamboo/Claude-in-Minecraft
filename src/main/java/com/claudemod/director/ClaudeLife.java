@@ -2104,6 +2104,7 @@ public final class ClaudeLife {
         if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("design_build") && g.level() instanceof ServerLevel sl1) r = designBuild(g, player, sl1, st); // (a build designed for the ask and its site: BuildSpec, Designer, WatchBuild's hands)
+        if (r == null && st.skill().equals("undo")) r = Undo.run(g); // (the blocks of their last order back as they were; here, not in runSkill0: that method is at the JVM's 64 KB limit)
         if (r == null && st.skill().equals("store") && g.level() instanceof ServerLevel sl0) r = storeShared(g, sl0); // (the base he shares: its storage first; here, not in runSkill0: that method is at the JVM's 64 KB limit)
         if (r == null) r = runSkill0(g, player, st); // (his general hands first: use_on, use_entity, use_item, gui, find, look_up)
         if (r != null && st.skill().equals("place") && r.endsWith(" next to them")) r = r.substring(0, r.length() - 4) + player.getGameProfile().getName() + ", the player you are with"; // (who "them" is: his plan meant the villager and read "putting lectern next to them" as done, the lectern 6 off it; chat 15, 02:11 12-12)
@@ -14896,7 +14897,10 @@ public final class ClaudeLife {
             g.playerGoal = "ONGOING until they say stop: " + ongoing;
             g.nextPlanTick = g.tickCount;
         } else if (!g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) {
-            Item wanted = itemNamedIn(g.playerGoal);
+            Item named = itemNamedIn(g.playerGoal);
+            int set = named == null || g.inventory.count(t -> t.is(named)) > 0 || g.lastGiven.containsKey(named) ? 0 : Undo.setOn(g, g.playerGoal);
+            if (set > 0) ClaudeMod.LOGGER.info("[Claude command] \"{}\" names {}: none on him or handed over, but {} block(s) he set into the world on this order stand: a thing built is not owed by hand, his report says where the ask stands (ClaudeLife.reportBack)", g.playerGoal, Crafting.name(named), set);
+            Item wanted = set > 0 ? null : named; // ("build me a cobblestone wall", "a piston door": kept open for "no cobblestone_wall yet", "no piston yet", his planner sent at a finished job; stage 2084)
             boolean asked = !results.isEmpty() && java.util.Arrays.stream(results.split("; ")).allMatch(l -> l.startsWith("look_up ") || l.startsWith("find ")); /* (a look-up or a find was the whole ask: its answer is the job, said to them; the item it names isn't owed) */
             boolean delivered = asked || wanted == null || g.inventory.count(t -> t.is(wanted)) > 0 || g.lastGiven.containsKey(wanted);
             if (g.playerGoal.toLowerCase().contains("dragon")) delivered = false; // ponytail: "beat the dragon" is never done by a leg of it running out (the gear steps are its first leg); done only when they say so, until a real dragon-kill check exists

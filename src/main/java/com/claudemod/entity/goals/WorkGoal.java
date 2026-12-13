@@ -4021,6 +4021,7 @@ public class WorkGoal extends Goal {
         var cs = level.getBlockState(c);
         if (cs.getDestroySpeed(level, c) < 0) return "unbreakable";
         if (cs.is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return "a portal";
+        if (cs.is(net.minecraft.world.level.block.Blocks.SPAWNER)) return "a spawner"; // (a farm, never a bore's to dig: a grab's way out was refused, the fallback bore went straight through the blaze spawner he was farming and ended the rod job, 1724 on ff1e15d3; stage 2097)
         if (cs.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) || cs.is(net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN)) for (BlockPos q : BlockPos.betweenClosed(c.offset(-1, -1, -1), c.offset(1, 1, 1))) if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return "a portal's frame";
         if (cs.requiresCorrectToolForDrops() && g.inventory.count(x -> x.isCorrectToolForDrops(cs)) == 0) return "past his picks"; // (any tool on him, not just the one in his hand)
         return null;

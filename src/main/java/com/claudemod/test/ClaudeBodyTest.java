@@ -11628,6 +11628,7 @@ public final class ClaudeBodyTest {
             case 2090: return st2090(stage, t, c, h, level, mock);
             case 2091: return st2091(stage, t, c, h, level, mock);
             case 2092: return st2092(stage, t, c, h, level, mock);
+            case 2097: return st2097(stage, t, c, h, level, mock);
             case 2260: return st2260(stage, t, c, h, level, mock);
             case 2261: return st2261(stage, t, c, h, level, mock);
             case 2262: return st2262(stage, t, c, h, level, mock);
@@ -47667,6 +47668,42 @@ public final class ClaudeBodyTest {
                 nsHome(c, h, level);
                 check(bad == null, bad + " (" + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
                 pass(stage, t, "2092: in " + waited + " ticks, at " + at.toShortString());
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2097 (1724 on ff1e15d3 plus the walk timing, 12-13: a grab for a rod 2 off beyond the cage, its way out refused (the referee kept his door filled), and the walk's fallback bore went straight from his cell through the blaze spawner he was farming; the pocket ended, "the spawner is gone". Here: in the cell by a blaze spawner, a bore queued to 1 across and 2 out past the cage: the spawner stays, the bore goes round it) */
+    private static int s2097T;
+    private static boolean st2097(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(20960, 70, 16600), cell = o, cage = cell.south(); var pk = com.claudemod.entity.life.FortressFight.pocket(cage, cell);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.FortressFight.reset(c); s2097T = -1; }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 4 && t[0] <= 16 && t[0] % 4 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+        BlockPos stand = cell;
+        if (t[0] == 10) {
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 14; z++) for (int y = -3; y <= 10; y++) nl.setBlock(o.offset(x, y, z), y < -1 ? Blocks.NETHERRACK.defaultBlockState() : y == -1 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); if (nl.getBlockEntity(cage) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sb) { sb.setEntityId(EntityType.BLAZE, nl.getRandom()); var tag = sb.saveWithoutMetadata(nl.registryAccess()); tag.putShort("RequiredPlayerRange", (short) 0); sb.loadWithComponents(tag, nl.registryAccess()); }
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 12)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 48)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.IRON_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.IRON_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.IRON_LEGGINGS : Items.IRON_BOOTS));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear(); c.urgentAttacker = null; c.clearFire();
+            /* (no walls: the bore's own way) */
+            c.teleportTo(nl, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 180f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] > 10 && t[0] < 40) { c.setHealth(20); c.tasks.clear(); c.currentTask = null; c.teleportTo(nl, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 180f, 0f); }
+        if (t[0] == 40) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new Task.Bore(o.offset(1, 0, 2), o.getY())); s2097T = t[0]; }
+        if (s2097T > 0 && t[0] > s2097T) {
+            String q = c.currentTask + " | " + c.tasks; BlockPos at = c.blockPosition(); int waited = t[0] - s2097T; String bad = null; boolean done = false;
+            if (!nl.getBlockState(cage).is(Blocks.SPAWNER)) bad = "the bore dug the spawner at " + cage.toShortString() + " (now " + nl.getBlockState(cage).getBlock().getName().getString() + ")"; else if (waited >= 120) done = true;
+            if (bad != null || done) {
+                for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+                nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; c.setHealth(20); c.clearFire(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+                nsHome(c, h, level);
+                check(bad == null, bad + " (" + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
+                pass(stage, t, "2097: in " + waited + " ticks, at " + at.toShortString());
             }
         }
         return true;

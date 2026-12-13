@@ -11642,6 +11642,8 @@ public final class ClaudeBodyTest {
             case 2190: return st2190(stage, t, c, h, level, mock);
             case 2191: return st2191(stage, t, c, h, level, mock);
             case 2192: return st2192(stage, t, c, h, level, mock);
+            case 2194: return st2194(stage, t, c, h, level, mock);
+            case 2195: return st2195(stage, t, c, h, level, mock);
             case 2260: return st2260(stage, t, c, h, level, mock);
             case 2261: return st2261(stage, t, c, h, level, mock);
             case 2262: return st2262(stage, t, c, h, level, mock);
@@ -48448,6 +48450,59 @@ public final class ClaudeBodyTest {
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
             check(m.containsKey(Items.BOW), "a bow with " + life + " shots left, 30 arrows, the rods' bow need, 3 string: no spare bow in his kit " + m);
             pass(stage, t, "a spare bow in his kit (" + life + " shots left on him)");
+        }
+        return true;
+    }
+
+    /** Stage 2194 (World 20 live 12:06:45 12-13, death 4: four blazes over his pile by the spawner read "4 mob(s), day", risk 4: "his drops ...: worth 200 against risk 4: going in"; he left his cover at 14 HP with no shield, dug out his own plug, leapt onto the spawner for the last stack, a fireball, an open fight, dead at 12:07:16. A blaze shoots, though not a RangedAttackMob in the game's code). A pile of diamond leggings 5 off, four blazes in sight round it, him at 14 HP, armored, a sword, no shield: he waits. */
+    private static java.util.List<net.minecraft.world.entity.monster.Blaze> st2194B = new java.util.ArrayList<>();
+    private static boolean st2194(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos pile = h.absolutePos(new BlockPos(12, 2, 10)), from = h.absolutePos(new BlockPos(7, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); st2194B.clear(); for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(64))) it.discard(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) if (!st2194B.contains(e)) e.discard();
+        if (t[0] == 5) {
+            flatBox(h); level.setDayTime(level.getDayTime() / 24000 * 24000 + 1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.setHealth(14); c.getFoodData().setFoodLevel(20);
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            c.teleportTo(pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5);
+            var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY() + 0.1, pile.getZ() + 0.5, new ItemStack(Items.DIAMOND_LEGGINGS), 0, 0, 0); it.setNeverPickUp(); level.addFreshEntity(it);
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(from.getX() + 0.5, from.getY(), from.getZ() + 0.5);
+            for (int i = 0; i < 4; i++) { var bz = net.minecraft.world.entity.EntityType.BLAZE.create(level); bz.moveTo(pile.getX() + 0.5 + (i % 2 == 0 ? 3 : -3), pile.getY() + 1, pile.getZ() + 0.5 + (i < 2 ? 2 : -2), 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); level.addFreshEntity(bz); st2194B.add(bz); }
+            c.tasks.clear(); c.dropCurrent = true; c.skillQueue.clear(); c.lastStep = null; c.lastSkillLine = "";
+        }
+        if (t[0] == 10) {
+            c.setHealth(14); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            boolean walks = c.tasks.stream().anyMatch(q -> q instanceof Task.GoTo || q instanceof Task.Pickup);
+            c.tasks.clear(); c.dropCurrent = true; c.skillQueue.clear(); for (var bz : st2194B) bz.discard(); st2194B.clear();
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(64))) it.discard();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20);
+            check(r.startsWith("waiting") && !walks, "his diamond leggings 5 off under four blazes, 14 HP, no shield: he went for them: \"" + r + "\"");
+            pass(stage, t, "a pile under four blazes, no shield, waits: \"" + r + "\"");
+        }
+        return true;
+    }
+
+    /** Stage 2195 (World 20 live 12:07:03 12-13, death 4: on the run from 12 blazes by the spawner, "escape.gap_hold (6 after him single file ...): hold ~4460 s; run on ~268 s: run on": the six priced as melee mobs coming through his gap one at a time, though a blaze shoots and none had a line on him there; he ran past the gap he had just healed in, into the open, every way out "by the Blaze", dead in 13 s). Six blazes on him, all behind a wall out of his sight: holding is free of them, not a run on. */
+    private static boolean st2195(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(4, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); }
+        if (t[0] == 5) {
+            flatBox(h); level.setDayTime(level.getDayTime() / 24000 * 24000 + 1000);
+            for (int y = 0; y <= 4; y++) for (int z = -6; z <= 6; z++) level.setBlock(at.offset(2, y, z), Blocks.STONE.defaultBlockState(), 2); /* (a wall between him and them) */
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_AXE)); c.setHealth(15); /* (live: a diamond axe in hand, armor 18) */
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.GOLDEN_BOOTS));
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.dropCurrent = true; c.skillQueue.clear();
+        }
+        if (t[0] == 10) {
+            var bzs = new java.util.ArrayList<net.minecraft.world.entity.Mob>();
+            for (int i = 0; i < 6; i++) { var bz = net.minecraft.world.entity.EntityType.BLAZE.create(level); bz.moveTo(at.getX() + 5.5, at.getY() + 1, at.getZ() + 0.5 + (i - 3) * 1.5, 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); level.addFreshEntity(bz); bz.setTarget(c); bzs.add(bz); }
+            String r; boolean seen = false; for (var bz : bzs) if (bz.hasLineOfSight(c)) seen = true;
+            try { var m = c.work.getClass().getDeclaredMethod("gapHoldNo", java.util.List.class); m.setAccessible(true); r = (String) m.invoke(c.work, bzs); } catch (ReflectiveOperationException ex) { r = "setup: " + ex; }
+            for (var bz : bzs) bz.discard(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20);
+            check(!seen, "setup: a blaze sees him through the wall");
+            check(r == null, "six blazes on him, none with a line on him: the gap priced as a run on: " + r);
+            pass(stage, t, "holding his gap out of their sight is free of the blazes");
         }
         return true;
     }

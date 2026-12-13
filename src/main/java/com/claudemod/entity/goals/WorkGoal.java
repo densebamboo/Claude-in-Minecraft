@@ -6376,7 +6376,7 @@ public class WorkGoal extends Goal {
         double pace0 = com.claudemod.entity.life.CombatLog.secsPerSwing(g), swing = Double.isNaN(pace0) ? w("fight.swing_s", 0.6) : Math.max(w("fight.swing_s", 0.6), pace0), rate = w("fight.mob_hits_per_s", 0.8) * (armed() ? w("fight.knockback_hits_factor", 0.35) : 1), cool = w("fight.mob_cooldown_s", 1.0);
         double t = 0, hits = 0, hp = 0, offHp = 0; int most = 0, n = 0, ns = 0; java.util.List<net.minecraft.world.entity.Mob> shooters = new java.util.ArrayList<>();
         for (var m : mobs) { if (!m.isAlive() || m.getTarget() != g || m.distanceTo(g) > 24) continue;
-            if (shoots(m)) { shooters.add(m); continue; }
+            if (shoots(m) || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast) { shooters.add(m); continue; } // (a blaze shoots, not a RangedAttackMob in the game's code: six priced as "single file" melee made his gap out of their sight cost ~4460 s against ~268 s running on; he ran past it into the open, dead in 13 s, World 20 live 12:07:03 12-13; stage 2195)
             if (m instanceof net.minecraft.world.entity.monster.Creeper) { // (it walks up to where he stands and blows: its blast as a fight prices it, never a 3-HP swing)
                 double blast = com.claudemod.entity.life.Decide.throughArmor(g, w("creeper.blast_hp", 22)), pf = armed() && !weakFighter() ? w("creeper.blast_chance_armed", 0.45) : w("creeper.blast_chance_unarmed", 0.8);
                 n++; t += hitsToKill(m) * swing; hits += pf; hp += pf * blast; most += 1; offHp += w("creeper.blast_chance_run", 0.05) * blast; continue; }

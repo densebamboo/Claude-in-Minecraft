@@ -69,6 +69,7 @@ public final class Controls {
     }
 
     private static final java.util.Map<java.util.UUID, String> LAST_GROUND = new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, Integer> JUMP_HELD_SAID = new java.util.HashMap<>(); // (the held jump at a step down: said once in 2 s)
     private static final java.util.Map<java.util.UUID, net.minecraft.core.BlockPos> LAST_GROUND_AT = new java.util.HashMap<>(); // the block he last stood on: a big fall logs the ledge round it (death 46: the incident kept only the lava 27 below, the ledge was lost, no repro)
     /** The blocks round a cell, 7x7, its layer and the two above and one below: # solid, . open, ~ fluid, G the cell, @ his feet now. */
     static String ledgeGrid(net.minecraft.world.entity.LivingEntity p, net.minecraft.core.BlockPos at) {
@@ -352,6 +353,20 @@ public final class Controls {
                 if (p instanceof com.claudemod.entity.ClaudeEntity ce4 && ce4.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude move] at {}: not taking {} (a fall that hurts, or lava, under it): his own way round (Controls.apply)", p.blockPosition().toShortString(), jumpOff); }
         }
         boolean safeStep = nextNode != null && (nextNode.y >= p.getBlockY() - 3 || fallKept(p, nextNode)) && Math.abs(nextNode.x + 0.5 - p.getX()) <= 1.6 && Math.abs(nextNode.z + 0.5 - p.getZ()) <= 1.6 && groundUnder(p, new net.minecraft.core.BlockPos(nextNode.x, nextNode.y, nextNode.z), 3); // (and ground really is under that step, 3 or less: stage 538, a node off a 2-cell pillar top passed as safe, 15 blocks of air under it, he walked off it to 5 HP) // his path's next step is right there and at most 3 down: the pathfinder already judged that fall; the lip check below cut across a corner of a hillside and had him shuffling at the edge (the user)
+        if (jumpNow && walk != null && walk.lengthSqr() > 1e-4 && p.onGround() && !p.isInWater() && !p.onClimbable() && (nextNode == null || nextNode.y <= p.getBlockY()) && p instanceof com.claudemod.entity.ClaudeEntity gj && p.level() instanceof net.minecraft.server.level.ServerLevel lj) { // a jump at a step down falls the step and the jump's own 1.25 (vanilla's apex) on top: the path judged its step walked off (3 down, 0 HP) and safeStep waves it through, so the jump is priced here as his walker prices a drop, against what he keeps. Live 20:24:09 12-12 World 20: fleeing a witch at 1 HP, doFlee's bump jump at 223, 19, -249 toward the node 3 down, 4.3 fallen, 2 HP, dead; stage 2316
+            Vec3 dj = walk.normalize();
+            for (double reach : new double[] {0.7, 1.4}) {
+                net.minecraft.core.BlockPos a = net.minecraft.core.BlockPos.containing(p.getX() + dj.x * Math.min(reach, moveEnd), p.getY(), p.getZ() + dj.z * Math.min(reach, moveEnd));
+                if (a.equals(p.blockPosition()) || !lj.getBlockState(a).getCollisionShape(lj, a).isEmpty()) continue;
+                int d = 0; net.minecraft.core.BlockPos q = a.below(); while (d < 40 && lj.getBlockState(q).getCollisionShape(lj, q).isEmpty() && lj.getFluidState(q).isEmpty()) { d++; q = q.below(); }
+                if (d < 2 || !lj.getFluidState(q).isEmpty()) continue; // (1 down jumped is 2.25 fallen: no harm; a fluid under it is no fall, lava the guards above)
+                float hurt = com.claudemod.entity.nav.Leaps.damage(gj, lj, d + 1.25f, lj.getBlockState(q)), hp = com.claudemod.entity.nav.Leaps.health(gj), keep = com.claudemod.entity.nav.Leaps.margin(gj);
+                if (hurt <= 0 || hp - hurt >= keep) continue;
+                jumpNow = false; jumpOff = "a jump off the " + d + "-down step at " + a.toShortString() + " (" + com.claudemod.entity.nav.Leaps.fmt(hurt) + " HP from its top: he's at " + com.claudemod.entity.nav.Leaps.fmt(hp) + ", under the " + (int) keep + " he keeps)"; p.setJumping(false);
+                if (gj.tickCount - JUMP_HELD_SAID.getOrDefault(gj.getUUID(), -1000) >= 40 || gj.tickCount < JUMP_HELD_SAID.getOrDefault(gj.getUUID(), 0)) { JUMP_HELD_SAID.put(gj.getUUID(), gj.tickCount); com.claudemod.ClaudeMod.LOGGER.info("[Claude move] at {}: not jumping: {}; walking off it instead, {} down (next node {}, doing {}) (Controls.apply)", p.blockPosition().toShortString(), jumpOff, d, nextNode == null ? "none" : nextNode.x + "," + nextNode.y + "," + nextNode.z, gj.currentTask == null ? "-" : gj.currentTask.getClass().getSimpleName()); }
+                break;
+            }
+        }
         if (walk != null && walk.lengthSqr() > 1e-4 && p.onGround() && !p.isInWater() && !p.onClimbable() && nextNode != null && (nextNode.x != p.getBlockX() || nextNode.z != p.getBlockZ()) && hurtingDrop(p, p.blockPosition())) { // ponytail: live 17:37 -123,77,-962: perched on a neighbour's corner over a 43-deep shaft, the step 1 up across it slid him off (the lip rule below never checks his own cell); his own planner (refusedStep) takes the step instead
             walk = null; jumpNow = false; jumpOff = "on an edge over an open drop"; p.setJumping(false); p.setSprinting(false); refusedStep(p);
             net.minecraft.world.phys.AABB bb = p.getBoundingBox(); net.minecraft.core.BlockPos sup = null; // ponytail: live 20:36 -111 84 -907, perched on a corner the planner (starting from his air cell) kept replanning the same flat step across the gap: step back onto the block that holds him so the next plan starts from real footing

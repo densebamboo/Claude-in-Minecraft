@@ -11526,6 +11526,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2315: return st2315(stage, t, c, h, level, mock);
+            case 2316: return st2316(stage, t, c, h, level, mock);
             case 2314: return st2314(stage, t, c, h, level, mock);
             case 2313: return st2313(stage, t, c, h, level, mock);
             case 2312: return st2312(stage, t, c, h, level, mock);
@@ -28644,11 +28646,11 @@ public final class ClaudeBodyTest {
             BlockPos me = h.absolutePos(new BlockPos(3, 2, 7)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90f);
             var w = EntityType.WITCH.create(level); BlockPos wp = h.absolutePos(new BlockPos(13, 2, 7)); w.moveTo(wp.getX() + 0.5, wp.getY(), wp.getZ() + 0.5, 90, 0); w.setNoAi(true); level.addFreshEntity(w); hzMob = w;
         }
-        if (t[0] == 10) { com.claudemod.entity.life.Perception.lookNow(c);
+        if (t[0] == 10) { com.claudemod.entity.life.Perception.lookNow(c); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 20 * 60)); /* (poisoned, as live (her poison ticked him 20 -> 13 first): every throw a harming 6. Clean, her kill at his sword's charge is one throw, poison, and no health 12-19 breaks it off, stage 2315) */
             int hp = -1; for (int k = 19; k >= 12 && hp < 0; k--) { c.setHealth(k); if (c.work.breaksOff(hzMob) != null) hp = k; } // (at 12+ the "health under 12" let-be doesn't fire: only the price lets her be; at 5 that rule did it alone and the stage tested nothing of this one)
             boolean went = true; String q = "-"; if (hp > 0) { c.setHealth(hp); com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); went = c.tasks.stream().anyMatch(x -> x instanceof Task.Attack); q = String.valueOf(c.tasks); c.tasks.clear(); }
             c.setHealth(20); boolean fightsAt20 = c.work.breaksOff(hzMob) == null; com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); boolean went20 = c.tasks.stream().anyMatch(x -> x instanceof Task.Attack); c.tasks.clear(); // the control: a fight he keeps is started (a lone witch at 20 in iron is his to kill, stage 1727)
-            com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); hzMob = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); level.setDayTime(6000);
+            com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); c.removeAllEffects(); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); hzMob = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); level.setDayTime(6000);
             check(hp > 0, "setup: doAttack keeps the witch fight at every health 12-19: no health where only the price lets her be");
             check(!went, "on sight at health " + hp + ": after a witch whose fight doAttack breaks off at once (" + q + ")");
             check(!fightsAt20 || went20, "the control: at 20 the fight is kept, yet not started on sight");
@@ -45782,11 +45784,11 @@ public final class ClaudeBodyTest {
         }
         if (t[0] == 14) {
             c.setHealth(20); String odds = c.work.fleeOddsForTest(s2125W);
-            c.setHealth(9); String low = c.work.fleeOddsForTest(s2125W); c.setHealth(20); // (two harmings from dead: there the run is right, and stays the pick)
+            c.setHealth(9); String low = c.work.fleeOddsForTest(s2125W); c.setHealth(20); // (at 9 and clean her first throw is poison, which can't kill (vanilla Witch.performRangedAttack: health 8+, not poisoned), and the kill at his sword's charge is ~3 s, one throw: the fight too; was "two harmings from dead: the run", priced on his record's pace, stage 2315)
             com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); s2125W.discard(); s2125W = null; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2);
             check(odds.startsWith("fight"), "20 HP, full diamond, diamond sword, one witch 6 off: the run is the price's pick, on more of her throws than 3 s apart allows: " + odds);
-            check(low.startsWith("run"), "the same at 9 HP, two harmings from dead: the fight is the price's pick: " + low);
+            check(low.startsWith("fight"), "the same at 9 HP: her first throw at 8+ HP and clean is poison (it can't kill), the kill ~3 s at his sword's charge, one throw; the run is the price's pick: " + low);
             pass(stage, t, "one witch 6 off, 13 eyes on him, 1.6 s a swing: at 20 HP " + odds + "; at 9 HP " + low);
         }
         return true;
@@ -46594,6 +46596,86 @@ public final class ClaudeBodyTest {
         check(alive, "a phantom 17 up: he died in " + secs + " s");
         check(dead, "a phantom 17 up: still alive after " + secs + " s (" + php + " HP, at " + ph + "), his health " + hp + ", doing " + doing);
         pass(stage, t, "a phantom 17 up killed in " + secs + " s from the ground, no block put down, his health " + hp);
+        return true;
+    }
+    /** Stage 2315 (death World 20, live 20:23:31-20:24:09 12-12 underground at 244, 21, -238, incident 20261212-202409-death-165): diamond helmet and iron (armor 16), an iron sword, a shield and 12 cooked cod, a stone pickaxe in his hand, his record's pace 2.75 s a swing (24 fights, phantom dives at 3-6 s a swing among them). One witch: "fight.flee (Witch 12, health 11, armor 16, underground): fight ~1973 s (5 swings, ~25 HP of hits); run ~1469 s (~12 HP getting away ...): run", priced so from health 20 down ("fight ~1391 s (5 swings, ~24 HP of hits)" at 20); 28 s of running under her throws and poison, 20 -> 1, then off a ledge. Her throws were counted over his swings at the record's pace (the attack's whole time a swing, his walks in and foes out of reach in it) on top of the walk in priced apart. In a rock-roofed tunnel at 12 HP, one witch 12 off and on him: she is dead inside 20 s, the iron sword in his hand in her reach, him at 6 or more. Vanilla: she throws once in 3 s (RangedAttackGoal, 60 ticks), a kill at a sprint and an iron sword's charge is ~5 s, one throw, two at most; at 12 HP and clean the first is poison (Witch.performRangedAttack: health 8+, not poisoned: it can't kill, 1 HP a 1.25 s, his food-20 regen outpaces it), a harming after it 6 (armor no help): 12 - 6. */
+    private static net.minecraft.world.entity.monster.Witch s2315W; private static int s2315T; private static String s2315Hand = "";
+    private static boolean st2315(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52315, 100, 52315);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2315T = -1; s2315Hand = ""; if (s2315W != null) s2315W.discard(); s2315W = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2315W)) m.discard(); // (the dark tunnel spawns its own)
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-32, -2, -5), o.offset(32, 5, 5))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, 0, -2), o.offset(30, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a tunnel 61 long, 5 wide, 3 high, rock all round
+            hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); // (her target is him)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().items.set(0, new ItemStack(Items.STONE_PICKAXE)); c.getInventory().items.set(1, new ItemStack(Items.IRON_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.COOKED_COD, 12)); // (live: the stone pickaxe in his hand from his dig)
+            c.setHealth(12); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(2); c.removeAllEffects(); c.fallDistance = 0;
+            com.claudemod.entity.life.CombatLog.paceForTest(c, 2.75); // (his record live, 19:47:09: "his pace in a fight: 2.75 s a swing (24 fight(s) of 3+ swings on record)")
+            return true;
+        }
+        if (t[0] < 20) return true;
+        if (t[0] == 20) {
+            s2315W = EntityType.WITCH.create(level); s2315W.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90, 0); s2315W.setPersistenceRequired(); level.addFreshEntity(s2315W); s2315W.setTarget(c);
+            com.claudemod.entity.life.Perception.noteSeenTest(c, s2315W);
+            c.tasks.add(new Task.Wait(20 * 60, false)); s2315T = t[0]; return true; // (on a job of his when she comes: a wait here)
+        }
+        if (s2315W.isAlive() && s2315W.distanceTo(c) < 3.5 && !c.getMainHandItem().is(Items.IRON_SWORD)) s2315Hand = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.getMainHandItem().getItem()).getPath(); // (in her reach with anything but his sword)
+        boolean wDead = !s2315W.isAlive();
+        if (!wDead && c.isAlive() && t[0] - s2315T < 20 * 20) return true;
+        double secs = (t[0] - s2315T) / 20.0; float hp = c.getHealth(), whp = s2315W.getHealth(); boolean alive = c.isAlive(); String at = String.format("%.1f %.1f %.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()), doing = String.valueOf(c.currentTask), hand = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.getMainHandItem().getItem()).getPath(), odds = c.work.fleeOddsForTest(s2315W);
+        s2315W.discard(); s2315W = null; com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.removeAllEffects(); if (alive) c.setHealth(20); c.fallDistance = 0;
+        hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        String how = secs + " s, him at " + at + " of his start, health " + hp + ", her " + whp + " HP, doing " + doing + ", holding " + hand + "; the price now: " + odds;
+        check(alive, "died to one witch in a tunnel at 12 HP in armor 16 with an iron sword: " + how);
+        check(wDead, "one witch 12 off in a tunnel, him at 12 HP in armor 16 with an iron sword and a shield: not dead in 20 s (an expert rushes and kills her): " + how);
+        check(hp >= 6, "the witch killed but him down to " + hp + " (one harming, 6, is all a ~5 s kill should take): " + how);
+        check(s2315Hand.isEmpty(), "in her reach with " + s2315Hand + " in his hand, not his iron sword: " + how);
+        pass(stage, t, "one witch in a tunnel killed in " + secs + " s, health " + hp + ", " + hand + " in hand");
+        return true;
+    }
+    /** Stage 2316 (death World 20, live 20:24:09 12-12 at 222, 16, -249, the same run from the witch, incident 20261212-202409-death-165): at 1 HP and poisoned, "the last tick on the ground before that fall: on Stone at 223, 18, -249, at 223.300 19.00 -248.418 ... next node 222,16,-249, sprint true, jump true, safeStep true"; 4.3 fallen, "2.0 damage from fall", dead. The path's next step was 3 down (walked off, 3.0 fallen: 0 HP), and safeStep let it be as the path's own judged fall; the jump doFlee presses on a bump (hcoll the tick before at x 223.30, its trace) went with it, and a jump off it falls its 1.25 more: 4.25, 2 HP. Here: at 2 HP (his food-20 regen 4 s off), no food on him, a zombie after him, his way on west along a tunnel whose next step is 3 down into a lower one, walked on his nav's path through Controls as the run walks it; the jump pressed at the lip, as doFlee presses it on a bump there: down without a fall that hurts, alive. (What he bumped at the lip live isn't in the log, his trace shows the bump and the jump. A Flee queued here ended at its first tick, so the walk takes him: the step and the jump are Controls' whatever the task.) */
+    private static net.minecraft.world.entity.monster.Zombie s2316Z; private static int s2316T, s2316Jumps; private static float s2316Fall;
+    private static boolean st2316(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52316, 100, 52316); // the lip: his feet on it; the upper tunnel east of it, the step 3 down the column west of it, the lower tunnel on west
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2316T = -1; s2316Jumps = 0; s2316Fall = 0; if (s2316Z != null) s2316Z.discard(); s2316Z = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2316Z)) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-32, -6, -4), o.offset(18, 4, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 0, -1), o.offset(16, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the upper tunnel, 3 wide, 3 high, his floor y -1
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -3, -1), o.offset(-1, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the step down: 3 to the lower floor
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -3, -1), o.offset(-2, -1, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the lower tunnel on west
+            hStart(c, h, level, mock, o.offset(4, 0, 0)); com.claudemod.entity.life.Watchdog.teleported(c);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().selected = 0;
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.removeAllEffects(); c.fallDistance = 0;
+            return true;
+        }
+        if (t[0] < 20) return true;
+        if (t[0] == 20) {
+            s2316Z = EntityType.ZOMBIE.create(level); s2316Z.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90, 0); s2316Z.setPersistenceRequired(); level.addFreshEntity(s2316Z); s2316Z.setTarget(c);
+            com.claudemod.entity.life.Perception.noteSeenTest(c, s2316Z);
+            /* (his health set here, after its hit: food 20's regen, 1 HP a 4 s while hurt, starts now, the step is a second off) */ c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.GoTo(o.offset(-28, -3, 0), 1.2)); c.setHealth(2); s2316T = t[0]; return true; // (his way on west, away from the zombie: walked as the run walks it, his nav's path through Controls)
+        }
+        if (c.onGround() && c.getBlockX() == o.getX() && c.getY() > o.getY() - 0.5 && c.getNavigation().getPath() != null) { c.getJumpControl().jump(); s2316Jumps++; } // (on the lip, the run's bump jump: WorkGoal.doFlee "if (g.horizontalCollision && g.onGround()) jump"; the same Controls step whatever walks him)
+        s2316Fall = Math.max(s2316Fall, c.fallDistance);
+        boolean down = c.onGround() && c.getY() < o.getY() - 2.5;
+        if (!down && c.isAlive() && t[0] - s2316T < 20 * 15) return true;
+        double secs = (t[0] - s2316T) / 20.0; float hp = c.getHealth(); boolean alive = c.isAlive(); String at = String.format("%.1f %.1f %.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()), doing = c.currentTask + " " + c.tasks;
+        if (s2316Z != null) s2316Z.discard(); s2316Z = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.removeAllEffects(); if (alive) c.setHealth(20); c.fallDistance = 0;
+        hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        String how = secs + " s, at " + at + " of the lip, health " + hp + ", the longest fall " + String.format("%.2f", s2316Fall) + ", " + s2316Jumps + " tick(s) of the jump pressed on the lip; doing " + (doing.length() > 140 ? doing.substring(0, 140) : doing);
+        check(s2316Jumps > 0, "setup: the run never stood on the lip: " + how);
+        check(alive, "at 2 HP, a zombie after him, a 3-block step on his way on: the jump at the lip went with it and the fall killed him: " + how);
+        check(s2316Fall <= 3.05f, "at 2 HP down a 3-block step: a fall of " + String.format("%.2f", s2316Fall) + " (a jump off it, 1.25 more than the step): " + how);
+        check(down, "not down the step in 15 s: " + how);
+        pass(stage, t, "at 2 HP down the 3-block step on the run, the lip's jump held: fall " + String.format("%.2f", s2316Fall) + ", health " + hp);
         return true;
     }
     private static int s1828Seen;

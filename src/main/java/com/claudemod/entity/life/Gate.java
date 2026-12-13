@@ -43,10 +43,14 @@ public final class Gate {
     private static Verdict verdictAt(ClaudeEntity g, BlockPos p) {
         Map<Long, Verdict> m = VERDICT.get(g.getUUID()); if (m == null) return null; Verdict v = m.get(p.asLong()); if (v == null) return null;
         if (!v.held() && (now(g) - v.tick() > MEMORY || v.keep() != null && !snap(g, p).block().equals(v.keep()))) { m.remove(p.asLong()); return null; }
+        if (v.held() && UNTIL.containsKey(p.asLong()) && now(g) > UNTIL.get(p.asLong())) { m.remove(p.asLong()); UNTIL.remove(p.asLong()); com.claudemod.ClaudeMod.LOGGER.info("[Claude referee] {}: the ruling ran out ({}) (Gate.verdictAt)", p.toShortString(), v.why()); return null; }
         return v;
     }
     /** A ruling set by one of his systems (a held access notch: open till unruled at its seal). */
     public static void rule(ClaudeEntity g, BlockPos p, boolean solid, String why) { Map<Long, Verdict> m = VERDICT.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); if (m.size() > 512) m.clear(); m.put(p.asLong(), new Verdict(solid, null, now(g), true, why)); if (solid) Stuck.rule(g, p, "referee", why); com.claudemod.entity.nav.ActionPath.forget(g); }
+    private static final Map<Long, Long> UNTIL = new HashMap<>(); // (a held ruling that runs out: his head's decision on a cell two of his systems fought over)
+    /** A ruling for so many ticks (game time), then gone. */
+    public static void rule(ClaudeEntity g, BlockPos p, boolean solid, String why, long ticks) { rule(g, p, solid, why); if (UNTIL.size() > 512) UNTIL.clear(); UNTIL.put(p.asLong(), now(g) + ticks); }
     public static void unrule(ClaudeEntity g, BlockPos p) { Map<Long, Verdict> m = VERDICT.get(g.getUUID()); if (m != null && m.remove(p.asLong()) != null) com.claudemod.entity.nav.ActionPath.forget(g); }
     private static boolean fullFill(ClaudeEntity g, Task t, BlockPos p) { return t instanceof Task.Place pl && pl.item() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock().defaultBlockState().isCollisionShapeFullBlock(g.level(), p); }
     public static final Map<UUID, Integer> REFEREED = new HashMap<>();

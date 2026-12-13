@@ -37,7 +37,12 @@ public final class Stuck {
         BlockPos wayTo, noneTo, wayFrom; double within; List<Task> wayTasks = List.of(); Map<BlockPos, String> bent = Map.of(); int wayTick = -100000, noneTick = -100000, reached = -1; // (the last way that bends a rule of his, and the last walk with none even bent: kept apart, a later "none" never wipes the way)
         final Map<BlockPos, Integer> permit = new HashMap<>(); String permitWhy = ""; long bendGame = Long.MIN_VALUE; // (in the world's game time, Gate's clock)
         int askTick = -100000; boolean real;
+        final Map<BlockPos, Contest> contests = new LinkedHashMap<>();
+        final Map<BlockPos, Integer> decided = new HashMap<>(); // (a fight his head settled, till when: the loser's refused tries there are no new rounds)
     }
+    /** A cell two of his systems fight over, one digging it out and one filling it back (ClaudeEntity's owner line, a PLACE_BREAK): who on each side, from where, how often. */
+    static final class Contest { BlockPos cell; String digBy = "?", digAt = "?", fillBy = "?", fillAt = "?"; int first, last, n; }
+    static final int CONTEST_KEEP = 20 * 600, YIELD = 20 * 600;
     private static final Map<UUID, State> STATES = new HashMap<>();
     static State st(ClaudeEntity g) { return STATES.computeIfAbsent(g.getUUID(), k -> new State()); }
     public static void reset(ClaudeEntity g) { STATES.remove(g.getUUID()); } // (tests)
@@ -57,6 +62,7 @@ public final class Stuck {
 
     /** Consent.theirWord said no: the rule, its reason, and the code line that asked (file:line). */
     public static void rule(ClaudeEntity g, BlockPos cell, String kind, String why) {
+        if (why != null && why.startsWith("his head's decision")) return; // (his own head's ruling on a fight: no rule to overrule)
         Refusal r = at(st(g), cell, g.tickCount); r.kind = kind; r.why = why;
         if (r.at == null) r.at = WALK.walk(s -> s.filter(f -> !f.getClassName().endsWith(".Consent") && !f.getClassName().endsWith(".Stuck")).findFirst()
                 .map(f -> f.getFileName() + ":" + f.getLineNumber() + " (" + f.getClassName().substring(f.getClassName().lastIndexOf('.') + 1) + "." + f.getMethodName() + ")").orElse("?"));
@@ -78,6 +84,18 @@ public final class Stuck {
         s.wayTo = to.immutable(); s.within = within; s.wayTick = g.tickCount; s.bent = new LinkedHashMap<>(); bent.forEach((p, why) -> s.bent.put(p.immutable(), why));
         s.wayTasks = List.copyOf(steps); s.wayFrom = g.blockPosition().immutable();
     }
+    /** ClaudeEntity.noteOrigin: the same cell claimed by two of his systems, one wanting it dug out and one filled. The second time it's a loop (each undoes the other, neither gets anywhere): a real stuck, his head decides which yields. */
+    public static void contest(ClaudeEntity g, BlockPos p, String whoA, String kindA, String atA, String whoB, String kindB, String atB) {
+        State s = st(g); int now = g.tickCount; Contest c = s.contests.get(p);
+        Integer settled = s.decided.get(p); if (settled != null && now <= settled) return; // (his head's call stands there: the loser's tries are refused, not a fight)
+        if (c == null || now - c.last > CONTEST_KEEP) { if (s.contests.size() > 32) s.contests.clear(); c = new Contest(); c.cell = p.immutable(); c.first = now; s.contests.put(c.cell, c); }
+        c.n++; c.last = now;
+        boolean aDigs = !kindA.equals("filled"), bDigs = !kindB.equals("filled");
+        if (aDigs && !bDigs) { c.digBy = whoA; c.digAt = atA; c.fillBy = whoB; c.fillAt = atB; } else if (bDigs && !aDigs) { c.digBy = whoB; c.digAt = atB; c.fillBy = whoA; c.fillAt = atA; }
+        if (c.n >= 2) ask(g, xyz(p) + " fought over by two of his systems, " + c.n + " times in " + Math.max(1, (now - c.first) / 20) + " s: " + c.digBy + " digs it out, " + c.fillBy + " fills it back");
+    }
+    /** Watchdog.brokeOwn: his own block there broken again with nothing gained (PLACE_BREAK): one round of a fight over the cell. */
+    public static void placeBreak(ClaudeEntity g, BlockPos p, String breaker) { contest(g, p, "his own placement", "filled", "?", breaker.replaceAll(":\\d+$", ""), "dug out", breaker); }
     /** WorkGoal.walkTo: no way with every planner and every fallback of the walker's; with 8 cells or fewer to walk to, no way out at all: a real stuck. */
     public static void noWay(ClaudeEntity g, BlockPos to) {
         int reached = com.claudemod.entity.nav.ActionPath.lastReached;
@@ -133,6 +151,12 @@ public final class Stuck {
                     .append(r.at == null ? "" : ", refused at " + r.at).append(", ").append(r.n).append(" time(s) in ").append(Math.max(1, (r.last - r.first) / 20)).append(" s")
                     .append(r.by.isEmpty() ? "" : ", the move queued by " + r.by).append('\n');
         }
+        List<Contest> fights = s.contests.values().stream().filter(c -> now - c.last <= CONTEST_KEEP && c.cell.distSqr(me) <= 32 * 32).toList();
+        if (!fights.isEmpty()) {
+            b.append("TWO OF YOUR SYSTEMS FIGHT OVER A CELL (each undoes the other, neither gets anywhere):\n");
+            for (Contest c : fights) b.append("- ").append(xyz(c.cell)).append(" (now ").append(lv.getBlockState(c.cell).isAir() ? "open" : lv.getBlockState(c.cell).getBlock().getName().getString()).append("): ").append(c.digBy).append(" digs it out (").append(c.digAt).append("), ").append(c.fillBy).append(" fills it back (").append(c.fillAt).append("); ")
+                    .append(c.n).append(" round(s) in ").append(Math.max(1, (c.last - c.first) / 20)).append(" s, each ~").append(Math.round((digS(g, lv, c.cell) + 1) * 10) / 10.0).append(" s of digging and placing, a block and some of a pick's wear\n");
+        }
         b.append("blocks round you").append(Watchdog.blockMap(lv, me)).append("\n  (its first column is x ").append(me.getX() - 3).append(", its first row z ").append(me.getZ() - 3).append(")\n");
         b.append("on you: ").append(g.inventory.summary()).append('\n');
         String opts = options(g, s, lv, way);
@@ -143,7 +167,11 @@ public final class Stuck {
     static String bentText(Map<BlockPos, String> bent) { StringBuilder t = new StringBuilder(); bent.forEach((p, why) -> t.append(t.length() == 0 ? "" : ", ").append(why).append(" at ").append(xyz(p))); return t.toString(); }
 
     static String options(ClaudeEntity g, State s, ServerLevel lv, boolean way) {
-        StringBuilder o = new StringBuilder(); Set<BlockPos> done = new java.util.HashSet<>(); BlockPos me = g.blockPosition();
+        StringBuilder o = new StringBuilder(); Set<BlockPos> done = new java.util.HashSet<>(); BlockPos me = g.blockPosition(); int now = g.tickCount;
+        for (Contest c : s.contests.values()) { if (now - c.last > CONTEST_KEEP || c.cell.distSqr(me) > 32 * 32) continue; done.add(c.cell);
+            double round = digS(g, lv, c.cell) + 1;
+            o.append("- bend_rule ").append(xyz(c.cell)).append(" filled: ").append(c.fillBy).append(" wins, ").append(c.digBy).append(" yields there for ").append(YIELD / 1200).append(" min (no dig of it: that job goes another way or waits); the loop's ~").append(Math.round(round)).append(" s a round ends\n");
+            o.append("- bend_rule ").append(xyz(c.cell)).append(" open: ").append(c.digBy).append(" wins, ").append(c.fillBy).append(" yields there for ").append(YIELD / 1200).append(" min (it stays dug out: a gap in what ").append(c.fillBy).append(" keeps filled); the loop's ~").append(Math.round(round)).append(" s a round ends\n"); }
         if (way && !s.bent.isEmpty() && s.bent.keySet().stream().allMatch(p -> { Refusal r = s.refused.get(p); return r == null || r.kind == null || bends(r.kind); })) {
             BlockPos first = s.bent.keySet().iterator().next(); Refusal r = s.refused.get(first);
             double dig = 0; for (BlockPos p : s.bent.keySet()) dig += digS(g, lv, p);
@@ -169,6 +197,15 @@ public final class Stuck {
         Matcher m = XYZ.matcher(step.target()); if (!m.find()) return "failed: bend_rule takes the x y z of a way out your own rules refused (YOUR WAYS OUT)";
         BlockPos p = new BlockPos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
         State s = st(g); int now = g.tickCount; Refusal r = s.refused.get(p); if (r != null && now - r.last > KEEP) r = null;
+        Contest fight = s.contests.get(p); String side = step.target().toLowerCase().replaceAll(".*-?\\d+[ ,_]+-?\\d+[ ,_]+-?\\d+", "").trim();
+        if (fight != null && now - fight.last <= CONTEST_KEEP && (side.startsWith("fill") || side.startsWith("open") || side.startsWith("dug"))) { // a fight between two of his systems: one yields there for a while, his head's call
+            boolean solid = side.startsWith("fill"); String won = solid ? fight.fillBy : fight.digBy, lost = solid ? fight.digBy : fight.fillBy;
+            String why = "his head's decision on " + xyz(p) + ": " + won + " keeps it " + (solid ? "filled" : "open") + ", " + lost + " yields there for " + YIELD / 1200 + " min (" + fight.n + " rounds of the two undoing each other)";
+            Gate.rule(g, p, solid, why, YIELD); s.contests.remove(p); if (s.decided.size() > 64) s.decided.clear(); s.decided.put(p.immutable(), now + YIELD);
+            int dropped = 0; for (var it = g.tasks.iterator(); it.hasNext();) { Task t = it.next(); if (solid ? t instanceof Task.Break br && br.pos().equals(p) : t instanceof Task.Place pl && pl.pos().equals(p)) { it.remove(); dropped++; } }
+            ClaudeMod.LOGGER.info("[Claude stuck] {}; {} queued job(s) of {} there dropped (Stuck.bend)", why, dropped, lost);
+            return "deciding the fight over " + xyz(p) + ": " + won + " keeps it " + (solid ? "filled" : "open") + ", " + lost + " yields there for " + YIELD / 1200 + " min";
+        }
         boolean ofWay = now - s.wayTick <= KEEP && s.bent.containsKey(p);
         if (r == null && !ofWay) { ClaudeMod.LOGGER.info("[Claude stuck] bend_rule {}: no rule of his refused that cell in the last 3 min: nothing to bend (Stuck.bend)", xyz(p)); return "failed: bend_rule " + xyz(p) + ": no rule of mine refused that cell in the last 3 min, nothing to bend there"; }
         boolean ruled = !ofWay && r != null && "referee".equals(r.kind); // (a referee's ruling seals the cells it ruled round him: a ruled cell is never planned through, so the ruling on all of them is overruled, and his walk with no way goes again, planned through them)

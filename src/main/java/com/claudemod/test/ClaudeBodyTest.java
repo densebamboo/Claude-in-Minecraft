@@ -11539,6 +11539,7 @@ public final class ClaudeBodyTest {
             case 2317: return st2317(stage, t, c, h, level, mock);
             case 2330: return st2330(stage, t, c, h, level, mock);
             case 2331: return st2331(stage, t, c, h, level, mock);
+            case 2332: return st2332(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
             case 2314: return st2314(stage, t, c, h, level, mock);
@@ -47089,6 +47090,39 @@ public final class ClaudeBodyTest {
             return true;
         }
         if (t[0] > s2331T0 + 20 * 120 || s2330Decided >= 0 && c.tickCount - s2330Decided > 20 * 60) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "collect logs sealed in by his own caps: " + logs + " logs after " + (t[0] - s2331T0) / 20 + " s, at " + c.blockPosition().toShortString() + ", the head asked " + s2330Turns.size() + " time(s), decided " + (s2330Decided >= 0) + "; now " + c.currentTask + ", tasks " + c.tasks.size() + ", skills " + c.skillQueue + ", last line " + c.lastSkillLine); }
+        return true;
+    }
+    /** Stage 2332 (live World 20 04:20-04:41+ 12-13, D2D: a dig/patch loop at 294, -59, -377 in his mine: WorkGoal.walkTo dug his mine's floor for a cave frontier, ClaudeLife.bpIntegrity patched it, again and again, "[Claude owner] ... claimed by two of his systems", PLACE_BREAK, two stone picks worn out; he was never stuck in place, so no stuck was asked). Here the two systems are stood in for on a cell by him: a dig queued as WorkGoal.walkTo's, a fill as ClaudeLife.bpIntegrity's, a round every 65 s of game time (past the referee's 60 s flip window, as a slow loop is). The third round asks his head with the picture: the fight, both claims with their code lines, the rounds and their cost, and which one yields, priced. The head stood in for takes the first; the loser's jobs there are refused for 10 min: no flip for three rounds after. Red on main: still flipping after 15 min. */
+    private static int s2332T0, s2332Flips, s2332Base = -1, s2332DecidedT = -1; private static boolean s2332Solid;
+    private static boolean st2332(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52332, 160, 52332), p = o.offset(2, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2332T0 = -1; s2332Flips = 0; s2332Base = -1; s2332DecidedT = -1; s2330Decided = -1; s2330Turns.clear(); }
+        if (t[0] == 10) {
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            level.setBlock(p, Blocks.STONE.defaultBlockState(), 3); s2332Solid = true;
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            String stay = "{\"skill\":\"go_to\",\"target\":\"" + o.getX() + " " + o.getY() + " " + o.getZ() + "\",\"count\":1,\"where\":\"exact\"}";
+            com.claudemod.llm.ClaudeApi.testHead = turn -> { s2330Turns.add(turn); var m0 = java.util.regex.Pattern.compile("\\n- bend_rule (-?\\d+ -?\\d+ -?\\d+ (?:filled|open)):").matcher(turn); boolean pick = turn.contains("YOUR WAYS OUT") && m0.find(); if (pick && s2330Decided < 0) { s2330Decided = c.tickCount; s2332DecidedT = t[0]; }
+                String steps = pick ? "[{\"skill\":\"bend_rule\",\"target\":\"" + m0.group(1) + "\",\"count\":1,\"where\":\"exact\"}]" : "[" + stay + "]";
+                ClaudeMod.LOGGER.info("[Claude test] the head stood in for: {} (a choice listed: {})", steps, pick);
+                return com.google.gson.JsonParser.parseString("{\"goal\":\"settle it\",\"why\":\"" + (pick ? "two of my systems undo each other there: one yields" : "stay") + "\",\"steps\":" + steps + "}").getAsJsonObject(); };
+            s2332T0 = t[0]; return true;
+        }
+        if (s2332T0 < 0) return true;
+        boolean solid = !level.getBlockState(p).isAir(); if (solid != s2332Solid) { s2332Solid = solid; s2332Flips++; }
+        if ((t[0] - s2332T0) % 1300 == 1) { Task job = solid ? new Task.Break(p) : new Task.Place(p, Items.COBBLESTONE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(job, solid ? "WorkGoal.walkTo" : "ClaudeLife.bpIntegrity:13299"); c.tasks.addFirst(job); } // (the two systems, a round each 65 s)
+        if (s2332DecidedT >= 0 && s2332Base < 0 && t[0] > s2332DecidedT + 200 && solid) s2332Base = s2332Flips; // (settled as the head ruled it, filled: a dig already under way at the decision may land first)
+        if (s2332Base >= 0 && t[0] > s2332DecidedT + 200 + 4 * 1300) {
+            com.claudemod.llm.ClaudeApi.testHead = null;
+            String turn = s2330Turns.stream().filter(x -> x.contains("YOUR WAYS OUT")).findFirst().orElse("");
+            check(turn.contains("TWO OF YOUR SYSTEMS FIGHT OVER A CELL") && turn.contains("WorkGoal.walkTo") && turn.contains("ClaudeLife.bpIntegrity:13299"), "the head's think wasn't shown the fight and both claims: " + turn);
+            check(turn.matches("(?s).*- bend_rule -?\\d+ -?\\d+ -?\\d+ filled: .* yields there for \\d+ min.*") && turn.contains(" open: "), "the head's think got no priced choice of which system yields: " + turn);
+            check(s2332Flips == s2332Base, "his head decided " + (t[0] - s2332DecidedT) / 20 + " s ago and the cell flipped " + (s2332Flips - s2332Base) + " more time(s)");
+            pass(stage, t, "two of his systems undoing each other at " + p.toShortString() + ": his head asked after " + (s2332DecidedT - s2332T0) / 20 + " s with both claims and the yield priced; " + s2332Base + " flips before, none in the " + (t[0] - s2332DecidedT) / 20 + " s since, the cell " + (solid ? "filled" : "open"));
+            return true;
+        }
+        if (t[0] > s2332T0 + 20 * 60 * 15) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "two of his systems still undo each other at " + p.toShortString() + " after 15 min: " + s2332Flips + " flips, the head asked " + s2330Turns.size() + " time(s), decided " + (s2332DecidedT >= 0)); }
         return true;
     }
     /** The ten cells round his feet and head cells at o: four walls two high, the roof and the floor. */

@@ -573,6 +573,8 @@ public final class ActionPath {
         double hpCost(float hp) { return hp <= 0 ? 0 : (1 + hp * 3 + (hp > 4 ? (hp - 4) * (hp - 4) * 1.5 : 0)) * hpPrice; }
         /** -1: too close to a threat to stand there; else what being near them adds. */
         /** A landing in this cell tramples farmland (the game: a fall onto it past half a block turns it to dirt, its crop popped); in water there's no fall. */
+        /** The height his feet stand at in that cell: a low block's own top (farmland), else the top of what's under it. */
+        double stand(BlockPos c) { var s = bs(c).getCollisionShape(level, c); if (!s.isEmpty()) return c.getY() + s.max(net.minecraft.core.Direction.Axis.Y); BlockPos u = c.below(); var su = bs(u).getCollisionShape(level, u); return su.isEmpty() ? c.getY() : c.getY() - 1 + su.max(net.minecraft.core.Direction.Axis.Y); }
         boolean trample(BlockPos t) { return (bs(t.below()).getBlock() instanceof net.minecraft.world.level.block.FarmBlock || bs(t).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) && !water(t); } // (farmland is 15/16 high: a landing on it may be counted in its own cell)
         double avoidCost(BlockPos t) {
             double add = 0; net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atBottomCenterOf(t);
@@ -743,7 +745,7 @@ public final class ActionPath {
                     }
                     boolean lavaFloor = dy == 0 && canPlace && fs(t.below()).is(net.minecraft.tags.FluidTags.LAVA) && !floor(t) && !reserved.contains(t.below()); // a gap over lava: a block put into the lava is the way across (a player bridging a lava lake), never a jump
                     if (!ok || hurts(t, lavaFloor)) continue; // (magma underfoot, a cactus, fire: a player goes round)
-                    if (dy < 0 && trample(t)) cost += com.claudemod.entity.life.Weights.w("path.trample", 40); // a step down onto farmland tramples it to dirt and pops its crop (the game: a fall past half a block); dear, so he goes round where he can, as a player keeps off their farm's edge (request bench 31: over his new wall and down into their wheat, a crop lost; stage 2260)
+                    if (dy < 0 && trample(t) && stand(feet) - stand(t) > 0.5) cost += com.claudemod.entity.life.Weights.w("path.trample", 40); // (by the real drop: grass onto farmland in the same field is 1/16, no trample) // a step down onto farmland tramples it to dirt and pops its crop (the game: a fall past half a block); dear, so he goes round where he can, as a player keeps off their farm's edge (request bench 31: over his new wall and down into their wheat, a crop lost; stage 2260)
                     // something under his feet there: a solid block, water to swim in, a ladder; else a block put down (a bridge, a step), if he can
                     BlockPos under = t.below();
                     if (tall(under) && (dy > 0 || !head(t.above(2)) || !head(feet.above(2)))) continue; /* (and the room over his own cell: the step up the half block onto it starts there, his head rising into a lid over him; D2D death 03:43:56 11-13, 22 ticks pressed against 313, 65, 486 from under 313, 67, 487; stage 1708) */ // (a fence or wall is 1.5 high: no jump gets onto one from a block lower, and on top his head is in the cell above)

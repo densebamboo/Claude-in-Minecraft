@@ -57,12 +57,18 @@ public final class PlayerNav {
 
     @Nullable public Path createPath(BlockPos pos, int accuracy) { return keepsOffFarmland(probe().getNavigation().createPath(pos, accuracy)); }
     @Nullable public Path createPath(Entity e, int accuracy) { return keepsOffFarmland(probe().getNavigation().createPath(e, accuracy)); }
-    private int trampleSaid = -100;
+    private int trampleSaid = -100; public static int trampleRefused; // (tests: plain routes refused for a trample)
+    /** The height his feet stand at in that cell: a low block's own top (farmland, 15/16), else the top of what's under it. */
+    private double stand(int x, int y, int z) {
+        var l = p.level(); BlockPos c = new BlockPos(x, y, z); var s = l.getBlockState(c).getCollisionShape(l, c);
+        if (!s.isEmpty()) return y + s.max(net.minecraft.core.Direction.Axis.Y);
+        BlockPos u = c.below(); var su = l.getBlockState(u).getCollisionShape(l, u); return su.isEmpty() ? y : y - 1 + su.max(net.minecraft.core.Direction.Axis.Y);
+    }
     /** A plain route whose step down lands on farmland tramples it (the game: a fall past half a block turns it to dirt, its crop popped) and is no route: the walker's planned way goes round, or prices the trample where there's no other (stage 2260: down off a ledge into their wheat). */
     @Nullable private Path keepsOffFarmland(@Nullable Path path) {
         if (path == null || path.getNodeCount() <= 2) return path; // (one step: the made way's own leg, its landing already priced by the planner; refused, it re-planned the same leg three times a second)
         for (int i = 1; i < path.getNodeCount(); i++) { var a = path.getNode(i - 1); var b = path.getNode(i);
-            if (b.y < a.y && (p.level().getBlockState(new BlockPos(b.x, b.y - 1, b.z)).getBlock() instanceof net.minecraft.world.level.block.FarmBlock || p.level().getBlockState(new BlockPos(b.x, b.y, b.z)).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) && p.level().getFluidState(new BlockPos(b.x, b.y, b.z)).isEmpty()) {
+            if (stand(a.x, a.y, a.z) - stand(b.x, b.y, b.z) > 0.5 && (p.level().getBlockState(new BlockPos(b.x, b.y - 1, b.z)).getBlock() instanceof net.minecraft.world.level.block.FarmBlock || p.level().getBlockState(new BlockPos(b.x, b.y, b.z)).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) && p.level().getFluidState(new BlockPos(b.x, b.y, b.z)).isEmpty()) { trampleRefused++; // (the real drop: grass onto farmland in the same field is 1/16, no trample; the game tramples past half a block. Day to Day's review: every plain route into a field was refused)
                 if (p.tickCount - trampleSaid > 100) { trampleSaid = p.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the plain route steps down onto farmland at {} {} {} (the fall tramples it): left to the planned way (PlayerNav.createPath)", b.x, b.y - 1, b.z); }
                 return null; } }
         return path;

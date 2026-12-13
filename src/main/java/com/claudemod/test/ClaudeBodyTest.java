@@ -11605,6 +11605,7 @@ public final class ClaudeBodyTest {
             case 2265: return st2265(stage, t, c, h, level, mock);
             case 2266: return st2266(stage, t, c, h, level, mock);
             case 2267: return st2267(stage, t, c, h, level, mock);
+            case 2268: return st2268(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43886,6 +43887,30 @@ public final class ClaudeBodyTest {
         else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
             end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2268 (Day to Day's review of 3ad23eef: the trample check read the level step from grass onto farmland, a 1/16 drop, as a step down: every plain route into a field was refused and the planned way charged each step onto it): from his path straight across their field of wheat to the far side, as a player walks a farm, the farmland whole, no plain route refused for a trample. */
+    private static int s2268Ref, s2268Wide;
+    private static boolean st2268(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 10)), to = h.absolutePos(new BlockPos(7, 2, 1));
+        if (t[0] == 1) { scenarioReset(c); s2268Wide = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, to.getX() + 2.5, to.getY(), to.getZ() + 0.5, 0f, 0f);
+            for (int x = 2; x <= 12; x++) for (int z = 3; z <= 7; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 3), 2 | 16); }
+            for (int x = 2; x <= 12; x++) level.setBlock(h.absolutePos(new BlockPos(x, 1, 9)), Blocks.DIRT_PATH.defaultBlockState(), 3); s2268Ref = com.claudemod.entity.body.PlayerNav.trampleRefused; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        s2268Wide = Math.max(s2268Wide, Math.abs(c.blockPosition().getX() - me.getX()));
+        boolean there = c.blockPosition().distManhattan(to) <= 2 && c.tasks.isEmpty() && c.currentTask == null;
+        if (!there && t[0] - 30 < 20 * 15) return true;
+        int land = 0, crops = 0; for (int x = 2; x <= 12; x++) for (int z = 3; z <= 7; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (level.getBlockState(q).is(Blocks.FARMLAND)) land++; if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++; }
+        int refused = com.claudemod.entity.body.PlayerNav.trampleRefused - s2268Ref; double secs = (t[0] - 30) / 20.0; BlockPos at = c.blockPosition();
+        hEnd(c, level, me); flatBox(h);
+        check(there, "not across their field in 15 s: at " + at.toShortString());
+        check(s2268Wide <= 2 && secs <= 6, "round their field, not across it: " + s2268Wide + " off his line, " + secs + " s (a player walks across: ~2 s)");
+        check(land == 55 && crops == 55, "their field trampled crossing it: " + land + " of 55 farmland, " + crops + " of 55 crops");
+        check(refused == 0, refused + " plain route(s) across refused as a trample");
+        pass(stage, t, "straight across their field in " + secs + " s, the farmland and crops whole");
         return true;
     }
     /** Stage 2267 (request bench 38 by chat 12-12: "make my base nicer" a block from their spruce house: "where's your base at?"; no base of theirs on his record, nothing in his facts named the house they stood by): his facts name the building by them, its material and extent, its door and stations, as likely the base they mean. */

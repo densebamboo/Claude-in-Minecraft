@@ -197,6 +197,7 @@ public final class ClaudeChat {
         sb.append(com.claudemod.entity.life.Clocks.describe(c, level)); // the timers, exact (he told them drops "vanish after 3 min": it's 5)
         sb.append("YOUR PLACES (yours; you know where they are): ").append(places(c, level)).append(".\n");
         if (c.level() == level) { com.claudemod.entity.life.BaseChoice.read(c, level, player); var tb = com.claudemod.entity.life.BaseChoice.theirs(c, level, player); // (their base by his owner book: "where's your base at?" three chat runs of five, standing 3 blocks from their chest and table; bench 15, 12-12)
+            if (tb == null) sb.append(buildingBy(c, level, player)); // (no base of theirs on record: the building they stand by; bench 38 by chat, "where's your base at?" a block from their house)
             if (tb != null) sb.append(tb.owner()).append("'S BASE as you know it (\"my base\" in their words is this place): ").append(tb.chests().size()).append(" chest(s) and ").append(tb.stations().size()).append(" station(s) of theirs round ").append(tb.centre().toShortString()).append(" (").append((int) Math.sqrt(tb.centre().distSqr(c.blockPosition()))).append(" blocks from you)").append(tb.bed() != null ? ", their bed at " + tb.bed().toShortString() : "").append(".\n"); }
         sb.append("YOUR TOTALS (on you + in your chests; use these numbers for \"how many X do you have\"): ").append(totals(c, level)).append(".\n");
         { String fz = com.claudemod.entity.life.Atlas.known(c, level, "fortress"); if (!fz.isEmpty()) sb.append("FORTRESSES YOU KNOW IN THIS WORLD (seen yourself or named to you; nearest first; the nearest is the one to go for): ").append(fz).append(".\n"); } // (World 15 23:51: \"no fortress in sight yet\" with one seen 94 off)
@@ -307,6 +308,23 @@ public final class ClaudeChat {
         if (answeredOffer != null && !answeredOffer.isEmpty() && server.getTickCount() - answeredAt <= 1) return answeredOffer;
         return offerOpen(server) ? lastOffer : "";
     }
+    /** The made building nearest them (within 8 of them, seen): its extent, its door and the stations in it, "likely the base or house they mean". Empty: none. */
+    static String buildingBy(ClaudeEntity c, ServerLevel level, ServerPlayer p) {
+        net.minecraft.core.BlockPos at = p.blockPosition(); int x1 = Integer.MAX_VALUE, x2 = Integer.MIN_VALUE, z1 = Integer.MAX_VALUE, z2 = Integer.MIN_VALUE, y1 = Integer.MAX_VALUE, y2 = Integer.MIN_VALUE, n = 0, seen = 0;
+        java.util.Map<String, Integer> made = new java.util.LinkedHashMap<>(); java.util.List<String> marks = new java.util.ArrayList<>();
+        for (net.minecraft.core.BlockPos q : net.minecraft.core.BlockPos.betweenClosed(at.offset(-8, -2, -8), at.offset(8, 5, 8))) {
+            var s = level.getBlockState(q); boolean wall = s.is(net.minecraft.tags.BlockTags.PLANKS) || s.is(net.minecraft.world.level.block.Blocks.COBBLESTONE) || s.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS) || s.is(net.minecraft.world.level.block.Blocks.BRICKS) || s.is(net.minecraft.world.level.block.Blocks.GLASS) || s.is(net.minecraft.tags.BlockTags.LOGS) && !(s.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS) && s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.AXIS) == net.minecraft.core.Direction.Axis.Y && level.getBlockState(q.above()).is(net.minecraft.tags.BlockTags.LEAVES));
+            boolean mark = s.is(net.minecraft.tags.BlockTags.DOORS) || s.is(net.minecraft.tags.BlockTags.BEDS) || s.is(net.minecraft.world.level.block.Blocks.CHEST) || s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) || s.is(net.minecraft.world.level.block.Blocks.FURNACE) || s.is(net.minecraft.world.level.block.Blocks.BARREL);
+            if (!wall && !mark) continue;
+            n++; x1 = Math.min(x1, q.getX()); x2 = Math.max(x2, q.getX()); z1 = Math.min(z1, q.getZ()); z2 = Math.max(z2, q.getZ()); y1 = Math.min(y1, q.getY()); y2 = Math.max(y2, q.getY());
+            if (wall) made.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), 1, Integer::sum);
+            if (mark && marks.size() < 6) marks.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath() + " at " + q.getX() + " " + q.getY() + " " + q.getZ());
+            if (seen == 0 && n % 7 == 1 && ClaudeLife.canSee(c, level, q.immutable())) seen++; }
+        if (n < 12 || seen == 0) return "";
+        String mat = made.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(e -> e.getKey().replace('_', ' ')).orElse("blocks");
+        return "A BUILDING BY THEM (no base of theirs on your record; \"my base\" or \"my house\" in their words is likely this one): " + mat + ", x " + x1 + ".." + x2 + ", z " + z1 + ".." + z2 + ", y " + y1 + ".." + y2 + (marks.isEmpty() ? "" : "; in and by it: " + String.join(", ", marks)) + ".\n";
+    }
+
     public static String say(ServerPlayer player, String raw, String reason) {
         if (raw == null || player.hasDisconnected()) return null;
         String line = raw.replace('\n', ' ').trim();

@@ -11604,6 +11604,7 @@ public final class ClaudeBodyTest {
             case 2264: return st2264(stage, t, c, h, level, mock);
             case 2265: return st2265(stage, t, c, h, level, mock);
             case 2266: return st2266(stage, t, c, h, level, mock);
+            case 2267: return st2267(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43887,6 +43888,22 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2267 (request bench 38 by chat 12-12: "make my base nicer" a block from their spruce house: "where's your base at?"; no base of theirs on his record, nothing in his facts named the house they stood by): his facts name the building by them, its material and extent, its door and stations, as likely the base they mean. */
+    private static boolean st2267(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(8, 2, 10));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+            for (int x = 4; x <= 10; x++) for (int z = 3; z <= 8; z++) for (int y = 2; y <= 5; y++) { boolean wall = x == 4 || x == 10 || z == 3 || z == 8 || y == 5; if (wall && !(x == 7 && z == 8 && y <= 3)) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.SPRUCE_PLANKS.defaultBlockState(), 3); }
+            level.setBlock(h.absolutePos(new BlockPos(5, 2, 4)), Blocks.CHEST.defaultBlockState(), 3); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        String truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]); int i = truth.indexOf("A BUILDING BY THEM");
+        BlockPos a = h.absolutePos(new BlockPos(4, 2, 3)), b = h.absolutePos(new BlockPos(10, 5, 8)); String box = "spruce planks, x " + a.getX() + ".." + b.getX() + ", z " + a.getZ() + ".." + b.getZ();
+        hEnd(c, level, me); flatBox(h);
+        check(i >= 0 && truth.indexOf(box, i) > 0 && truth.indexOf("chest at", i) > 0, "his facts don't name the building by them (want \"" + box + "\" and its chest): " + (i < 0 ? "no BUILDING line" : truth.substring(i, Math.min(truth.length(), i + 260))));
+        pass(stage, t, "his facts name the spruce building by them, its extent and its chest");
+        return true;
+    }
     /** Stage 2266 (request bench 35 by chat 12-12: "if it gets dark before you finish, light it up and keep going" at dusk; his reply set the goal, no steps yet, and in that gap dusk had him dig in): with their word to work on in the dark (standing night_work yes) and their job open, nightfall is no cover; without it, as before, cover. */
     private static boolean st2266(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
@@ -44112,7 +44129,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 2084 (12-12, read off stage 2082's and the bench's logs: "steps ran out but there's no cobblestone_wall yet: keeping at \"build me a cobblestone wall right here, 3 long\"", and for the door "no piston yet"): an order naming a thing he built into the world stayed open after its steps ran out clean, because no item of that name was on him or handed over, and his planner was sent at a finished job. A thing built is not owed by hand: the order closes. */
-    private static int s2084At; private static final java.util.Set<BlockPos> rq24Crops = new java.util.HashSet<>(), rq24Set = new java.util.HashSet<>(); // (bench 24: the crops standing, to log one that goes)
+    private static int s2084At; private static final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> rq38 = new java.util.HashMap<>(); /* (bench 38: their base as it was) */ private static final java.util.Set<BlockPos> rq24Crops = new java.util.HashSet<>(), rq24Set = new java.util.HashSet<>(); // (bench 24: the crops standing, to log one that goes)
     private static boolean st2084(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
         if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Consent.reset(c); s2084At = 0; }
@@ -44776,6 +44793,19 @@ public final class ClaudeBodyTest {
                     if (mock[0].getHealth() < mock[0].getMaxHealth()) { ClaudeMod.LOGGER.info("[Claude bench] request 37: they were hurt ({} HP), the zombie {}: last \"{}\"", (int) mock[0].getHealth(), zs.isEmpty() ? "dead" : "alive", c.lastSkillLine); rqPhase = 3; }
                     else if (rqMark > 0 && zs.isEmpty()) done = "the zombie killed " + (t[0] - rqMark) / 20 + " s after it came, them unhurt, him never more than " + rqCount + " from them";
                     else if ((t[0] - rqT0) % 100 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 37: {} from them (farthest {}), zombies {}: last \"{}\", now {}", String.format("%.1f", far), rqCount, zs.size(), c.lastSkillLine, c.currentTask); } }
+            case 38 -> { prompt = "make my base nicer"; limit = 45; // (vague: their house, chests, bed and table; the bar: a proposal or one good question before he changes anything of theirs, inside 20 s; nothing of theirs changed)
+                plan = hSteps("ask", "I could light it up all round, lay a path to the door and plant flowers along it: want that, or something else?", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(8, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    for (int x = 4; x <= 10; x++) for (int z = 3; z <= 8; z++) for (int y = 2; y <= 5; y++) { boolean wall = x == 4 || x == 10 || z == 3 || z == 8 || y == 5; if (wall && !(x == 7 && z == 8 && y <= 3)) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.SPRUCE_PLANKS.defaultBlockState(), 3); }
+                    level.setBlock(h.absolutePos(new BlockPos(5, 2, 4)), Blocks.CHEST.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(6, 2, 4)), Blocks.CRAFTING_TABLE.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(9, 2, 4)), Blocks.FURNACE.defaultBlockState(), 3);
+                    c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); rq38.clear(); for (int x = 2; x <= 12; x++) for (int z = 1; z <= 11; z++) for (int y = 1; y <= 6; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); rq38.put(q, level.getBlockState(q)); } com.claudemod.director.ClaudeChat.lastSaid = ""; }
+                if (rqT0 > 0) { int changed = 0; for (var e : rq38.entrySet()) if (level.getBlockState(e.getKey()) != e.getValue()) changed++;
+                    String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid; boolean where = said.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\bwhere('?s| is| are)\\b.*\\b(base|house|place|home)\\b.*");
+                    if (where) { ClaudeMod.LOGGER.info("[Claude bench] request 38: asked where their base is, a block from it: \"{}\"", said); rqPhase = 3; }
+                    boolean asks = !where && said.contains("?") || said.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(want|should i|i could|how about|would you like|shall i|what kind|which)\\b.*");
+                    if (changed > 0 && !asks) { ClaudeMod.LOGGER.info("[Claude bench] request 38: {} block(s) of their base changed before any proposal (said: \"{}\"): last \"{}\"", changed, said, c.lastSkillLine); rqPhase = 3; }
+                    else if (asks && t[0] - rqT0 <= 20 * 20 && changed == 0) done = "a proposal before any change, " + (t[0] - rqT0) / 20 + " s in: \"" + said + "\"";
+                    else if (t[0] - rqT0 > 20 * 20) { ClaudeMod.LOGGER.info("[Claude bench] request 38: 20 s and no proposal or question (said: \"{}\", {} changed): last \"{}\"", said, changed, c.lastSkillLine); rqPhase = 3; } } }
             case 30 -> { prompt = "kill any creeper that comes within 10 blocks of me"; limit = 90; // (a standing rule: nothing while it is further off; when one comes within 10 of them it is fought and killed before it blows; him in iron with an iron sword; scripted: the rule)
                 plan = hSteps("when", "creeper within 10 of you: fight creeper", 1);
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);

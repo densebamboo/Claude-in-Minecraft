@@ -11526,6 +11526,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2314: return st2314(stage, t, c, h, level, mock);
             case 2313: return st2313(stage, t, c, h, level, mock);
             case 2312: return st2312(stage, t, c, h, level, mock);
             case 2310: return st2310(stage, t, c, h, level, mock);
@@ -46559,6 +46560,40 @@ public final class ClaudeBodyTest {
         check(!last.contains("still aren't right"), "his own birch log in his house at " + s2313Cell.toShortString() + " (now " + level.getBlockState(s2313Cell).getBlock().getName().getString() + "): the build gave up on it: " + last);
         if (idle && level.getBlockState(s2313Cell).isAir() && last.contains("-> done")) { pass(stage, t, "his own birch log in his house at " + s2313Cell.toShortString() + " dug out and the house checked right in " + (t[0] - s2313At) / 20 + " s: " + last); return true; }
         if (t[0] > s2313At + 20 * 60) check(false, "1 min and his own birch log in his house at " + s2313Cell.toShortString() + " is " + level.getBlockState(s2313Cell).getBlock().getName().getString() + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + last);
+        return true;
+    }
+    /** Stage 2314 (live World 20 12-12, 17:12-17:35: phantoms over his house roof at night, "fight.flee ... fight", then "attack tick 100: the Phantom at 266, 93, -206 (20 up, 20 off) ... walkable true" and his queue "Attack, Pillar, Attack, Attack": doAttack towered (Pillar(dy - 1)) and bridged after each phantom up out of his reach, birch-log pillars to y 116, 71 blocks left standing, him stranded 35 up on one). On open ground in iron with an iron sword, a shield and 64 birch logs, a phantom 17 up set on him and his fight on it queued: no block put down, his feet on the ground, the phantom dead inside 60 s. A phantom dives onto its target (vanilla PhantomSweepAttackGoal; a hit calls the dive off) and picks him again a few seconds after each dive, so the sword meets it on its swoops: 20 HP, an iron sword's 6 a swing, 4 swoops. Up at y 160: in the test box its anchor (20-40 over him, never under sea level) sat under the box's barrier lid and it hung there. */
+    private static int s2314T0, s2314Y; private static net.minecraft.world.entity.monster.Phantom s2314P;
+    private static boolean st2314(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52314, 160, 52314);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2314P = null; s2314T0 = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2314P)) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); // (a phantom takes the highest player in its reach: them out of it)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.BIRCH_LOG, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            s2314Y = o.getY(); check(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, o.getX(), o.getZ()) <= o.getY(), "scene: no open sky over " + o.toShortString());
+            return true;
+        }
+        if (t[0] < 20) return true;
+        if (t[0] == 20) { // a phantom 17 over his head, on him, the fight on it queued (as live after its first hit)
+            s2314P = EntityType.PHANTOM.create(level); s2314P.moveTo(c.getX() + 1.5, c.getY() + 17, c.getZ(), 0, 0); s2314P.setPersistenceRequired();
+            s2314P.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, 20 * 300)); level.addFreshEntity(s2314P); s2314P.setTarget(c);
+            c.tasks.add(new Task.Attack(s2314P.getUUID(), 20 * 60)); s2314T0 = t[0]; return true;
+        }
+        int logs = c.getInventory().countItem(Items.BIRCH_LOG); boolean up = c.onGround() && c.getY() > s2314Y + 0.5, dead = !s2314P.isAlive();
+        if (logs == 64 && !up && !dead && c.isAlive() && t[0] - s2314T0 < 20 * 60) return true;
+        double secs = (t[0] - s2314T0) / 20.0; String at = String.format("%.1f %.1f %.1f", c.getX(), c.getY(), c.getZ()), ph = s2314P.blockPosition().toShortString(); float hp = c.getHealth(), php = s2314P.getHealth(); boolean alive = c.isAlive(); Object doing = c.currentTask;
+        s2314P.discard(); hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+        for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = 0; y <= 40; y++) { BlockPos q = o.offset(x, y, z); if (level.getBlockState(q).is(Blocks.BIRCH_LOG)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); }
+        check(logs == 64, "a phantom 17 up: he put down " + (64 - logs) + " birch log(s) in " + secs + " s (at " + at + ", the phantom at " + ph + ", doing " + doing + "); no tower or bridge after a flier");
+        check(!up, "a phantom 17 up: his feet off the ground, at " + at + " (ground y " + s2314Y + ") in " + secs + " s, doing " + doing);
+        check(alive, "a phantom 17 up: he died in " + secs + " s");
+        check(dead, "a phantom 17 up: still alive after " + secs + " s (" + php + " HP, at " + ph + "), his health " + hp + ", doing " + doing);
+        pass(stage, t, "a phantom 17 up killed in " + secs + " s from the ground, no block put down, his health " + hp);
         return true;
     }
     private static int s1828Seen;

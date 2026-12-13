@@ -6222,6 +6222,14 @@ public class WorkGoal extends Goal {
     }
     /** After him with no way to him: a walker out of his reach that cannot get to him where he stands (penned, walled off, on a ledge). Not one on him now: left out of the fight's price and of who is fought next. Live 17:03 12-05, World 18: eight zombies in a spawner room with no way to him counted as "8 on him", fight ~1068 s against run ~202 s, his 205-task job dropped for a skytower; stage 1903. */
     private boolean noWay(net.minecraft.world.entity.Mob m) { return m.getTarget() == g && walker(m) && m.distanceTo(g) > w("fight.reach_blocks", 3.5) && way(m) == 0; }
+    private int aloftSaid;
+    /** A foe up in the air out of his reach that comes down to him: a flier (a phantom between its swoops dives onto its target, vanilla PhantomSweepAttackGoal; a vex), or one off the ground 2.5+ over him (falling, or a blaze or a ghast right over his head, the case the shooter rule leaves to the ledge tower). Never walked, towered or bridged after: a player holds his ground behind his shield and the sword meets it as it comes in; a bow takes it first in range (shootAt). Live World 20 12-12 17:12-17:35: doAttack's ledge tower and bridge after phantoms 6-20 up put down 71 birch logs and left him 35 up on one (stage 2314). */
+    private boolean aloft(net.minecraft.world.entity.LivingEntity mob) {
+        if (mob.onGround() || mob.isInWater() || mob.isPassenger() || mob.onClimbable()) return false;
+        double dy = mob.getY() - g.getY();
+        if (shoots(mob) || mob instanceof net.minecraft.world.entity.monster.Blaze || mob instanceof net.minecraft.world.entity.monster.Ghast) return dy > 1.5 && Math.hypot(mob.getX() - g.getX(), mob.getZ() - g.getZ()) < 3.0; // (off to the side a shooter keeps its own fight: out of its sight, closing in on foot)
+        return mob instanceof net.minecraft.world.entity.FlyingMob || mob.isNoGravity() || dy > 2.5; // (2.5: past a jump and swing, so a mob hopping up a ledge is no flier)
+    }
     private boolean outOfItsReach(net.minecraft.world.entity.LivingEntity m) {
         if (m instanceof net.minecraft.world.entity.monster.Spider || m instanceof net.minecraft.world.entity.monster.Creeper || shoots(m)
                 || m instanceof net.minecraft.world.entity.FlyingMob || m.isNoGravity()) return false;
@@ -7430,7 +7438,8 @@ public class WorkGoal extends Goal {
         // and to move at full speed. A raised shield walks at a fifth, so it's never just held up through a chase.
         var swingDue = swingDue(); // (one that can swing before his shield blocks again: the shield on it, his swing waits)
         boolean letCome = mob instanceof net.minecraft.world.entity.Mob lm && lm.isAlive() && lm.getTarget() == g && lm instanceof net.minecraft.world.entity.monster.Enemy && !shoots(lm) && !(lm instanceof net.minecraft.world.entity.monster.Creeper) && !(lm instanceof net.minecraft.world.entity.monster.Blaze) && !(lm instanceof net.minecraft.world.entity.monster.Ghast) && !(lm instanceof net.minecraft.world.entity.monster.Phantom) && g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD) && lm.distanceTo(g) < w("fight.let_come_blocks", 8) && Math.abs(lm.getY() - g.getY()) < 1.5 && lm.getDeltaMovement().multiply(1, 0, 1).dot(g.position().subtract(lm.position()).multiply(1, 0, 1).normalize()) > 0.03; // a melee mob walking in on him, shield in hand: he stands behind it and lets it come, its first swing on the shield (a sprint at it met its swing with the shield down: D2D death-284 12:31:27 and :33, stage 1733)
-        if (swingDue != null) shieldUp(swingDue); else if (incoming(mob) || letCome) shieldUp(mob); else shieldDown();
+        boolean aloft = aloft(mob), shielded = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD); // (in the air out of his reach: he holds his ground for it, below)
+        if (swingDue != null) shieldUp(swingDue); else if (incoming(mob) || letCome || aloft && shielded) shieldUp(mob); else shieldDown();
         // In reach like a player (3 blocks from his eyes to its hitbox, clear line): hit it, even up a ledge;
         // the knockback can knock it off the edge to him.
         boolean inReach = mob.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && canHit(mob);
@@ -7473,6 +7482,7 @@ public class WorkGoal extends Goal {
             return false;
         }
         if (letCome) { g.getNavigation().stop(); g.setSprinting(false); if (g.tickCount - letComeSaid > 40) { letComeSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} {} off is walking in on him: standing behind his shield for it, its first swing on the shield, then the sword (WorkGoal.doAttack)", mob.getType().getDescription().getString(), String.format("%.1f", mob.distanceTo(g))); } return false; }
+        if (aloft) { g.getNavigation().stop(); g.setSprinting(false); if (g.tickCount - aloftSaid > 100) { aloftSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} is {} up, {} off, in the air out of his reach: holding his ground{} for it to come in, no tower or bridge after it (WorkGoal.doAttack)", mob.getType().getDescription().getString(), (int) (mob.getY() - g.getY()), (int) Math.hypot(mob.getX() - g.getX(), mob.getZ() - g.getZ()), shielded ? " behind his shield" : ""); } return false; } // (the ledge tower and the bridge below are for a foe on its feet)
         if (ticks % 8 != 1) return false; // re-think the chase a few times a second (it moves)
         if (mob instanceof net.minecraft.world.entity.animal.Animal || mob instanceof net.minecraft.world.entity.animal.AbstractFish) { // (a fish is no Animal: a salmon 5-7 off chased 15 s with no hit till the no-effect watchdog, live 11:18 11-09, D2D reviews 212/213) // a chase goes on while he's closing in: 5 s with no new closest approach (it keeps its distance up a slope, across water, behind a fence) and it's not to be had on foot as things stand; the next one (the hunt's choice skips it for a while)
             double dNow = g.distanceTo(mob);

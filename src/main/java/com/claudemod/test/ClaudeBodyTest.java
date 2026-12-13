@@ -10856,6 +10856,8 @@ public final class ClaudeBodyTest {
             case 2156: return st2156(stage, t, c, h, level, mock);
             case 2157: return st2157(stage, t, c, h, level, mock);
             case 2158: return st2158(stage, t, c, h, level, mock);
+            case 2159: return st2159(stage, t, c, h, level, mock, false);
+            case 2160: return st2159(stage, t, c, h, level, mock, true);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -42476,6 +42478,67 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static BlockPos s2158Fu;
+    private static final java.util.Set<net.minecraft.world.level.block.Block> PATHS = java.util.Set.of(Blocks.DIRT_PATH, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE_BRICKS);
+    /** His house's front doors as they stand (lower halves hung across the front), left to right as he walks out. */
+    private static java.util.List<BlockPos> s2159Doors(ServerLevel level, com.claudemod.entity.life.HouseBlueprint hb) {
+        int[] b = hb.box(); java.util.List<BlockPos> out = new java.util.ArrayList<>(); var left = hb.facing.getCounterClockWise();
+        for (BlockPos q : BlockPos.betweenClosed(b[0], hb.corner.getY(), b[1], b[2], hb.corner.getY(), b[3])) { var s = level.getBlockState(q); if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && s.getValue(net.minecraft.world.level.block.DoorBlock.FACING).getAxis() == hb.facing.getAxis()) out.add(q.immutable()); }
+        out.sort(java.util.Comparator.comparingInt((BlockPos p) -> -(p.getX() * left.getStepX() + p.getZ() * left.getStepZ()))); return out;
+    }
+    /** Stages 2159 and 2160 (the user 12-13: "carve a path between his house, his mine, and his portal ... if he uses double doors ... 2 wide from his house, if it's a single door it would be 3 wide. and the path from his mine and portal should match the width of the mine entrance and portal (not frame)"), asked by chat: "make paths between my house, mine and portal". 2159: his designed house with a pair of doors (hung as a pair) facing his 2-wide mine's mouth, a lit portal with a 3-wide opening off to the side: the paths 2, 2 and 3 wide where they leave each, one network. 2160 (World 20's layout): his house beside his mine's arch with one door facing the arch's side, his mine's mouth round the corner: the path 3 wide from his door, 2 at the mine, round the arch, not over it. */
+    private static boolean st2159(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, boolean w20) {
+        BlockPos o = new BlockPos(w20 ? 44800 : 44700, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.house = null; c.stairStart = null; c.mineFace = null; s215Cells.clear(); c.failCount.clear(); c.lastSkillLine = null; c.prefs.put("stay_close", "no"); c.playerGoal = ""; c.prefs.remove("base_paths");
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c);
+            var bp = layoutMine(c, level, o); c.prefs.put("house_model", "designed");
+            var site = new com.claudemod.entity.life.Designer.Site("plains", "oak", false, false, 0, 99L);
+            var spec = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("bed", "white_bed", "doors", w20 ? "single" : "double")));
+            com.claudemod.entity.life.HouseBlueprint hb;
+            if (w20) { int ax = Integer.MIN_VALUE; for (BlockPos q : bp.roles().keySet()) if (bp.isArch(q)) ax = Math.max(ax, q.getX()); hb = com.claudemod.entity.life.HouseBlueprint.designed(spec, new BlockPos(ax + 4, o.getY(), o.getZ() + 1), net.minecraft.core.Direction.WEST); }
+            else hb = com.claudemod.entity.life.HouseBlueprint.designed(spec, o.offset(-4, 0, -24), net.minecraft.core.Direction.SOUTH);
+            s215Stamp(level, hb); hb.built = true; c.house = hb;
+            if (!w20) { // his portal: obsidian 5 wide, its opening 3 wide and lit, off to the east facing north and south
+                BlockPos f = o.offset(8, 0, -10);
+                for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) { BlockPos q = f.offset(i, j, 0); boolean edge = i == 0 || i == 4 || j == 0 || j == 4; level.setBlock(q, edge ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2 | 16); }
+                com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), f.offset(1, 1, 0)); }
+            else com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+            c.getInventory().add(new ItemStack(Items.STONE_SHOVEL)); for (var it : new net.minecraft.world.item.Item[] {Items.GRAVEL, Items.COBBLESTONE, Items.MOSSY_COBBLESTONE, Items.STONE_BRICKS, Items.DIRT}) { c.getInventory().add(new ItemStack(it, 64)); c.getInventory().add(new ItemStack(it, 64)); }
+            for (var it : new net.minecraft.world.item.Item[] {Items.COBBLESTONE_SLAB, Items.MOSSY_COBBLESTONE_SLAB, Items.STONE_BRICK_SLAB}) c.getInventory().add(new ItemStack(it, 32));
+            c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            if (!w20) { var ds = s2159Doors(level, hb); check(ds.size() == 2, "his house has " + ds.size() + " front door(s), not a pair");
+                for (BlockPos d : ds) { var s = level.getBlockState(d); var f0 = s.getValue(net.minecraft.world.level.block.DoorBlock.FACING); BlockPos hinge = d.relative(s.getValue(net.minecraft.world.level.block.DoorBlock.HINGE) == net.minecraft.world.level.block.state.properties.DoorHingeSide.RIGHT ? f0.getClockWise() : f0.getCounterClockWise()); check(!ds.contains(hinge), "his doors aren't hung as a pair: the one at " + d.toShortString() + " hinges on the other"); } }
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("design_build", w20 ? "make paths between my house and mine" : "make paths between my house, mine and portal", 1));
+            ClaudeMod.LOGGER.info("[Claude test] stage {}: {}; his mine's door {}, portal {}", w20 ? 2160 : 2159, hb, bp.outside().toShortString(), com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID()));
+            return true;
+        }
+        if (t[0] < 20 || c.house == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (t[0] % 40 != 0) return true;
+        s215Intact(level, c, w20 ? "2160" : "2159");
+        // each end's way out, the width the user gave: the row at it and two rows out all path
+        var hb = c.house; var bp = c.blueprint; java.util.List<String> bad = new java.util.ArrayList<>();
+        java.util.function.Function<BlockPos, BlockPos> top = p -> { BlockPos q = new BlockPos(p.getX(), Math.max(p.getY(), o.getY()) + 1, p.getZ()); while (!level.getBlockState(q).isSolid() && !level.getBlockState(q).is(Blocks.DIRT_PATH) && q.getY() > o.getY() - 4) q = q.below(); return q; }; // (down from his feet's level: the roof's overhang over a doorway row is no ground)
+        java.util.function.Predicate<BlockPos> path = p -> { var s = level.getBlockState(top.apply(p)); return PATHS.contains(s.getBlock()) || s.getBlock() instanceof net.minecraft.world.level.block.SlabBlock; };
+        var doors = s2159Doors(level, hb); net.minecraft.core.Direction ho = hb.facing;
+        java.util.List<BlockPos> hRow = new java.util.ArrayList<>(); if (doors.size() >= 2) for (BlockPos d : doors) hRow.add(d.relative(ho)); else for (int k = -1; k <= 1; k++) hRow.add(doors.get(0).relative(ho).relative(ho.getClockWise(), k));
+        int hw = 0; for (BlockPos p : hRow) if (path.test(p) && path.test(p.relative(ho, 2))) hw++;
+        if (hw != hRow.size()) bad.add("house " + hw + "/" + hRow.size() + " wide at " + hRow.get(0).toShortString());
+        net.minecraft.core.Direction mo = bp.segments.get(0).dir.getOpposite(); int mw = 0, mfeet = bp.rows().get(0).feet().length; for (BlockPos f : bp.rows().get(0).feet()) if (path.test(f.relative(mo, 3)) && path.test(f.relative(mo, 5))) mw++;
+        if (mw != mfeet) bad.add("mine " + mw + "/" + mfeet + " wide");
+        if (!w20) { BlockPos pf = com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID()); int pw = 0; for (int i = 0; i < 3; i++) { BlockPos q = pf.offset(i, -1, 0); if (path.test(q.north()) || path.test(q.south())) pw++; } if (pw != 3) bad.add("portal " + pw + "/3 wide"); }
+        // one network: from the house's row over path cells to the mine's (and the portal's)
+        java.util.Set<Long> seen = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); for (BlockPos p : hRow) { q.add(p); seen.add(BlockPos.asLong(p.getX(), 0, p.getZ())); }
+        while (!q.isEmpty() && seen.size() < 3000) { BlockPos p = q.poll(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (Math.abs(n.getX() - o.getX()) > 30 || Math.abs(n.getZ() - o.getZ()) > 30 || !seen.add(BlockPos.asLong(n.getX(), 0, n.getZ())) || !path.test(n)) continue; q.add(n); } }
+        boolean toMine = false; for (BlockPos f : bp.rows().get(0).feet()) if (seen.contains(BlockPos.asLong(f.relative(mo, 3).getX(), 0, f.relative(mo, 3).getZ()))) toMine = true;
+        if (!toMine) bad.add("no path joins his house to his mine");
+        if (!w20) { BlockPos pf = com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID()); boolean toPortal = false; for (int i = 0; i < 3; i++) { BlockPos z = pf.offset(i, 0, 0); if (seen.contains(BlockPos.asLong(z.getX(), 0, z.getZ() - 1)) || seen.contains(BlockPos.asLong(z.getX(), 0, z.getZ() + 1))) toPortal = true; } if (!toPortal) bad.add("no path joins his house to his portal"); }
+        if (idle && bad.isEmpty()) { pass(stage, t, (w20 ? "World 20's layout by chat: " : "by chat: ") + "the paths laid, " + hRow.size() + " wide from his " + (doors.size() >= 2 ? "pair of doors" : "door") + ", " + mfeet + " at his mine's mouth" + (w20 ? "" : ", 3 at his portal's opening") + ", one network (" + seen.size() + " path cells); last: " + c.lastSkillLine + " (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 300) check(false, "5 min and the paths not right: " + bad + "; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
     /** Stage 2150 (the user 12-12: "he's also planting trees a bit too close to his base"; live 12:26:28 World 19, nine oak saplings into the grove 3 off his house's walls): his house stands, 16 oak saplings on him, and a tree he felled 2 off his wall is owed one. His groves go in (plantGroves, as plant_saplings and his upkeep run it), none nearer his house than a grown oak's crown reaches (7, a fancy oak) and a free row. */
     private static boolean st2150(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(43700, 140, 41000);

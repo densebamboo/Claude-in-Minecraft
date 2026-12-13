@@ -54,7 +54,30 @@ public final class BaseYard {
                 || !g.tasks.isEmpty() || g.currentTask != null || g.isSleeping() || g.holdingCover() || g.commandActive) return false;
         boolean job = g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
         Walk w = walk(g, level, owner); w.say(g);
-        return fillCraters(g, level) || takeUp(g, level, w.strays()) || fillHoles(g, level, w.holes()) || emptyStation(g, level, w.stations()) || clearYard(g, level, owner) || (ClaudeLife.dayHere(level) && ClaudeLife.plantGroves(g, level, 32) > 0) || tidyStorage(g, level, job);
+        return fillCraters(g, level) || takeUp(g, level, w.strays()) || fillHoles(g, level, w.holes()) || emptyStation(g, level, w.stations()) || clearYard(g, level, owner) || (ClaudeLife.dayHere(level) && ClaudeLife.plantGroves(g, level, 32) > 0) || tidyStorage(g, level, job) || (ClaudeLife.dayHere(level) && basePaths(g, level));
+    }
+
+    // ---- paths between his house, mine and portal (the user 12-13: "Not every build should have a path ... but it's something he should know how to do") ----
+    /** Whether his base gets paths, priced once for the places it has (the laying against his taste for paths at this base, from its site, so some get them and some don't); then laid a stretch a round. Their "make paths between ..." lays them whatever this said. */
+    static boolean basePaths(ClaudeEntity g, ServerLevel level) {
+        var h = g.house; if (h == null || !h.built) return false;
+        List<PathBuild.End> ends = new ArrayList<>(); PathBuild.End he = PathBuild.house(g, level); if (he == null) return false; ends.add(he);
+        PathBuild.End me = PathBuild.mine(g, level); if (me != null) ends.add(me); PathBuild.End pe = PathBuild.portal(g, level, ends); if (pe != null) ends.add(pe);
+        if (ends.size() < 2) return false;
+        String key = ends.stream().map(PathBuild.End::name).reduce((a, c) -> a + "," + c).orElse(""), was = g.pref("base_paths", "");
+        if (was.equals("no:" + key) || was.equals("done:" + key)) return false;
+        if (!was.equals("yes:" + key)) {
+            int cells = 0; for (int i = 1; i < ends.size(); i++) cells += (int) Math.sqrt(ends.get(0).row().get(0).distSqr(ends.get(i).row().get(0))) * Math.max(ends.get(0).row().size(), ends.get(i).row().size());
+            double taste = 0.3 + (Math.floorMod(h.centre().asLong() * 0x9E3779B97F4A7C15L >>> 13, 15)) / 10.0; // 0.3-1.7: how much paths are this base's look
+            var lay = Decide.Option.of("lay paths", cells * Weights.w("path.lay_cell_s", 1), "~" + cells + " cell(s) between his " + key);
+            var none = Decide.Option.of("leave the ground", (ends.size() - 1) * Weights.w("path.no_path_s", 60) * taste, "the walks between them on the bare ground, his taste for paths here x" + String.format("%.1f", taste));
+            var pick = Decide.choose(g, "base.paths", "his " + key, true, List.of(lay, none));
+            g.prefs.put("base_paths", (pick == lay ? "yes:" : "no:") + key); if (pick != lay) return false;
+        }
+        int n = PathBuild.network(g, level, ends, 24);
+        if (n == 0) { g.prefs.put("base_paths", "done:" + key); ClaudeMod.LOGGER.info("[Claude life] his base's paths between his {} are laid (BaseYard.basePaths)", key); return false; }
+        if (n < 0) return false;
+        g.noteDoing("laying the paths between my " + key.replace(",", ", ")); return true;
     }
 
     // ---- the walk round his base (the user 12-13: "everything he does should be clean and polished"): what an expert puts right before he calls his base done ----
@@ -75,16 +98,17 @@ public final class BaseYard {
         Set<BlockPos> theirs = owner == null ? Set.of() : new HashSet<>(PlayerProfile.placedBy(owner));
         int y0 = h.design != null ? h.corner.getY() : h.origin.getY(), top = y0; for (BlockPos p : cells.keySet()) top = Math.max(top, p.getY());
         List<BlockPos> strays = new ArrayList<>(), holes = new ArrayList<>(), stations = new ArrayList<>();
+        boolean building = g.skillQueue.stream().anyMatch(s -> s.skill().equals("build_my_place")) || g.lastStep != null && g.lastStep.skill().equals("build_my_place") || !h.shellStands(level); // (his house going up or being mended: its scaffold and the dirt it digs are the build's, the walk waits for it to finish: 2157 had the walk take his roof tower down under him)
         for (BlockPos q0 : BlockPos.betweenClosed(b[0], y0, b[1], b[2], top + 2, b[3])) {
             BlockState s = level.getBlockState(q0); if (s.isAir() || s.getCollisionShape(level, q0).isEmpty() || s.hasBlockEntity() || ground(s) || s.is(BlockTags.LEAVES)) continue;
             var r = cells.get(q0); if (r != null && (planned == null ? r != HouseBlueprint.Role.INTERIOR : planned.contains(q0) || r != HouseBlueprint.Role.INTERIOR)) continue; // a cell of the house's own: its upkeep's
-            if (h.skip.contains(q0) || theirs.contains(q0) || s.is(BlockTags.LOGS) && natural(level, q0)) continue; // (his mine's own cells; theirs; a growing tree is the yard's)
+            if (h.skip.contains(q0) || theirs.contains(q0) || s.is(BlockTags.LOGS) && natural(level, q0) || building && com.claudemod.entity.life.TempLedger.has(g, q0)) continue; // (his mine's own cells; theirs; a growing tree is the yard's; his scaffold while he builds)
             strays.add(q0.immutable());
         }
         // the yard: columns round his house (12 out) not under any build of his; a column lower than most of the ground round it is a hole he (or a creeper, a fall) left
         Set<Long> built = new HashSet<>(); for (BlockPos k : ClaudeLife.layoutKeep(g, level, h.centre(), "yard")) built.add(BlockPos.asLong(k.getX(), 0, k.getZ()));
         java.util.function.IntBinaryOperator topAt = (x, z) -> { for (int y = y0 + 4; y >= y0 - 6; y--) { BlockPos p = new BlockPos(x, y, z); BlockState s = level.getBlockState(p); if (!s.getFluidState().isEmpty()) return Integer.MIN_VALUE; if (!s.getCollisionShape(level, p).isEmpty() && (ground(s) || !s.is(BlockTags.LEAVES))) return y; } return Integer.MIN_VALUE; };
-        for (int x = b[0] - 12; x <= b[2] + 12; x++) for (int z = b[1] - 12; z <= b[3] + 12; z++) {
+        if (!building) for (int x = b[0] - 12; x <= b[2] + 12; x++) for (int z = b[1] - 12; z <= b[3] + 12; z++) {
             if (x >= b[0] - 1 && x <= b[2] + 1 && z >= b[1] - 1 && z <= b[3] + 1 || built.contains(BlockPos.asLong(x, 0, z))) continue;
             int t = topAt.applyAsInt(x, z); if (t == Integer.MIN_VALUE || t > y0) continue;
             int[] ring = new int[8]; int k = 0, n = 0; for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; int rt = topAt.applyAsInt(x + dx, z + dz); ring[k++] = rt; if (rt != Integer.MIN_VALUE) n++; }

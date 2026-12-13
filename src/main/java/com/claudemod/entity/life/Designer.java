@@ -117,7 +117,9 @@ public final class Designer {
         op(ops, "walls", 0, footing ? 1 : 0, 0, w - 1, h - 1, back, "wall", "", "");
         op(ops, "frame", 0, 0, 0, w - 1, h - 1, back, "frame", "", "");
         if (storage) { op(ops, "fill", 1, 0, living - 1, w - 2, h - 1, living - 1, "wall", "", ""); op(ops, "frame", 0, 0, living - 1, w - 1, h - 1, living - 1, "frame", "", ""); op(ops, "clear", mid + 1, 0, living - 1, mid + 1, 1, living - 1, "", "", ""); } // the wall between the rooms, its doorway off the bed's side
-        op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
+        boolean pair = "double".equals(ask.get("doors")); // (a pair of doors, a 2-wide doorway: his priced choice, ClaudeLife.hbDesigned; or theirs)
+        if (pair) { op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "right", "front"); op(ops, "door", mid + 1, 0, 0, mid + 1, 0, 0, "door", "left", "front"); }
+        else op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
         if (!"no".equals(ask.get("windows"))) { int wy = h >= 4 ? 2 : 1;
             for (int x : new int[] {0, w - 1}) op(ops, "window", x, wy, living / 2, x, wy, living / 2, "window", "", "");
             if (w >= 9) for (int x : new int[] {mid - 2, mid + 2}) op(ops, "window", x, wy, 0, x, wy, 0, "window", "", "");
@@ -161,7 +163,8 @@ public final class Designer {
         op(ops, "walls", 0, footing ? 1 : 0, 0, W - 1, h - 1, back, "wall", "", "");
         op(ops, "frame", 0, 0, 0, W - 1, h - 1, back, "frame", "", "");
         op(ops, "fill", sx, 0, 1, sx, h - 1, back - 1, "wall", "", ""); op(ops, "frame", sx, 0, 0, sx, h - 1, back, "frame", "", ""); op(ops, "clear", sx, 0, 3, sx, 1, 3, "", "", ""); // the wall between the rooms, its doorway in the middle
-        op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
+        if ("double".equals(ask.get("doors"))) { op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "right", "front"); op(ops, "door", mid + 1, 0, 0, mid + 1, 0, 0, "door", "left", "front"); }
+        else op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
         if (!"no".equals(ask.get("windows"))) { for (int[] wv : new int[][] {{0, 3}, {W - 1, 3}, {sx + sw / 2, 0}, {mid, back}}) op(ops, "window", wv[0], wy, wv[1], wv[0], wy, wv[1], "window", "", ""); }
         op(ops, "roof", 0, h, 0, W - 1, h, back, "roof", form, "");
         if (chimney) op(ops, "fill", lw - 2, h, 0, lw - 2, h + (form.equals("flat") ? 1 : 2), 0, "base", "", ""); // over the furnace, up through the front eave

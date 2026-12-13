@@ -12420,7 +12420,7 @@ public final class ClaudeLife {
                 if (!ok) continue;
                 BlockPos far = o.relative(along, portalW + 1).relative(front, 2); // (the frame's row, the front wall's and the pillars': the ground the cast takes)
                 double crowd = layoutCrowd(keep, Math.min(o.getX(), far.getX()), Math.min(o.getZ(), far.getZ()), Math.max(o.getX(), far.getX()), Math.max(o.getZ(), far.getZ()), o.getY());
-                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8); // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
+                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) + (g.house != null ? Math.sqrt(o.distSqr(g.house.outside())) * com.claudemod.entity.life.Weights.w("layout.portal_house_w", 1) : 0); // (and the walk from his house's door: the base one layout, the user 12-13) // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
                 if (walk < nearest) { nearest = walk; nearestO = o; }
                 if (dh < bd) { bd = dh; best = o; bestAlong = along; bestCrowd = crowd; }
             }
@@ -12924,6 +12924,13 @@ public final class ClaudeLife {
      * prices best for that footprint (hbChooseSite: the walks to his mine's door and portal, the land's work, the room it leaves);
      * BuildSpec sets it on its ground; WatchBuild's hands gather for it, place it and check it, a lift at a time.
      */
+    /** One door or a pair (a 2-wide doorway, its path 2 wide; the user 12-13: "if he uses double doors for his base (which he should know how to do)"): the second door's planks and hanging against his taste for a wide front this time (from the site, so it varies). */
+    static String hbDoors(ClaudeEntity g, com.claudemod.entity.life.Designer.Site site) {
+        double taste = (site.seed() >>> 11 & 7) * com.claudemod.entity.life.Weights.w("house.pair_taste_s", 1);
+        var pair = com.claudemod.entity.life.Decide.Option.of("a pair of doors", com.claudemod.entity.life.Weights.w("house.door_s", 4), "a second door's 6 planks and its hanging, the doorway 2 wide");
+        var one = com.claudemod.entity.life.Decide.Option.of("one door", taste, "his taste for a wide front here");
+        return com.claudemod.entity.life.Decide.choose(g, "house.doors", "his house's front", true, List.of(pair, one)) == pair ? "double" : "single";
+    }
     /** The woods he can build a roof from without a trip: 8+ logs' worth on him, in his chests, or standing in sight within 24. */
     static String hbWoods(ClaudeEntity g, ServerLevel level, BlockPos at) {
         java.util.Map<String, Integer> n = new java.util.HashMap<>();
@@ -12940,7 +12947,7 @@ public final class ClaudeLife {
             BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
             var site = com.claudemod.entity.life.Designer.site(g, level, around, 9, 12);
             // the house drawn for this land and what he keeps (the user 12-12: "it looks like he's using the exact same template"): each form his hands build (rooms front to back, rooms side by side), sized for his stores, priced on the land by the site chooser; the cheaper one
-            java.util.Map<String, String> ask0 = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g), "woods", hbWoods(g, level, around)));
+            java.util.Map<String, String> ask0 = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g), "woods", hbWoods(g, level, around), "doors", hbDoors(g, site)));
             { if (com.claudemod.entity.life.JobSpec.set(g, "house.width")) ask0.put("w", "" + com.claudemod.entity.life.JobSpec.get(g, "house.width")); if (com.claudemod.entity.life.JobSpec.get(g, "house.depth") > 0) ask0.put("d", "" + com.claudemod.entity.life.JobSpec.get(g, "house.depth")); String hw = com.claudemod.entity.life.JobSpec.choice(g, "house.wood"); if (hw != null) ask0.put("wood", hw);
               if (ask0.containsKey("w") || ask0.containsKey("d") || hw != null) ClaudeMod.LOGGER.info("[Claude house] their spec for his house: {} (JobSpec; ClaudeLife.hbDesigned)", ask0); } /* (Day to Day 12-13 "build the house out of spruce, 9 by 7"; bench 45) */ int stacks = hbStacks(g); if (stacks > com.claudemod.entity.life.Weights.w("house.stacks_third_row", 120)) ask0.put("rows", "3");
             com.google.gson.JsonObject spec = null; com.claudemod.entity.life.BuildSpec.Plan plan = null; int[] sz = null; double bestForm = -1e9; List<String> forms = new ArrayList<>();

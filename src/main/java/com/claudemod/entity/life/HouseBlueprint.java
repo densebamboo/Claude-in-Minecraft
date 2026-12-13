@@ -105,6 +105,12 @@ public class HouseBlueprint {
     public Direction inward() { return facing.getOpposite(); }
     public BlockPos cell(int a, int d, int y) { return origin.relative(across(), a).relative(inward(), d).above(y); }
     public BlockPos centre() { if (design != null) { int[] b = box(); return new BlockPos((b[0] + b[2]) / 2, corner.getY(), (b[1] + b[3]) / 2); } return cell(3, 3, 0); }
+    /** His front door's lower cells, left to right as he walks out (two for a pair): the side door not among them. */
+    public List<BlockPos> frontDoors() {
+        if (design == null) return List.of(cell(3, 0, 0));
+        List<BlockPos> out = new ArrayList<>(); for (BlockPos p : marked("door")) if (!p.equals(sideDoor)) out.add(p);
+        Direction left = facing.getCounterClockWise(); out.sort(Comparator.comparingInt((BlockPos p) -> -(p.getX() * left.getStepX() + p.getZ() * left.getStepZ()))); return out;
+    }
     public BlockPos doorCell() { if (design != null) { List<BlockPos> d = marked("door"); return d.isEmpty() ? centre() : d.get(0); } return cell(3, 0, 0); }
     public BlockPos outside() { return design != null ? doorCell().relative(facing, 2) : cell(3, -2, 0); } // two out from the door: where "home" walks end
     public BlockPos inside() { return design != null ? doorCell().relative(facing.getOpposite()) : cell(3, 1, 0); }

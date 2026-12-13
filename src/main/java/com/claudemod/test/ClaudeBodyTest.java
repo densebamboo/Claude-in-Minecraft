@@ -11531,6 +11531,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2324: return st2324(stage, t, c, h, level, mock);
             case 2323: return st2323(stage, t, c, h, level, mock);
             case 2322: return st2322(stage, t, c, h, level, mock);
             case 2321: return st2321(stage, t, c, h, level, mock);
@@ -47742,6 +47743,41 @@ public final class ClaudeBodyTest {
             check(dug.equals("[]"), "a walk to the cave cell " + s2323Dest.toShortString() + " one below his branch's floor: his mine's floor dug " + dug + " in " + s + " s; he's at " + at + ", queued " + q0);
             check(there || dropped, "a walk to the cave cell " + s2323Dest.toShortString() + " one below his branch's floor: still at it after " + s + " s at " + at + ", queued " + q0);
             pass(stage, t, there ? "into the cave at " + at + " in " + s + " s, no floor of his mine dug" : "the walk dropped after " + s + " s at " + at + ", no floor of his mine dug"); }
+        return true;
+    }
+    /** Stage 2324 (live World 20 12-13 05:24:21-22 at 462,69,-27 and 06:45:03-05 at 891,66,-8 on his highway, 08:02:28-30 at 922,68,167 by his blaze cover): one take-up of a block of his counted as two rounds of a fight. doPlace's column put a scaffold in the highway's walkway for its roof's face, the highway dug it out once on its next round: "[Claude owner] ... claimed by two of his systems" when the dig was queued, PLACE_BREAK when it landed, then "fought over by two of his systems, 2 times in 1 s": his head asked (Opus) on one undo, no loop. Here: a block put down as WorkGoal.doPlace's, dug once as Highway.skill's: no ask; put back (a second round, a loop now): asked. Red on main: asked on the first undo. */
+    private static int s2324T0, s2324Ph, s2324At; private static long s2324Ms; private static final java.util.List<Integer> s2324Asks = new java.util.ArrayList<>();
+    private static boolean st2324(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52324, 160, 52324), p = o.offset(2, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2324T0 = -1; s2324Ph = 0; s2324At = -1; s2324Asks.clear(); }
+        try {
+        if (t[0] == 10) {
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.life.Watchdog.linesInTests = true;
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            String stay = "{\"skill\":\"go_to\",\"target\":\"" + o.getX() + " " + o.getY() + " " + o.getZ() + "\",\"count\":1,\"where\":\"exact\"}";
+            com.claudemod.llm.ClaudeApi.testHead = turn -> { if (turn.contains("fought over by two of his systems")) s2324Asks.add(t[0]); return com.google.gson.JsonParser.parseString("{\"goal\":\"stay\",\"why\":\"stay\",\"steps\":[" + stay + "]}").getAsJsonObject(); };
+            c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.TempLedger.planBuild(c, p, "Highway.skill"); // (a block of a build of his: no tidy of a temp block takes it up before the scene's own dig)
+            Task job = new Task.Place(p, Items.COBBLED_DEEPSLATE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(job, "WorkGoal.doPlace:4939"); c.tasks.addFirst(job); // (his placement: doPlace's column, live)
+            s2324T0 = t[0]; s2324Ms = System.currentTimeMillis(); return true;
+        }
+        if (s2324T0 < 0) return true;
+        long ms = System.currentTimeMillis() - s2324Ms; // (the owner line takes claims 1-60 s apart on the clock; the test server's ticks run far faster than that)
+        c.nextPlanTick = c.tickCount + 20 * 600; if (com.claudemod.entity.life.Stuck.takeReal(c)) { if (c.blockedOn != null && c.blockedOn.contains("fought over by two of his systems")) s2324Asks.add(t[0]); c.blockedOn = null; } // (no plans of his own in the scene: a go_to step takes his block back up; the ask read off his stuck state, or off the head's turn if a plan came first)
+        boolean solid = !level.getBlockState(p).isAir();
+        if (s2324Ph == 0 && solid && t[0] > s2324T0 + 40 && ms > 1500) { Task dig = new Task.Break(p); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig, "Highway.skill:156"); c.tasks.addFirst(dig); s2324Ph = 1; s2324At = t[0]; s2324Ms = System.currentTimeMillis(); } // (the highway's one dig of it)
+        if (s2324Ph == 1 && !solid) { s2324Ph = 2; s2324At = t[0]; }
+        if (s2324Ph == 2 && t[0] >= s2324At + 200 && ms > 1500) { // 10 s after the one undo
+            check(s2324Asks.isEmpty(), "one take-up of his block (put down as doPlace's, dug once as the highway's) asked his head as a fight, at tick(s) " + s2324Asks + ": the dig's claim and its PLACE_BREAK counted as two rounds");
+            Task back = new Task.Place(p, Items.COBBLED_DEEPSLATE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(back, "WorkGoal.doPlace:4939"); c.tasks.addFirst(back); s2324Ph = 3; s2324At = t[0]; } // (put back: the second round)
+        if (s2324Ph == 3 && (!s2324Asks.isEmpty() || t[0] >= s2324At + 400)) {
+            com.claudemod.llm.ClaudeApi.testHead = null; com.claudemod.entity.life.Watchdog.linesInTests = false;
+            check(!s2324Asks.isEmpty(), "his block put back after the highway's dig (the second round of the two undoing each other) never asked his head in " + (t[0] - s2324At) / 20 + " s");
+            pass(stage, t, "one take-up of his block: no ask; put back after it, the second round: asked " + (s2324Asks.get(0) - s2324At) / 20 + " s after the fill was queued");
+            return true;
+        }
+        if (t[0] > s2324T0 + 20 * 120) { com.claudemod.llm.ClaudeApi.testHead = null; com.claudemod.entity.life.Watchdog.linesInTests = false; check(false, "the undo scene stood at phase " + s2324Ph + " for 2 min (the block " + (solid ? "in" : "out") + ")"); }
+        } catch (AssertionError e) { com.claudemod.llm.ClaudeApi.testHead = null; com.claudemod.entity.life.Watchdog.linesInTests = false; throw e; }
         return true;
     }
     private static int s1828Seen;

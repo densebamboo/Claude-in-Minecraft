@@ -41,7 +41,7 @@ public final class Stuck {
         final Map<BlockPos, Integer> decided = new HashMap<>(); // (a fight his head settled, till when: the loser's refused tries there are no new rounds)
     }
     /** A cell two of his systems fight over, one digging it out and one filling it back (ClaudeEntity's owner line, a PLACE_BREAK): who on each side, from where, how often. */
-    static final class Contest { BlockPos cell; String digBy = "?", digAt = "?", fillBy = "?", fillAt = "?"; int first, last, n; }
+    static final class Contest { BlockPos cell; String digBy = "?", digAt = "?", fillBy = "?", fillAt = "?"; int first, last, n; boolean digClaimed; } // digClaimed: the last round counted was a dig's claim, made when it was queued; its landing (a PLACE_BREAK) is that same round
     static final int CONTEST_KEEP = 20 * 600, YIELD = 20 * 600;
     private static final Map<UUID, State> STATES = new HashMap<>();
     static State st(ClaudeEntity g) { return STATES.computeIfAbsent(g.getUUID(), k -> new State()); }
@@ -85,17 +85,22 @@ public final class Stuck {
         s.wayTasks = List.copyOf(steps); s.wayFrom = g.blockPosition().immutable();
     }
     /** ClaudeEntity.noteOrigin: the same cell claimed by two of his systems, one wanting it dug out and one filled. The second time it's a loop (each undoes the other, neither gets anywhere): a real stuck, his head decides which yields. */
-    public static void contest(ClaudeEntity g, BlockPos p, String whoA, String kindA, String atA, String whoB, String kindB, String atB) {
+    public static void contest(ClaudeEntity g, BlockPos p, String whoA, String kindA, String atA, String whoB, String kindB, String atB) { contest(g, p, whoA, kindA, atA, whoB, kindB, atB, true); }
+    static void contest(ClaudeEntity g, BlockPos p, String whoA, String kindA, String atA, String whoB, String kindB, String atB, boolean claim) {
         State s = st(g); int now = g.tickCount; Contest c = s.contests.get(p);
         Integer settled = s.decided.get(p); if (settled != null && now <= settled) return; // (his head's call stands there: the loser's tries are refused, not a fight)
         if (c == null || now - c.last > CONTEST_KEEP) { if (s.contests.size() > 32) s.contests.clear(); c = new Contest(); c.cell = p.immutable(); c.first = now; s.contests.put(c.cell, c); }
-        c.n++; c.last = now;
+        c.n++; c.last = now; c.digClaimed = claim && !kindB.equals("filled");
         boolean aDigs = !kindA.equals("filled"), bDigs = !kindB.equals("filled");
         if (aDigs && !bDigs) { c.digBy = whoA; c.digAt = atA; c.fillBy = whoB; c.fillAt = atB; } else if (bDigs && !aDigs) { c.digBy = whoB; c.digAt = atB; c.fillBy = whoA; c.fillAt = atA; }
         if (c.n >= 2) ask(g, xyz(p) + " fought over by two of his systems, " + c.n + " times in " + Math.max(1, (now - c.first) / 20) + " s: " + c.digBy + " digs it out, " + c.fillBy + " fills it back");
     }
     /** Watchdog.brokeOwn: his own block there broken again with nothing gained (PLACE_BREAK): one round of a fight over the cell. */
-    public static void placeBreak(ClaudeEntity g, BlockPos p, String breaker) { contest(g, p, "his own placement", "filled", "?", breaker.replaceAll(":\\d+$", ""), "dug out", breaker); }
+    public static void placeBreak(ClaudeEntity g, BlockPos p, String breaker) {
+        Contest c = st(g).contests.get(p);
+        if (c != null && c.digClaimed && g.tickCount - c.last <= CONTEST_KEEP) { c.digClaimed = false; ClaudeMod.LOGGER.info("[Claude stuck] {}: the dig counted when {} queued it has landed: one undo, one round ({} so far) (Stuck.placeBreak)", xyz(p), c.digBy, c.n); return; } // (counted twice, its claim and its PLACE_BREAK, one take-up read as a loop: "2 times in 1 s" and his head asked, live 12-13 05:24 the highway's dig of a scaffold in its walkway, 06:45 again, 08:02 his blaze cover; stage 2324)
+        contest(g, p, "his own placement", "filled", "?", breaker.replaceAll(":\\d+$", ""), "dug out", breaker, false);
+    }
     /** WorkGoal.walkTo: no way with every planner and every fallback of the walker's; with 8 cells or fewer to walk to, no way out at all: a real stuck. */
     public static void noWay(ClaudeEntity g, BlockPos to) {
         int reached = com.claudemod.entity.nav.ActionPath.lastReached;

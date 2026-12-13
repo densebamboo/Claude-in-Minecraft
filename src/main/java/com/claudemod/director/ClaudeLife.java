@@ -3434,12 +3434,7 @@ public final class ClaudeLife {
                 if (item == null) return Knowledge.noItem(g, target);
                 if (count <= 1 && item instanceof net.minecraft.world.item.ArmorItem && Kit.has(g, item)) return "done: already wearing something as good as " + target; // (given a diamond chestplate, the plan's iron one would have been crafted anyway)
                 // a station he already has (in his pocket, or standing nearby): use that, don't build another
-                if (item == Items.FURNACE || item == Items.CRAFTING_TABLE || item == Items.BLAST_FURNACE || item == Items.SMOKER) {
-                    net.minecraft.world.level.block.Block blk = ((net.minecraft.world.item.BlockItem) item).getBlock();
-                    BlockPos there = findNear(level, g.blockPosition(), 16, b -> b.is(blk));
-                    if (there != null) return "done: there's already a " + target + " at " + there.toShortString();
-                    if (g.inventory.count(s -> s.is(item)) >= count) return "done: already carrying a " + target;
-                }
+                if (item == Items.FURNACE || item == Items.CRAFTING_TABLE || item == Items.BLAST_FURNACE || item == Items.SMOKER) { String sc = stationShortcut(g, level, item, target, count, st); if (sc != null) return sc; }
                 // short of a material no table makes (diamonds, ingots, leather...): no walk to the table to find that out (he walked back to it for a diamond chestplate three times with no diamonds)
                 String shortRaw = null;
                 if (Crafting.needsTable(level, item)) {
@@ -10062,6 +10057,24 @@ public final class ClaudeLife {
         }
     }
 
+    /** A station asked to be crafted with one standing nearby: that one does for working at it; for a build that sets one in (his house's kit), his own standing one is taken up and carried in, never "done" with none on him (Day to Day 12-13: "there's already a crafting_table" 3 times in 6 s, the house's kit asked again and he stood idle; stage 2283). Null: craft it. */
+    static String stationShortcut(ClaudeEntity g, ServerLevel level, Item item, String target, int count, Skills.Step st) {
+        net.minecraft.world.level.block.Block blk = ((net.minecraft.world.item.BlockItem) item).getBlock();
+        BlockPos there = findNear(level, g.blockPosition(), 16, b -> b.is(blk));
+        boolean forBuild = g.skillQueue.stream().anyMatch(s0 -> Set.of("build_my_place", "build_blueprint", "design_build", "build_house", "build_here").contains(s0.skill()));
+        if (g.inventory.count(s -> s.is(item)) >= count) return "done: already carrying a " + target;
+        boolean moreCrafting = g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("craft") || s0.skill().equals("obtain")); // (the furnace still to make at it: the table's taken up after, by the build's own gather)
+        if (there != null && !forBuild) return "done: there's already a " + target + " at " + there.toShortString();
+        if (there != null && moreCrafting) { // the crafting still to do at it first, this after (a "done" with none on him ended the plan there: stage 2283, main too)
+            List<Skills.Step> q = new ArrayList<>(g.skillQueue); int last = -1; for (int i = 0; i < q.size(); i++) if (q.get(i).skill().equals("craft") || q.get(i).skill().equals("obtain")) last = i;
+            q.add(last + 1, st); g.skillQueue.clear(); g.skillQueue.addAll(q);
+            return "the " + target + " at " + there.toShortString() + " stays for the crafting still to do at it, then it's taken up for the build"; }
+        boolean his = there != null && (isTempStation(g, there) || g.myStations.contains(there)) && !(g.house != null && g.house.cells().containsKey(there)) && !(g.nook != null && g.nook.touches(there)); // (his, and not one his house or nook already has in its place)
+        if (there != null && his) { g.tasks.add(new Task.GoTo(there, 2)); g.tasks.add(new Task.Break(there)); g.tasks.add(new Task.Pickup(40)); g.myStations.remove(there); g.tempStations.add(there.immutable()); /* (his temp station now: the one kind his break takes up) */
+            ClaudeMod.LOGGER.info("[Claude skill] craft {}: his own at {} taken up for the build it goes into, none made (ClaudeLife.stationShortcut)", target, there.toShortString());
+            return "my " + target + " at " + there.toShortString() + " taken up for the build (it goes in there)"; }
+        return null;
+    }
     /** True if this is one of his temporary workstations (the only kind he ever breaks). */
     public static boolean isTempStation(ClaudeEntity g, BlockPos p) {
         return g.tempStations.contains(p);

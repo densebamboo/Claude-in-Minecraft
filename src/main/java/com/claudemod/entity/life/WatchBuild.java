@@ -696,6 +696,10 @@ public final class WatchBuild {
                 g.tasks.add(new Task.GoTo(sp.pos(), 2)); g.tasks.add(new Task.Chest(sp.pos(), true, it, take));
                 fetched.add(take + " " + id(it) + " from my chest at " + xyz(sp.pos())); shortBy -= take;
             }
+            if (shortBy > 0 && it instanceof net.minecraft.world.item.BlockItem sbi && (it == Items.CRAFTING_TABLE || it == Items.FURNACE || it == Items.SMOKER || it == Items.BLAST_FURNACE)) // a station of his standing about (the table he put down to make the chests): taken up and carried in, never another made (Day to Day 12-13: "there's already a crafting_table" 3 times in 6 s, the house's kit asked again; stage 2283)
+                for (BlockPos p : new ArrayList<>(java.util.stream.Stream.concat(g.tempStations.stream(), g.myStations.stream()).distinct().toList())) { if (shortBy <= 0) break; if (b.cells.containsKey(p) || p.distSqr(g.blockPosition()) > 32 * 32 || !level.getBlockState(p).is(sbi.getBlock()) || g.house != null && g.house.cells().containsKey(p) || g.nook != null && g.nook.touches(p)) continue;
+                    g.myStations.remove(p); g.tempStations.add(p.immutable()); // (his temp station now: the one kind his break takes up)
+                    g.tasks.add(new Task.GoTo(p, 2)); g.tasks.add(new Task.Break(p)); g.tasks.add(new Task.Pickup(40)); fetched.add("my " + id(it) + " standing at " + xyz(p) + " taken up"); shortBy--; }
             if (shortBy > 0) { obtain.add(new Skills.Step("obtain", id(it), Math.min(64, n), "near_you")); got.add(shortBy + " " + id(it)); } // (obtain's count is what he's to have on him in all: the chest's share is in his pack by then)
         }
         if (fetched.isEmpty() && obtain.isEmpty()) { ClaudeMod.LOGGER.info("[Claude build] {}: everything it takes is on him ({}) (WatchBuild.gather)", display(b.bp.name), have); return null; }

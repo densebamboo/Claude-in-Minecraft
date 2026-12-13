@@ -11657,6 +11657,7 @@ public final class ClaudeBodyTest {
             case 2280: return stPortal(stage, t, c, h, level, mock, 2, 3, false);
             case 2281: return stPortal(stage, t, c, h, level, mock, 7, 7, true);
             case 2282: return stPortal(stage, t, c, h, level, mock, 21, 21, true);
+            case 2283: return st2283(stage, t, c, h, level, mock);
             case 2278: return st2278(stage, t, c, h, level, mock);
             case 2279: return st2279(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
@@ -44199,6 +44200,26 @@ public final class ClaudeBodyTest {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, 0, -24), o.offset(24, 14, 24))) if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
         check(plots == 3, "their farm.plots 3: his farm planned with " + plots + " plot(s): \"" + r + "\"");
         pass(stage, t, "his farm planned 3 plots: \"" + r + "\"");
+        return true;
+    }
+    /** Stage 2283 (Day to Day 12-13: his house's kit looped, "craft crafting_table -> done: there's already a crafting_table" 3 times in 6 s: the table he made and put down for the chests counted as done, the house still short of one): his designed house, 9 by 7 of spruce, the planks, logs, stairs, door, panes and cobble on him, no table, furnace or chests: the walls going up inside 3 min. */
+    private static boolean st2283(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 13));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); BlockPos you = h.absolutePos(new BlockPos(9, 2, 13)); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); level.setDayTime(1000);
+            c.house = null; c.prefs.put("house_model", "designed"); c.prefs.put("house.width", "9"); c.prefs.put("house.depth", "7"); c.prefs.put("house.wood", "spruce");
+            for (int k = 0; k < 3; k++) c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.getInventory().add(new ItemStack(Items.SPRUCE_STAIRS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_DOOR, 2)); c.getInventory().add(new ItemStack(Items.GLASS_PANE, 16)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_my_place", "", 1)); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (level.getDayTime() % 24000 > 11000) level.setDayTime(1000);
+        if (t[0] < 20) return true;
+        int walls = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 3; y <= 4; y++) if (level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.SPRUCE_PLANKS)) walls++;
+        boolean building = c.lastSkillLine != null && c.lastSkillLine.contains("building the my house"); // (the kit's through: the house's own blocks going in)
+        if (walls < 10 && !building && t[0] < 20 + 20 * 180) return true;
+        String last = c.lastSkillLine; c.prefs.remove("house.width"); c.prefs.remove("house.depth"); c.prefs.remove("house.wood"); c.prefs.remove("house_model"); c.house = null;
+        hEnd(c, level, me); flatBox(h);
+        check(walls >= 10 || building, "his house's kit not through in 3 min (" + walls + " spruce planks at head height): last \"" + last + "\"");
+        pass(stage, t, "his house's kit through and the house going up (" + walls + " spruce planks at head height), " + (t[0] - 20) / 20 + " s");
         return true;
     }
     private static int s2270At;

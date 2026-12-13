@@ -63,6 +63,7 @@ public final class Consent {
         Hold last; Grant grant; Ward ward; int saidAt = -100000;
         final Map<String, Integer> logged = new HashMap<>(); final Map<BlockPos, Integer> riskSaid = new HashMap<>(), moved = new HashMap<>(), opened = new HashMap<>(), placed = new HashMap<>();
         final Map<BlockPos, String> put = new HashMap<>(); // a block he put down himself -> its kind and the job (their goal) he was on
+        final java.util.Set<BlockPos> toFill = new java.util.HashSet<>(); // cells a build of their order digs to set something in (a staircase's steps): its own dig is no word to keep them open
         final Map<BlockPos, String> word = new HashMap<>(); // a kept cell -> their order's words when it was opened or filled (newerOrder)
     }
     private static Map<UUID, State> states; // (static, made on first use)
@@ -358,8 +359,10 @@ public final class Consent {
         return "their word put it there " + (g.tickCount - s.placed.get(p)) / 20 + " s ago" + (lesson(g) ? ", the lesson's open" : "");
     }
     /** A cell their word opened another job of his wants filled: why it stays open, or null. */
+    /** A build of their order digs these to set its own blocks in them (GroundBuild.stairs): their opening is the build's, filled as planned (request bench 64: "their word opened it", every step refused). */
+    public static void willFill(ClaudeEntity g, java.util.Collection<BlockPos> cells) { State s = st(g); if (s.toFill.size() > 512) s.toFill.clear(); for (BlockPos p : cells) s.toFill.add(p.immutable()); }
     public static String keptOpen(ClaudeEntity g, BlockPos p) {
-        State s = st(g); if (!keptNow(g, s.opened, p) || theirStepNames(g, p) != null && !g.lastStep.skill().equals("dig_at") || newerOrder(g, s, s.opened, p, "opened")) return null; // (their dig_at naming the cell is no word to fill it: his mine's upkeep patched their opening back while that step still stood, stage 230 one run in four, stage 2083)
+        State s = st(g); if (s.toFill.contains(p) || !keptNow(g, s.opened, p) || theirStepNames(g, p) != null && !g.lastStep.skill().equals("dig_at") || newerOrder(g, s, s.opened, p, "opened")) return null; // (their dig_at naming the cell is no word to fill it: his mine's upkeep patched their opening back while that step still stood, stage 230 one run in four, stage 2083)
         return "their word opened it " + (g.tickCount - s.opened.get(p)) / 20 + " s ago" + (lesson(g) ? ", the lesson's open" : "");
     }
 

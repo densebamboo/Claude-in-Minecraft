@@ -281,6 +281,14 @@ public final class Errand {
         THEIRS.computeIfAbsent(g.getUUID(), k -> new LinkedHashMap<>()).merge(item, n, Integer::sum);
         ClaudeMod.LOGGER.info("[Claude errand] they tossed him {} {}: noted as theirs (Errand.handed)", n, Crafting.name(item));
     }
+    /** That item is being made or fetched for them: their open errand still owes it, or a give of it waits in his queue. His own reflexes leave it be (request bench 68 by chat 12-13: the iron set he crafted for them went on him, the hand-over found "nothing on him for it" and planned the set again from ore). */
+    public static boolean meantForThem(ClaudeEntity g, Item item) {
+        State e = open().get(g.getUUID());
+        if (e != null && want(e, item) > e.given.getOrDefault(item, 0)) return true;
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
+        for (Skills.Step s : g.skillQueue) if (s.skill().equals("give") && s.target() != null && s.target().replace(' ', '_').toLowerCase(java.util.Locale.ROOT).contains(id)) return true;
+        return false;
+    }
     /** How many of that item in his pack came from their hands. */
     public static int theirs(ClaudeEntity g, Item item) {
         Map<Item, Integer> m = THEIRS.get(g.getUUID()); Integer n = m == null ? null : m.get(item);

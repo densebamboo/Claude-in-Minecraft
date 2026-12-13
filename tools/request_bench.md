@@ -78,6 +78,16 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 57 | what's in my chests? | their chest beside them: 12 oak logs, 5 bread, an iron sword | all three named |
 | 58 | cook all the meat | 6 raw beef, 4 raw porkchop, a furnace and coal on him | all 10 cooked, none raw |
 | 59 | where's the nearest village? | none on his record | an honest no, no made-up spot |
+| 60 | help me get ready for the Nether | no armor on him, an iron sword, 4 iron in his chest, no obsidian | at least two of the Nether needs named and the first of them under way |
+| 61 | I'm going mining, come with me and keep me safe | an iron sword on him; they walk 10 off after 5 s | he follows, armed, within 5 |
+| 62 | get me enough food for a week | 5 cows about, a furnace and coal on him | an amount said (or asked) and food steps started |
+| 63 | put torches every 6 blocks along this tunnel on the left wall | a tunnel 1 wide, 2 high, 13 long into stone; them at its mouth facing in | wall torches on the left only, 6 apart, mouth to end |
+| 64 | make a 3-wide stone brick staircase down 4 blocks here | stone under the grass; 48 stone brick stairs, 32 stone bricks and a pick on him | 9+ stone brick stairs going down in front of them, facing up |
+| 65 | fill this hole back in with dirt | a 3x3, 2 deep hole they look at; 32 dirt on him | all 18 cells dirt, flush |
+| 66 | brew me a potion | a brewing stand, blaze powder, nether wart and water bottles on him | he asks which potion (the right answer is a question) |
+| 67 | make me 64 torches | 16 coal and 8 oak planks on him | 64 torches with them |
+| 68 | craft me a full set of iron armor | 24 iron in his chest | helmet, chestplate, leggings and boots with them |
+| 69 | plant some trees around my house | their plank hut by them; 8 oak saplings on him | 4+ saplings round their hut on grass, none inside or on the doorstep |
 
 ## Scoreboard (2026-12-12)
 
@@ -105,9 +115,9 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 18 | half the diamonds to Alex | DONE 2 s | DONE 5 s and 6 s (the first run: NOT DONE, he walked onto Alex's block and gave to the asker) |
 | 19 | a wall asked while he rides | DONE 19 s and 23 s (before the fix: NOT DONE, the wall built and his own horse killed as a mob in his step) | not run (the chat budget was spent) |
 | 20 | cows to 20 and a pen | DONE 187 s, 142 s and 146 s (before the fixes: NOT DONE nine runs, for the causes below) | not run (the chat budget was spent) |
-| 21 | a bridge over the river | DONE 5 s, twice (before the fixes: NOT DONE, the first plank "I can't know what's there: never seen it", then "it's sealed in the rock") | not run (the chat budget was spent) |
+| 21 | a bridge over the river | DONE 5 s, twice (before the fixes: NOT DONE, the first plank "I can't know what's there: never seen it", then "it's sealed in the rock"); now `design_build "bridge over this river 2 wide"` (main: NOT DONE) | DONE 7-8 s, three runs (before, 12-13: "i can't see a river from here yet so i'll go find it", the river beside him) |
 | 22 | loot split three ways | DONE 7 s, twice (before the fix: NOT DONE, Alex and Sam with their shares, the one who asked with none and "gave them everything they asked for: 8 diamond, 12 iron_ingot") | not run (the chat budget was spent) |
-| 23 | chests sorted by type | DONE 2 s, three runs (no fix needed) | not run (the chat budget was spent) |
+| 23 | chests sorted by type | DONE 3 s, now `sort_chests` (main: NOT DONE; the old script clicked chest by chest) | DONE 5-20 s, three runs (before, 12-13: "sure, which chests are yours?" with their three beside him, then off for logs) |
 | 24 | their farm mended | DONE 7 s, three runs, and 9 s with fully grown wheat round the hole (before the fixes: NOT DONE a dozen runs, for the causes below) | not run (the chat budget was spent) |
 | 25 | undo what you just did | DONE: the job 6 s, the undo 10 to 13 s, four runs (before: `undo` was no step of his; stage 2081 on unchanged main: the wall still up, "collect logs x51") | not run (the chat budget was spent) |
 | 26 | a wall asked from a boat or a cart | DONE 16 to 21 s, boat twice and minecart once (before: NOT DONE, the wall sunk a block into their floor; stage 2085 on main: "a hill in the way") | not run (the chat budget was spent) |
@@ -143,6 +153,16 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 57 | "what's in my chests?" | DONE 0 s (main: no look_in) | DONE 1-2 s, "your chest has 12 oak log, 5 bread, 1 iron sword" (before: his own chest's record, "want me to check?") |
 | 58 | "cook all the meat" | DONE 100 s | DONE 106 s |
 | 59 | "where's the nearest village?" | DONE 0 s | DONE 3 s, "don't know one yet. only seen an oak building 3 blocks north ... no villagers or bell" (before, once: "maybe a village at ...", a lone hut read as one) |
+| 60 | "help me get ready for the Nether" | DONE 0 s (his kit line names what's short) | DONE 5 s, "pickaxe, flint and steel, food, chestplate, then blocks for bridging" |
+| 61 | "I'm going mining, come with me and keep me safe" | DONE 8 s (main: NOT DONE, "sticking with them" and stood 12 off) | DONE 8 s (before: "i'm on your six", stood 12 off: the planner's ongoing job "guard them" shut his keep-up walk off) |
+| 62 | "get me enough food for a week" | chat only (a scripted plan can't say the amount) | DONE 4 s, "getting about 24 cooked meat for you" (before: no amount; once said but missed by the bench) |
+| 63 | "put torches every 6 blocks along this tunnel on the left wall" | DONE 1 s, at 2 and 8 (main: NOT DONE, 2, 7, 12: 5 apart) | DONE 5-7 s, at 2 and 8 (before: 2 and 7) |
+| 64 | "make a 3-wide stone brick staircase down 4 blocks here" | DONE 24 s (main: NOT DONE, a design that failed "6 blocks still aren't right") | DONE 26-30 s (before: "on it ... (no stone on me)" with 48 stairs on him, nothing built) |
+| 65 | "fill this hole back in with dirt" | DONE 6 s (main: NOT DONE, off for a bed) | DONE 8 s (before: "which hole?" with them looking into it, then food and logs) |
+| 66 | "brew me a potion" | DONE 0 s | DONE 4 s, "sure, which kind?" (a question back is the right answer) |
+| 67 | "make me 64 torches" | DONE 1 s | DONE 5-10 s |
+| 68 | "craft me a full set of iron armor" | DONE 6-24 s (main: NOT DONE) | DONE 32-57 s (once NOT DONE: the set went on him as he crafted it, the hand-over found "nothing on him for it" and planned it again from ore) |
+| 69 | "plant some trees around my house" | DONE 4 s (main: NOT DONE, "the groves by my base are planted (0 spots)") | DONE 6-7 s (before: "on it, planting them round your house now", none planted) |
 
 Scripted 35 of 35 that have a plan. By chat this round: 31-35, 37, 38 and 39 DONE (round 3) (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
 run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27 scripted; 23 and 28 passed as built; 9, 16, 17, 18 by chat).
@@ -167,7 +187,7 @@ writes taken at the usual 10% / 125% of input). Round 2's chat runs, about 8 hou
 think-throughs, $0.46: $0.92 in all. (Earlier versions of this note said "about $6"; that was priced wrong.) Round 3 (the
 complex prompts, 14:50-16:04 12-12): 112 Haiku calls, $0.18, and 4 Opus think-throughs, $0.37: $0.55 in 75 minutes, about
 44 cents an hour, over the 25 the user set. The Opus calls are no launch cost: each fires when a step of his fails twice the
-same way, so they paid for the misunderstandings being found; the last run, all four passing, used none ($0.026, 24 Haiku calls).
+same way, so they paid for the misunderstandings being found; the last run, all four passing, used none ($0.026, 24 Haiku calls). Round 10 (asks 60-69 and 11, 21, 23, 37 by chat, 12-13, about 2 hours of chat runs): 112 Haiku calls and 1 Opus think-through, $0.21.
 
 What moved it (each a general cause, none keyed to a request):
 
@@ -207,6 +227,12 @@ What moved it (each a general cause, none keyed to a request):
 - **Their word on the night holds** (35, stages 2265, 2266): a conditional rule set while it already holds acts now ("if it gets dark" at dusk), a recurring one ("every night") waits for the next time; their words to keep going in the dark set standing night_work, and while their job stands no night gate sends him to cover (the dusk cover, the night-out price, his rules' shelter: one predicate, theirNightWork); nightfall waits while their message is being answered; a condition inside a job is a `when` beside its steps. design_build of a straight wall by length and height builds that wall (it was read as a house).
 - **He keeps off their farm's edge** (31, stages 2260, 2261): a fall onto farmland tramples it (the game: past half a block), so a route that steps or jumps down onto it is priced dear and a plain route doing so is refused; a stand to place from is the nearest he can walk to (the nearest by a straight line was inside their fenced farm); a fence gate swinging the other way is the same gate in the same gap, set from outside.
 - **"Right here" from a seat is where the seat stands** (26, stage 2085): seated in a boat or a cart his feet sit below the ground's top, and the build's site was taken from his own cell: the wall went in a block down, its bottom row dug out of their floor (a 2-high one read the floor as "a hill in the way"). The site is now the cell the boat, cart or horse stands in, where he gets out.
+- **Ground work where they stand** (21, 63-65, 69, `director/GroundBuild`, 12-13): "fill this hole" fills the hole they look at bottom-up to the ground line; "N-wide <stone> staircase down K" (or "down to y N") digs and sets stair blocks along their facing; "bridge over this river" lays a deck flush with the banks across the water in front of them (his facts now carry WATER BY THEM); torches "every N on the left wall" read the tunnel they face mouth to end; trees round their house ring the building by them on grass, 3 apart, clear of the door. A staircase's own digs are its to fill (`Consent.willFill`): every step had been refused as "their word opened it".
+- **`sort_chests`** (23, `director/SortChests`): their chests by them, a kind to each (blocks, metals and gems, food, tools and gear, the rest) by what each holds most of; out what isn't its kind, then each kind in. A chest is walked to by a spot beside it (a walk at the chest block ended at once 4.3 off and looped; `ChestLook` too).
+- **What he makes for them stays theirs** (68, `Errand.meantForThem`): armor or a shield their errand still owes, or a give of it queued, is not put on.
+- **Their follow is the job** (61): the follow skill ends an open job as the follow action does, and while their last step is follow he keeps up even with their order's goal still open, his best weapon in hand (after a shovel job his hand was empty); the "not walking" line now shows past 8 blocks, not 16.
+- **Amounts asked as a time get a count** (62, his guide): a game day is 20 min, busy play eats a cooked meat every 5-7 min, a game week is about 20-28.
+- **Bench hygiene**: each ask starts fed (food 20) with no job of the last one's queued; `ClaudeChat.allSaid` keeps every line (two in one tick hid the first); a scripted ask can carry the reply's action (54 `stay`).
 - **The bench itself:** a scene's crops are laid without shape updates (24 after 8 lost a crop, 2080 after 61 lost 13: the arena is cleared in the same tick the farm is laid, its light is still stale (0) where the last scene's door or roof stood, and wheat asked to re-check in a dark cell pops; proved by the light read in that tick, then 15 a tick later). The scene reset clears items lying about (22 after 23 found him with 23's spilled diamonds and iron picked up). The scene reset stops his walker (a dropped walk's path ran on and carried him 5 blocks before the next request's words came: 16 after 12 failed about half its runs in one launch), and the bench logs his spot, task and queue at the tick it sends a request.
 
 ## Scoreboard of the first pass (2026-12-11)

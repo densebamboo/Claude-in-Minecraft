@@ -44,7 +44,7 @@ final class ChestLook {
         while (!left.isEmpty()) {
             BlockPos q = left.peek();
             if (!(level.getBlockEntity(q) instanceof Container box)) { left.poll(); continue; }
-            if (g.getEyePosition().distanceToSqr(q.getCenter()) > 4.0 * 4.0) { g.tasks.add(new Task.GoTo(q, 2.5)); g.skillQueue.addFirst(new Skills.Step(st.skill(), "@" + left.size(), st.count(), st.where())); return "over to the chest at " + q.toShortString() + " to look in it"; }
+            if (g.getEyePosition().distanceToSqr(q.getCenter()) > 4.5 * 4.5) { BlockPos to0 = ClaudeLife.standNear((net.minecraft.server.level.ServerLevel) g.level(), q.getCenter(), 2); g.tasks.add(new Task.GoTo(to0 != null ? to0 : q, to0 != null ? 0.8 : 2.5)); /* (a spot beside it: a GoTo at the chest block ended at once 4.3 off and looped) */ g.skillQueue.addFirst(new Skills.Step(st.skill(), "@" + left.size(), st.count(), st.where())); return "over to the chest at " + q.toShortString() + " to look in it"; }
             left.poll(); g.getLookControl().setLookAt(q.getCenter()); g.swing(net.minecraft.world.InteractionHand.MAIN_HAND); // (opened in reach: what a player sees)
             Map<String, Integer> n = new LinkedHashMap<>(); for (int i = 0; i < box.getContainerSize(); i++) { ItemStack s = box.getItem(i); if (!s.isEmpty()) n.merge(s.getHoverName().getString().toLowerCase(Locale.ROOT), s.getCount(), Integer::sum); }
             StringBuilder sb = new StringBuilder(); for (var e : n.entrySet()) sb.append(sb.length() > 0 ? ", " : "").append(e.getValue()).append(" ").append(e.getKey());

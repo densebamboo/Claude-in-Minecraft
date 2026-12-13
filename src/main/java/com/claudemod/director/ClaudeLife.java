@@ -59,6 +59,8 @@ public final class ClaudeLife {
             "hey hey. what's the plan? tell me what you need, i'll tag along meanwhile"};
 
     /** The work and the planning: what he's doing, the next step of his plan, a new plan; shared by home and away (the Nether). */
+    /** Their order standing is "follow": keeping up with them is the order's own work (request bench 61 scripted: the order open, he stood 12 off "sticking with them"). */
+    static boolean followOrder(ClaudeEntity g) { return g.lastStep != null && g.lastStep.skill().equals("follow") && !stopHeld(g) && !g.staying; } // (the order's goal stays open after the step, so not waitingForAsk; still the follow they asked for)
     private static void runWork(ClaudeEntity g, ServerPlayer player) {
         boolean together = g.level() == player.level(), home = g.level().dimension() == net.minecraft.world.level.Level.OVERWORLD;
         { ServerLevel lv = (ServerLevel) g.level(); // night with no health or nothing to eat, a bed in reach: the bed before any plan (the user: flaws in his decisions are bugs; he said "heading to my bed" and went cow hunting up top at half a heart)
@@ -110,12 +112,13 @@ public final class ClaudeLife {
             g.skillQueue.add(new Skills.Step(darkOut ? "shelter" : "gear_up", "", 1));
             ClaudeMod.LOGGER.info("[Claude life] they're spectating and he's idle: {}", darkOut ? "night and not geared for it, under cover till first light" : "getting his own kit together (gear_up)");
         }
-        if (together && dist > 16 && g.tickCount % 200 == 7 && "yes".equals(g.pref("stay_close", "yes"))) { /* live 01:30: "following you" while he stood still and they went 2 -> 59 off, not one line why: the first condition that holds the walk back */
-            String why = player.isSpectator() && !"yes".equals(g.pref("follow_spectator", "no")) ? "they're spectating" : !g.skillQueue.isEmpty() ? "plan steps queued (" + g.skillQueue.peek().skill() + ")" : !waitingForAsk(g) ? "waiting on an answer to his ask" : g.commandActive ? "their order still active" + (g.lastStep == null ? "" : " (" + g.lastStep.skill() + ")") : !com.claudemod.entity.life.Whereabouts.current(g, player) ? "he doesn't see or hear them now (no fresh fix on where they are)" : !g.tasks.isEmpty() || g.currentTask != null ? "busy (" + (g.currentTask == null ? g.tasks.peek().getClass().getSimpleName() : g.currentTask.getClass().getSimpleName()) + ")" : null;
+        if (together && dist > 8 && g.tickCount % 200 == 7 && "yes".equals(g.pref("stay_close", "yes"))) { /* (past the walk's own 8: at 12 off he stood silent, request bench 61 scripted) */ /* live 01:30: "following you" while he stood still and they went 2 -> 59 off, not one line why: the first condition that holds the walk back */
+            String why = player.isSpectator() && !"yes".equals(g.pref("follow_spectator", "no")) ? "they're spectating" : !g.skillQueue.isEmpty() ? "plan steps queued (" + g.skillQueue.peek().skill() + ")" : !followOrder(g) && !waitingForAsk(g) ? "waiting on an answer to his ask" : !followOrder(g) && g.commandActive ? "their order still active" + (g.lastStep == null ? "" : " (" + g.lastStep.skill() + ")") : !com.claudemod.entity.life.Whereabouts.current(g, player) ? "he doesn't see or hear them now (no fresh fix on where they are)" : !g.tasks.isEmpty() || g.currentTask != null ? "busy (" + (g.currentTask == null ? g.tasks.peek().getClass().getSimpleName() : g.currentTask.getClass().getSimpleName()) + ")" : null;
             if (why != null) ClaudeMod.LOGGER.info("[Claude follow] {} blocks behind them and not walking: {} (ClaudeLife.runWork)", (int) dist, why);
         }
+        if (together && followOrder(g) && g.tickCount % 20 == 3) { ItemStack bw = com.claudemod.entity.goals.WorkGoal.bestWeapon(g); if (!bw.isEmpty() && !g.getMainHandItem().is(bw.getItem())) { g.hold(bw); ClaudeMod.LOGGER.info("[Claude follow] with them on their follow: his {} in hand, as a player escorting keeps it out (ClaudeLife.runWork)", bw.getHoverName().getString()); } } // (request bench 61: "keep me safe", the sword in his pack and his hand empty after a shovel job)
         // Following them: only when he's not on a job for them (between plan steps he stays at his work).
-        if (together && "yes".equals(g.pref("stay_close", "yes")) && (!player.isSpectator() || "yes".equals(g.pref("follow_spectator", "no"))) && g.skillQueue.isEmpty() && dist > 8 && waitingForAsk(g) && !g.commandActive) { // (a spectator is only watching: he walked 90 blocks back to one between jobs)
+        if (together && "yes".equals(g.pref("stay_close", "yes")) && (!player.isSpectator() || "yes".equals(g.pref("follow_spectator", "no"))) && g.skillQueue.isEmpty() && dist > 8 && (waitingForAsk(g) && !g.commandActive || followOrder(g))) { // (a spectator is only watching: he walked 90 blocks back to one between jobs) (their order being "follow" is following too: request bench 61 scripted, the order open, he stood 12 off "sticking with them")
             BlockPos theirGround = com.claudemod.entity.life.Whereabouts.current(g, player) ? groundUnder(g, player) : null; // (keeping up with them while he has them in sight or earshot, or their word on where they are; lost track of, no digging after an old spot: he asks)
             if (theirGround != null) {
                 if (notGearedForThere(g, player)) return; // (they went into a place he has seen is dangerous, short of its gear: he waits outside; every tick: checked 1 tick in 20, the other 19 queued the walk in)
@@ -2120,6 +2123,10 @@ public final class ClaudeLife {
         if (r == null && st.skill().equals("look_in")) r = ChestLook.step(g, player, st); // (their chests opened and read out: request bench 57)
         if (r == null && st.skill().equals("design_build")) r = FieldBuild.step(g, player, st); // (a small field their size where they are: request bench 55)
         if (r == null && st.skill().equals("design_build")) r = PathBuild.step(g, player, st); // (a path between two places he knows: request bench 56)
+        if (r == null && st.skill().equals("design_build")) r = GroundBuild.step(g, player, st); // (a hole filled, a staircase down, a bridge over the water by them: request bench 64, 65, 21)
+        if (r == null && st.skill().equals("plant_saplings") && ("near_them".equals(st.where()) || st.target() != null && st.target().toLowerCase().matches("(?s).*\\b(house|home|base|their|my)\\b.*")) && g.level() instanceof ServerLevel sl2) r = GroundBuild.plantRound(g, player, sl2, st); // (trees round their house: request bench 69)
+        if (r == null && st.skill().equals("sort_chests")) r = SortChests.step(g, player, st); // (their chests sorted by kind: request bench 23)
+        if (r == null && st.skill().equals("light_up") && g.level() instanceof ServerLevel sl3) r = GroundBuild.tunnelLights(g, player, sl3, st); // (torches every N on the wall they name: request bench 63)
         if (r == null && st.skill().equals("design_build")) r = Enclose.tryBuild(g, player, st); // (a wall or fence round their field: fitted to its exact cells; the house designer read "a 7 by 9 wall around my farm" as a 9 by 11 house, request bench 31 by chat)
         if (r == null && st.skill().equals("design_build") && g.level() instanceof ServerLevel sl1) r = designBuild(g, player, sl1, st); // (a build designed for the ask and its site: BuildSpec, Designer, WatchBuild's hands)
         if (r == null && st.skill().equals("when")) r = When.step(g, player, st); // (a standing rule of theirs: its steps queued each time what it names happens)
@@ -4830,6 +4837,7 @@ public final class ClaudeLife {
             case "follow":
                 g.prefs.put("stay_close", "yes");
                 g.staying = false;
+                { String oj = g.prefs.remove("ongoing_job"); if (oj != null) ClaudeMod.LOGGER.info("[Claude command] follow: the open job \"{}\" ends, sticking with them is the job (as the follow action does) (ClaudeLife follow)", oj); } // (request bench 61 by chat: "guard them while they mine" kept as an ongoing job shut his keep-up walk off, waitingForAsk; he stood 12 off "on your six")
                 if (notGearedForThere(g, player)) return "waiting outside: not geared up for " + gearShort(g) + ", they're inside";
                 if (player.isSpectator()) return "done: they're spectating, nothing to walk over to; staying on my own work"; // (a spectator is only watching: the planner's "follow" walked him 100 blocks across open ground at night to them, and a spider got him)
                 { String dark = nightOutsideNo(g, (ServerLevel) g.level(), g.blockPosition()); if (dark != null && toThem(g, player) > 16) return "failed: it's night and I'm not geared for the open: I'll come to you at first light"; }
@@ -14108,7 +14116,7 @@ public final class ClaudeLife {
         if (!held(g, net.minecraft.world.entity.EquipmentSlot.OFFHAND) && !g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD)) {
             for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
                 ItemStack s = g.inventory.items.getItem(i);
-                if (!s.is(Items.SHIELD)) continue;
+                if (!s.is(Items.SHIELD) || Errand.meantForThem(g, Items.SHIELD)) continue;
                 ItemStack off = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND);
                 g.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, s.copy());
                 g.inventory.items.setItem(i, off.copy());
@@ -14120,6 +14128,7 @@ public final class ClaudeLife {
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
             ItemStack s = g.inventory.items.getItem(i);
             if (!(s.getItem() instanceof net.minecraft.world.item.ArmorItem armor)) continue;
+            if (Errand.meantForThem(g, s.getItem())) { if (g.tickCount % 100 == 0) ClaudeMod.LOGGER.info("[Claude life] {} in his pack is for them: not put on (ClaudeLife.equipArmor)", s.getHoverName().getString()); continue; } // (theirs to have: request bench 68)
             var slot = armor.getEquipmentSlot();
             ItemStack worn = g.getItemBySlot(slot);
             int wornDef = worn.getItem() instanceof net.minecraft.world.item.ArmorItem w ? w.getDefense() : 0;

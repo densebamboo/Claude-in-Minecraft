@@ -196,6 +196,7 @@ public final class ClaudeChat {
         sb.append(Primitives.describe(c)); // the ore he saw with its spot, and his own patch sealing it (what dig_at / place_at need) // what he did himself, as facts (03:32 he left a diamond "no way to it" and told them he'd found no more)
         sb.append(com.claudemod.entity.life.Clocks.describe(c, level)); // the timers, exact (he told them drops "vanish after 3 min": it's 5)
         sb.append("YOUR PLACES (yours; you know where they are): ").append(places(c, level)).append(".\n");
+        sb.append(GroundBuild.waterLine(c, player)); // (the water by them: "this river", request bench 21)
         if (c.level() == level) { com.claudemod.entity.life.BaseChoice.read(c, level, player); var tb = com.claudemod.entity.life.BaseChoice.theirs(c, level, player); // (their base by his owner book: "where's your base at?" three chat runs of five, standing 3 blocks from their chest and table; bench 15, 12-12)
             if (tb == null) sb.append(buildingBy(c, level, player)); // (no base of theirs on record: the building they stand by; bench 38 by chat, "where's your base at?" a block from their house)
             if (tb != null) sb.append(tb.owner()).append("'S BASE as you know it (\"my base\" in their words is this place): ").append(tb.chests().size()).append(" chest(s) and ").append(tb.stations().size()).append(" station(s) of theirs round ").append(tb.centre().toShortString()).append(" (").append((int) Math.sqrt(tb.centre().distSqr(c.blockPosition()))).append(" blocks from you)").append(tb.bed() != null ? ", their bed at " + tb.bed().toShortString() : "").append(".\n"); }
@@ -300,6 +301,8 @@ public final class ClaudeChat {
     public static String lastOffer = ""; public static int lastOfferAt = -100000;
     /** His last chat line to anyone (tests: the request bench's "he says no" checks). */
     public static String lastSaid = "";
+    /** Every line of his since the bench cleared it, newest last, capped (tests: two lines in one tick hid the first from lastSaid, request bench 62). */
+    public static String allSaid = "";
     /** He offered to do something in the last minute ("want me to bridge straight across?"): a yes to it is an order. */
     public static boolean offerOpen(net.minecraft.server.MinecraftServer server) { return !lastOffer.isEmpty() && server.getTickCount() - lastOfferAt < 20 * 60; }
     public static String answeredOffer = ""; public static int answeredAt = -100000;
@@ -353,7 +356,7 @@ public final class ClaudeChat {
         player.sendSystemMessage(Component.literal("<Claude> " + line));
         ClaudeApi.remember(player, "you", line);
         ClaudeMod.LOGGER.info("[Claude -> {}] \"{}\"  <- {}", player.getGameProfile().getName(), line, reason);
-        lastSaid = line;
+        lastSaid = line; allSaid = (allSaid.length() > 4000 ? allSaid.substring(allSaid.length() - 2000) : allSaid) + "\n" + line;
         return line;
     }
 

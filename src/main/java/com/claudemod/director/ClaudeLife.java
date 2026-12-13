@@ -283,13 +283,13 @@ public final class ClaudeLife {
         if (g.holdingCover()) { // in his finished cover, any hour (the night's, a box against a skeleton): one state, nothing else till it's over (live 04:42 the hunt's step and the box shared its cells) // under cover for the night with no gear: nothing else till first light or a threat moves him (each rule that walked him out of his hole at night killed him: a store trip, a log loop, the tidy taking his lid, a walk to the mine)
             if (g.tickCount % 20 == 10) eatIfHungry(g, player);
             if (g.tickCount % 20 == 15 && g.holdingNight()) nightCook(g, ((ServerLevel) g.level())); // the night's work in place: cooking in the hole wall
-            if (g.tickCount % 100 == 0) equipArmor(g);
+            if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
             if (g.tickCount % 200 == 3) logWhere(g, player, g.level() == player.level() ? g.distanceTo(player) : -1);
             if (g.tickCount % 600 == 3) ClaudeMod.LOGGER.info("[Claude life] holding in his cover at {} {} (time {}, health {}): the jobs wait (ClaudeLife.tick)", g.blockPosition().toShortString(), g.holdingNight() ? "for the night" : "till the threat is gone", ((ServerLevel) g.level()).getDayTime() % 24000, (int) g.getHealth());
             return;
         }
         if (g.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) { // away from home (the Nether): his places (house, mine, farm, chests, beds) are overworld ones; no night rules (a bed set down here explodes), no following; the basics, then the work
-            if (g.tickCount % 100 == 0) equipArmor(g);
+            if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
             if (g.tickCount % 100 == 0) dumpJunk(g); // ponytail: live 13:20, 320 netherrack and 0 free slots in the Nether: this branch never dumped, pickups and crafts failed
             if (g.tickCount % 20 == 10 && g.getFoodData().getFoodLevel() < 20 && !(g.currentTask instanceof Task.Eat) && !(g.tasks.peekFirst() instanceof Task.Eat) && !g.buildingCover()) { Item f0 = foodToEat(g, true); if (f0 != null) g.tasks.addFirst(new Task.Eat(f0)); } // ponytail: live 15:36 an Eat queued at the END of a 18-leg route (recover_drops) blocked this the whole walk: food 20 -> 6, 63 beef in the pack, killed by a magma cube // (no lava-edge hold: it kept him from eating at all while stuck by lava, live 12:23-12:49 11-05 health 4 food 13; eating is no riskier there than standing)
             if (g.tickCount % 20 == 11 && foodToEat(g, true) == null) eatIfHungry(g, player); // ponytail: the user 16:50, nothing to eat in the Nether: hoglins in the crimson forest, cooked into porkchops (this branch never ran the hunt)
@@ -345,7 +345,7 @@ public final class ClaudeLife {
         // (a ghast's fireball: hit back in WorkGoal.reflexes, the hazard layer, which runs in every state)
         com.claudemod.entity.life.PitGuard.tick(g, ((ServerLevel) g.level())); // a fall into a hole by his door: he closes its mouth
         if (g.tickCount % 40 == 7 || g.isInWater() && g.tickCount % 5 == 0) fillBucket(g, ((ServerLevel) g.level())); // (standing in the water he just threw under himself: scooped at once, before he walks off and leaves it flooding his stairs) // an empty bucket and water in reach: fill it (and take back the water he threw)
-        if (g.tickCount % 100 == 0) equipArmor(g);
+        if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
         if (g.tickCount % 100 == 50) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
         if (g.tickCount % 20 == 0 && g.urgentAttacker == null) guard(g, player);
@@ -14072,6 +14072,8 @@ public final class ClaudeLife {
         return "done: " + target + " on" + (worn.isEmpty() ? "" : ", my " + worn.getHoverName().getString().toLowerCase() + " in my pack") + "; it stays on till you say";
     }
 
+    /** His off hand empty and a shield in his pack: the spare goes on now, the tick after one breaks, never at the next 5 s round (stage 2190). */
+    static boolean spareShieldDue(ClaudeEntity g) { return g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).isEmpty() && g.inventory.count(s -> s.is(Items.SHIELD)) > 0; }
     /** Wears the best armor he is carrying, and a shield in his off hand. */
     public static void equipArmor(ClaudeEntity g) {
         if (!held(g, net.minecraft.world.entity.EquipmentSlot.OFFHAND) && !g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD)) {

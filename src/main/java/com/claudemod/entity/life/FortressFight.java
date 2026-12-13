@@ -598,10 +598,11 @@ public final class FortressFight {
         // a shield first when he can make one (6 planks, an iron ingot): it takes the whole volley (FortressFight.blazeRods)
         boolean shield = g.getOffhandItem().is(Items.SHIELD) || g.inventory.count(s -> s.is(Items.SHIELD)) > 0;
         int iron = g.inventory.count(s -> s.is(Items.IRON_INGOT)), planks = g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)), logs = g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
-        if (!shield && iron >= 1 && planks + logs * 4 >= 6 && run[4] == 0) {
+        int life = shieldLife(g), wear = shieldWear(g);
+        if ((!shield || life < wear) && iron >= 1 && planks + logs * 4 >= 6 && run[4] == 0) { // (none, or too few uses left in the ones on him for the rods' blocks: a spare)
             run[4] = 1; // (once a run: a craft that can't be done here isn't asked for again)
             g.skillQueue.addFirst(again); g.skillQueue.addFirst(new Skills.Step("craft", "shield", 1));
-            ClaudeMod.LOGGER.info("[Claude fight] no shield, {} iron and {} planks' worth on him: a shield first, it blocks every fireball of a volley (FortressFight.blazeRods)", iron, planks + logs * 4);
+            ClaudeMod.LOGGER.info("[Claude fight] {}, {} iron and {} planks' worth on him: a shield first, it blocks every fireball of a volley (FortressFight.blazeRods)", shield ? "his shields' " + life + " uses left under the ~" + wear + " the rods' blocks want" : "no shield", iron, planks + logs * 4);
             return "a shield first (6 planks and an iron ingot): it takes the blazes' fireballs";
         }
         { // the spawner pocket (the user 11-13: rods "preferably without dying"; six deaths at the fortress that day, each a fight in the open or from cover found on the spot): a spawner he knows of near and blocks enough: walled in beside the cage, the blazes come to him (stage 1714)
@@ -922,6 +923,15 @@ public final class FortressFight {
     /** A bow and arrows enough to shoot a blaze down (blaze.arrows_per_kill). */
     public static boolean rangedKit(ClaudeEntity g) { return g.inventory.count(s -> s.is(Items.BOW)) > 0 && g.inventory.count(s -> s.is(Items.ARROW)) >= Weights.w("blaze.arrows_per_kill", 5); }
     /** Arrows for the rods still to come: a blaze a blaze.rods_per_kill of them, blaze.out_of_reach_share of those out of sword reach (23 of 33 no-kill fights 11-0x..11-12), blaze.arrows_per_kill each; 16 to 64. Rods on him and in his chests count. */
+    /** The uses left in the shields on him (off hand and pack). */
+    public static int shieldLife(ClaudeEntity g) { int n = 0; net.minecraft.world.item.ItemStack off = g.getOffhandItem(); if (off.is(Items.SHIELD)) n += off.getMaxDamage() - off.getDamageValue(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { net.minecraft.world.item.ItemStack s = g.inventory.items.getItem(i); if (s.is(Items.SHIELD)) n += s.getMaxDamage() - s.getDamageValue(); } return n; }
+    /** The shots left in the bows on him (his main slots, the one in hand among them). */
+    public static int bowLife(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { net.minecraft.world.item.ItemStack s = g.inventory.items.getItem(i); if (s.is(Items.BOW)) n += s.getMaxDamage() - s.getDamageValue(); } return n; }
+    /** Shield wear the rods still to come want: blaze.blocks_per_kill fireballs blocked a kill (World 20 live 12-13: 38 blocked for ~5 rods), each 6 of its uses (1 and the fireball's 5). His only shield wore out 3 min into that pocket fight with no iron on him to make another; the fight after it killed him. */
+    public static int shieldWear(ClaudeEntity g) {
+        int have = rods(g) + (g.level() instanceof ServerLevel sl ? com.claudemod.director.ClaudeLife.stored(g, sl).getOrDefault(Items.BLAZE_ROD, 0) : 0), left = Math.max(1, (int) Weights.w("blaze.rods_goal", 7) - have);
+        return (int) Math.ceil(Math.ceil(left / Weights.w("blaze.rods_per_kill", 0.5)) * Weights.w("blaze.blocks_per_kill", 4) * 6);
+    }
     public static int blazeArrows(ClaudeEntity g) {
         int have = rods(g) + (g.level() instanceof ServerLevel sl ? com.claudemod.director.ClaudeLife.stored(g, sl).getOrDefault(Items.BLAZE_ROD, 0) : 0), left = Math.max(1, (int) Weights.w("blaze.rods_goal", 7) - have);
         double kills = Math.ceil(left / Weights.w("blaze.rods_per_kill", 0.5));

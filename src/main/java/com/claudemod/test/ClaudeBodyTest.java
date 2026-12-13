@@ -11637,6 +11637,9 @@ public final class ClaudeBodyTest {
             case 2097: return st2097(stage, t, c, h, level, mock);
             case 2098: return st2098(stage, t, c, h, level, mock);
             case 2099: return st2099(stage, t, c, h, level, mock);
+            case 2190: return st2190(stage, t, c, h, level, mock);
+            case 2191: return st2191(stage, t, c, h, level, mock);
+            case 2192: return st2192(stage, t, c, h, level, mock);
             case 2260: return st2260(stage, t, c, h, level, mock);
             case 2261: return st2261(stage, t, c, h, level, mock);
             case 2262: return st2262(stage, t, c, h, level, mock);
@@ -48283,6 +48286,57 @@ public final class ClaudeBodyTest {
         pass(stage, t, "the armor on " + s2328Armor + " ticks after the pickup, the sword in hand at " + s2328Sword + ", the summary: " + said);
         return true;
     }
+    /** Stage 2190 (World 20 live 11:35:04 12-13: his shield wore out mid-fight at a blaze spawner; a spare went on only at the next 5 s round of his gear, up to 100 ticks behind the shield's break). His shield gone (his off hand emptied, as the game leaves it), a spare in his pack, between those rounds: the spare on inside 5 ticks. */
+    private static int s2190K;
+    private static boolean st2190(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(21100, 70, 16600);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2190K = -1; }
+        if (t[0] > 4 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 10) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = -3; y <= 6; y++) nl.setBlock(o.offset(x, y, z), y < -1 ? Blocks.NETHERRACK.defaultBlockState() : y == -1 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(30), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 32)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.getInventory().add(new ItemStack(Items.SHIELD));
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20);
+        }
+        if (t[0] > 10 && t[0] < 40) { c.tasks.clear(); c.currentTask = null; }
+        if (t[0] >= 40 && s2190K < 0 && c.tickCount % 100 >= 10 && c.tickCount % 100 <= 80) { c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); s2190K = c.tickCount; } /* (the break: the game empties the off hand) */
+        if (s2190K > 0 && c.tickCount - s2190K >= 5) {
+            boolean on = c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD); int waited = c.tickCount - s2190K;
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            nsHome(c, h, level);
+            check(on, "his shield broke, a spare in his pack: still not in his off hand " + waited + " ticks after");
+            pass(stage, t, "the spare shield on " + waited + " ticks after the break");
+        }
+        return true;
+    }
+
+    /** Stage 2191 (World 20 live 11:35 12-13: his only shield wore out 3 min into a blaze spawner fight, no iron on him in the Nether to make another; at 11:38 he died. A shield counted for the kit if it had a tenth of its uses left). A shield with 100 uses left (a blaze kill blocks ~4 fireballs at 6 uses each), no rods yet, an ingot and planks on him: his Nether kit wants a spare shield. */
+    private static boolean st2191(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 32)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS)); ItemStack sh = new ItemStack(Items.SHIELD); sh.setDamageValue(sh.getMaxDamage() - 100); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, sh); }
+        if (t[0] == 20) {
+            var m = com.claudemod.director.Kit.missing(c, true); int life = (c.getOffhandItem().getMaxDamage() - c.getOffhandItem().getDamageValue());
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            check(m.containsKey(Items.SHIELD), "a shield with " + life + " uses left, the rods still to come, an ingot on him: no spare shield in his kit " + m);
+            pass(stage, t, "a spare shield in his kit (" + life + " uses left on him)");
+        }
+        return true;
+    }
+
+    /** Stage 2192 (World 20 live 11:38:31 12-13: his bow wore out mid-fight at a blaze spawner with 25 arrows left; the kit counted a bow, any bow). A bow with 10 shots left, 30 arrows, 3 string on him, the rods' bow need noted: his Nether kit wants a spare bow. */
+    private static boolean st2192(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 32)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); ItemStack bw = new ItemStack(Items.BOW); bw.setDamageValue(bw.getMaxDamage() - 10); c.getInventory().add(bw); c.getInventory().add(new ItemStack(Items.ARROW, 30)); c.getInventory().add(new ItemStack(Items.STRING, 3)); com.claudemod.entity.life.FortressFight.noteBowNeeded(c, level); }
+        if (t[0] == 20) {
+            var m = com.claudemod.director.Kit.missing(c, true); int life = c.getInventory().items.stream().filter(s0 -> s0.is(Items.BOW)).mapToInt(s0 -> s0.getMaxDamage() - s0.getDamageValue()).sum();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            check(m.containsKey(Items.BOW), "a bow with " + life + " shots left, 30 arrows, the rods' bow need, 3 string: no spare bow in his kit " + m);
+            pass(stage, t, "a spare bow in his kit (" + life + " shots left on him)");
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

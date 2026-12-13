@@ -11526,6 +11526,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2313: return st2313(stage, t, c, h, level, mock);
             case 2312: return st2312(stage, t, c, h, level, mock);
             case 2310: return st2310(stage, t, c, h, level, mock);
             case 2311: return st2311(stage, t, c, h, level, mock);
@@ -46525,6 +46526,41 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** Stage 2313 (live World 20 12-12, 17:51-18:09: "checked the my house block by block: 2 off (260 70 -206: birch log [axis=y] for air; ...), fixing them" some 84 times in 15 min, each dig "left standing after 1 ticks, dropped" with no reason given): his designed house stamped whole, its middle his base's origin as hbDesigned sets it, and a birch log of his own (his roof tower's leftover, as live) in a cell inside it that the build clears (no cell of its plan: the land in its rooms). build_my_place: the log comes out and the house checks out right, at a player's pace. Live, the base origin's zone round his house's middle read that cell of his own house as "part of their build" and doBreak dropped the dig without a word, round after round. */
+    private static int s2313At; private static BlockPos s2313Cell;
+    private static boolean st2313(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47300, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.house = null; c.stairStart = null; c.lastSkillLine = null; c.failCount.clear(); c.prefs.put("stay_close", "no"); c.prefs.put("house_model", "designed"); c.playerGoal = "";
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c);
+            var site = com.claudemod.entity.life.Designer.site(c, level, o, 9, 12); var spec = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("bed", "white_bed", "form", "long")));
+            var hb = com.claudemod.entity.life.HouseBlueprint.designed(spec, o, net.minecraft.core.Direction.WEST);
+            s215Stamp(level, hb); hb.built = true; c.house = hb; com.claudemod.context.PlayerProfile.setBaseOrigin(mock[0], hb.centre()); // (as hbDesigned sets it: the legacy origin follows the house)
+            for (BlockPos q : hb.chestCells()) { c.storageChests.add(q); c.myStations.add(q); }
+            var plan = hb.plan(); int[] b = hb.box(); BlockPos mid = hb.centre(); s2313Cell = null;
+            for (BlockPos q : BlockPos.betweenClosed(b[0], mid.getY(), b[1], b[2], mid.getY() + 3, b[3])) { // inside it, no cell of its plan, its plan's blocks under and over it in that column (the land in its rooms that BuildSpec.fit clears), nearest its middle
+                if (plan.containsKey(q) || hb.touches(q)) continue;
+                boolean under = false, over = false; for (int y = mid.getY() - 3; y <= mid.getY() + 14; y++) { var s0 = plan.get(new BlockPos(q.getX(), y, q.getZ())); if (s0 == null || s0.isAir()) continue; if (y < q.getY()) under = true; else if (y > q.getY()) over = true; }
+                if (under && over && (s2313Cell == null || q.distSqr(mid) < s2313Cell.distSqr(mid))) s2313Cell = q.immutable(); }
+            check(s2313Cell != null, "scene: no cell inside his house outside its plan (" + hb + ")"); if (s2313Cell == null) return true;
+            level.setBlock(s2313Cell, Blocks.BIRCH_LOG.defaultBlockState(), 3); // his roof tower's leftover (live: "put down birch_log ... (pillar)", then off his temp ledger as a cell of his house)
+            check(com.claudemod.entity.life.BuildSpec.fit(level, new java.util.LinkedHashMap<>(plan), com.claudemod.entity.life.BuildSpec.baseOf(spec), null).get(s2313Cell) != null, "scene: his house's build doesn't clear " + s2313Cell.toShortString());
+            for (int i = 0; i < 2; i++) c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 64));
+            c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2313: {}, its middle {}; his birch log at {} ({}, {} off the middle; protectedBlock {}), he's at {}", hb, mid.toShortString(), s2313Cell.toShortString(), s2313Cell.getX() - mid.getX(), s2313Cell.getZ() - mid.getZ(), com.claudemod.director.ClaudeLife.protectedBlock(c, mock[0], s2313Cell), out.toShortString());
+            return true;
+        }
+        if (t[0] < 20 || s2313Cell == null) return true;
+        if (t[0] == 20) { s2313At = t[0]; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_my_place", "", 1)); return true; } // (his own step, as his house's upkeep queues it: not their word)
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        String last = String.valueOf(c.lastSkillLine);
+        check(!last.contains("still aren't right"), "his own birch log in his house at " + s2313Cell.toShortString() + " (now " + level.getBlockState(s2313Cell).getBlock().getName().getString() + "): the build gave up on it: " + last);
+        if (idle && level.getBlockState(s2313Cell).isAir() && last.contains("-> done")) { pass(stage, t, "his own birch log in his house at " + s2313Cell.toShortString() + " dug out and the house checked right in " + (t[0] - s2313At) / 20 + " s: " + last); return true; }
+        if (t[0] > s2313At + 20 * 60) check(false, "1 min and his own birch log in his house at " + s2313Cell.toShortString() + " is " + level.getBlockState(s2313Cell).getBlock().getName().getString() + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + last);
+        return true;
+    }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -11529,6 +11529,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2321: return st2321(stage, t, c, h, level, mock);
             case 2318: return st2318(stage, t, c, h, level, mock);
             case 2319: return st2319(stage, t, c, h, level, mock);
             case 2320: return st2320(stage, t, c, h, level, mock);
@@ -12879,12 +12880,12 @@ public final class ClaudeBodyTest {
             for (int y = -3; y <= 1; y++) for (int x = 12; x <= 13; x++) level.setBlock(h.absolutePos(new BlockPos(x, y, 12)), Blocks.AIR.defaultBlockState(), 2);
             for (int x = 12; x <= 13; x++) { BlockPos p1 = h.absolutePos(new BlockPos(x, 2, 12)); level.setBlock(p1, Blocks.COBBLESTONE.defaultBlockState(), 2); bc.put(p1.immutable(), "PitGuard.close:276"); } // (2 over a 5-deep hole: a true cap)
             com.claudemod.entity.life.PitGuard.cleanup(c, level);
-            long flat = c.tasks.stream().filter(x -> x instanceof Task.Break b && b.pos().getZ() <= h.absolutePos(new BlockPos(0, 0, 3)).getZ()).count();
-            long hole = c.tasks.stream().filter(x -> x instanceof Task.Break b && b.pos().getZ() == h.absolutePos(new BlockPos(0, 0, 12)).getZ()).count();
-            check(flat == 10, "cleanup: " + flat + " of the 10 flat-ground caps queued to take back");
-            check(hole == 0, "cleanup: the true hole's cap queued to take back (" + hole + ")");
-            c.tasks.clear(); for (BlockPos q : new java.util.ArrayList<>(bc.keySet())) if ("PitGuard.close:276".equals(bc.get(q))) bc.remove(q); flatBox(h);
-            pass(stage, t, "10 flat-ground caps to take back, the hole's 2 kept");
+            long flat = 0, hole = 0; for (int x = 6; x <= 10; x++) for (int z = 2; z <= 3; z++) { BlockPos p0 = h.absolutePos(new BlockPos(x, 2, z)); if (com.claudemod.entity.life.TempLedger.has(c, p0) && !bc.containsKey(p0)) flat++; } // (litter now: his tidy takes it up, priced, like any block of his)
+            for (int x = 12; x <= 13; x++) { BlockPos p1 = h.absolutePos(new BlockPos(x, 2, 12)); if (com.claudemod.entity.life.TempLedger.has(c, p1) || !bc.containsKey(p1)) hole++; }
+            check(flat == 10, "cleanup: " + flat + " of the 10 flat-ground caps on his temporary ledger to take back");
+            check(hole == 0, "cleanup: the true hole's cap off his builds (" + hole + ")");
+            c.tasks.clear(); for (int x = 6; x <= 10; x++) for (int z = 2; z <= 3; z++) com.claudemod.entity.life.TempLedger.book(c).remove(h.absolutePos(new BlockPos(x, 2, z))); for (BlockPos q : new java.util.ArrayList<>(bc.keySet())) if ("PitGuard.close:276".equals(bc.get(q))) bc.remove(q); flatBox(h);
+            pass(stage, t, "10 flat-ground caps his litter to take back, the hole's 2 kept");
         }
         return true;
     }
@@ -47024,6 +47025,40 @@ public final class ClaudeBodyTest {
         java.util.List<BlockPos> l = new java.util.ArrayList<>(java.util.List.of(o.below(), o.above(2)));
         for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { l.add(o.relative(d)); l.add(o.relative(d).above()); }
         return l;
+    }
+    /** Stage 2321 (live World 20, 12-12 20:14:17-20:14:32 by his mine's door at 248,68,-200: a zombie down on the river bank's low ground beside his door, "a mouth of 179 cells, 7 deep, a walk back up out of it: natural ground, walked round, not capped"; 15 s later he was down there fighting it, PitGuard.close's down0 skipped that gate, and "closing the apron within 3 of his door and the strip his routes cross (94 of a mouth of 179 cells; low ground, 16 blocks' walk back up ...)": 94 cobble and cobbled deepslate out over the drop, the platform his portal later went up on). His door by a bank 6 down with a way back up, his routes across it, him down there by a zombie: natural low ground, nothing capped, nothing of his out over the drop. */
+    private static int s2321T; private static net.minecraft.world.entity.monster.Zombie s2321Z;
+    private static boolean st2321(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42321, 150, 42321);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { baseStageReset(c); com.claudemod.entity.life.PitGuard.reset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); s2321T = 0; if (s2321Z != null) s2321Z.discard(); s2321Z = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48), m -> m != s2321Z)) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 24);
+            layoutMine(c, level, o); BlockPos door = com.claudemod.entity.life.PitGuard.door(c); int edge = door.getX() + 2;
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(edge + 1, o.getY() - 8, door.getZ() - 16), new BlockPos(o.getX() + 24, o.getY() + 14, door.getZ() + 16))) { int dy = q.getY() - o.getY(); level.setBlock(q, (dy == -8 ? Blocks.STONE : dy == -7 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16); } // the bank: 6 down off the lip, east of his door
+            for (int i = 1; i <= 5; i++) for (int y = o.getY() - 7; y <= o.getY() - 7 + i; y++) level.setBlock(new BlockPos(edge + 1, y, door.getZ() - 2 - i), Blocks.DIRT.defaultBlockState(), 2 | 16); // its way back up: steps north along the lip to his door's ground
+            BlockPos low = new BlockPos(door.getX() + 4, o.getY() - 6, door.getZ());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 53)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.teleportTo(level, low.getX() + 0.5, low.getY(), low.getZ() + 1.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.fallDistance = 0;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            java.util.List<long[]> path = new java.util.ArrayList<>(); for (int x = edge + 1; x <= edge + 8; x++) for (int dz = -1; dz <= 1; dz++) path.add(new long[] {x, door.getZ() + dz, o.getY() - 6});
+            com.claudemod.entity.life.PitGuard.planned(c, level, path); // (his routes ran over it, as live)
+            s2321Z = EntityType.ZOMBIE.create(level); s2321Z.moveTo(low.getX() + 1.5, low.getY(), low.getZ() + 0.5, 90, 0); s2321Z.setNoAi(true); s2321Z.setInvulnerable(true); s2321Z.setPersistenceRequired(); level.addFreshEntity(s2321Z);
+            s2321T = t[0];
+        }
+        if (s2321T == 0 || t[0] < s2321T + 200) return true;
+        BlockPos door = com.claudemod.entity.life.PitGuard.door(c); int edge = door.getX() + 2;
+        var caps = new java.util.ArrayList<>(com.claudemod.entity.life.PitGuard.caps(c)); long queued = c.tasks.stream().filter(q -> q instanceof Task.Place p && caps.contains(p.pos())).count();
+        long over = com.claudemod.entity.life.TempLedger.builtCells(c).entrySet().stream().filter(e -> e.getValue() != null && e.getValue().startsWith("PitGuard") && e.getKey().getX() > edge).count();
+        String last = caps.stream().limit(4).map(BlockPos::toShortString).toList().toString();
+        if (s2321Z != null) s2321Z.discard(); s2321Z = null;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.PitGuard.reset(c); c.blueprint = null; baseStageReset(c); nsHome(c, h, level);
+        check(caps.isEmpty() && queued == 0, "the bank by his door, natural low ground with a way back up: " + caps.size() + " cell(s) of it taken for his cap (" + queued + " queued), first " + last);
+        check(over == 0, over + " cap block(s) of his set out over the bank's drop");
+        pass(stage, t, "him down on the bank by a zombie: natural low ground, walked round, nothing capped, nothing out over the drop");
+        return true;
     }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

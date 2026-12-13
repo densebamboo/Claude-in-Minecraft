@@ -11628,6 +11628,10 @@ public final class ClaudeBodyTest {
             case 2268: return st2268(stage, t, c, h, level, mock);
             case 2269: return st2269(stage, t, c, h, level, mock);
             case 2270: return st2270(stage, t, c, h, level, mock);
+            case 2271: return st2271(stage, t, c, h, level, mock);
+            case 2272: return stLitOnHim(stage, t, c, h, level, mock, 0, false, true);
+            case 2273: return stLitOnHim(stage, t, c, h, level, mock, 24, true, false);
+            case 2274: return stLitOnHim(stage, t, c, h, level, mock, 0, false, false);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43984,6 +43988,56 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 2270 (Day to Day 12-12, bench 30: "fight creeper" by their order turned into a run at once, no swing, and it blew by them; at 18:09 main passes it, the combat work since: a guard): their order to kill the creeper as it comes within 10 of them: he goes at it and kills it, nothing blown, them unhurt; him in iron with an iron sword. */
+    /** Stage 2271 (Day to Day 12-12): a creeper lit 2 off them, him 3 off them in iron with an iron sword, no order: he defuses it (a hit from their side carries it past its 7, the swell runs down) or kills it; no blast within 6 of them (inside 6 it hurts them; the mock takes no damage, so the blast's spot is the check). */
+    private static net.minecraft.world.entity.monster.Creeper s2271Cr; private static net.minecraft.world.phys.Vec3 s2271Last; private static int s2271Lit, s2271Defused, s2271Hits;
+    private static boolean st2271(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 10)), you = h.absolutePos(new BlockPos(6, 2, 7));
+        if (t[0] == 1) { scenarioReset(c); s2271Cr = null; s2271Last = null; s2271Lit = 0; s2271Defused = 0; s2271Hits = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { s2271Cr = EntityType.CREEPER.spawn(level, h.absolutePos(new BlockPos(8, 2, 7)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); if (s2271Cr != null) s2271Cr.setTarget(mock[0]); return true; }
+        var cr = s2271Cr; if (cr == null) { hEnd(c, level, me); flatBox(h); check(false, "setup: no creeper"); }
+        if (cr.isAlive()) { s2271Last = cr.position(); if (cr.getSwellDir() > 0 && s2271Lit == 0) s2271Lit = t[0]; if (s2271Lit > 0 && s2271Defused == 0 && cr.getSwelling(1f) <= 0 && cr.getSwellDir() < 0) s2271Defused = t[0]; if (cr.hurtTime == 10) s2271Hits++; }
+        if (cr.isAlive() && t[0] < 40 + 20 * 20) return true;
+        boolean killed = !cr.isAlive() && cr.getHealth() <= 0, blew = !cr.isAlive() && !killed; double at = s2271Last == null ? 99 : s2271Last.distanceTo(mock[0].position());
+        int hp = (int) c.getHealth(); String last = c.lastSkillLine; int lit = s2271Lit, def = s2271Defused, hits = s2271Hits; double secs = (t[0] - 40) / 20.0;
+        hEnd(c, level, me); flatBox(h);
+        check(lit > 0, "setup: the creeper never lit");
+        check(!(blew && at < 6), "it blew " + String.format("%.1f", at) + " off them (inside 6: they're hurt), " + (secs) + " s after it lit, " + hits + " hit(s) on it, " + (def > 0 ? "defused once at " + (def - 40) / 20.0 + " s" : "never defused") + ", him " + hp + " HP: last \"" + last + "\"");
+        check(killed || !blew || def > 0, "it blew and was never defused");
+        pass(stage, t, (killed ? "killed" : blew ? "it blew " + String.format("%.1f", at) + " off them" : "alive and defused") + " " + secs + " s after it lit, " + hits + " hit(s)" + (def > 0 ? ", defused at " + (def - 40) / 20.0 + " s" : "") + ", him " + hp + " HP");
+        return true;
+    }
+    /** Stages 2272, 2273 (Day to Day 12-13; World 20 01:34 and 02:12: "a lit creeper 2.6 off in reach: a hit then back off", then a walk backwards at swell 0.14 -> 0.50, it blew on him, 12.3 and 9.4): a creeper lit for him ~2.2 off, him in iron with an iron sword, them 10+ off.
+     *  2272 fresh against a wall behind it (a cave's: his hit can't carry it straight; main gets away 3 of 3 here: a guard); 2273 its swell set to 24 (~7 ticks left) with a shield in his off hand (no hit or run beats it: the shield, warm by the bang; main's flee has a shield too: a guard);
+     *  2274 fresh in the open (a sprint-hit lands first, then a sprint away; main red 3 of 4: defused once, it came back and blew on him, 4.2-4.9 HP). Green: under 4 HP lost over 12 s, the creeper dead or defused. */
+    private static net.minecraft.world.entity.monster.Creeper sLitCr; private static int sLitLit, sLitDef; private static float sLitMin;
+    private static boolean stLitOnHim(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, int swell, boolean shield, boolean wall) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 8)), you = h.absolutePos(new BlockPos(14, 2, 1));
+        if (t[0] == 1) { scenarioReset(c); sLitCr = null; sLitLit = 0; sLitDef = 0; sLitMin = 20; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            if (shield) c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            if (wall) for (int z = 4; z <= 13; z++) for (int y = 2; y <= 4; y++) h.setBlock(new BlockPos(8, y, z), Blocks.STONE); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { c.setHealth(20); sLitCr = EntityType.CREEPER.spawn(level, h.absolutePos(new BlockPos(7, 2, 9)), net.minecraft.world.entity.MobSpawnType.TRIGGERED);
+            if (sLitCr != null) { sLitCr.setTarget(c); if (swell > 0) try { var f = net.minecraft.world.entity.monster.Creeper.class.getDeclaredField("swell"); f.setAccessible(true); f.setInt(sLitCr, swell); } catch (Exception e) { throw new RuntimeException(e); } }
+            return true; }
+        var cr = sLitCr; if (cr == null) { hEnd(c, level, me); flatBox(h); check(false, "setup: no creeper"); }
+        sLitMin = Math.min(sLitMin, c.getHealth());
+        if (cr.isAlive()) { if (cr.getSwellDir() > 0 && sLitLit == 0) sLitLit = t[0]; if (sLitLit > 0 && sLitDef == 0 && cr.getSwellDir() < 0 && cr.getSwelling(1f) <= 0) sLitDef = t[0]; }
+        if (cr.isAlive() && t[0] < 40 + 20 * 12) return true;
+        boolean killed = !cr.isAlive() && cr.getHealth() <= 0, blew = !cr.isAlive() && !killed; float lost = 20 - sLitMin; int lit = sLitLit, def = sLitDef; String last = c.lastSkillLine;
+        hEnd(c, level, me); flatBox(h);
+        check(lit > 0, "setup: the creeper never lit");
+        check(lost < 4, "he lost " + lost + " HP to it (" + (blew ? "it blew" : killed ? "killed" : "alive") + (def > 0 ? ", defused once at " + (def - 40) / 20.0 + " s" : ", never defused") + "): last \"" + last + "\"");
+        check(killed || blew || def > 0, "alive after 12 s and never defused");
+        pass(stage, t, (killed ? "killed" : blew ? "it blew (shield)" : "alive, defused at " + (def - 40) / 20.0 + " s") + ", he lost " + lost + " HP");
+        return true;
+    }
     private static int s2270At;
     private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));

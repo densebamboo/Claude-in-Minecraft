@@ -428,6 +428,7 @@ public class WorkGoal extends Goal {
         } else stayCell.remove(g.getUUID());
         // A creeper closing in (it never hits you, it just walks up and blows): get away before it does, like a player
         boolean underLid = g.pillarBlocks.contains(g.blockPosition().above(2)) || g.pillarBlocks.contains(g.blockPosition().above(1)) || g.pillarBlocks.contains(g.blockPosition().above(3)); // down his own hole with the lid on
+        if (!(diggingIn() && inDigInHole()) && !underLid && defuseCreeper()) return; // a creeper hissing on them: hits that carry it off them, on its fuse clock (stage 2271)
         if (g.tickCount % 5 == 0 && !(current instanceof Task.Flee) && !(diggingIn() && inDigInHole()) && !underLid) {
             var creepers = g.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, g.getBoundingBox().inflate(7),
                     c -> c.isAlive() && c.distanceTo(g) < 7 && (g.hasLineOfSight(c) || creeperWay(c) != null)); // (one out of sight he heard, with an open way to him round a corner: on him as surely as one he sees; heard at 10, 4, 1 off, no decision till 1 off, death 28 18:18 11-13, stage 1721) (any creeper that close, whoever it's after: one on the player's trail blew up next to him; one walled off behind a block is no threat, that kept him running back and forth in his stairs 22 times)
@@ -5974,6 +5975,46 @@ public class WorkGoal extends Goal {
 
     /** In reach with a charged swing: a hit lands right now (and knocks it back). */
     /** His swing lands on this creeper before it blows: in reach and in sight, armed, the sword back up (0.9) with creeper.hit_margin_ticks to spare of its fuse. */
+    private final java.util.Map<java.util.UUID, java.util.UUID> litFor = new java.util.HashMap<>(); // a lit creeper -> the one its swell follows (its target when it lit)
+    /** A lit creeper by him (heard: the hiss) or seen by them: his move priced on its fuse clock (CreeperDefuse): sprint-hits that carry it off, a sprint away past 7 (its fuse runs down when it lit for him), or the shield; never a walk backwards.
+     *  Every tick: the guard's look is once a second, the fuse 1.5 s (Day to Day 12-12: it blew 2 off them, him 3 off in iron, not a swing; 12-13 World 20 01:34 and 02:12, a hit then a walk backwards, it blew on him; stages 2271-2273). */
+    private boolean defuseCreeper() {
+        if (!litFor.isEmpty()) litFor.keySet().removeIf(k -> !(((ServerLevel) g.level()).getEntity(k) instanceof net.minecraft.world.entity.monster.Creeper cr) || !cr.isAlive() || cr.getSwellDir() <= 0);
+        if (g.isInWater() || g.isInLava()) return false;
+        var lit = g.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, g.getBoundingBox().inflate(12), c -> c.isAlive() && c.getSwellDir() > 0
+                && !(g.onGround() && g.getY() - c.getY() >= w("creeper.fuse_blocks", 3)) // (3+ below his feet it never gets to him: his tower, stage 767)
+                && (c.distanceTo(g) <= 7.5 || themBy(c) != null && g.hasLineOfSight(c)));
+        if (lit.isEmpty()) return false;
+        lit.sort(java.util.Comparator.comparingInt(CreeperDefuse::fuseLeft));
+        var c = lit.get(0); var v = themBy(c); int left = CreeperDefuse.fuseLeft(c);
+        boolean sprint = g.getFoodData().getFoodLevel() > 6, reach = c.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(c);
+        boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD);
+        int charge = (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay());
+        boolean first = !litFor.containsKey(c.getUUID()); if (first) litFor.put(c.getUUID(), (c.getTarget() != null ? c.getTarget() : v != null ? v : g).getUUID());
+        var lf = ((ServerLevel) g.level()).getEntity(litFor.get(c.getUUID()));
+        var p = CreeperDefuse.plan(g, c, v, lf == null ? g : lf, sprint, reach, charge, shield);
+        if (p == null) { if (first) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off, {} ticks to the bang: no way open to run, none to hit it from, no shield (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), left); return false; }
+        if (first || p.kind() != lastDefuse) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off him{}, {} ticks to the bang: {}: {} (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), v == null ? "" : String.format(", %.1f off them", c.distanceTo(v)), left,
+                p.kind() == CreeperDefuse.Kind.HIT ? p.hits() + (sprint ? " sprint-hit(s) " : " hit(s) (no sprint, hungry) ") + (p.here() ? "from where he is" : String.format("from %.1f %.1f", p.stand().x, p.stand().z)) + " in " + p.inTicks() + " ticks, then a sprint away" : p.kind() == CreeperDefuse.Kind.RUN ? (sprint ? "a sprint" : "a run (hungry, no sprint)") + " away" : "shield up, facing it",
+                p.defused() ? "defused in " + p.endTick() + " ticks" : String.format("it goes: ~%.0f on him, ~%.0f on them", p.hurtHim(), p.hurtThem()));
+        lastDefuse = p.kind();
+        if (v != null && p.hurtThem() > 0 && first && v instanceof net.minecraft.server.level.ServerPlayer sp) com.claudemod.director.ClaudeChat.say(sp, "creeper hissing right by you, run!", "a creeper lit by them, no move of his keeps it off them");
+        g.getNavigation().stop();
+        if (p.kind() == CreeperDefuse.Kind.SHIELD) { g.setSprinting(false); shieldUp(c); g.getMoveControl().setWantedPosition(g.getX(), g.getY(), g.getZ(), 0); return true; }
+        if (g.isUsingItem()) g.stopUsingItem();
+        g.setSprinting(sprint);
+        if (p.kind() == CreeperDefuse.Kind.RUN) { Vec3 to = g.position().add(p.dir().scale(6)); g.getLookControl().faceNow(to.add(0, g.getEyeHeight(), 0)); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3); return true; }
+        equipWeapon();
+        if (p.here() && canHitNow(c)) { g.getLookControl().faceNow(c.position().add(0, c.getBbHeight() / 2, 0)); g.attack(c); g.swing(InteractionHand.MAIN_HAND);
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] {} the lit creeper {} off{}, {} ticks to the bang (WorkGoal.defuseCreeper)", sprint ? "sprint-hit" : "hit", String.format("%.1f", c.distanceTo(g)), v == null ? "" : String.format(", %.1f off them", c.distanceTo(v)), left); return true; }
+        Vec3 to = p.here() ? c.position() : p.stand(); g.getLookControl().setLookAt(c); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3);
+        return true;
+    }
+    private CreeperDefuse.Kind lastDefuse;
+    /** The player (not him) its blast would reach where it stands (it stands still while it swells): within 6 of it, the nearest. Past 6 it's his own fight (stage 2270: one lit for him 6.5 off them, him backing off again and again, never killed). */
+    private net.minecraft.world.entity.player.Player themBy(net.minecraft.world.entity.monster.Creeper c) {
+        return c.level().getNearestPlayer(c.getX(), c.getY(), c.getZ(), 6, e -> e != g && !(e instanceof ClaudeEntity) && e.isAlive() && !e.isSpectator());
+    }
     private boolean hitsBeforeBang(net.minecraft.world.entity.monster.Creeper c) {
         if (!armed() || c.getBoundingBox().distanceToSqr(g.getEyePosition()) > 9.0 || !g.hasLineOfSight(c)) return false;
         double ready = Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay(), fuse = (1 - c.getSwelling(1f)) * 30;
@@ -7473,22 +7514,7 @@ public class WorkGoal extends Goal {
         equipWeapon();
         if (mob instanceof net.minecraft.world.entity.monster.EnderMan em5 && em5.getTarget() == g && g.distanceTo(mob) > 3.5) g.getLookControl().setLookAt(mob.getX(), g.getEyeY(), mob.getZ()); // ponytail: eyes level, never on an angry one out of reach: a stared-at enderman stands still (vanilla EndermanFreezeWhenLookedAtGoal; live 20:42, 7 straight up, pitch -86, it never came)
         else g.getLookControl().setLookAt(mob);
-        // A hissing creeper: back off until it calms down, then go back in.
-        if (mob instanceof net.minecraft.world.entity.monster.Creeper creeper && creeper.getSwellDir() > 0 && canHitNow(creeper)) {
-            g.getLookControl().faceNow(creeper.getBoundingBox().getCenter()); // hissing but in reach, swing ready: hit it (the knockback stops it), then back off
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a lit creeper {} off in reach: a hit then back off (swell {}, sprinting {}) (WorkGoal.doAttack)", String.format("%.1f", creeper.distanceTo(g)), String.format("%.2f", creeper.getSwelling(1.0F)), g.isSprinting());
-            g.attack(creeper);
-            g.swing(InteractionHand.MAIN_HAND);
-            Vec3 back = g.position().subtract(creeper.position()).normalize().scale(4).add(g.position());
-            g.getNavigation().moveTo(back.x, back.y, back.z, 1.3);
-            return false;
-        }
-        if (mob instanceof net.minecraft.world.entity.monster.Creeper creeper && creeper.getSwellDir() > 0) {
-            Vec3 away = g.position().subtract(creeper.position()).normalize().scale(6).add(g.position());
-            boolean went = ticks % 5 != 0 || g.getNavigation().moveTo(away.x, away.y, away.z, 1.3);
-            if (ticks % 5 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a lit creeper {} off he can't hit now (swell {}, its feet {} to his {}): backing off toward {} ({}, nav done {}) (WorkGoal.doAttack)", String.format("%.1f", creeper.distanceTo(g)), String.format("%.2f", creeper.getSwelling(1.0F)), String.format("%.1f", creeper.getY()), String.format("%.1f", g.getY()), BlockPos.containing(away).toShortString(), went ? "a path" : "NO PATH", g.getNavigation().isDone()); // (death 7, 04:54 11-08: lit 3.5 off, blew 0.4 s later; nothing logged why he was still there)
-            return false;
-        }
+        // (a lit creeper: WorkGoal.defuseCreeper, every tick before this; never a walk backwards from it: World 20 01:34 and 02:12 it followed him and blew, stage 2272)
         // dodge first: a fang line (no shield takes magic), or a shot his shield can't take (CombatBrain)
         if (CombatBrain.dodge(g, g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD)) != null) return false;
         // Shield work, like a player with one in his off hand: up (facing it) when a shot or a hit is coming, down to swing

@@ -44,24 +44,26 @@ public final class PitGuard {
     static final int SPAN = 12; // the mouth looked at this far round his door
     static final int MAX_CAP = 64; // a bigger mouth: the apron within 3 of his door only
     static final int HOLE_MAX = 6; // a hole worth a cap: a mouth this small at most (more is the lie of the land)
+    /** Down in the hole under these mouth cells (under one, or in its cells near them): a cap set now goes over his head. */
+    static boolean under(ClaudeEntity g, State s, java.util.Collection<BlockPos> cells) { BlockPos f = g.blockPosition(); for (BlockPos c : cells) if (f.getY() < c.getY() && (across(f, c) <= 1 || s.hole.contains(f) && across(f, c) <= SPAN)) return true; return false; }
     static boolean down0(ClaudeEntity g, BlockPos seed) { return g.getBlockY() <= seed.getY() - 2 && across(g.blockPosition(), seed) <= 2; } // (down in it now: out of it is the job, the cap his way up)
 
     private static final class State {
         BlockPos lastGround; float fall; boolean leapt; BlockPos door; int noStoneSaid = -100000; BlockPos resumedFrom; int resumedLeft = -1;
         final Set<BlockPos> caps = new LinkedHashSet<>(); // his build: the cells he set (or will set) in a hole's mouth
-        final Set<BlockPos> hole = new HashSet<>(); // the hole's open cells under it: what he puts in there (his climb out) is the fill, his build too
+        final Set<BlockPos> hole = new HashSet<>(); // the hole's open cells under it (its floor lit, him down in it); what he puts in there is his own (his climb out, his bed's walls), never the hole's fill (live 00:00 12-13: his bed's netherrack walls in a dip's cells read as its fill, never broken, sealed in 20 min; stage 2318)
         final List<long[]> skirts = new ArrayList<>(); // drop cells his routes went round: {pos, tick}
         final Set<BlockPos> lights = new HashSet<>(); // his torches in a hollow by his door: his build
         final LinkedHashSet<Long> routeCols = new LinkedHashSet<>(); // the columns his recent routes near his door ran over
-        int lastClose = -100000, mobSaid = -100000, lightLeft = -1; BlockPos lightFrom;
+        int lastClose = -100000, mobSaid = -100000, lightLeft = -1, underSaid = -100000; BlockPos lightFrom;
         BlockPos laterSeed; String laterWhy; boolean laterSaid; int notNowSaid = -100000; String notNowLast, sameSaid; // a hole put off (their order, the night): closed later; the lines said
         Map<BlockPos, Integer> capIn; Map<BlockPos, Integer> capIn() { if (capIn == null) capIn = new HashMap<>(); return capIn; } // a cap cell -> when it was seen in (lazy: fields added live start null)
     }
     private static final Map<UUID, State> states = new HashMap<>();
     private static State st(ClaudeEntity g) { return states.computeIfAbsent(g.getUUID(), k -> new State()); }
     public static void reset(ClaudeEntity g) { states.remove(g.getUUID()); }
-    /** A cell of a hole's mouth he closed (or is closing), or of the hole under it: his build (never temporary, never dug through). */
-    public static boolean isCap(ClaudeEntity g, BlockPos p) { State s = states.get(g.getUUID()); if (s != null && (s.caps.contains(p) || s.hole.contains(p) || s.lights.contains(p))) return true; String by = TempLedger.builtCells(g).get(p); return by != null && by.startsWith("PitGuard"); } // (his ledger's mark too: the state is gone after a restart; live 11-06 a cap set at 10:12 was dug out by a staircase at 23:21, restarts between, D2D 135/237)
+    /** A cell of a hole's mouth he closed (or is closing), or his torch in the hole: his build (never temporary; a walk digs it only as his last way out, put back behind him). */
+    public static boolean isCap(ClaudeEntity g, BlockPos p) { State s = states.get(g.getUUID()); if (s != null && (s.caps.contains(p) || s.lights.contains(p))) return true; String by = TempLedger.builtCells(g).get(p); return by != null && by.startsWith("PitGuard"); } // (his ledger's mark too: the state is gone after a restart; live 11-06 a cap set at 10:12 was dug out by a staircase at 23:21, restarts between, D2D 135/237)
     /** A small hole a step or two off his door: capped whatever its depth or a walk out of it (a player fills a 1-wide hole at his door; live 11-09 one 2 deep there was "natural ground" for 2 hours and his walker stepped into it, D2D 135/237, stage 1236). */
     static boolean byDoor(java.util.Collection<BlockPos> cells, BlockPos door) { return door != null && cells.size() <= HOLE_MAX && cells.stream().anyMatch(c -> across(c, door) <= 3); }
     public static Set<BlockPos> lights(ClaudeEntity g) { return st(g).lights; }
@@ -307,12 +309,14 @@ public final class PitGuard {
         s.lastClose = g.tickCount;
         if (order.isEmpty() && torches.isEmpty()) { ClaudeMod.LOGGER.info("[Claude life] the hole at {} ({}): nothing to set by his door ({}: none by his door or his routes; its floor there lit already): left as it is (PitGuard.close)", seed.toShortString(), why, part); return; }
         s.caps.addAll(order); s.lights.addAll(torches); s.door = door; s.resumedFrom = null;
-        for (int i = order.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Place(order.get(i), Items.COBBLESTONE));
+        boolean under = !down && under(g, s, order); // down in it with no tower of his to cap from: up by his door first, the cap from there (resume queues it), never over his own head
+        if (under) g.tasks.addFirst(new Task.GoTo(door, 1.5));
+        else for (int i = order.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Place(order.get(i), Items.COBBLESTONE));
         if (down) { g.tasks.addFirst(new Task.Pillar(seed.getY() - bottom.getY() + 1)); g.tasks.addFirst(new Task.GoTo(bottom, 0.5)); }
         for (int i = torches.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Place(torches.get(i), Items.TORCH)); // (lit first, while its floor is still open to walk)
         if (!ores.isEmpty()) { g.tasks.addFirst(new Task.Pickup(60)); for (int i = ores.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Break(ores.get(i))); }
         ClaudeMod.LOGGER.info("[Claude life] the hole at {} by his mine's door ({}): closing {} with cobble at y {}, from his door out, his build (it stays) (PitGuard.close); {}{}{}", seed.toShortString(), why, part, seed.getY(),
-                ores.isEmpty() ? "no ore in its walls in sight" : "the ore in its walls first: " + ores.stream().map(BlockPos::toShortString).toList(), down ? "; down in it: a " + (seed.getY() - bottom.getY() + 1) + "-block tower up from " + bottom.toShortString() + " first, its top the cap's first block" : "",
+                ores.isEmpty() ? "no ore in its walls in sight" : "the ore in its walls first: " + ores.stream().map(BlockPos::toShortString).toList(), down ? "; down in it: a " + (seed.getY() - bottom.getY() + 1) + "-block tower up from " + bottom.toShortString() + " first, its top the cap's first block" : under ? "; down in it: up by his door first, the cap from there" : "",
                 torches.isEmpty() ? "" : "; " + torches.size() + " torch(es) on its floor first: " + torches.stream().map(BlockPos::toShortString).toList());
     }
 
@@ -413,6 +417,7 @@ public final class PitGuard {
             if (!same.isEmpty()) { left.removeAll(same); String k = same.toString(); if (!k.equals(s.sameSaid)) { s.sameSaid = k; ClaudeMod.LOGGER.info("[Claude life] the hole by his door: {} cell(s) of its mouth failed lately from up here and nothing beside them went in since: {}; not queued again from the same view (doPlace said why) (PitGuard.resume)", same.size(), seen); } }
         }
         if (left.isEmpty()) return;
+        if (under(g, s, left)) { if (g.tickCount - s.underSaid > 20 * 30) { s.underSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] the hole by his door: {} cell(s) of its mouth still open and he's down in it at {}: never capped over his head; up by his door first, the cap from there (PitGuard.resume)", left.size(), g.blockPosition().toShortString()); } return; }
         for (BlockPos p : left) g.attempts.forget(Attempts.Kind.PLACE, p);
         s.resumedFrom = g.blockPosition().immutable(); s.resumedLeft = left.size();
         if (stone(g) == 0) { if (g.tickCount - s.noStoneSaid > 20 * 60) { s.noStoneSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] the hole by his door still has {} open cell(s) in its mouth and no cobble on him: left for when he has some (PitGuard.resume)", left.size()); } return; }

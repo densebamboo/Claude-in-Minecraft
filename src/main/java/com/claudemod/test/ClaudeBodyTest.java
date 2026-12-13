@@ -11526,6 +11526,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2318: return st2318(stage, t, c, h, level, mock);
             case 2317: return st2317(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
@@ -46737,6 +46738,50 @@ public final class ClaudeBodyTest {
         check(worn && sword, "his pile 36 off on a 3m35s clock: its iron chestplate and sword not back on him before it despawned: " + how);
         check(s2317Low >= com.claudemod.entity.life.Weights.w("danger.min_hp_left", 4), "his pile back but him down to " + s2317Low + " on the way, under his own floor (danger.min_hp_left): " + how);
         pass(stage, t, "his pile back in " + secs + " s past the skeleton and the creeper, lowest health " + s2317Low + ", holding " + hand);
+        return true;
+    }
+    /** Stage 2318 (live 23:59:53 12-12 - 00:20 12-13, World 20, at 255, 65, -192 by his mine's door): out of his portal he fell 2 into the dip by his door; PitGuard.close set nothing there, but its ore pass booked the dip's open cells as the hole's fill; his bed went down there and the netherrack walls round him in those cells read as that fill, his build, and the old cap over him (on his ledger as PitGuard's) as his cap: every way out refused, a 1x1 pocket for 20+ minutes. Here: he drops into a hollow under a 1-cell mouth 3 off his door (PitGuard runs for real, no cobble on him), netherrack walls round him in its cells, the mouth capped on his ledger, then a walk 15 off. Out within ~10 s, the cap in place. */
+    private static BlockPos s2318H, s2318Go; private static int s2318T, s2318Out;
+    private static boolean st2318(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { lnReset(c); c.nextPlanTick = c.tickCount + 12000; c.commandActive = false; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.PitGuard.reset(c); level.setDayTime(1000); s2318H = null; s2318Go = null; s2318T = 0; s2318Out = 0; }
+        if (t[0] == 10) { var b = lnMine(h, level, c);
+            BlockPos door = com.claudemod.entity.life.PitGuard.door(c); net.minecraft.core.Direction dir = null;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { if (s2318H != null) break;
+                BlockPos q = door.relative(d, 3).below(); boolean free = true; // the mouth at his door's ground level, 3 off it; the walk 15 on from it
+                for (int a = -2; a <= 17 && free; a++) for (int s0 = -2; s0 <= 2 && free; s0++) for (int dy = -3; dy <= 4; dy++) { BlockPos x = q.relative(d, a).relative(d.getClockWise(), s0).above(dy); if (b.touches(x) || com.claudemod.director.ClaudeLife.isMineCell(c, x)) { free = false; break; } }
+                if (free) { s2318H = q.immutable(); dir = d; } }
+            check(s2318H != null, "setup: no spot by his door off his mine");
+            for (int a = -2; a <= 17; a++) for (int s0 = -2; s0 <= 2; s0++) { BlockPos x = s2318H.relative(dir, a).relative(dir.getClockWise(), s0); // flat ground at his door's level, rock under it
+                for (int dy = -3; dy <= 0; dy++) level.setBlock(x.above(dy), Blocks.STONE.defaultBlockState(), 2);
+                for (int dy = 1; dy <= 4; dy++) level.setBlock(x.above(dy), Blocks.AIR.defaultBlockState(), 2); }
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 1; dy <= 2; dy++) level.setBlock(s2318H.offset(dx, -dy, dz), Blocks.AIR.defaultBlockState(), 2); // a 3x3 hollow 2 high under the mouth
+            level.setBlock(s2318H, Blocks.AIR.defaultBlockState(), 2);
+            s2318Go = s2318H.above().relative(dir, 15).immutable();
+            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_PICKAXE)); inv.add(new ItemStack(Items.NETHERRACK, 64)); // (no cobble, no torches: PitGuard sets nothing there, as live)
+            lnStand(c, mock, s2318H.above(), door); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; // over the mouth: he drops 3 into the hollow, PitGuard.fell runs for real
+        }
+        if (t[0] == 40) { BlockPos f = s2318H.below(2);
+            check(c.blockPosition().equals(f), "setup: not down in the hollow under the mouth (at " + c.blockPosition().toShortString() + ", want " + f.toShortString() + ")");
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) for (int dy = 0; dy <= 1; dy++) level.setBlock(f.offset(dx, dy, dz), Blocks.NETHERRACK.defaultBlockState(), 2); // his walls round him in the hollow's cells (live: his bed's)
+            level.setBlock(s2318H, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.builtCells(c).put(s2318H.immutable(), "PitGuard.close:310"); // the mouth capped, on his ledger as PitGuard's (live: a cap from before a restart)
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.tasks.add(new Task.GoTo(s2318Go, 1.5)); s2318T = t[0];
+        }
+        if (s2318T > 0 && t[0] > s2318T) {
+            boolean out = c.getBlockY() > s2318H.getY() && c.onGround(), capIn = !level.getBlockState(s2318H).canBeReplaced();
+            if (out && s2318Out == 0) s2318Out = t[0];
+            if ((t[0] - s2318T) % 100 == 0) ClaudeMod.LOGGER.info("[Claude test] 2318 t={} at {} out={} cap={} task={} queue={}", t[0] - s2318T, c.blockPosition().toShortString(), out, level.getBlockState(s2318H).getBlock().getName().getString(), c.currentTask, c.tasks.size());
+            boolean there = c.blockPosition().distSqr(s2318Go) <= 3 * 3;
+            if (there && capIn || t[0] - s2318T > 600) {
+                int took = s2318Out == 0 ? -1 : s2318Out - s2318T;
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.TempLedger.builtCells(c).remove(s2318H); com.claudemod.entity.life.PitGuard.reset(c); c.getInventory().clearContent(); c.blueprint = null; c.prefs.put("mine_model", "legacy");
+                check(took >= 0, "still in the hole 30 s on: at " + c.blockPosition().toShortString() + ", sealed under his cap at " + s2318H.toShortString());
+                check(took <= 240, "out of the hole, but " + took / 20 + " s after the order (a player: ~10 s)");
+                check(capIn, "the cap at " + s2318H.toShortString() + " not back in place behind him");
+                check(there, "out, but never got to the walk's end " + s2318Go.toShortString() + " (at " + c.blockPosition().toShortString() + ")");
+                pass(stage, t, "sealed under his own cap and walls in a hollow by his door: out in " + took / 20.0 + " s, the cap in place behind him");
+            }
+        }
         return true;
     }
     private static int s1828Seen;

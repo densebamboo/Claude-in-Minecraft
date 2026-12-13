@@ -11608,6 +11608,7 @@ public final class ClaudeBodyTest {
             case 2267: return st2267(stage, t, c, h, level, mock);
             case 2268: return st2268(stage, t, c, h, level, mock);
             case 2269: return st2269(stage, t, c, h, level, mock);
+            case 2270: return st2270(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43889,6 +43890,28 @@ public final class ClaudeBodyTest {
         else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
             end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2270 (Day to Day 12-12, bench 30: "fight creeper" by their order turned into a run at once, no swing, and it blew by them; at 18:09 main passes it, the combat work since: a guard): their order to kill the creeper as it comes within 10 of them: he goes at it and kills it, nothing blown, them unhurt; him in iron with an iron sword. */
+    private static int s2270At;
+    private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));
+        if (t[0] == 1) { scenarioReset(c); s2270At = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { var cr = EntityType.CREEPER.spawn(level, h.absolutePos(new BlockPos(12, 2, 12)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); if (cr != null) cr.setTarget(mock[0]); return true; }
+        var crs = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, new net.minecraft.world.phys.AABB(me).inflate(32), e -> e.isAlive());
+        if (s2270At == 0 && !crs.isEmpty() && crs.get(0).distanceTo(mock[0]) < 10) { s2270At = t[0]; com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("fight", "creeper", 1), "kill that creeper"); return true; } // (as it comes within 10 of them, as bench 30's rule fired at 9.9: before it lights, as a player is told "kill that creeper")
+        if (s2270At == 0) { if (t[0] < 30 + 20 * 20) return true; hEnd(c, level, me); flatBox(h); check(false, "setup: the creeper never came within 10 of them"); }
+        int hole = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) if (!level.getBlockState(h.absolutePos(new BlockPos(x, 1, z))).is(Blocks.GRASS_BLOCK)) hole++;
+        boolean blew = hole > 0 || mock[0].getHealth() < mock[0].getMaxHealth();
+        if (!blew && !crs.isEmpty() && t[0] < s2270At + 20 * 25) return true;
+        boolean killed = crs.isEmpty() && !blew; double secs = (t[0] - s2270At) / 20.0; String last = c.lastSkillLine; int hp = (int) c.getHealth();
+        hEnd(c, level, me); flatBox(h);
+        check(killed, "their creeper not killed: " + (blew ? hole + " ground cell(s) blown, them " + (int) mock[0].getHealth() + " HP" : "still alive after 25 s") + ", him " + hp + " HP: last \"" + last + "\"");
+        pass(stage, t, "their creeper killed " + secs + " s after \"kill that creeper\", nothing blown, them unhurt, him " + hp + " HP");
         return true;
     }
     /** Stage 2269 (Day to Day 12-12, bench 29: a pickup walk dug a plank of their floor and left the hole; the walker priced a player's own blocks like any rock): into their closed plank room, the only way through its wall: the planks dug and put back behind him, their wall whole after; nothing of it dug beyond the way in. */

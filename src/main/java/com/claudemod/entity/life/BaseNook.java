@@ -35,19 +35,22 @@ public final class BaseNook {
     public BaseNook(BlockPos origin, Direction ahead, Direction side) { this.origin = origin.immutable(); this.ahead = ahead; this.side = side; }
 
     public BlockPos cell(int w, int d, int y) { return origin.relative(ahead, w).relative(side, d - 1).above(y); }
+    private int width = 2; // the opening across (the user's 2, the double chest's width; their nook.width, JobSpec: the pocket, its chest wall and the room over it that wide, the bed and table in the right wall past it)
+    public int width() { return width; }
+    public BaseNook width(int w) { this.width = Math.max(2, Math.min(4, w)); shellCache = null; return this; }
 
     /** The tunnel cell in front of the mouth's left column (where he stands to work on the nook). */
     public BlockPos mouth() { return cell(0, 0, 0); }
-    public List<BlockPos> chestCells() { return List.of(cell(0, DEPTH + 1, 0), cell(1, DEPTH + 1, 0), cell(0, DEPTH + 1, 1), cell(1, DEPTH + 1, 1)); } // 2x2 in the back wall, the bottom pair first
+    public List<BlockPos> chestCells() { List<BlockPos> o = new ArrayList<>(); for (int y = 0; y <= 1; y++) for (int w = 0; w < width; w++) o.add(cell(w, DEPTH + 1, y)); return o; } // across the back wall, two high, the bottom row first
     /** The third row, on top of his storage: his junk chest (the user: "a 3rd chest on top for blocks"). */
-    public List<BlockPos> junkChestCells() { return List.of(cell(0, DEPTH + 1, 2), cell(1, DEPTH + 1, 2)); }
+    public List<BlockPos> junkChestCells() { List<BlockPos> o = new ArrayList<>(); for (int w = 0; w < width; w++) o.add(cell(w, DEPTH + 1, 2)); return o; }
     public List<BlockPos> allChestCells() { List<BlockPos> a = new ArrayList<>(chestCells()); a.addAll(junkChestCells()); return a; }
-    public BlockPos bedFoot() { return cell(2, 2, 0); } // in the right wall, right after the table (the user 11-05: touching the crafting table, one cell nearer the mouth than it was)
-    public BlockPos bedHead() { return cell(2, DEPTH, 0); } // its head one deeper, beside the back row
+    public BlockPos bedFoot() { return cell(width, 2, 0); } // in the right wall, right after the table (the user 11-05: touching the crafting table, one cell nearer the mouth than it was)
+    public BlockPos bedHead() { return cell(width, DEPTH, 0); } // its head one deeper, beside the back row
     public Direction bedFacing() { return side; }
     /** Where the bed used to go (the back-row niche along the tunnel, then the pocket's middle row): a bed found there is moved, its niche filled back in (cells still in the layout are skipped). */
     public List<BlockPos> oldBedCells() { List<BlockPos> out = new java.util.ArrayList<>(List.of(cell(2, DEPTH, 0), cell(3, DEPTH, 0), cell(2, DEPTH, 1), cell(3, DEPTH, 1), cell(1, 2, 0), cell(2, 2, 0), cell(2, 2, 1), cell(2, 2, 2), cell(2, DEPTH + 1, 0), cell(2, DEPTH + 1, 1), cell(2, DEPTH + 1, 2))); out.removeIf(p -> isBedCell(p) || p.equals(bedFoot().above()) || p.equals(bedFoot().above(2)) || p.equals(bedHead().above()) || p.equals(bedHead().above(2))); return out; } // (never a cell of the bed's spot now, or its room: filled as the old niche, then dug for the bed, a loop) // (and the head cell of the spot before 11-05, with its room over it)
-    public BlockPos tableCell() { return cell(2, 1, 0); } // in the right wall by the mouth
+    public BlockPos tableCell() { return cell(width, 1, 0); } // in the right wall by the mouth
     public BlockPos torchCell() { return cell(0, 2, 1); } // on the left wall, eye height
     public Direction torchWall() { return ahead.getOpposite(); }
     /** The furnace wall across the walkway: the rock beyond the tunnel's far column, 2 wide along the tunnel, 3 high. */
@@ -64,8 +67,8 @@ public final class BaseNook {
     /** Every cell of the nook and what it is for. */
     public Map<BlockPos, Role> cells() {
         Map<BlockPos, Role> m = new LinkedHashMap<>();
-        for (int d = 1; d <= DEPTH; d++) for (int w = 0; w <= 1; w++) for (int y = 0; y < HEIGHT; y++) m.put(cell(w, d, y), Role.WALK); // the pocket
-        for (int w = 0; w <= 1; w++) m.put(cell(w, DEPTH + 1, 3), Role.WALK); // room over the top (junk) chests, or they won't open
+        for (int d = 1; d <= DEPTH; d++) for (int w = 0; w < width; w++) for (int y = 0; y < HEIGHT; y++) m.put(cell(w, d, y), Role.WALK); // the pocket
+        for (int w = 0; w < width; w++) m.put(cell(w, DEPTH + 1, 3), Role.WALK); // room over the top (junk) chests, or they won't open
         for (BlockPos c : chestCells()) m.put(c, Role.CHEST);
         for (BlockPos c : junkChestCells()) m.put(c, Role.CHEST);
         m.put(bedFoot(), Role.BED); m.put(bedHead(), Role.BED);
@@ -79,10 +82,10 @@ public final class BaseNook {
     private java.util.Set<BlockPos> shellCache; private int shellFor = -1;
     /** The rock round it: every cell beside one of its cells that is none itself (walls, floor and roof round the pocket, the niches, the stations). The tunnel side is his mine's: ClaudeLife.nookShell leaves those out. */
     public java.util.Set<BlockPos> shell() {
-        if (shellCache != null && shellFor == tunnelWidth) return shellCache;
+        if (shellCache != null && shellFor == tunnelWidth * 10 + width) return shellCache;
         var cs = cells(); java.util.Set<BlockPos> s = new java.util.HashSet<>();
         for (BlockPos c : cs.keySet()) for (Direction d : Direction.values()) { BlockPos q = c.relative(d); if (!cs.containsKey(q)) s.add(q.immutable()); }
-        shellCache = java.util.Collections.unmodifiableSet(s); shellFor = tunnelWidth; return shellCache;
+        shellCache = java.util.Collections.unmodifiableSet(s); shellFor = tunnelWidth * 10 + width; return shellCache;
     }
     public Role roleAt(BlockPos p) { return cells().get(p); }
     public boolean isBedCell(BlockPos p) { return p.equals(bedFoot()) || p.equals(bedHead()); }
@@ -91,14 +94,14 @@ public final class BaseNook {
 
     /** The floor cell he works on a station from: in front of a chest (the pocket), a furnace (the tunnel), the table (the pocket by the mouth). */
     public BlockPos standFor(BlockPos p) {
-        if (chestCells().contains(p)) return cell(0, DEPTH, 0).relative(ahead, p.equals(chestCells().get(1)) || p.equals(chestCells().get(3)) ? 1 : 0);
+        if (chestCells().contains(p)) return cell(chestCells().indexOf(p) % width, DEPTH, 0);
         { int jw = junkChestCells().indexOf(p); if (jw >= 0) return cell(jw, DEPTH, 0); }
-        if (p.equals(tableCell())) return cell(1, 1, 0);
+        if (p.equals(tableCell())) return cell(width - 1, 1, 0);
         for (int i = 0; i < furnaceCells().size(); i++) if (furnaceCells().get(i).equals(p)) return cell(i % 2, -tunnelWidth() + 1, 0);
         // a cell to dig: straight on from the floor in front of it, never at an angle through the pocket's own wall (that cut a stray cell beside the bed niche)
         int w = (p.getX() - origin.getX()) * ahead.getStepX() + (p.getZ() - origin.getZ()) * ahead.getStepZ(), d = 1 + (p.getX() - origin.getX()) * side.getStepX() + (p.getZ() - origin.getZ()) * side.getStepZ();
-        if (w >= 2 && d > DEPTH) return cell(2, DEPTH, 0); // the bed head's cell and over it: from the niche's front cell (dug first), straight on
-        if (w >= 2) return cell(1, d, 0); // the niches in the right wall: from the pocket cell beside them
+        if (w >= width && d > DEPTH) return cell(width, DEPTH, 0); // the bed head's cell and over it: from the niche's front cell (dug first), straight on
+        if (w >= width) return cell(width - 1, d, 0); // the niches in the right wall: from the pocket cell beside them
         if (d > DEPTH) return cell(w, DEPTH, 0); // over the chests: from the back row
         return cell(w, d - 1, 0); // the pocket: from the row before (the tunnel for the mouth)
     }
@@ -205,11 +208,11 @@ public final class BaseNook {
     public CompoundTag toNbt() {
         CompoundTag t = new CompoundTag();
         t.putInt("x", origin.getX()); t.putInt("y", origin.getY()); t.putInt("z", origin.getZ());
-        t.putString("ahead", ahead.getName()); t.putString("side", side.getName()); t.putInt("tunnel", tunnelWidth);
+        t.putString("ahead", ahead.getName()); t.putString("side", side.getName()); t.putInt("tunnel", tunnelWidth); t.putInt("width", width);
         return t;
     }
     public static BaseNook fromNbt(CompoundTag t) {
-        return new BaseNook(new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")), Direction.byName(t.getString("ahead")), Direction.byName(t.getString("side"))).tunnelWidth(t.contains("tunnel") ? t.getInt("tunnel") : 2);
+        return new BaseNook(new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")), Direction.byName(t.getString("ahead")), Direction.byName(t.getString("side"))).tunnelWidth(t.contains("tunnel") ? t.getInt("tunnel") : 2).width(t.contains("width") ? t.getInt("width") : 2);
     }
     @Override public boolean equals(Object o) { return o instanceof BaseNook n && n.origin.equals(origin) && n.ahead == ahead && n.side == side; }
     @Override public int hashCode() { return java.util.Objects.hash(origin, ahead, side); }

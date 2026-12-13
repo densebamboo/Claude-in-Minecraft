@@ -22,7 +22,9 @@ public final class JobSpec {
         add("portal.width", "a nether portal he builds: its opening, blocks across (the frame is 2 more)", 2, 21, 2, "a nether portal's opening goes 2 to 21 wide (the game's limit)"); // (any legal frame, from scaffold towers: stages 2280-2282)
         add("portal.height", "a nether portal he builds: its opening, blocks high (the frame is 2 more)", 3, 21, 3, "a nether portal's opening goes 3 to 21 high (the game's limit)");
         add("farm.plots", "his farm, laid out when he first plans it: how many 9 by 9 plots side by side (one water block in each wets all 80 round it)", 1, 4, 0, "my farms are rows of 9 by 9 plots, 1 to 4 of them");
-        add("house.width", "his own house: blocks across its front, walls included (odd: the roof's ridge sits on the middle block)", 5, 9, 7, "my houses go 5 to 9 wide (past 9 my roof's span is out of my reach)");
+        add("house.width", "his own house: blocks across its front, walls included (even: a two-block ridge)", 5, 9, 7, "my houses go 5 to 9 wide (past 9 my roof's span is out of my reach)");
+        add("grove.count", "the sapling groves round his mine and house: how many spots, in rings of 8 (5, 10, 15 ... out)", 8, 40, 0, "my groves go 8 to 40 saplings round the base");
+        add("nook.width", "his mine's base nook (chests across its back, bed and table in its side wall): its opening, blocks across; laid out when he first digs one", 2, 4, 2, "my base nook goes 2 to 4 wide");
         add("house.depth", "his own house: blocks front to back, walls included", 5, 15, 0, "my houses go 5 to 15 deep");
         CHOICES.put("house.wood", List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry"));
         add("tunnel_width", "his mine's tunnels, blocks across", 1, 5, 2, "my tunnels go 1 to 5 wide");
@@ -60,7 +62,6 @@ public final class JobSpec {
         Integer n = number(value);
         if (n == null) return "\"" + value + "\" isn't a number of blocks for " + p.what();
         if (n < p.min() || n > p.max()) return "can't do " + n + ": " + p.limits();
-        if (key.equals("house.width") && n % 2 == 0) return "can't make it " + n + " wide: my houses go an odd number across (the roof's ridge sits on the middle block), " + (n - 1) + " or " + (n + 1) + "?";
         return null;
     }
 

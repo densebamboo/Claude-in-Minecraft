@@ -35,7 +35,7 @@ final class Enclose {
 
     static String tryBuild(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         String w = st.target() == null ? "" : st.target().toLowerCase(Locale.ROOT).replace('_', ' ');
-        Matcher m = ROUND.matcher(w); if (!m.find()) return straight(g, w, st);
+        Matcher m = ROUND.matcher(w); if (!m.find()) { String p = pen(g, w, st); return p != null ? p : straight(g, w, st); }
         var fields = WatchBuild.fields(g);
         if (fields.isEmpty()) return Hands.refuse("design_build", "design_build " + st.target(), "I can't see their " + m.group(3) + " from here: no farmland in my sight to fit it round (bring me to it, or point at it)");
         WatchBuild.Field f = fields.get(0); double best = Double.MAX_VALUE;
@@ -77,6 +77,22 @@ final class Enclose {
         String what = "a " + ax + " by " + az + " " + id.replace('_', ' ') + " ring " + h + " high round their " + fw + " by " + fd + " field (x " + f.x1() + ".." + f.x2() + ", z " + f.z1() + ".." + f.z2() + ")" + gateAt;
         ClaudeMod.LOGGER.info("[Claude enclose] \"{}\": {}; its 0 0 0 cell at {} {} {}; spec {} (Enclose.tryBuild)", st.target(), what, x0, y0, z0, spec);
         return what + ": designed, building it now";
+    }
+
+    static final Pattern PEN = Pattern.compile("\\b(pen|pens|corral|paddock|enclosure|animal ring|fenced area|fence ring)\\b");
+    /** A pen by their measures ("a 9 by 7 pen for the cows here"): a fence ring that size, a gate in the middle of its front side, put up where they asked as a learned build is (Day to Day 12-13, the audit: the house designer read it as a house; stage 2287). Null: no pen with a size. */
+    static String pen(ClaudeEntity g, String w, Skills.Step st) {
+        if (!PEN.matcher(w).find() || BUILDING.matcher(w).find()) return null;
+        Matcher s = SIZE.matcher(w); if (!s.find()) return null;
+        int ax = Math.max(3, Math.min(32, Integer.parseInt(s.group(1)))), az = Math.max(3, Math.min(32, Integer.parseInt(s.group(2))));
+        String id = BuiltInRegistries.ITEM.getKey(material(w.contains("fenc") ? w : w + " fence", true)).getPath(); if (!id.endsWith("_fence")) id = "oak_fence";
+        String gid = id.replace("_fence", "_fence_gate"); if (BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(gid)) == Items.AIR) gid = "oak_fence_gate";
+        String name = "pen " + ax + " by " + az, sp = name + ": 0.." + (ax - 1) + " 0 0 " + id + "; 0.." + (ax - 1) + " 0 " + (az - 1) + " " + id + "; 0 0 1.." + (az - 2) + " " + id + "; " + (ax - 1) + " 0 1.." + (az - 2) + " " + id + "; " + ((ax - 1) / 2) + " 0 0 " + gid + "[facing=north]";
+        String designed = Design.skill(g, new Skills.Step("design", sp, 1, st.where()));
+        if (designed == null || designed.startsWith("failed")) { ClaudeMod.LOGGER.info("[Claude enclose] the pen's design failed: {} (Enclose.pen)", designed); return designed; }
+        g.skillQueue.addFirst(new Skills.Step("build_blueprint", name, 1, st.where()));
+        ClaudeMod.LOGGER.info("[Claude enclose] \"{}\": a {} by {} {} pen, its gate mid-front, put up {} (Enclose.pen)", st.target(), ax, az, id, st.where());
+        return "a " + ax + " by " + az + " " + id.replace('_', ' ') + " pen with a gate: designed, building it now";
     }
 
     static final Pattern LONG = Pattern.compile("\\b(\\d+)\\s*(?:blocks?\\s+)?(?:long|wide|across)\\b");

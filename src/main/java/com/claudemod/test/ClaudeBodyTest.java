@@ -11659,6 +11659,9 @@ public final class ClaudeBodyTest {
             case 2281: return stPortal(stage, t, c, h, level, mock, 7, 7, true);
             case 2282: return stPortal(stage, t, c, h, level, mock, 21, 21, true);
             case 2283: return st2283(stage, t, c, h, level, mock);
+            case 2284: return st2284(stage, t, c, h, level, mock);
+            case 2285: return st2285(stage, t, c, h, level, mock);
+            case 2286: return st2286(stage, t, c, h, level, mock);
             case 2278: return st2278(stage, t, c, h, level, mock);
             case 2279: return st2279(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
@@ -44223,6 +44226,78 @@ public final class ClaudeBodyTest {
         pass(stage, t, "his house's kit through and the house going up (" + walls + " spruce planks at head height), " + (t[0] - 20) / 20 + " s");
         return true;
     }
+    /** Stage 2284 (Day to Day 12-13, the audit: the nook's 2-wide opening fixed; their nook.width 3, JobSpec): stage 90 with nook.width 3: the pocket 3 wide and 3 deep, the chests across its back joined, the bed and table in the wall past it, six furnaces, nothing else dug. */
+    private static boolean st2284(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+                        if (t[0] == 1) { c.tasks.clear(); c.dropCurrent = true; c.skillQueue.clear(); c.nook = null; c.house = null; c.prefs.put("nook.width", "3"); c.pillarBlocks.clear(); c.attempts.clear(); c.landingCells.clear(); c.notches.clear(); c.myStations.clear(); c.storageChests.clear(); c.prefs.put("mine_model", "legacy"); c.prefs.remove("storage_at"); }
+                        if (t[0] == 10) {
+                            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int yy = -3; yy <= 9; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.STONE);
+                            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int yy = 10; yy <= 13; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.AIR);
+                            c.mineShape = new ClaudeEntity.MineShape(2, 3, 4, 8, 6, "right"); c.mineCells.clear(); c.mineSpine.clear(); c.stairStart = null; c.stairDir = net.minecraft.core.Direction.EAST;
+                            for (int x = 1; x <= 14; x++) { BlockPos p = h.absolutePos(new BlockPos(x, 2, 8)); c.mineSpine.add(p); for (int z = 8; z <= 9; z++) for (int yy = 0; yy < 3; yy++) { BlockPos q = h.absolutePos(new BlockPos(x, 2 + yy, z)); h.setBlock(new BlockPos(x, 2 + yy, z), Blocks.AIR); c.mineCells.add(q); } } // a flat tunnel 2 wide, 3 high, east along z 8..9
+                            c.mineFace = h.absolutePos(new BlockPos(14, 2, 8));
+                            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.CHEST, 10)); c.getInventory().add(new ItemStack(Items.WHITE_BED)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.TORCH, 8)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16));
+                            BlockPos at = h.absolutePos(new BlockPos(3, 2, 8)); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                            String r = com.claudemod.director.ClaudeLife.nookNow(c, level);
+                            check(r != null && c.nook != null, "nook: nothing started (" + r + ")");
+                            ClaudeMod.LOGGER.info("[Claude test] stage 2284: {} -> {}", c.nook, r);
+                        }
+                        if (t[0] > 10) {
+                            if (t[0] % 60 == 0 && c.tasks.isEmpty() && c.currentTask == null) com.claudemod.director.ClaudeLife.nookNow(c, level); // (live: the store skill and the upkeep tick)
+                            boolean idle = c.tasks.isEmpty() && c.currentTask == null;
+                            if (c.nook != null && c.nook.complete(level) && idle) {
+                                var n = c.nook;
+                                check(level.getBlockState(n.chestCells().get(0)).getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE, "nook: the bottom chests didn't join (" + level.getBlockState(n.chestCells().get(0)) + ")");
+                                check(n.width() == 3 && level.getBlockState(n.chestCells().get(3)).getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE, "nook: the top chests didn't join (" + level.getBlockState(n.chestCells().get(2)) + ")");
+                                int furn = 0; for (BlockPos f : n.furnaceCells()) if (level.getBlockState(f).is(Blocks.FURNACE)) furn++;
+                                check(furn == 6, "nook: " + furn + " furnaces of 6");
+                                int tunnelOpen = 0; for (BlockPos q : c.mineCells) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) tunnelOpen++;
+                                check(tunnelOpen == c.mineCells.size(), "nook: " + (c.mineCells.size() - tunnelOpen) + " tunnel cell(s) blocked");
+                                java.util.List<BlockPos> stray = new java.util.ArrayList<>(); for (BlockPos p : BlockPos.betweenClosed(h.absolutePos(new BlockPos(0, 2, 0)), h.absolutePos(new BlockPos(15, 9, 15)))) if (level.getBlockState(p).isAir() && !c.mineCells.contains(p) && !n.touches(p)) stray.add(p.immutable());
+                                check(stray.isEmpty(), "nook: " + stray.size() + " block(s) dug outside the nook and the tunnel: " + stray + " (nook origin " + n.origin.toShortString() + ")");
+                                check(c.storageChests.contains(n.chestCells().get(0)), "nook: the chests aren't his storage");
+                                int open3 = 0; for (int w0 = 0; w0 < 3; w0++) for (int d0 = 1; d0 <= 3; d0++) if (level.getBlockState(n.cell(w0, d0, 0)).getCollisionShape(level, n.cell(w0, d0, 0)).isEmpty()) open3++; check(open3 == 9, "nook: " + open3 + " of its 9 floor cells open (3 wide, 3 deep)"); c.prefs.remove("nook.width");
+                                pass(stage, t, "his base nook built 3 wide from his pack: 3-wide mouth, double chests in the back wall, bed, table, torch, 6 furnaces across (" + t[0] + " ticks)");
+                            } else if (t[0] >= 4000) check(false, "nook: not done in 200 s: " + (c.nook == null ? "no nook" : c.nook.stage(level) + " missing " + c.nook.missing) + " tasks=" + c.tasks + " now=" + c.currentTask + " he's at " + c.blockPosition().toShortString());
+                        }
+                    
+        return true;
+    }
+    /** Stage 2285 (Day to Day 12-13, the audit: an even house width was refused, "7 or 9?"; a player builds it with a two-block ridge): his designed house asked 8 wide and 7 deep of spruce, everything on him: its walls 8 by 7 at head height. */
+    private static boolean st2285(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 13));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); BlockPos you = h.absolutePos(new BlockPos(9, 2, 13)); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); level.setDayTime(1000);
+            c.house = null; c.prefs.put("house_model", "designed"); var sp = new com.google.gson.JsonArray(); for (String[] kv : new String[][] {{"house.width", "8"}, {"house.depth", "7"}, {"house.wood", "spruce"}}) { var it = new com.google.gson.JsonObject(); it.addProperty("key", kv[0]); it.addProperty("value", kv[1]); sp.add(it); } com.claudemod.director.ClaudeLife.standing(c, sp);
+            for (int k = 0; k < 3; k++) c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            c.getInventory().add(new ItemStack(Items.SPRUCE_STAIRS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_SLAB, 32)); c.getInventory().add(new ItemStack(Items.SPRUCE_DOOR, 2)); c.getInventory().add(new ItemStack(Items.GLASS_PANE, 16)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.FURNACE)); c.getInventory().add(new ItemStack(Items.CHEST, 2));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_my_place", "", 1)); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (level.getDayTime() % 24000 > 11000) level.setDayTime(1000);
+        if (t[0] < 20) return true;
+        int x0 = 99, x1 = -1, z0 = 99, z1 = -1; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) { var s = level.getBlockState(h.absolutePos(new BlockPos(x, 3, z))); if (s.isAir() || s.is(Blocks.BARRIER) || s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH)) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+        int wx = x1 < 0 ? 0 : x1 - x0 + 1, wz = z1 < 0 ? 0 : z1 - z0 + 1; boolean good = wx == 8 && wz == 7 || wx == 7 && wz == 8;
+        String ln = c.lastSkillLine == null ? "" : c.lastSkillLine;
+        if (!good && !(ln.contains("build_my_place") && (ln.contains("done") || ln.contains("failed"))) && t[0] < 20 + 20 * 360) return true;
+        c.prefs.remove("house.width"); c.prefs.remove("house.depth"); c.prefs.remove("house.wood"); c.prefs.remove("house_model"); c.house = null;
+        hEnd(c, level, me); flatBox(h);
+        check(good, "their house 8 by 7: its walls " + wx + " by " + wz + " at head height: last \"" + ln + "\"");
+        pass(stage, t, "his house's walls 8 by 7 (an even width, a two-block ridge), " + (t[0] - 20) / 20 + " s");
+        return true;
+    }
+    /** Stage 2286 (Day to Day 12-13, the audit: his groves were fixed rings, 2 or 3 of 8; their grove.count 32, JobSpec): on a barren 49 by 49 grass base round his mine's top, the grove spots planned are 32. */
+    private static boolean st2286(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42286, 150, 42686);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 2; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] == 1) { baseStageReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { basePlatform(level, o, 24); c.stairStart = o; c.blueprint = null; c.house = null; c.prefs.put("grove.count", "32"); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] < 30) return true;
+        int n = com.claudemod.director.ClaudeLife.mineGrove(c, level).size();
+        c.prefs.remove("grove.count"); c.stairStart = null;
+        check(n == 32, "their grove.count 32: " + n + " grove spot(s) planned round his mine's top");
+        pass(stage, t, n + " grove spots planned round his mine's top");
+        return true;
+    }
     private static int s2270At;
     private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));
@@ -45345,6 +45420,13 @@ public final class ClaudeBodyTest {
                     String ln45 = c.lastSkillLine == null ? "" : c.lastSkillLine;
                     if ((wx == 9 && wz == 7 || wx == 7 && wz == 9) && spruce >= 10) done = "the walls " + wx + " by " + wz + " at head height, " + spruce + " spruce block(s) in them";
                     else if (hIdle(c) && wx > 0 && (ln45.contains("done") || ln45.contains("failed"))) { ClaudeMod.LOGGER.info("[Claude bench] request 45: done building, walls {} by {} at head height, {} spruce (wanted 9 by 7, spruce): last \"{}\"", wx, wz, spruce, c.lastSkillLine); rqPhase = 3; } } }
+            case 49 -> { prompt = "build a 9 by 7 pen for my cows right here"; limit = 180; // (block by block: a fence ring 9 by 7 with a gate in it)
+                plan = hSteps("design_build", "a 9 by 7 pen for the cows", 1); plan.get(0).getAsJsonObject().addProperty("where", "near_them");
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(8, 2, 14)), you = h.absolutePos(new BlockPos(8, 2, 13)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.OAK_FENCE, 48)); c.getInventory().add(new ItemStack(Items.OAK_FENCE_GATE, 2)); }
+                if (rqT0 > 0 && t[0] % 20 == 0) { int x0 = 99, x1 = -1, z0 = 99, z1 = -1, gates = 0, fences = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) { var s = level.getBlockState(h.absolutePos(new BlockPos(x, 2, z))); if (s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) gates++; else if (s.getBlock() instanceof net.minecraft.world.level.block.FenceBlock) fences++; else continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+                    int wx = x1 < 0 ? 0 : x1 - x0 + 1, wz = z1 < 0 ? 0 : z1 - z0 + 1;
+                    if ((wx == 9 && wz == 7 || wx == 7 && wz == 9) && gates >= 1 && fences + gates == 28) done = "a " + wx + " by " + wz + " fence ring, " + fences + " fences and " + gates + " gate";
+                    else if (hIdle(c) && fences > 0 && t[0] - rqT0 > 20 * 20) { ClaudeMod.LOGGER.info("[Claude bench] request 49: {} by {}, {} fences, {} gate(s): last \"{}\"", wx, wz, fences, gates, c.lastSkillLine); rqPhase = 3; } } }
             case 47, 48 -> { // a big portal on request (the user 12-13 11:15: "if I ask him to build a giant portal ... he should"): the obsidian counted, what's short said with its time (the builds are stages 2281, 2282)
                 prompt = id == 47 ? "build me a giant nether portal" : "build a 10 by 10 portal here"; limit = 40; String need = id == 47 ? "84 obsidian" : "40 obsidian";
                 plan = hSteps("build_portal", id == 47 ? "giant" : "10 by 10", 1);

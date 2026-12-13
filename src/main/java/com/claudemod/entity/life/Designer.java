@@ -103,7 +103,7 @@ public final class Designer {
         if (ask.containsKey("roof") && !ask.containsKey("roof_block")) p.remove("roof_block");
         boolean storage = !"no".equals(ask.get("storage"));
         int mine = ask.containsKey("mine") ? Math.max(1, Math.min(3, Integer.parseInt(ask.get("mine")))) : 0; // the house takes in his mine's door: a room behind the storage room, its back wall open onto the door, that wide
-        int w = ask.containsKey("w") ? Integer.parseInt(ask.get("w")) : 7; rnd.nextBoolean(); if (w % 2 == 0) w++; w = Math.max(5, w); // shortcut: 7 across and 3 high unless asked: the span and height whose roof his hands reach from his towers and its own courses; wider and taller once the walk up onto a high roof is reliable
+        int w = ask.containsKey("w") ? Integer.parseInt(ask.get("w")) : 7; rnd.nextBoolean(); if (w % 2 == 0 && !ask.containsKey("w")) w++; w = Math.max(5, w); // (an even width asked for is built: the gable's two top courses meet back to back, a two-block ridge; Day to Day 12-13, stage 2285) // shortcut: 7 across and 3 high unless asked: the span and height whose roof his hands reach from his towers and its own courses; wider and taller once the walk up onto a high roof is reliable
         int rows = mine == 0 && ask.containsKey("rows") ? Math.max(2, Math.min(3, Integer.parseInt(ask.get("rows")))) : 2; // chest pairs down each side of the storage room: a third when his stores need it
         int living = rnd.nextBoolean() ? 6 : 7, d = ask.containsKey("d") ? Math.max(5, Integer.parseInt(ask.get("d"))) : (storage ? living + 2 * rows + 1 : living) + (mine > 0 ? 4 : 0);
         if (ask.containsKey("d")) { storage = storage && d >= 11; living = storage ? d - 5 : d; mine = 0; }

@@ -6536,9 +6536,9 @@ public final class ClaudeLife {
             int across = 1; BlockPos f = a.relative(side.getOpposite()); // the tunnel's width, for the furnace wall across it
             while (across < 6 && (level.getBlockState(f).getCollisionShape(level, f).isEmpty() || isMineCell(g, f))) { f = f.relative(side.getOpposite()); across++; }
             across--; // (cells of tunnel between the two walls)
-            { var cand = new com.claudemod.entity.life.BaseNook(a, ahead, side).tunnelWidth(Math.max(1, across)); BlockPos dd = nookByDeepDark(g, cand);
+            { var cand = new com.claudemod.entity.life.BaseNook(a, ahead, side).tunnelWidth(Math.max(1, across)).width(com.claudemod.entity.life.JobSpec.get(g, "nook.width")); BlockPos dd = nookByDeepDark(g, cand);
               if (dd != null) { nookSay(g, "site", "[Claude nook] no nook at the foot of his stairs (" + cand.mouth().toShortString() + "): the deep dark he knows at " + dd.toShortString() + " is within 8 of it; the mine goes on away from it first (ClaudeLife.nookBuild)"); return null; } }
-            g.nook = new com.claudemod.entity.life.BaseNook(a, ahead, side).tunnelWidth(Math.max(1, across));
+            g.nook = new com.claudemod.entity.life.BaseNook(a, ahead, side).tunnelWidth(Math.max(1, across)).width(com.claudemod.entity.life.JobSpec.get(g, "nook.width")); // (their nook.width, JobSpec; stage 2284)
             for (var e : g.nook.cells().entrySet()) { if (e.getValue() == com.claudemod.entity.life.BaseNook.Role.TABLE || e.getValue() == com.claudemod.entity.life.BaseNook.Role.FURNACE) g.notches.add(e.getKey()); else g.landingCells.add(e.getKey()); } // his to cut, never patched shut
             g.notches.addAll(g.nook.chestCells());
             storageCols().clear(); storageCols().add(g.nook.chestCells().get(0)); storageCols().add(g.nook.chestCells().get(1));
@@ -6856,7 +6856,7 @@ public final class ClaudeLife {
         List<BlockPos> out = new ArrayList<>();
         if (anchor == null || !level.isLoaded(anchor)) return out;
         boolean barren = findNear(level, anchor, 32, b -> b.is(BlockTags.LOGS)) == null; // plains, a desert edge: more spots, the user's steady supply
-        int[] rings = barren ? new int[] {5, 10, 15} : new int[] {5, 10}; // (5 and 8 put two diagonal spots 2.8 apart once rounded)
+        int want = com.claudemod.entity.life.JobSpec.get(g, "grove.count", 0), nr = want > 0 ? (want + 7) / 8 : barren ? 3 : 2; int[] rings = new int[nr]; for (int i = 0; i < nr; i++) rings[i] = 5 * (i + 1); // (5 and 8 put two diagonal spots 2.8 apart once rounded) (their grove.count: as many rings of 8 as it takes, JobSpec; stage 2286)
         for (int r : rings) for (int k = 0; k < 8; k++) {
             double a = Math.toRadians(k * 45);
             int x = anchor.getX() + (int) Math.round(Math.cos(a) * r), z = anchor.getZ() + (int) Math.round(Math.sin(a) * r);

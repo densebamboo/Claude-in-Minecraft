@@ -363,7 +363,7 @@ public final class Highway {
         List<BlockPos> todo = new ArrayList<>(), dig = new ArrayList<>();
         for (BlockPos q : lay) {
             if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE) || keep(level, q)) continue;
-            if (solid(level, q)) { boolean lavaBehind = false; for (Direction d : Direction.values()) if (!own.contains(q.relative(d)) && !lay.contains(q.relative(d)) && lava(level, q.relative(d))) lavaBehind = true;
+            if (!level.getBlockState(q).canBeReplaced()) { boolean lavaBehind = false; for (Direction d : Direction.values()) if (!own.contains(q.relative(d)) && !lay.contains(q.relative(d)) && lava(level, q.relative(d))) lavaBehind = true;
                 if (lavaBehind) continue; // (it holds lava back: kept, not opened to swap)
                 dig.add(q); }
             todo.add(q); }
@@ -384,15 +384,16 @@ public final class Highway {
         for (BlockPos q : own) for (Direction d : Direction.values()) { BlockPos n = q.relative(d); if (!own.contains(n) && d != r.dir().getOpposite() && !(d == Direction.DOWN && floor.contains(q)) && lava(level, n)) seal.add(n.immutable()); } // (lava under the floor stays under it: no seal, live 04:11 11-09 129,58,513 had no face and held the row, review 198) // (not behind: that's the row he stands on, built)
         for (BlockPos q : seal) { out.add(new Task.Place(q, plug)); if (plug == BLOCK) placed++; c[0]++; } // (lava plugs: netherrack, never the highway's deepslate)
         for (BlockPos q : walk) { if (lava(level, q)) { out.add(new Task.Place(q, plug)); out.add(new Task.Break(q)); if (plug == BLOCK) placed++; c[1]++; } else if (solid(level, q)) { out.add(new Task.Break(q)); c[1]++; } }
-        for (BlockPos f : floor) { var st = level.getBlockState(f); if (st.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE)) continue; if (solid(level, f)) { out.add(new Task.Break(f)); c[1]++; } out.add(new Task.Place(f, BLOCK)); placed++; c[2]++; }
+        for (BlockPos f : floor) { var st = level.getBlockState(f); if (st.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE)) continue; if (!st.canBeReplaced()) { out.add(new Task.Break(f)); c[1]++; } out.add(new Task.Place(f, BLOCK)); placed++; c[2]++; } // (whatever nothing goes in on comes out first, a plant too: a crimson fungus is no solid, the floor's place was refused on it 4 times and the row held till his head dug it, live 05:30:57 12-13 at 601,63,-26; stage 2325)
         if (sh == Shell.FRAME) { List<Task> fr = new ArrayList<>(); placed += frameTasks(level, r, lo, hi, fr, c); for (Task k : fr) if (!(k instanceof Task.Place p0 && seal.contains(p0.pos()))) out.add(k); }
         else if (sh == Shell.PATCH) for (BlockPos q : shell(r, lo, hi)) { // inside the tunnel the rock stays: only a hole in it gets shell (the user 11-07: "anything that doesnt need patching he can just do the floor")
             if (seal.contains(q) || solid(level, q) || lava(level, q)) continue;
+            if (!level.getBlockState(q).canBeReplaced()) { out.add(new Task.Break(q)); c[1]++; }
             out.add(new Task.Place(q, BLOCK)); placed++; c[3]++;
         }
         out.add(new Task.GoTo(r.centre().above(), 0.6));
         if (!tunnel) for (int o : new int[] {lo - 1, hi + 1}) { BlockPos q = r.centre().relative(right, o).above().immutable(); // (from the row: the last row's rail beside it is its anchor, the first gets a footing)
-            if (!solid(level, q) && railWhy(level, r, o) != null) { out.add(new Task.Place(q, BLOCK)); placed++; c[3]++; } }
+            if (!solid(level, q) && railWhy(level, r, o) != null) { if (!level.getBlockState(q).canBeReplaced()) { out.add(new Task.Break(q)); c[1]++; } out.add(new Task.Place(q, BLOCK)); placed++; c[3]++; } }
         return placed;
     }
 

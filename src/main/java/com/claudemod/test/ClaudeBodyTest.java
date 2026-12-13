@@ -11532,6 +11532,7 @@ public final class ClaudeBodyTest {
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
             case 2324: return st2324(stage, t, c, h, level, mock);
+            case 2325: return st2325(stage, t, c, h, level, mock);
             case 2323: return st2323(stage, t, c, h, level, mock);
             case 2322: return st2322(stage, t, c, h, level, mock);
             case 2321: return st2321(stage, t, c, h, level, mock);
@@ -47778,6 +47779,42 @@ public final class ClaudeBodyTest {
         }
         if (t[0] > s2324T0 + 20 * 120) { com.claudemod.llm.ClaudeApi.testHead = null; com.claudemod.entity.life.Watchdog.linesInTests = false; check(false, "the undo scene stood at phase " + s2324Ph + " for 2 min (the block " + (solid ? "in" : "out") + ")"); }
         } catch (AssertionError e) { com.claudemod.llm.ClaudeApi.testHead = null; com.claudemod.entity.life.Watchdog.linesInTests = false; throw e; }
+        return true;
+    }
+    /** The open ground of stages 2325-2326: netherrack under y 0, air over it, his lit portal at o (2 wide along x), him in front of it with a full pack. */
+    private static void s2325Ground(ServerLevel nl, ClaudeEntity c, BlockPos o) {
+        for (int x = -6; x <= 6; x++) for (int z = -4; z <= 16; z++) for (int y = -3; y <= 7; y++) nl.setBlock(o.offset(x, y, z), (y < 0 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+        for (int x = -1; x <= 2; x++) for (int y = -1; y <= 3; y++) nl.setBlock(o.offset(x, y, 0), x == -1 || x == 2 || y == -1 || y == 3 ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2 | 16);
+        nsKit(c); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+        c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 1.5, 0f, 0f);
+        com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o, "him", "lit");
+    }
+    /** Stage 2325 (live World 20 12-13 05:30:57-05:31:37 at 601,63,-26): a crimson fungus in a floor cell of his highway. Not solid, so the row's tasks only placed there: doPlace refused it 4 times ("the cell's filled already, crimson fungus there"), the gate held the place, the highway stood at that row till his head dug the fungus (dig_at), and the highway's fill after that dig read as a fight, "Primitives.digAt digs it out, Highway.skill fills it back": a real stuck, asked. Here: open rows over netherrack from his portal, a crimson fungus on nylium in a floor cell of row 3: the highway digs it and lays the floor, its own job, no refused place, no fight. Red on main: that floor never laid. */
+    private static int s2325T;
+    private static boolean st2325(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); var W = com.claudemod.entity.life.Watchdog.recentKinds;
+        BlockPos o = new BlockPos(12200, 64, 8320), f = o.offset(0, -1, 3);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); W.clear(); com.claudemod.entity.life.Watchdog.linesInTests = true; s2325T = 0; }
+        nsTick(nl, c, o, t);
+        try {
+        if (t[0] == 10) { s2325Ground(nl, c, o); nl.setBlock(f.below(), Blocks.CRIMSON_NYLIUM.defaultBlockState(), 2); nl.setBlock(f, Blocks.CRIMSON_FUNGUS.defaultBlockState(), 2); }
+        if (t[0] == 20) { c.skillQueue.clear(); c.tasks.clear(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_highway", o.getX() + " " + o.getY() + " " + (o.getZ() + 10), 1); ClaudeMod.LOGGER.info("[Claude test] 2325 build_highway: {}", r); s2325T = t[0]; }
+        if (t[0] > 20) { c.nextPlanTick = c.tickCount + 20 * 600; if (c.skillQueue.stream().noneMatch(q -> q.skill().equals("build_highway"))) c.skillQueue.removeIf(q -> !q.skill().equals("build_highway")); }
+        if (t[0] > 20 && t[0] % 20 == 0) {
+            boolean laid = nl.getBlockState(f).is(Blocks.COBBLED_DEEPSLATE); int rows = 0; StringBuilder got = new StringBuilder();
+            for (int z = 2; z <= 6; z++) { boolean ok = nl.getBlockState(o.offset(0, -1, z)).is(Blocks.COBBLED_DEEPSLATE) && nl.getBlockState(o.offset(1, -1, z)).is(Blocks.COBBLED_DEEPSLATE); if (ok) rows++; got.append(z).append(ok ? ":laid " : ":- "); }
+            if (laid && rows >= 5 || t[0] >= s2325T + 20 * 60) {
+                String w = W.toString(); String at = nl.getBlockState(f).getBlock().getName().getString(); c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.Watchdog.linesInTests = false;
+                for (int x = -6; x <= 6; x++) for (int z = -4; z <= 16; z++) for (int y = -3; y <= 7; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+                com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+                check(laid, "the highway's floor at " + f.toShortString() + " with a crimson fungus in it not laid in " + (t[0] - s2325T) / 20 + " s (" + at + " there); rows " + got + "; filed " + w);
+                check(rows >= 5, "rows 2-6 of the highway not all laid in " + (t[0] - s2325T) / 20 + " s: " + got);
+                check(!w.contains("CONFLICT") && !w.contains("PLACE_REPEAT") && !w.contains("TRIP"), "the fungus row: filed " + w + " (last " + com.claudemod.entity.life.Watchdog.lastIncident + ")");
+                nsHome(c, h, level); pass(stage, t, "the fungus in the highway's floor dug and the floor laid on, rows " + got + "in " + (t[0] - s2325T) / 20 + " s, filed " + w);
+            }
+        }
+        } catch (AssertionError e) { com.claudemod.entity.life.Watchdog.linesInTests = false; throw e; }
         return true;
     }
     private static int s1828Seen;

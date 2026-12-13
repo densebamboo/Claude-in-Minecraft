@@ -548,6 +548,7 @@ public final class ActionPath {
         int digAirRefused; // arrivals turned down: the dig there under water and the swim back longer than his air
         int airRefused, swimCap; // moves turned down as a longer swim under water than his air allows; that limit
         float hurtNow; // the HP the drops on the way to the node being expanded took (no regen counted)
+        final boolean clutch; // a water bucket on him outside the Nether: a fall of 6+ onto a solid top is his MLG's (ClaudeLife.mlg), the drop priced by its miss, not its damage
         final float hp, margin; final double hpPrice; // his health now; the HP he keeps after any drop (Leaps.margin); what an HP is worth to him now (Leaps.hpPrice: dear when he can't regen it)
         final java.util.Map<String, String> refused = new java.util.LinkedHashMap<>(); // drops / jumps turned down, and why
         final Map<BlockPos, String> bent = new HashMap<>(); // MAY_BEND: cells a soft rule of his kept, with the rule
@@ -587,7 +588,7 @@ public final class ActionPath {
         Costs(ClaudeEntity g, ServerLevel level, boolean canPlace, Mode mode, Map<BlockPos, Integer> failedAt, int now) {
             this.nether = level.dimensionType().ultraWarm(); this.digWorld = com.claudemod.entity.life.Weights.w("path.nether_dig_world", 7); this.putWorld = com.claudemod.entity.life.Weights.w("path.nether_put_world", 18); // (a dig matches NetherRoute's ~1.6 s a netherrack cell: the two planners priced it 1.5 and 9 walk-steps)
             this.g = g; this.level = level; this.canPlace = canPlace; this.mode = mode; this.failedAt = failedAt; this.now = now;
-            this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g);
+            this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g); this.clutch = !level.dimensionType().ultraWarm() && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
             this.maxPuts = !canPlace ? 0 : moveBlocks(g); this.fireProof = !canPlace ? 0 : maxPuts - spareWood(g); // (what scaffoldBlock picks from, its wood fallback too: 2 netherrack and 67 logs planned "2 blocks to put", no way up off his bridge, death 109 11-07, stage 1004: netherrack and blackstone too, or a Nether way with only those on him planned no block put down)
             this.owner = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
             this.bp = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
@@ -794,12 +795,14 @@ public final class ActionPath {
                 if (why == null && bs(f.land()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) why = "powder snow where he'd land (no damage, but it freezes him and holds him)";
                 if (why == null && !water(f.land()) && hurts(f.land())) why = "the landing hurts (" + bs(f.land()).getBlock().getName().getString() + " on " + bs(f.land().below()).getBlock().getName().getString() + ")";
                 if (why == null && !seesLanding(feet, d, f.land())) why = "he can't see the landing from the lip";
-                float left = hp - hurtNow - f.hp();
+                boolean clutched = clutch && f.down() >= 6 && !water(f.land()) && bs(f.land().below()).isFaceSturdy(level, f.land().below(), Direction.UP); // (water placed on the landing's top as he comes down: the fall does nothing; live 17:13-17:28 12-12 World 20 he stood on his own floating block 35 up with a water bucket, every drop "0 after, under the 6 he keeps", 15 min; stage 2312)
+                float fhp0 = clutched ? 0f : f.hp();
+                float left = hp - hurtNow - fhp0;
                 if (why == null && left < margin) why = (hurtNow > 0 ? Leaps.fmt(hp - hurtNow) + " HP by then" : "he's at " + Leaps.fmt(hp)) + ": " + (int) Math.max(0, left) + " after, under the " + (int) margin + " he keeps";
                 if (why != null) { refuse(what, Leaps.cost(f) + ": " + why); continue; }
-                double cost = 1.2 + f.down() * 0.05 + hpCost(f.hp()) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? com.claudemod.entity.life.Weights.w("path.trample", 40) : 0);
+                double cost = 1.2 + f.down() * 0.05 + hpCost(fhp0) + (clutched ? com.claudemod.entity.life.Weights.w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? com.claudemod.entity.life.Weights.w("path.trample", 40) : 0);
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av;
-                List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, f.down(), f.hp(), cost));
+                List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, f.down(), fhp0, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
             }
             // the floor in front of him dug out and dropped through (live 05:02 11-09, review 116: a 1-thick soul-soil floor over a hollow, his goal on its bottom 10 down, "no way with every planner"; review 91 the same over a hall to his road): the block under the cell ahead dug, the fall into what's under it priced like any drop; the leap looks down the open hole before he steps off (Leaps.drop)

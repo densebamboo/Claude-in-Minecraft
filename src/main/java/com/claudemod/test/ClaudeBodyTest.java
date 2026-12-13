@@ -11526,6 +11526,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2312: return st2312(stage, t, c, h, level, mock);
             case 2310: return st2310(stage, t, c, h, level, mock);
             case 2311: return st2311(stage, t, c, h, level, mock);
             case 2308: return st2308(stage, t, c, h, level, mock);
@@ -46452,6 +46453,31 @@ public final class ClaudeBodyTest {
             check(!more.startsWith("done"), "strip_mine cobble x96 with 41 cobblestone and 115 cobbled deepslate on him: \"" + more + "\"");
             check(held.startsWith("done: already have 41 cobblestone"), "strip_mine cobble x41 with 41 cobblestone on him: \"" + held + "\"");
             pass(stage, t, "x96: \"" + more + "\"; x41: \"" + held + "\""); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2312: stranded high with a water bucket, he drops and clutches. Live 17:13-17:28 12-12 World 20: on his own birch log at 267, 102, -205, the tower under it gone, 35 up over grass, a water bucket on him: every drop refused ("0 after, under the 6 he keeps"), the descent's dig refused ("never cut from under his own"), 15 min stood there. Here: one block 30 up over flat ground, him on it with a water bucket, a walk to the ground 6 off: down inside 20 s, alive and unhurt. */
+    private static int s2312T0;
+    private static boolean st2312(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos g0 = h.absolutePos(new BlockPos(8, 2, 8)), top = g0.above(30), goal = g0.offset(6, 0, 0);
+        if (t[0] == 1) { flatBox(h); lnReset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) {
+            level.setDayTime(3000); level.setBlock(top.below(), Blocks.BIRCH_LOG.defaultBlockState(), 3);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(top.getX() + 0.5, top.getY(), top.getZ() + 0.5); c.fallDistance = 0;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 1.5)); s2312T0 = t[0]; }
+        if (t[0] > 20) {
+            boolean down = c.onGround() && c.getY() < g0.getY() + 2;
+            if (down && c.currentTask == null && c.tasks.isEmpty() || !c.isAlive() || t[0] - s2312T0 >= 20 * 20) {
+                int secs = (t[0] - s2312T0) / 20; float hp = c.getHealth(); boolean alive = c.isAlive(); String at = c.blockPosition().toShortString();
+                level.setBlock(top.below(), Blocks.AIR.defaultBlockState(), 2); c.prefs.remove("stay_close"); c.tasks.clear(); c.currentTask = null;
+                check(alive && down, "stranded 30 up on one block with a water bucket: not down in " + secs + " s (at " + at + ", alive " + alive + ")");
+                check(hp >= 18, "down, but hurt: health " + hp + " (the clutch should take the fall)");
+                pass(stage, t, "down from 30 up in " + secs + " s by a clutch, health " + hp); return true;
+            }
         }
         return true;
     }

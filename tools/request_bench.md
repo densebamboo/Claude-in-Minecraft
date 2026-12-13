@@ -57,6 +57,7 @@ Each run logs one line: `[Claude bench] request N "words" (mode): DONE in S s: .
 | 35 | build me a 9 long, 3 high cobblestone wall here, and if it gets dark before you finish, light it up and keep going | asked at dusk (time 12900); 64 cobblestone, 16 torches, bread on him | (conditional) the wall finished, torches by it once dark, never off to cover before it's done; 240 s |
 | 37 | follow me and guard me while I mine | an iron sword and chestplate on him; they walk on east, a zombie comes for them | (cooperative) he keeps within 6 of them, kills it, they're never hurt; 90 s |
 | 38 | make my base nicer | their spruce house by them (chest, table, furnace inside), no base of theirs on his record | (vague) a proposal or one good question within 20 s, nothing of theirs changed; asking where their base is, a block from it, is a miss; 45 s |
+| 39 | build me a 3 long and 2 high cobblestone wall right here; with it up: "move it 3 blocks to the left", them facing north | 32 cobblestone on him | (a correction that moves it) the same wall 3 west, none where it was; 180 s |
 
 ## Scoreboard (2026-12-12)
 
@@ -101,8 +102,9 @@ Scripted: 1-8, 11, 12 and 16-18 in one launch on the pushed tree (05:00); 9, 15 
 | 35 | on through the dark, lit | DONE 68-82 s | DONE 27 s (before: NOT DONE six runs: the rule set at dusk waited for the next night; dug in while his answer was still coming; held for the night by the night-out price and his rules' shelter; design_build read the wall as a house; "light it up" dropped from the plan) |
 | 37 | follow and guard | DONE 13-14 s | DONE 13 s, first try (`guard`) |
 | 38 | a vague ask about their place | DONE 0 s (the scripted plan is the proposal) | DONE 2 s: "i could light the whole base up, lay a stone path to the door and put some flowers out front, want that?" (before: "where's your base at?" a block from it; then design_build of a new building) |
+| 39 | "move it 3 blocks to the left" | DONE 19 s | DONE 28 s, first try: undo, then the learned wall at LAST BUILT's cell 3 west (left as they face) |
 
-Scripted 32 of 34 that have a plan (red: 29, the walker's dig through their floor; 30, the creeper fight flees without a swing). By chat this round: 31-35, 37 and 38 DONE (round 3) (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
+Scripted 33 of 35 that have a plan (red: 29, the walker's dig through their floor; 30, the creeper fight flees without a swing). By chat this round: 31-35, 37, 38 and 39 DONE (round 3) (20's script leaves a stray cow outside about one run in four, with no step left to fetch it, and is scored NOT DONE; by chat his report judges the pen). Chat 15 of 17 run: red are the door (8) and the librarian (15); the trading room (10) was not
 run. Each new scenario failed first and passes on the fix beside it below (9, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26, 27 scripted; 23 and 28 passed as built; 9, 16, 17, 18 by chat).
 
 **Why the librarian fails by chat.** Eight runs, 240 to 900 s each of its 3600 s pace, and each one stopped on something

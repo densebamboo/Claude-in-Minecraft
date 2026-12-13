@@ -12541,6 +12541,22 @@ public final class ClaudeLife {
         for (double s = 0; s <= len; s += 0.5) { Vec3 p = len < 1e-6 ? a : a.lerp(b, s / len); if (inFoot.test(BlockPos.containing(p.x, houseOut.getY(), p.z))) return false; }
         return com.claudemod.entity.life.Perception.clear(level, a, b);
     }
+    /** A designed house of his whose roof clashes with its walls (stone stairs over plank walls, World 20's cobblestone roof on an oak house: the user 12-13) is re-roofed in its walls' wood, priced: the blocks to swap and the logs they take against living with a base that doesn't look like his (house.palette_clash_s). */
+    static void hbRoofMatch(ClaudeEntity g, ServerLevel level, HouseBlueprint h) {
+        if (h.design == null) return; String wall = h.palette("wall"), roof = h.palette("roof"), wood = h.palette("wood");
+        if (wall == null || roof == null || wood == null || !wall.endsWith("_planks") || roof.startsWith(wood + "_") || !(roof.contains("cobble") || roof.contains("stone") || roof.contains("deepslate") || roof.contains("brick"))) return;
+        int cells = 0; for (var e : h.plan().entrySet()) if (h.roleAt(e.getKey()) == HouseBlueprint.Role.ROOF) cells++;
+        Integer said = roofSaid().get(g.getUUID()); if (said != null && g.tickCount - said < 20 * 600) return; roofSaid().put(g.getUUID(), g.tickCount);
+        int logs = (cells + 3) / 4; // (4 stairs a log, as planks: 6 planks make 4 stairs)
+        var redo = com.claudemod.entity.life.Decide.Option.of("re-roof it in " + wood, cells * com.claudemod.entity.life.Weights.w("house.reroof_block_s", 2) + logs * com.claudemod.entity.life.Weights.w("house.log_s", 3), cells + " roof block(s) swapped, ~" + logs + " " + wood + " log(s)");
+        var keep = com.claudemod.entity.life.Decide.Option.of("keep the " + roof.replace('_', ' '), com.claudemod.entity.life.Weights.w("house.palette_clash_s", 900), "a " + roof.replace('_', ' ') + " roof on " + wall.replace('_', ' ') + " walls: no house a player would leave so");
+        var pick = com.claudemod.entity.life.Decide.choose(g, "house.roof", "his house at " + h.centre().toShortString(), true, List.of(redo, keep));
+        if (pick != redo) return;
+        h.setPalette("roof", wood + "_stairs"); h.setPalette("roof_block", wood + "_planks");
+        if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("build_my_place"))) g.skillQueue.addLast(new Skills.Step("build_my_place", "", 1)); // (its build gathers the stairs: the upkeep only sets what he carries)
+        g.noteDoing("re-doing my house's roof in " + wood + " to match its walls");
+    }
+    private static java.util.Map<java.util.UUID, Integer> roofSaid; static java.util.Map<java.util.UUID, Integer> roofSaid() { if (roofSaid == null) roofSaid = new java.util.HashMap<>(); return roofSaid; }
     /** A set house of his whose front door doesn't see his mine's door gets a second door in the wall that does (priced: two wall blocks and a door against the corner round his mine's arch on every trip). Designed houses (the default); shortcut: the fixed plan keeps its one door, add it there once a live house of that plan needs it. */
     static void hbSideDoor(ClaudeEntity g, ServerLevel level, HouseBlueprint h) {
         if (h.design == null || h.sideDoor != null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
@@ -12743,7 +12759,7 @@ public final class ClaudeLife {
         if (g.blueprint == null || g.blueprint.isEmpty() || g.blueprint.rows().isEmpty() || "apart".equals(g.pref("house_at_mine", "auto"))) return null; // (their word: house_at_mine apart keeps it off his mine)
         MineBlueprint b = g.blueprint; Direction out = b.segments.get(0).dir.getOpposite(); BlockPos[] feet = b.rows().get(0).feet();
         if (feet.length == 0 || feet.length > 3) return null;
-        java.util.Map<String, String> ask = new java.util.LinkedHashMap<>(); ask.put("mine", String.valueOf(feet.length)); ask.put("mine_h", String.valueOf(b.rows().get(0).height())); ask.put("bed", hbBed(g));
+        java.util.Map<String, String> ask = new java.util.LinkedHashMap<>(); ask.put("mine", String.valueOf(feet.length)); ask.put("mine_h", String.valueOf(b.rows().get(0).height())); ask.put("bed", hbBed(g)); ask.put("woods", hbWoods(g, level, b.entrance));
         com.google.gson.JsonObject spec = com.claudemod.entity.life.Designer.house(site, ask);
         var bp = com.claudemod.entity.life.BuildSpec.compile(spec).blueprint(); var turned = bp.turned(bp.turnTo(out));
         BlockPos mark = null, door = null; int w = 0, d = 0;
@@ -12760,6 +12776,14 @@ public final class ClaudeLife {
      * prices best for that footprint (hbChooseSite: the walks to his mine's door and portal, the land's work, the room it leaves);
      * BuildSpec sets it on its ground; WatchBuild's hands gather for it, place it and check it, a lift at a time.
      */
+    /** The woods he can build a roof from without a trip: 8+ logs' worth on him, in his chests, or standing in sight within 24. */
+    static String hbWoods(ClaudeEntity g, ServerLevel level, BlockPos at) {
+        java.util.Map<String, Integer> n = new java.util.HashMap<>();
+        for (BlockPos q : findAll(level, at, 24, b -> b.is(BlockTags.LOGS), 256)) { String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(q).getBlock()).getPath(); if (id.endsWith("_log") && !id.startsWith("stripped_")) n.merge(id.substring(0, id.length() - 4), 1, Integer::sum); }
+        for (String wd : List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry")) { Item log = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(wd + "_log")), pl = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(wd + "_planks"));
+            n.merge(wd, g.inventory.count(x -> x.is(log)) + g.inventory.count(x -> x.is(pl)) / 4 + com.claudemod.entity.life.ChestLedger.count(g, level, log) + com.claudemod.entity.life.ChestLedger.count(g, level, pl) / 4, Integer::sum); }
+        StringBuilder sb = new StringBuilder(); for (var e : n.entrySet()) if (e.getValue() >= 8) sb.append(sb.length() > 0 ? "," : "").append(e.getKey()); return sb.toString();
+    }
     /** The stacks he keeps: his pack's and his chests' as his ledger has them (what his storage room is sized for). */
     static int hbStacks(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (!g.inventory.items.getItem(i).isEmpty()) n++; for (var e : com.claudemod.entity.life.ChestLedger.book(g).values()) for (int c : e.items().values()) n += (c + 63) / 64; return n; }
     static String hbDesigned(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
@@ -12768,7 +12792,7 @@ public final class ClaudeLife {
             BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
             var site = com.claudemod.entity.life.Designer.site(g, level, around, 9, 12);
             // the house drawn for this land and what he keeps (the user 12-12: "it looks like he's using the exact same template"): each form his hands build (rooms front to back, rooms side by side), sized for his stores, priced on the land by the site chooser; the cheaper one
-            java.util.Map<String, String> ask0 = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g))); int stacks = hbStacks(g); if (stacks > com.claudemod.entity.life.Weights.w("house.stacks_third_row", 120)) ask0.put("rows", "3");
+            java.util.Map<String, String> ask0 = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g), "woods", hbWoods(g, level, around))); int stacks = hbStacks(g); if (stacks > com.claudemod.entity.life.Weights.w("house.stacks_third_row", 120)) ask0.put("rows", "3");
             com.google.gson.JsonObject spec = null; com.claudemod.entity.life.BuildSpec.Plan plan = null; int[] sz = null; double bestForm = -1e9; List<String> forms = new ArrayList<>();
             for (String form : List.of("long", "wide")) { var a = new java.util.LinkedHashMap<>(ask0); a.put("form", form); var sp = com.claudemod.entity.life.Designer.house(site, a); var pl = com.claudemod.entity.life.BuildSpec.compile(sp); int[] s0 = pl.size(); HouseBlueprint h0 = hbChooseSite(g, player, level, true, sp, s0); double sc = lastSiteScore;
                 forms.add(form + " " + s0[0] + "x" + s0[2] + (h0 == null ? ": no site" : " at " + h0.centre().toShortString() + " facing " + h0.facing.getName() + " ~" + Math.round(-sc) + " s"));
@@ -12792,6 +12816,7 @@ public final class ClaudeLife {
         Object[] job = houseJobs.get(g.getUUID());
         if (job == null || job[0] != st) {
             hbSideDoor(g, level, h); // (the site set before the layout saw his mine's door: its door side follows the mine)
+            hbRoofMatch(g, level, h);
             java.util.LinkedHashMap<BlockPos, BlockState> world = new java.util.LinkedHashMap<>(h.plan());
             if (g.blueprint != null && !g.blueprint.isEmpty()) { int n0 = world.size(); world.keySet().removeIf(q -> g.blueprint.touches(q)); if (world.size() < n0) ClaudeMod.LOGGER.info("[Claude design] his house at {}: {} cell(s) of its plan are his mine's own (its arch, its walk): the mine keeps them (ClaudeLife.hbDesigned)", h.corner.toShortString(), n0 - world.size()); }
             BlockPos foot = h.bedFoot(); Item bed = null; for (Item it : BuiltInRegistries.ITEM) if (it instanceof net.minecraft.world.item.BedItem && haveFor(g, level, it) > 0) { bed = it; break; }
@@ -12863,6 +12888,7 @@ public final class ClaudeLife {
         }
         if (g.blockPosition().distSqr(h.centre()) > 24 * 24 || g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place"))) return;
         hbSideDoor(g, level, h); // (a front door round a corner from his mine's: a second door that sees it, the shell's from then on)
+        hbRoofMatch(g, level, h); // (a roof that clashes with its walls: re-done in their wood)
         if (shellOnly && h.shellStands(level) && !houseHoled(level, h) && level.getBlockState(h.bedFoot()).is(BlockTags.BEDS)) return; // (shut, bed in: nothing to do mid-job)
         if (!level.getBlockState(h.bedHead()).is(BlockTags.BEDS) && !level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.tasks.stream().noneMatch(t -> t instanceof Task.Break)) { // the house's bed spot empty, none in his pack: his bed out by the house is the one that goes in, like a player moves his (live World 17: his old bed under the foundation, a block over it, "obstructed" every night, a tower till morning)
             for (BlockPos b : new ArrayList<>(g.myStations)) {

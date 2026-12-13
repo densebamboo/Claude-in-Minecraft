@@ -68,6 +68,8 @@ public final class Designer {
     }
     static JsonArray palette(Map<String, String> p) { JsonArray a = new JsonArray(); for (var e : p.entrySet()) { JsonObject o = new JsonObject(); o.addProperty("role", e.getKey()); o.addProperty("block", e.getValue()); a.add(o); } return a; }
 
+    /** The darker wood a player roofs these walls with. */
+    static String trimWood(String wd) { return switch (wd) { case "spruce", "jungle", "acacia", "mangrove", "cherry" -> "dark_oak"; default -> "spruce"; }; }
     /** The biome's way of building, with the wood about: walls, frame, footing, floor, roof and its form, windows (panes with glass on hand, else the wood's fence), the door. */
     static Map<String, String> paletteFor(Site s, int pick) { return paletteFor(s, pick, false); }
     /** woodAsked: they named the wood, so it is a wooden build whatever the biome builds in. */
@@ -78,7 +80,8 @@ public final class Designer {
             p.put("wall", sand); p.put("frame", "cut_" + sand); p.put("base", sand); p.put("floor", "smooth_" + sand); p.put("roof", sand + "_slab"); p.put("roof_block", sand); p.put("roof_form", "flat"); }
         else if (stony) { p.put("wall", "cobblestone"); p.put("frame", wd + "_log"); p.put("base", "cobblestone"); p.put("floor", wd + "_planks"); p.put("roof", wd + "_stairs"); p.put("roof_block", wd + "_planks"); p.put("roof_form", "gable"); }
         else { p.put("wall", wd + "_planks"); p.put("frame", wd + "_log"); p.put("base", "cobblestone"); p.put("floor", wd + "_planks");
-            boolean stoneRoof = pick % 3 == 1 && !cold; p.put("roof", stoneRoof ? "cobblestone_stairs" : wd + "_stairs"); p.put("roof_block", stoneRoof ? "cobblestone" : wd + "_planks");
+            String tw = pick % 3 == 1 && !cold ? trimWood(wd) : wd; // the walls' own wood over them, or a darker wood that sets them off (the user 12-13: "oak or spruce stairs"; a cobblestone roof on an oak house "does not match the palette of the rest of the house at all"); stone roofs go on stone walls (desert, stony)
+            p.put("roof", tw + "_stairs"); p.put("roof_block", tw + "_planks"); if (!tw.equals(wd)) p.put("trim", tw);
             p.put("roof_form", "gable"); } // shortcut: his own houses keep to the roofs his hands have built end to end (gable, flat); a hip roof is built on request; widen once a stage builds one
         p.put("window", s.glass() ? "glass_pane" : wd + "_fence"); p.put("door", wd + "_door"); p.put("fence", wd + "_fence"); p.put("stairs", wd + "_stairs"); p.put("wood", wd);
         return p;
@@ -95,6 +98,7 @@ public final class Designer {
         java.util.Random rnd = new java.util.Random(s.seed() * 0x9E3779B97F4A7C15L); int pick = rnd.nextInt(12); // (each choice its own draw off the site's seed: neighbouring sites share none)
         Site st = ask.containsKey("wood") ? new Site(s.biome(), ask.get("wood"), s.glass(), s.water(), s.slope(), s.seed()) : s;
         Map<String, String> p = paletteFor(st, pick, ask.containsKey("wood"));
+        { String tw = p.remove("trim"); if (tw != null && ask.containsKey("woods") && !java.util.Arrays.asList(ask.get("woods").split(",")).contains(tw)) { p.put("roof", st.wood() + "_stairs"); p.put("roof_block", st.wood() + "_planks"); } } // (a trim wood he can't get here: the walls' own, never a trip for a roof)
         for (String k : new String[] {"wall", "base", "roof", "roof_form", "floor", "frame", "window", "bed"}) if (ask.containsKey(k)) p.put(k, ask.get(k));
         if (ask.containsKey("roof") && !ask.containsKey("roof_block")) p.remove("roof_block");
         boolean storage = !"no".equals(ask.get("storage"));
@@ -226,7 +230,7 @@ public final class Designer {
         return Direction.getNearest(target.getX() - at.getX(), 0, target.getZ() - at.getZ());
     }
     /** Their words as a design, read here: the kind of thing, what they said exactly, the rest from the site. */
-    public static JsonObject fromWords(String words, Site s) { Map<String, String> ask = read(words); return "lookout".equals(ask.get("what")) ? lookout(s, ask) : house(s, ask); }
+    public static JsonObject fromWords(String words, Site s) { Map<String, String> ask = read(words); ask.putIfAbsent("woods", s.wood()); /* (their house: its roof in the wood they named or the site's, no trim wood sent for unasked) */ return "lookout".equals(ask.get("what")) ? lookout(s, ask) : house(s, ask); }
 
     // ---------------------------------------------------------------- his planner's design (one call a build)
 

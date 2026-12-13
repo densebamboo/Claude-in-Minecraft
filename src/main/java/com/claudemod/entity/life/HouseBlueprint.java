@@ -57,6 +57,10 @@ public class HouseBlueprint {
     public BlockPos corner; // the turned plan's low corner in the world (y: the level his feet stand at inside)
     private LinkedHashMap<BlockPos, BlockState> want; private Map<BlockPos, String> wantRole; // world cell -> its state and what it is for, in build order
     public BlockPos sideDoor; public Direction sideFacing; // a second door the plan took on in a side wall (its lower cell, the way it opens out): its line out meets his mine's door (ClaudeLife.hbSideDoor)
+    /** A designed house's material for a role changed (its roof re-done in its walls' wood): the plan follows, the house's upkeep and build swap the blocks. */
+    public void setPalette(String role, String block) { if (design == null) return; boolean had = false; for (var e : design.getAsJsonArray("palette")) { var o = e.getAsJsonObject(); if (o.get("role").getAsString().equals(role)) { o.addProperty("block", block); had = true; } } if (!had) { var o = new com.google.gson.JsonObject(); o.addProperty("role", role); o.addProperty("block", block); design.getAsJsonArray("palette").add(o); } want = null; wantRole = null; invalidate(); }
+    /** A designed house's material for a role (null: none named). */
+    public String palette(String role) { if (design == null) return null; for (var e : design.getAsJsonArray("palette")) { var o = e.getAsJsonObject(); if (o.get("role").getAsString().equals(role)) return o.get("block").getAsString(); } return null; }
     public void addSideDoor(BlockPos p, Direction out) { sideDoor = p.immutable(); sideFacing = out; want = null; wantRole = null; invalidate(); com.claudemod.ClaudeMod.LOGGER.info("[Claude design] his house at {}: a second door at {} in its {} wall, straight out to his mine (HouseBlueprint.addSideDoor)", corner == null ? origin.toShortString() : corner.toShortString(), p.toShortString(), out.getName()); }
     public final Set<BlockPos> skip = new HashSet<>(); // cells of its plan that are something else of his (his mine's arch and walk, where the house takes in the mine's door): never the house's to set or mend
     /** Those cells are another build's: out of this plan for good. */

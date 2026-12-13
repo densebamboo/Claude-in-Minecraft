@@ -10851,6 +10851,8 @@ public final class ClaudeBodyTest {
             case 2154: return st2154(stage, t, c, h, level, mock);
             case 2155: return st2155(stage, t, c, h, level, mock);
             case 2156: return st2156(stage, t, c, h, level, mock);
+            case 2157: return st2157(stage, t, c, h, level, mock);
+            case 2158: return st2158(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -42349,6 +42351,76 @@ public final class ClaudeBodyTest {
         pass(stage, t, "two sites, two houses: (1) " + got[0] + "; (2) " + got[1]);
         return true;
     }
+    /** Stage 2157 (the user 12-13, live World 20: "the cobblestone does not match the palette of the rest of the house at all", a cobblestone-stair roof on his oak house): (a) every house the designer draws for plank walls is roofed in their own wood, whatever the site's seed; (b) his house standing with World 20's cobblestone roof on oak walls: he re-does the roof in oak, the walls and the rest as they were. */
+    private static boolean st2157(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(44500, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            for (String wd : new String[] {"oak", "spruce", "birch", "dark_oak"}) for (long seed = 0; seed < 24; seed++) {
+                var spec = com.claudemod.entity.life.Designer.house(new com.claudemod.entity.life.Designer.Site("plains", wd, false, false, 0, seed * 7919L), new java.util.LinkedHashMap<>());
+                String wall = null, roof = null; for (var e : spec.getAsJsonArray("palette")) { var q = e.getAsJsonObject(); if (q.get("role").getAsString().equals("wall")) wall = q.get("block").getAsString(); if (q.get("role").getAsString().equals("roof")) roof = q.get("block").getAsString(); }
+                check(wall == null || !wall.endsWith("_planks") || roof != null && roof.endsWith("_stairs") && java.util.List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry").contains(roof.substring(0, roof.length() - 7)), "(a) a " + wd + " house (seed " + seed + "): " + wall + " walls under a " + roof + " roof"); // (its own wood or a darker trim wood: never stone over planks)
+            }
+            basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.house = null; c.blueprint = null; c.stairStart = null; c.mineFace = null; s215Cells.clear(); c.failCount.clear(); c.lastSkillLine = null; c.prefs.put("stay_close", "no"); c.playerGoal = "";
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); c.prefs.put("house_model", "designed");
+            var spec = com.claudemod.entity.life.Designer.house(new com.claudemod.entity.life.Designer.Site("plains", "oak", false, false, 0, 5L), new java.util.LinkedHashMap<>(java.util.Map.of("bed", "white_bed")));
+            for (var e : spec.getAsJsonArray("palette")) { var q = e.getAsJsonObject(); String r = q.get("role").getAsString(); if (r.equals("roof")) q.addProperty("block", "cobblestone_stairs"); if (r.equals("roof_block")) q.addProperty("block", "cobblestone"); } // (World 20's)
+            var hb = com.claudemod.entity.life.HouseBlueprint.designed(spec, o.offset(-4, 0, -6), net.minecraft.core.Direction.NORTH);
+            s215Stamp(level, hb); hb.built = true; c.house = hb; for (BlockPos q : hb.chestCells()) { c.storageChests.add(q); c.myStations.add(q); }
+            c.getInventory().add(new ItemStack(Items.OAK_STAIRS, 64)); c.getInventory().add(new ItemStack(Items.OAK_STAIRS, 64)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            int roof = 0; for (var e : hb.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.ROOF) roof++;
+            ClaudeMod.LOGGER.info("[Claude test] stage 2157: (a) 96 designs, every plank house roofed in its wood; (b) {} with a cobblestone roof, {} roof cells", hb, roof);
+            return true;
+        }
+        if (t[0] < 20 || c.house == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 40 != 0) return true;
+        int stone = 0, n = 0; for (var e : c.house.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.ROOF) { n++; var s = level.getBlockState(e.getKey()); if (s.is(Blocks.COBBLESTONE) || s.is(Blocks.COBBLESTONE_STAIRS)) stone++; }
+        for (BlockPos q : s215Cells) { var s = level.getBlockState(q); if (s.isAir() && c.house.roleAt(q) != com.claudemod.entity.life.HouseBlueprint.Role.ROOF) { check(false, "(b) his house's block at " + q.toShortString() + " (" + c.house.roleAt(q) + ") is gone"); return true; } }
+        if (stone == 0 && idle) { pass(stage, t, "(a) every plank house the designer draws is roofed in wood (its own or a darker trim); (b) his cobblestone roof re-done in oak, " + n + " roof cells, the rest of his house as it was (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 1200) check(false, "(b) 20 min and " + stone + " of " + n + " roof cells still cobblestone: palette " + c.house.design.get("palette") + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    /** Stage 2158 (the user 12-13, live World 20: "when i come back and see all this litter and holes and shit"): his house standing, and round it what World 20's had: his tower's cobblestone left two high in the living room, a 2 by 2 pit in front of the door with a torch in it, a hole 2 deep by a side wall, a chest of his out on the grass by the door and a furnace of his beside it, both with things in them. His walk round his base: the strays up, the holes filled level with dirt, the chest and furnace emptied into his house's chest and taken up; his house as it was. */
+    private static boolean st2158(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(44600, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s215Setup(c, level, mock[0], o, false); check(hb != null, "no house site on the flat platform"); if (hb == null) return true;
+            c.getInventory().add(new ItemStack(Items.DIRT, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE));
+            s215Was.clear(); int y = hb.origin.getY();
+            BlockPos cob = hb.cell(2, 3, 0), log = hb.cell(2, 3, 1); // (as live: his tower's cobble left standing in the living room, two high)
+            level.setBlock(cob, Blocks.COBBLESTONE.defaultBlockState(), 3); level.setBlock(log, Blocks.COBBLESTONE.defaultBlockState(), 3);
+            java.util.List<BlockPos> holes = new java.util.ArrayList<>();
+            for (BlockPos q : new BlockPos[] {hb.cell(2, -4, -1), hb.cell(3, -4, -1), hb.cell(2, -5, -1), hb.cell(3, -5, -1)}) { level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); holes.add(q); }
+            level.setBlock(hb.cell(2, -4, -1), Blocks.TORCH.defaultBlockState(), 3); // (as live: a torch in the pit)
+            BlockPos side = hb.cell(-4, 3, -1); for (BlockPos q : new BlockPos[] {side, side.below()}) { level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); holes.add(q); }
+            BlockPos ch = hb.cell(5, -2, 0), fu = hb.cell(1, -3, 0);
+            level.setBlock(ch, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(fu, Blocks.FURNACE.defaultBlockState(), 3);
+            if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.REDSTONE, 10)); box.setItem(1, new ItemStack(Items.DIRT, 20)); box.setItem(2, new ItemStack(Items.IRON_INGOT, 5)); }
+            if (level.getBlockEntity(fu) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity box) box.setItem(2, new ItemStack(Items.IRON_INGOT, 4));
+            for (BlockPos q : new BlockPos[] {ch, fu}) { c.myStations.add(q); com.claudemod.entity.life.ChestLedger.look(c, level, q); } c.storageChests.add(ch);
+            for (BlockPos q : holes) s215Was.put(q, Blocks.DIRT.defaultBlockState());
+            s215A = cob; s215B = log; s215C = ch; s2158Fu = fu;
+            ClaudeMod.LOGGER.info("[Claude test] stage 2158: {}; cobble at {}, log at {}, pit at {}, hole at {}, chest at {}, furnace at {}", hb, cob.toShortString(), log.toShortString(), hb.cell(2, -4, -1).toShortString(), side.toShortString(), ch.toShortString(), fu.toShortString());
+            return true;
+        }
+        if (t[0] < 20 || c.house == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.BaseYard.round(c, mock[0], level);
+        if (t[0] % 20 != 0) return true;
+        s215Intact(level, c, "2158");
+        boolean strays = !level.getBlockState(s215A).isAir() || !level.getBlockState(s215B).isAir();
+        int open = 0; for (BlockPos q : s215Was.keySet()) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) open++;
+        boolean stations = !level.getBlockState(s215C).isAir() || level.getBlockEntity(s2158Fu) instanceof net.minecraft.world.Container fb && !fb.isEmpty(); // (an empty furnace left standing is his station rule's to take up, fix 282)
+        int red = s215Count(level, c.house.chestCells(), Items.REDSTONE), iron = s215Count(level, c.house.chestCells(), Items.IRON_INGOT) + c.inventory.count(s -> s.is(Items.IRON_INGOT));
+        if (idle && !strays && open == 0 && !stations && red == 10 && iron >= 9) { pass(stage, t, "his base walked round: the cobblestone left in his living room taken up, the pit and the hole (" + s215Was.size() + " cells) filled level, his chest out of the yard and his furnace emptied, their redstone and iron in his house; his house as it was (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 240) check(false, "4 min and his base not tidy: strays " + (strays ? "left (" + level.getBlockState(s215A).getBlock().getName().getString() + ", " + level.getBlockState(s215B).getBlock().getName().getString() + ")" : "up") + ", " + open + " of " + s215Was.size() + " hole cells open, stations " + (stations ? "still out" : "up") + ", redstone in his house " + red + "/10, iron " + iron + "/9; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    private static BlockPos s2158Fu;
     /** Stage 2150 (the user 12-12: "he's also planting trees a bit too close to his base"; live 12:26:28 World 19, nine oak saplings into the grove 3 off his house's walls): his house stands, 16 oak saplings on him, and a tree he felled 2 off his wall is owed one. His groves go in (plantGroves, as plant_saplings and his upkeep run it), none nearer his house than a grown oak's crown reaches (7, a fancy oak) and a free row. */
     private static boolean st2150(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(43700, 140, 41000);
@@ -42432,14 +42504,14 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s215Count(ServerLevel level, java.util.Collection<BlockPos> chests, net.minecraft.world.item.Item it) { int n = 0; for (BlockPos q : chests) if (level.getBlockEntity(q) instanceof net.minecraft.world.Container box) for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(it)) n += box.getItem(i).getCount(); return n; }
-    /** Stage 2153 (the user 12-12: "once he builds his storage room he should start organizing all the important items from his other chests into it as well"): his house with its storage room stands; a chest of his 4 off it holds redstone, diamonds and string with dirt and andesite, another 18 off holds lapis and gold ingots with cobble; he has seen both. His grounds' upkeep carries the redstone, diamonds, lapis and gold into his valuables chests and the string into his odds-and-ends chest; the dirt, andesite and cobble stay where they were. */
+    /** Stage 2153 (the user 12-12: "once he builds his storage room he should start organizing all the important items from his other chests into it as well"): his house with its storage room stands; a chest of his 14 off it (past his yard) holds redstone, diamonds and string with dirt and andesite, another 18 off holds lapis and gold ingots with cobble; he has seen both. His grounds' upkeep carries the redstone, diamonds, lapis and gold into his valuables chests and the string into his odds-and-ends chest; the dirt, andesite and cobble stay where they were. */
     private static boolean st2153(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(44000, 140, 41000);
         s215Tick(t, c, level, mock, o);
         if (t[0] == 10) {
             var hb = s215Setup(c, level, mock[0], o, true); check(hb != null && hb.storeRoom, "no house with a storage room on the flat platform: " + hb); if (hb == null) return true;
             int[] b = hb.box(); boolean westDoor = hb.facing == net.minecraft.core.Direction.WEST;
-            s215A = new BlockPos(westDoor ? b[2] + 4 : b[0] - 4, o.getY(), b[1] + 1); s215B = new BlockPos(westDoor ? b[2] + 18 : b[0] - 18, o.getY(), b[3] - 1);
+            s215A = new BlockPos(westDoor ? b[2] + 14 : b[0] - 14, o.getY(), b[1] + 1); s215B = new BlockPos(westDoor ? b[2] + 18 : b[0] - 18, o.getY(), b[3] - 1); // (both past his yard, 12 out: a chest of his in the yard comes in whole, stage 2158)
             level.setBlock(s215A, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(s215B, Blocks.CHEST.defaultBlockState(), 3);
             if (level.getBlockEntity(s215A) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.REDSTONE, 12)); box.setItem(1, new ItemStack(Items.DIAMOND, 3)); box.setItem(2, new ItemStack(Items.STRING, 6)); box.setItem(3, new ItemStack(Items.DIRT, 20)); box.setItem(4, new ItemStack(Items.ANDESITE, 10)); }
             if (level.getBlockEntity(s215B) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.LAPIS_LAZULI, 9)); box.setItem(1, new ItemStack(Items.GOLD_INGOT, 4)); box.setItem(2, new ItemStack(Items.COBBLESTONE, 32)); }

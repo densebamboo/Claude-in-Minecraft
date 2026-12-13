@@ -137,6 +137,7 @@ public final class Highway {
         }
         int have = g.inventory.count(x -> x.is(BLOCK)), batch = (int) Math.max(1, w("highway.batch_rows", 3)), used = 0, rows = 0; int[] cnt = new int[4];
         List<Task> out = new ArrayList<>();
+        int lights = 0, noLight = 0;
         for (int i = next; i < (apron ? 1 : b.rows.size()) && rows < batch; i++) {
             var r = b.rows.get(i);
             if (!level.hasChunkAt(r.centre()) || fortress(level, r, lo, hi) || i > 0 && portalRow(level, r, lo, hi)) break;
@@ -148,7 +149,11 @@ public final class Highway {
             need += rowTasks(level, r, lo, hi, one, c1, sh, plug(g));
             if (used + need > have) break;
             out.addAll(one); used += need; rows++; for (int k = 0; k < 4; k++) cnt[k] += c1[k];
+            int every = JobSpec.get(g, "highway.torch_every"); // their lights (JobSpec highway.torch_every; Day to Day 12-13 "torches every 5 on the highway", stage 2278): on the floor's left edge, every so many rows
+            if (every > 0 && (i + 1) % every == 0 && !r.stair()) { BlockPos lt = r.centre().relative(r.dir().getClockWise(), lo).above();
+                if (!level.getBlockState(lt).is(net.minecraft.world.level.block.Blocks.TORCH)) { if (g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.TORCH)) > lights) { out.add(new Task.Place(lt, net.minecraft.world.item.Items.TORCH)); lights++; } else noLight++; } }
         }
+        if (noLight > 0) ClaudeMod.LOGGER.info("[Claude highway] {} of their lights (every {} rows) left for want of torches on him (Highway.skill)", noLight, JobSpec.get(g, "highway.torch_every"));
         if (rows == 0) return blocks(g, player, level, s, next, have, words, st);
         for (int i = next; i < next + rows; i++) { String why = null; for (int o : new int[] {lo - 1, hi + 1}) if (why == null && !solid(level, b.rows.get(i).centre().relative(b.rows.get(i).dir().getClockWise(), o).above())) why = railWhy(level, b.rows.get(i), o);
             if (why != null && !shelled(level, b, i, lo, hi)) { ClaudeMod.LOGGER.info("[Claude highway] rails on row {} at {}: {} (Highway.railWhy)", i + 1, b.rows.get(i).centre().toShortString(), why); break; } }

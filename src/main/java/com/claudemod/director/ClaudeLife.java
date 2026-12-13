@@ -12815,7 +12815,9 @@ public final class ClaudeLife {
             BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
             var site = com.claudemod.entity.life.Designer.site(g, level, around, 9, 12);
             // the house drawn for this land and what he keeps (the user 12-12: "it looks like he's using the exact same template"): each form his hands build (rooms front to back, rooms side by side), sized for his stores, priced on the land by the site chooser; the cheaper one
-            java.util.Map<String, String> ask0 = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g), "woods", hbWoods(g, level, around))); int stacks = hbStacks(g); if (stacks > com.claudemod.entity.life.Weights.w("house.stacks_third_row", 120)) ask0.put("rows", "3");
+            java.util.Map<String, String> ask0 = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g), "woods", hbWoods(g, level, around)));
+            { if (com.claudemod.entity.life.JobSpec.set(g, "house.width")) ask0.put("w", "" + com.claudemod.entity.life.JobSpec.get(g, "house.width")); if (com.claudemod.entity.life.JobSpec.get(g, "house.depth") > 0) ask0.put("d", "" + com.claudemod.entity.life.JobSpec.get(g, "house.depth")); String hw = com.claudemod.entity.life.JobSpec.choice(g, "house.wood"); if (hw != null) ask0.put("wood", hw);
+              if (ask0.containsKey("w") || ask0.containsKey("d") || hw != null) ClaudeMod.LOGGER.info("[Claude house] their spec for his house: {} (JobSpec; ClaudeLife.hbDesigned)", ask0); } /* (Day to Day 12-13 "build the house out of spruce, 9 by 7"; bench 45) */ int stacks = hbStacks(g); if (stacks > com.claudemod.entity.life.Weights.w("house.stacks_third_row", 120)) ask0.put("rows", "3");
             com.google.gson.JsonObject spec = null; com.claudemod.entity.life.BuildSpec.Plan plan = null; int[] sz = null; double bestForm = -1e9; List<String> forms = new ArrayList<>();
             for (String form : List.of("long", "wide")) { var a = new java.util.LinkedHashMap<>(ask0); a.put("form", form); var sp = com.claudemod.entity.life.Designer.house(site, a); var pl = com.claudemod.entity.life.BuildSpec.compile(sp); int[] s0 = pl.size(); HouseBlueprint h0 = hbChooseSite(g, player, level, true, sp, s0); double sc = lastSiteScore;
                 forms.add(form + " " + s0[0] + "x" + s0[2] + (h0 == null ? ": no site" : " at " + h0.centre().toShortString() + " facing " + h0.facing.getName() + " ~" + Math.round(-sc) + " s"));
@@ -14648,7 +14650,7 @@ public final class ClaudeLife {
             if (o.get("key").getAsString().equals("ongoing_job")) g.ongoingSetTick = g.tickCount;
             g.awaitingAnswerUntil = 0; // an answer (like "3 wide 4 tall"): stop waiting and get on with it
             String k = o.get("key").getAsString();
-            String bad = com.claudemod.entity.life.JobSpec.check(k, v); if (bad != null) { com.claudemod.entity.life.JobSpec.refused(g, bad); continue; } // (a value his builder can't build is said, never kept and built as the default)
+            String bad = com.claudemod.entity.life.JobSpec.check(k, v); if (bad != null) { com.claudemod.entity.life.JobSpec.refused(g, bad); continue; } v = com.claudemod.entity.life.JobSpec.norm(k, v); // (a value his builder can't build is said, never kept and built as the default)
             String before = g.prefs.get(k);
             if (v.isEmpty() || v.equals("none") || v.equals("off")) g.prefs.remove(k);
             else g.prefs.put(k, v);

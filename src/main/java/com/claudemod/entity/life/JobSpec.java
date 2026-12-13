@@ -13,11 +13,17 @@ public final class JobSpec {
     /** key: "job.param" (or an older standing key); what it sets; the legal range; the default; the limits in his words. */
     public record Param(String key, String what, int min, int max, int dflt, String limits) {}
     static final Map<String, Param> PARAMS = new LinkedHashMap<>();
+    /** A spec that's a choice of words (house.wood: spruce ...), not a number. */
+    static final Map<String, List<String>> CHOICES = new LinkedHashMap<>();
     private static void add(String key, String what, int min, int max, int dflt, String limits) { PARAMS.put(key, new Param(key, what, min, max, dflt, limits)); }
     static {
         add("highway.width", "the Nether highway's floor, blocks across", 1, 9, 2, "a highway floor is 1 to 9 wide");
+        add("highway.torch_every", "torches along the Nether highway, one every so many rows on its floor's edge (0: none)", 0, 64, 0, "torches go every 1 to 64 rows (0 for none)");
         add("portal.width", "a nether portal he builds: its opening, blocks across (the frame is 2 more)", 2, 5, 2, "the portals I can build go 2 to 5 wide inside (vanilla allows up to 21; past 5 the top is out of my reach)"); // (built and lit: 3x3, 4x3, 5x4, 2x5; 7x7, 10x5 and 5x5 not: stage 2277 by hand)
         add("portal.height", "a nether portal he builds: its opening, blocks high (the frame is 2 more)", 3, 4, 3, "the portals I can build go 3 to 4 high inside (vanilla allows up to 21; past 4 the top is out of my reach)");
+        add("house.width", "his own house: blocks across its front, walls included (odd: the roof's ridge sits on the middle block)", 5, 9, 7, "my houses go 5 to 9 wide (past 9 my roof's span is out of my reach)");
+        add("house.depth", "his own house: blocks front to back, walls included", 5, 15, 0, "my houses go 5 to 15 deep");
+        CHOICES.put("house.wood", List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry"));
         add("tunnel_width", "his mine's tunnels, blocks across", 1, 5, 2, "my tunnels go 1 to 5 wide");
         add("tunnel_height", "his mine's tunnels, blocks high", 2, 4, 4, "my tunnels go 2 to 4 high");
         add("torch_every", "torches along his tunnels, every so many blocks", 3, 64, 6, "torches go every 3 to 64 blocks");
@@ -25,14 +31,19 @@ public final class JobSpec {
         add("branch_length", "his side branches' length", 2, 32, 16, "branches run 2 to 32 long");
     }
 
+    /** Their word as the builder reads it ("spruce planks" -> spruce). */
+    public static String norm(String key, String v) { return CHOICES.containsKey(key) ? v.replace("_planks", "").replace(" planks", "").replace(" wood", "").trim().replace(' ', '_') : v; }
+    public static String choice(ClaudeEntity g, String key) { String v = g.prefs.get(key); return v != null && CHOICES.containsKey(key) && CHOICES.get(key).contains(v) ? v : null; }
+
     /** The new "job.param" keys, for the reply schema's standing key list. */
-    public static List<String> specKeys() { return PARAMS.keySet().stream().filter(k -> k.contains(".")).toList(); }
+    public static List<String> specKeys() { List<String> k = new ArrayList<>(PARAMS.keySet().stream().filter(x -> x.contains(".")).toList()); k.addAll(CHOICES.keySet()); return k; }
 
     /** For the chat guide: the specs he keeps and their limits, and the rule for what he can't. */
     public static String prompt() {
         StringBuilder sb = new StringBuilder("\nSTANDING SPECS: their word on how a kind of job is done goes in \"standing\" as a key below, kept for every time that job runs until they change it (\"none\" clears it): ");
-        for (Param p : PARAMS.values()) if (p.key().contains(".")) sb.append(p.key()).append(" (").append(p.what()).append("; ").append(p.min()).append("-").append(p.max()).append(", default ").append(p.dflt()).append("), ");
-        sb.append("e.g. \"make the highway 3 wide\" -> highway.width 3; \"your nether portals should be 3 wide\" -> portal.width 3. ");
+        for (Param p : PARAMS.values()) if (p.key().contains(".")) sb.append(p.key()).append(" (").append(p.what()).append("; ").append(p.min()).append("-").append(p.max()).append(p.dflt() > 0 ? ", default " + p.dflt() : ", default: his own choice").append("), ");
+        for (var e : CHOICES.entrySet()) sb.append(e.getKey()).append(" (one of ").append(String.join(", ", e.getValue())).append("), ");
+        sb.append("e.g. \"make the highway 3 wide\" -> highway.width 3; \"your nether portals should be 3 wide\" -> portal.width 3; \"build the house out of spruce, 9 by 7\" -> house.wood spruce, house.width 9, house.depth 7 and the step build_my_place (your house is designed from them when it's first built). ");
         sb.append("A parameter with no key here or among the standing keys, or a value outside its limits: your text says plainly you can't do that (yet) and why; never \"will do\" and then the default. ");
         sb.append("A spec kept or refused is no job: new_goal stays \"\" and steps stay empty unless they also ask for work now (\"make the highway 3 wide\" alone sets highway.width; \"build the highway, 3 wide\" sets it and builds).\n");
         return sb.toString();
@@ -40,12 +51,14 @@ public final class JobSpec {
 
     /** Null when the value can be kept; else why not, in his words. A key no builder of his reads is refused too. */
     public static String check(String key, String value) {
+        if (CHOICES.containsKey(key)) { String v = norm(key, value); return value.isEmpty() || value.equals("none") || CHOICES.get(key).contains(v) ? null : "can't build it out of " + value + ": " + key.replace('.', ' ').replace("house wood", "my house's wood") + " is one of " + String.join(", ", CHOICES.get(key)); }
         Param p = PARAMS.get(key);
         if (p == null) return key.contains(".") ? "I can't do that yet: my builds have no " + key.replace('.', ' ').replace('_', ' ') + " setting" : null; // (an older standing key with no number: the code that reads it decides)
         if (value.isEmpty() || value.equals("none") || value.equals("off")) return null;
         Integer n = number(value);
         if (n == null) return "\"" + value + "\" isn't a number of blocks for " + p.what();
         if (n < p.min() || n > p.max()) return "can't do " + n + ": " + p.limits();
+        if (key.equals("house.width") && n % 2 == 0) return "can't make it " + n + " wide: my houses go an odd number across (the roof's ridge sits on the middle block), " + (n - 1) + " or " + (n + 1) + "?";
         return null;
     }
 

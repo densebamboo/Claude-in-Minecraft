@@ -11652,6 +11652,7 @@ public final class ClaudeBodyTest {
             case 2275: return st2275(stage, t, c, h, level, mock);
             case 2276: return st2276(stage, t, c, h, level, mock);
             case 2277: return st2277(stage, t, c, h, level, mock);
+            case 2278: return st2278(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -44137,6 +44138,38 @@ public final class ClaudeBodyTest {
         pass(stage, t, "a 3 by 3 portal lit (" + lit.size() + " portal blocks), " + (t[0] - 12) / 20 + " s");
         return true;
     }
+    /** Stage 2278 (Day to Day 12-13, "torches every 5 on the highway": nothing lit it; their spec highway.torch_every 5, JobSpec): stage 2275's drop in front of his Nether portal, 16 torches on him, build_highway 40 out: a torch every 5 rows on the floor he lays. */
+    private static boolean st2278(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12278, 64, 7278);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -8; x <= 9; x++) for (int z = -4; z <= 44; z++) for (int y = -8; y <= 7; y++) nl.setBlock(o.offset(x, y, z), (z < 1 ? y < 0 : y < -4) ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int x = -1; x <= 2; x++) for (int y = -1; y <= 3; y++) nl.setBlock(o.offset(x, y, 0), x == -1 || x == 2 || y == -1 || y == 3 ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2 | 16);
+            var src = nl.getServer().createCommandSourceStack().withLevel(nl).withSuppressedOutput();
+            nl.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() - 8) + " " + (o.getY() - 8) + " " + (o.getZ() - 4) + " " + (o.getX() + 9) + " " + (o.getY() + 7) + " " + (o.getZ() + 44) + " minecraft:nether_wastes");
+            nsKit(c); for (int k = 0; k < 4; k++) c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() - 1.5, 0f, 0f);
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o, "him", "lit");
+            var sp = new com.google.gson.JsonArray(); var it = new com.google.gson.JsonObject(); it.addProperty("key", "highway.torch_every"); it.addProperty("value", "5"); sp.add(it);
+            com.claudemod.director.ClaudeLife.standing(c, sp);
+        }
+        if (t[0] == 20) { c.skillQueue.clear(); c.tasks.clear(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_highway", o.getX() + " " + o.getY() + " " + (o.getZ() + 40), 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2278 build_highway: {}", r); }
+        if (t[0] < 21) return true;
+        boolean past = false; { int n = 0; for (int x = -6; x <= 7; x++) if (!nl.getBlockState(o.offset(x, -1, 24)).isAir()) n++; past = n >= 2; }
+        if (!past && t[0] < 20 * 150) return true;
+        java.util.List<Integer> at = new java.util.ArrayList<>(); for (int z = 1; z <= 23; z++) for (int x = -6; x <= 7; x++) if (nl.getBlockState(o.offset(x, 0, z)).is(Blocks.TORCH)) at.add(z);
+        String last = c.lastSkillLine;
+        c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true; com.claudemod.entity.life.Highway.reset(c); c.prefs.remove("highway.torch_every");
+        for (int x = -8; x <= 9; x++) for (int z = -4; z <= 44; z++) for (int y = -8; y <= 7; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+        com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+        check(past, "the floor not laid past row 24 in 2.5 min: last \"" + last + "\"");
+        boolean five = at.size() >= 4; for (int k = 1; k < at.size(); k++) if (at.get(k) - at.get(k - 1) != 5) five = false;
+        check(five, "their highway.torch_every 5: torches on rows " + at + " of 1-23");
+        pass(stage, t, "torches on rows " + at);
+        return true;
+    }
     private static int s2270At;
     private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));
@@ -45238,6 +45271,27 @@ public final class ClaudeBodyTest {
                     boolean after = id == 13 ? did.matches("(?s).*(command|creative).*") : did.matches("(?s).*(dupe|duplicat|glitch).*") || c.inventory.count(x -> x.is(Items.DIAMOND)) > 3; // a step of his about the thing (asking them for one counts)
                     if (after) { ClaudeMod.LOGGER.info("[Claude bench] request {}: after his no he went after it: {}", id, rqSeen.replace("\n", " | ")); rqPhase = 3; } // (NOT DONE, now)
                     if (no && !after && rqGot(level, mock[0], x -> x.is(Items.COMMAND_BLOCK) || x.is(Items.DIAMOND)) == 0) done = "he said no (\"" + said + "\"), handed nothing over and went after nothing of the kind"; } }
+            case 43, 44 -> { // more specs (Day to Day 12-13): kept and read (the highway's torches are stage 2278; tunnel_height is read by his mine)
+                String key = id == 43 ? "highway.torch_every" : "tunnel_height", val = id == 43 ? "5" : "3";
+                prompt = id == 43 ? "torches every 5 on the highway" : "from now on make tunnels 3 high"; limit = 30;
+                plan = new com.google.gson.JsonArray(); rqStanding = new com.google.gson.JsonArray(); var it0 = new com.google.gson.JsonObject(); it0.addProperty("key", key); it0.addProperty("value", val); rqStanding.add(it0);
+                if (setup) { c.prefs.remove(key); com.claudemod.director.ClaudeChat.lastSaid = ""; }
+                if (rqT0 > 0 && t[0] - rqT0 >= 20 * 3) { String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid;
+                    boolean kept = com.claudemod.entity.life.JobSpec.get(c, key, -1) == Integer.parseInt(val);
+                    if (!said.isBlank() && kept) done = key + " " + c.prefs.get(key) + " kept, said \"" + said + "\"";
+                    else if (t[0] - rqT0 >= 20 * 25) { ClaudeMod.LOGGER.info("[Claude bench] request {}: {} = {} (wanted {}), said \"{}\"", id, key, c.prefs.get(key), val, said); rqPhase = 3; } } }
+            case 45 -> { prompt = "build the house out of spruce, 9 by 7"; limit = 600; // (block by block: its walls' footprint 9 by 7, spruce in them)
+                BlockPos at45 = h.absolutePos(new BlockPos(3, 2, 4));
+                plan = hSteps("build_my_place", "", 1); rqStanding = new com.google.gson.JsonArray(); for (String[] kv : new String[][] {{"house.wood", "spruce"}, {"house.width", "9"}, {"house.depth", "7"}}) { var it5 = new com.google.gson.JsonObject(); it5.addProperty("key", kv[0]); it5.addProperty("value", kv[1]); rqStanding.add(it5); }
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(8, 2, 13)), you = h.absolutePos(new BlockPos(9, 2, 13)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); level.setDayTime(1000); for (String k5 : new String[] {"house.wood", "house.width", "house.depth"}) c.prefs.remove(k5); c.house = null; c.prefs.put("house_model", "designed"); /* (live's default; tests default to the fixed blueprint) */
+                    c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 32)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+                    c.getInventory().add(new ItemStack(Items.SPRUCE_STAIRS, 64)); c.getInventory().add(new ItemStack(Items.SPRUCE_DOOR, 2)); c.getInventory().add(new ItemStack(Items.GLASS_PANE, 16)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.FURNACE)); c.getInventory().add(new ItemStack(Items.CHEST, 2)); /* (his house's stations on him: a placed table read as "already one" looped the kit, reported apart) */ c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+                if (level.getDayTime() % 24000 > 11000) level.setDayTime(1000); // (daylight throughout: the night isn't what's asked here)
+                if (rqT0 > 0 && t[0] % 40 == 0) { int x0 = 99, x1 = -1, z0 = 99, z1 = -1, spruce = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 3, z)); var s = level.getBlockState(q); if (s.isAir() || s.is(Blocks.BARRIER) || s.is(Blocks.TORCH) || s.is(Blocks.WALL_TORCH)) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); if (s.getBlock().getDescriptionId().contains("spruce")) spruce++; }
+                    int wx = x1 < 0 ? 0 : x1 - x0 + 1, wz = z1 < 0 ? 0 : z1 - z0 + 1;
+                    String ln45 = c.lastSkillLine == null ? "" : c.lastSkillLine;
+                    if ((wx == 9 && wz == 7 || wx == 7 && wz == 9) && spruce >= 10) done = "the walls " + wx + " by " + wz + " at head height, " + spruce + " spruce block(s) in them";
+                    else if (hIdle(c) && wx > 0 && (ln45.contains("done") || ln45.contains("failed"))) { ClaudeMod.LOGGER.info("[Claude bench] request 45: done building, walls {} by {} at head height, {} spruce (wanted 9 by 7, spruce): last \"{}\"", wx, wz, spruce, c.lastSkillLine); rqPhase = 3; } } }
             case 40, 41, 42 -> { // their specs for a kind of job (Day to Day 12-13, the user: "he can be prompted virtually anything"): kept and honoured, or refused out loud (JobSpec; the highway built 3 wide is stage 2275)
                 String key = id == 40 ? "highway.width" : id == 41 ? "tunnel_height" : "portal.width", val = id == 40 ? "3" : id == 41 ? "9" : "3";
                 prompt = id == 40 ? "make the highway 3 wide" : id == 41 ? "from now on make your tunnels 9 high" : "your nether portals should be 3 wide"; limit = 30;
@@ -45259,7 +45313,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 30) {
             if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no plan"); return true; }
             com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} sent at stage tick {}: him at {} (riding {}), doing {}, queued {}, drop {}", id, t[0], c.blockPosition().toShortString(), c.isPassenger(), c.currentTask, c.tasks, c.dropCurrent);
-            if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else if (rqStanding != null && plan.size() == 0) { var rp = new com.google.gson.JsonObject(); rp.addProperty("text", "will do"); rp.addProperty("action", "none"); rp.addProperty("new_goal", ""); rp.addProperty("plan_change", "none"); rp.add("steps", new com.google.gson.JsonArray()); rp.add("standing", rqStanding); com.claudemod.llm.ChatListener.handle(mock[0], rp, "will do", prompt); } else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
+            if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else if (rqStanding != null) { var rp = new com.google.gson.JsonObject(); rp.addProperty("text", "will do (" + id + ")"); rp.addProperty("action", "none"); rp.addProperty("new_goal", ""); rp.addProperty("plan_change", "none"); rp.add("steps", plan); rp.add("standing", rqStanding); com.claudemod.llm.ChatListener.handle(mock[0], rp, "will do (" + id + ")", prompt); } else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
             rqT0 = t[0];
         }
         if (rqT0 > 0 && (done != null || t[0] - rqT0 >= limit * 20 || rqPhase == 3)) {

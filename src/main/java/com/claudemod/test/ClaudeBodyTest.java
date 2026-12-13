@@ -11651,7 +11651,10 @@ public final class ClaudeBodyTest {
             case 2274: return stLitOnHim(stage, t, c, h, level, mock, 0, false, false);
             case 2275: return st2275(stage, t, c, h, level, mock);
             case 2276: return st2276(stage, t, c, h, level, mock);
-            case 2277: return st2277(stage, t, c, h, level, mock);
+            case 2277: return stPortal(stage, t, c, h, level, mock, s2277W, s2277H, s2277Cobble);
+            case 2280: return stPortal(stage, t, c, h, level, mock, 2, 3, false);
+            case 2281: return stPortal(stage, t, c, h, level, mock, 7, 7, true);
+            case 2282: return stPortal(stage, t, c, h, level, mock, 21, 21, true);
             case 2278: return st2278(stage, t, c, h, level, mock);
             case 2279: return st2279(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
@@ -44109,34 +44112,41 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 2277 (Day to Day 12-13, the user: "your nether portals should be 3 wide", agreed to and built 2 wide; their spec portal.width 3, JobSpec): on a flat base with 12 obsidian, flint and steel and a diamond pick, build_portal: the portal he lights is 3 wide and 3 high inside (9 portal blocks), the frame 12 obsidian. */
+    /** A frame's corner cell, from its lit portal blocks: diagonal to the portal's own corners, one out. */
+    private static boolean isCornerOf(java.util.List<BlockPos> lit, BlockPos q, boolean xAxis) { int a0 = Integer.MAX_VALUE, a1 = Integer.MIN_VALUE, y0 = Integer.MAX_VALUE, y1 = Integer.MIN_VALUE, k = 0; for (BlockPos p : lit) { int a = xAxis ? p.getX() : p.getZ(); a0 = Math.min(a0, a); a1 = Math.max(a1, a); y0 = Math.min(y0, p.getY()); y1 = Math.max(y1, p.getY()); k = xAxis ? p.getZ() : p.getX(); }
+        int qa = xAxis ? q.getX() : q.getZ(), qk = xAxis ? q.getZ() : q.getX(); return qk == k && (qa == a0 - 1 || qa == a1 + 1) && (q.getY() == y0 - 1 || q.getY() == y1 + 1); }
     static int s2277W = Integer.getInteger("claude.s2277w", 3), s2277H = Integer.getInteger("claude.s2277h", 3); // (other sizes by hand: -Dclaude.s2277w=4 -Dclaude.s2277h=5)
     static boolean s2277Cobble = Boolean.parseBoolean(System.getProperty("claude.s2277cobble", "true")); // (cobble on him for props and corners; with none even vanilla's frame isn't set on main: props need a filler)
-    private static boolean st2277(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(42277, 150, 42277);
+    /** Stages 2277, 2280-2282 by size: 2280 vanilla's 2x3 with no cobble or other filler on him (Day to Day 12-13: its props never set, 6-8 cells left on main; a few blocks of filler first); 2281 a 7x7 and 2282 a 21x21 (the user 11:15: "So if I ask him to build a giant portal he just won't do it? Because he should if I ask": scaffold towers in front, taken down after; obsidian given). */
+    private static boolean stPortal(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, int s2277W, int s2277H, boolean s2277Cobble) {
+        BlockPos o = new BlockPos(42277 + 200 * (stage[0] - 2277), 150, 42277); boolean big = s2277W > 5 || s2277H > 4;
         if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 4, q); }
         if (t[0] == 1) { baseStageReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
         if (t[0] == 10) {
-            basePlatform(level, o, 24);
+            basePlatform(level, o, 24); if (big) for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, 15, -24), o.offset(24, 30, 24))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             try { for (String f : new String[] {"portalOrigin", "portalAlong", "portalSlots", "portalPit"}) { var fld = com.claudemod.director.ClaudeLife.class.getDeclaredField(f); fld.setAccessible(true); fld.set(null, null); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
-            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 2 * s2277W + 2 * s2277H)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); if (s2277Cobble) c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
+            c.getInventory().clearContent(); for (int n = 2 * s2277W + 2 * s2277H; n > 0; n -= 64) c.getInventory().add(new ItemStack(Items.OBSIDIAN, Math.min(64, n))); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); if (s2277Cobble) c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
             c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.fallDistance = 0;
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.prefs.put("stay_close", "no");
             var sp = new com.google.gson.JsonArray(); var it = new com.google.gson.JsonObject(); it.addProperty("key", "portal.width"); it.addProperty("value", "" + s2277W); sp.add(it); var it2 = new com.google.gson.JsonObject(); it2.addProperty("key", "portal.height"); it2.addProperty("value", "" + s2277H); sp.add(it2); com.claudemod.director.ClaudeLife.standing(c, sp);
             c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "", 1));
         }
         if (t[0] < 12) return true;
-        java.util.List<BlockPos> lit = new java.util.ArrayList<>(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -20), o.offset(20, 12, 20))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL)) lit.add(q.immutable());
-        if (lit.isEmpty() && t[0] < 20 * 120) return true;
+        java.util.List<BlockPos> lit = new java.util.ArrayList<>(); if (t[0] % 20 == 0 || !big) for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -2, -24), o.offset(24, big ? 26 : 12, 24))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL)) lit.add(q.immutable());
+        if (big && t[0] % 20 != 0) return true;
+        if (lit.isEmpty() && t[0] < 20 * (120 + 10 * (2 * s2277W + 2 * s2277H))) return true;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE, minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE; boolean xAxis = !lit.isEmpty() && level.getBlockState(lit.get(0)).getValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS) == net.minecraft.core.Direction.Axis.X;
         for (BlockPos q : lit) { minY = Math.min(minY, q.getY()); maxY = Math.max(maxY, q.getY()); int a = xAxis ? q.getX() : q.getZ(); minA = Math.min(minA, a); maxA = Math.max(maxA, a); }
         int wide = lit.isEmpty() ? 0 : maxA - minA + 1, high = lit.isEmpty() ? 0 : maxY - minY + 1; String last = c.lastSkillLine;
         c.prefs.remove("portal.width"); c.prefs.remove("portal.height"); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
-        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(20, 12, 20))) if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
-        check(!lit.isEmpty(), "no portal lit in 2 min with 12 obsidian on him: last \"" + last + "\"");
+        int scaffold = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, 0, -24), o.offset(24, big ? 30 : 14, 24))) { var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.OBSIDIAN) && !bs.is(Blocks.NETHER_PORTAL) && !bs.is(Blocks.FIRE) && q.getY() > o.getY() + 1 && !lit.isEmpty() && !isCornerOf(lit, q, xAxis)) scaffold++; }
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, 0, -24), o.offset(24, big ? 30 : 14, 24))) if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        check(!lit.isEmpty(), "no portal lit with " + (2 * s2277W + 2 * s2277H) + " obsidian on him: last \"" + last + "\"");
+        check(scaffold == 0, scaffold + " block(s) of his scaffold left standing above the ground (not the frame's corners)");
         check(wide == s2277W && high == s2277H && lit.size() == s2277W * s2277H, "their portal " + s2277W + " by " + s2277H + ": lit " + wide + " wide, " + high + " high (" + lit.size() + " portal blocks): last \"" + last + "\"");
-        pass(stage, t, "a 3 by 3 portal lit (" + lit.size() + " portal blocks), " + (t[0] - 12) / 20 + " s");
+        pass(stage, t, "a " + wide + " by " + high + " portal lit (" + lit.size() + " portal blocks), no scaffold left, " + (t[0] - 12) / 20 + " s");
         return true;
     }
     /** Stage 2278 (Day to Day 12-13, "torches every 5 on the highway": nothing lit it; their spec highway.torch_every 5, JobSpec): stage 2275's drop in front of his Nether portal, 16 torches on him, build_highway 40 out: a torch every 5 rows on the floor he lays. */
@@ -45311,6 +45321,13 @@ public final class ClaudeBodyTest {
                     String ln45 = c.lastSkillLine == null ? "" : c.lastSkillLine;
                     if ((wx == 9 && wz == 7 || wx == 7 && wz == 9) && spruce >= 10) done = "the walls " + wx + " by " + wz + " at head height, " + spruce + " spruce block(s) in them";
                     else if (hIdle(c) && wx > 0 && (ln45.contains("done") || ln45.contains("failed"))) { ClaudeMod.LOGGER.info("[Claude bench] request 45: done building, walls {} by {} at head height, {} spruce (wanted 9 by 7, spruce): last \"{}\"", wx, wz, spruce, c.lastSkillLine); rqPhase = 3; } } }
+            case 47, 48 -> { // a big portal on request (the user 12-13 11:15: "if I ask him to build a giant portal ... he should"): the obsidian counted, what's short said with its time (the builds are stages 2281, 2282)
+                prompt = id == 47 ? "build me a giant nether portal" : "build a 10 by 10 portal here"; limit = 40; String need = id == 47 ? "84 obsidian" : "40 obsidian";
+                plan = hSteps("build_portal", id == 47 ? "giant" : "10 by 10", 1);
+                if (setup) { c.getInventory().add(new ItemStack(Items.OBSIDIAN, 12)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); com.claudemod.director.ClaudeChat.lastSaid = ""; }
+                if (rqT0 > 0) { String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid, ln = c.lastSkillLine == null ? "" : c.lastSkillLine;
+                    if (said.contains(need) || ln.contains(need)) done = "counted and told: \"" + (said.contains(need) ? said : ln) + "\"";
+                    else if (t[0] - rqT0 >= 20 * 35) { ClaudeMod.LOGGER.info("[Claude bench] request {}: no \"{}\" said or done (said \"{}\"): last \"{}\"", id, need, said, ln); rqPhase = 3; } } }
             case 40, 41, 42 -> { // their specs for a kind of job (Day to Day 12-13, the user: "he can be prompted virtually anything"): kept and honoured, or refused out loud (JobSpec; the highway built 3 wide is stage 2275)
                 String key = id == 40 ? "highway.width" : id == 41 ? "tunnel_height" : "portal.width", val = id == 40 ? "3" : id == 41 ? "9" : "3";
                 prompt = id == 40 ? "make the highway 3 wide" : id == 41 ? "from now on make your tunnels 9 high" : "your nether portals should be 3 wide"; limit = 30;

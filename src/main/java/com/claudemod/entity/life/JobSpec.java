@@ -19,8 +19,8 @@ public final class JobSpec {
     static {
         add("highway.width", "the Nether highway's floor, blocks across", 1, 9, 2, "a highway floor is 1 to 9 wide");
         add("highway.torch_every", "torches along the Nether highway, one every so many rows on its floor's edge (0: none)", 0, 64, 0, "torches go every 1 to 64 rows (0 for none)");
-        add("portal.width", "a nether portal he builds: its opening, blocks across (the frame is 2 more)", 2, 5, 2, "the portals I can build go 2 to 5 wide inside (vanilla allows up to 21; past 5 the top is out of my reach)"); // (built and lit: 3x3, 4x3, 5x4, 2x5; 7x7, 10x5 and 5x5 not: stage 2277 by hand)
-        add("portal.height", "a nether portal he builds: its opening, blocks high (the frame is 2 more)", 3, 4, 3, "the portals I can build go 3 to 4 high inside (vanilla allows up to 21; past 4 the top is out of my reach)");
+        add("portal.width", "a nether portal he builds: its opening, blocks across (the frame is 2 more)", 2, 21, 2, "a nether portal's opening goes 2 to 21 wide (the game's limit)"); // (any legal frame, from scaffold towers: stages 2280-2282)
+        add("portal.height", "a nether portal he builds: its opening, blocks high (the frame is 2 more)", 3, 21, 3, "a nether portal's opening goes 3 to 21 high (the game's limit)");
         add("farm.plots", "his farm, laid out when he first plans it: how many 9 by 9 plots side by side (one water block in each wets all 80 round it)", 1, 4, 0, "my farms are rows of 9 by 9 plots, 1 to 4 of them");
         add("house.width", "his own house: blocks across its front, walls included (odd: the roof's ridge sits on the middle block)", 5, 9, 7, "my houses go 5 to 9 wide (past 9 my roof's span is out of my reach)");
         add("house.depth", "his own house: blocks front to back, walls included", 5, 15, 0, "my houses go 5 to 15 deep");
@@ -45,6 +45,7 @@ public final class JobSpec {
         for (Param p : PARAMS.values()) if (p.key().contains(".")) sb.append(p.key()).append(" (").append(p.what()).append("; ").append(p.min()).append("-").append(p.max()).append(p.dflt() > 0 ? ", default " + p.dflt() : ", default: his own choice").append("), ");
         for (var e : CHOICES.entrySet()) sb.append(e.getKey()).append(" (one of ").append(String.join(", ", e.getValue())).append("), ");
         sb.append("e.g. \"make the highway 3 wide\" -> highway.width 3; \"your nether portals should be 3 wide\" -> portal.width 3; \"build the house out of spruce, 9 by 7\" -> house.wood spruce, house.width 9, house.depth 7 and the step build_my_place (your house is designed from them when it's first built). ");
+        sb.append("A size for one build goes in its step's target, not standing: \"build a 10 by 10 portal here\" -> build_portal \"10 by 10\" (where exact_them or near_them); \"a giant nether portal\" -> build_portal \"giant\" (21 by 21, the game's biggest); the code counts the obsidian and says what's short and how long. ");
         sb.append("A parameter with no key here or among the standing keys, or a value outside its limits: your text says plainly you can't do that (yet) and why; never \"will do\" and then the default. ");
         sb.append("A spec kept or refused is no job: new_goal stays \"\" and steps stay empty unless they also ask for work now (\"make the highway 3 wide\" alone sets highway.width; \"build the highway, 3 wide\" sets it and builds).\n");
         return sb.toString();

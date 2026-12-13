@@ -11533,6 +11533,7 @@ public final class ClaudeBodyTest {
             case 1748: return st1748(stage, t, c, h, level, mock);
             case 2324: return st2324(stage, t, c, h, level, mock);
             case 2325: return st2325(stage, t, c, h, level, mock);
+            case 2326: return st2326(stage, t, c, h, level, mock);
             case 2323: return st2323(stage, t, c, h, level, mock);
             case 2322: return st2322(stage, t, c, h, level, mock);
             case 2321: return st2321(stage, t, c, h, level, mock);
@@ -47815,6 +47816,32 @@ public final class ClaudeBodyTest {
             }
         }
         } catch (AssertionError e) { com.claudemod.entity.life.Watchdog.linesInTests = false; throw e; }
+        return true;
+    }
+    /** Stage 2326 (live World 20 12-13 06:32:48-06:33:20 at 829,66,-28): his head's seal at a wall cell of his own highway (place_at cobbled_deepslate there) refused as litter, "a block out in the world on my own guess": the highway's cells were no build of his to place_at, so his head bent the rule, the bend dug the cell and the highway filled it back, a fight. Here: a highway planned from his portal over open ground, nothing laid yet; place_at the foot of a wall of its row 3: a cell of his own build, the block put in. Red on main: refused as litter. */
+    private static int s2326T; private static String s2326R;
+    private static boolean st2326(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12400, 64, 8520), p = o.offset(-1, 0, 3);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); s2326T = 0; s2326R = null; }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) s2325Ground(nl, c, o);
+        if (t[0] == 20) {
+            c.skillQueue.clear(); c.tasks.clear(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_highway", o.getX() + " " + o.getY() + " " + (o.getZ() + 10), 1); ClaudeMod.LOGGER.info("[Claude test] 2326 build_highway: {}", r);
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; // (the plan made, nothing of it laid)
+            s2326R = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "place_at", p.getX() + " " + p.getY() + " " + p.getZ() + " cobbled_deepslate", 1); s2326T = t[0];
+        }
+        if (t[0] > 20) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (s2326T > 0 && t[0] > s2326T && (nl.getBlockState(p).is(Blocks.COBBLED_DEEPSLATE) || t[0] >= s2326T + 20 * 20)) {
+            boolean in = nl.getBlockState(p).is(Blocks.COBBLED_DEEPSLATE); String r = s2326R;
+            c.skillQueue.clear(); c.tasks.clear(); com.claudemod.entity.life.Highway.reset(c);
+            for (int x = -6; x <= 6; x++) for (int z = -4; z <= 16; z++) for (int y = -3; y <= 7; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+            check(r != null && !r.startsWith("failed"), "place_at the foot of his highway's wall at " + p.toShortString() + " refused: " + r);
+            check(in, "his block not in his highway's wall at " + p.toShortString() + " " + (t[0] - s2326T) / 20 + " s after place_at (" + r + ")");
+            nsHome(c, h, level); pass(stage, t, "place_at his highway's wall: " + r + "; in after " + (t[0] - s2326T) / 20 + " s");
+        }
         return true;
     }
     private static int s1828Seen;

@@ -379,7 +379,7 @@ public final class Primitives {
         if (!s.canBeReplaced()) return refuse("placeAt", what, "the " + name(s) + " is in that spot (dig_at it first)");
         Seq q0 = seqs().get(g.getUUID());
         boolean putBack = q0 != null && q0.dug.contains(p);
-        if (!putBack && ownBuild(g, p) == null && !com.claudemod.entity.life.Consent.theirWord(g, p, "litter", "a block out in the world on my own guess", null)) return refuse("placeAt", what, "a block out in the world on my own guess is litter (only into my own builds, back where I took one out, or when they ask)");
+        if (!putBack && ownBuild(g, p) == null && !com.claudemod.entity.life.Highway.fills(g, p) /* (a cell his highway lays: his build, as its laid blocks are; not in ownBuild, which says he knows what stands there) */ && !com.claudemod.entity.life.Consent.theirWord(g, p, "litter", "a block out in the world on my own guess", null)) return refuse("placeAt", what, "a block out in the world on my own guess is litter (only into my own builds, back where I took one out, or when they ask)");
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(p))) if (e != g && e.isAlive() && !e.isSpectator()) return refuse("placeAt", what, e.getName().getString() + " is standing in it"); // (himself: he steps out to a spot that sees a face, below)
         BlockPos stand = viewSpot(g, level, p);
         if (stand == null) return refuse("placeAt", what, "no face of it I can see to put it against, from here or anywhere I can walk to (it's sealed in the rock)");

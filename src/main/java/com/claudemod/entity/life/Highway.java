@@ -231,6 +231,16 @@ public final class Highway {
             for (int o = b.lo() - 1; o <= b.hi() + 1; o++) { BlockPos q = c.relative(right, o); if (q.getX() == p.getX() && q.getZ() == p.getZ()) return true; } }
         return false;
     }
+    /** A cell the highway underway lays (its floor, walls, roof or their corners), never one its walkway keeps open: his build, a block of his there is no litter (live 06:32:48 12-13: his head's seal in its wall at 829,66,-28 refused as "a block out in the world on my own guess"; stage 2326). */
+    public static boolean fills(ClaudeEntity g, BlockPos p) {
+        BridgeBlueprint b = state(g).plan; if (b == null) return false; boolean lays = false;
+        for (var r : b.rows) { BlockPos c = r.centre(); if (Math.abs(c.getX() - p.getX()) + Math.abs(c.getZ() - p.getZ()) > 8) continue;
+            int y = p.getY() - c.getY(); if (y < 0 || y > clear(r) + 1) continue;
+            Direction right = r.dir().getClockWise();
+            for (int o = b.lo() - 1; o <= b.hi() + 1; o++) { BlockPos q = c.relative(right, o); if (q.getX() != p.getX() || q.getZ() != p.getZ()) continue;
+                if (o >= b.lo() && o <= b.hi() && y >= 1 && y <= clear(r)) return false; lays = true; } } // (a walkway cell of any row: open, never his to fill)
+        return lays;
+    }
     /** Rock, for the tunnel test: solid and not a tree's (stems, wart blocks, shroomlight, leaves). */
     static boolean rock(ServerLevel level, BlockPos p) { if (!solid(level, p)) return false; var st = level.getBlockState(p); return !(st.is(net.minecraft.tags.BlockTags.LOGS) || st.is(net.minecraft.tags.BlockTags.WART_BLOCKS) || st.is(net.minecraft.world.level.block.Blocks.SHROOMLIGHT) || st.is(net.minecraft.tags.BlockTags.LEAVES)); }
     /** A shell block left as it is: a portal frame, bedrock, anything with contents. */

@@ -12241,6 +12241,8 @@ public final class ClaudeLife {
         return best;
     }
 
+    /** Ground a frame stands on: solid, and the land's own, never his cap over a hole (live 21:41 12-12 World 20: the frame went up on his PitGuard cap out over the river bank's 6-deep drop by his door, "the nearest flat spot"; stage 2319). */
+    private static boolean portalGround(ClaudeEntity g, ServerLevel level, BlockPos q) { return isSolidAt(level, q) && !com.claudemod.entity.life.PitGuard.isCap(g, q); }
     /** A flat spot for a fresh frame near the lava: 4 cells of level ground, 5 high of air, a free row in front for his pillars, no lava within 3. Sets the origin and axis. */
     static boolean portalSite(ClaudeEntity g, ServerLevel level, BlockPos lava) {
         BlockPos best = null; Direction bestAlong = null; double bd = Double.MAX_VALUE, bestCrowd = 0, nearest = Double.MAX_VALUE; BlockPos nearestO = null;
@@ -12257,7 +12259,7 @@ public final class ClaudeLife {
                 boolean ok = true;
                 for (int i = 0; i < 4 && ok; i++) {
                     BlockPos b = o.relative(along, i), f = b.relative(front), f2 = b.relative(front, 2), k = b.relative(front.getOpposite());
-                    if (!isSolidAt(level, b.below()) || !isSolidAt(level, f.below()) || !isSolidAt(level, f2.below())) { ok = false; break; } // level ground under the frame, the front wall's row and the pillars' row
+                    if (!portalGround(g, level, b.below()) || !portalGround(g, level, f.below()) || !portalGround(g, level, f2.below())) { ok = false; break; } // level ground under the frame, the front wall's row and the pillars' row
                     for (int j = 0; j < 5 && ok; j++) {
                         if (isSolidAt(level, b.above(j)) || !level.getFluidState(b.above(j)).isEmpty()) ok = false; // the frame's slab is air
                         if (isSolidAt(level, f.above(j)) || !level.getFluidState(f.above(j)).isEmpty()) ok = false; // the front wall's row

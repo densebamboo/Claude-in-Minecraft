@@ -11527,6 +11527,7 @@ public final class ClaudeBodyTest {
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
             case 2318: return st2318(stage, t, c, h, level, mock);
+            case 2319: return st2319(stage, t, c, h, level, mock);
             case 2317: return st2317(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
@@ -46782,6 +46783,48 @@ public final class ClaudeBodyTest {
                 pass(stage, t, "sealed under his own cap and walls in a hollow by his door: out in " + took / 20.0 + " s, the cap in place behind him");
             }
         }
+        return true;
+    }
+    /** Stage 2319 (live World 20, 12-12: at 20:14:32 his PitGuard capped the river bank's low ground by his mine's door at 248,68,-200, 94 cells of cobble and cobbled deepslate at y 67 out over a 6-deep drop toward the water; at 21:41:12 build_portal's portalSite took that cap as level ground, "portal site: 254, 68, -193 along south ... the nearest flat spot, 250, 68, -199, 8 off, crowds them", and the frame went up on it: "he put his nether portal off the side of a cliff and built a platform for it", the user 00:20 12-13). His base by a cliff edge, his own cap out over the drop, him on it with the frame's 10 obsidian: the frame goes on the level ground, never on the cap, and nothing of his goes out over the drop. */
+    private static int s2319T; private static final java.util.Set<BlockPos> s2319Cap = new java.util.HashSet<>();
+    private static boolean st2319(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42319, 150, 42319); int edge = o.getX() + 8; // the cliff's lip: east of it the drop
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 4, q); }
+        if (t[0] == 1) { baseStageReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); s2319T = 0; s2319Cap.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 24);
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(edge + 1, o.getY() - 8, o.getZ() - 24), new BlockPos(o.getX() + 24, o.getY() + 14, o.getZ() + 24))) { int dy = q.getY() - o.getY(); level.setBlock(q, (dy == -8 ? Blocks.STONE : dy == -7 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16); } // the drop: the bank 6 below the lip
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(edge + 1, o.getY() - 1, o.getZ() - 8), new BlockPos(edge + 7, o.getY() - 1, o.getZ() + 1))) { level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); s2319Cap.add(q.immutable()); com.claudemod.entity.life.TempLedger.builtCells(c).put(q.immutable(), "PitGuard.close:310"); } // his cap out over it, one block thick, as live
+            layoutMine(c, level, new BlockPos(edge - 6, o.getY(), o.getZ()));
+            try { for (String f : new String[] {"portalOrigin", "portalAlong", "portalSlots", "portalPit"}) { var fld = com.claudemod.director.ClaudeLife.class.getDeclaredField(f); fld.setAccessible(true); fld.set(null, null); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            c.teleportTo(level, edge + 7.5, o.getY(), o.getZ() - 3.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.fallDistance = 0;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "", 1));
+        }
+        if (t[0] < 12) return true;
+        BlockPos po; net.minecraft.core.Direction along;
+        try { var f1 = com.claudemod.director.ClaudeLife.class.getDeclaredField("portalOrigin"); f1.setAccessible(true); po = (BlockPos) f1.get(null); var f2 = com.claudemod.director.ClaudeLife.class.getDeclaredField("portalAlong"); f2.setAccessible(true); along = (net.minecraft.core.Direction) f2.get(null); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        if (po == null || along == null) { if (t[0] >= 400) check(false, "portal site: no frame sited in 20 s with 10 obsidian on him by his base: " + c.lastSkillLine); return true; }
+        if (s2319T == 0) {
+            s2319T = t[0]; net.minecraft.core.Direction front = along.getCounterClockWise(); java.util.List<String> bad = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) { BlockPos q = po.relative(along, i).relative(front, j).below(); if (s2319Cap.contains(q) || !level.getBlockState(q).is(Blocks.GRASS_BLOCK)) bad.add(q.toShortString() + (s2319Cap.contains(q) ? " (his cap over the drop)" : " " + level.getBlockState(q).getBlock().getName().getString())); }
+            check(bad.isEmpty(), "his portal's frame at " + po.toShortString() + " along " + along.getName() + " stands on " + bad.size() + " cell(s) that aren't the level ground: " + bad.stream().limit(4).toList() + "; last: " + c.lastSkillLine);
+        }
+        boolean built = c.getInventory().countItem(Items.OBSIDIAN) == 0 && c.currentTask == null && c.tasks.isEmpty();
+        if (!built && t[0] - s2319T < 20 * 60) return true;
+        int over = 0; String first = null;
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(edge + 1, o.getY() - 6, o.getZ() - 24), new BlockPos(o.getX() + 24, o.getY() + 10, o.getZ() + 24))) if (!level.getBlockState(q).isAir() && !s2319Cap.contains(q)) { over++; if (first == null) first = q.toShortString() + " " + level.getBlockState(q).getBlock().getName().getString(); }
+        int frame = 0; for (BlockPos q : BlockPos.betweenClosed(po.offset(-1, 0, -1), po.relative(along, 3).offset(1, 4, 1))) if (level.getBlockState(q).is(Blocks.OBSIDIAN)) frame++;
+        String last = c.lastSkillLine;
+        try { for (String f : new String[] {"portalOrigin", "portalAlong", "portalSlots", "portalPit"}) { var fld = com.claudemod.director.ClaudeLife.class.getDeclaredField(f); fld.setAccessible(true); fld.set(null, null); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+        for (BlockPos q : s2319Cap) com.claudemod.entity.life.TempLedger.builtCells(c).remove(q);
+        c.blueprint = null; baseStageReset(c); nsHome(c, h, level);
+        check(over == 0, over + " block(s) of his out over the drop (first " + first + "); last: " + last);
+        check(frame >= 10, "his frame at " + po.toShortString() + ": " + frame + " obsidian in it after " + (t[0] - s2319T) / 20 + " s; last: " + last);
+        pass(stage, t, "the frame on the level ground at " + po.toShortString() + " along " + along.getName() + ", none of it on his cap, nothing out over the drop");
         return true;
     }
     private static int s1828Seen;

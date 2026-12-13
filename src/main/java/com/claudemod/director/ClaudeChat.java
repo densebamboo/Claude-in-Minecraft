@@ -191,6 +191,7 @@ public final class ClaudeChat {
           .append("; it is ").append(level.dimensionType().hasFixedTime() ? "no day or night here (this dimension has none; waiting for light changes nothing)" : level.isDay() ? "day" : "night").append(" (day ").append(level.getDayTime() / 24000 + 1).append(").\n");
         sb.append(com.claudemod.entity.life.MindLog.recent()); // the user: he should have the same logging the debug has, so he has context
         sb.append(com.claudemod.entity.life.WatchBuild.describe(c)); // his learned builds by name and size; what he's watching or building
+        sb.append(com.claudemod.entity.life.WatchBuild.fieldsInSight(c)); // their farm's exact cells, as he sees them (a wall "around my farm")
         sb.append(com.claudemod.entity.life.OwnEvents.describe(c));
         sb.append(Primitives.describe(c)); // the ore he saw with its spot, and his own patch sealing it (what dig_at / place_at need) // what he did himself, as facts (03:32 he left a diamond "no way to it" and told them he'd found no more)
         sb.append(com.claudemod.entity.life.Clocks.describe(c, level)); // the timers, exact (he told them drops "vanish after 3 min": it's 5)

@@ -63,6 +63,13 @@ public final class Undo {
         return n;
     }
 
+    /** A block he set on one of their last two orders, still standing there (WatchBuild.siteCheck: in the way of their corrected build, it is his to take out, never "a hill"). */
+    public static boolean oursLately(ClaudeEntity g, BlockPos p) {
+        S s = ALL.get(g.getUUID()); if (s == null) return false; int k = 0;
+        for (var it = s.jobs.descendingIterator(); it.hasNext() && k < 2; k++) { Job j = it.next(); BlockState was = j.was.get(p); if (was != null && g.level().getBlockState(p).getBlock() != was.getBlock() && !g.level().getBlockState(p).isAir()) return true; }
+        return false;
+    }
+
     /** A cell of the job he is undoing: his own work, a spot he knows (Primitives.knownHow). */
     static boolean mine(ClaudeEntity g, BlockPos p) { S s = ALL.get(g.getUUID()); return s != null && s.cells.contains(p); }
 

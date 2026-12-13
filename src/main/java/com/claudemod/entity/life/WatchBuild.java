@@ -569,7 +569,7 @@ public final class WatchBuild {
             for (var e : b.cells.entrySet()) { BlockState now = level.getBlockState(e.getKey()); if (!level.isLoaded(e.getKey())) return "failed: the spot at " + xyz(e.getKey()) + " isn't loaded";
                 if (!PlaceAim.same(now, e.getValue()) && (now.hasBlockEntity() && !(now.getBlock() == e.getValue().getBlock()) || now.getDestroySpeed(level, e.getKey()) < 0)) return "failed: there's something there i won't break for it: " + name(now) + " at " + xyz(e.getKey()) + " (somewhere else?)"; }
             b.site = "fitted to the ground";
-            BUILDS.put(g.getUUID(), b);
+            BUILDS.put(g.getUUID(), b); LAST_BUILD.put(g.getUUID(), b);
             ClaudeMod.LOGGER.info("[Claude build] {}: a designed plan, {} cells ({} to clear) at {}, its front to the {} (WatchBuild.planBuild)", display(name), b.cells.size(), b.cells.values().stream().filter(BlockState::isAir).count(), xyz(origin), front.getName());
         }
         final Build fb = b;
@@ -619,7 +619,7 @@ public final class WatchBuild {
             for (var c : turned) if (!companion(c.state())) b.cells.put(origin.offset(c.at()), c.state());
             String bad = siteCheck(g, level, b);
             if (bad != null) { ClaudeMod.LOGGER.info("[Claude build] {} at {}: {} (WatchBuild.skillBuild)", display(bp.name), xyz(origin), bad); return "failed: " + bad; }
-            BUILDS.put(g.getUUID(), b);
+            BUILDS.put(g.getUUID(), b); LAST_BUILD.put(g.getUUID(), b);
             ClaudeMod.LOGGER.info("[Claude build] {}: {} at {} ({}), turned {} so its front is to the {}; the site: {} (WatchBuild.skillBuild)", display(bp.name), bp.summary(), xyz(origin), whereWhy, rot, front.getName(), b.site);
         }
         if (b.phase == GATHER) { String r = gather(g, level, b); if (r != null) return r; b.phase = PLACE; }
@@ -647,12 +647,12 @@ public final class WatchBuild {
 
     /** Flat and clear enough: holes under its bottom and ground in its cells counted; refused past a third (filling or digging the ground round it is no part of the build). */
     static String siteCheck(ClaudeEntity g, ServerLevel level, Build b) {
-        int blocked = 0, holes = 0, base = 0, dig = 0; List<String> hard = new ArrayList<>();
+        int blocked = 0, holes = 0, base = 0, dig = 0, ours = 0; List<String> hard = new ArrayList<>();
         for (var e : b.cells.entrySet()) {
             BlockPos p = e.getKey(); BlockState now = level.getBlockState(p), want = e.getValue();
             if (!level.isLoaded(p)) return "the spot at " + xyz(p) + " isn't loaded";
             if (!PlaceAim.same(now, want) && !now.canBeReplaced()) {
-                if (want.isAir()) dig++; else blocked++; // (a cell of air in it is the build's own dig, a cellar or a doorway: no hill in the way; it read as one and every room dug out was refused, request bench 29)
+                if (want.isAir()) dig++; else if (com.claudemod.director.Undo.oursLately(g, p)) ours++; else blocked++; // (his own block of their last order, where their corrected build goes: his to take out; "no, make it oak planks" was refused as "a hill in the way", request bench 32 by chat, stage 2263) (a cell of air in it is the build's own dig, a cellar or a doorway: no hill in the way; it read as one and every room dug out was refused, request bench 29)
                 if (now.hasBlockEntity() || now.is(BlockTags.BEDS) || now.getDestroySpeed(level, p) < 0) hard.add(name(now) + " at " + xyz(p));
             }
             if (p.getY() == b.baseY && !want.isAir()) { base++; BlockPos u = p.below(); if (level.getBlockState(u).getCollisionShape(level, u).isEmpty() && !b.cells.containsKey(u)) holes++; }
@@ -660,7 +660,7 @@ public final class WatchBuild {
         if (!hard.isEmpty()) return "there's something there i won't break for it: " + String.join(", ", hard.subList(0, Math.min(3, hard.size()))) + " (somewhere else?)";
         if (base > 0 && holes * 3 > base) return "the ground there isn't flat enough: " + holes + " of the " + base + " spots under it are holes, and filling the ground round it isn't part of the build (somewhere flatter?)";
         if (blocked * 3 > b.cells.size()) return "there's a hill in the way there: " + blocked + " of its " + b.cells.size() + " cells have ground in them, and digging the land away isn't part of the build (somewhere clearer?)";
-        b.site = (holes > 0 ? holes + " dip(s) under it, built over and not filled" : "flat") + ", " + (blocked > 0 ? blocked + " of its own cells to clear first" : "clear") + (dig > 0 ? ", " + dig + " to dig out" : "");
+        b.site = (holes > 0 ? holes + " dip(s) under it, built over and not filled" : "flat") + ", " + (blocked > 0 ? blocked + " of its own cells to clear first" : "clear") + (dig > 0 ? ", " + dig + " to dig out" : "") + (ours > 0 ? ", " + ours + " of my own from their last order to take out" : "");
         return null;
     }
 
@@ -967,6 +967,36 @@ public final class WatchBuild {
     // ================================================================ his account
 
     /** For his situation text: his learned builds by name and size, and what he's watching or building now. */
+    private static final Map<UUID, Build> LAST_BUILD = new HashMap<>(); // his last build begun, kept after it ends: its spot for "again", "move it", "make it oak"
+
+    /** Fields of farmland he can see round him: each field's exact cells (bench 31 by chat: "a 7 by 9 wall around my farm" was designed 9 by 11 and put in front of them; nothing in his facts said where their farm was). */
+    public static String fieldsInSight(ClaudeEntity g) {
+        List<String> out = new ArrayList<>();
+        for (Field f : fields(g)) out.add("x " + f.x1() + ".." + f.x2() + ", z " + f.z1() + ".." + f.z2() + " at y " + f.y() + " (" + (f.x2() - f.x1() + 1) + " by " + (f.z2() - f.z1() + 1) + ", " + f.n() + " farmland, " + f.crops() + " crops" + (f.ripe() > 0 ? ", " + f.ripe() + " ripe" : "") + (f.water().isEmpty() ? "" : ", water at " + String.join(", ", f.water())) + ")");
+        return out.isEmpty() ? "" : "FIELDS YOU SEE (farmland, its exact cells; the crops stand a block over it): " + String.join("; ", out) + ".\n";
+    }
+    /** A field of farmland he sees: its box (x1..x2, z1..z2 at y), its farmland, crops, ripe ones, its water sources. */
+    public record Field(int x1, int x2, int z1, int z2, int y, int n, int crops, int ripe, List<String> water) {}
+    public static List<Field> fields(ClaudeEntity g) {
+        List<Field> out = new ArrayList<>(); if (!(g.level() instanceof ServerLevel level)) return out;
+        Set<BlockPos> seen = new HashSet<>(); BlockPos me = g.blockPosition();
+        for (BlockPos q0 : BlockPos.betweenClosed(me.offset(-24, -6, -24), me.offset(24, 6, 24))) {
+            if (seen.contains(q0) || !(level.getBlockState(q0).getBlock() instanceof net.minecraft.world.level.block.FarmBlock)) continue;
+            java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); BlockPos s0 = q0.immutable(); q.add(s0); seen.add(s0);
+            int x1 = s0.getX(), x2 = x1, z1 = s0.getZ(), z2 = z1, n = 0, crops = 0, ripe = 0, saw = 0; List<String> water = new ArrayList<>();
+            while (!q.isEmpty() && n < 400) { BlockPos p = q.poll(); n++; x1 = Math.min(x1, p.getX()); x2 = Math.max(x2, p.getX()); z1 = Math.min(z1, p.getZ()); z2 = Math.max(z2, p.getZ());
+                BlockState up = level.getBlockState(p.above()); if (up.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb) { crops++; if (cb.isMaxAge(up)) ripe++; }
+                if (saw < 1 && n % 3 == 1 && com.claudemod.director.ClaudeLife.canSee(g, level, p)) saw++; // (the farmland itself: a crop has no box a look stops on)
+                for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos nb = p.relative(d);
+                    if (level.getFluidState(nb).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(nb).isSource() && water.size() < 4 && !water.contains(xyz(nb))) water.add(xyz(nb));
+                    if (!seen.contains(nb) && level.getBlockState(nb).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) { seen.add(nb.immutable()); q.add(nb.immutable()); } } }
+            if (n < 4 || saw == 0) continue;
+            out.add(new Field(x1, x2, z1, z2, s0.getY(), n, crops, ripe, water));
+            if (out.size() >= 4) break;
+        }
+        return out;
+    }
+
     public static String describe(ClaudeEntity g) {
         StringBuilder sb = new StringBuilder();
         var lib = library(g);
@@ -977,7 +1007,9 @@ public final class WatchBuild {
         }
         Session s = SESSIONS.get(g.getUUID());
         if (s != null) sb.append("WATCHING: ").append(s.userName).append(" building ").append(display(s.name)).append(": ").append(s.learned.size()).append(" block(s) seen go in, ").append(s.missed).append(" heard out of your sight").append(s.lookingOver ? "; they said done and you're looking it over" : "; you stand by till they say done").append(".\n");
-        Build b = BUILDS.get(g.getUUID());
+        Build b = BUILDS.get(g.getUUID()), last = b == null ? LAST_BUILD.get(g.getUUID()) : null;
+        if (last != null && last.bp != null) { int in = 0; for (var e : last.cells.entrySet()) if (right(g.serverLevel(), e.getKey(), e.getValue())) in++; String nm = last.bp.name.replace(' ', '_');
+            sb.append("LAST BUILT: ").append(display(last.bp.name)).append(" at ").append(xyz(last.origin)).append(" (its 0 0 0 cell), front to the ").append(last.front.getName()).append(", ").append(last.bp.summary()).append("; ").append(in).append(" of its ").append(last.cells.size()).append(" cells stand as planned. Another like it: build_blueprint ").append(nm).append(last.rot == Rotation.NONE ? "" : " facing " + last.front.getName()).append(" at x y z (its 0 0 0 cell there; the same x y z shifted moves it), or looked_at where they look; undo takes back the blocks of their last order.\n"); } // (bench 32, 33 by chat: "no, make it oak planks", "again over there": his planner knew no spot for the wall he had just built and built in front of them instead)
         if (b != null) { int in = 0; for (var e : b.cells.entrySet()) if (right(g.serverLevel(), e.getKey(), e.getValue())) in++; sb.append("BUILDING: ").append(display(b.bp.name)).append(" at ").append(xyz(b.origin)).append(", front to the ").append(b.front.getName()).append(": ").append(in).append(" of ").append(b.cells.size()).append(" cells right so far.\n"); }
         return sb.toString();
     }

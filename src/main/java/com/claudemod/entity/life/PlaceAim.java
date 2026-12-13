@@ -50,7 +50,11 @@ public final class PlaceAim {
         if (got == null || want == null) return got == want;
         if (want.isAir()) return got.isAir() || got.canBeReplaced() && got.getFluidState().isEmpty() && !got.blocksMotion();
         if (got.getBlock() != want.getBlock()) return false;
-        for (Property<?> p : want.getProperties()) if (CLICK.contains(p) && got.hasProperty(p) && !got.getValue(p).equals(want.getValue(p))) return false;
+        for (Property<?> p : want.getProperties()) {
+            if (!CLICK.contains(p) || !got.hasProperty(p) || got.getValue(p).equals(want.getValue(p))) continue;
+            if (p == BlockStateProperties.HORIZONTAL_FACING && want.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock && ((net.minecraft.core.Direction) got.getValue(p)).getAxis() == ((net.minecraft.core.Direction) want.getValue(p)).getAxis()) continue; // a gate in the same gap, swinging the other way: the same gate (request bench 31: "facing south" wanted a click from inside their fenced farm, over his new wall and down into the wheat)
+            return false;
+        }
         return true;
     }
 
@@ -92,21 +96,25 @@ public final class PlaceAim {
 
     /** The nearest spot he can stand (feet cell) from where some click gives {@code want}; null: nowhere near. */
     public static BlockPos standFor(ClaudeEntity g, ServerLevel level, BlockPos pos, ItemStack stack, BlockState want) {
-        BlockPos best = null; double bd = Double.MAX_VALUE; BlockPos me = g.blockPosition();
+        java.util.List<BlockPos> ok = new java.util.ArrayList<>(); BlockPos me = g.blockPosition();
         boolean tall = want.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF);
         for (BlockPos q : BlockPos.betweenClosed(pos.offset(-4, -3, -4), pos.offset(4, 2, 4))) {
             BlockPos sp = q.immutable();
             if (!standable(level, sp)) continue;
             net.minecraft.world.phys.AABB body = new net.minecraft.world.phys.AABB(sp.getX() + 0.2, sp.getY(), sp.getZ() + 0.2, sp.getX() + 0.8, sp.getY() + 1.8, sp.getZ() + 0.8);
             if (body.intersects(new net.minecraft.world.phys.AABB(pos)) || tall && body.intersects(new net.minecraft.world.phys.AABB(pos.above()))) continue; // (never where the block goes)
-            double dd = sp.distSqr(me); if (dd >= bd) continue;
             Vec3 eye = Vec3.atBottomCenterOf(sp).add(0, g.getEyeHeight(), 0);
             if (eye.distanceTo(Vec3.atCenterOf(pos)) > REACH + 0.9) continue;
             boolean all = true; // from anywhere in that cell (a step ends within a little of its middle): a click that gives it (a spot on the line where his facing flips is no spot)
             for (double[] off : new double[][] {{0, 0}, {0.2, 0.2}, {-0.2, 0.2}, {0.2, -0.2}, {-0.2, -0.2}}) if (from(g, level, eye.add(off[0], 0, off[1]), pos, stack, want) == null) { all = false; break; }
-            if (all) { best = sp; bd = dd; }
+            if (all) ok.add(sp);
         }
-        return best;
+        if (ok.isEmpty()) return null;
+        ok.sort(java.util.Comparator.comparingDouble(sp -> sp.distSqr(me)));
+        for (int i = 0; i < ok.size() && i < 16; i++) { BlockPos sp = ok.get(i); // the nearest he can walk to, as a player picks his spot: the nearest by a straight line sat inside their fenced farm, over his new wall and down into the wheat (request bench 31)
+            if (sp.distSqr(me) <= 2) return sp; var path = g.getNavigation().createPath(sp, 0); if (path != null && path.canReach()) return sp; }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no spot whose click gives {} at {} that a plain walk reaches: the nearest, {} (PlaceAim.standFor)", want, pos.toShortString(), ok.get(0).toShortString());
+        return ok.get(0);
     }
 
     /** As standFor, from a pillar of his own: the feet cell 1-2 up over a spot he can stand, from where a click gives {@code want} (a piston third up: its click is the top of the one below, seen only from above it). Null: none. */

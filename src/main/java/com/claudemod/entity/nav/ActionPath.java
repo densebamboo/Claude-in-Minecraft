@@ -572,6 +572,8 @@ public final class ActionPath {
         /** What losing hp costs as a move: 3 a heart-half, and steeply past 4 (a player keeps his health for what comes next). */
         double hpCost(float hp) { return hp <= 0 ? 0 : (1 + hp * 3 + (hp > 4 ? (hp - 4) * (hp - 4) * 1.5 : 0)) * hpPrice; }
         /** -1: too close to a threat to stand there; else what being near them adds. */
+        /** A landing in this cell tramples farmland (the game: a fall onto it past half a block turns it to dirt, its crop popped); in water there's no fall. */
+        boolean trample(BlockPos t) { return (bs(t.below()).getBlock() instanceof net.minecraft.world.level.block.FarmBlock || bs(t).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) && !water(t); } // (farmland is 15/16 high: a landing on it may be counted in its own cell)
         double avoidCost(BlockPos t) {
             double add = 0; net.minecraft.world.phys.Vec3 c = net.minecraft.world.phys.Vec3.atBottomCenterOf(t);
             for (var a : avoid) { double d = Math.sqrt(Math.pow(c.x - a.x, 2) + Math.pow(c.z - a.z, 2)) + Math.abs(c.y - a.y) * 0.5, d0 = Math.sqrt(Math.pow(g.getX() - a.x, 2) + Math.pow(g.getZ() - a.z, 2)) + Math.abs(g.getY() - a.y) * 0.5; if (d < 3 && d < d0 + 0.5) return -1; if (d < 7) add += (7 - d) * 2.5; } // (a step away from one he's already close to is never banned, only priced: two skeletons 2 over his hole banned every cell round him, live 10:46 11-05, stage 672)
@@ -741,6 +743,7 @@ public final class ActionPath {
                     }
                     boolean lavaFloor = dy == 0 && canPlace && fs(t.below()).is(net.minecraft.tags.FluidTags.LAVA) && !floor(t) && !reserved.contains(t.below()); // a gap over lava: a block put into the lava is the way across (a player bridging a lava lake), never a jump
                     if (!ok || hurts(t, lavaFloor)) continue; // (magma underfoot, a cactus, fire: a player goes round)
+                    if (dy < 0 && trample(t)) cost += com.claudemod.entity.life.Weights.w("path.trample", 40); // a step down onto farmland tramples it to dirt and pops its crop (the game: a fall past half a block); dear, so he goes round where he can, as a player keeps off their farm's edge (request bench 31: over his new wall and down into their wheat, a crop lost; stage 2260)
                     // something under his feet there: a solid block, water to swim in, a ladder; else a block put down (a bridge, a step), if he can
                     BlockPos under = t.below();
                     if (tall(under) && (dy > 0 || !head(t.above(2)) || !head(feet.above(2)))) continue; /* (and the room over his own cell: the step up the half block onto it starts there, his head rising into a lid over him; D2D death 03:43:56 11-13, 22 ticks pressed against 313, 65, 486 from under 313, 67, 487; stage 1708) */ // (a fence or wall is 1.5 high: no jump gets onto one from a block lower, and on top his head is in the cell above)
@@ -792,7 +795,7 @@ public final class ActionPath {
                 float left = hp - hurtNow - f.hp();
                 if (why == null && left < margin) why = (hurtNow > 0 ? Leaps.fmt(hp - hurtNow) + " HP by then" : "he's at " + Leaps.fmt(hp)) + ": " + (int) Math.max(0, left) + " after, under the " + (int) margin + " he keeps";
                 if (why != null) { refuse(what, Leaps.cost(f) + ": " + why); continue; }
-                double cost = 1.2 + f.down() * 0.05 + hpCost(f.hp()) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land());
+                double cost = 1.2 + f.down() * 0.05 + hpCost(f.hp()) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? com.claudemod.entity.life.Weights.w("path.trample", 40) : 0);
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av;
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, f.down(), f.hp(), cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
@@ -847,7 +850,7 @@ public final class ActionPath {
                             if (missedHere(land)) { refuse(what, "he missed that landing in the last 2 min: the way round"); continue; } /* live 00:13: the same sprint-jump over 2 up 1 missed 5 times in 10 s; a +6 penalty was still cheaper than the hill */
                             float jhp = water(land) || climbable(land) ? 0 : Leaps.damage(g, level, 1.2522f - dy, bs(land.below())); // (the arc's top counts: coming down 2 is 1 HP, 3 is 2)
                             if (hp - hurtNow - jhp < margin) { refuse(what, Leaps.fmt(jhp) + " HP coming down, under the " + (int) margin + " he keeps"); continue; }
-                            double cost = (i + 1) * 0.8 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + Leaps.missRisk(i, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land);
+                            double cost = (i + 1) * 0.8 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + Leaps.missRisk(i, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? com.claudemod.entity.life.Weights.w("path.trample", 40) : 0); // (a jump's landing tramples farmland at any height)
                             double av = avoidCost(land); if (av < 0) continue; cost += av;
                             List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), land.immutable(), kind, Math.max(0, -dy), jhp, cost));
                             out.add(new Move(land.immutable(), cost, acts));
@@ -892,7 +895,7 @@ public final class ActionPath {
                             if (missedHere(land)) { refuse(what, "he missed that landing in the last 2 min"); continue; }
                             float jhp = water(land) || climbable(land) ? 0 : Leaps.damage(g, level, 1.2522f - dy, bs(land.below()));
                             if (hp - hurtNow - jhp < margin) { refuse(what, Leaps.fmt(jhp) + " HP coming down"); continue; }
-                            double cost = (i + 1) * 1.13 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + Leaps.missRisk(eq, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land);
+                            double cost = (i + 1) * 1.13 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + Leaps.missRisk(eq, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? com.claudemod.entity.life.Weights.w("path.trample", 40) : 0);
                             double av = avoidCost(land); if (av < 0) continue; cost += av;
                             List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), land.immutable(), kind, Math.max(0, -dy), jhp, cost));
                             out.add(new Move(land.immutable(), cost, acts));

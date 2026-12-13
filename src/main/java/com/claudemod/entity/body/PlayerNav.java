@@ -55,8 +55,18 @@ public final class PlayerNav {
         return probe;
     }
 
-    @Nullable public Path createPath(BlockPos pos, int accuracy) { return probe().getNavigation().createPath(pos, accuracy); }
-    @Nullable public Path createPath(Entity e, int accuracy) { return probe().getNavigation().createPath(e, accuracy); }
+    @Nullable public Path createPath(BlockPos pos, int accuracy) { return keepsOffFarmland(probe().getNavigation().createPath(pos, accuracy)); }
+    @Nullable public Path createPath(Entity e, int accuracy) { return keepsOffFarmland(probe().getNavigation().createPath(e, accuracy)); }
+    private int trampleSaid = -100;
+    /** A plain route whose step down lands on farmland tramples it (the game: a fall past half a block turns it to dirt, its crop popped) and is no route: the walker's planned way goes round, or prices the trample where there's no other (stage 2260: down off a ledge into their wheat). */
+    @Nullable private Path keepsOffFarmland(@Nullable Path path) {
+        if (path == null || path.getNodeCount() <= 2) return path; // (one step: the made way's own leg, its landing already priced by the planner; refused, it re-planned the same leg three times a second)
+        for (int i = 1; i < path.getNodeCount(); i++) { var a = path.getNode(i - 1); var b = path.getNode(i);
+            if (b.y < a.y && (p.level().getBlockState(new BlockPos(b.x, b.y - 1, b.z)).getBlock() instanceof net.minecraft.world.level.block.FarmBlock || p.level().getBlockState(new BlockPos(b.x, b.y, b.z)).getBlock() instanceof net.minecraft.world.level.block.FarmBlock) && p.level().getFluidState(new BlockPos(b.x, b.y, b.z)).isEmpty()) {
+                if (p.tickCount - trampleSaid > 100) { trampleSaid = p.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the plain route steps down onto farmland at {} {} {} (the fall tramples it): left to the planned way (PlayerNav.createPath)", b.x, b.y - 1, b.z); }
+                return null; } }
+        return path;
+    }
 
     public boolean moveTo(double x, double y, double z, double speed) { return moveTo(createPath(BlockPos.containing(x, y, z), 1), speed); }
     public boolean moveTo(Entity e, double speed) { return moveTo(createPath(e, 1), speed); }

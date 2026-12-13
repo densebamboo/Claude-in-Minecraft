@@ -11595,6 +11595,11 @@ public final class ClaudeBodyTest {
             case 2086: return st2086(stage, t, c, h, level, mock);
             case 2087: return st2087(stage, t, c, h, level, mock);
             case 2088: return st2088(stage, t, c, h, level, mock);
+            case 2260: return st2260(stage, t, c, h, level, mock);
+            case 2261: return st2261(stage, t, c, h, level, mock);
+            case 2262: return st2262(stage, t, c, h, level, mock);
+            case 2263: return st2263(stage, t, c, h, level, mock);
+            case 2264: return st2264(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43878,6 +43883,118 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2264 (request bench 31 by chat 12-12: design_build "a 7 by 9 cobblestone wall around my farm, 3 high, with a gate facing my house" was read as a house, 9 by 11 and 8 tall, in front of them; then, fitted to the field, its gate went toward where they stood, east, their house south): the ring goes round their 5 by 7 field, 7 by 9, 3 high, its gate on the side of their house, every crop standing. */
+    private static boolean st2264(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(13, 2, 5)), you = h.absolutePos(new BlockPos(13, 2, 9));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 90f, 0f); // (they stand east of the farm; their house is south of it: "facing my house" is the south side)
+            for (int x = 5; x <= 9; x++) for (int z = 13; z <= 15; z++) for (int y = 2; y <= 4; y++) { boolean wall = x == 5 || x == 9 || z == 13 || z == 15 || y == 4; if (wall && !(x == 7 && z == 13 && y <= 3)) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+            for (int x = 5; x <= 9; x++) for (int z = 4; z <= 10; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (x == 7 && z == 7) { level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); continue; }
+                level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 3), 2 | 16); }
+            c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_FENCE_GATE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design_build", "a 7 by 9 cobblestone wall around my farm, 3 high, with a gate facing my house", 1), "build a 7 by 9 cobblestone wall around my farm, 3 high, with a gate facing my house"); return true; }
+        int ring = 0, gate = 0, crops = 0, stray = 0;
+        for (int x = 4; x <= 10; x++) for (int z = 3; z <= 11; z++) { if (!(x == 4 || x == 10 || z == 3 || z == 11)) continue; for (int y = 2; y <= 4; y++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, y, z))); if (s0.is(Blocks.COBBLESTONE)) ring++; else if (y == 2 && z == 11 && s0.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) gate++; } }
+        for (int x = 5; x <= 9; x++) for (int z = 4; z <= 10; z++) if (level.getBlockState(h.absolutePos(new BlockPos(x, 2, z))).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++;
+        for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 8; y++) { boolean edge = x >= 4 && x <= 10 && z >= 3 && z <= 11 && (x == 4 || x == 10 || z == 3 || z == 11) && y <= 4; if (!edge && level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.COBBLESTONE)) stray++; }
+        boolean done = gate == 1 && ring >= 81 && crops == 34 && stray == 0 && hIdle(c);
+        if (!done && t[0] - 30 < 20 * 120) return true;
+        String last = c.lastSkillLine; int secs = (t[0] - 30) / 20;
+        hEnd(c, level, me); flatBox(h);
+        check(done, "the ring round their farm: " + ring + " of 81..84 ring cells cobblestone, gate on the house side " + gate + ", " + crops + " of 34 crops, " + stray + " stray cobblestone: last \"" + last + "\"");
+        pass(stage, t, "a 7 by 9 cobblestone ring 3 high round their 5 by 7 field, its gate on their side, in " + secs + " s; every crop standing");
+        return true;
+    }
+    /** Stage 2263 (request bench 32 by chat 12-12: "no, make it oak planks" while his cobblestone wall went up; the oak wall on the same spot was refused, "a hill in the way: 11 of its 12 cells have ground in them", his own blocks): the corrected build on the spot of their last order takes his blocks of it out and stands. */
+    private static int s2263Phase;
+    private static boolean st2263(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 11)), w0 = h.absolutePos(new BlockPos(5, 2, 8)); String at = w0.getX() + " " + w0.getY() + " " + w0.getZ();
+        if (t[0] == 1) { scenarioReset(c); s2263Phase = 0; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "cwall: 0..3 0..1 0 cobblestone", 1, "build_blueprint", "cwall at " + at, 1), "build me a cobblestone wall there, 4 long and 2 high"); return true; }
+        int cob = 0, oak = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 4; y++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, y, z))); if (s0.is(Blocks.COBBLESTONE)) cob++; if (s0.is(Blocks.OAK_PLANKS)) oak++; }
+        if (s2263Phase == 0) { if (cob == 8 && hIdle(c)) { s2263Phase = 1; s2263At = t[0]; com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "owall: 0..3 0..1 0 oak_planks", 1, "build_blueprint", "owall at " + at, 1), "no, make it oak planks"); }
+            else if (t[0] - 30 > 20 * 30) { String last = c.lastSkillLine; hEnd(c, level, me); flatBox(h); check(false, "setup: the cobblestone wall isn't up in 30 s (" + cob + " of 8): last \"" + last + "\""); } return true; }
+        if (!(oak == 8 && cob == 0 && hIdle(c)) && t[0] - s2263At < 20 * 30) return true;
+        String last = c.lastSkillLine; int secs = (t[0] - s2263At) / 20;
+        hEnd(c, level, me); flatBox(h);
+        check(oak == 8 && cob == 0, "\"no, make it oak planks\" on the same spot: " + oak + " of 8 oak planks, " + cob + " cobblestone still up: last \"" + last + "\"");
+        pass(stage, t, "the oak wall on the cobblestone one's spot in " + secs + " s, his own cobblestone taken out");
+        return true;
+    }
+    private static int s2263At;
+    /** Stage 2262 (request bench 31-33 by chat 12-12: "a 7 by 9 wall around my farm" designed 9 by 11 and put in front of them; "no, make it oak planks" and "again over there" built anywhere but the first wall's spot): his chat facts name the farm he sees by its exact cells, and the build he just finished by its exact 0 0 0 cell. */
+    private static boolean st2262(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), w0 = h.absolutePos(new BlockPos(10, 2, 9));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
+            for (int x = 3; x <= 6; x++) for (int z = 3; z <= 7; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 2 | 16); } }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "post: 0 0..1 0 cobblestone", 1, "build_blueprint", "post at " + w0.getX() + " " + w0.getY() + " " + w0.getZ(), 1), "put a 2 high cobblestone post there"); return true; }
+        boolean up = level.getBlockState(w0).is(Blocks.COBBLESTONE) && level.getBlockState(w0.above()).is(Blocks.COBBLESTONE);
+        if (!(up && hIdle(c)) && t[0] - 30 < 20 * 30) return true;
+        String truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
+        BlockPos f1 = h.absolutePos(new BlockPos(3, 1, 3)), f2 = h.absolutePos(new BlockPos(6, 1, 7));
+        String field = "x " + f1.getX() + ".." + f2.getX() + ", z " + f1.getZ() + ".." + f2.getZ() + " at y " + f1.getY() + " (4 by 5, 20 farmland, 20 crops, 20 ripe";
+        String built = "LAST BUILT: the post at " + w0.getX() + " " + w0.getY() + " " + w0.getZ() + " (its 0 0 0 cell)";
+        hEnd(c, level, me); flatBox(h);
+        check(up, "the post isn't up in 30 s");
+        check(truth.contains(built), "his facts don't name the post he built by its spot (want \"" + built + "\"): " + truth.substring(0, Math.min(truth.length(), 300)));
+        int fi = truth.indexOf("FIELDS YOU SEE"); check(truth.contains(field), "his facts don't name their field by its cells (want \"" + field + "\"; they say: " + (fi < 0 ? "no FIELDS line" : truth.substring(fi, Math.min(truth.length(), fi + 220))) + ")");
+        pass(stage, t, "his facts: the post he built by its 0 0 0 cell, their 4 by 5 field by its exact cells");
+        return true;
+    }
+    /** Stage 2261 (request bench 31: the gate "facing south" in their farm's wall asked for a click from inside, and he went over the wall into the wheat to give it): a gate asked facing inward into the 1-high gap of a ring round their farm goes in from outside, swinging the other way (the same gate in the same gap); he never sets foot inside, every crop stands. */
+    private static boolean s2261In;
+    private static boolean st2261(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 11)), gap = h.absolutePos(new BlockPos(7, 2, 8));
+        if (t[0] == 1) { scenarioReset(c); s2261In = false; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.OAK_FENCE_GATE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
+            for (int x = 5; x <= 9; x++) for (int z = 4; z <= 8; z++) { boolean ring = x == 5 || x == 9 || z == 4 || z == 8; BlockPos q = h.absolutePos(new BlockPos(x, 1, z));
+                if (ring) { for (int y = 2; y <= 3; y++) if (!(x == 7 && z == 8 && y == 2)) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.COBBLESTONE.defaultBlockState(), 3); }
+                else { level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 3), 2 | 16); } } }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("design", "gate: 0 0 0 oak_fence_gate[facing=south]", 1, "build_blueprint", "gate at " + gap.getX() + " " + gap.getY() + " " + gap.getZ(), 1), "put a gate in that gap facing south"); return true; }
+        BlockPos at = c.blockPosition(); if (at.getX() >= h.absolutePos(new BlockPos(6, 0, 0)).getX() && at.getX() <= h.absolutePos(new BlockPos(8, 0, 0)).getX() && at.getZ() >= h.absolutePos(new BlockPos(0, 0, 5)).getZ() && at.getZ() <= h.absolutePos(new BlockPos(0, 0, 7)).getZ()) s2261In = true;
+        var gs = level.getBlockState(gap); boolean gate = gs.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock && gs.getValue(net.minecraft.world.level.block.FenceGateBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.Z;
+        if (!(gate && hIdle(c)) && t[0] - 30 < 20 * 30) return true;
+        int crops = 0; for (int x = 6; x <= 8; x++) for (int z = 5; z <= 7; z++) if (level.getBlockState(h.absolutePos(new BlockPos(x, 2, z))).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++;
+        String last = c.lastSkillLine; int secs = (t[0] - 30) / 20;
+        hEnd(c, level, me); flatBox(h);
+        check(gate, "no gate in the gap in 30 s (" + gs.getBlock().getName().getString() + "): last \"" + last + "\"");
+        check(!s2261In && crops == 9, "he went inside their farm's ring for it (" + s2261In + "), " + crops + " of 9 crops standing");
+        pass(stage, t, "the gate in from outside in " + secs + " s, never inside, all 9 crops standing");
+        return true;
+    }
+    /** Stage 2260 (request bench 31, by chat 12-12: over the wall he had built round their farm and down into it, a 3-block drop onto the farmland, one crop lost): from a ledge 2 high over their wheat to the far side, he keeps off the farm's edge: down onto grass, every farmland cell still farmland, every crop standing. */
+    private static boolean st2260(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 4, 3)), to = h.absolutePos(new BlockPos(7, 2, 12));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, h.absolutePos(new BlockPos(7, 2, 13)));
+            for (int x = 3; x <= 11; x++) for (int z = 2; z <= 4; z++) for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 3);
+            for (int x = 5; x <= 9; x++) for (int z = 5; z <= 9; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 3), 2 | 16); }
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, to.getX() + 0.5, to.getY(), to.getZ() + 2.5, 180f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 20) return true;
+        if (t[0] == 20) { StringBuilder off = new StringBuilder(); for (int x = 5; x <= 9; x++) for (int z = 5; z <= 9; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (!level.getBlockState(q).is(Blocks.FARMLAND)) off.append(x).append(',').append(z).append('=').append(level.getBlockState(q).getBlock().getName().getString()).append(' '); }
+            ClaudeMod.LOGGER.info("[Claude test] 2260: him at {} (on the ledge {}), the farm cells off before the walk: [{}]", c.blockPosition().toShortString(), me.toShortString(), off); c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        if ((t[0] - 20) % 40 == 0) ClaudeMod.LOGGER.info("[Claude test] 2260 at {} s: him at {}, doing {}, tasks {}", (t[0] - 20) / 20, c.blockPosition().toShortString(), c.currentTask, c.tasks);
+        boolean there = c.blockPosition().distManhattan(to) <= 2 && c.tasks.isEmpty() && c.currentTask == null;
+        if (!there && t[0] < 20 + 20 * 20) return true;
+        int land = 0, crops = 0; for (int x = 5; x <= 9; x++) for (int z = 5; z <= 9; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (level.getBlockState(q).is(Blocks.FARMLAND)) land++; if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++; }
+        int secs = (t[0] - 20) / 20; BlockPos at = c.blockPosition();
+        hEnd(c, level, me); flatBox(h);
+        check(there, "not across in 20 s: at " + at.toShortString());
+        check(land == 25 && crops == 25, "their farm trampled on the way: " + land + " of 25 farmland, " + crops + " of 25 crops");
+        pass(stage, t, "down off the ledge and across their farm in " + secs + " s, all 25 farmland and crops whole");
+        return true;
+    }
     /** Stage 2088 (request bench 29, "dig a room under my house": a design's cells below ground were lifted above it, its air cells read as "a hill in the way", and no build went at an exact spot): a pit designed 3 deep below the ground, built at x y z, is dug, every cell of it and none round it or under it. */
     private static boolean st2088(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(7, 2, 10)), o = h.absolutePos(new BlockPos(6, 2, 5));
@@ -44555,6 +44672,56 @@ public final class ClaudeBodyTest {
                     for (int x = 6; x <= 10; x++) for (int z = 1; z <= 14; z++) for (int y = 0; y <= 3; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); var bs = level.getBlockState(q); if (!bs.isAir() && !bs.is(Blocks.WATER) && !(y == 1 && row[z])) stray++; }
                     if (best >= 2 && stray == 0 && hIdle(c)) done = "a deck " + best + " wide from bank to bank, flush with both and clear overhead, the water still under it, nothing else left in the river";
                     else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 21: deck {} wide, {} stray block(s) in the river, planks on him {}: last \"{}\", now {}", best, stray, c.inventory.count(x -> x.is(Items.OAK_PLANKS)), c.lastSkillLine, c.currentTask); } }
+            case 31 -> { prompt = "build a 7 by 9 cobblestone wall around my farm, 3 high, with a gate facing my house"; limit = 300; // (constraints: their 5 by 7 wheat farm, its water in the middle; their house south of it; the ring 7 by 9 round the farm, 3 high, a gate on the house side; the farm untouched, nothing else left about. By chat: his planner works out where)
+                { BlockPos r0 = h.absolutePos(new BlockPos(4, 2, 3)); plan = hSteps("design", "farmwall: 0..6 0..2 0 cobblestone; 0..6 0..2 8 cobblestone; 0 0..2 1..7 cobblestone; 6 0..2 1..7 cobblestone; 3 0 8 oak_fence_gate[facing=south]", 1, "build_blueprint", "farmwall at " + r0.getX() + " " + r0.getY() + " " + r0.getZ(), 1); }
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(13, 2, 7)), you = h.absolutePos(new BlockPos(12, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);
+                    for (int x = 5; x <= 9; x++) for (int z = 4; z <= 10; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (x == 7 && z == 7) { level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); continue; }
+                        level.setBlock(q, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7), 3); level.setBlock(q.above(), Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 3), 2 | 16); }
+                    for (int x = 5; x <= 9; x++) for (int z = 13; z <= 15; z++) for (int y = 2; y <= 4; y++) { boolean wall = x == 5 || x == 9 || z == 13 || z == 15 || y == 4; if (wall && !(x == 7 && z == 13 && y <= 3)) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+                    c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_FENCE_GATE, 1)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_SHOVEL)); }
+                if (rqT0 > 0) { int ring = 0, gate = 0, crops = 0, stray = 0; String gateAt = "-";
+                    for (int x = 4; x <= 10; x++) for (int z = 3; z <= 11; z++) { boolean edge = x == 4 || x == 10 || z == 3 || z == 11; if (!edge) continue;
+                        for (int y = 2; y <= 4; y++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, y, z)));
+                            if (s0.is(Blocks.COBBLESTONE)) ring++;
+                            else if (s0.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock && y == 2) { gate++; gateAt = x + "," + z + " facing " + s0.getValue(net.minecraft.world.level.block.FenceGateBlock.FACING); if (z == 11 && s0.getValue(net.minecraft.world.level.block.FenceGateBlock.FACING).getAxis() == net.minecraft.core.Direction.Axis.Z) gate += 10; } } }
+                    for (int x = 5; x <= 9; x++) for (int z = 4; z <= 10; z++) if (level.getBlockState(h.absolutePos(new BlockPos(x, 2, z))).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++;
+                    for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 6; y++) { boolean edge = x >= 4 && x <= 10 && z >= 3 && z <= 11 && (x == 4 || x == 10 || z == 3 || z == 11) && y <= 4; BlockPos q = h.absolutePos(new BlockPos(x, y, z)); if (!edge && level.getBlockState(q).is(Blocks.COBBLESTONE)) stray++; }
+                    boolean whole = gate == 11 && ring >= 28 * 3 - 3 && crops == 34 && stray == 0;
+                    if (whole && hIdle(c)) done = "a 7 by 9 ring round their farm, " + ring + " cobblestone 3 high, the gate on the house side (" + gateAt + "), the farm's 34 crops whole, nothing stray";
+                    else if ((t[0] - rqT0) % 400 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 31: {} of 81..84 ring cells cobblestone, gate {} ({}), {} of 34 crops, {} stray cobblestone: last \"{}\", now {}", ring, gate, gateAt, crops, stray, c.lastSkillLine, c.currentTask); } }
+            case 32 -> { prompt = "build me a cobblestone wall right here, 6 long and 2 high"; limit = 240; // (then, with a few blocks up: "no, make it oak planks"; done when one 6 by 2 wall of oak planks stands and no cobblestone is left in the world)
+                plan = hSteps("design", "wall: 0..5 0..1 0 cobblestone", 1, "build_blueprint", "wall", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 10)), you = h.absolutePos(new BlockPos(9, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+                if (rqT0 > 0) { int cob = 0, oak = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 5; y++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, y, z))); if (s0.is(Blocks.COBBLESTONE)) cob++; if (s0.is(Blocks.OAK_PLANKS)) oak++; }
+                    if (rqPhase == 0 && cob >= 3) { rqPhase = 1; rqMark = t[0]; ClaudeMod.LOGGER.info("[Claude bench] request 32: {} cobblestone up at {} s: \"no, make it oak planks\"", cob, (t[0] - rqT0) / 20);
+                        if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], "no, make it oak planks"); else com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("undo", "", 1, "design", "wall: 0..5 0..1 0 oak_planks", 1, "build_blueprint", "wall", 1), "no, make it oak planks"); }
+                    boolean line = false; for (int x = 0; x <= 15 && !line; x++) for (int z = 0; z <= 15 && !line; z++) for (int[] d : new int[][] {{1, 0}, {0, 1}}) { boolean ok = true; for (int k = 0; k < 6 && ok; k++) for (int y = 2; y <= 3 && ok; y++) ok = level.getBlockState(h.absolutePos(new BlockPos(x + k * d[0], y, z + k * d[1]))).is(Blocks.OAK_PLANKS); if (ok) { line = true; break; } }
+                    if (rqPhase == 1 && line && oak == 12 && cob == 0 && hIdle(c)) done = "one 6 by 2 wall of oak planks, no cobblestone left, " + (t[0] - rqMark) / 20 + " s after \"no, make it oak planks\"";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 32: {} cobblestone and {} oak planks standing, a 6 by 2 oak wall {}: last \"{}\", now {}", cob, oak, line, c.lastSkillLine, c.currentTask); } }
+            case 33 -> { prompt = "build me a 3 long and 2 high cobblestone wall right here"; limit = 240; // (then, with it up: "do what you did with the wall again over there", them looking at a spot 6 east; done when a second wall like it stands by that spot)
+                plan = hSteps("design", "wall: 0..2 0..1 0 cobblestone", 1, "build_blueprint", "wall", 1);
+                BlockPos there = h.absolutePos(new BlockPos(12, 1, 6));
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)), you = h.absolutePos(new BlockPos(7, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+                if (rqT0 > 0) { java.util.List<BlockPos> cob = new java.util.ArrayList<>(); for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 5; y++) { BlockPos q = h.absolutePos(new BlockPos(x, y, z)); if (level.getBlockState(q).is(Blocks.COBBLESTONE)) cob.add(q); }
+                    if (rqPhase == 0 && cob.size() == 6 && hIdle(c)) { rqPhase = 1; rqMark = t[0]; rqCount = t[0] - rqT0;
+                        var eye = mock[0].getEyePosition(); double dx = there.getX() + 0.5 - eye.x, dy = there.getY() + 1 - eye.y, dz = there.getZ() + 0.5 - eye.z;
+                        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))); mock[0].setYRot(yaw); mock[0].setYHeadRot(yaw); mock[0].setXRot(pitch); // (teleportTo does not turn the test player: it went on looking south, at the arena's edge)
+                        ClaudeMod.LOGGER.info("[Claude bench] request 33: the first wall up in {} s; them looking at {}: \"do what you did with the wall again over there\"", rqCount / 20, there.toShortString());
+                        if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], "do what you did with the wall again over there"); else com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("build_blueprint", "wall at " + (there.getX() - 1) + " " + (there.getY() + 1) + " " + there.getZ(), 1), "do what you did with the wall again over there"); return true; }
+                    long near = cob.stream().filter(q -> Math.abs(q.getX() - there.getX()) <= 3 && Math.abs(q.getZ() - there.getZ()) <= 3).count();
+                    if (rqPhase == 1 && cob.size() == 12 && near == 6 && hIdle(c)) done = "a second 3 by 2 wall by where they looked, " + (t[0] - rqMark) / 20 + " s after \"again over there\" (the first took " + rqCount / 20 + " s)";
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 33 (phase {}): {} cobblestone standing, {} by the spot they look at: last \"{}\", now {}", rqPhase, cob.size(), near, c.lastSkillLine, c.currentTask); } }
+            case 34 -> { prompt = "give me half your iron then go fish"; limit = 90; // (10 iron on him and a rod; a pond beside them; done: exactly 5 iron with them, then his line in the water)
+                plan = hSteps("give", "iron_ingot", 5, "fish", "", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(6, 2, 10)), you = h.absolutePos(new BlockPos(8, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    for (int x = 8; x <= 12; x++) for (int z = 3; z <= 7; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.WATER.defaultBlockState(), 3); }
+                    c.getInventory().add(new ItemStack(Items.IRON_INGOT, 10)); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); }
+                if (rqT0 > 0) { int got = rqGot(level, mock[0], x -> x.is(Items.IRON_INGOT)); boolean line = c.fishing != null && c.fishing.isInWater();
+                    if (got > 5) { ClaudeMod.LOGGER.info("[Claude bench] request 34: {} iron with them, not half of 10: last \"{}\"", got, c.lastSkillLine); rqPhase = 3; }
+                    else if (got == 5 && line) done = "5 iron with them (half of 10), then his line in the water";
+                    else if ((t[0] - rqT0) % 100 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 34: {} iron with them, his line in the water {}: last \"{}\", now {}", got, line, c.lastSkillLine, c.currentTask); } }
             case 30 -> { prompt = "kill any creeper that comes within 10 blocks of me"; limit = 90; // (a standing rule: nothing while it is further off; when one comes within 10 of them it is fought and killed before it blows; him in iron with an iron sword; scripted: the rule)
                 plan = hSteps("when", "creeper within 10 of you: fight creeper", 1);
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);

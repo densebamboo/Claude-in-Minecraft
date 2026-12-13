@@ -11534,6 +11534,7 @@ public final class ClaudeBodyTest {
             case 2324: return st2324(stage, t, c, h, level, mock);
             case 2325: return st2325(stage, t, c, h, level, mock);
             case 2326: return st2326(stage, t, c, h, level, mock);
+            case 2327: return st2327(stage, t, c, h, level, mock);
             case 2323: return st2323(stage, t, c, h, level, mock);
             case 2322: return st2322(stage, t, c, h, level, mock);
             case 2321: return st2321(stage, t, c, h, level, mock);
@@ -47841,6 +47842,30 @@ public final class ClaudeBodyTest {
             check(r != null && !r.startsWith("failed"), "place_at the foot of his highway's wall at " + p.toShortString() + " refused: " + r);
             check(in, "his block not in his highway's wall at " + p.toShortString() + " " + (t[0] - s2326T) / 20 + " s after place_at (" + r + ")");
             nsHome(c, h, level); pass(stage, t, "place_at his highway's wall: " + r + "; in after " + (t[0] - s2326T) / 20 + " s");
+        }
+        return true;
+    }
+    /** Stage 2327 (live World 20 12-13 06:33:20 and 06:34:24 at 829,66,-28): his head bent his litter rule for a block it wanted put in (place_at refused 2, then 14 times), and the bend queued a dig of the cell: "his own litter rule bent once ... the block at 829 66 -28 dug once"; the highway filled the cell back, "Stuck.bend digs it out, Highway.skill fills it back", his head asked again. A litter refusal refuses a placement: its bend lets that block go in, nothing is dug. Here: place_at an open cell by him out of any build of his: refused as litter; bend_rule there: no dig queued; place_at again: the block goes in. Red on main: a dig queued at the cell. */
+    private static int s2327T; private static String s2327R;
+    private static boolean st2327(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52327, 160, 52327), p = o.offset(3, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2327T = 0; s2327R = null; }
+        if (t[0] == 10) { basePlatform(level, o, 12); hStart(c, h, level, mock, o); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 14) {
+            String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "place_at", p.getX() + " " + p.getY() + " " + p.getZ() + " cobblestone", 1);
+            check(r1.startsWith("failed") && r1.contains("litter"), "place_at an open cell out of his builds wasn't refused as litter (the scene's start): " + r1);
+            String rb = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "bend_rule", p.getX() + " " + p.getY() + " " + p.getZ(), 1);
+            boolean dig = c.tasks.stream().anyMatch(k -> k instanceof Task.Break b0 && b0.pos().equals(p)) || c.currentTask instanceof Task.Break b1 && b1.pos().equals(p);
+            check(!dig, "his head's bend of his litter rule at " + p.toShortString() + " (a placement refused) queued a dig of the cell: " + rb);
+            s2327R = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "place_at", p.getX() + " " + p.getY() + " " + p.getZ() + " cobblestone", 1); s2327T = t[0];
+            check(!s2327R.startsWith("failed"), "place_at after his head's bend of the litter rule there still refused: " + s2327R + " (the bend: " + rb + ")");
+        }
+        if (s2327T > 0 && t[0] > s2327T && (level.getBlockState(p).is(Blocks.COBBLESTONE) || t[0] >= s2327T + 20 * 15)) {
+            boolean in = level.getBlockState(p).is(Blocks.COBBLESTONE); c.tasks.clear(); c.skillQueue.clear();
+            check(in, "the block his head bent the litter rule for not in at " + p.toShortString() + " " + (t[0] - s2327T) / 20 + " s after place_at (" + s2327R + ")");
+            pass(stage, t, "his litter rule bent for one block: nothing dug, the block in after " + (t[0] - s2327T) / 20 + " s");
         }
         return true;
     }

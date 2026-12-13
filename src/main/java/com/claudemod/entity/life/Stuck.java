@@ -191,7 +191,8 @@ public final class Stuck {
             o.append("- bend_rule ").append(xyz(ruled.get(0).cell)).append(": overrule the referee once on the ").append(ruled.size()).append(" cell(s) round you it ruled (\"").append(ruled.get(0).why).append("\")").append(s.noneTo == null ? "" : ", your walk to " + xyz(s.noneTo) + " planned again through them, your own blocks put back behind you").append(": at most ~").append(Math.round(dig)).append(" s of digging; the cost to the rule: two of your systems may undo each other there again\n");
             for (Refusal r : ruled) done.add(r.cell); }
         for (Refusal r : s.refused.values()) if (!done.contains(r.cell) && bends(r.kind) && r.cell.distSqr(me) <= 8 * 8)
-            o.append("- bend_rule ").append(xyz(r.cell)).append(": dig the ").append(r.block.isEmpty() ? "block" : r.block).append(" there once against your ").append(r.kind).append(" rule (\"").append(r.why).append("\"): ~")
+            if ("litter".equals(r.kind)) o.append("- bend_rule ").append(xyz(r.cell)).append(": let your own block go in there once against your litter rule (\"").append(r.why).append("\"), your place_at after it; nothing dug\n");
+            else o.append("- bend_rule ").append(xyz(r.cell)).append(": dig the ").append(r.block.isEmpty() ? "block" : r.block).append(" there once against your ").append(r.kind).append(" rule (\"").append(r.why).append("\"): ~")
              .append(Math.round(digS(g, lv, r.cell) * 10) / 10.0).append(" s; it stays open unless you put it back (place_at)\n");
         return o.toString();
     }
@@ -227,8 +228,8 @@ public final class Stuck {
             for (int i = s.wayTasks.size() - 1; i >= 0; i--) { Task t = s.wayTasks.get(i); g.tasks.addFirst(t); com.claudemod.entity.ClaudeEntity.ORIGIN.put(t, t instanceof Task.Place pl && s.bent.containsKey(pl.pos()) ? (PitGuard.isCap(g, pl.pos()) ? "PitGuard.resume" : "ClaudeLife.nookCutsBack") : "WorkGoal.bendWay"); } }
         else if (ofWay) g.tasks.addFirst(new Task.GoTo(s.wayTo, s.within)); // (moved off its start since: the walk again, planned from here, the permit on those cells)
         else if (ruled && s.noneTo != null && now - s.noneTick <= KEEP) { g.attempts.forget(Attempts.Kind.WALK, s.noneTo); g.tasks.addFirst(new Task.GoTo(s.noneTo, 1.0)); } // (the walk the rulings left with no way: planned again through the cells, his builds patched back by the bent way)
-        else g.tasks.addFirst(new Task.Break(p.immutable()));
-        String what = ofWay ? "the way to " + xyz(s.wayTo) + " through " + bentText(s.bent) + ", my block(s) put back behind me" : ruled ? "the referee's ruling on " + cells.size() + " cell(s) round me overruled once" + (s.noneTo != null && now - s.noneTick <= KEEP ? ", the walk to " + xyz(s.noneTo) + " again through them" : "") : "the " + (r.block.isEmpty() ? "block" : r.block) + " at " + xyz(p) + " dug once";
+        else if (!"litter".equals(r.kind)) g.tasks.addFirst(new Task.Break(p.immutable())); // (a litter refusal refused a placement: the bend lets that block in, his place_at after it; it dug the cell, live 06:33:20 12-13 at 829,66,-28, his highway's wall, and the highway filled it back: a fight; stage 2327)
+        String what = ofWay ? "the way to " + xyz(s.wayTo) + " through " + bentText(s.bent) + ", my block(s) put back behind me" : ruled ? "the referee's ruling on " + cells.size() + " cell(s) round me overruled once" + (s.noneTo != null && now - s.noneTick <= KEEP ? ", the walk to " + xyz(s.noneTo) + " again through them" : "") : "litter".equals(r.kind) ? "a block of mine may go in at " + xyz(p) + " once (place_at)" : "the " + (r.block.isEmpty() ? "block" : r.block) + " at " + xyz(p) + " dug once";
         ClaudeMod.LOGGER.info("[Claude stuck] his head's decision: his own {} rule bent once at {} ({}; refused {} time(s){}): {} (Stuck.bend)", r == null || r.kind == null ? "build" : r.kind, cells.stream().map(Stuck::xyz).toList(), r == null || r.why == null ? "his build" : r.why, r == null ? 0 : r.n, r == null || r.at == null ? "" : " at " + r.at, what);
         return "bending my own rule once: " + what;
     }
@@ -243,6 +244,6 @@ public final class Stuck {
     /** Consent.broke: the block is out; a bend for it is used up. */
     public static void used(ClaudeEntity g, BlockPos pos) {
         State s = STATES.get(g.getUUID()); if (s == null || s.permit.remove(pos) == null) return;
-        ClaudeMod.LOGGER.info("[Claude stuck] {}: dug on his head's decision, used up ({} left) (Stuck.used)", xyz(pos), s.permit.size());
+        ClaudeMod.LOGGER.info("[Claude stuck] {}: taken on his head's decision, used up ({} left) (Stuck.used)", xyz(pos), s.permit.size());
     }
 }

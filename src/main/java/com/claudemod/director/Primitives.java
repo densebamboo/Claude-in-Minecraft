@@ -385,7 +385,7 @@ public final class Primitives {
         if (stand == null) return refuse("placeAt", what, "no face of it I can see to put it against, from here or anywhere I can walk to (it's sealed in the rock)");
         boolean walk = !stand.equals(g.blockPosition());
         if (walk) g.tasks.add(new Task.GoTo(stand, 0.5));
-        g.tasks.add(new Task.Place(p.immutable(), item));
+        g.tasks.add(new Task.Place(p.immutable(), item)); if (com.claudemod.entity.life.Stuck.permit(g, p) != null) com.claudemod.entity.life.Stuck.used(g, p); // (his head's bend for this block: taken by the place)
         Seq q = seq(g); q.pendingAt = p.immutable(); q.pendingItem = item; q.pendingSkill = "place_at"; q.pendingLine = what;
         ClaudeMod.LOGGER.info("[Claude prim] {}: known ({}), a face in sight from {}{} (Primitives.placeAt)", what, how, xyz(stand), walk ? ", walking there first" : " where he stands");
         return "putting " + m.group(4).replace('_', ' ') + " at " + xyz(p) + (walk ? " (from " + xyz(stand) + ", where I can see a face of it)" : "");

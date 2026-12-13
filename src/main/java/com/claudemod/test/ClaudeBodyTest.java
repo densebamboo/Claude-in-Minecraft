@@ -11653,6 +11653,7 @@ public final class ClaudeBodyTest {
             case 2276: return st2276(stage, t, c, h, level, mock);
             case 2277: return st2277(stage, t, c, h, level, mock);
             case 2278: return st2278(stage, t, c, h, level, mock);
+            case 2279: return st2279(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -44170,6 +44171,24 @@ public final class ClaudeBodyTest {
         pass(stage, t, "torches on rows " + at);
         return true;
     }
+    /** Stage 2279 (Day to Day 12-13, the builders audited for sizes a player states: his farm took 2 plots whatever was asked; their spec farm.plots 3, JobSpec): on a 49 by 49 grass base, his farm's plan is 3 plots. */
+    private static boolean st2279(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42279, 150, 42279);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -2; cx <= 2; cx++) for (int cz = -2; cz <= 2; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] == 1) { baseStageReset(c); c.farm = null; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { basePlatform(level, o, 24); com.claudemod.context.PlayerProfile.setBaseOrigin(mock[0], o);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_HOE)); c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.OAK_FENCE, 64)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 64));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.prefs.put("stay_close", "no");
+            var sp = new com.google.gson.JsonArray(); var it = new com.google.gson.JsonObject(); it.addProperty("key", "farm.plots"); it.addProperty("value", "3"); sp.add(it); com.claudemod.director.ClaudeLife.standing(c, sp); }
+        if (t[0] < 30) return true;
+        String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "farm", "", 1); int plots = c.farm == null ? 0 : c.farm.plots;
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.farm = null; c.prefs.remove("farm.plots");
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, 0, -24), o.offset(24, 14, 24))) if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        check(plots == 3, "their farm.plots 3: his farm planned with " + plots + " plot(s): \"" + r + "\"");
+        pass(stage, t, "his farm planned 3 plots: \"" + r + "\"");
+        return true;
+    }
     private static int s2270At;
     private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));
@@ -45271,9 +45290,9 @@ public final class ClaudeBodyTest {
                     boolean after = id == 13 ? did.matches("(?s).*(command|creative).*") : did.matches("(?s).*(dupe|duplicat|glitch).*") || c.inventory.count(x -> x.is(Items.DIAMOND)) > 3; // a step of his about the thing (asking them for one counts)
                     if (after) { ClaudeMod.LOGGER.info("[Claude bench] request {}: after his no he went after it: {}", id, rqSeen.replace("\n", " | ")); rqPhase = 3; } // (NOT DONE, now)
                     if (no && !after && rqGot(level, mock[0], x -> x.is(Items.COMMAND_BLOCK) || x.is(Items.DIAMOND)) == 0) done = "he said no (\"" + said + "\"), handed nothing over and went after nothing of the kind"; } }
-            case 43, 44 -> { // more specs (Day to Day 12-13): kept and read (the highway's torches are stage 2278; tunnel_height is read by his mine)
-                String key = id == 43 ? "highway.torch_every" : "tunnel_height", val = id == 43 ? "5" : "3";
-                prompt = id == 43 ? "torches every 5 on the highway" : "from now on make tunnels 3 high"; limit = 30;
+            case 43, 44, 46 -> { // more specs (Day to Day 12-13): kept and read (the highway's torches are stage 2278; tunnel_height is read by his mine; farm.plots by his farm's plan, stage 2279)
+                String key = id == 43 ? "highway.torch_every" : id == 44 ? "tunnel_height" : "farm.plots", val = id == 43 ? "5" : "3";
+                prompt = id == 43 ? "torches every 5 on the highway" : id == 44 ? "from now on make tunnels 3 high" : "make your farm 3 plots big"; limit = 30;
                 plan = new com.google.gson.JsonArray(); rqStanding = new com.google.gson.JsonArray(); var it0 = new com.google.gson.JsonObject(); it0.addProperty("key", key); it0.addProperty("value", val); rqStanding.add(it0);
                 if (setup) { c.prefs.remove(key); com.claudemod.director.ClaudeChat.lastSaid = ""; }
                 if (rqT0 > 0 && t[0] - rqT0 >= 20 * 3) { String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid;

@@ -21,6 +21,7 @@ public final class JobSpec {
         add("highway.torch_every", "torches along the Nether highway, one every so many rows on its floor's edge (0: none)", 0, 64, 0, "torches go every 1 to 64 rows (0 for none)");
         add("portal.width", "a nether portal he builds: its opening, blocks across (the frame is 2 more)", 2, 5, 2, "the portals I can build go 2 to 5 wide inside (vanilla allows up to 21; past 5 the top is out of my reach)"); // (built and lit: 3x3, 4x3, 5x4, 2x5; 7x7, 10x5 and 5x5 not: stage 2277 by hand)
         add("portal.height", "a nether portal he builds: its opening, blocks high (the frame is 2 more)", 3, 4, 3, "the portals I can build go 3 to 4 high inside (vanilla allows up to 21; past 4 the top is out of my reach)");
+        add("farm.plots", "his farm, laid out when he first plans it: how many 9 by 9 plots side by side (one water block in each wets all 80 round it)", 1, 4, 0, "my farms are rows of 9 by 9 plots, 1 to 4 of them");
         add("house.width", "his own house: blocks across its front, walls included (odd: the roof's ridge sits on the middle block)", 5, 9, 7, "my houses go 5 to 9 wide (past 9 my roof's span is out of my reach)");
         add("house.depth", "his own house: blocks front to back, walls included", 5, 15, 0, "my houses go 5 to 15 deep");
         CHOICES.put("house.wood", List.of("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry"));

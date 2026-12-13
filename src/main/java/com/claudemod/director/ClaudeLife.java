@@ -6980,9 +6980,10 @@ public final class ClaudeLife {
             if (up > 0) { g.skillQueue.addFirst(st); return "my farm's old plot has " + under + " on it: its " + up + " fence(s) up first, then a new plot"; }
         }
         if (f == null) {
-            f = farmChooseSite(g, player, level, 2);
-            if (f == null) f = farmChooseSite(g, player, level, 1);
-            if (f == null) return "failed: no flat dirt or grass within 24 of home for a farm (a 21x11 plot, clear of the house, the grove and the mine)";
+            int want = com.claudemod.entity.life.JobSpec.get(g, "farm.plots", 0); // their spec (JobSpec farm.plots, stage 2279): that size or none, never a smaller one in its place
+            f = farmChooseSite(g, player, level, want > 0 ? want : 2);
+            if (f == null && want == 0) f = farmChooseSite(g, player, level, 1);
+            if (f == null) return "failed: no flat dirt or grass within 24 of home for a farm (" + (want > 0 ? want + " plot(s) as they asked, " + (want * 10 + 1) : "a 21") + "x11, clear of the house, the grove and the mine)";
             g.farm = f;
             ClaudeMod.LOGGER.info("[Claude life] farm site chosen: {} ({} from home)", f, (int) Math.sqrt(f.centre().distSqr(g.house != null ? g.house.centre() : g.blockPosition())));
             g.noteDoing("picked the spot for my farm at " + f.centre().toShortString());

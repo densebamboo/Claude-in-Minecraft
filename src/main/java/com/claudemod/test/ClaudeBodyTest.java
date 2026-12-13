@@ -11548,6 +11548,8 @@ public final class ClaudeBodyTest {
             case 2330: return st2330(stage, t, c, h, level, mock);
             case 2331: return st2331(stage, t, c, h, level, mock);
             case 2332: return st2332(stage, t, c, h, level, mock);
+            case 2345: return st2345(stage, t, c, h, level, mock);
+            case 2344: return st2344(stage, t, c, h, level, mock);
             case 2340: return st2340(stage, t, c, h, level, mock);
             case 2342: return st2342(stage, t, c, h, level, mock);
             case 2343: return st2343(stage, t, c, h, level, mock);
@@ -47685,6 +47687,76 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static String s2343 = "";
+    /** Stage 2345 (the user 12-13 14:25: "fishing is easy but not the most efficient use of time for food... even swimming for fish is probably faster"; live 14:22 a top-up to 24 cooked cod killing cod in the water by his base, ~10 min): cows 20 off on the grass and 3 cod in a pond by him, nothing on him to eat: the kit hunts the cows (2 beef a kill, cooked) before the cod. */
+    private static boolean st2345(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(13800, 100, 8300);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 10; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 0; x <= 8; x++) for (int z = 0; z <= 3; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.WATER.defaultBlockState(), 2); } // a pond by him, two deep
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() - 1.5, 0f, 0f);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(16); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); c.tasks.clear(); c.skillQueue.clear();
+        if (t[0] == 20) {
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            for (int[] xz : new int[][] {{3, 1}, {5, 2}, {6, 1}}) { var f = EntityType.COD.create(level); f.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 1.1, o.getZ() + xz[1] + 0.5, 0, 0); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); }
+            for (int[] xz : new int[][] {{-20, -2}, {-21, 0}, {-19, 1}}) { var cow = EntityType.COW.create(level); cow.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 2, o.getZ() + xz[1] + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow); }
+        }
+        if (t[0] == 30) {
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String pick = com.claudemod.director.Kit.foodPick(c);
+            String said = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "cod", 8);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); level.setDayTime(1000);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) for (int y = -1; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            String why = "the kit's pick " + pick + "; collect cod said: " + said;
+            check(pick != null && pick.startsWith("hunt cow"), "cows 20 off and cod in the pond by him: the kit didn't hunt the cows: " + why);
+            check(said != null && said.contains("beef"), "collect cod with cows 20 off: not turned to the cows: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2344 (the user 12-13 on stage 2340: "building a highway is good practice provided that he did it right... it might make the nether more traversable and less dangerous getting to the poi's he needs if they're far away"): the fortress 160 off across a 60-block lava lake, the dragon run, iron armor and a diamond pick, no deepslate. The walk is priced with its lava (a loose block a cell and a chance in it, as a death in lava with all he wears) over the trips the run needs; the road over the lake alone beats both the open walk and the full highway: go_to fortress queues the lake's road (to its far shore) and the walk after it. With the lake filled in, he walks. */
+    private static boolean st2344(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(18400, 70, 11400), poi = o.offset(160, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 176; k += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.commandActive = false; com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.getInventory().clearContent(); s2344 = ""; }
+        nsTick(nl, c, o, t);
+        if (t[0] == 12) {
+            for (int x = -6; x <= 170; x++) for (int z = -4; z <= 4; z++) { for (int y = -3; y <= -1; y++) nl.setBlock(o.offset(x, y, z), x >= 40 && x <= 99 ? Blocks.LAVA.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(-2, 0, 0), "him", "lit"); com.claudemod.entity.life.Atlas.note(c, nl, "fortress", poi);
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.IRON_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.IRON_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.IRON_LEGGINGS : Items.IRON_BOOTS));
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f);
+        }
+        if (t[0] == 20) {
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon, as fast as we can"; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            String said = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "go_to", "fortress", 1);
+            var q = new java.util.ArrayList<>(c.skillQueue); s2344 = "lake: \"" + said + "\" then " + q;
+            var first = q.isEmpty() ? null : q.get(0); java.util.regex.Matcher m = first == null ? null : java.util.regex.Pattern.compile("^(-?\\d+) ").matcher(first.target());
+            int fx = m != null && m.find() ? Integer.parseInt(m.group(1)) : Integer.MIN_VALUE;
+            check(first != null && first.skill().equals("build_highway") && fx >= o.getX() + 95 && fx <= o.getX() + 106 && q.stream().anyMatch(s0 -> s0.skill().equals("go_to")), "the fortress 160 off across a 60-block lava lake: not the lake's road alone with the walk after it: " + s2344);
+            if (first != null && first.skill().equals("build_highway")) { // the lake's road as the highway builder takes it: planned from its near shore, not from his portal
+                c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64 * 5)); c.skillQueue.clear(); c.tasks.clear();
+                String b = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_highway", first.target(), 1); var plan = com.claudemod.entity.life.Highway.plan(c);
+                BlockPos r0 = plan == null || plan.rows.isEmpty() ? null : plan.rows.get(0).centre(); s2344 += " | build: \"" + b + "\", first row " + r0 + (plan == null ? "" : ", " + plan.rows.size() + " rows");
+                check(plan != null && r0 != null && Math.abs(r0.getX() - (o.getX() + 38)) <= 3 && plan.rows.size() <= 75 && (b == null || !b.startsWith("failed")), "the lake's road wasn't planned from its near shore: " + s2344);
+                c.getInventory().clearOrCountMatchingItems(x -> x.is(Items.COBBLED_DEEPSLATE), -1, c.inventoryMenu.getCraftSlots()); }
+            for (int x = 40; x <= 99; x++) for (int z = -4; z <= 4; z++) for (int y = -3; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2);
+            com.claudemod.entity.life.Highway.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            String said2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "go_to", "fortress", 1);
+            var q2 = new java.util.ArrayList<>(c.skillQueue); s2344 += " | no lake: \"" + said2 + "\" then " + q2;
+            check(q2.stream().noneMatch(s0 -> s0.skill().equals("build_highway")), "the lake filled in, 160 of netherrack to the fortress: a road built anyway: " + s2344);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.playerGoal = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c);
+            nsHome(c, h, level); pass(stage, t, s2344);
+        }
+        return true;
+    }
+    private static String s2344 = "";
     private static boolean st2332(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52332, 160, 52332), p = o.offset(2, 0, 0);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

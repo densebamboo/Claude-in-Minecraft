@@ -60,31 +60,86 @@ public final class Highway {
             if (com.claudemod.entity.nav.NetherRoute.onTree(g, p.at, poi)) return null; } // (his road gets there: walked along it)
         if (!rooted) return null;
         State s = state(g); boolean on = s.dest != null && Math.abs(s.dest.getX() - poi.getX()) + Math.abs(s.dest.getZ() - poi.getZ()) <= 2;
-        if (buildOrWalk(g, level, poi, far, on) == null) return null; // (walked: the go_to goes on as a walk)
+        var how = buildOrWalk(g, level, poi, far, on); if (how == null) return null; // (walked: the go_to goes on as a walk)
+        BlockPos[] br = stretchPicked(g); if (br != null) { ClaudeMod.LOGGER.info("[Claude highway] to {} ({} off): a road over the lava from {} to {} first, the rest walked (Highway.firstTrip)", poi.toShortString(), (int) far, br[0].toShortString(), br[1].toShortString()); return "bridging the lava from " + br[0].toShortString() + " to " + br[1].toShortString() + " first (a road over it, crossed every trip), then walking on to " + poi.toShortString(); }
         ClaudeMod.LOGGER.info("[Claude highway] to {} ({} off): no road of his reaches it{}: built on the way (Highway.firstTrip)", poi.toShortString(), (int) far, on ? ", the one underway goes there" : "");
         return on ? "the road to " + poi.toShortString() + " is underway: building it on the way there" : "no road of mine reaches " + poi.toShortString() + " yet: building it on the way there, off my highway";
     }
     /**
-     * The road built on this trip against walking there as Nether ground, both in seconds over the crossings the goal needs of it:
-     * the build (its rows, and the cobbled deepslate for them mined at deepslate level) and the rest on the finished road, against
-     * every crossing as Nether ground (NetherRoute.priceS: his roads where they help). On the dragon run (the user: "as fast as you
-     * can") that is the trip there and back for what the place holds; off it, the user's network rule stands (11-10: between
-     * scouted places his highway carries him) and the walk is out. Null: walk. Live 01:14 12-13 World 20: the plan said "walk
-     * there and then fight blazes", the fortress 896 off; the road was forced on it unpriced (1098 rows, its own guess ~2.2 h) and
-     * took ~8 h of deepslate trips and building before the first rod; walking it took 20 min (stage 2340).
+     * The road built on this trip, walking there as Nether ground, or (on the dragon run) a road over the walk's lava and drops only
+     * with the rest walked, each priced in seconds over the crossings the goal needs: the build (its rows, the cobbled deepslate for
+     * them mined, the portal trips for that deepslate, his exposure while building) and the rest of the crossings on it; every walk
+     * with its danger (the Nether's hits by the zones on his atlas along it, through his armor, with the death odds; each lava or
+     * open-drop cell a loose block put and a chance in it, priced as a death in lava with all he carries). The dragon run's crossings:
+     * the trip there and back for what the place holds, and highway.dragon_return_trips more (a food run, a death: World 20 went
+     * back and forth for both); off it the user's network rule stands (11-10: his highway carries him between scouted places) and
+     * the walk is out. Null: walk. Live 01:14 12-13 World 20: the fortress 896 off, the road forced on it unpriced (1098 rows) took
+     * ~8 h before the first rod, walking it took 20 min (stage 2340); a lava lake on the way is bridged, the rest walked (stage 2344).
      */
     static Decide.Option buildOrWalk(ClaudeEntity g, ServerLevel level, BlockPos poi, double far, boolean on) {
+        if (stretches == null) stretches = new HashMap<>(); stretches.remove(g.getUUID());
         boolean run = g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon");
-        double crossings = run ? w("highway.crossings_dragon", 2) : w("highway.crossings", 30), road = far / Decide.sprint(), walk = com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), poi);
+        double crossings = run ? 2 * (1 + w("highway.dragon_return_trips", 1)) : w("highway.crossings", 30), sprint = Decide.sprint(), road = far / sprint, walk = com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), poi);
+        Line line = readLine(g, level, g.blockPosition(), poi);
+        double rate = w("danger.hits_per_s_nether", 0.02) * line.zones(), share = w("highway.road_danger_share", 0.2);
+        double perGap = w("highway.gap_put_s", 1) + w("highway.gap_fall_per_cell", 0.002) * Decide.lavaDeathS(g); // (a lava or drop cell crossed on foot: a loose block put, and a chance in it)
+        double walkOne = walk + Decide.hpS(g, walk * rate) + line.gapCells() * perGap, roadOne = road + Decide.hpS(g, road * rate * share);
+        var pt = PortalMap.net(g).portals.stream().filter(p0 -> PortalMap.NETHER.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
+        double toPortal = (pt == null ? w("kit.no_portal_s", 1800) : com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), pt.at)) + w("highway.portal_s", 8);
+        int have = g.inventory.count(x -> x.is(BLOCK));
+        java.util.function.DoubleUnaryOperator blocksS = n -> n <= 0 ? 0 : n * w("highway.mine_s_per_block", 1.2) + Math.ceil(n / w("highway.pack_blocks", 1700)) * 2 * toPortal; // (mined at deepslate level, through his portal and back for each pack)
         State s = state(g); int rows = Integer.MAX_VALUE;
         if (on && s.rows > 0 && s.built >= 0) rows = s.rows - s.built; // (the road underway: only its rows still to build)
         else for (var p : PortalMap.net(g).portals) if (PortalMap.NETHER.equals(p.dim) && "lit".equals(p.state)) rows = Math.min(rows, Math.abs(p.at.getX() - poi.getX()) + Math.abs(p.at.getZ() - poi.getZ())); // (one L out of a portal of his)
-        double blocks = Math.max(0, rows * w("highway.blocks_per_row", 2.6) - g.inventory.count(x -> x.is(BLOCK))); // shortcut: the deepslate on him only, not his chests'; count them in once a trip for them is priced here
-        double build = rows * w("highway.row_s", 6) + blocks * w("highway.mine_s_per_block", 1.2) + (crossings - 1) * road;
-        var pick = Decide.choose(g, "highway.build", "to " + poi.toShortString() + ", " + (int) far + " off, " + (run ? "the dragon run: " : "") + (int) crossings + " crossing(s) of it", true, java.util.List.of(
-            Decide.Option.of("build the road on the way", build, rows + " rows x " + w("highway.row_s", 6) + " s, " + (int) blocks + " cobbled deepslate to mine, then " + (int) (crossings - 1) + " x " + Math.round(road) + " s on it"),
-            run ? Decide.Option.of("walk there as Nether ground", crossings * walk, (int) crossings + " x " + Math.round(walk) + " s") : Decide.Option.out("walk there as Nether ground", "off a speed run the user's network rule stands: his highway carries him between scouted places")));
-        return pick != null && pick.name().startsWith("build") ? pick : null;
+        double blocks = Math.max(0, rows * w("highway.blocks_per_row", 2.6) - have), buildS = rows * w("highway.row_s", 6);
+        double build = buildS + blocksS.applyAsDouble(blocks) + Decide.hpS(g, buildS * rate * share) + (crossings - 1) * roadOne;
+        List<Decide.Option> opts = new ArrayList<>();
+        opts.add(Decide.Option.of("build the road on the way", build, rows + " rows x " + w("highway.row_s", 6) + " s, " + (int) blocks + " cobbled deepslate to mine and carry, then " + (int) (crossings - 1) + " x " + Math.round(roadOne) + " s on it"));
+        String walkWhy = (int) crossings + " x " + Math.round(walkOne) + " s (" + Math.round(walk) + " s of way, " + (line.gapCells() > 0 ? line.gapCells() + " cells of lava or drop on foot, " : "") + "the Nether's hits x" + String.format("%.1f", line.zones()) + " by the zones he knows on it)";
+        opts.add(run ? Decide.Option.of("walk there as Nether ground", crossings * walkOne, walkWhy) : Decide.Option.out("walk there as Nether ground", "off a speed run the user's network rule stands: his highway carries him between scouted places"));
+        BlockPos[] first = line.gaps().isEmpty() ? null : line.gaps().get(0);
+        if (run && first != null) {
+            Integer tried = stretchTried().get(first[1]);
+            if (s.dest != null && s.portalId >= 0) opts.add(Decide.Option.out("bridge the lava, walk the rest", "a highway of mine is underway: that one first"));
+            else if (tried != null && g.tickCount - tried < 20 * 1200) opts.add(Decide.Option.out("bridge the lava, walk the rest", "the bridge to " + first[1].toShortString() + " was taken on " + (g.tickCount - tried) / 20 + " s ago and the lava is still open"));
+            else { int bRows = 0, bLen = 0; for (BlockPos[] gp : line.gaps()) { int len = Math.abs(gp[1].getX() - gp[0].getX()) + Math.abs(gp[1].getZ() - gp[0].getZ()); bLen += len; bRows += len + 2; }
+                double bShare = Math.min(1, bLen / Math.max(1.0, far)), loose = Math.max(0, line.gapCells() - bLen), bBuild = bRows * w("highway.row_s", 6);
+                double one = walk * (1 - bShare) + bLen / sprint + Decide.hpS(g, walk * (1 - bShare) * rate) + loose * perGap;
+                double bBlocks = Math.max(0, bRows * w("highway.bridge_blocks_per_row", 4) - have);
+                opts.add(Decide.Option.of("bridge the lava, walk the rest", bBuild + blocksS.applyAsDouble(bBlocks) + Decide.hpS(g, bBuild * rate * share) + crossings * one, line.gaps().size() + " stretch(es), " + bRows + " rows over " + bLen + " blocks of it (the first " + first[0].toShortString() + " to " + first[1].toShortString() + "), " + (int) bBlocks + " cobbled deepslate, then " + (int) crossings + " x " + Math.round(one) + " s"));
+            }
+        }
+        var pick = Decide.choose(g, "highway.build", "to " + poi.toShortString() + ", " + (int) far + " off, " + (run ? "the dragon run: " : "") + (int) crossings + " crossing(s) of it", true, opts);
+        if (pick != null && pick.name().startsWith("bridge")) { // the first stretch now, as a branch of road from its near shore to its far one; the walk goes on after it and the next stretch is weighed then
+            s.from = first[0].immutable(); s.fromAxis = Math.abs(first[1].getX() - first[0].getX()) >= Math.abs(first[1].getZ() - first[0].getZ()) ? Direction.Axis.X : Direction.Axis.Z; s.dest = first[1].immutable(); s.portalId = pt == null ? -1 : pt.id; s.plan = null; s.built = -1; s.rows = -1; s.laidTo = -1; s.floorTo = -1; s.stairs = null;
+            stretches.put(g.getUUID(), first); stretchTried().put(first[1].immutable(), g.tickCount);
+        }
+        return pick != null && !pick.name().startsWith("walk") ? pick : null;
+    }
+    private static Map<UUID, BlockPos[]> stretches; private static Map<BlockPos, Integer> stretchTried; // (static: fields added live start null)
+    private static Map<BlockPos, Integer> stretchTried() { if (stretchTried == null) stretchTried = new HashMap<>(); return stretchTried; }
+    /** The stretch firstTrip chose to bridge, {near shore, far shore}, or null: the road or nothing to build. */
+    public static BlockPos[] stretchPicked(ClaudeEntity g) { return stretches == null ? null : stretches.get(g.getUUID()); }
+    /** The straight walk from a to b read where its ground is loaded: its lava and open-drop crossings ({near shore, far shore} each, both shores seen), the cells of those in all, and the zones' danger on it (the hits multiplier, averaged, by the biome on his atlas within 48 of each 2 blocks). */
+    record Line(List<BlockPos[]> gaps, int gapCells, double zones) {}
+    static Line readLine(ClaudeEntity g, ServerLevel level, BlockPos a, BlockPos b) {
+        Map<String, Double> zone = Map.of("basalt_deltas", w("highway.zone_x.basalt_deltas", 2.5), "soul_sand_valley", w("highway.zone_x.soul_sand_valley", 2), "crimson_forest", w("highway.zone_x.crimson_forest", 1.5), "nether_wastes", w("highway.zone_x.nether_wastes", 1.5), "warped_forest", w("highway.zone_x.warped_forest", 0.5));
+        List<Object[]> spots = new ArrayList<>(); for (var e : zone.entrySet()) for (BlockPos p : Atlas.spots(g, level, e.getKey())) spots.add(new Object[] {p, e.getValue()});
+        double len = Math.sqrt(Math.pow(b.getX() - a.getX(), 2) + Math.pow(b.getZ() - a.getZ(), 2)); int n = Math.max(1, (int) (len / 2)), cells = 0; double zs = 0;
+        List<BlockPos[]> gaps = new ArrayList<>(); BlockPos ground = null, near = null; boolean in = false;
+        for (int i = 0; i <= n; i++) {
+            double f = (double) i / n; int x = (int) Math.floor(a.getX() + f * (b.getX() - a.getX())), z = (int) Math.floor(a.getZ() + f * (b.getZ() - a.getZ())), y = (int) Math.round(a.getY() + f * (b.getY() - a.getY()));
+            double m = 1, bd = 48 * 48; for (Object[] sp : spots) { BlockPos p = (BlockPos) sp[0]; double d = Math.pow(p.getX() - x, 2) + Math.pow(p.getZ() - z, 2); if (d < bd) { bd = d; m = (double) sp[1]; } } zs += m;
+            BlockPos col = new BlockPos(x, y, z);
+            if (!level.isLoaded(col)) { in = false; near = null; ground = null; continue; } // (ground he can't know: no crossing read there)
+            BlockPos stand = null; boolean gap = true;
+            for (int yy = y + 4; yy >= y - 12; yy--) { BlockPos q = new BlockPos(x, yy, z); var st = level.getBlockState(q);
+                if (st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) break;
+                if (!st.getCollisionShape(level, q).isEmpty()) { stand = q.above(); gap = false; break; } }
+            if (gap) { cells += 2; if (!in) { in = true; near = ground; } }
+            else { if (in && near != null) gaps.add(new BlockPos[] {near, stand}); in = false; near = null; ground = stand; }
+        }
+        return new Line(gaps, cells, zs / (n + 1));
     }
     /** A highway of his is underway (its block is his building stock, never junk). */
     public static boolean underway(ClaudeEntity g) { State s = state(g); return s.dest != null && s.portalId >= 0; }

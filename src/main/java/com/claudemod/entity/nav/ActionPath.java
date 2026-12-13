@@ -217,6 +217,14 @@ public final class ActionPath {
     }
 
     /** A structure's own block, kept intact (the user, 17:08: "generally you wanna keep the nether fortress intact"): nether bricks and their fence / stairs / slabs / walls, polished blackstone and its bricks, gilded blackstone, anywhere; inside a fortress, bastion, village, temple, outpost, igloo, mansion or ruin piece on record, that structure's own blocks (Structures.signOf; a bastion's plain blackstone too). */
+    /** Cells a plan priced as a player's own block (Costs.theirs), with when: a way that digs one puts it back behind him (tasks). */
+    static final java.util.Map<BlockPos, Long> THEIRS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A block only people make: planks, wool, beds, doors, trapdoors, fences and gates, stairs, slabs and walls, glass, bricks, concrete, polished, smooth, chiseled and cut stone, cobblestone, glazed terracotta, a crafting table, furnace, chest, barrel or bookshelf. */
+    public static boolean madeBlock(BlockState s) {
+        if (s.is(net.minecraft.tags.BlockTags.PLANKS) || s.is(net.minecraft.tags.BlockTags.WOOL) || s.is(net.minecraft.tags.BlockTags.BEDS) || s.is(net.minecraft.tags.BlockTags.DOORS) || s.is(net.minecraft.tags.BlockTags.TRAPDOORS) || s.is(net.minecraft.tags.BlockTags.FENCES) || s.is(net.minecraft.tags.BlockTags.FENCE_GATES) || s.is(net.minecraft.tags.BlockTags.STAIRS) || s.is(net.minecraft.tags.BlockTags.SLABS) || s.is(net.minecraft.tags.BlockTags.WALLS)) return true;
+        String b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath();
+        return b.contains("glass") || b.contains("brick") || b.contains("concrete") && !b.contains("powder") || b.startsWith("polished_") || b.startsWith("smooth_") && !b.equals("smooth_basalt") || b.startsWith("chiseled_") || b.startsWith("cut_") || b.equals("cobblestone") || b.contains("glazed_terracotta") || b.equals("crafting_table") || b.equals("furnace") || b.equals("chest") || b.equals("barrel") || b.equals("bookshelf");
+    }
     public static boolean structureBlock(ServerLevel level, BlockPos p) {
         BlockState s = level.getBlockState(p);
         if (s.isAir() || !s.getFluidState().isEmpty() && s.getCollisionShape(level, p).isEmpty()) return false;
@@ -402,7 +410,8 @@ public final class ActionPath {
             if (a instanceof Act.Leap l) { out.add(new Task.Leap(l.from(), l.land(), l.kind(), l.down(), l.hp())); cur = l.land(); continue; }
             if (a instanceof Act.Dig d) { out.add(new Task.Break(d.pos())); boolean shellCut = level != null && SHELL_CUT.containsKey(d.pos()) && level.getGameTime() - SHELL_CUT.get(d.pos()) <= 20 * 60; // (his own mine's shell before a structure box round it: live 00:51 11-12 his patches at -130,16,-476 read as a structure's, put back "once past" with no notch choice; stage 1542)
                 boolean pocket = false; if (shellCut) for (int aj = ai + 1; aj < acts0.size() && !pocket; aj++) if (acts0.get(aj) instanceof Act.Dig d2 && !SHELL_CUT.containsKey(d2.pos()) && !structureBlock(level, d2.pos())) pocket = true; // (fresh rock dug past the cut: a pocket of his own digging, its only way out back through the cut)
-                if (level != null && structureBlock(level, d.pos()) && !shellCut) { restore.add(new Object[] {d.pos().immutable(), level.getBlockState(d.pos())}); prune(level.getGameTime()); STRUCT_OK.put(d.pos().immutable(), level.getGameTime()); }
+                Long th = THEIRS.get(d.pos()); boolean theirs = th != null && level != null && level.getGameTime() - th < 20 * 60; // (priced as a player's own block by this plan's costs)
+                if (level != null && (structureBlock(level, d.pos()) || theirs) && !shellCut) { restore.add(new Object[] {d.pos().immutable(), level.getBlockState(d.pos())}); prune(level.getGameTime()); STRUCT_OK.put(d.pos().immutable(), level.getGameTime()); if (theirs) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} at {} is theirs and the only way: dug, put back behind him (ActionPath.tasks)", level.getBlockState(d.pos()).getBlock().getName().getString(), d.pos().toShortString()); }
                 else if (shellCut) { var st = level.getBlockState(d.pos()); boolean deep = st.is(net.minecraft.world.level.block.Blocks.DEEPSLATE) || st.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE) || st.is(net.minecraft.world.level.block.Blocks.TUFF) || d.pos().getY() < 0; // (his wall put back with his patch block: what the cut drops)
                     var by = SHELL_CUT_BY.get(d.pos()); if (by != null && com.claudemod.director.ClaudeLife.aheadOfFace(by, d.pos())) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] his face's wall at {} cut for the way: left open, his tunnel goes through there next (ActionPath.tasks)", d.pos().toShortString()); /* (put back, its stand spot was the face cell, the walk there cut it again: 30 re-plans at his face, stage 1447) */ else if (by == null || !com.claudemod.director.ClaudeLife.holdNotch(by, level, d.pos(), dest, pocket)) // (a way out of his mine to work out there: the cut may stay as his way back, sealed when that work's done)
                     restore.add(new Object[] {d.pos().immutable(), (deep ? net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE : net.minecraft.world.level.block.Blocks.COBBLESTONE).defaultBlockState()}); } }
@@ -563,7 +572,14 @@ public final class ActionPath {
         final java.util.Map<BlockPos, Leaps.Fall> falls = new java.util.HashMap<>();
         Leaps.Fall fallAt(BlockPos col) { return falls.computeIfAbsent(col.immutable(), k -> Leaps.fall(g, level, k, k.getY(), 0)); }
         final java.util.Map<BlockPos, Boolean> structMemo = new java.util.HashMap<>();
-        boolean structure(BlockPos p) { return structMemo.computeIfAbsent(p.immutable(), k -> structureBlock(level, k) && !com.claudemod.entity.life.TempLedger.built(g, k)); } // (bricks he put down himself aside)
+        boolean structure(BlockPos p) { return structMemo.computeIfAbsent(p.immutable(), k -> structureBlock(level, k) && !com.claudemod.entity.life.TempLedger.built(g, k) || theirs(k)); }
+        java.util.Set<BlockPos> placed; // (their recorded placements, every player on: PlayerProfile)
+        /** A player's own block: one they're recorded placing, or a made block (planks, glass, bricks, a door ...) that is no build or temporary block of his. Priced as a structure's block and put back behind him if a way must go through it (Day to Day 12-12, bench 29: a pickup walk dug a plank of their floor to drop into the cellar, 4 runs of 4). */
+        boolean theirs(BlockPos p) {
+            if (placed == null) { placed = new java.util.HashSet<>(); for (var pl : level.players()) if (!(pl instanceof ClaudeEntity)) placed.addAll(com.claudemod.context.PlayerProfile.placedBy(pl)); }
+            BlockState s = bs(p); if (s.isAir() || s.getCollisionShape(level, p).isEmpty() || com.claudemod.entity.life.TempLedger.has(g, p) || hisBuild(p)) return false;
+            boolean t = placed.contains(p) || madeBlock(s); if (t) THEIRS.put(p.immutable(), level.getGameTime()); return t;
+        } // (bricks he put down himself aside)
         final java.util.Map<Long, Boolean> sight = new java.util.HashMap<>();
         /** From the lip, looking over it: the landing in plain view (Perception.clear). */
         boolean seesLanding(BlockPos lip, Direction d, BlockPos land) {

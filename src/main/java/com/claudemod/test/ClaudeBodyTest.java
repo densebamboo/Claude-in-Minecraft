@@ -11607,6 +11607,7 @@ public final class ClaudeBodyTest {
             case 2266: return st2266(stage, t, c, h, level, mock);
             case 2267: return st2267(stage, t, c, h, level, mock);
             case 2268: return st2268(stage, t, c, h, level, mock);
+            case 2269: return st2269(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43888,6 +43889,25 @@ public final class ClaudeBodyTest {
         else if (s2077Ph == 4 && (c.lastSkillLine.contains("it shows") || late))
             end = c.lastSkillLine.contains("it shows") ? "" : "\"until 1+ cow\" never showed with a cow beside him: " + c.lastSkillLine;
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
+        return true;
+    }
+    /** Stage 2269 (Day to Day 12-12, bench 29: a pickup walk dug a plank of their floor and left the hole; the walker priced a player's own blocks like any rock): into their closed plank room, the only way through its wall: the planks dug and put back behind him, their wall whole after; nothing of it dug beyond the way in. */
+    private static boolean st2269(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 1)), to = h.absolutePos(new BlockPos(7, 2, 6));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 3.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            for (int x = 4; x <= 10; x++) for (int z = 3; z <= 9; z++) for (int y = 2; y <= 4; y++) { boolean shell = x == 4 || x == 10 || z == 3 || z == 9 || y == 4; if (shell) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); } }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        boolean there = c.blockPosition().distManhattan(to) <= 2 && c.tasks.isEmpty() && c.currentTask == null;
+        if (!there && t[0] - 30 < 20 * 30) return true;
+        int shell = 0, open = 0; for (int x = 4; x <= 10; x++) for (int z = 3; z <= 9; z++) for (int y = 2; y <= 4; y++) { boolean sh = x == 4 || x == 10 || z == 3 || z == 9 || y == 4; if (!sh) continue; shell++; if (!level.getBlockState(h.absolutePos(new BlockPos(x, y, z))).is(Blocks.OAK_PLANKS)) open++; }
+        BlockPos at = c.blockPosition(); String last = c.lastSkillLine; double secs = (t[0] - 30) / 20.0;
+        hEnd(c, level, me); flatBox(h);
+        check(there, "not inside their room in 30 s: at " + at.toShortString() + ", last \"" + last + "\"");
+        check(open == 0, open + " of their room's " + shell + " plank cells left open behind him (dug for the way and not put back)");
+        pass(stage, t, "into their closed room in " + secs + " s, the planks of the way in put back behind him, their room whole");
         return true;
     }
     /** Stage 2268 (Day to Day's review of 3ad23eef: the trample check read the level step from grass onto farmland, a 1/16 drop, as a step down: every plain route into a field was refused and the planned way charged each step onto it): from his path straight across their field of wheat to the far side, as a player walks a farm, the farmland whole, no plain route refused for a trample. */

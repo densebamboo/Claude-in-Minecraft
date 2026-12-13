@@ -11615,6 +11615,8 @@ public final class ClaudeBodyTest {
             case 2086: return st2086(stage, t, c, h, level, mock);
             case 2087: return st2087(stage, t, c, h, level, mock);
             case 2088: return st2088(stage, t, c, h, level, mock);
+            case 2041: return st2041(stage, t, c, h, level, mock);
+            case 2042: return st2042(stage, t, c, h, level, mock);
             case 2260: return st2260(stage, t, c, h, level, mock);
             case 2261: return st2261(stage, t, c, h, level, mock);
             case 2262: return st2262(stage, t, c, h, level, mock);
@@ -47111,6 +47113,86 @@ public final class ClaudeBodyTest {
         pass(stage, t, "his 24-block pillar stepping sideways twice down in " + secs + " s, him on the ground at " + at.toShortString() + " unhurt");
         return true;
     }
+    /** Stage 2041 (stage 1724 on 23b4e7c8, D2D 12-13: out of his walled pocket by the spawner on a rod sweep, a blaze touched him a step outside it; blazeRetreat's "walled in where he stands" put cobblestone in the pocket's own cell, the pocket then stepped at a solid block 40 s in their fire, dead). Here: his pocket walled but for the side he left by, him a step out of it at 13 HP, three blazes on him with their lines: the retreat takes him back into the pocket, its cell left open. */
+    private static boolean st2041(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(18500, 70, 14500), cell = o, cage = o.south();
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 4 && t[0] <= 16 && t[0] % 4 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) for (int y = -3; y <= 10; y++) nl.setBlock(o.offset(x, y, z), y < -1 ? Blocks.NETHERRACK.defaultBlockState() : y == -1 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); if (nl.getBlockEntity(cage) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sb) { sb.setEntityId(EntityType.BLAZE, nl.getRandom()); var tag = sb.saveWithoutMetadata(nl.registryAccess()); tag.putShort("RequiredPlayerRange", (short) 0); sb.loadWithComponents(tag, nl.registryAccess()); }
+            for (BlockPos q : new BlockPos[] {cell.east(), cell.east().above(), cell.north(), cell.north().above(), cell.above(2), cell.east().above(2), cell.north().above(2), cell.west().above(2)}) nl.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); /* (his pocket's walls and roof; its west side open, the way he went out for the rod; the window over the cage) */
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 12)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 48));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.IRON_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.IRON_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.IRON_LEGGINGS : Items.IRON_BOOTS));
+            c.teleportTo(nl, cell.getX() - 0.5, cell.getY(), cell.getZ() + 0.5, -90f, 0f); c.setHealth(13); c.getFoodData().setFoodLevel(17); c.clearFire();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear(); c.urgentAttacker = null;
+        }
+        if (t[0] == 20) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null;
+            for (BlockPos q : new BlockPos[] {o.offset(-5, 3, -4), o.offset(-6, 2, 3), o.offset(-3, 4, -6)}) { var bz = EntityType.BLAZE.create(nl); bz.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz); bz.setTarget(c); } }
+        if (t[0] > 20 && t[0] < 40) { c.getLookControl().setLookAt(o.getX() - 4.5, o.getY() + 4, o.getZ() - 0.5); c.setHealth(13); c.tasks.clear(); c.currentTask = null; }
+        if (t[0] == 40) {
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new Task.Pocket(cage, cell, 2, 4000)); /* (his pocket job, out of it on the sweep) */
+            var bz = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(20)).stream().min(java.util.Comparator.comparingDouble(e -> e.distanceTo(c))).orElse(null);
+            Boolean r = bz == null ? null : c.work.blazeRetreatForTest(bz.getUUID());
+            String q = String.valueOf(c.tasks); boolean filled = c.tasks.stream().anyMatch(x -> x instanceof Task.Place pl && (pl.pos().equals(cell) || pl.pos().equals(cell.above()))); boolean back = c.tasks.peekFirst() instanceof Task.GoTo gt && gt.pos().equals(cell);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+            nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            nsHome(c, h, level);
+            check(bz != null && r != null, "setup: no retreat to read (blaze " + (bz != null) + ", retreat " + r + ", " + q + ")");
+            check(!filled, "a step out of his pocket, three blazes on him: the retreat walls in where he stands, a block in the pocket's own cell (" + (q.length() > 220 ? q.substring(0, 220) : q) + ")");
+            check(back, "a step out of his pocket, three blazes on him: not back into it (" + (q.length() > 220 ? q.substring(0, 220) : q) + ")");
+            pass(stage, t, "back into his pocket: " + (q.length() > 120 ? q.substring(0, 120) : q));
+        }
+        return true;
+    }
+
+    /** Stage 2042 (stage 1724 on 23b4e7c8 with the 2041 fix, D2D 12-13, two deaths at 218 and 293 s: healed in his blaze box at the throne room's mouth, the walk to his pocket 10 off was blocked by his own box ("his cover's cells left alone": shooters about) and handed to the priced bend that digs out of it, and doPocket read that hand-off as "the walk to it gave up": the pocket dropped, every blaze hit after it a fight at the room's mouth while the spawner kept making them, 15 blazes, dead). Here: walled in by his own blaze retreat on a brick deck, three blazes about, healed, his pocket 6 off: he keeps the pocket and gets into it. */
+    private static int s2042T, s2042Go; private static boolean s2042Kept;
+    private static boolean st2042(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(18800, 70, 14800), cell = o.offset(0, 0, 6), cage = cell.south();
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.FortressFight.reset(c); s2042T = -1; s2042Go = -1; s2042Kept = true; }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 4 && t[0] <= 16 && t[0] % 4 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+        if (t[0] == 10) {
+            for (int x = -12; x <= 12; x++) for (int z = -12; z <= 14; z++) for (int y = -3; y <= 10; y++) nl.setBlock(o.offset(x, y, z), y < -1 ? Blocks.NETHERRACK.defaultBlockState() : y == -1 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); if (nl.getBlockEntity(cage) instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity sb) { sb.setEntityId(EntityType.BLAZE, nl.getRandom()); var tag = sb.saveWithoutMetadata(nl.registryAccess()); tag.putShort("RequiredPlayerRange", (short) 0); sb.loadWithComponents(tag, nl.registryAccess()); }
+            for (BlockPos q : new BlockPos[] {cell.east(), cell.east().above(), cell.west(), cell.west().above(), cell.above(2)}) nl.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); /* (the pocket's sides and roof; open north, his way in, and the window over the cage) */
+            com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 12)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 48)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.IRON_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.IRON_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.IRON_LEGGINGS : Items.IRON_BOOTS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(13); c.getFoodData().setFoodLevel(17); c.clearFire();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear(); c.urgentAttacker = null;
+        }
+        if (t[0] == 20) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null;
+            for (BlockPos q : new BlockPos[] {o.offset(-6, 3, -4), o.offset(6, 2, -5), o.offset(-5, 4, 4)}) { var bz = EntityType.BLAZE.create(nl); bz.moveTo(q.getX() + 0.5, q.getY(), q.getZ() + 0.5, 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz); bz.setTarget(c); } }
+        if (t[0] > 20 && t[0] < 40) { c.getLookControl().setLookAt(o.getX() - 5.5, o.getY() + 4, o.getZ() - 3.5); c.setHealth(13); c.tasks.clear(); c.currentTask = null; }
+        if (t[0] == 40) { var bz = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(20)).stream().min(java.util.Comparator.comparingDouble(e -> e.distanceTo(c))).orElse(null);
+            Boolean r = bz == null ? null : c.work.blazeRetreatForTest(bz.getUUID()); check(r != null && c.tasks.stream().anyMatch(x -> x instanceof Task.Place), "setup: no box from his blaze retreat (" + r + ", " + c.tasks + ")"); s2042T = t[0]; }
+        if (s2042T > 0 && s2042Go < 0) { c.setHealth(13); if (t[0] > s2042T + 20 && c.currentTask instanceof Task.Attack && c.tasks.stream().noneMatch(x -> x instanceof Task.Place)) { /* (walled in, healed) */
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.clearFire(); c.tasks.add(new Task.Pocket(cage, cell, 2, 4000)); s2042Go = t[0]; }
+            check(t[0] < s2042T + 300, "setup: his box never done (" + c.currentTask + " | " + c.tasks + ")"); }
+        if (s2042Go > 0) {
+            c.setHealth(20);
+            boolean bound = c.currentTask instanceof Task.Pocket || c.tasks.stream().anyMatch(x -> x instanceof Task.Pocket);
+            if (!bound) s2042Kept = false;
+            boolean in = c.blockPosition().equals(cell), done = in || !s2042Kept || t[0] - s2042Go >= 20 * 25;
+            if (done) {
+                String q = c.currentTask + " | " + c.tasks; BlockPos at = c.blockPosition(); boolean kept = s2042Kept;
+                for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+                nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+                nsHome(c, h, level);
+                check(kept, "healed in his blaze box, his pocket 6 off: the pocket dropped on the way out of his box (at " + at.toShortString() + ", " + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+                check(in, "25 s and not in his pocket 6 off (at " + at.toShortString() + ", " + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+                pass(stage, t, "out of his box and into his pocket in " + (t[0] - s2042Go) / 20 + " s");
+            }
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

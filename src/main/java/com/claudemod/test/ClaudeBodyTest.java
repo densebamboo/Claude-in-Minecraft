@@ -11526,6 +11526,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2317: return st2317(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
             case 2314: return st2314(stage, t, c, h, level, mock);
@@ -46676,6 +46677,66 @@ public final class ClaudeBodyTest {
         check(s2316Fall <= 3.05f, "at 2 HP down a 3-block step: a fall of " + String.format("%.2f", s2316Fall) + " (a jump off it, 1.25 more than the step): " + how);
         check(down, "not down the step in 15 s: " + how);
         pass(stage, t, "at 2 HP down the 3-block step on the run, the lip's jump held: fall " + String.format("%.2f", s2316Fall) + ", health " + hp);
+        return true;
+    }
+    /** Stage 2317 (death World 20, live 21:15-21:17:18 12-12, incident 20261212-211718-death-11): respawned at home naked, a stone pickaxe out of his chest (the stone axe beside it left there), his pile (iron armor, a diamond helmet, an iron sword, a shield, food) down a dark cave 76 off with 3m35s on its clock. "his pile ...: no proper weapon on him, but day and nothing there or on record: going as he is, no sword first" (ClaudeLife.pileSwordFits; the strays he'd seen there struck off at the restart); down in the dark a skeleton and a creeper on the approach, "fight ~11177 s ... unarmed: run", three arrows (20 -> 7) and a creeper's blast, dead 30 short of his pile: "dealt 0.0 HP in 0 of 0 swings ... armor 0, stone_pickaxe | air". The second run got it all back. Here: the same, scaled: naked, a stone pickaxe in hand, his chest by him with a stone axe and 5 iron in it, his pile 36 off down a dark tunnel round a bend, 3m35s on its clock, a skeleton with a bow and a creeper on the way in, unseen from his start. An expert takes the weapon that is a second away and goes in: the pile's armor and sword back on him before its clock runs out, never under his own floor (danger.min_hp_left, 4: the live run was at 7 with the creeper by him, then dead). */
+    private static net.minecraft.world.entity.monster.Skeleton s2317S; private static net.minecraft.world.entity.monster.Creeper s2317C; private static int s2317T, s2317Set; private static float s2317Low;
+    private static boolean st2317(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52317, 100, 52317), chest = o.offset(-2, 0, 2), pile = o.offset(36, 0, -6);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 4, pile); }
+        if (t[0] == 1) { scenarioReset(c); s2317T = -1; s2317Set = -1; s2317Low = 20; if (s2317S != null) s2317S.discard(); if (s2317C != null) s2317C.discard(); s2317S = null; s2317C = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(70), m -> m != s2317S && m != s2317C)) m.discard(); // (the dark tunnel spawns its own)
+        if (t[0] >= 10 && s2317Set < 0) {
+            if (!(level.isPositionEntityTicking(o) && level.isPositionEntityTicking(pile))) { check(t[0] < 400, "setup: his room and the pile's spot not ticking in 20 s"); return true; }
+            s2317Set = t[0];
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -3, -10), o.offset(42, 5, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -2), o.offset(3, 2, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his room by his chest
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -6), o.offset(1, 2, -3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // out of it north
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -7), o.offset(40, 2, -5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // then the tunnel east to his pile: 3 wide, 3 high, dark, round the bend from his room
+            level.setBlock(o.offset(0, 2, 3), Blocks.TORCH.defaultBlockState(), 2); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ce) { ce.setItem(0, new ItemStack(Items.STONE_AXE)); ce.setItem(1, new ItemStack(Items.IRON_INGOT, 5)); } // (live: his chest's stone axe, left in it when he took the pick)
+            hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.myStations.add(chest); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().items.set(0, new ItemStack(Items.STONE_PICKAXE)); c.getInventory().selected = 0;
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.removeAllEffects(); c.fallDistance = 0;
+            return true;
+        }
+        if (s2317Set < 0 || t[0] < s2317Set + 10) return true;
+        if (s2317T < 0) {
+            c.teleportTo(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 0f, 0f); // (where he died: what falls there this tick is his)
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.COOKED_COD, 12), new ItemStack(Items.TORCH, 53)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); level.addFreshEntity(it); fell.add(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            for (var it : fell) it.lifespan = it.getAge() + 20 * 215; // (3m35s left on them, as live)
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setYHeadRot(-90); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0;
+            check(com.claudemod.entity.life.DeathLog.next(c, "overworld") != null && fell.stream().allMatch(net.minecraft.world.entity.item.ItemEntity::isAlive), "setup: the pile isn't on his death list");
+            s2317S = EntityType.SKELETON.create(level); s2317S.moveTo(o.getX() + 16.5, o.getY(), o.getZ() - 6.5, 90, 0); s2317S.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); s2317S.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); s2317S.setPersistenceRequired(); level.addFreshEntity(s2317S);
+            s2317C = EntityType.CREEPER.create(level); s2317C.moveTo(o.getX() + 22.5, o.getY(), o.getZ() - 4.5, 90, 0); s2317C.setPersistenceRequired(); level.addFreshEntity(s2317C);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s2317T = t[0]; // (DeathLog.tick's "back for it now", as live)
+            return true;
+        }
+        s2317Low = Math.min(s2317Low, c.getHealth());
+        boolean worn = c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), sword = c.getInventory().countItem(Items.IRON_SWORD) > 0 || c.getMainHandItem().is(Items.IRON_SWORD);
+        if (!(worn && sword) && c.isAlive() && t[0] - s2317T < 20 * 212) { // (till its clock is out: 3m35s)
+            if ((t[0] - s2317T) % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("ST2317 {} s: at {} health {} doing {} queue {} line {}", (t[0] - s2317T) / 20, c.blockPosition().subtract(o).toShortString(), c.getHealth(), c.currentTask, c.skillQueue, c.lastSkillLine);
+            return true;
+        }
+        double secs = (t[0] - s2317T) / 20.0; float hp = c.getHealth(); boolean alive = c.isAlive(); String at = c.blockPosition().subtract(o).toShortString(), doing = String.valueOf(c.currentTask), last = String.valueOf(c.lastSkillLine), hand = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.getMainHandItem().getItem()).getPath();
+        boolean skel = s2317S != null && s2317S.isAlive(), creep = s2317C != null && s2317C.isAlive(); int items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pile).inflate(6)).size();
+        if (s2317S != null) s2317S.discard(); if (s2317C != null) s2317C.discard(); s2317S = null; s2317C = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.removeAllEffects(); if (alive) c.setHealth(20); c.fallDistance = 0;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(70), e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+        hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.myStations.clear(); c.storageChests.clear(); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.DeathLog.reset(c);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -3, -10), o.offset(42, 5, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        String how = secs + " s, at " + at + " of his start (pile at 36 0 -6), health " + hp + " (lowest " + s2317Low + "), holding " + hand + ", skeleton " + (skel ? "alive" : "dead") + ", creeper " + (creep ? "alive" : "gone") + ", " + items + " item(s) left at the pile, doing " + doing + "; last: " + last;
+        check(alive, "naked down a dark tunnel to his pile past a skeleton and a creeper: dead: " + how);
+        check(worn && sword, "his pile 36 off on a 3m35s clock: its iron chestplate and sword not back on him before it despawned: " + how);
+        check(s2317Low >= com.claudemod.entity.life.Weights.w("danger.min_hp_left", 4), "his pile back but him down to " + s2317Low + " on the way, under his own floor (danger.min_hp_left): " + how);
+        pass(stage, t, "his pile back in " + secs + " s past the skeleton and the creeper, lowest health " + s2317Low + ", holding " + hand);
         return true;
     }
     private static int s1828Seen;

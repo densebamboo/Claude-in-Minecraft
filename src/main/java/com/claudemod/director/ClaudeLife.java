@@ -2403,60 +2403,42 @@ public final class ClaudeLife {
                 // Cobblestone comes out of his mine: the first hole he digs for it IS the mine, and later cobble
                 // comes from digging it further, not from scraping some other patch of stone.
                 boolean cobble = target.equals("cobblestone") || target.equals("stone") || target.equals("cobbled_deepslate") || target.equals("rock");
+                { String hv = collectHave(g, level, st, target, count, pointedTree != null); if (hv != null) return hv; } int need0 = collectNeed(g, st, target, count, pointedTree != null); // the count is the total he wants on him: every way of getting it below is chosen by what's still missing (Procure hands totals: "collect cobblestone 96" with 91 on him is 5 to get, never a 40-step staircase; stage 2310)
                 boolean hurtNow = g.getHealth() <= 8 && foodToEat(g, true) == null; // (hurt with nothing to eat: no trip down the mine for it; stone near him will do)
                 // (no "his mine killed him twice" rule: deaths were never forgotten, so two early ones barred his mine for the run; the user: fix causes, not counters)
                 if (cobble || wood) { String no = wood ? woodNightNo(g, level) : nightOutsideNo(g, level, g.blockPosition()); if (no != null) return no; } // (wood is up top: asked there, not at his feet down the mine, where it read as cover and he set off up the stairs for logs at night) // (no chopping at night without the kit, even a tree beside him: the user's night rule; that exception had 5 mobs on him at 3 health) // (and no long walks to trees in the dark: 82 blocks at night, zombies and a creeper on the way; a tree right by him is fine) // (up top at night with nothing: a fresh respawn walked 45 blocks for cobble in the dark, twice, and died both times)
                 int torchesOn = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).is(Items.TORCH)) torchesOn += g.inventory.items.getItem(i).getCount();
-                if (cobble && count >= 16 && g.mineFace != null && Kit.food(g) > 0 && g.getHealth() >= 14 && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !"looked_at".equals(st.where()) && !"here".equals(st.where())) { // a trip down his mine: its light made first, queued in front of this collect (live 23:21 11-06 "no torches for my dark mine: a few steps down right here", a pit by the portal; and from inside strip_mine the prep sat behind this collect's own re-queue: "going round in circles" 23:23:38)
+                if (cobble && pointedTree == null && !pointingAtIt && !"looked_at".equals(st.where()) && !"here".equals(st.where())) { final Item stoneIt = target.equals("cobbled_deepslate") ? Items.COBBLED_DEEPSLATE : target.equals("stone") ? Items.STONE : Items.COBBLESTONE; int have0 = 0; for (int i0 = 0; i0 < g.inventory.items.getContainerSize(); i0++) { ItemStack s1 = g.inventory.items.getItem(i0); if (target.equals("rock") ? s1.is(ItemTags.STONE_CRAFTING_MATERIALS) : s1.is(stoneIt)) have0 += s1.getCount(); } if (have0 < Math.max(1, count)) { String got = fromMyChests(g, level, s0 -> target.equals("rock") ? s0.is(ItemTags.STONE_CRAFTING_MATERIALS) : s0.is(stoneIt), st); if (got != null) return got; } } /* only what he lacks: with it on him the chest was emptied into his pack, 0 -> 517 cobble, live 22:26 World 17 */ // his chests first, then the mine: cobble stored is cobble (the user 11-05: "he has a perfectly good mine and probably chests full of it"; fromMyChests prices the walk against the dig)
+                if (cobble && need0 >= 16 && g.mineFace != null && Kit.food(g) > 0 && g.getHealth() >= 14 && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !"looked_at".equals(st.where()) && !"here".equals(st.where())) { // a trip down his mine: its light made first, queued in front of this collect (live 23:21 11-06 "no torches for my dark mine: a few steps down right here", a pit by the portal; and from inside strip_mine the prep sat behind this collect's own re-queue: "going round in circles" 23:23:38)
                     String light = charcoalForTorches(g, level, st); if (light != null && !light.startsWith("failed")) return light; // (no light to be had: the rock near him, below)
                     torchesOn = g.inventory.count(x -> x.is(Items.TORCH)); }
                 BlockPos baseAt0 = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart; boolean byBase0 = baseAt0 != null && baseAt0.distSqr(g.blockPosition()) <= 24 * 24 || g.house != null && g.house.centre().distSqr(g.blockPosition()) <= 24 * 24; // (by his base "only a few needed" is no reason for a hole beside it: his mine, kitted, gives them; live 13:48 12-12 World 20 "a few steps down right here for the cobble" between his house and his mine's door; the user: "that's dumb because he has stacks of cobble in his mine"; stage 2306. Unkitted, the steps as before: stage 930)
-                boolean faceFarDown = g.mineFace != null && g.getBlockY() - g.mineFace.getY() > 12 && (count < 16 && !byBase0 || torchesOn == 0 || Kit.food(g) == 0 || g.getHealth() < 14); // (not kitted for down there: no light, no food or hurt, the rock up here gives the cobble whatever the count; he went 50 down at 11 health with neither for a furnace's worth) // a handful of cobble: the nearest rock, not a walk 30 down to the face (that walk took him, no torches and no food, back into the cave by his stairs)
+                boolean faceFarDown = g.mineFace != null && g.getBlockY() - g.mineFace.getY() > 12 && (need0 < 16 && !byBase0 || torchesOn == 0 || Kit.food(g) == 0 || g.getHealth() < 14); // (not kitted for down there: no light, no food or hurt, the rock up here gives the cobble whatever the count; he went 50 down at 11 health with neither for a furnace's worth) // a handful of cobble: the nearest rock, not a walk 30 down to the face (that walk took him, no torches and no food, back into the cave by his stairs)
                 boolean atHouse = g.stairStart == null && g.mineFace == null && g.house != null && g.blockPosition().distSqr(g.house.centre()) <= 10 * 10; // no mine yet and he's at his house: a mine never starts in its footprint (one dug for 4 cobble went in under his own foundation and stalled on it); the rock about him gives it
                 boolean localGives = localGives(level, g.blockPosition(), target); // plain stone never gives cobbled deepslate: no dig here for it unless deepslate is in reach (live 01:07-01:31 11-11: pits at y 58 for the highway's 75, cobblestone 103 -> 435, deepslate 0; stage 1097)
                 boolean digHere = false; // kitted and away from his mine: the walk back priced against a staircase here, the price the unkitted pit below uses (live 06:10 11-09, review 54: "his chest vs digging it here: dug here", then a 184-block walk to his mine taken unpriced; stage 1241)
                 if (cobble && localGives && !faceFarDown && g.mineFace != null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !"looked_at".equals(st.where()) && !"here".equals(st.where()) && !inHisMine(g, g.blockPosition())) {
                     BlockPos base0 = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart; BlockPos f1 = g.blockPosition();
                     if (base0 != null && base0.distSqr(f1) > 48 * 48 && (g.house == null || g.house.centre().distSqr(f1) > 48 * 48)) {
-                        double backS = routeDist(g, f1, g.mineFace) / com.claudemod.entity.life.Weights.w("supply.walk_blocks_per_s", 4.5) + Math.max(1, count) * com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8), hereS = Math.max(1, count) * com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8) + com.claudemod.entity.life.Weights.w("supply.staircase_here_s", 22);
+                        double backS = routeDist(g, f1, g.mineFace) / com.claudemod.entity.life.Weights.w("supply.walk_blocks_per_s", 4.5) + Math.max(1, need0) * com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8), hereS = Math.max(1, need0) * com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8) + com.claudemod.entity.life.Weights.w("supply.staircase_here_s", 22);
                         digHere = hereS < backS;
-                        ClaudeMod.LOGGER.info("[Claude decide] {} cobble, {} from his mine: back to it and dug at its face (~{} s) vs a little staircase down here (~{} s): {} (ClaudeLife collect)", count, (int) Math.sqrt(base0.distSqr(f1)), (int) backS, (int) hereS, digHere ? "the staircase here" : "back to his mine");
+                        ClaudeMod.LOGGER.info("[Claude decide] {} cobble, {} from his mine: back to it and dug at its face (~{} s) vs a little staircase down here (~{} s): {} (ClaudeLife collect)", need0, (int) Math.sqrt(base0.distSqr(f1)), (int) backS, (int) hereS, digHere ? "the staircase here" : "back to his mine");
                     }
                 }
-                if (cobble && pointedTree == null && !pointingAtIt && !"looked_at".equals(st.where()) && !"here".equals(st.where())) { final Item stoneIt = target.equals("cobbled_deepslate") ? Items.COBBLED_DEEPSLATE : target.equals("stone") ? Items.STONE : Items.COBBLESTONE; int have0 = 0; for (int i0 = 0; i0 < g.inventory.items.getContainerSize(); i0++) { ItemStack s1 = g.inventory.items.getItem(i0); if (target.equals("rock") ? s1.is(ItemTags.STONE_CRAFTING_MATERIALS) : s1.is(stoneIt)) have0 += s1.getCount(); } if (have0 < Math.max(1, count)) { String got = fromMyChests(g, level, s0 -> target.equals("rock") ? s0.is(ItemTags.STONE_CRAFTING_MATERIALS) : s0.is(stoneIt), st); if (got != null) return got; } } /* only what he lacks: with it on him the chest was emptied into his pack, 0 -> 517 cobble, live 22:26 World 17 */ // his chests first, then the mine: cobble stored is cobble (the user 11-05: "he has a perfectly good mine and probably chests full of it"; fromMyChests prices the walk against the dig)
                 if (cobble && pointedTree == null && !"looked_at".equals(st.where()) && (!"here".equals(st.where()) || bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && inHisMine(g, g.blockPosition())) && !pointingAtIt && !hurtNow  && !faceFarDown && !digHere && !atHouse) { // ("here": a handful out of the rock by him, the kit's three for a spare pick)
                     boolean starting = g.stairStart == null && g.mineFace == null;
+                    if (starting && need0 < 16) { String rh = rockHere(g, player, level, st, need0); if (rh != null) { ClaudeMod.LOGGER.info("[Claude decide] {} {} short and no mine yet: rock shows by him, a few blocks out of it, no mine started for a handful (ClaudeLife collect)", need0, target); return rh; } }
                     final String rock = target.equals("cobbled_deepslate") ? "cobbled_deepslate" : "cobble"; // (deepslate only comes from rock below y 0: as "cobble" it went to his y 16 level for stone, live 15:56 11-06, stage 865)
                     var queuedBefore = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<Skills.Step, Boolean>()); queuedBefore.addAll(g.skillQueue);
-                    String r = runSkill(g, player, new Skills.Step(g.mineFace != null && g.mineIsTunnel ? "strip_mine" : "dig_down", rock, Math.max(4, count) /* the total he wants: the dig says done once he has it (32/5 = 7 against 17 on him said done at once, live 23:40 11-04, the trip packer round in circles) */));
-                    if (r.startsWith("failed") && r.contains("strip_mine from here")) r = runSkill(g, player, new Skills.Step("strip_mine", rock, Math.max(4, count))); // the stairs can't go deeper: the tunnel gives it
+                    String r = runSkill(g, player, rockStep(g, rock, need0, g.mineFace != null && g.mineIsTunnel)); // (strip_mine: the total he wants, its "done: already have N" by its own count (32/5 = 7 against 17 on him said done at once, live 23:40 11-04); dig_down: the steps for what is missing)
+                    if (r.startsWith("failed") && r.contains("strip_mine from here")) r = runSkill(g, player, rockStep(g, rock, need0, true)); // the stairs can't go deeper: the tunnel gives it
                     g.skillQueue.removeIf(s0 -> !queuedBefore.contains(s0) && (s0.skill().equals("strip_mine") || s0.skill().equals("dig_down")) && s0.target().equals(rock)); // collect is the step that carries on: the dig's own copy piled up one a round, 3 left "done" in a row read as failing (D2D review 103221-315 11-07)
                     boolean mineNoGood = r.startsWith("failed") || r.contains("lake in the way") || r.contains("water right by") || r.contains("dry ground"); // (water at the mine: a few blocks of cobble don't need the mine at all)
                     if (!mineNoGood) { if (!r.startsWith("done")) g.skillQueue.addFirst(st); return (starting ? "starting my mine for the " + rock.replace('_', ' ') + ": " : "getting the " + rock.replace('_', ' ') + " by digging my mine further: ") + r; } // (back on until the dig says "done: already have N": one push of 131 cells for 384, or one cut short by lava, ended the step with 2 on him, live 16:46 11-06, stage 870)
                     clearTasks(g); // (the walk to dry ground that was queued: the rock here comes first)
                     ClaudeMod.LOGGER.info("[Claude life] the mine can't be dug on for cobble right now ({}): a few blocks of stone out of the rock here instead", r);
                 }
-                if (cobble && pointedTree == null && !"looked_at".equals(st.where()) && !pointingAtIt) { // a few blocks of plain rock near him (a wall, the ground): what any player does for a handful of cobble
-                    List<BlockPos> rock = findAll(level, g.blockPosition(), 16, b -> b.is(BlockTags.STONE_ORE_REPLACEABLES) || b.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES), Math.max(count * 3, 12)); // exposed stone: a hillside, a cliff, a cave mouth
-                    rock.removeIf(b -> !touchesAir(level, b) || PlayerProfile.placedBy(player).contains(b) || !level.getFluidState(b.above()).isEmpty());
-                    for (var it = rock.iterator(); it.hasNext(); ) if (com.claudemod.entity.life.TempLedger.has(g, it.next())) it.remove(); // his own way blocks are no rock (a loop, not the lambda: hotswap keeps its shape)
-                    rock.removeIf(b -> { // a face he can stand in front of (a hillside, a wall): never a cave or tunnel roof that only "touches air" underneath (he dug at his mine's roof from above through his own floor for 45 s), never his mine's shell or his house (uses houseMode/g.house: this script runs after batch A)
-                        if (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(b)) return true;
-                        if (houseMode(g) && g.house != null && g.house.isStructure(b)) return true;
-                        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos s = b.relative(d); if (level.getBlockState(s).getCollisionShape(level, s).isEmpty() && level.getBlockState(s.above()).getCollisionShape(level, s.above()).isEmpty() && !level.getBlockState(s.below()).getCollisionShape(level, s.below()).isEmpty()) return false; }
-                        return true;
-                    });
-                    BlockPos feet0 = g.blockPosition();
-                    rock.removeIf(b -> (b.getY() < feet0.getY() && Math.abs(b.getX() - feet0.getX()) <= 1 && Math.abs(b.getZ() - feet0.getZ()) <= 1) || Math.abs(b.getY() - feet0.getY()) > 4); // (and at his own level: rock 14 down a ravine was 13 "gave up reaching" in a row) // never the ground under him or beside his feet: digging straight down dropped him 50 blocks into a cave
-                    rock.sort(Comparator.comparingDouble(b -> b.distSqr(g.blockPosition())));
-                    if (!rock.isEmpty()) {
-                        String tool = ensureToolFor(g, player, level, level.getBlockState(rock.get(0)), st);
-                        if (tool != null) return tool;
-                        for (BlockPos b : rock.subList(0, Math.min(rock.size(), Math.max(count, 3)))) g.tasks.add(new Task.Break(b));
-                        g.tasks.add(new Task.Pickup(80));
-                        return "a few blocks of stone out of the rock right here for the cobble";
-                    }
-                }
+                if (cobble && pointedTree == null && !"looked_at".equals(st.where()) && !pointingAtIt) { String rh = rockHere(g, player, level, st, need0); if (rh != null) return rh; } // a few blocks of plain rock near him (a wall, the ground): what any player does for a handful of cobble
                 BlockPos from = center(g, player, st);
                 List<BlockPos> found = pointedTree != null ? new ArrayList<>(List.of(pointedTree)) : findAll(level, from, 24, want::test, 60);
                 { int n0 = found.size(); found.removeIf(q -> hisBuildKeeps(g, level, q) || com.claudemod.entity.life.PortalMap.highwayBlock(g, com.claudemod.entity.life.PortalMap.dim(level), q, level.getBlockState(q))); if (found.size() < n0) ClaudeMod.LOGGER.info("[Claude skill] collect {}: {} of the {} near him are his build's own (mine wall, door cap, house, highway): not those (ClaudeLife.runSkill)", target, n0 - found.size(), n0); } // (his highway too: live 00:02 11-07 "collect cobbled_deepslate x64 -> spotted 60", its own blocks, its end back from 78 to 72; stage 885)
@@ -2478,7 +2460,7 @@ public final class ClaudeLife {
                 }
                 if (!wood && !"looked_at".equals(st.where())) found.removeIf(b -> !canSee(g, level, b)); // ore he can actually see, not ore behind the rock
                 found.removeIf(b -> (g.house != null && g.house.roleAt(b) != null) || (g.farm != null && g.farm.touches(b)) || anyNookTouches(g, b) || PlayerProfile.placedBy(player).contains(b)); // never his own builds or theirs (a log post of his house was "1 logs spotted nearby": the house guard refused it 20 times a second)
-                if (pointedTree != null) count = Math.max(count, 64); // that whole tree, however many logs
+                if (pointedTree != null) need0 = count = Math.max(count, 64); // that whole tree, however many logs
                 if (found.isEmpty() && wood) {
                     found = findAll(level, g.blockPosition(), 44, want::test, 30);
                     found.removeIf(b -> !touchesAir(level, b) || PlayerProfile.placedBy(player).contains(b) || villageBuilding(g, b) || structureLog(level, b) // (the wider search had no village rule: the house posts went too)
@@ -2523,9 +2505,9 @@ public final class ClaudeLife {
                             return "no " + target + " showing, so keeping the mine going: " + r;
                         }
                         if ((faceFarDown || digHere) && cobble && localGives) { // not kitted for the deep mine and no rock showing: a little pit through the dirt to the stone right here, like a fresh-spawn player (the old way walked him 160 steps down his dark stairs with no torch, armor or food: dead twice)
-                            { String pr = pitHere(g, level, st, count, digHere, torchesOn); if (pr != null) return pr; } // (moved out of runSkill0: at the method size limit)
+                            { String pr = pitHere(g, level, st, need0, digHere, torchesOn); if (pr != null) return pr; } // (moved out of runSkill0: at the method size limit)
                         }
-                        if (g.mineFace != null && g.mineIsTunnel) { String r = runSkill(g, player, new Skills.Step("strip_mine", "cobble", 4)); return "no " + target + " showing here: the tunnel on a bit for it: " + r; }
+                        if (g.mineFace != null && g.mineIsTunnel) { String r = runSkill(g, player, rockStep(g, "cobble", cobble ? need0 : 0, true)); return "no " + target + " showing here: the tunnel on a bit for it: " + r; }
                         if (shoreBiome(level, g.blockPosition()) || wetSite(level, g.blockPosition())) { // on a beach or a river bank: the stone is in the hills, not under the sand
                             BlockPos inland = inlandSpot(level, g.blockPosition());
                             if (inland != null) { g.tasks.add(new Task.GoTo(inland, 2)); g.skillQueue.addFirst(st); return "no " + target + " on this beach: heading inland to " + inland.toShortString() + " for it"; }
@@ -2561,14 +2543,14 @@ public final class ClaudeLife {
                 BlockState sample = level.getBlockState(found.get(0));
                 String tool = ensureToolFor(g, player, level, sample, st);
                 if (tool != null) return tool;
-                if (count >= 4 && sample.is(BlockTags.MINEABLE_WITH_AXE) && hasToolMaterials(g, Items.WOODEN_AXE) && g.inventory.find(s0 -> s0.getItem() instanceof net.minecraft.world.item.AxeItem).isEmpty()) { String w = goToStation(g, level, Blocks.CRAFTING_TABLE, st); if (w != null) return w; } // no axe and an axe's makings on him: to a table for it first, this step again there (live 23:19 11-04: 7 logs by hand, his table 8 off)
-                if (count >= 4) upgradeToolFor(g, level, sample); // a real job: better tool first if he can make one
+                if (need0 >= 4 && sample.is(BlockTags.MINEABLE_WITH_AXE) && hasToolMaterials(g, Items.WOODEN_AXE) && g.inventory.find(s0 -> s0.getItem() instanceof net.minecraft.world.item.AxeItem).isEmpty()) { String w = goToStation(g, level, Blocks.CRAFTING_TABLE, st); if (w != null) return w; } // no axe and an axe's makings on him: to a table for it first, this step again there (live 23:19 11-04: 7 logs by hand, his table 8 off)
+                if (need0 >= 4) upgradeToolFor(g, level, sample); // a real job: better tool first if he can make one
                 int queued = 0, reachLooked = 0;
                 java.util.Set<BlockPos> trees = new java.util.HashSet<>(), stalks = new java.util.HashSet<>();
                 if (sample.is(BlockTags.LOGS)) { String no = nightJobNo(g, level, found.get(0)); if (no != null) return no; } // no chopping in the dark ungeared: a tree is where creepers find him
                 if (sample.is(BlockTags.LOGS)) found = routeTrees(level, found, g.blockPosition()); // tree to next-nearest tree, not back and forth
                 for (BlockPos b : found) {
-                    if (queued >= count) break;
+                    if (queued >= need0) break;
                     if (sample.is(BlockTags.LOGS)) {
                         BlockPos base = b;
                         while (level.getBlockState(base.below()).is(BlockTags.LOGS)) base = base.below();
@@ -2919,8 +2901,8 @@ public final class ClaudeLife {
                     if (countedOre && !r.startsWith("failed") && !r.startsWith("done") && !g.skillQueue.contains(st)) { g.skillQueue.addFirst(st); ClaudeMod.LOGGER.info("[Claude skill] strip_mine {}: {} of {} {} so far, the mining step stays on before any dependent step (ClaudeLife.strip_mine)", target, haveFor(g, level, want), count, Crafting.name(want)); }
                     return r;
                 }
-                if ((target.contains("cobble") || target.equals("stone") || target.equals("rock")) && g.inventory.count(s0 -> s0.is(ItemTags.STONE_TOOL_MATERIALS)) >= Math.max(1, count)) // rock: done once he has it (the ore check below doesn't know cobble: "strip_mine cobble x4" ran three full ribs with 125 cobble in his pack)
-                    return "done: already have " + g.inventory.count(s0 -> s0.is(ItemTags.STONE_TOOL_MATERIALS)) + " cobblestone";
+                if ((target.contains("cobble") || target.equals("stone") || target.equals("rock")) && g.inventory.count(s0 -> rockOn(s0, target)) >= Math.max(1, count)) // rock: done once he has it (the ore check below doesn't know cobble: "strip_mine cobble x4" ran three full ribs with 125 cobble in his pack)
+                    return "done: already have " + g.inventory.count(s0 -> rockOn(s0, target)) + (target.equals("cobbled_deepslate") ? " cobbled deepslate" : " cobblestone");
                 // already carrying what this was for (raw iron for iron ore, diamonds for diamond ore...): done, on to the next step
                 Item drop = oreDrop(target);
                 if (drop != null && !st.where().equals("looked_at") && g.inventory.count(s -> s.is(drop)) >= Math.max(1, count)) {
@@ -3545,7 +3527,7 @@ public final class ClaudeLife {
                     if (gather != null && g.tickCount - g.gatherForCraftTick > 20 * 120) {
                         g.gatherForCraftTick = g.tickCount;
                         g.skillQueue.addFirst(st);
-                        g.skillQueue.addFirst(new Skills.Step("collect", gather, gather.equals("logs") ? 6 : 8));
+                        g.skillQueue.addFirst(new Skills.Step("collect", gather, gather.equals("logs") ? 6 : collectHeld(g, gather) + 8)); // (collect's count is the total on him: "some" is 8 over what he holds)
                         return "need " + gather + " for the " + target + " first, getting some";
                     }
                     return "failed: to craft " + target + " you are missing " + miss;
@@ -4910,7 +4892,7 @@ public final class ClaudeLife {
         g.packTick = g.tickCount;
         g.skillQueue.addFirst(st);
         if (cooked != null) { var ck = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(cooked)); g.skillQueue.addFirst(new Skills.Step("obtain", cooked, g.inventory.count(s -> s.is(ck)) + 20 - Math.min(20, meals))); } // obtain's count is a total of that item: the meals short on top of what he holds (20 - meals alone was "done: already have 5" and looped pack -> obtain -> replan, live 02:2x World 15) // (20 for a trip: 12 ran out down there and every death that day started hungry)
-        if (cobbleShort > 0) g.skillQueue.addFirst(aquifer ? new Skills.Step("collect", "cobblestone", cobbleNeed) : cobbleShort <= 8 ? new Skills.Step("collect", "stone", cobbleShort, "here") : new Skills.Step("collect", "cobblestone", cobbleShort)); // a handful (a spare pick's three) out of the rock by him; a real load from the mine
+        if (cobbleShort > 0) g.skillQueue.addFirst(aquifer ? new Skills.Step("collect", "cobblestone", cobbleNeed) : cobbleShort <= 8 ? new Skills.Step("collect", "stone", cobbleShort, "here") : new Skills.Step("collect", "cobblestone", collectHeld(g, "cobblestone") + cobbleShort)); // a handful (a spare pick's three) out of the rock by him; a real load from the mine
         if (logShort > 0) g.skillQueue.addFirst(new Skills.Step("collect", "logs", logShort + 12)); // wood first (the wooden pick, sticks); a dozen over, like a player at the trees: the tools and furnace made on the way ate into it and sent him 96 blocks back for 8 logs
         ClaudeMod.LOGGER.info("[Claude skill] packing for the trip: {} cobble short (need {}), {} logs short (need {}){}", cobbleShort, cobbleNeed, logShort, logNeed, cooked == null ? "" : ", and " + cooked + " from the animals about");
         return "packing for the trip in one go: " + (logShort > 0 ? logShort + " logs" : "") + (logShort > 0 && cobbleShort > 0 ? " and " : "")
@@ -7988,13 +7970,13 @@ public final class ClaudeLife {
         }
         if (best == null) return null;
         ItemStack bestIn = new ItemStack(bi0);
-        if (bestIn.is(Items.COBBLESTONE) || bestIn.is(Items.COBBLED_DEEPSLATE) || bestIn.is(Items.DIRT) || bestIn.is(Items.STONE) || bestIn.is(Items.GRAVEL) || bestIn.is(Items.SAND)) { final Item ci = bestIn.getItem(); int walkTo = 0; for (var sp0 : com.claudemod.entity.life.ChestLedger.where(g, level, want)) if (sp0.pos().equals(best)) { walkTo = sp0.dist(); break; } java.util.function.Predicate<BlockState> drops = b0 -> ci == Items.COBBLESTONE || ci == Items.COBBLED_DEEPSLATE ? b0.is(BlockTags.STONE_ORE_REPLACEABLES) || b0.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES) : ci == Items.DIRT ? b0.is(Blocks.DIRT) || b0.is(Blocks.GRASS_BLOCK) : ci == Items.GRAVEL ? b0.is(Blocks.GRAVEL) : ci == Items.SAND ? b0.is(Blocks.SAND) : b0.is(Blocks.STONE); boolean showing = findAll(level, g.blockPosition(), 10, drops, 40).stream().anyMatch(b0 -> touchesAir(level, b0)); double chestS = walkTo / com.claudemod.entity.life.Weights.w("supply.walk_blocks_per_s", 4.5), digS = Math.max(1, st.count()) * com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8) + (showing ? com.claudemod.entity.life.Weights.w("supply.dig_find_showing_s", 3) : com.claudemod.entity.life.Weights.w("supply.dig_find_hidden_s", 25)); ClaudeMod.LOGGER.info("[Claude decide] {} {}: his chest at {} ({} by his ways, ~{} s) vs digging it here (~{} s, {}): {} (ClaudeLife.fromMyChests)", Math.max(1, st.count()), Crafting.name(ci), best.toShortString(), walkTo, (int) chestS, (int) digS, showing ? "it shows within 10" : "none showing within 10", chestS < digS ? "the chest" : "dug here"); if (chestS >= digS) return null; } // (was: common stuff in a chest past 24 never fetched; live 20:44 World 17 he walked off from 32 cobble 2 blocks from his bed for salmon and logs, then had no cobble 100 off, no stone showing, and "it waits till I'm back by my mine" forever. The user: fixed rules go, weighted choices instead) // common stuff in a far chest: dug where he stands instead (100 blocks and down his mine for 3 cobble, with stone under his feet)
+        if (bestIn.is(Items.COBBLESTONE) || bestIn.is(Items.COBBLED_DEEPSLATE) || bestIn.is(Items.DIRT) || bestIn.is(Items.STONE) || bestIn.is(Items.GRAVEL) || bestIn.is(Items.SAND)) { final Item ci = bestIn.getItem(); int walkTo = 0; for (var sp0 : com.claudemod.entity.life.ChestLedger.where(g, level, want)) if (sp0.pos().equals(best)) { walkTo = sp0.dist(); break; } java.util.function.Predicate<BlockState> drops = b0 -> ci == Items.COBBLESTONE || ci == Items.COBBLED_DEEPSLATE ? b0.is(BlockTags.STONE_ORE_REPLACEABLES) || b0.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES) : ci == Items.DIRT ? b0.is(Blocks.DIRT) || b0.is(Blocks.GRASS_BLOCK) : ci == Items.GRAVEL ? b0.is(Blocks.GRAVEL) : ci == Items.SAND ? b0.is(Blocks.SAND) : b0.is(Blocks.STONE); boolean showing = findAll(level, g.blockPosition(), 10, drops, 40).stream().anyMatch(b0 -> touchesAir(level, b0)); double chestS = walkTo / com.claudemod.entity.life.Weights.w("supply.walk_blocks_per_s", 4.5), digS = chestLeft(g, level, st, ci) * com.claudemod.entity.life.Weights.w("supply.dig_s_per_block", 0.8) + (showing ? com.claudemod.entity.life.Weights.w("supply.dig_find_showing_s", 3) : com.claudemod.entity.life.Weights.w("supply.dig_find_hidden_s", 25)); ClaudeMod.LOGGER.info("[Claude decide] {} {}: his chest at {} ({} by his ways, ~{} s) vs digging it here (~{} s, {}): {} (ClaudeLife.fromMyChests)", chestLeft(g, level, st, ci), Crafting.name(ci), best.toShortString(), walkTo, (int) chestS, (int) digS, showing ? "it shows within 10" : "none showing within 10", chestS < digS ? "the chest" : "dug here"); if (chestS >= digS) return null; } // (was: common stuff in a chest past 24 never fetched; live 20:44 World 17 he walked off from 32 cobble 2 blocks from his bed for salmon and logs, then had no cobble 100 off, no stone showing, and "it waits till I'm back by my mine" forever. The user: fixed rules go, weighted choices instead) // common stuff in a far chest: dug where he stands instead (100 blocks and down his mine for 3 cobble, with stone under his feet)
         final Item bi = bestIn.getItem(); int onHim = g.inventory.count(x -> x.is(bi));
         int need = st.count(); // a craft wants the recipe's share of it, not the craft count (a diamond chestplate took its 8 diamonds out one chest trip at a time)
         if ("craft".equals(st.skill())) { int sh = craftShare(level, st, bi); if (sh > 0) need = sh; }
         if ("craft".equals(st.skill())) { // pack and chests together still short: no walk to the chest for a craft that fails anyway (the diamond leggings, the user); the same chests the search above uses (a 48-block count missed the iron 60 off: the bucket looped)
             int inChests = com.claudemod.entity.life.ChestLedger.count(g, level, bi); // (his ledger: the same chests the search above uses)
-            if (onHim + inChests < need) return null;
+            if (onHim + inChests < need) { nookSay(g, "chestShort" + Crafting.name(bi) + st.target(), "[Claude life] " + Crafting.name(bi) + " for " + st.target() + ": " + onHim + " on him and " + inChests + " in his chests, " + need + " wanted: no walk to the chest yet, the rest gathered first (ClaudeLife.fromMyChests)"); return null; }
         }
         if ("craft".equals(st.skill())) { int more = 0; for (Skills.Step q : g.skillQueue) if ("craft".equals(q.skill())) more += Math.max(0, craftShare(level, q, bi)); // one trip for every queued craft's share (live 11:27 11-07, gear_up: ingots out of 16,67,-46 for the sword, again for the shield, again for the bucket; diamonds 34 and 75 off in turn)
             if (more > 0) { ClaudeMod.LOGGER.info("[Claude life] {} for {}: {} more for the crafts queued after it, one trip (ClaudeLife.fromMyChests)", Crafting.name(bi), st.target(), more); need += more; } }
@@ -9555,6 +9537,60 @@ public final class ClaudeLife {
         Item it = logs ? null : item(target); if (!logs && it == null) return null;
         int held = g.inventory.count(s0 -> logs ? s0.is(ItemTags.LOGS) : s0.is(it));
         return held >= Math.max(1, count) ? held + " " + target + " on him already" : null;
+    }
+    /** What a collect counts toward: its count is how many of the thing he wants on him when it's done (his chests' fetched first, then only what's still missing got), as Procure hands it and the planner is told. Null where no one item is counted: logs of any kind (a stack at the trees), an animal's drops (the hunt's own count), "rock" (any stone, by its tag). */
+    public static Item collectItem(String target) {
+        if (target == null || target.isBlank() || target.equals("rock") || target.contains("log") || target.contains("wood") || target.startsWith("tree") || target.contains("chest") || target.contains("furnace") || target.contains("crafting_table") || preyOf(target) != null) return null; // (his stations: "collect chest" takes his strays up, never counted)
+        return item(target);
+    }
+    /** How many he holds of a collect's thing ("rock": any stone that crafts); -1 where none is counted. */
+    public static int collectHeld(ClaudeEntity g, String target) {
+        if ("rock".equals(target)) return g.inventory.count(s -> s.is(ItemTags.STONE_CRAFTING_MATERIALS));
+        Item it = collectItem(target); return it == null ? -1 : g.inventory.count(s -> s.is(it));
+    }
+    private static final java.util.Set<String> ROCK_WORDS = java.util.Set.of("cobblestone", "stone", "cobbled_deepslate", "rock");
+    /** What a collect still has to get: its count less what he holds of it (the count itself where none is counted: logs, a hunt, a tree he points at, "this" looked at). */
+    static int collectNeed(ClaudeEntity g, Skills.Step st, String target, int count, boolean tree) { int h = tree || "looked_at".equals(st.where()) ? -1 : collectHeld(g, target); return h < 0 ? count : Math.max(1, count - h); }
+    /** A collect with its count on him: done. Short of a block's own item: his chests' first (fromMyChests prices the walk against the dig for common stuff; rock's chest comes after the night check, in the collect). Null: get the rest. */
+    static String collectHave(ClaudeEntity g, ServerLevel level, Skills.Step st, String target, int count, boolean tree) {
+        int held = tree || "looked_at".equals(st.where()) ? -1 : collectHeld(g, target); if (held < 0) return null;
+        if (held >= Math.max(1, count)) return "done: already have " + held + " " + target.replace('_', ' ');
+        Item it = collectItem(target);
+        return it == null || ROCK_WORDS.contains(target) || "here".equals(st.where()) ? null : fromMyChests(g, level, s -> s.is(it), st);
+    }
+    /** A rock dig for a collect still short by need: strip_mine takes the total he'd hold by its own count (its "done: already have N"), dig_down the steps for what's missing. */
+    static Skills.Step rockStep(ClaudeEntity g, String rock, int need, boolean strip) { return new Skills.Step(strip ? "strip_mine" : "dig_down", rock, Math.max(4, need + (strip ? g.inventory.count(s -> rockOn(s, rock)) : 0))); }
+    /** What a rock dig counts as its rock: cobbled deepslate is that; "cobble"/"cobblestone" is cobblestone (a collect's cobblestone: 115 cobbled deepslate read "already have 156 cobblestone" for a stairs craft that takes cobblestone only, stage 2310); stone/rock any stone that makes tools. */
+    static boolean rockOn(ItemStack s, String rock) { return rock.equals("cobbled_deepslate") ? s.is(Items.COBBLED_DEEPSLATE) : rock.contains("cobble") ? s.is(Items.COBBLESTONE) : s.is(ItemTags.STONE_TOOL_MATERIALS); }
+    /** What a chest fetch would save digging: the step's want (a craft's share) less what's on him. */
+    static int chestLeft(ClaudeEntity g, ServerLevel level, Skills.Step st, Item it) { int sh = "craft".equals(st.skill()) ? craftShare(level, st, it) : 0; return Math.max(1, (sh > 0 ? sh : st.count()) - g.inventory.count(x -> x.is(it))); }
+    /** A few blocks of plain rock near him for a handful of cobble (a hillside, a wall, a cave mouth he can stand at): the breaks queued, and the collect back on after them till its count is on him; or null with none showing. */
+    static String rockHere(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, int need) {
+        final String t = st.target(); // the rock that gives it: cobblestone only out of stone, cobbled deepslate out of deepslate (granite, diorite and andesite drop themselves; cobble blocks are someone's build, his highway's: stage 885); any stone for "rock" or "stone"
+        List<BlockPos> rock = findAll(level, g.blockPosition(), 16, t.equals("cobblestone") ? b -> b.is(Blocks.STONE) : t.equals("cobbled_deepslate") ? b -> b.is(Blocks.DEEPSLATE) : b -> b.is(BlockTags.STONE_ORE_REPLACEABLES) || b.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES), Math.max(need * 3, 256)); // exposed stone (the nearest few hundred: the ground under him comes first and none of it shows): a hillside, a cliff, a cave mouth
+        rock.removeIf(b -> !touchesAir(level, b) || PlayerProfile.placedBy(player).contains(b) || !level.getFluidState(b.above()).isEmpty());
+        for (var it = rock.iterator(); it.hasNext(); ) if (com.claudemod.entity.life.TempLedger.has(g, it.next())) it.remove(); // his own way blocks are no rock (a loop, not the lambda: hotswap keeps its shape)
+        rock.removeIf(b -> { // a face he can stand in front of (a hillside, a wall): never a cave or tunnel roof that only "touches air" underneath (he dug at his mine's roof from above through his own floor for 45 s), never his mine's shell or his house (uses houseMode/g.house: this script runs after batch A)
+            if (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(b)) return true;
+            if (houseMode(g) && g.house != null && g.house.isStructure(b)) return true;
+            for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos s = b.relative(d); if (level.getBlockState(s).getCollisionShape(level, s).isEmpty() && level.getBlockState(s.above()).getCollisionShape(level, s.above()).isEmpty() && !level.getBlockState(s.below()).getCollisionShape(level, s.below()).isEmpty()) return false; }
+            return true;
+        });
+        BlockPos feet0 = g.blockPosition();
+        rock.removeIf(b -> (b.getY() < feet0.getY() && Math.abs(b.getX() - feet0.getX()) <= 1 && Math.abs(b.getZ() - feet0.getZ()) <= 1) || Math.abs(b.getY() - feet0.getY()) > 4); // (and at his own level: rock 14 down a ravine was 13 "gave up reaching" in a row) // never the ground under him or beside his feet: digging straight down dropped him 50 blocks into a cave
+        rock.sort(Comparator.comparingDouble(b -> b.distSqr(g.blockPosition())));
+        if (!rock.isEmpty()) {
+            String tool = ensureToolFor(g, player, level, level.getBlockState(rock.get(0)), st);
+            if (tool != null) return tool;
+            for (BlockPos b : rock.subList(0, Math.min(rock.size(), Math.max(need, 3)))) g.tasks.add(new Task.Break(b));
+            g.tasks.add(new Task.Pickup(80));
+            int held = collectHeld(g, t); Integer h0 = g.attempts.counters.get("rockHereHave"), t0 = g.attempts.counters.get("rockHereTick"); boolean dry = h0 != null && t0 != null && g.tickCount - t0 < 20 * 60 && held <= h0;
+            g.attempts.counters.put("rockHereHave", held); g.attempts.counters.put("rockHereTick", g.tickCount);
+            if (!t.equals("stone") && held >= 0 && !dry) g.skillQueue.addFirst(st); // back on till the count is on him (live: 5 broken for the stairs' last 5, 3 came in, the craft ran short and was dropped); "stone" is a handful, counted by no item
+            else if (dry) ClaudeMod.LOGGER.info("[Claude life] collect {}: the last round out of the rock here brought none in ({} on him): this round's blocks and no more (ClaudeLife.rockHere)", t, held);
+            return "a few blocks of stone out of the rock right here for the cobble";
+        }
+        return null;
     }
     static Item giveItem(String t) { Item i = item(t); return i != null ? i : Knowledge.potionItem(t); } // ("give awkward_potion": the bottle it comes in)
     static Item item(String t) {
@@ -13464,8 +13500,8 @@ public final class ClaudeLife {
     static String bpStripMine(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, String target, int count) {
         if (g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.entrance.distSqr(g.blockPosition()) > 32 * 32 && g.blueprint.rowOf(g.blockPosition()) < 0 && level.canSeeSky(g.blockPosition().above()) && !com.claudemod.entity.ClaudeSpawner.testing) { String dark = nightOutsideNo(g, level, g.blockPosition()); if (dark != null) return "failed: it's night, I'm out in the open " + (int) Math.sqrt(g.blueprint.entrance.distSqr(g.blockPosition())) + " blocks from my mine and not geared for it: the walk there waits for morning"; } // (nightfall 120 blocks out: the walk to the mine across open ground met three zombies)
         final boolean deepslate = target.equals("cobbled_deepslate"); // (only rock below y 0 gives it: his deepest level, never the stone up at y 16)
-        if ((target.contains("cobble") || target.equals("stone") || target.equals("rock")) && g.inventory.count(s0 -> deepslate ? s0.is(Items.COBBLED_DEEPSLATE) : s0.is(ItemTags.STONE_TOOL_MATERIALS)) >= Math.max(1, count))
-            return "done: already have " + g.inventory.count(s0 -> deepslate ? s0.is(Items.COBBLED_DEEPSLATE) : s0.is(ItemTags.STONE_TOOL_MATERIALS)) + (deepslate ? " cobbled deepslate" : " cobblestone");
+        if ((target.contains("cobble") || target.equals("stone") || target.equals("rock")) && g.inventory.count(s0 -> rockOn(s0, target)) >= Math.max(1, count))
+            return "done: already have " + g.inventory.count(s0 -> rockOn(s0, target)) + (deepslate ? " cobbled deepslate" : " cobblestone");
         if (!target.contains("cobble") && !target.equals("stone") && !target.equals("rock")) { // a few blocks of cobble out of the tunnel: no trip prep (the prep's own cobble came from here: pack -> collect cobble -> strip_mine -> pack, 80 times an hour)
             String kit = gearFirst(g, level, st, false); if (kit != null) return kit;
             String pack = packForTrip(g, level, st); if (pack != null) return pack;
@@ -15797,7 +15833,7 @@ public final class ClaudeLife {
             List<BlockPos> gravel = findAll(level, g.blockPosition(), 16, b -> b.is(Blocks.GRAVEL), 32); gravel.removeIf(p -> !canSee(g, level, p));
             if (!gravel.isEmpty()) { if (dry) return null;
                 int n = Math.min(gravel.size(), 8);
-                g.skillQueue.addFirst(again); g.skillQueue.addFirst(new Skills.Step("collect", "gravel", n, st.where()));
+                g.skillQueue.addFirst(again); g.skillQueue.addFirst(new Skills.Step("collect", "gravel", collectHeld(g, "gravel") + n, st.where()));
                 ClaudeMod.LOGGER.info("[Claude life] get_arrows: no flint, {} gravel in sight (nearest {}): breaking {} till the flint drops (ClaudeLife.getArrows)", gravel.size(), gravel.get(0).toShortString(), n);
                 return "breaking the gravel in sight for flint (" + n + " of " + gravel.size() + "; about one in ten drops it)";
             }

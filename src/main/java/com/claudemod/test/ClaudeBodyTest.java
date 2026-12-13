@@ -11526,6 +11526,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2310: return st2310(stage, t, c, h, level, mock);
+            case 2311: return st2311(stage, t, c, h, level, mock);
             case 2308: return st2308(stage, t, c, h, level, mock);
             case 2309: return st2309(stage, t, c, h, level, mock);
             case 2307: return st2307(stage, t, c, h, level, mock);
@@ -46290,6 +46292,50 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static BlockPos s2309Open;
+
+    /** Stage 2310: a craft short of a thing he holds some of gets the rest. Live 13:48-15:37 12-12 World 20 ("craft cobblestone_stairs keeps failing: missing cobblestone (3 times in 206 s, got more cobblestone first and it still failed)", the user's screenshot): 41 cobblestone and 115 cobbled deepslate on him, some cobblestone in his chest; the plan said "collect cobblestone 16, craft cobblestone_stairs 64", the collect said "done: already have 156 cobblestone" (the deepslate counted, and his 41 read as the 16), the craft ran short, the same again. Here: those in his pack, 50 cobblestone in his chest 6 off (5 short of the 96), stone showing beside him, a table: 64 cobblestone stairs inside 120 s. */
+    private static BlockPos s2310C; private static int s2310T0;
+    private static boolean st2310(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos f = h.absolutePos(new BlockPos(8, 2, 8)), chest = h.absolutePos(new BlockPos(8, 2, 14));
+        if (t[0] == 1) { flatBox(h); lnReset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) {
+            level.setDayTime(3000); c.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); for (int x = 11; x <= 14; x++) for (int z = 4; z <= 7; z++) for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 2); // (a stone outcrop showing beside him, as a field has)
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.COBBLESTONE, 50));
+            s2310C = chest.immutable(); c.storageChests.add(s2310C); c.myStations.add(s2310C); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, s2310C);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 41)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 51));
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "cobblestone_stairs", 64)); s2310T0 = t[0];
+        }
+        if (t[0] > 10) {
+            int stairs = c.getInventory().countItem(Items.COBBLESTONE_STAIRS);
+            if (stairs >= 64 || t[0] - s2310T0 >= 20 * 120) {
+                int secs = (t[0] - s2310T0) / 20, cob = c.getInventory().countItem(Items.COBBLESTONE);
+                c.storageChests.remove(s2310C); c.myStations.remove(s2310C); com.claudemod.entity.life.ChestLedger.reset(c); c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.prefs.remove("stay_close");
+                check(stairs >= 64, "64 cobblestone stairs, 41 cobblestone and 115 cobbled deepslate on him and 50 cobblestone in his chest: " + stairs + " made in " + secs + " s (" + cob + " cobblestone on him now)");
+                pass(stage, t, "64 cobblestone stairs in " + secs + " s"); return true;
+            }
+        }
+        return true;
+    }
+
+    /** Stage 2311: his mine's dig for a collect's cobblestone counts cobblestone. Live 13:48-15:37 12-12 World 20 (stage 2310's chain, his mine in the blueprint model): "collect cobblestone 16" ran strip_mine cobble, which counted his 115 cobbled deepslate with his 41 cobblestone and said "done: already have 156 cobblestone"; nothing was dug, nothing fetched, and the stairs craft ran short again, round after round. Here: those on him, the blueprint model: strip_mine cobble x96 is no "done", x41 is. */
+    private static boolean st2311(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { flatBox(h); lnReset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) {
+            BlockPos f = h.absolutePos(new BlockPos(8, 2, 8)); level.setDayTime(3000); c.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); c.prefs.put("mine_model", "blueprint");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 41)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 51));
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            String more = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "strip_mine", "cobble", 96); c.tasks.clear(); c.skillQueue.clear();
+            String held = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "strip_mine", "cobble", 41); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.prefs.put("mine_model", "legacy"); c.blueprint = null; c.getInventory().clearContent();
+            check(!more.startsWith("done"), "strip_mine cobble x96 with 41 cobblestone and 115 cobbled deepslate on him: \"" + more + "\"");
+            check(held.startsWith("done: already have 41 cobblestone"), "strip_mine cobble x41 with 41 cobblestone on him: \"" + held + "\"");
+            pass(stage, t, "x96: \"" + more + "\"; x41: \"" + held + "\""); return true;
+        }
+        return true;
+    }
 
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

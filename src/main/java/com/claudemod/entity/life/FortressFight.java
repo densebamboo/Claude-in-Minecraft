@@ -681,7 +681,7 @@ public final class FortressFight {
           } }
         { int blocks = 0; for (var it0 : WALLS) blocks += g.inventory.count(x -> x.is(it0)); int want = (int) Weights.w("blaze.kit_blocks", 24); // (blocks to wall in with when there's nowhere out of their sight: live 01:57 11-12, D2D death, "too few blocks to wall in" with 9 on him, 20 -> 0 in their fire; stage 1589)
           if (blocks < want && run.length > 5 && run[5] == 0 && level.dimension() == net.minecraft.world.level.Level.NETHER && g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0) {
-              run[5] = 1; g.skillQueue.addFirst(again); g.skillQueue.addFirst(new Skills.Step("collect", "netherrack", want - blocks));
+              run[5] = 1; g.skillQueue.addFirst(again); g.skillQueue.addFirst(new Skills.Step("collect", "netherrack", com.claudemod.director.ClaudeLife.collectHeld(g, "netherrack") + want - blocks));
               ClaudeMod.LOGGER.info("[Claude fight] {} block(s) to wall in with on him, {} wanted for a fight with nowhere out of their sight: {} netherrack first, a few seconds' digging (FortressFight.blazeRods)", blocks, want, want - blocks);
               return "blocks first: " + (want - blocks) + " netherrack to wall in with if there's nowhere out of the blazes' sight (" + blocks + " on me)"; } } // (after the ready choice: blocks for the fight he's about to have, not before a trip home for armor: stage 844)
         observe(g, level);

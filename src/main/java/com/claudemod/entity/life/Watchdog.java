@@ -310,7 +310,7 @@ public final class Watchdog {
         if (r == 0 && lacks != null && gatherable(lacks) != null) { // the next way: get what it lacks first, then the step again
             String gat = gatherable(lacks);
             g.skillQueue.addFirst(step);
-            g.skillQueue.addFirst(new Skills.Step("collect", gat, gat.equals("logs") ? 6 : 8));
+            g.skillQueue.addFirst(new Skills.Step("collect", gat, gat.equals("logs") ? 6 : Math.max(0, com.claudemod.director.ClaudeLife.collectHeld(g, gat)) + 8)); // (collect's count is the total on him: 8 over what he holds)
             g.nextPlanTick = Math.min(g.nextPlanTick, g.tickCount);
             ClaudeMod.LOGGER.info("[Claude watchdog] TRIP {}: \"{}\" {} times: the {} it lacks first (collect {}), then the step again (Watchdog.skillRan)", sk, result, e[0], lacks, gat);
             return;

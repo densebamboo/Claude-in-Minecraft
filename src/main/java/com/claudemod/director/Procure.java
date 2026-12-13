@@ -105,7 +105,9 @@ public final class Procure {
         // strip_mine reads its count as the total held (bag + chests), the solver gives the shortfall: "strip_mine diamond_ore 1" with 4 held said "done" and the helmet craft failed (live 23:14)
         out.replaceAll(st -> !st.skill().equals("strip_mine") ? st : new Skills.Step(st.skill(), st.target(), st.count() + SOURCES.entrySet().stream()
                 .filter(e -> "strip_mine".equals(e.getValue().skill()) && st.target().equals(e.getValue().target())).mapToInt(e -> s.start.getOrDefault(e.getKey(), 0)).sum()));
-        return new Plan(out, null, s.fromChests(g));
+        // collect reads its count as the total he wants on him (ClaudeLife.collectItem), the solver gives the shortfall: what he carries of it and what the plan takes of it from his chests go on top, the chests' fetched first and only the rest dug. Live 13:48-15:37 12-12 World 20: "collect cobblestone 16" with 41 on him said "done: already have 156" (his cobbled deepslate counted too), the craft ran short, round after round ("craft cobblestone_stairs keeps failing"; stage 2310)
+        final Map<Item, Integer> fc = s.fromChests(g); out.replaceAll(st -> { Item it = st.skill().equals("collect") ? ClaudeLife.collectItem(st.target()) : null; return it == null ? st : new Skills.Step(st.skill(), st.target(), st.count() + s.pocket.getOrDefault(it, 0) + fc.getOrDefault(it, 0)); });
+        return new Plan(out, null, fc);
     }
 
     /** "collect logs 3, craft stick 2, craft wooden_pickaxe 1" */

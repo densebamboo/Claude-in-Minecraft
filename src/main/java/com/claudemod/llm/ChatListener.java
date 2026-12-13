@@ -96,7 +96,7 @@ public final class ChatListener {
         String line = text, said = null;
         var g0 = ClaudeEntity.activeFor(player);
         try {
-            if (g0.isPresent()) { act(g0.get(), player, reply, rawMessage); line = ClaudeChat.moveTruth(g0.get(), player, ClaudeChat.replyTruth(g0.get(), player, text, reply, rawMessage), reply != null && reply.has("action") ? reply.get("action").getAsString() : "none"); } // (the checked line: possession claims only, rewrites that stay sentences, patch_reply_truth3)
+            if (g0.isPresent()) { act(g0.get(), player, reply, rawMessage); if (reply != null && reply.has("steps")) text = com.claudemod.entity.life.JobSpec.truth(g0.get(), text, reply.getAsJsonArray("steps").size() > 0 || reply.has("standing") && reply.getAsJsonArray("standing").size() > com.claudemod.entity.life.JobSpec.refusedCount(g0.get())); line = ClaudeChat.moveTruth(g0.get(), player, ClaudeChat.replyTruth(g0.get(), player, text, reply, rawMessage), reply != null && reply.has("action") ? reply.get("action").getAsString() : "none"); } // (the checked line: possession claims only, rewrites that stay sentences, patch_reply_truth3)
             if (g0.isPresent() && line != null && ClaudeLife.ackOnly(rawMessage)) { String kept = ClaudeChat.dropClauses(line, ".*\\b(stay|staying|sticking|following|follow|coming|on it|on my way|heading)\\b.*"); if (!kept.equals(line)) com.claudemod.ClaudeMod.LOGGER.info("[Claude reply] acknowledgment: \"{}\" said as \"{}\" (ChatListener.handle)", line, kept); line = kept.isBlank() ? null : kept; }
             if (g0.isPresent() && line != null) { String ahead = ClaudeLife.ruleAhead(g0.get(), player); if (ahead != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude reply] a rule runs before their order: \"{}\" said first (ChatListener.handle)", ahead); line = ahead + ", then " + (line.length() > 1 ? Character.toLowerCase(line.charAt(0)) + line.substring(1) : line); } }
         } finally { said = ClaudeChat.say(player, line, "chat: " + rawMessage); }
@@ -114,6 +114,8 @@ public final class ChatListener {
         String action = reply.get("action").getAsString();
         com.claudemod.ClaudeMod.LOGGER.info("[Claude reply] action={} change={} goal=\"{}\" steps={}", action, reply.get("plan_change").getAsString(), goal, reply.getAsJsonArray("steps"));
         g.awaitingAnswerUntil = 0; // they said something back ("good", "sure"): that's the answer, carry on
+        boolean specOnly = action.equals("none") && reply.getAsJsonArray("steps").size() == 0 && (reply.has("standing") && reply.getAsJsonArray("standing").size() > 0 || rawMessage.toLowerCase().matches("(?s).*\\b(from now on|should (always )?be|every time|whenever you|going forward|in (the )?future|always make)\\b.*"));
+        if (specOnly && !goal.isBlank()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude command] \"{}\" is their standing word on how a job is done, no job now: goal \"{}\" not taken (ChatListener.act)", rawMessage, goal); goal = ""; } // (bench 40/41 12-13: "make the highway 3 wide" set as a goal, his planner went for logs)
         if (!goal.isBlank() && !action.equals("fight")) { ClaudeLife.theirGoal(g, goal); g.prefs.remove("diamonds_for"); if (action.equals("none") && reply.getAsJsonArray("steps").size() == 0) ClaudeLife.openAsk(g, goal); } // (whose diamonds is per order: the new one's standing says it again, or it's unset)
         if (reply.getAsJsonArray("standing").size() > 0) ClaudeLife.standing(g, reply.getAsJsonArray("standing"));
         if (action.equals("resume") && ClaudeLife.resume(g, player)) { // (the job set aside, on again where it stood: steps of the reply's own would start it over)
@@ -172,7 +174,7 @@ public final class ChatListener {
         } else if (action.equals("none") && rawMessage.toLowerCase().trim().matches("(ok |okay |no |nah )?(stop|stop it|stop that|stop everything|cancel|cancel that|cancel it|nvm|never ?mind|nevermind)[^a-z]*")) {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude command] \"{}\" is a plain stop and the reply gave no action: stopping (ChatListener.act)", rawMessage);
             ClaudeLife.theyStopped(g, rawMessage);
-        } else if (action.equals("none") && !ClaudeLife.giveIfAsked(g, player, rawMessage) && looksLikeOrder(rawMessage)) {
+        } else if (action.equals("none") && !specOnly && !ClaudeLife.giveIfAsked(g, player, rawMessage) && looksLikeOrder(rawMessage)) {
             // an order ("go back to mining") but the reply only said "ok": drop what he's doing and plan from their words
             ClaudeLife.orderFromWords(g, player, goal.isBlank() ? rawMessage : goal + " (their words: \"" + rawMessage + "\")");
         }

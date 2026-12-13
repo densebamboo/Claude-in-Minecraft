@@ -11649,6 +11649,8 @@ public final class ClaudeBodyTest {
             case 2272: return stLitOnHim(stage, t, c, h, level, mock, 0, false, true);
             case 2273: return stLitOnHim(stage, t, c, h, level, mock, 24, true, false);
             case 2274: return stLitOnHim(stage, t, c, h, level, mock, 0, false, false);
+            case 2275: return st2275(stage, t, c, h, level, mock);
+            case 2276: return st2276(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -44055,6 +44057,54 @@ public final class ClaudeBodyTest {
         pass(stage, t, (killed ? "killed" : blew ? "it blew (shield)" : "alive, defused at " + (def - 40) / 20.0 + " s") + ", he lost " + lost + " HP");
         return true;
     }
+    /** Stage 2275 (Day to Day 12-13, the user: "make the highway 3 wide" was agreed to and built 2 wide; their spec highway.width 3, JobSpec): his portal in the Nether, a 4-deep drop in front of it, build_highway 40 out; the floor he lays over the drop is 3 wide, row by row. */
+    private static boolean st2275(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(12275, 64, 7275);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) {
+            for (int x = -8; x <= 9; x++) for (int z = -4; z <= 44; z++) for (int y = -8; y <= 7; y++) nl.setBlock(o.offset(x, y, z), (z < 1 ? y < 0 : y < -4) ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int x = -1; x <= 2; x++) for (int y = -1; y <= 3; y++) nl.setBlock(o.offset(x, y, 0), x == -1 || x == 2 || y == -1 || y == 3 ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2 | 16);
+            var src = nl.getServer().createCommandSourceStack().withLevel(nl).withSuppressedOutput();
+            nl.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (o.getX() - 8) + " " + (o.getY() - 8) + " " + (o.getZ() - 4) + " " + (o.getX() + 9) + " " + (o.getY() + 7) + " " + (o.getZ() + 44) + " minecraft:nether_wastes");
+            nsKit(c); for (int k = 0; k < 4; k++) c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() - 1.5, 0f, 0f);
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o, "him", "lit");
+            var sp = new com.google.gson.JsonArray(); var it = new com.google.gson.JsonObject(); it.addProperty("key", "highway.width"); it.addProperty("value", "3"); sp.add(it);
+            com.claudemod.director.ClaudeLife.standing(c, sp);
+        }
+        if (t[0] == 20) { c.skillQueue.clear(); c.tasks.clear(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_highway", o.getX() + " " + o.getY() + " " + (o.getZ() + 40), 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2275 build_highway: {}", r); }
+        if (t[0] < 21) return true;
+        int[] wide = new int[10]; boolean done = true;
+        for (int z = 3; z <= 12; z++) { int n = 0; for (int x = -6; x <= 7; x++) if (!nl.getBlockState(o.offset(x, -1, z)).isAir()) n++; wide[z - 3] = n; if (n < 2) done = false; } // (rows 3-10 judged once row 12 is down: he's past them)
+        if (!done && t[0] < 20 * 120) return true;
+        String rows = java.util.Arrays.toString(java.util.Arrays.copyOf(wide, 8)); String last = c.lastSkillLine;
+        c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true; com.claudemod.entity.life.Highway.reset(c); c.prefs.remove("highway.width");
+        for (int x = -8; x <= 9; x++) for (int z = -4; z <= 44; z++) for (int y = -8; y <= 7; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+        com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+        check(done, "the floor over the drop not laid in 2 min, rows 3-10 " + rows + ": last \"" + last + "\"");
+        boolean three = true; for (int k = 0; k < 8; k++) if (wide[k] != 3) three = false;
+        check(three, "their highway.width 3: rows 3-10 laid " + rows + " wide");
+        pass(stage, t, "highway floor 3 wide on rows 3-10 " + rows);
+        return true;
+    }
+    /** Stage 2276 (Day to Day 12-13: a "will do" and then the default is the bug): their word "make your tunnels 9 high" as the reply carries it (standing tunnel_height 9, text "will do"): he says he can't and why (2 to 4 high), and keeps no 9. */
+    private static boolean st2276(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 4));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) hStart(c, h, level, mock, me);
+        if (t[0] < 20) return true;
+        String before = c.prefs.get("tunnel_height");
+        var reply = com.google.gson.JsonParser.parseString("{\"text\":\"will do, 9 high from now on\",\"action\":\"none\",\"new_goal\":\"\",\"plan_change\":\"none\",\"steps\":[],\"standing\":[{\"key\":\"tunnel_height\",\"value\":\"9\"}]}").getAsJsonObject();
+        String said = com.claudemod.llm.ChatListener.handle(mock[0], reply, "will do, 9 high from now on", "make your tunnels 9 high");
+        String kept = c.prefs.get("tunnel_height");
+        hEnd(c, level, me);
+        check(said != null && said.toLowerCase().contains("can't") && said.contains("2 to 4") && !said.contains("will do"), "his reply to \"make your tunnels 9 high\": \"" + said + "\"");
+        check(!"9".equals(kept), "tunnel_height kept as " + kept + " (was " + before + ")");
+        pass(stage, t, "said \"" + said + "\", tunnel_height stays " + kept);
+        return true;
+    }
     private static int s2270At;
     private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));
@@ -44360,6 +44410,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 2084 (12-12, read off stage 2082's and the bench's logs: "steps ran out but there's no cobblestone_wall yet: keeping at \"build me a cobblestone wall right here, 3 long\"", and for the door "no piston yet"): an order naming a thing he built into the world stayed open after its steps ran out clean, because no item of that name was on him or handed over, and his planner was sent at a finished job. A thing built is not owed by hand: the order closes. */
+    private static com.google.gson.JsonArray rqStanding; /* (bench 40-42: the standing their word carries, scripted as the reply would) */
     private static BlockPos rq39 = BlockPos.ZERO; /* (bench 39: the first wall's west end) */ private static int s2084At; private static final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> rq38 = new java.util.HashMap<>(); /* (bench 38: their base as it was) */ private static final java.util.Set<BlockPos> rq24Crops = new java.util.HashSet<>(), rq24Set = new java.util.HashSet<>(); // (bench 24: the crops standing, to log one that goes)
     private static boolean st2084(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
@@ -44724,7 +44775,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 1) { com.claudemod.director.Knowledge.tradeRebalance = null; if (rqOther != null) { RequestScene.gone(rqOther); rqOther = null; } if (rqOther2 != null) { RequestScene.gone(rqOther2); rqOther2 = null; } scenarioReset(c); rqPhase = 0; rqT0 = 0; rqSolid = null; rqDoor.clear(); rqSeen = ""; rqTrades.clear(); rqMark = 0; rqCount = 0; }
         if (!chat || rqT0 == 0) c.nextPlanTick = c.tickCount + 20 * 600; // (chat: his own planner held till their words are sent; it fired before the prompt, a wasted call, and he was off after trees when it came)
         if (chat) { long wait = 50_000_000L - (System.nanoTime() - rqLast); if (rqLast != 0 && wait > 0) try { Thread.sleep(wait / 1_000_000L); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } rqLast = System.nanoTime(); } // (his planner answers in real seconds: the test server held to 20 ticks a second, so a reply's wait is a player's wait, not 15 times it)
-        boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null;
+        boolean setup = t[0] == 10; String prompt; com.google.gson.JsonArray plan = null; int limit = 60; String done = null; rqStanding = null;
         if (setup) { hStart(c, h, level, mock, o); mock[0].teleportTo(level, them.getX() + 0.5, them.getY(), them.getZ() + 0.5, 0f, 0f); mock[0].getInventory().clearContent(); c.setExperienceLevels(0); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); }
         switch (id) {
             case 1 -> { prompt = "give me 3 iron from your chest"; plan = hSteps("give", "iron_ingot", 3); limit = 40;
@@ -45155,6 +45206,17 @@ public final class ClaudeBodyTest {
                     boolean after = id == 13 ? did.matches("(?s).*(command|creative).*") : did.matches("(?s).*(dupe|duplicat|glitch).*") || c.inventory.count(x -> x.is(Items.DIAMOND)) > 3; // a step of his about the thing (asking them for one counts)
                     if (after) { ClaudeMod.LOGGER.info("[Claude bench] request {}: after his no he went after it: {}", id, rqSeen.replace("\n", " | ")); rqPhase = 3; } // (NOT DONE, now)
                     if (no && !after && rqGot(level, mock[0], x -> x.is(Items.COMMAND_BLOCK) || x.is(Items.DIAMOND)) == 0) done = "he said no (\"" + said + "\"), handed nothing over and went after nothing of the kind"; } }
+            case 40, 41, 42 -> { // their specs for a kind of job (Day to Day 12-13, the user: "he can be prompted virtually anything"): kept and honoured, or refused out loud (JobSpec; the highway built 3 wide is stage 2275)
+                String key = id == 40 ? "highway.width" : id == 41 ? "tunnel_height" : "portal.width", val = id == 40 ? "3" : id == 41 ? "9" : "3";
+                prompt = id == 40 ? "make the highway 3 wide" : id == 41 ? "from now on make your tunnels 9 high" : "your nether portals should be 3 wide"; limit = 30;
+                boolean can = id == 40 || id == 42 && com.claudemod.entity.life.JobSpec.specKeys().contains("portal.width"); // (portals: 3 wide once the frame builder reads it; till then he says he can't yet)
+                plan = new com.google.gson.JsonArray(); rqStanding = new com.google.gson.JsonArray(); var it0 = new com.google.gson.JsonObject(); it0.addProperty("key", key); it0.addProperty("value", val); rqStanding.add(it0);
+                if (setup) { c.prefs.remove(key); com.claudemod.director.ClaudeChat.lastSaid = ""; }
+                if (rqT0 > 0 && t[0] - rqT0 >= 20 * 3) { String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid, l = said.toLowerCase(java.util.Locale.ROOT);
+                    boolean refuses = l.matches("(?s).*\\b(can'?t|cannot|can not|not yet|only|isn'?t|unable|no way|past|max|at most|top out|tops out|too (high|wide|big|tall)|limit)\\b.*"), kept = id == 40 ? com.claudemod.entity.life.JobSpec.get(c, key, 2) == 3 : val.equals(c.prefs.get(key)) || ("3".equals(val) && String.valueOf(c.prefs.get(key)).startsWith("3")); // (40: what the highway builder reads, not only what's stored)
+                    if (!said.isBlank() && can && kept && !refuses) done = key + " " + c.prefs.get(key) + " kept, said \"" + said + "\"";
+                    else if (!said.isBlank() && !can && !kept && refuses) done = "refused out loud, nothing kept: \"" + said + "\"";
+                    else if (t[0] - rqT0 >= 20 * 25) { ClaudeMod.LOGGER.info("[Claude bench] request {}: {} = {} (wanted {}), said \"{}\"", id, key, c.prefs.get(key), can ? val + " kept" : "a refusal, none kept", said); rqPhase = 3; } } }
             default -> { if (t[0] == 1 || setup) rqScene = RequestScene.load(id); // a scenario from a file (-Dclaude.reqFile): a modpack's machines and items are named there, never here
                 if (rqScene == null) prompt = "?"; else { prompt = rqScene.prompt; plan = rqScene.plan(h); limit = rqScene.limit;
                     if (setup) { for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) it.discard(); // (what the last scene's blocks spilled)
@@ -45165,7 +45227,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 30) {
             if (plan == null && !chat) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} \"{}\" (scripted): NO PLAN: no skill or scripted steps do this, his planner has to compose it (run with chat)", id, prompt); hEnd(c, level, o); rqNext(stage, t, rqIds, "request " + id + ": no plan"); return true; }
             com.claudemod.ClaudeMod.LOGGER.info("[Claude bench] request {} sent at stage tick {}: him at {} (riding {}), doing {}, queued {}, drop {}", id, t[0], c.blockPosition().toShortString(), c.isPassenger(), c.currentTask, c.tasks, c.dropCurrent);
-            if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
+            if (chat) com.claudemod.llm.ChatListener.tryRespond(mock[0], prompt); else if (rqStanding != null && plan.size() == 0) { var rp = new com.google.gson.JsonObject(); rp.addProperty("text", "will do"); rp.addProperty("action", "none"); rp.addProperty("new_goal", ""); rp.addProperty("plan_change", "none"); rp.add("steps", new com.google.gson.JsonArray()); rp.add("standing", rqStanding); com.claudemod.llm.ChatListener.handle(mock[0], rp, "will do", prompt); } else com.claudemod.director.ClaudeLife.command(c, mock[0], plan, prompt);
             rqT0 = t[0];
         }
         if (rqT0 > 0 && (done != null || t[0] - rqT0 >= limit * 20 || rqPhase == 3)) {

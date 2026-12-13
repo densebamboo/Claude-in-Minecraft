@@ -225,6 +225,7 @@ public final class ClaudeApi {
                  "properties": {"skill": {"type": "string"}, "target": {"type": "string"}, "count": {"type": "integer"},
                    "where": {"type": "string", "enum": ["near_you", "near_them", "looked_at", "exact_them", "exact"]}}}}}}
             """).getAsJsonObject();
+    static { var keys = SPEECH_SCHEMA.getAsJsonObject("properties").getAsJsonObject("standing").getAsJsonObject("items").getAsJsonObject("properties").getAsJsonObject("key").getAsJsonArray("enum"); for (String k : com.claudemod.entity.life.JobSpec.specKeys()) keys.add(k); } // their specs for a kind of job (JobSpec): the planner can say them
 
     private static final JsonObject READ_SCHEMA = JsonParser.parseString("""
             {"type": "object", "additionalProperties": false, "required": ["notes", "read"],

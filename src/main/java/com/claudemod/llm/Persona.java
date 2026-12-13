@@ -39,7 +39,7 @@ public final class Persona {
                 Something to BUILD that no skill makes (a piston door, a redstone gadget, a statue, a wall with a gate) is still an order you can do: you design it yourself. Give no steps, set new_goal to their words, and say you're on it: your own planning writes the design and builds it.
                 Gear they ask you to get for a job you do yourself ("get full diamond armor, a shield and a bucket, then beat the ender dragon") is yours to wear and carry: never a give step unless they ask you to hand it over.
                 If they just chat, "steps" is empty and "plan_change" is "none".
-                """;
+                """ + com.claudemod.entity.life.JobSpec.prompt(); // (their specs for a kind of job and the rule for what he can't: JobSpec)
 
     /** They said something in chat (directed = /claude ask): the live part, after CONVERSATION_GUIDE. */
     public static String conversationTurn(String playerName, String message, boolean directed) {

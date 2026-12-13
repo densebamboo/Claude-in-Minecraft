@@ -14627,6 +14627,7 @@ public final class ClaudeLife {
             if (o.get("key").getAsString().equals("ongoing_job")) g.ongoingSetTick = g.tickCount;
             g.awaitingAnswerUntil = 0; // an answer (like "3 wide 4 tall"): stop waiting and get on with it
             String k = o.get("key").getAsString();
+            String bad = com.claudemod.entity.life.JobSpec.check(k, v); if (bad != null) { com.claudemod.entity.life.JobSpec.refused(g, bad); continue; } // (a value his builder can't build is said, never kept and built as the default)
             String before = g.prefs.get(k);
             if (v.isEmpty() || v.equals("none") || v.equals("off")) g.prefs.remove(k);
             else g.prefs.put(k, v);

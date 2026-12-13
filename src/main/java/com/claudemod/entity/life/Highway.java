@@ -165,13 +165,13 @@ public final class Highway {
         BlockPos dest = destination(g, level, words);
         if (dest == null) return "failed: no fortress on my map yet, and no x y z given: find_fortress first";
         if (s.from != null && s.fromAxis != null && s.dest != null && Math.abs(s.dest.getX() - dest.getX()) + Math.abs(s.dest.getZ() - dest.getZ()) <= 2) { // the branch underway goes on from where it leaves his highway
-            var b = BridgeBlueprint.plan(level, s.from, s.fromAxis, dest, (int) Math.max(1, w("highway.first_width", 2)), false, s.stairs);
+            var b = BridgeBlueprint.plan(level, s.from, s.fromAxis, dest, JobSpec.get(g, "highway.width", (int) Math.max(1, w("highway.first_width", 2))), false, s.stairs);
             if (b != null) { s.plan = b; s.dest = dest.immutable(); s.stairs = new int[] {b.stairLeg, b.stairFrom, stepsOf(b)}; ClaudeMod.LOGGER.info("[Claude highway] resuming the branch off his highway at {}: {} (Highway.makePlan)", s.from.toShortString(), b); return null; }
         }
         var going = s.from == null && s.portalId >= 0 && s.dest != null && Math.abs(s.dest.getX() - dest.getX()) + Math.abs(s.dest.getZ() - dest.getZ()) <= 2 ? PortalMap.byId(g, s.portalId) : null; // (by x z: its height may be put right at the deck)
         if (going != null && level.isLoaded(going.at)) going.state = PortalMap.stateAt(level, going.at);
         if (going != null && "lit".equals(going.state) && BridgeBlueprint.facingAxis(level, going.at) != null) { // the highway underway goes on from its own portal, not chosen again each call (live 15:05: re-chosen from #3 at row 104 to #4, a frame no longer there)
-            var b = BridgeBlueprint.plan(level, going.at, BridgeBlueprint.facingAxis(level, going.at), dest, (int) Math.max(1, w("highway.first_width", 2)), false, s.stairs);
+            var b = BridgeBlueprint.plan(level, going.at, BridgeBlueprint.facingAxis(level, going.at), dest, JobSpec.get(g, "highway.width", (int) Math.max(1, w("highway.first_width", 2))), false, s.stairs);
             if (b != null) { s.plan = b; s.dest = dest.immutable(); s.stairs = new int[] {b.stairLeg, b.stairFrom, stepsOf(b)}; ClaudeMod.LOGGER.info("[Claude highway] resuming from portal #{}: {} (Highway.makePlan)", going.id, b); return null; }
         }
         List<Decide.Option> opts = new ArrayList<>(); Map<String, PortalMap.Portal> byName = new HashMap<>();
@@ -200,7 +200,7 @@ public final class Highway {
         var pick = Decide.choose(g, "highway.portal", "to " + dest.toShortString(), true, opts);
         if (pick != null && branches.containsKey(pick.name())) { Object[] br = branches.get(pick.name()); BlockPos q = (BlockPos) br[0]; Direction.Axis ax = (Direction.Axis) br[1]; var root = (PortalMap.Portal) br[2];
             boolean same = q.equals(s.from) && s.dest != null && Math.abs(s.dest.getX() - dest.getX()) + Math.abs(s.dest.getZ() - dest.getZ()) <= 2;
-            var b = BridgeBlueprint.plan(level, q, ax, dest, (int) Math.max(1, w("highway.first_width", 2)), false, same ? s.stairs : null);
+            var b = BridgeBlueprint.plan(level, q, ax, dest, JobSpec.get(g, "highway.width", (int) Math.max(1, w("highway.first_width", 2))), false, same ? s.stairs : null);
             if (b != null) { s.plan = b; s.portalId = root.id; s.dest = dest.immutable(); s.from = q.immutable(); s.fromAxis = ax; s.stairs = new int[] {b.stairLeg, b.stairFrom, stepsOf(b)}; if (!same) { s.laidTo = -1; s.floorTo = -1; }
                 ClaudeMod.LOGGER.info("[Claude highway] planned as a branch off his highway at {} (portal #{}'s road), along {}: {} (Highway.makePlan)", q.toShortString(), root.id, ax.getName(), b); return null; }
             final String bad = pick.name(); opts.removeIf(o -> o.name().equals(bad)); }
@@ -209,7 +209,7 @@ public final class Highway {
         var portal = byName.get(pick.name());
         var axis = BridgeBlueprint.facingAxis(level, portal.at);
         if (axis == null) return "failed: portal #" + portal.id + " at " + portal.where() + " isn't standing (no portal block there)";
-        int width = (int) Math.max(1, w("highway.first_width", 2));
+        int width = JobSpec.get(g, "highway.width", (int) Math.max(1, w("highway.first_width", 2)));
         var b = BridgeBlueprint.plan(level, portal.at, axis, dest, width, false, portal.id == s.portalId && s.dest != null && Math.abs(s.dest.getX() - dest.getX()) + Math.abs(s.dest.getZ() - dest.getZ()) <= 2 ? s.stairs : null);
         if (b == null) return "failed: " + dest.toShortString() + " is straight off the side of portal #" + portal.id + ": no leg out of its face";
         boolean same = portal.id == s.portalId && s.dest != null && Math.abs(s.dest.getX() - dest.getX()) + Math.abs(s.dest.getZ() - dest.getZ()) <= 2;

@@ -2151,40 +2151,50 @@ public class WorkGoal extends Goal {
      * house and farm stay walls) to a cell within reach, then the block, then any tower back down. No way: one line, marked off.
      */
     /**
-     * His own column of temp blocks standing on the ground, its top over his reach from beside it: the player's way, a tower of his
-     * beside it till its top is in reach, the column from its top as each block comes in reach, his tower under his feet a block at a
-     * time on the way down (each a 1-block drop). Never block by block from the ground: live 19:42 12-12 World 20 the house job's
-     * take-down walked at a 48-high birch tower by his house from the ground, every block over his reach "no way to it", the next
-     * "the way to it puts 1 block(s) down": left standing (stage 2320). False: not that (not his, not on the ground, short enough to
-     * take from beside it, nowhere to tower, nothing to tower with, or one go at it in the last 30 s).
-     * shortcut: a straight column only; a tower that steps sideways as it rises (the live one stepped 3-4 cells by its top) still goes the old ways; upgrade: a ladder that follows the stack.
+     * His own pillar of temp blocks standing on the ground, its top over his reach: the player's way, a tower of his beside it till its
+     * top is in reach, every block of it from the top as each comes in reach, his tower under his feet a block at a time on the way down
+     * (each a 1-block drop). A pillar that stepped sideways as it rose (each step a column on the one below) is one pillar: his tower
+     * goes where it reaches every block of it, as low as that can be. Never block by block from the ground: live 19:42 12-12 World 20
+     * the house job's take-down walked at a 48-high birch tower by his house from the ground, every block over his reach "no way to
+     * it", the next "the way to it puts 1 block(s) down": left standing; its steps sideways stood till 00:20 (stages 2320, 2322).
+     * False: not that (not his, not on the ground, low enough to take from the ground, no spot one tower of his reaches all of it
+     * from, nothing to tower with, or one go at it in the last 30 s).
      */
     private BlockPos columnFoot; private int columnTick = -100000;
+    private static final double LADDER_REACH = 3.9; // eyes on his tower's top to a block's middle: inside BREAK_REACH with room for where on the block he stands
+    private static boolean ladderReach(BlockPos l, int feetY, BlockPos b) { double dx = b.getX() - l.getX(), dz = b.getZ() - l.getZ(), dy = b.getY() + 0.5 - (feetY + 1.62); return dx * dx + dy * dy + dz * dz <= LADDER_REACH * LADDER_REACH; }
     private boolean takeColumnDown(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();
         if (!com.claudemod.entity.life.TempLedger.has(g, pos)) return false;
-        BlockPos bot = pos, top = pos;
-        while (com.claudemod.entity.life.TempLedger.has(g, bot.below()) && solidAt(level, bot.below())) bot = bot.below();
-        while (com.claudemod.entity.life.TempLedger.has(g, top.above()) && solidAt(level, top.above())) top = top.above();
+        java.util.Set<BlockPos> stack = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>(); stack.add(pos.immutable()); open.add(pos.immutable());
+        while (!open.isEmpty() && stack.size() <= 256) { BlockPos c = open.poll(); for (BlockPos n : BlockPos.betweenClosed(c.offset(-1, -1, -1), c.offset(1, 1, 1))) if (!stack.contains(n) && com.claudemod.entity.life.TempLedger.has(g, n) && solidAt(level, n)) { stack.add(n.immutable()); open.add(n.immutable()); } } // (his blocks joined to it: a step sideways joins at an edge or a corner)
+        if (stack.size() > 256) return false;
+        BlockPos bot = pos, top = pos; for (BlockPos c : stack) { if (c.getY() < bot.getY()) bot = c; if (c.getY() > top.getY()) top = c; }
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         if (!solidAt(level, bot.below()) || Math.abs(feet.getY() - bot.getY()) > 1 || scaffoldBlock().isEmpty()) return false;
         if (bot.equals(columnFoot) && g.tickCount - columnTick < 20 * 30) return false; // (a take-down cut short: the old ways, not this again)
-        BlockPos s = null;
-        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos q = bot.relative(d); if (!standable(level, q)) continue; boolean open = true;
-            for (int y = q.getY() + 2; open && y <= top.getY(); y++) open = !solidAt(level, new BlockPos(q.getX(), y, q.getZ()));
-            if (open && (s == null || q.distSqr(feet) < s.distSqr(feet))) s = q.immutable(); }
-        int k = s == null ? 0 : top.getY() - 4 - s.getY(); // his feet 4 under its top: the top in reach (his eyes 1.62 up, a block across)
-        if (k <= 0) return false;
-        columnFoot = bot.immutable(); columnTick = g.tickCount;
+        BlockPos s = null; int sTop = Integer.MAX_VALUE;
+        for (BlockPos l : BlockPos.betweenClosed(bot.offset(-4, -1, -4), bot.offset(4, 1, 4))) { // his tower's spot: on the ground by its foot, every block of it in reach from some height of it; the shortest tower, then the nearest
+            if (stack.contains(l) || !standable(level, l)) continue;
+            int fTop = l.getY(); boolean all = true;
+            for (BlockPos c : stack) { double dh2 = Math.pow(c.getX() - l.getX(), 2) + Math.pow(c.getZ() - l.getZ(), 2); if (dh2 > LADDER_REACH * LADDER_REACH) { all = false; break; } fTop = Math.max(fTop, (int) Math.ceil(c.getY() + 0.5 - 1.62 - Math.sqrt(LADDER_REACH * LADDER_REACH - dh2))); }
+            if (!all) continue;
+            boolean clear = true; for (int y = l.getY() + 2; clear && y <= fTop + 1; y++) clear = !solidAt(level, new BlockPos(l.getX(), y, l.getZ())) && level.getFluidState(new BlockPos(l.getX(), y, l.getZ())).isEmpty();
+            if (clear && (fTop - l.getY() < sTop - (s == null ? 0 : s.getY()) || fTop - l.getY() == sTop - (s == null ? 0 : s.getY()) && l.distSqr(feet) < s.distSqr(feet))) { s = l.immutable(); sTop = fTop; }
+        }
+        int k = s == null ? 0 : sTop - s.getY();
+        if (k <= 0) return false; // (none, or all of it in reach from the ground: the walk does it)
         java.util.List<Task> way = new java.util.ArrayList<>(); way.add(new Task.GoTo(s, 0.4)); way.add(new Task.Pillar(k));
-        int next = top.getY();
-        for (int f = s.getY() + k; f >= s.getY(); f--) {
-            for (; next >= Math.max(bot.getY(), f - 2); next--) way.add(new Task.Break(new BlockPos(bot.getX(), next, bot.getZ()))); // what's in reach from here, top down
+        java.util.List<BlockPos> left = new java.util.ArrayList<>(stack); left.sort(java.util.Comparator.comparingInt((BlockPos c) -> -c.getY()));
+        for (int f = sTop; f >= s.getY(); f--) {
+            for (var it = left.iterator(); it.hasNext(); ) { BlockPos c = it.next(); if (ladderReach(s, f, c)) { way.add(new Task.Break(c)); it.remove(); } } // what's in reach from here, top down
             if (f > s.getY()) way.add(new Task.Break(new BlockPos(s.getX(), f - 1, s.getZ()))); // then his tower's top under his feet: a block down
         }
+        if (!left.isEmpty()) return false; // (every block is in reach from some height of his tower by its choice: never here)
+        columnFoot = bot.immutable(); columnTick = g.tickCount;
         way.add(new Task.Pickup(60));
         for (int i = way.size() - 1; i >= 0; i--) g.tasks.addFirst(way.get(i));
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} column at {} ({} high, its top {} up): a tower of {} beside it at {}, the column from its top as it comes in reach, his tower under his feet on the way down (WorkGoal.takeColumnDown)", name(level.getBlockState(pos)), bot.toShortString(), top.getY() - bot.getY() + 1, top.getY() - feet.getY(), k, s.toShortString());
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} pillar from {} ({} block(s), its top {} up): a tower of {} beside it at {}, every block of it from the top as it comes in reach, his tower under his feet on the way down (WorkGoal.takeColumnDown)", name(level.getBlockState(pos)), bot.toShortString(), stack.size(), top.getY() - feet.getY(), k, s.toShortString());
         return true;
     }
     private int diveAir = 300, approachAtTick; private boolean eyesUnder; private BlockPos approachAt; // (the dive's air and the block the way was for: the breath rule's word back to the dig)
@@ -2640,7 +2650,7 @@ public class WorkGoal extends Goal {
             return exit("lava over the gravel on it (doBreak)"); } }
         if (liftedLava != null) { BlockPos stand0 = com.claudemod.entity.life.Consent.safeStand(g, level, pos, liftedLava); if (stand0 == com.claudemod.entity.life.Consent.REFUSE) { failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, com.claudemod.entity.life.Attempts.Reason.GUARD, "the block under his feet by lava"); return exit("the block under his feet by lava: never dug from on top (Consent.safeStand)"); } if (stand0 != null) { g.tasks.addFirst(new Task.Break(pos.immutable())); g.tasks.addFirst(new Task.GoTo(stand0, 0.3)); return exit("their word over the lava hold: to the safe stand first (Consent.safeStand)"); } } // (the same step the safe way: beside or above, never under it)
         if (pos.equals(g.blockPosition().below()) && g.onGround() && !g.isInWater() && !com.claudemod.director.ClaudeLife.isCastBlock(pos) && !(digInTasks != null && digInTasks.stream().anyMatch(t -> t.equals(current)))) { // (by value: grass on the cell came off first and the hole's dig came back as a new Break, the exemption missed it and the hole was dug from beside, the lid put on with him outside: live 10:29 11-11, D2D reviews 285/72, stage 1512) (his cast's pillar comes down under his feet by design) // the block under his own feet, with a drop beneath it (the dig-in hole is three down on purpose and knows the ground: exempt): not from up here (the last floating log of a tree, dug out from under him: a 5-block fall, every tree test since falls started to hurt)
-            if (!com.claudemod.entity.life.TempLedger.built(g, pos) && !state.is(net.minecraft.tags.BlockTags.LOGS) && !state.is(net.minecraft.tags.BlockTags.LEAVES)) { BlockPos side = sideStand(level, pos); // the ground he stands on, natural: what's under it he hasn't seen (a cave, lava), so from a side cell like a player, not from on top (live 06:40 11-09, review 358: iron under his feet, 4 down into a cave, an 8-block shaft back up; stage 1301, lava 1302)
+            if (!com.claudemod.entity.life.TempLedger.built(g, pos) && !com.claudemod.entity.life.TempLedger.has(g, pos) /* (his own block, his tower's top: he knows what's under it, and a side cell up there is another block of his, never ground: 12-13 stage 2322, his tower's dirt sent him onto his crafting table beside it and the descent broke) */ && !state.is(net.minecraft.tags.BlockTags.LOGS) && !state.is(net.minecraft.tags.BlockTags.LEAVES)) { BlockPos side = sideStand(level, pos); // the ground he stands on, natural: what's under it he hasn't seen (a cave, lava), so from a side cell like a player, not from on top (live 06:40 11-09, review 358: iron under his feet, 4 down into a cave, an 8-block shaft back up; stage 1301, lava 1302)
                 if (side != null) { g.tasks.addFirst(new Task.Break(pos.immutable())); g.tasks.addFirst(new Task.GoTo(side, 0.3)); com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] {} at {} is under his feet: from {} beside it, not from on top (what's under it unseen) (WorkGoal.doBreak)", state.getBlock().getName().getString(), pos.toShortString(), side.toShortString()); return exit("under his feet: from a side cell first"); } }
             int drop = 0; BlockPos q = pos.below();
             while (drop < 6 && level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getFluidState(q).isEmpty()) { drop++; q = q.below(); }
@@ -9306,7 +9316,8 @@ public class WorkGoal extends Goal {
         int sameKind = 0; // how much of this digging is ahead of him: a player punches a few dirt, he makes a shovel for a big dig (Fable: 6 scaffold dirt got a table and a wooden shovel)
         if (!state.requiresCorrectToolForDrops()) for (Task q : g.tasks) if (q instanceof Task.Break qb) { BlockState qs = g.level().getBlockState(qb.pos()); if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) ? qs.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) : qs.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) sameKind++; }
         if ((state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_SHOVEL) || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) && state.getBlock().defaultDestroyTime() > 0 /* (a block the hand breaks at once, sugar cane: no tool made for it) */
-                && (state.requiresCorrectToolForDrops() || sameKind >= 16 || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) && g.tickCount - g.shovelTryTick > 20 * 60) { // (an axe still gets made for any chopping: wood comes by the stack)
+                && (state.requiresCorrectToolForDrops() || sameKind >= 16 || state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_AXE)) && g.tickCount - g.shovelTryTick > 20 * 60
+                && !com.claudemod.entity.life.TempLedger.has(g, g.blockPosition().below())) { // (never up a tower of his own: the table went down in the air beside it and the walk back for it broke his take-down, stage 2322) // (an axe still gets made for any chopping: wood comes by the stack)
             g.shovelTryTick = g.tickCount;
             if (com.claudemod.director.ClaudeLife.craftToolNow(g, state)) { equipBestTool(state); return; }
         }

@@ -11529,6 +11529,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2322: return st2322(stage, t, c, h, level, mock);
             case 2321: return st2321(stage, t, c, h, level, mock);
             case 2318: return st2318(stage, t, c, h, level, mock);
             case 2319: return st2319(stage, t, c, h, level, mock);
@@ -47058,6 +47059,48 @@ public final class ClaudeBodyTest {
         check(caps.isEmpty() && queued == 0, "the bank by his door, natural low ground with a way back up: " + caps.size() + " cell(s) of it taken for his cap (" + queued + " queued), first " + last);
         check(over == 0, over + " cap block(s) of his set out over the bank's drop");
         pass(stage, t, "him down on the bank by a zombie: natural low ground, walked round, nothing capped, nothing out over the drop");
+        return true;
+    }
+    /** Stage 2322 (live World 20, 12-12: the phantom fight's birch tower beside his house stepped sideways as it rose, a column on the one below each time: 268,-209 to y 83, 268,-208 from 83 to 98, 268,-207 99-102, then 268/267,-205 to 115; the take-down's tower beside a straight column never saw the steps above its first, and they stood at 00:20 12-13). His own 24-block birch pillar beside him on flat ground that steps sideways twice, 8 up each, and the job to take it down: every block of it comes down, him back on the ground unhurt, at a player's pace. */
+    private static int s2322T, s2322Set; private static float s2322Low; private static final java.util.List<BlockPos> s2322P = new java.util.ArrayList<>();
+    private static boolean st2322(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42322, 180, 42322);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); s2322T = 0; s2322Set = 0; s2322Low = 20; s2322P.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 10);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, 15, -10), o.offset(10, 30, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.DIRT, 40)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no");
+            for (int k = 0; k < 3; k++) for (int y = 7 * k; y <= 7 * k + 7; y++) s2322P.add(o.offset(2 + k, y, 0)); // three columns, each a step east, its foot beside the top of the one below (as live)
+            for (BlockPos p : s2322P) { level.setBlock(p, Blocks.BIRCH_LOG.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.BIRCH_LOG.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
+            s2322Set = t[0];
+        }
+        if (s2322Set == 0) return true;
+        if (t[0] == s2322Set + 20) { // the job's take-down, as WatchBuild.verify queues it: his scaffold top down, then the pickup
+            check(s2322P.stream().allMatch(p -> com.claudemod.entity.life.TempLedger.has(c, p)), "setup: his pillar isn't on his ledger");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            var down = new java.util.ArrayList<>(s2322P); down.sort(java.util.Comparator.comparingInt((BlockPos p) -> -p.getY()));
+            for (BlockPos p : down) { c.attempts.of(com.claudemod.entity.life.Attempts.Kind.BREAK).remove(p); c.tasks.add(new Task.Break(p)); }
+            c.tasks.add(new Task.Pickup(60)); s2322T = t[0];
+        }
+        if (s2322T == 0) return true;
+        s2322Low = Math.min(s2322Low, c.getHealth());
+        int left = 0; for (BlockPos p : s2322P) if (!level.getBlockState(p).isAir()) left++;
+        boolean idle = c.currentTask == null && c.tasks.isEmpty() && t[0] - s2322T > 20;
+        if (!idle && t[0] - s2322T < 20 * 150) return true;
+        int secs = (t[0] - s2322T) / 20; String q = c.currentTask + " " + c.tasks; boolean ground = c.onGround() && c.getBlockY() == o.getY(); BlockPos at = c.blockPosition();
+        int stray = 0; for (BlockPos p : BlockPos.betweenClosed(o.offset(-4, 0, -4), o.offset(8, 28, 4))) if (!level.getBlockState(p).isAir()) stray++;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+        check(left == 0, "his stepped pillar: " + left + " of its 24 block(s) left standing after " + secs + " s (" + (q.length() > 200 ? q.substring(0, 200) : q) + "); last: " + c.lastSkillLine);
+        check(stray == 0, "his pillar down, but " + stray + " block(s) of his left standing round it");
+        check(ground, "his pillar down, him not on the ground: at " + at.toShortString());
+        check(s2322Low >= 20, "his pillar down, him hurt on the way: lowest " + s2322Low + " HP");
+        check(secs <= 60, "his pillar down in " + secs + " s: slower than a player");
+        pass(stage, t, "his 24-block pillar stepping sideways twice down in " + secs + " s, him on the ground at " + at.toShortString() + " unhurt");
         return true;
     }
     private static int s1828Seen;

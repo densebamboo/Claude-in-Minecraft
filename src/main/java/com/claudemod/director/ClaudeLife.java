@@ -2344,7 +2344,8 @@ public final class ClaudeLife {
                     for (int i = 0; i < n; i++) g.tasks.add(new Task.Attack(herd.get(i).getUUID(), 400)); // (all of it, then one sweep: the drops last 5 minutes; a kill whose next is far off sweeps first, WorkGoal.doAttack)
                     if (g.tasks.stream().anyMatch(q -> q instanceof Task.Pillar p0 && p0.steps() == 2)) g.tasks.add(new Task.Pillar(-2)); // (down off the hoglin tower once they're dead: queued, so the tower is his on record and the fight knows he's up it)
                     g.tasks.add(new Task.Pickup(100));
-                    if (animal.equals("salmon") || animal.equals("cod")) { int have = g.inventory.count(x -> x.is(Items.SALMON) || x.is(Items.COD) || x.is(Items.COOKED_SALMON) || x.is(Items.COOKED_COD)); Integer t0 = g.attempts.counters.get("fishTick"), h0 = g.attempts.counters.get("fishHave"); if (t0 != null && h0 != null && g.tickCount - t0 < 20 * 300 && have <= h0) g.attempts.counters.put("fishFail", g.tickCount); g.attempts.counters.put("fishTick", g.tickCount); g.attempts.counters.put("fishHave", have); } // (the last fish hunt brought none: fish are off the menu for 5 min)
+                    if (animal.equals("salmon") || animal.equals("cod")) { int have = g.inventory.count(x -> x.is(Items.SALMON) || x.is(Items.COD) || x.is(Items.COOKED_SALMON) || x.is(Items.COOKED_COD)); Integer t0 = g.attempts.counters.get("fishTick"), h0 = g.attempts.counters.get("fishHave"); if (t0 != null && h0 != null && g.tickCount - t0 < 20 * 300 && have <= h0) g.attempts.counters.put("fishFail", g.tickCount);
+                        if (t0 != null && h0 != null && g.tickCount > t0 && g.tickCount - t0 < 20 * 300) { var fc = g.attempts.counters; fc.merge("fishT", g.tickCount - t0, Integer::sum); fc.merge("fishN", Math.max(0, have - h0), Integer::sum); if (fc.get("fishT") > 20 * 60 * com.claudemod.entity.life.Weights.w("kit.search_memory_min", 30)) { fc.computeIfPresent("fishT", (k0, v) -> v / 2); fc.computeIfPresent("fishN", (k0, v) -> v / 2); } } /* his record of fishing by hand, hunt to hunt: Kit.fishS prices a fish by it. shortcut: in memory only, a relaunch starts it fresh; keep it with searchT's once it matters */ g.attempts.counters.put("fishTick", g.tickCount); g.attempts.counters.put("fishHave", have); } // (the last fish hunt brought none: fish are off the menu for 5 min)
                     return "hunting " + n + " " + animal + " for " + target;
                 }
                 if (target.equals("wheat_seeds") || target.equals("seeds")) { // seeds come out of grass: swing through a patch of it, pick them up
@@ -10437,10 +10438,35 @@ public final class ClaudeLife {
     /** The trip packing rule mid-trip (the user: back up for food under 6 meals): the kit check ran only as a step started, and one strip_mine step's 200 digs ran 30 minutes down to 0 meals, then a cave fight at 2 health (live 02:13-02:44 11-07; stage 889). Under the line partway through a dig, the dig waits and the kit's food plan goes first; at night down his mine gearFirst still keeps him working till first light. */
     /** Away from home: under the trip's meals (the trip packing rule), or hungry with nothing to eat: the kit's priced food (hoglins, or through his portal for animals) before the job, the job after. Says why either way. */
     public static void netherFoodTest(ClaudeEntity g, ServerLevel level) { foodTripTicks().remove(g.getUUID()); netherFood(g, level); } // (tests: an earlier stage's food-trip clock cleared)
+    /**
+     * On a Nether trip the come-back line is the food his walk back to his portal takes and the kit's reserve, not a
+     * flat trip.food_back_meals: home for food now (there and back by his way, the kit there) against on with the job till the food on
+     * him is down to that line (Decide "nether.food"). Live World 20, 893 from his portal at 5 meals, food 20, health 20: home for food
+     * mid-scout at 23:56 12-12 (~35 min) and again at 00:50 13-12 standing on the fortress at 0 of 7 rods (~25 min, and the highway
+     * was set off from the portal); a player fights on and turns back when the food left only covers the way back (stage 2342).
+     * True: on with the job (said why); false: under the line, or no lit portal of his here to price the way home by.
+     */
+    static boolean netherWorkOn(ClaudeEntity g, ServerLevel level, int meals) {
+        var pt = com.claudemod.entity.life.PortalMap.net(g).portals.stream().filter(p0 -> com.claudemod.entity.life.PortalMap.NETHER.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
+        if (pt == null) return false;
+        double dx = Math.abs(pt.at.getX() - g.getX()), dz = Math.abs(pt.at.getZ() - g.getZ()), blocks = (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * com.claudemod.entity.life.PortalMap.NETHER_OFF_ROAD; // (the blocks a Nether walk winds over: its digs cost time, next to no food)
+        double walk = com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), pt.at), walkPts = com.claudemod.entity.life.Food.points(com.claudemod.entity.life.Food.Stretch.of(blocks / com.claudemod.entity.life.Decide.sprint(), 0, 0, 0));
+        double meal = com.claudemod.entity.life.Weights.w("food.meal_points", 20.8), carried = meals * meal, line = walkPts + com.claudemod.entity.life.Weights.w("kit.reserve_points", 42);
+        double home = 2 * (walk + com.claudemod.entity.life.Weights.w("highway.portal_s", 8)) + com.claudemod.entity.life.Weights.w("nether.home_food_s", 120);
+        int far = (int) Math.round(Math.sqrt(pt.at.distSqr(g.blockPosition())) / 50) * 50; String job = g.lastStep == null ? "the job" : (g.lastStep.skill() + " " + g.lastStep.target()).trim();
+        var pick = com.claudemod.entity.life.Decide.choose(g, "nether.food", "", false, List.of(
+            com.claudemod.entity.life.Decide.Option.of("home for food now", home, "there and back ~" + Math.round(2 * walk) + " s by his way, the kit there"),
+            carried >= line ? com.claudemod.entity.life.Decide.Option.of("on with " + job + ", home at the line", 0, "the walk back ~" + Math.round(walkPts) + " food points and the kit's reserve: home at ~" + Math.round(line))
+                : com.claudemod.entity.life.Decide.Option.out("on with " + job, "the food on him (~" + Math.round(carried) + ") covers only the walk back and the kit's reserve (~" + Math.round(line) + ")")));
+        boolean on = pick != null && pick.name().startsWith("on with");
+        nookSay(g, "netherWorkOn", "[Claude decide] nether.food (" + meals + " meal(s), ~" + Math.round(carried) + " food points on him, portal #" + pt.id + " ~" + far + " off): " + (on ? "on with " + job + ", home when the food on him is down to ~" + Math.round(line) + " (the walk back ~" + Math.round(walkPts) + " and the kit's reserve); home now ~" + Math.round(home) + " s" : "under the line (~" + Math.round(line) + "): the food trip goes ahead") + " (ClaudeLife.netherWorkOn)");
+        return on;
+    }
     static void netherFood(ClaudeEntity g, ServerLevel level) {
         boolean starving = g.getFoodData().getFoodLevel() <= 6 && foodToEat(g, true) == null;
         int meals = Kit.food(g) + Kit.furnaceFood(g, level, 32); // (his furnace's food beside him counts: live 17:43 11-07 he left 6 porkchop cooking for a 594-block walk home, and died on it; stage 1058)
         if (g.commandActive || !starving && (meals >= com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6) || g.lastStep == null)) return;
+        if (!starving && level.dimension() == net.minecraft.world.level.Level.NETHER && netherWorkOn(g, level, meals)) return; // (the come-back line priced by his way home, not a flat 6 meals: stage 2342)
         if (!starving && g.lastStep.skill().equals("recover_drops")) { nookSay(g, "pileRunFood", "[Claude life] " + meals + " meal(s) in " + level.dimension().location().getPath() + " on the run back to his pile: its food was the run's to price (Decide.runKit), no trip home for it (ClaudeLife.netherFood)"); return; } // (live 03:46:51 12-06: through the portal for his pile, "0 meal(s) left in the_nether: home through his portal for food", back out, in again, the pile's clock running each lap; stage 1929)
         if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Eat || g.currentTask instanceof Task.FurnaceTake || g.tickCount - foodTripTick(g) < 20 * 300) return;
         // (no queued food counts as "on its way": every queued step runs after the job in hand ends; live 23:12 11-12, D2D 230922-52/231408-66, "collect beef x14" last behind six iron crafts, 0 meals, hunger 10 -> 8 mining on; stage 1333)

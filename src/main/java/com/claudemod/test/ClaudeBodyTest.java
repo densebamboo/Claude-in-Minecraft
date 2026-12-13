@@ -11549,6 +11549,8 @@ public final class ClaudeBodyTest {
             case 2331: return st2331(stage, t, c, h, level, mock);
             case 2332: return st2332(stage, t, c, h, level, mock);
             case 2340: return st2340(stage, t, c, h, level, mock);
+            case 2342: return st2342(stage, t, c, h, level, mock);
+            case 2343: return st2343(stage, t, c, h, level, mock);
             case 2341: return st2341(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
@@ -43276,14 +43278,14 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearOrCountMatchingItems(s0 -> s0.is(Items.COOKED_COD), -1, c.inventoryMenu.getCraftSlots()); c.getFoodData().setFoodLevel(15);
             com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); s1304B = c.skillQueue.toString();
             for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
-            com.claudemod.entity.life.Perception.reset(c); c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().add(new ItemStack(Items.COOKED_COD, 9)); c.getFoodData().setFoodLevel(20); c.lastStep = new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 6); /* (a job the 6-meal line still holds for: the pearl hunt weighs its own trip home since fix251, stage 2106) */
+            com.claudemod.entity.life.Perception.reset(c); c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().add(new ItemStack(Items.COOKED_COD, 3)); c.getFoodData().setFoodLevel(20); c.lastStep = new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 6); /* (under the come-back line: 3 cod is ~33 food points against the walk to his portal 40 off and the kit's reserve, stage 2342; the pearl hunt weighs its own trip home since fix251, stage 2106) */
         }
         if (t[0] == 34) {
             com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); String qc = c.skillQueue.toString();
             c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); c.prefs.remove("stay_close"); nsHome(c, h, level);
             check(!s1304A.contains("enter_portal"), "blazes about, 5 meals on him, full health: the trip home for food was put first anyway: " + s1304A);
             check(s1304B.contains("enter_portal"), "blazes about and no meal left: no trip home (" + s1304B + ")");
-            check(qc.contains("enter_portal"), "no shooters about, 5 meals: no trip home for food (" + qc + ")");
+            check(qc.contains("enter_portal"), "no shooters about, under the come-back line (3 cod, the portal 40 off): no trip home for food (" + qc + ")");
             pass(stage, t, "shooters about with meals on him: the trip home waits (" + s1304A + "); no meals: " + s1304B + "; no shooters: " + qc); return true;
         }
         return true;
@@ -45974,7 +45976,7 @@ public final class ClaudeBodyTest {
             for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
-            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5));
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 1)); // (under the come-back line, his portal 60 off: stage 2342)
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
             for (int x = -26; x <= 26; x++) for (int z = -26; z <= 26; z++) for (int y = -26; y <= 26; y++) if (nl.getBlockState(o.offset(x, y, z)).is(Blocks.BLACKSTONE)) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); // (no stone for a furnace about)
             com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(-60, 0, 0), "him", "lit");
@@ -45993,7 +45995,7 @@ public final class ClaudeBodyTest {
             for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) nl.setBlock(o.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
             nsHome(c, h, level);
             check(hogs > 0 && "search for animals".equals(pick), "set up: a hoglin in his sight (" + hogs + ") with no furnace for its pork, and the kit's pick the animals up top: " + pick + " (" + said + ")");
-            check(first.equals("enter_portal home") && q.contains("skill=explore"), "5 meals in the Nether, the kit's pick animals through his portal: the first step is " + first + ", not home through his portal with the search after (" + q + ")");
+            check(first.equals("enter_portal home") && q.contains("skill=explore"), "1 meal in the Nether (under the come-back line), the kit's pick animals through his portal: the first step is " + first + ", not home through his portal with the search after (" + q + ")");
             check(fail != null && !fail.contains("up top"), "a cow hunt asked in the Nether: \"" + fail + "\"");
             pass(stage, t, "home through his portal for the animals, the search after: " + q);
         }
@@ -47627,6 +47629,62 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static String s2341 = "";
+    /** Stage 2342 (World 20, live 23:56 12-12 and 00:50 13-12): 5 meals, food 20, health 20, his portal ~890 off, on the rods job: "home through his portal for food" both times (~35 and ~25 min; the second set the highway off). On a Nether trip the come-back line is his way home's food and the kit's reserve: at 5 meals with the portal 600 off he fights on; at 2 meals the trip home still goes ahead. */
+    private static boolean st2342(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16600, 70, 11400), portal = o.offset(600, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5)); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 12) { for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, portal, "him", "lit"); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 16) {
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 7);
+            com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); boolean home5 = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("enter_portal"));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 2)); c.tasks.clear(); c.skillQueue.clear(); c.lastStep = new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 7);
+            com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); boolean home2 = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("enter_portal"));
+            String why = "5 meals: " + (home5 ? "home" : "fights on") + " | 2 meals: " + (home2 ? "home" : "stays");
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.lastStep = null;
+            check(!home5, "5 meals, food 20, his portal 600 off, 0 of 7 rods: home for food: " + why);
+            check(home2, "2 meals with the portal 600 off: no trip home for food: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2343 (World 20, live 19:46-21:44 12-12, before the portal: 22 hunts of 1-2 cod, 10 empty, ~90 s a fish all told, priced 15, and "search for animals out (food in view to hunt first)" on 54+ looks while cod swam in view; 29 min of cod for ~17 fish). By a pond with 3 cod and no land animal, his record of fishing by hand at 100 s a fish: the search is priced against the fish (land animals in view still rule it out), and the fish by his record. Then two hunt starts with nothing caught go on that record. */
+    private static boolean st2343(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(13400, 100, 8300);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2343 = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 10; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 0; x <= 8; x++) for (int z = 0; z <= 3; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.WATER.defaultBlockState(), 2); } // a pond by him, two deep
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() - 1.5, 0f, 0f);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(16); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000);
+        if (t[0] != 60) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 20) {
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            for (int[] xz : new int[][] {{3, 1}, {5, 2}, {6, 1}}) { var f = EntityType.COD.create(level); f.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 1.1, o.getZ() + xz[1] + 0.5, 0, 0); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); }
+            c.attempts.counters.put("fishT", 20 * 900); c.attempts.counters.put("fishN", 8); // (his record: 900 s of hand-fishing hunts, 8 fish got)
+        }
+        if (t[0] == 30) { com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); s2343 = "pick " + com.claudemod.director.Kit.foodPick(c); }
+        if (t[0] == 40) { c.attempts.counters.put("fishT", 0); c.attempts.counters.put("fishN", 0); c.attempts.counters.put("searchT", 20 * 3000); c.attempts.counters.put("searchD", 20 * 3000); com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "cod", 8); } // (dry land on his search record: the cod are the kit's pick, the hunt starts)
+        if (t[0] == 60) { com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "cod", 8); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 70) {
+            int ft = c.attempts.counters.getOrDefault("fishT", 0), fn = c.attempts.counters.getOrDefault("fishN", 0);
+            s2343 += " | after two hunt starts 20 ticks apart, nothing caught: fishT " + ft + ", fishN " + fn;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); level.setDayTime(1000);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) for (int y = -1; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(s2343.startsWith("pick ") && !s2343.startsWith("pick fish"), "3 cod in view, fishing by hand at 100 s a fish by his record, no land animal: the kit still hand-fished (the search out while fish swim in view): " + s2343);
+            check(ft >= 15 && ft <= 25 && fn == 0, "two hunt starts 20 ticks apart with nothing caught didn't go on his fishing record: " + s2343);
+            nsHome(c, h, level); pass(stage, t, s2343);
+        }
+        return true;
+    }
+    private static String s2343 = "";
     private static boolean st2332(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52332, 160, 52332), p = o.offset(2, 0, 0);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

@@ -11531,6 +11531,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2328: return st2328(stage, t, c, h, level, mock);
             case 2324: return st2324(stage, t, c, h, level, mock);
             case 2325: return st2325(stage, t, c, h, level, mock);
             case 2326: return st2326(stage, t, c, h, level, mock);
@@ -48160,6 +48161,46 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    private static net.minecraft.world.entity.monster.Husk s2328Z; private static int s2328Hit, s2328Drop, s2328Armor, s2328Sword;
+    /** Stage 2328 (death World 20, live 12:05:50-12:07:16 12-13, the Nether blaze spawner, incident 20261213-120716-death-5): his pile picked up mid-fight, the summary after said "fight #1 ... armor 4, diamond_axe" and read as 79 s fought in a helmet with the axe; the log had armor 18 from 12:05:59 (OwnEvents.onPickup's equipArmor) and the diamond sword in hand at 12:05:59.516, the summary's armor from the fight's start and its hand from the first swing (CombatLog.Fight). Here iron boots on, a diamond axe in hand, a husk on him; once he has swung at it, a diamond helmet, chestplate, leggings and sword at his feet. All three on within 2 s, the sword in hand at his next swings, and the fight's summary says both changes ("armor 2->19, diamond_axe->diamond_sword"). */
+    private static boolean st2328(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(5, 2, 8));
+        var HEAD = net.minecraft.world.entity.EquipmentSlot.HEAD; var CHEST = net.minecraft.world.entity.EquipmentSlot.CHEST; var LEGS = net.minecraft.world.entity.EquipmentSlot.LEGS;
+        if (t[0] == 1) { scenarioReset(c); if (s2328Z != null) s2328Z.discard(); s2328Z = null; s2328Hit = s2328Drop = s2328Armor = s2328Sword = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_AXE)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            s2328Z = EntityType.HUSK.create(level); s2328Z.moveTo(o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 90, 0); s2328Z.setPersistenceRequired();
+            s2328Z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(80); s2328Z.setHealth(80); // (a fight long enough for swings after the pickup)
+            level.addFreshEntity(s2328Z); s2328Z.setTarget(c);
+            return true;
+        }
+        if (t[0] < 6 || s2328Z == null) return true;
+        if (c.getHealth() < 10) c.setHealth(20);
+        if (s2328Hit < 0) {
+            if (s2328Z.getLastHurtByMob() == c) s2328Hit = t[0];
+            else { check(t[0] < 400, "setup: no swing of his at the husk in 20 s: " + c.currentTask + " " + c.tasks); return true; }
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_SWORD)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, c.getX(), c.getY(), c.getZ(), s); it.setDeltaMovement(0, 0, 0); it.setNoPickUpDelay(); level.addFreshEntity(it); }
+            s2328Drop = t[0]; return true;
+        }
+        int dt = t[0] - s2328Drop;
+        if (s2328Armor < 0 && c.getItemBySlot(HEAD).is(Items.DIAMOND_HELMET) && c.getItemBySlot(CHEST).is(Items.DIAMOND_CHESTPLATE) && c.getItemBySlot(LEGS).is(Items.DIAMOND_LEGGINGS)) s2328Armor = dt;
+        if (s2328Sword < 0 && c.getMainHandItem().is(Items.DIAMOND_SWORD)) s2328Sword = dt;
+        if ((s2328Armor < 0 || s2328Sword < 0) && dt < 200 && s2328Z.isAlive()) return true;
+        int armor = c.getArmorValue(); String hand = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.getMainHandItem().getItem()).getPath(), pack = "" + c.getInventory().countItem(Items.DIAMOND_CHESTPLATE) + " chestplate(s) in his pack";
+        s2328Z.discard(); s2328Z = null; com.claudemod.entity.life.CombatLog.closeNow(c);
+        String line = ""; try { for (String l : java.nio.file.Files.readAllLines(java.nio.file.Path.of("logs/latest.log"))) if (l.contains("[Claude combat] fight #")) line = l; } catch (Exception e) { line = "unread: " + e; }
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20);
+        check(s2328Armor >= 0 && s2328Armor <= 40, "the diamond helmet, chestplate and leggings at his feet mid-fight: " + (s2328Armor < 0 ? "not all on in 10 s (armor " + armor + ", " + pack + ")" : "on after " + s2328Armor + " ticks (2 s at most)"));
+        check(s2328Sword >= 0, "the diamond sword picked up mid-fight never came into his hand in 10 s: " + hand);
+        String said = line.replaceAll(".*(armor [^|]*)\\|.*", "$1");
+        check(line.contains("armor 2->19, diamond_axe->diamond_sword"), "the fight's summary doesn't say the armor and hand that changed in it (armor 2 at its start, 19 at its end; the axe at the first swing, the sword at the end): " + said);
+        pass(stage, t, "the armor on " + s2328Armor + " ticks after the pickup, the sword in hand at " + s2328Sword + ", the summary: " + said);
+        return true;
+    }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

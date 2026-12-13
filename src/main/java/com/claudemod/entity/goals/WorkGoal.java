@@ -2148,6 +2148,43 @@ public class WorkGoal extends Goal {
      * planned way (digging allowed: a player tunnels to ore, towers under a block overhead, bridges a gap; his mine's shell, his
      * house and farm stay walls) to a cell within reach, then the block, then any tower back down. No way: one line, marked off.
      */
+    /**
+     * His own column of temp blocks standing on the ground, its top over his reach from beside it: the player's way, a tower of his
+     * beside it till its top is in reach, the column from its top as each block comes in reach, his tower under his feet a block at a
+     * time on the way down (each a 1-block drop). Never block by block from the ground: live 19:42 12-12 World 20 the house job's
+     * take-down walked at a 48-high birch tower by his house from the ground, every block over his reach "no way to it", the next
+     * "the way to it puts 1 block(s) down": left standing (stage 2320). False: not that (not his, not on the ground, short enough to
+     * take from beside it, nowhere to tower, nothing to tower with, or one go at it in the last 30 s).
+     * shortcut: a straight column only; a tower that steps sideways as it rises (the live one stepped 3-4 cells by its top) still goes the old ways; upgrade: a ladder that follows the stack.
+     */
+    private BlockPos columnFoot; private int columnTick = -100000;
+    private boolean takeColumnDown(BlockPos pos) {
+        ServerLevel level = (ServerLevel) g.level();
+        if (!com.claudemod.entity.life.TempLedger.has(g, pos)) return false;
+        BlockPos bot = pos, top = pos;
+        while (com.claudemod.entity.life.TempLedger.has(g, bot.below()) && solidAt(level, bot.below())) bot = bot.below();
+        while (com.claudemod.entity.life.TempLedger.has(g, top.above()) && solidAt(level, top.above())) top = top.above();
+        BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
+        if (!solidAt(level, bot.below()) || Math.abs(feet.getY() - bot.getY()) > 1 || scaffoldBlock().isEmpty()) return false;
+        if (bot.equals(columnFoot) && g.tickCount - columnTick < 20 * 30) return false; // (a take-down cut short: the old ways, not this again)
+        BlockPos s = null;
+        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos q = bot.relative(d); if (!standable(level, q)) continue; boolean open = true;
+            for (int y = q.getY() + 2; open && y <= top.getY(); y++) open = !solidAt(level, new BlockPos(q.getX(), y, q.getZ()));
+            if (open && (s == null || q.distSqr(feet) < s.distSqr(feet))) s = q.immutable(); }
+        int k = s == null ? 0 : top.getY() - 4 - s.getY(); // his feet 4 under its top: the top in reach (his eyes 1.62 up, a block across)
+        if (k <= 0) return false;
+        columnFoot = bot.immutable(); columnTick = g.tickCount;
+        java.util.List<Task> way = new java.util.ArrayList<>(); way.add(new Task.GoTo(s, 0.4)); way.add(new Task.Pillar(k));
+        int next = top.getY();
+        for (int f = s.getY() + k; f >= s.getY(); f--) {
+            for (; next >= Math.max(bot.getY(), f - 2); next--) way.add(new Task.Break(new BlockPos(bot.getX(), next, bot.getZ()))); // what's in reach from here, top down
+            if (f > s.getY()) way.add(new Task.Break(new BlockPos(s.getX(), f - 1, s.getZ()))); // then his tower's top under his feet: a block down
+        }
+        way.add(new Task.Pickup(60));
+        for (int i = way.size() - 1; i >= 0; i--) g.tasks.addFirst(way.get(i));
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} column at {} ({} high, its top {} up): a tower of {} beside it at {}, the column from its top as it comes in reach, his tower under his feet on the way down (WorkGoal.takeColumnDown)", name(level.getBlockState(pos)), bot.toShortString(), top.getY() - bot.getY() + 1, top.getY() - feet.getY(), k, s.toShortString());
+        return true;
+    }
     private int diveAir = 300, approachAtTick; private boolean eyesUnder; private BlockPos approachAt; // (the dive's air and the block the way was for: the breath rule's word back to the dig)
     private boolean approach(BlockPos pos) {
         if (ticks == 1) approachTries = 0;
@@ -2160,6 +2197,7 @@ public class WorkGoal extends Goal {
         }
         if (ticks % 6 != 1) return false; // re-think a few times a second, not every tick (pathfinding is costly)
         if (++approachTries > 3) { { var c0 = com.claudemod.entity.life.Stall.diagnose(g, pos, 3.2); g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, pos, g.tickCount, g.blockPosition(), c0.reason(), c0.detail(), c0.mob()); g.attempts.bandaid("the approach gave up after 3 re-plans at " + pos.toShortString() + ": " + c0.say()); } com.claudemod.ClaudeMod.LOGGER.info("[Claude life] gave up reaching {} (he's at {})", pos.toShortString(), g.blockPosition().toShortString()); return true; }
+        if (takeColumnDown(pos)) return true; // his own column over his reach: up beside it and down it, never block by block from the ground
         BlockPos spot = standSpotBeside(pos); // never path "into" a solid block (vanilla would aim at the air above it)
         var path = g.getNavigation().createPath(spot, spot.equals(pos) ? (int) REACH - 1 : 1);
         boolean roundabout = path != null && path.canReach() && path.getNodeCount() > 2 * Math.sqrt(g.blockPosition().distSqr(pos)) + 8; // a walk round much longer than the line to it: the planned way below prices the digs in the line against it (D2D reviews 215644-146, 195746-142, live 21:55 and 19:56 11-11: 26 nodes round for a block 4 off, 20 east and back for one 7 under; stage 1580)
@@ -2978,7 +3016,7 @@ public class WorkGoal extends Goal {
         for (Task q : g.tasks) {
             if (++i > 80) break;
             BlockPos qp = q instanceof Task.Place p ? p.pos() : q instanceof Task.Break b ? b.pos() : null;
-            if (qp != null && qp.distSqr(g.blockPosition()) <= 6 * 6 && !(q instanceof Task.Break && com.claudemod.entity.life.Watchdog.hiddenOre(g.level(), qp))) { // (ore still walled in waits for the dig that opens it)
+            if (qp != null && qp.distSqr(g.blockPosition()) <= 6 * 6 && !(q instanceof Task.Break && com.claudemod.entity.life.Watchdog.hiddenOre(g.level(), qp)) && !(q instanceof Task.Break && com.claudemod.entity.life.TempLedger.has(g, qp.above()) && solidAt((ServerLevel) g.level(), qp.above()))) { // (a stack of his comes down from its top: its foot pulled ahead of its top left the top floating out of reach, live 19:42 12-12, stage 2320) // (ore still walled in waits for the dig that opens it)
                 g.tasks.remove(q);
                 g.tasks.addFirst(q);
                 return;
@@ -8950,7 +8988,7 @@ public class WorkGoal extends Goal {
     /** Towering up like a player: jump, and place a block under himself while in the air. Or mine the pillar back down. */
     private boolean doPillar(Task.Pillar t) {
         ServerLevel level = (ServerLevel) g.level();
-        if (ticks == 1) { pillarDone = 0; pillarPhase = 0; }
+        if (ticks == 1) { pillarDone = 0; pillarPhase = 0; pillarStepTick = 0; }
         if (ticks == 1 && t.steps() >= 2 && g.tasks.peekFirst() instanceof Task.Attack) { /* (2 up: out of their reach; a 1-up tower is for reaching up, a golem's head: stage 687) */ // a tower to fight from: 2 up from the highest floor a mob stands on beside it, not from his own cell (D2D death 11:33:46 11-12: "from 2 up a pillar" in a dip, the hoglin on the floor beside it one higher reached him, 16 -> 1; stage 1660)
             BlockPos f0 = g.blockPosition(); int beside = 0;
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; for (int dy = 3; dy >= 1; dy--) { BlockPos n0 = f0.offset(dx, dy, dz); if (level.getBlockState(n0).getCollisionShape(level, n0).isEmpty() && !level.getBlockState(n0.below()).getCollisionShape(level, n0.below()).isEmpty()) { beside = Math.max(beside, dy); break; } } }
@@ -9004,7 +9042,7 @@ public class WorkGoal extends Goal {
         if (block.isEmpty() || !g.hold(block)) { dbg("nothing to tower with (" + block + ")"); return true; }
         boolean swimming = g.isInWater(); // in water (deep, or a jump out of ankle-deep): swim up, a block in under him
         if (pillarPhase == 0) {
-            if (!g.onGround() && !swimming) { if (ticks > 60) dbg("never landed"); return ticks > 60; } // never landed (a ladder...): give up towering
+            if (!g.onGround() && !swimming) { if (ticks - pillarStepTick > 60) dbg("never landed"); return ticks - pillarStepTick > 60; } // never landed (a ladder...): give up towering
             pillarFeet = g.blockPosition();
             if (swimming && level.getFluidState(pillarFeet).isEmpty() && level.getBlockState(pillarFeet).canBeReplaced() && !level.getFluidState(pillarFeet.below()).isEmpty()) pillarFeet = pillarFeet.below(); // (bobbing just out of the water: the block goes in the water's top cell under him, never in the air over it with only water to set it on, stage 1436)
             if (pillarDone > 0 && t.steps() > 0 && digInAt != null && digInTasks != null && !digInTasks.isEmpty() && digInTasks.get(0) == t && (pillarFeet.getX() != digInAt.getX() || pillarFeet.getZ() != digInAt.getZ())) { // knocked off his cover's tower partway up: the next block would go where he landed, a pole beside it, and the walls and lid were planned round its top; the cover isn't there, so it's chosen again (D2D 1059, live 20:29-20:33 11-07: an arrow put him 2 off at 1 up, the hut's Places walked at its top from below, "clearing them" 179 times, shot dead on the stub)
@@ -9062,7 +9100,7 @@ public class WorkGoal extends Goal {
         if (!high) { dbg("in the cell:" + (inCell.isEmpty() ? " none" : inCell) + "; jump too low y=" + g.getY() + " feet=" + pillarFeet.getY() + " jumping=" + g.jumpInput() + " jump taken by " + com.claudemod.entity.body.Controls.jumpTakenBy(g) + " delay=" + g.jumpDelay() + " ground=" + g.onGround() + " sneak=" + g.isShiftKeyDown() + " dy=" + g.getDeltaMovement().y + " ticks=" + pillarTicks + " holding=" + g.getMainHandItem() + " above: " + level.getBlockState(g.blockPosition().above()).getBlock() + "/" + level.getBlockState(g.blockPosition().above(2)).getBlock() + "/" + level.getBlockState(g.blockPosition().above(3)).getBlock()); return true; } // the jump didn't make it (low ceiling, slab...): give up towering
         // right click the top of the block he jumped off: the new block goes where his feet were
         boolean already = !level.getBlockState(pillarFeet).getCollisionShape(level, pillarFeet).isEmpty() && level.getBlockState(pillarFeet).isFaceSturdy(level, pillarFeet, Direction.UP); // landed on something there anyway (a floor on top: an open trapdoor's wall is none, review 305)
-        if (already) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tower at {}: {} there already, up a level without a block of his (y {}) (WorkGoal.doPillar)", pillarFeet.toShortString(), name(level.getBlockState(pillarFeet)), String.format("%.2f", g.getY())); pillarDone++; pillarPhase = 0; return pillarDone >= t.steps(); } // up a level either way (not his block to take down)
+        if (already) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tower at {}: {} there already, up a level without a block of his (y {}) (WorkGoal.doPillar)", pillarFeet.toShortString(), name(level.getBlockState(pillarFeet)), String.format("%.2f", g.getY())); pillarDone++; pillarPhase = 0; pillarStepTick = ticks; return pillarDone >= t.steps(); } // up a level either way (not his block to take down)
         if (!level.getFluidState(pillarFeet).isEmpty()) g.placeAt(pillarFeet, pillarItem); // in water: against the side walls (or whatever's under it)
         else g.useOn(pillarFeet.below(), Direction.UP);
         if (level.getBlockState(pillarFeet).getCollisionShape(level, pillarFeet).isEmpty()) { // the game didn't take it (yet): click again next tick, jump again if he lands
@@ -9077,7 +9115,7 @@ public class WorkGoal extends Goal {
         if (comesDown && !com.claudemod.entity.life.PitGuard.isCap(g, pillarFeet) && !(com.claudemod.director.ClaudeLife.isMineCell(g, pillarFeet.above()) && !com.claudemod.director.ClaudeLife.isMineCell(g, pillarFeet))) // (a tower up out of the hole his PitGuard is closing is the cap's fill, his build: on the list mid-chop, the next chop dug at the cap, review 372, stage 1218)
             { g.pillarBlocks.remove(pillarFeet); g.pillarBlocks.addFirst(pillarFeet.immutable()); }
         pillarDone++;
-        pillarPhase = 0;
+        pillarPhase = 0; pillarStepTick = ticks;
         return pillarDone >= t.steps();
     }
 
@@ -9119,7 +9157,7 @@ public class WorkGoal extends Goal {
                 && g.getBlockX() == digInAt.getX() && g.getBlockZ() == digInAt.getZ() && g.getBlockY() >= digInAt.getY() + 2;
     }
 
-    private int pillarTicks, holdTicks;
+    private int pillarTicks, holdTicks, pillarStepTick; // (pillarStepTick: when his last block went in; the landing wait counts from it, not from the tower's start: a Pillar(15) stopped at 7, "never landed" on his way down onto the 7th block, stage 2320)
     private net.minecraft.world.item.Item pillarItem;
 
     private void dbg(String s) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] stopped towering: {}", s); }

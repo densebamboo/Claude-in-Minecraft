@@ -11528,6 +11528,7 @@ public final class ClaudeBodyTest {
             case 1748: return st1748(stage, t, c, h, level, mock);
             case 2318: return st2318(stage, t, c, h, level, mock);
             case 2319: return st2319(stage, t, c, h, level, mock);
+            case 2320: return st2320(stage, t, c, h, level, mock);
             case 2317: return st2317(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
@@ -46825,6 +46826,46 @@ public final class ClaudeBodyTest {
         check(over == 0, over + " block(s) of his out over the drop (first " + first + "); last: " + last);
         check(frame >= 10, "his frame at " + po.toShortString() + ": " + frame + " obsidian in it after " + (t[0] - s2319T) / 20 + " s; last: " + last);
         pass(stage, t, "the frame on the level ground at " + po.toShortString() + " along " + along.getName() + ", none of it on his cap, nothing out over the drop");
+        return true;
+    }
+    /** Stage 2320 (live World 20, 12-12: a phantom fight 17:12-17:35 towered him to y 116 in birch logs beside his house; at 19:42 the house job's "taking my scaffold down (71 block(s))" walked at each block from the ground: "can't get at 267, 115, -205 from 253, 67, -202 (no way to it, digging allowed): leaving it" for every block over his reach, the next "the way to it puts 1 block(s) down, each one more to take up: left standing" (WorkGoal.approach); two tall columns still stood at 00:20 12-13). His own 20-high birch pillar beside him on flat ground and the job to take it down: every block of it comes down, him back on the ground unhurt, at a player's pace. */
+    private static int s2320T, s2320Set; private static float s2320Low;
+    private static boolean st2320(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42320, 180, 42320), col = o.offset(2, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { scenarioReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); s2320T = 0; s2320Set = 0; s2320Low = 20; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 10);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, 15, -10), o.offset(10, 26, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.DIRT, 32)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no");
+            for (int y = 0; y < 20; y++) { level.setBlock(col.above(y), Blocks.BIRCH_LOG.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, col.above(y), Blocks.BIRCH_LOG.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
+            s2320Set = t[0];
+        }
+        if (s2320Set == 0) return true;
+        if (t[0] == s2320Set + 20) { // the job's take-down, as WatchBuild.verify queues it: his scaffold top down, then the pickup
+            check(com.claudemod.entity.life.TempLedger.has(c, col.above(19)) && com.claudemod.entity.life.TempLedger.has(c, col), "setup: his pillar isn't on his ledger");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (int y = 19; y >= 0; y--) { c.attempts.of(com.claudemod.entity.life.Attempts.Kind.BREAK).remove(col.above(y)); c.tasks.add(new Task.Break(col.above(y))); }
+            c.tasks.add(new Task.Pickup(60)); s2320T = t[0];
+        }
+        if (s2320T == 0) return true;
+        s2320Low = Math.min(s2320Low, c.getHealth());
+        int left = 0; for (int y = 0; y < 20; y++) if (!level.getBlockState(col.above(y)).isAir()) left++;
+        boolean idle = c.currentTask == null && c.tasks.isEmpty() && t[0] - s2320T > 20;
+        if (!idle && t[0] - s2320T < 20 * 150) return true;
+        int secs = (t[0] - s2320T) / 20; String q = c.currentTask + " " + c.tasks; boolean ground = c.onGround() && c.getBlockY() == o.getY(); BlockPos at = c.blockPosition();
+        int stray = 0; for (BlockPos p : BlockPos.betweenClosed(o.offset(-4, 0, -4), o.offset(6, 24, 4))) if (!level.getBlockState(p).isAir()) stray++;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+        check(left == 0, "his 20-high pillar: " + left + " block(s) of it left standing after " + secs + " s (" + (q.length() > 200 ? q.substring(0, 200) : q) + "); last: " + c.lastSkillLine);
+        check(stray == 0, "his pillar down, but " + stray + " block(s) of his left standing round it");
+        check(ground, "his pillar down, him not on the ground: at " + at.toShortString());
+        check(s2320Low >= 20, "his pillar down, him hurt on the way: lowest " + s2320Low + " HP");
+        check(secs <= 50, "his pillar down in " + secs + " s: slower than a player");
+        pass(stage, t, "his 20-high pillar down in " + secs + " s, him on the ground at " + at.toShortString() + " unhurt");
         return true;
     }
     private static int s1828Seen;

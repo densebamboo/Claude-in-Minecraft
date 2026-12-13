@@ -13148,6 +13148,10 @@ public final class ClaudeLife {
         if (b == null || b.isEmpty() || g.isSleeping() || g.getHealth() < 10 || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;
         if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return;
         int r = b.rowOf(g.blockPosition()); if (r < 0) r = b.rowOf(g.blockPosition().above()); if (r < 0) return;
+        if (b.rows().get(r).first().getY() < MineBlueprint.floorY(level)) { // a row of his under his mine's floor (-58): off his plan, the face up to the last row at or above it, no upkeep down there (live 15:31-15:37 12-12 World 20: his face at -60 and a flat on at -60, bedrock specks trimming it again and again; stage 2308)
+            final int r0 = r; boolean cut = b.trimToDug(level); if (cut) bpSync(g); nookSay(g, "floorTrim" + r0, "[Claude life] his mine's row " + r0 + " is under his mine's floor y " + MineBlueprint.floorY(level) + ": " + (cut ? "the blueprint ends above it (" : "not trimmed (") + b.lastTrimWhy + "), no upkeep there (ClaudeLife.bpIntegrity)");
+            return;
+        }
         for (BlockPos f : b.rows().get(r).feet()) for (int y = 0; y < 2; y++) if (level.getBlockState(f.above(y)).is(Blocks.BEDROCK)) { // a row of his dug into the bedrock: never fixed (its walkway can't be cleared), the blueprint ends above it; the upkeep there looped for over an hour, falls, climbs, "bedrock in the way, going round" (live 13:55-15:19 12-12 World 20, rows 134-138; stage 2307)
             final int r0 = r; if (b.trimToDug(level)) { bpSync(g); nookSay(g, "bedrockTrim" + r0, "[Claude life] his mine's row " + r0 + " has bedrock in its walkway: the blueprint ends above it (" + b.lastTrimWhy + "), the rows below left be (ClaudeLife.bpIntegrity)"); }
             return;
@@ -13305,7 +13309,7 @@ public final class ClaudeLife {
             }
             int wet = 0; for (BlockPos q : BlockPos.betweenClosed(next.offset(-1, -1, -1), next.offset(1, b.height, 1))) if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER)) wet++;
             if (wet > 12) { why = "water ahead: sealed row by row, not an endless pivot"; ClaudeMod.LOGGER.info("[Claude mine] water ahead at {}: continuing with a sealed tunnel (ClaudeLife.bpDigDown)", next.toShortString()); }
-            b.extend(level);
+            if (b.extend(level) == null) { why = "its face is under my mine's floor y " + MineBlueprint.floorY(level); break; }
         }
         if (target.equals("cobble")) b.targetY = keptTarget; // (the level on file is the trip's, untouched by the errand)
         bpSync(g);
@@ -13610,7 +13614,7 @@ public final class ClaudeLife {
         for (int i = 0; i < length; i++) {
             BlockPos next = b.nextStart(false); Direction d = b.exitDir();
             if (lavaNear(g, level, next) || lavaNear(g, level, next.relative(d))) { Direction t = d.getClockWise(); if (lavaNear(g, level, next.relative(t, 2))) t = d.getCounterClockWise(); b.turn(t); why = "lava ahead: a landing and a turn " + t.getName(); break; }
-            b.extend(level);
+            if (b.extend(level) == null) { why = "its face is under my mine's floor y " + MineBlueprint.floorY(level); break; }
         }
         if (why == null && b.branchEvery > 0 && b.lastMain() != null && b.lastMain().kind == MineBlueprint.Kind.FLAT) {
             int lastMain = -1; List<MineBlueprint.Row> rs = b.rows(); for (int i = 0; i < rs.size(); i++) if (b.segments.get(rs.get(i).segment()).kind != MineBlueprint.Kind.BRANCH && b.segments.get(rs.get(i).segment()).kind != MineBlueprint.Kind.RUN) lastMain = i;

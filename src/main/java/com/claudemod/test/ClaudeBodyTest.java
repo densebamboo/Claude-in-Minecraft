@@ -1707,15 +1707,15 @@ public final class ClaudeBodyTest {
                     case 78 -> { // blueprint: a cave under the next steps: flat rows across it with floor and walls built, the cave itself left alone, the stairs resumed on the far side
                         if (t[0] == 1) { resetLoot(c, mock[0]); idleSince = 0; }
                         if (t[0] == 10) {
-                            buildStairs(h, 0);
-                            for (int k = 6; k <= 10; k++) for (int z = 6; z <= 7; z++) for (int hh = 0; hh < 4; hh++) h.setBlock(stairFeet(k, z).above(hh), Blocks.STONE); // the stairs end at step 5
-                            for (int x = 8; x <= 11; x++) for (int z = 3; z <= 10; z++) for (int yy = -4; yy <= 5; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.AIR); // the cave: 4 wide, under where steps 7-10 would go
+                            buildStairs(h, 0, 3); // (lifted 3: at the template's height the far-side stairs went to feet -61, a real world's bedrock layers under his mine's floor -58; the stage's own stone stood in for the bedrock)
+                            for (int k = 6; k <= 10; k++) for (int z = 6; z <= 7; z++) for (int hh = 0; hh < 4; hh++) h.setBlock(stairFeet(k, z).above(3 + hh), Blocks.STONE); // the stairs end at step 5
+                            for (int x = 8; x <= 11; x++) for (int z = 3; z <= 10; z++) for (int yy = -1; yy <= 8; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.AIR); // the cave: 4 wide, under where steps 7-10 would go
                             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 4));
                             c.setHealth(20); c.getFoodData().setFoodLevel(20);
                             c.prefs.put("mine_model", "blueprint"); c.prefs.put("torches_while_digging", "no");
-                            var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 6; c.blueprint = b;
+                            var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6).above(3)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 6; c.blueprint = b;
                             com.claudemod.director.ClaudeLife.bpSync(c);
-                            BlockPos at = h.absolutePos(stairFeet(5, 6)); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                            BlockPos at = h.absolutePos(stairFeet(5, 6).above(3)); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
                             ClaudeMod.LOGGER.info("[Claude test] stage 78 dig_down over a cave -> {}", com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "dig_down", "cobble", 8));
                             ClaudeMod.LOGGER.info("[Claude test] stage 78 blueprint: {}", c.blueprint);
                         }
@@ -1725,10 +1725,10 @@ public final class ClaudeBodyTest {
                             if (done && t[0] > 40 && t[0] - idleSince > 80) { // (a full integrity tick after the last task: it re-walls anything a walk dug through)
                                 var b = c.blueprint; StringBuilder kinds = new StringBuilder(); for (var s : b.segments) kinds.append(s.kind.name().charAt(0));
                                 check(kinds.toString().contains("SFS"), "cave crossing: expected stairs, a flat run, stairs; got " + b);
-                                for (int x = 8; x <= 11; x++) for (int z = 6; z <= 7; z++) { check(!h.getBlockState(new BlockPos(x, 1, z)).isAir(), "cave crossing: no floor under the flat run at " + x + "," + z); for (int yy = 2; yy <= 4; yy++) check(h.getBlockState(new BlockPos(x, yy, z)).isAir(), "cave crossing: the flat run isn't open at " + x + "," + yy + "," + z); }
-                                for (int x = 8; x <= 11; x++) for (int yy = 2; yy <= 4; yy++) { check(!h.getBlockState(new BlockPos(x, yy, 5)).isAir(), "cave crossing: left wall open at " + x + "," + yy); check(!h.getBlockState(new BlockPos(x, yy, 8)).isAir(), "cave crossing: right wall open at " + x + "," + yy); }
-                                check(h.getBlockState(new BlockPos(9, -2, 4)).isAir() && h.getBlockState(new BlockPos(10, 3, 9)).isAir(), "cave crossing: the cave got sealed instead of walled off");
-                                check(h.getBlockState(new BlockPos(12, 1, 6)).isAir() && h.getBlockState(new BlockPos(12, 2, 6)).isAir(), "cave crossing: the stairs didn't resume on the far side");
+                                for (int x = 8; x <= 11; x++) for (int z = 6; z <= 7; z++) { check(!h.getBlockState(new BlockPos(x, 4, z)).isAir(), "cave crossing: no floor under the flat run at " + x + "," + z); for (int yy = 5; yy <= 7; yy++) check(h.getBlockState(new BlockPos(x, yy, z)).isAir(), "cave crossing: the flat run isn't open at " + x + "," + yy + "," + z); }
+                                for (int x = 8; x <= 11; x++) for (int yy = 5; yy <= 7; yy++) { check(!h.getBlockState(new BlockPos(x, yy, 5)).isAir(), "cave crossing: left wall open at " + x + "," + yy); check(!h.getBlockState(new BlockPos(x, yy, 8)).isAir(), "cave crossing: right wall open at " + x + "," + yy); }
+                                check(h.getBlockState(new BlockPos(9, 1, 4)).isAir() && h.getBlockState(new BlockPos(10, 6, 9)).isAir(), "cave crossing: the cave got sealed instead of walled off");
+                                check(h.getBlockState(new BlockPos(12, 4, 6)).isAir() && h.getBlockState(new BlockPos(12, 5, 6)).isAir(), "cave crossing: the stairs didn't resume on the far side");
                                 pass(stage, t, "crossed the cave flat and floored, walled off, stairs again beyond it (" + t[0] + " ticks): " + b);
                             }
                             else if (t[0] >= 4000) { ClaudeMod.LOGGER.error("[Claude test] SOFT FAIL stage 78 (cave crossing): " + c.blueprint + " at=" + c.blockPosition() + " tasks=" + c.tasks + " skills=" + c.skillQueue + " last=" + c.lastSkillLine); c.tasks.clear(); c.dropCurrent = true; c.skillQueue.clear(); pass(stage, t, "(soft) cave crossing not verified"); }
@@ -1759,25 +1759,25 @@ public final class ClaudeBodyTest {
                     case 80 -> { // blueprint: a turn is exactly a width x width landing, the new rows contiguous with it, nothing offset, nothing dug past it
                         if (t[0] == 1) resetLoot(c, mock[0]);
                         if (t[0] == 10) {
-                            buildStairs(h, 0);
-                            for (int k = 7; k <= 10; k++) for (int z = 6; z <= 7; z++) for (int hh = 0; hh < 4; hh++) h.setBlock(stairFeet(k, z).above(hh), Blocks.STONE); // the stairs end at step 6
+                            buildStairs(h, 0, 3); // (lifted 3, as 78: at the template's height its turned rows stepped down to feet -60, a real world's bedrock layers under his mine's floor -58)
+                            for (int k = 7; k <= 10; k++) for (int z = 6; z <= 7; z++) for (int hh = 0; hh < 4; hh++) h.setBlock(stairFeet(k, z).above(3 + hh), Blocks.STONE); // the stairs end at step 6
                             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.BREAD, 4));
                             c.setHealth(20); c.getFoodData().setFoodLevel(20);
                             c.prefs.put("mine_model", "blueprint"); c.prefs.put("torches_while_digging", "no");
-                            var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 7; c.blueprint = b;
+                            var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6).above(3)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 7; c.blueprint = b;
                             b.turn(net.minecraft.core.Direction.SOUTH); b.extend(level); b.extend(level);
                             com.claudemod.director.ClaudeLife.bpSync(c);
-                            BlockPos at = h.absolutePos(stairFeet(6, 6)); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
+                            BlockPos at = h.absolutePos(stairFeet(6, 6).above(3)); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
                             int n = com.claudemod.director.ClaudeLife.bpReconcile(c, level, 0, b.rows().size() - 1, false);
                             ClaudeMod.LOGGER.info("[Claude test] stage 80 turn: {} tasks for {}", n, b);
                         }
                         if (t[0] > 10) {
                             boolean done = c.tasks.isEmpty() && c.currentTask == null;
                             if (done && t[0] > 40) {
-                                for (int x = 7; x <= 8; x++) for (int z = 6; z <= 7; z++) { check(!h.getBlockState(new BlockPos(x, 1, z)).isAir(), "turn: no floor under the landing at " + x + "," + z); for (int yy = 2; yy <= 5; yy++) check(h.getBlockState(new BlockPos(x, yy, z)).isAir(), "turn: the landing isn't open at " + x + "," + yy + "," + z); }
-                                for (int x = 7; x <= 8; x++) { for (int yy = 1; yy <= 4; yy++) check(h.getBlockState(new BlockPos(x, yy, 8)).isAir(), "turn: the first turned row isn't open at " + x + "," + yy + ",8"); for (int yy = 0; yy <= 3; yy++) check(h.getBlockState(new BlockPos(x, yy, 9)).isAir(), "turn: the second turned row isn't open at " + x + "," + yy + ",9"); }
-                                check(!h.getBlockState(new BlockPos(9, 2, 6)).isAir() && !h.getBlockState(new BlockPos(9, 2, 7)).isAir(), "turn: dug past the landing (offset)"); // (the landing starts on the last step, x 7-8: the user's turn rule)
-                                check(!h.getBlockState(new BlockPos(6, 1, 8)).isAir() && !h.getBlockState(new BlockPos(9, 1, 8)).isAir(), "turn: the turned row's walls are open");
+                                for (int x = 7; x <= 8; x++) for (int z = 6; z <= 7; z++) { check(!h.getBlockState(new BlockPos(x, 4, z)).isAir(), "turn: no floor under the landing at " + x + "," + z); for (int yy = 5; yy <= 8; yy++) check(h.getBlockState(new BlockPos(x, yy, z)).isAir(), "turn: the landing isn't open at " + x + "," + yy + "," + z); }
+                                for (int x = 7; x <= 8; x++) { for (int yy = 4; yy <= 7; yy++) check(h.getBlockState(new BlockPos(x, yy, 8)).isAir(), "turn: the first turned row isn't open at " + x + "," + yy + ",8"); for (int yy = 3; yy <= 6; yy++) check(h.getBlockState(new BlockPos(x, yy, 9)).isAir(), "turn: the second turned row isn't open at " + x + "," + yy + ",9"); }
+                                check(!h.getBlockState(new BlockPos(9, 5, 6)).isAir() && !h.getBlockState(new BlockPos(9, 5, 7)).isAir(), "turn: dug past the landing (offset)"); // (the landing starts on the last step, x 7-8: the user's turn rule)
+                                check(!h.getBlockState(new BlockPos(6, 4, 8)).isAir() && !h.getBlockState(new BlockPos(9, 4, 8)).isAir(), "turn: the turned row's walls are open");
                                 pass(stage, t, "a 2x2 landing and two rows south of it, nothing offset (" + t[0] + " ticks)");
                             }
                             else if (t[0] >= 2000) check(false, "turn: not done in 100 s: tasks=" + c.tasks + " at=" + c.blockPosition());
@@ -1785,21 +1785,7 @@ public final class ClaudeBodyTest {
                     }
                     case 81 -> { // blueprint: the record survives a save and a load, and an intact mine wants no fixes
                         if (t[0] == 1) resetLoot(c, mock[0]);
-                        if (t[0] == 10) {
-                            buildStairs(h, 0);
-                            var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 11; b.targetY = -2; b.torchEvery = 5; b.torchSide = "left";
-                            b.turn(net.minecraft.core.Direction.SOUTH); b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), net.minecraft.core.Direction.SOUTH, 6, null)); b.invalidate(); b.branchPair(b.rows().size() - 1, 4);
-                            var tag = b.toNbt(); var b2 = com.claudemod.entity.life.MineBlueprint.fromNbt(tag);
-                            check(b2.toString().equals(b.toString()), "reload: " + b2 + " != " + b);
-                            check(b2.rows().size() == b.rows().size() && b2.roles().size() == b.roles().size() && b2.targetY == -2 && b2.torchEvery == 5 && "left".equals(b2.torchSide), "reload: rows " + b2.rows().size() + "/" + b.rows().size() + " roles " + b2.roles().size() + "/" + b.roles().size());
-                            var intact = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6)), net.minecraft.core.Direction.EAST, 2, 4); intact.segments.get(0).n = 11;
-                            var fixes = intact.reconcile(level, 0, 10); fixes.removeIf(x -> x instanceof Task.WallTorch);
-                            check(fixes.isEmpty(), "reload: an intact staircase wanted " + fixes.size() + " fixes: " + fixes);
-                            check(intact.dugMainRows(level) == 11, "reload: dug rows " + intact.dugMainRows(level) + " of 11");
-                            h.setBlock(stairFeet(7, 6), Blocks.STONE); h.setBlock(stairFeet(7, 7), Blocks.STONE); // a flight joined onto rock: the record must stop there
-                            check(intact.dugMainRows(level) == 7 && intact.trimToDug(level) && intact.rows().size() == 7, "reload: the trim kept rows past the rock: " + intact);
-                            pass(stage, t, "the blueprint round-trips through NBT, wants nothing on an intact mine, and trims to what's dug");
-                        }
+                        if (t[0] == 10) st81Scene(stage, t, h, level); // (its own method: the stages' lambda is at the 64 KB limit)
                     }
                     case 82 -> { // robustness: strip_mine with a stone pick and no cobble: the kit's three cobble come out of the rock by him and the mine goes on; never pack -> collect -> strip_mine -> pack
                         if (t[0] == 1) { resetLoot(c, mock[0]); packLines = 0; lastLine = ""; }
@@ -2119,10 +2105,29 @@ public final class ClaudeBodyTest {
     /** Step k of the test staircase (heading east from x=1, feet at y=8, down one per step), column z (6 or 7). */
     private static BlockPos stairFeet(int k, int z) { return new BlockPos(1 + k, 8 - k, z); }
 
+    /** Stage 81's scene and checks (the blueprint record through NBT, an intact mine wanting nothing, the trim to what's dug). */
+    private static void st81Scene(int[] stage, int[] t, GameTestHelper h, ServerLevel level) {
+        buildStairs(h, 0, 4); // (lifted 4: at the template's height its steps 7-10 stood at feet -59..-62, a real world's bedrock layers, rows under his mine's floor -58 that are never his)
+        var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6)), net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 11; b.targetY = -2; b.torchEvery = 5; b.torchSide = "left";
+        b.turn(net.minecraft.core.Direction.SOUTH); b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), net.minecraft.core.Direction.SOUTH, 6, null)); b.invalidate(); b.branchPair(b.rows().size() - 1, 4);
+        var tag = b.toNbt(); var b2 = com.claudemod.entity.life.MineBlueprint.fromNbt(tag);
+        check(b2.toString().equals(b.toString()), "reload: " + b2 + " != " + b);
+        check(b2.rows().size() == b.rows().size() && b2.roles().size() == b.roles().size() && b2.targetY == -2 && b2.torchEvery == 5 && "left".equals(b2.torchSide), "reload: rows " + b2.rows().size() + "/" + b.rows().size() + " roles " + b2.roles().size() + "/" + b.roles().size());
+        var intact = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(stairFeet(0, 6).above(4)), net.minecraft.core.Direction.EAST, 2, 4); intact.segments.get(0).n = 11;
+        var fixes = intact.reconcile(level, 0, 10); fixes.removeIf(x -> x instanceof Task.WallTorch);
+        check(fixes.isEmpty(), "reload: an intact staircase wanted " + fixes.size() + " fixes: " + fixes);
+        check(intact.dugMainRows(level) == 11, "reload: dug rows " + intact.dugMainRows(level) + " of 11");
+        h.setBlock(stairFeet(7, 6).above(4), Blocks.STONE); h.setBlock(stairFeet(7, 7).above(4), Blocks.STONE); // a flight joined onto rock: the record must stop there
+        check(intact.dugMainRows(level) == 7 && intact.trimToDug(level) && intact.rows().size() == 7, "reload: the trim kept rows past the rock: " + intact);
+        pass(stage, t, "the blueprint round-trips through NBT, wants nothing on an intact mine, and trims to what's dug");
+    }
+
     /** A 2-wide, 4-tall staircase down 10 steps through solid stone; jog=1 shifts steps 8+ one block to the side. */
-    private static void buildStairs(GameTestHelper h, int jog) {
-        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int yy = -4; yy <= 13; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.STONE);
-        for (int k = 0; k <= 10; k++) for (int z = 6; z <= 7; z++) for (int hh = 0; hh < 4; hh++) h.setBlock(stairFeet(k, z + (k >= 8 ? jog : 0)).above(hh), Blocks.AIR);
+    private static void buildStairs(GameTestHelper h, int jog) { buildStairs(h, jog, 0); }
+    /** The same, lifted dy blocks (its steps 7-10 at feet -59..-62 stand in a real world's bedrock layers, under his mine's floor). */
+    private static void buildStairs(GameTestHelper h, int jog, int dy) {
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int yy = -4; yy <= 13 + dy; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.STONE);
+        for (int k = 0; k <= 10; k++) for (int z = 6; z <= 7; z++) for (int hh = 0; hh < 4; hh++) h.setBlock(stairFeet(k, z + (k >= 8 ? jog : 0)).above(dy + hh), Blocks.AIR);
     }
 
     /** What's wrong with the test staircase (null if every step is open, floored and roofed, with its walls in). */
@@ -11521,6 +11526,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2308: return st2308(stage, t, c, h, level, mock);
+            case 2309: return st2309(stage, t, c, h, level, mock);
             case 2307: return st2307(stage, t, c, h, level, mock);
             case 2306: return st2306(stage, t, c, h, level, mock);
             case 2305: return st2305(stage, t, c, h, level, mock);
@@ -46057,6 +46064,65 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+
+    /** Stage 2308: his mine works at feet y -58 and up (the world's floor + 6, the bedrock below it): rows under that leave his plan, the face comes up to the last row at or above it, and no new row goes on at a level under it. Live 15:31-15:37 12-12 World 20, after eb93ec31: his stairs had been dug to -60 with no bedrock in their walkway, so the plan kept them, his face at 248, -60, -338 and a flat on north at -60 (rows 151-152), bedrock specks round it trimming the plan again and again. The user: "he should stop at -58". Here: stairs from -50 to -60 and a flat of 6 at -60, bedrock under -60 and specks at -60 off the walkway, a diamond trip's level (-58), he stands in the flat: his upkeep leaves no row under -58 on his plan, the face at -58 and the next row at -58; an untrimmed copy of the plan puts no new row at -60. */
+    private static boolean st2308(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(7950, -50, 9000);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); c.prefs.put("torches_while_digging", "no"); c.pendingPatches.clear(); c.notches.clear(); c.landingCells.clear(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.teleportTo(o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5); c.fallDistance = 0; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 16) {
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 4); b.segments.get(0).n = 11; // (stairs -50 to -60)
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 6, null)); b.invalidate(); b.targetY = -58; // (a flat of 6 at -60, as live; a diamond trip's level)
+            int min = level.getMinBuildHeight();
+            for (int x = -3; x <= 24; x++) for (int z = -4; z <= 5; z++) for (int y = min; y <= o.getY() + 5; y++) { BlockPos q = new BlockPos(o.getX() + x, y, o.getZ() + z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : y <= min + 3 ? Blocks.BEDROCK : Blocks.DEEPSLATE).defaultBlockState(), 2); }
+            for (var e : b.roles().entrySet()) if (e.getValue() != com.claudemod.entity.life.MineBlueprint.Role.WALK && e.getKey().getY() == min + 4 && Math.floorMod(e.getKey().getX() + e.getKey().getZ(), 3) == 0) level.setBlock(e.getKey(), Blocks.BEDROCK.defaultBlockState(), 2); // (specks at -60 in its shell, as live; none in the walkway)
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); com.claudemod.director.ClaudeLife.bpSync(c);
+            BlockPos at = b.rows().get(b.rows().size() - 2).first(); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20) {
+            int floor = level.getMinBuildHeight() + 6; var copy = com.claudemod.entity.life.MineBlueprint.fromNbt(c.blueprint.toNbt()); // (untrimmed: its face at -60)
+            com.claudemod.director.ClaudeLife.bpIntegrityTest(c, level);
+            var b = c.blueprint; int low = Integer.MAX_VALUE; for (var r : b.rows()) low = Math.min(low, r.first().getY());
+            BlockPos face = b.face(), mf = c.mineFace; String plan = b.toString(); BlockPos next = b.extend(level), next2 = copy.extend(level);
+            String q0 = c.tasks.stream().limit(6).map(String::valueOf).toList().toString();
+            c.tasks.clear(); c.blueprint = null; c.prefs.remove("mine_model"); c.mineCells.clear(); c.stairStart = null; c.mineFace = null;
+            check(low >= floor, "rows of his mine below y " + floor + " still on his plan (lowest feet y " + low + "): " + plan + "; queued: " + q0);
+            check(face != null && face.getY() == floor && mf != null && mf.getY() == floor, "his face at " + face + " (mineFace " + mf + "): not the last row at y " + floor + ": " + plan);
+            check(next != null && next.getY() >= floor, "the next row of his trimmed plan at " + next + ": below y " + floor);
+            check(next2 == null || next2.getY() >= floor, "a new row from his face at -60 went on at " + next2 + ": below y " + floor);
+            pass(stage, t, "his mine kept at y " + floor + " and up: " + plan + "; next row at " + next.toShortString() + ", none from the old face at -60"); return true;
+        }
+        return true;
+    }
+
+    /** Stage 2309: his own fill in his mine's arch is its wall, never swapped for the arch block. Live 15:29-15:36 12-12 World 20, his mine's door at 248, 68, -202: his arch was cobblestone (his own patches), his mine had reached the diamond level so archBlock turned cobbled deepslate, and every pass by the door queued a Break+Place on each cobblestone cell of the arch: "breaking cobblestone queued by ClaudeLife.bpIntegrity ... queued again and refused" (his own patch: his wall stays) and "placing cobbled_deepslate ... gave up: the cell's filled already, cobblestone there", about 160 lines in 7 min. Here: a mine's door on flat ground, its stairs on the plan down to -54, its arch all cobblestone but one open roof cell, cobbled deepslate, cobblestone and an iron pick on him, he stands on its third step: his upkeep queues no dig of the arch's cobblestone and no place into a full cell, and the open cell gets its patch. */
+    private static boolean st2309(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(7950, 80, 9150);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); c.prefs.put("torches_while_digging", "no"); c.pendingPatches.clear(); c.notches.clear(); c.landingCells.clear(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.teleportTo(o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5); c.fallDistance = 0; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 16) {
+            var b = new com.claudemod.entity.life.MineBlueprint(o, net.minecraft.core.Direction.EAST, 2, 4); b.segments.get(0).n = 135; b.invalidate(); // (its stairs down to -54: past -50, the arch block is cobbled deepslate)
+            for (int x = -4; x <= 14; x++) for (int z = -4; z <= 5; z++) for (int y = -12; y <= 6; y++) { BlockPos q = o.offset(x, y, z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : y < -1 ? Blocks.STONE : y == -1 ? Blocks.GRASS_BLOCK : b.isArch(q) ? Blocks.COBBLESTONE : Blocks.AIR).defaultBlockState(), 2); } // (its arch all his cobblestone)
+            s2309Open = b.rows().get(1).first().above(b.rows().get(1).height()).immutable(); level.setBlock(s2309Open, Blocks.AIR.defaultBlockState(), 2); // (one hole in its roof)
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); com.claudemod.director.ClaudeLife.bpSync(c);
+            BlockPos at = b.rows().get(2).first(); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20) {
+            var b = c.blueprint; String arch = b.archBlock().toString();
+            com.claudemod.director.ClaudeLife.bpIntegrityTest(c, level);
+            String swaps = ""; boolean patched = false;
+            for (var k : c.tasks) { if (k instanceof com.claudemod.entity.life.Task.Break bk && b.isArch(bk.pos()) && level.getBlockState(bk.pos()).is(Blocks.COBBLESTONE)) swaps += " dig " + bk.pos().toShortString(); if (k instanceof com.claudemod.entity.life.Task.Place pk && !level.getBlockState(pk.pos()).canBeReplaced()) swaps += " place " + pk.item() + " into " + level.getBlockState(pk.pos()).getBlock().getName().getString() + " at " + pk.pos().toShortString(); if (k instanceof com.claudemod.entity.life.Task.Place pk && pk.pos().equals(s2309Open)) patched = true; }
+            String q0 = c.tasks.stream().limit(8).map(String::valueOf).toList().toString();
+            c.tasks.clear(); c.blueprint = null; c.prefs.remove("mine_model"); c.mineCells.clear(); c.stairStart = null; c.mineFace = null;
+            check(swaps.isEmpty(), "his cobblestone arch (the arch block " + arch + " now) re-skinned:" + swaps);
+            check(patched, "the hole in his arch at " + s2309Open.toShortString() + " got no patch; queued: " + q0);
+            pass(stage, t, "his cobblestone arch left as his wall, the hole in it patched (" + arch + ")"); return true;
+        }
+        return true;
+    }
+    private static BlockPos s2309Open;
 
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

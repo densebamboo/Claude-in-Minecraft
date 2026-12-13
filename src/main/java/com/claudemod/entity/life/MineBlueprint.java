@@ -232,15 +232,19 @@ public final class MineBlueprint {
     /** A structure's fixture that is no wall, floor or roof of his: a rail, a fence, a cobweb (a mineshaft's, where his mine runs through one). */
     static boolean fixture(BlockState s) { return s.getBlock() instanceof net.minecraft.world.level.block.BaseRailBlock || s.getBlock() instanceof net.minecraft.world.level.block.FenceBlock || s.is(net.minecraft.world.level.block.Blocks.COBWEB); }
     static Item filler(BlockPos p) { return p.getY() < 0 ? Items.COBBLED_DEEPSLATE : Items.COBBLESTONE; }
-    /** The arch (his mine's shell above the ground at the entrance) is built of one block only (the user): cobblestone, then deepslate once the mine reaches the diamond level. */
+    /** The arch (his mine's shell above the ground at the entrance) is built of one block only (the user): cobblestone, then deepslate once the mine reaches the diamond level, for what goes in new; his cobblestone or cobbled deepslate already in it stays (reconcile). */
     public boolean isArch(BlockPos q) { return entrance != null && q.getY() >= entrance.getY() && roleAt(q) != null && roleAt(q) != Role.WALK; }
     public Item archBlock() { for (Row r : rows()) if (r.first().getY() <= -50) return Items.COBBLED_DEEPSLATE; return Items.COBBLESTONE; }
+
+    /** The lowest feet y his mine works at: the world's floor + 6, y -58 in the overworld (the user: "he should stop at -58"; the bedrock lies from the floor to 4 up, -64 to -60). Rows under it are off his plan (dugMainRows), no step goes under it and no row goes on from under it. */
+    public static int floorY(ServerLevel level) { return level.getMinBuildHeight() + 6; }
 
     /** Can the stairs go on down from the cursor? The next step needs rock under it (a drop or a cave below means a flat run first). */
     public boolean canStepDown(ServerLevel level) {
         BlockPos s = nextStart(true);
         if (s == null) return false;
-        { Direction side = exitDir().getClockWise(); for (int w = 0; w < width; w++) for (int dy = 1; dy <= 2; dy++) if (level.getBlockState(s.relative(side, w).below(dy)).is(net.minecraft.world.level.block.Blocks.BEDROCK)) return false; } // bedrock in the next step's floor or just under it: no step down onto it, a flat run at this level (live 13:52 12-12 World 20: the stairs went on to -62 and his upkeep looped on the bedrock in their cells; stage 2303)
+        if (s.getY() < floorY(level)) return false; // his mine's floor: no step under -58, a flat run at this level (live 15:31 12-12 World 20: stairs to -60 where no bedrock lay in their walkway, then a flat on at -60 in the specks; stage 2308)
+        { Direction side = exitDir().getClockWise(); for (int w = 0; w < width; w++) if (level.getBlockState(s.relative(side, w).below()).is(net.minecraft.world.level.block.Blocks.BEDROCK)) return false; } // bedrock in the next step's floor: no step down onto it, a flat run at this level (its floor only: the bedrock zone is floorY's, and a look 2 down kept him at -57 over bedrock at -60, a third of the steps to the diamond level -58) (live 13:52 12-12 World 20: the stairs went on to -62 and his upkeep looped on the bedrock in their cells; stage 2303)
         if (solid(level, s.below()) && level.getBlockState(s.below()).isSolid()) return true;
         if (!level.getFluidState(s.below()).isEmpty() || !level.getFluidState(s.below(2)).isEmpty()) return false; // water or lava under the step: level across it
         return solid(level, s.below(2)); // one missing block under the step (a pocket, a loose block): down anyway, the floor patch fills it; a cave two or more deep is what a flat run is for (he went straight at four spots of his stairs to diamonds with rock a block further down)
@@ -249,6 +253,7 @@ public final class MineBlueprint {
     /** One more row on the main line: a step down when the rock allows it and the level isn't reached, else a flat cell. Returns the new row's feet. */
     public BlockPos extend(ServerLevel level) {
         Segment s = lastMain();
+        { BlockPos e0 = exit(); if (e0 != null && e0.getY() < floorY(level)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] blueprint: no new row from {}: under his mine's floor y {}; its face comes up to the last row at or above it when it's trimmed (MineBlueprint.extend)", e0.toShortString(), floorY(level)); return null; } } // (never on at a level under the floor: the face at -60 went on flat at -60, live 15:37 12-12 World 20; stage 2308)
         boolean atLevel = targetY != Integer.MIN_VALUE && exit() != null && exit().getY() <= targetY;
         boolean down = !atLevel && canStepDown(level);
         BlockPos st = nextStart(down);
@@ -374,7 +379,7 @@ public final class MineBlueprint {
                     if (r == null || r == Role.WALK || !seen.add(q)) continue;
                     BlockState qs = level.getBlockState(q);
                     if (fixture(qs) && !level.canSeeSky(q)) { dig.add(new Task.Break(q)); dig.add(new Task.Place(q, isArch(q) ? archBlock() : filler(q))); continue; } // a mineshaft's rail, fence or cobweb in his shell: out, then his patch, as a pair (a rail cell's fill was refused "rail there" every few seconds and the fence under his walk read as floor, ~20 s shuffles on it: live 11-10 at -86..-85,15..18,-366..-371, stage 1434)
-                    if (solid(level, q)) { if (ore(qs) && !kept().contains(q)) { dig.add(new Task.Break(q)); dig.add(new Task.MineVisibleOres(3)); dig.add(new Task.Pickup(100)); } /* (the ore path: the vein behind it and the drops before the patch; 05:01 a bare break, the rest of the lapis left in the wall and the drop with it) */ else if (isArch(q) && !qs.is(((net.minecraft.world.item.BlockItem) archBlock()).getBlock()) && (qs.is(net.minecraft.world.level.block.Blocks.COBBLESTONE) || qs.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE) || qs.is(net.minecraft.world.level.block.Blocks.ANDESITE) || qs.is(net.minecraft.world.level.block.Blocks.DIORITE) || qs.is(net.minecraft.world.level.block.Blocks.GRANITE) || qs.is(net.minecraft.world.level.block.Blocks.TUFF) || qs.is(net.minecraft.world.level.block.Blocks.DIRT))) { /* (his own fill only: the hill the arch runs into stays) */ dig.add(new Task.Break(q)); dig.add(new Task.Place(q, archBlock())); } /* one block at a time, out and straight back in, like a player: all the row's Breaks first left him on air outside his arch (04:03) */ continue; } // (an arch block of anything else, dirt or andesite or the old cobble once he is at the diamond level: swapped for the arch block) // ore in the shell: mined now, refilled on the next pass
+                    if (solid(level, q)) { if (ore(qs) && !kept().contains(q)) { dig.add(new Task.Break(q)); dig.add(new Task.MineVisibleOres(3)); dig.add(new Task.Pickup(100)); } /* (the ore path: the vein behind it and the drops before the patch; 05:01 a bare break, the rest of the lapis left in the wall and the drop with it) */ else if (isArch(q) && (qs.is(net.minecraft.world.level.block.Blocks.ANDESITE) || qs.is(net.minecraft.world.level.block.Blocks.DIORITE) || qs.is(net.minecraft.world.level.block.Blocks.GRANITE) || qs.is(net.minecraft.world.level.block.Blocks.TUFF) || qs.is(net.minecraft.world.level.block.Blocks.DIRT))) { /* (his own fill only: the hill the arch runs into stays) */ dig.add(new Task.Break(q)); dig.add(new Task.Place(q, archBlock())); } /* one block at a time, out and straight back in, like a player: all the row's Breaks first left him on air outside his arch (04:03) */ continue; } // (an arch block of dirt, andesite and the like: swapped for the arch block; his own fill, cobblestone or cobbled deepslate, is the arch's wall as it stands, whichever the arch block is now: re-skinned for cobbled deepslate once his mine reached -50, every pass by his door queued a Break+Place on each cobblestone cell, the Break refused as his own patch and the Place into the full cell, ~160 lines in 7 min, live 15:29-15:36 12-12 World 20; stage 2309) // ore in the shell: mined now, refilled on the next pass
                     if (com.claudemod.director.ClaudeLife.obsWorking(q)) continue; // (an obsidian run here: the cells he opens on purpose stay open till it's done)
                     Task place = new Task.Place(q, isArch(q) ? archBlock() : filler(q)); // the arch: the rows above ground get the same walls and roof as below (the user: "an extension of his mine on the surface"), floor first, walls bottom-up, the roof on the wall tops; the opening at the top is a walkway's face, never a shell cell, so it stays open
                     (r == Role.FLOOR ? floor : r == Role.CEILING ? ceil : wall).add(place);
@@ -427,6 +432,7 @@ public final class MineBlueprint {
         List<Row> main = new ArrayList<>(); for (Row r : rows()) if (segments.get(r.segment()).kind != Kind.BRANCH && segments.get(r.segment()).kind != Kind.RUN) main.add(r);
         for (int mi = 0; mi < main.size(); mi++) {
             Row r = main.get(mi);
+            if (r.first().getY() < floorY(level)) { lastTrimWhy += "stopped at row " + mi + " of " + main.size() + ": feet y " + r.first().getY() + ", under his mine's floor y " + floorY(level); return n; } // (rows under -58 are off his plan, dug or not: his face at -60 kept him in the bedrock specks, the plan trimmed again and again, live 15:31 12-12 World 20; stage 2308)
             boolean rock = rockRow(level, r);
             if (rock) { lastTrimWhy += "stopped at row " + mi + " of " + main.size() + ": rock (" + cells(level, r) + ")"; return n; } // (a flight joined onto rock: the record stops there, stage 81)
             // (rock: undug = natural rock at his feet across the row (a flight joined onto rock); a block he put in a dug row (a patch, a chest) or gravel that fell in leaves it his (one stray block in the stairs at 109, -22, 64 cut every row and branch past it off the record, and the branch mouths got walled))
@@ -452,6 +458,7 @@ public final class MineBlueprint {
         segments.removeIf(s -> (s.kind == Kind.BRANCH || s.kind == Kind.RUN) && s.n == 0);
         invalidate();
         int dug = dugMainRows(level);
+        { int floor = floorY(level), n0 = segments.size(); segments.removeIf(x -> (x.kind == Kind.BRANCH || x.kind == Kind.RUN) && x.start.getY() < floor); if (segments.size() < n0) { lastTrimWhy += "; " + (n0 - segments.size()) + " branch(es) or run(s) under y " + floor + " off the plan"; changed = true; invalidate(); } } // (a branch or run under his floor is no more his than the rows it hangs from)
         List<Row> rs = rows(); int mainCount = 0; Row first = null;
         for (Row r : rs) { if (segments.get(r.segment()).kind == Kind.BRANCH || segments.get(r.segment()).kind == Kind.RUN) continue; if (mainCount == dug) { first = r; break; } mainCount++; }
         if (first != null) { // the first undug main row: its segment is cut there and everything after it goes
@@ -491,7 +498,7 @@ public final class MineBlueprint {
             s.n++; invalidate();
             Row last = null; for (Row r : rows()) if (r.segment() == si && r.index() == s.n - 1) last = r;
             boolean lava = false; if (last != null) for (BlockPos f : last.feet()) for (BlockPos c : new BlockPos[] {f, f.above()}) if (level.getFluidState(c).is(net.minecraft.tags.FluidTags.LAVA)) lava = true;
-            if (last == null || lava || rockRow(level, last) || !passable(level, last.first()) || !passable(level, last.first().above())) { s.n--; invalidate(); break; }
+            if (last == null || last.first().getY() < floorY(level) || lava || rockRow(level, last) || !passable(level, last.first()) || !passable(level, last.first().above())) { s.n--; invalidate(); break; }
         }
         if (s.n == n0) return false;
         lastTrimWhy += (lastTrimWhy.isEmpty() ? "" : "; ") + "his " + s.kind.name().toLowerCase() + " " + s.dir.getName() + " regrown " + n0 + " -> " + s.n + " rows from the rock (a run or branch hung off nothing" + (orphaned() ? ", still does" : ", joined again") + ")";

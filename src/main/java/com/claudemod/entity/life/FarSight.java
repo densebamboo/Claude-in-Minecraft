@@ -278,7 +278,8 @@ public final class FarSight {
         if (best != null) { best.add(p, now); if (sg.strong && sg.sure && !best.sure) { best.sure = true; best.block = sg.label; } return best; }
         String id = sg.id, label = sg.label; boolean sure = sg.sure; List<BlockPos> with = new ArrayList<>();
         if (!sg.strong) {
-            if (!sg.house || underground(level, p)) { passed(g).add(p.asLong()); return null; } // (deep under the ground: a mine's or a mineshaft's, no village house; live 02:06-05:28 11-12 a mineshaft's planks at y 19-25 read as six villages, stage 1595)
+            if (!sg.house || underground(level, p)) { passed(g).add(p.asLong()); return null; }
+            for (var pl : level.players()) if (!(pl instanceof com.claudemod.entity.ClaudeEntity) && com.claudemod.context.PlayerProfile.placedBy(pl).contains(p)) { passed(g).add(p.asLong()); return null; } // (a player's own building: theirs, no village's; request bench 59, "maybe a village" off their hut) // (deep under the ground: a mine's or a mineshaft's, no village house; live 02:06-05:28 11-12 a mineshaft's planks at y 19-25 read as six villages, stage 1595)
             if (houseCells == null) houseCells = new HashMap<>();
             var hc = houseCells.computeIfAbsent(g.getUUID(), k -> new ArrayList<>());
             hc.removeIf(e -> now - e[1] > 20 * 60 || e[1] > now);
@@ -464,7 +465,7 @@ public final class FarSight {
         List<String> out = new ArrayList<>();
         for (Perception.Sighting s : pick) {
             BlockPos n = s.nearestCell(eye); int ago = Math.max(0, (g.tickCount - s.tick()) / 20);
-            out.add(s.block() + " (" + (s.sure() ? "" : "maybe ") + kindName(s.id()) + (weight(g, s) < 0 ? ", by your own chests: your own place or theirs" : "") + ") " + where(g, n) + " (" + s.size() + " block(s) of it seen, last " + (ago < 120 ? ago + " s" : ago / 60 + " min") + " ago; nearest block of it you saw " + n.getX() + " " + n.getY() + " " + n.getZ() + ")");
+            out.add(s.block() + " (" + (!s.sure() && s.id().equals("village") ? "a building only: no bell, villager or village path seen, so no village known there (maybe a player's)" : (s.sure() ? "" : "maybe ") + kindName(s.id())) + (weight(g, s) < 0 ? ", by your own chests: your own place or theirs" : "") + ") " + where(g, n) + " (" + s.size() + " block(s) of it seen, last " + (ago < 120 ? ago + " s" : ago / 60 + " min") + " ago; nearest block of it you saw " + n.getX() + " " + n.getY() + " " + n.getZ() + ")");
         }
         return String.join("; ", out) + ". To go to one: go_to with its kind (\"fortress\") or those coordinates";
     }

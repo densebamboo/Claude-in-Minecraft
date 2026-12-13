@@ -2117,6 +2117,9 @@ public final class ClaudeLife {
         if (r == null) r = Receiver.give(g, player, st); // (a give to another player by name, "diamond to Alex"; here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
+        if (r == null && st.skill().equals("look_in")) r = ChestLook.step(g, player, st); // (their chests opened and read out: request bench 57)
+        if (r == null && st.skill().equals("design_build")) r = FieldBuild.step(g, player, st); // (a small field their size where they are: request bench 55)
+        if (r == null && st.skill().equals("design_build")) r = PathBuild.step(g, player, st); // (a path between two places he knows: request bench 56)
         if (r == null && st.skill().equals("design_build")) r = Enclose.tryBuild(g, player, st); // (a wall or fence round their field: fitted to its exact cells; the house designer read "a 7 by 9 wall around my farm" as a 9 by 11 house, request bench 31 by chat)
         if (r == null && st.skill().equals("design_build") && g.level() instanceof ServerLevel sl1) r = designBuild(g, player, sl1, st); // (a build designed for the ask and its site: BuildSpec, Designer, WatchBuild's hands)
         if (r == null && st.skill().equals("when")) r = When.step(g, player, st); // (a standing rule of theirs: its steps queued each time what it names happens)
@@ -2895,6 +2898,7 @@ public final class ClaudeLife {
             }
             case "strip_mine": {
                 if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return "failed: my mine's in the overworld, not here in " + level.dimension().location().getPath(); /* (see ownMine) */
+                { String vis = oreInView(g, level, st, target, count); if (vis != null) return vis; }
                 if (bpMode(g)) { // Live Nov 4 00:18: a trip to the ore level is progress, not completion; smelting must wait for the requested ore too.
                     Item want = oreDrop(target); boolean countedOre = want != null && !st.where().equals("looked_at");
                     if (countedOre) { String away = oreAway(g, player, level, st, target, count, want); if (away != null) return away; } // far from home: his chests, his mine or a dig here, priced (stage 1992); else "done: already have N" with enough held (bag + chests)
@@ -10076,6 +10080,21 @@ public final class ClaudeLife {
             return "my " + target + " at " + there.toShortString() + " taken up for the build (it goes in there)"; }
         return null;
     }
+    /** The ore they want in his sight nearby: mined where it is, no trip and no trip's kit (request bench 51 by chat 12-13: "go get me some diamonds" with diamond ore in the wall beside them, his planner's strip_mine wanted 14 cooked beef and charcoal first and he walked 200 blocks for logs; stage 2287). Null: none in view. */
+    static String oreInView(ClaudeEntity g, ServerLevel level, Skills.Step st, String target, int count) {
+        String t = target == null ? "" : target.toLowerCase().replace(' ', '_').replace("_ore", "").replace("deepslate_", "").replace("raw_", "");
+        if (t.isEmpty() || t.equals("@1") || t.startsWith("@")) return null;
+        List<BlockPos> seen = new ArrayList<>(); BlockPos me = g.blockPosition();
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-12, -6, -12), me.offset(12, 6, 12))) { BlockState s = level.getBlockState(q);
+            String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(); if (!id.endsWith("_ore") || !id.replace("deepslate_", "").replace("_ore", "").equals(t)) continue;
+            if (canSee(g, level, q)) seen.add(q.immutable()); }
+        if (seen.isEmpty()) return null;
+        Item drop = oreDrop(target); if (drop == null) return null;
+        int want = Math.max(1, Math.min(count, seen.size()));
+        g.skillQueue.addFirst(new Skills.Step("collect", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(drop).getPath(), want, st.where()));
+        ClaudeMod.LOGGER.info("[Claude skill] strip_mine {} x{}: {} of it in his sight within 12 (the nearest at {}): mined where it is, no trip, no kit (ClaudeLife.oreInView)", target, count, seen.size(), seen.get(0).toShortString());
+        return "the " + t.replace('_', ' ') + " ore's right here in sight (" + seen.size() + "): mining " + (seen.size() == 1 ? "it" : "those") + " now, no trip needed";
+    }
     /** True if this is one of his temporary workstations (the only kind he ever breaks). */
     public static boolean isTempStation(ClaudeEntity g, BlockPos p) {
         return g.tempStations.contains(p);
@@ -10819,6 +10838,7 @@ public final class ClaudeLife {
             var f = level.getFluidState(q);
             if (!f.is(net.minecraft.tags.FluidTags.WATER) || !f.isSource()) continue;
             if (g.farm != null && g.farm.waterCells().contains(q)) continue; // his farm's water: there on purpose
+            { int fl = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) if (level.getBlockState(q.relative(d0)).is(Blocks.FARMLAND)) fl++; if (fl >= 2) continue; } // a field's water, anyone's: it wets the farmland round it (request bench 55: the field he'd just poured, scooped back 3 times in a second)
             if (g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("scoop_at"))) return; // (a scoop of his own queued: that step takes it; the reflex took it first and the step failed the job, stage 500)
             if (Primitives.pouredOnAsk(g, q) || com.claudemod.entity.life.LessonWords.lessonWater(g, null, level, q)) { if (g.tickCount % 200 < 5) ClaudeMod.LOGGER.info("[Claude life] the water at {} is the one they had him pour: leaving it (ClaudeLife.fillBucket)", q.toShortString()); continue; } // (scoop_at takes it back)
             double d = Vec3.atCenterOf(q).distanceToSqr(g.getEyePosition());

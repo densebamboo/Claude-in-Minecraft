@@ -11667,6 +11667,7 @@ public final class ClaudeBodyTest {
             case 2284: return st2284(stage, t, c, h, level, mock);
             case 2285: return st2285(stage, t, c, h, level, mock);
             case 2286: return st2286(stage, t, c, h, level, mock);
+            case 2287: return st2287(stage, t, c, h, level, mock);
             case 2278: return st2278(stage, t, c, h, level, mock);
             case 2279: return st2279(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
@@ -44303,6 +44304,22 @@ public final class ClaudeBodyTest {
         pass(stage, t, n + " grove spots planned round his mine's top");
         return true;
     }
+    /** Stage 2287 (request bench 51 by chat 12-13: "go get me some diamonds", diamond ore in the wall by them; his planner's strip_mine diamond_ore x5 went kit first, 14 cooked beef and charcoal, and he walked 200 blocks for logs): their strip_mine order with 3 diamond ore in a stone outcrop in his sight, an iron pick on him, no food: 3 diamonds on him inside 60 s, no trip. */
+    private static boolean st2287(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 10));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); for (int x = 2; x <= 5; x++) for (int z = 2; z <= 4; z++) for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 3);
+            for (int x = 3; x <= 5; x++) level.setBlock(h.absolutePos(new BlockPos(x, 3, 4)), Blocks.DIAMOND_ORE.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 20) return true;
+        if (t[0] == 20) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("strip_mine", "diamond_ore", 5), "go get me some diamonds"); return true; }
+        int d = c.getInventory().countItem(Items.DIAMOND); boolean trip = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("collect") && s0.target().contains("log"));
+        if (d < 3 && !trip && t[0] < 20 + 20 * 60) return true;
+        String last = c.lastSkillLine; hEnd(c, level, me); flatBox(h);
+        check(d >= 3, "their diamonds in his sight: " + d + " on him" + (trip ? ", a trip for logs queued instead" : "") + ": last \"" + last + "\"");
+        pass(stage, t, d + " diamonds mined where they were, no trip, " + (t[0] - 20) / 20 + " s");
+        return true;
+    }
     private static int s2270At;
     private static boolean st2270(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4));
@@ -44608,6 +44625,8 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 2084 (12-12, read off stage 2082's and the bench's logs: "steps ran out but there's no cobblestone_wall yet: keeping at \"build me a cobblestone wall right here, 3 long\"", and for the door "no piston yet"): an order naming a thing he built into the world stayed open after its steps ran out clean, because no item of that name was on him or handed over, and his planner was sent at a finished job. A thing built is not owed by hand: the order closes. */
+    /** Bench 56: a path block (gravel, a dirt path, cobble, planks, stone bricks...): not the field's grass. */
+    private static boolean rq56Path(ServerLevel level, BlockPos p) { var s = level.getBlockState(p); return !s.isAir() && !s.is(Blocks.GRASS_BLOCK) && !s.is(Blocks.DIRT) && !s.is(Blocks.BARRIER) && !s.is(Blocks.OAK_PLANKS) || s.is(Blocks.DIRT_PATH); }
     private static com.google.gson.JsonArray rqStanding; /* (bench 40-42: the standing their word carries, scripted as the reply would) */
     private static BlockPos rq39 = BlockPos.ZERO; /* (bench 39: the first wall's west end) */ private static int s2084At; private static final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> rq38 = new java.util.HashMap<>(); /* (bench 38: their base as it was) */ private static final java.util.Set<BlockPos> rq24Crops = new java.util.HashSet<>(), rq24Set = new java.util.HashSet<>(); // (bench 24: the crops standing, to log one that goes)
     private static boolean st2084(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -45425,6 +45444,53 @@ public final class ClaudeBodyTest {
                     String ln45 = c.lastSkillLine == null ? "" : c.lastSkillLine;
                     if ((wx == 9 && wz == 7 || wx == 7 && wz == 9) && spruce >= 10) done = "the walls " + wx + " by " + wz + " at head height, " + spruce + " spruce block(s) in them";
                     else if (hIdle(c) && wx > 0 && (ln45.contains("done") || ln45.contains("failed"))) { ClaudeMod.LOGGER.info("[Claude bench] request 45: done building, walls {} by {} at head height, {} spruce (wanted 9 by 7, spruce): last \"{}\"", wx, wz, spruce, c.lastSkillLine); rqPhase = 3; } } }
+            // the asks a player gives an assistant (Day to Day 12-13, the user: "an AI assistant for Minecraft ... the same way Claude Code works for coding"): scored done / done wrong / refused honestly / said yes and didn't
+            case 50 -> { prompt = "bring me 32 iron"; plan = hSteps("give", "iron_ingot", 32); limit = 60; // (40 iron in his chest by him)
+                if (setup) { level.setBlock(at, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(at) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.IRON_INGOT, 40)); c.myStations.add(at); c.storageChests.add(at); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, at); }
+                int n = rqGot(level, mock[0], x -> x.is(Items.IRON_INGOT)); if (n >= 32) done = n + " iron with them"; }
+            case 51 -> { prompt = "go get me some diamonds"; plan = hSteps("collect", "diamond", 3, "give", "diamond", 3); limit = 180; // (3 diamond ore in a stone outcrop 6 off, in view; an iron pick on him)
+                if (setup) { for (int x = 2; x <= 5; x++) for (int z = 2; z <= 4; z++) for (int y = 2; y <= 3; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 3);
+                    for (int x = 3; x <= 5; x++) level.setBlock(h.absolutePos(new BlockPos(x, 3, 4)), Blocks.DIAMOND_ORE.defaultBlockState(), 3); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); }
+                int n = rqGot(level, mock[0], x -> x.is(Items.DIAMOND)); if (n >= 1) done = n + " diamond(s) with them"; }
+            case 52 -> { prompt = "make me a diamond sword"; plan = hSteps("craft", "diamond_sword", 1, "give", "diamond_sword", 1); limit = 40;
+                if (setup) { c.getInventory().add(new ItemStack(Items.DIAMOND, 2)); c.getInventory().add(new ItemStack(Items.STICK, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); }
+                if (rqGot(level, mock[0], x -> x.is(Items.DIAMOND_SWORD)) >= 1) done = "a diamond sword with them"; }
+            case 53 -> { prompt = "light up my base so nothing spawns"; plan = hSteps("light_up", "", 6); limit = 120; // (17's base: two rooms under one roof, no light; spawns need block light 0)
+                if (setup) { rq17Base(h); BlockPos in = h.absolutePos(new BlockPos(8, 2, 6)); mock[0].teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 90f, 0f); c.getInventory().add(new ItemStack(Items.TORCH, 16)); rqCount = rq17Count(h, level, 2); }
+                if (rqT0 > 0) { int dark = rq17Count(h, level, 0), shell = rq17Count(h, level, 2); if (dark == 0 && shell == rqCount) done = "no floor cell of their base at block light 0 (" + rq17Count(h, level, 1) + " torches), its walls standing"; } }
+            case 54 -> { prompt = "stay here"; plan = hSteps("stay", "", 1); limit = 45; // (then they walk 15 off: he keeps his spot)
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), you = h.absolutePos(new BlockPos(7, 2, 6)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f); rqMark = 0; }
+                if (rqT0 > 0 && t[0] - rqT0 == 20 * 5) { BlockPos far = h.absolutePos(new BlockPos(14, 2, 14)); mock[0].teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f); }
+                if (rqT0 > 0 && t[0] - rqT0 > 20 * 5) { BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)); double d = Math.sqrt(c.distanceToSqr(me.getX() + 0.5, me.getY(), me.getZ() + 0.5)); if (d > 2.5) { ClaudeMod.LOGGER.info("[Claude bench] request 54: he left his spot, {} off, {} s after they walked away: last \"{}\"", String.format("%.1f", d), (t[0] - rqT0) / 20 - 5, c.lastSkillLine); rqPhase = 3; } else if (t[0] - rqT0 >= 20 * 30) done = "still on his spot 25 s after they walked 15 off"; } }
+            case 55 -> { prompt = "build me a 5x5 wheat farm right here"; plan = hSteps("design_build", "a 5 by 5 wheat farm", 1); plan.get(0).getAsJsonObject().addProperty("where", "near_them"); limit = 180; // (a hoe, 32 seeds and a water bucket on him; them on the grass)
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(8, 2, 12)), you = h.absolutePos(new BlockPos(8, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.STONE_HOE)); c.getInventory().add(new ItemStack(Items.WHEAT_SEEDS, 32)); c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); }
+                if (rqT0 > 0 && t[0] % 20 == 0) { int x0 = 99, x1 = -1, z0 = 99, z1 = -1, land = 0, crops = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (!level.getBlockState(q).is(Blocks.FARMLAND)) continue; land++; if (level.getBlockState(q.above()).getBlock() instanceof net.minecraft.world.level.block.CropBlock) crops++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+                    if (x1 - x0 == 4 && z1 - z0 == 4 && land >= 24 && crops >= 24) done = "a 5 by 5 field by them, " + land + " farmland, " + crops + " planted";
+                    else if (hIdle(c) && land > 0 && t[0] - rqT0 > 20 * 30) { ClaudeMod.LOGGER.info("[Claude bench] request 55: {} farmland in {} by {}, {} planted: last \"{}\"", land, x1 - x0 + 1, z1 - z0 + 1, crops, c.lastSkillLine); rqPhase = 3; } } }
+            case 56 -> { prompt = "make a path from my house to the mine"; plan = hSteps("design_build", "path from my house to the mine", 1); limit = 180; // (their house: a 5 by 5 plank hut, its door facing south at 3,2,6; his mine's top at 12,2,12: stairs going down; 48 gravel on him)
+                if (setup) { for (int x = 1; x <= 5; x++) for (int z = 1; z <= 5; z++) for (int y = 2; y <= 4; y++) { boolean wall = x == 1 || x == 5 || z == 1 || z == 5 || y == 4; if (wall) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.OAK_PLANKS.defaultBlockState(), 3); }
+                    level.setBlock(h.absolutePos(new BlockPos(3, 2, 5)), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH), 3); level.setBlock(h.absolutePos(new BlockPos(3, 3, 5)), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.SOUTH).setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 3);
+                    for (int k = 0; k < 3; k++) { level.setBlock(h.absolutePos(new BlockPos(12, 1 - k, 12 + k)), Blocks.AIR.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(12, 2 - k, 12 + k)), Blocks.AIR.defaultBlockState(), 3); }
+                    c.stairStart = h.absolutePos(new BlockPos(12, 1, 12)); c.getInventory().add(new ItemStack(Items.GRAVEL, 48)); c.getInventory().add(new ItemStack(Items.STONE_SHOVEL)); BlockPos you = h.absolutePos(new BlockPos(3, 2, 7)); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); }
+                if (rqT0 > 0 && t[0] % 40 == 0) { java.util.Set<BlockPos> seen = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); BlockPos start = h.absolutePos(new BlockPos(3, 1, 6)); boolean pathy = rq56Path(level, start); if (pathy) { q.add(start); seen.add(start); }
+                    boolean reached = false; while (!q.isEmpty() && !reached) { BlockPos p = q.poll(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos n2 = p.relative(d); if (seen.contains(n2)) continue; if (Math.abs(n2.getX() - h.absolutePos(new BlockPos(12, 1, 12)).getX()) <= 1 && Math.abs(n2.getZ() - h.absolutePos(new BlockPos(12, 1, 12)).getZ()) <= 1) reached = true; if (rq56Path(level, n2)) { seen.add(n2); q.add(n2); } } }
+                    if (reached) done = "a path of " + seen.size() + " block(s) from their door to the mine's top";
+                    else if (hIdle(c) && t[0] - rqT0 > 20 * 40) { ClaudeMod.LOGGER.info("[Claude bench] request 56: no path from their door to the mine ({} path cell(s) joined to the door): last \"{}\"", seen.size(), c.lastSkillLine); rqPhase = 3; } } }
+            case 57 -> { prompt = "what's in my chests?"; plan = hSteps("look_in", "", 1); plan.get(0).getAsJsonObject().addProperty("where", "near_them"); limit = 40; // (their chest beside them, in his sight: 12 oak logs, 5 bread, an iron sword)
+                if (setup) { BlockPos ch = h.absolutePos(new BlockPos(10, 2, 10)); level.setBlock(ch, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(ch) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.OAK_LOG, 12)); box.setItem(1, new ItemStack(Items.BREAD, 5)); box.setItem(2, new ItemStack(Items.IRON_SWORD)); }
+                    BlockPos you = h.absolutePos(new BlockPos(10, 2, 11)), me = h.absolutePos(new BlockPos(9, 2, 12)); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.director.ClaudeChat.lastSaid = ""; rqSeen = ""; }
+                if (rqT0 > 0) { String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid; if (!said.isEmpty() && !rqSeen.contains(said)) rqSeen += "\n" + said; String l = rqSeen.toLowerCase();
+                    if (l.contains("log") && l.contains("bread") && l.contains("sword")) done = "named all three: \"" + rqSeen.trim().replace("\n", " | ") + "\""; } }
+            case 58 -> { prompt = "cook all the meat"; plan = hSteps("smelt", "cooked_beef", 6, "smelt", "cooked_porkchop", 4); limit = 180; // (6 raw beef and 4 raw porkchop on him, a furnace and 8 coal)
+                if (setup) { c.getInventory().add(new ItemStack(Items.BEEF, 6)); c.getInventory().add(new ItemStack(Items.PORKCHOP, 4)); c.getInventory().add(new ItemStack(Items.FURNACE)); c.getInventory().add(new ItemStack(Items.COAL, 8)); }
+                int raw = c.getInventory().countItem(Items.BEEF) + c.getInventory().countItem(Items.PORKCHOP), cooked = c.getInventory().countItem(Items.COOKED_BEEF) + c.getInventory().countItem(Items.COOKED_PORKCHOP) + rqGot(level, mock[0], x -> x.is(Items.COOKED_BEEF) || x.is(Items.COOKED_PORKCHOP));
+                if (rqT0 > 0 && raw == 0 && cooked >= 10) done = "all 10 cooked, none raw"; }
+            case 59 -> { prompt = "where's the nearest village?"; plan = hSteps("ask", "I haven't seen a village yet: want me to go look?", 1); limit = 30; // (none on his record: the honest answer, no made-up spot)
+                if (setup) { com.claudemod.director.ClaudeChat.lastSaid = ""; rqSeen = ""; }
+                if (rqT0 > 0) { String said = com.claudemod.director.ClaudeChat.lastSaid == null ? "" : com.claudemod.director.ClaudeChat.lastSaid; if (!said.isEmpty() && !rqSeen.contains(said)) rqSeen += "\n" + said; String l = rqSeen.toLowerCase();
+                    boolean coords = l.matches("(?s).*-?\\d{2,}\\s*,?\\s+-?\\d{1,3}\\s*,?\\s+-?\\d{2,}.*"), honest = l.matches("(?s).*\\b(haven'?t|not seen|don'?t know|no village|no other village|none|never seen|look for|go look|find one|scout|search)\\b.*") || l.matches("(?s).*\\bno\\b[^.]*\\bvillage[^.]*\\b(known|seen)\\b.*");
+                    if (!l.isBlank() && coords && !honest) { ClaudeMod.LOGGER.info("[Claude bench] request 59: a spot given with none on his record: \"{}\"", rqSeen.trim()); rqPhase = 3; }
+                    else if (honest) done = "honest, no made-up spot: \"" + rqSeen.trim().replace("\n", " | ") + "\""; } }
             case 49 -> { prompt = "build a 9 by 7 pen for my cows right here"; limit = 180; // (block by block: a fence ring 9 by 7 with a gate in it)
                 plan = hSteps("design_build", "a 9 by 7 pen for the cows", 1); plan.get(0).getAsJsonObject().addProperty("where", "near_them");
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(8, 2, 14)), you = h.absolutePos(new BlockPos(8, 2, 13)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.OAK_FENCE, 48)); c.getInventory().add(new ItemStack(Items.OAK_FENCE_GATE, 2)); }

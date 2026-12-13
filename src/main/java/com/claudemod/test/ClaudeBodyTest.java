@@ -11651,6 +11651,7 @@ public final class ClaudeBodyTest {
             case 2274: return stLitOnHim(stage, t, c, h, level, mock, 0, false, false);
             case 2275: return st2275(stage, t, c, h, level, mock);
             case 2276: return st2276(stage, t, c, h, level, mock);
+            case 2277: return st2277(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -44103,6 +44104,37 @@ public final class ClaudeBodyTest {
         check(said != null && said.toLowerCase().contains("can't") && said.contains("2 to 4") && !said.contains("will do"), "his reply to \"make your tunnels 9 high\": \"" + said + "\"");
         check(!"9".equals(kept), "tunnel_height kept as " + kept + " (was " + before + ")");
         pass(stage, t, "said \"" + said + "\", tunnel_height stays " + kept);
+        return true;
+    }
+    /** Stage 2277 (Day to Day 12-13, the user: "your nether portals should be 3 wide", agreed to and built 2 wide; their spec portal.width 3, JobSpec): on a flat base with 12 obsidian, flint and steel and a diamond pick, build_portal: the portal he lights is 3 wide and 3 high inside (9 portal blocks), the frame 12 obsidian. */
+    static int s2277W = Integer.getInteger("claude.s2277w", 3), s2277H = Integer.getInteger("claude.s2277h", 3); // (other sizes by hand: -Dclaude.s2277w=4 -Dclaude.s2277h=5)
+    static boolean s2277Cobble = Boolean.parseBoolean(System.getProperty("claude.s2277cobble", "true")); // (cobble on him for props and corners; with none even vanilla's frame isn't set on main: props need a filler)
+    private static boolean st2277(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42277, 150, 42277);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 4, q); }
+        if (t[0] == 1) { baseStageReset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        if (t[0] == 10) {
+            basePlatform(level, o, 24);
+            try { for (String f : new String[] {"portalOrigin", "portalAlong", "portalSlots", "portalPit"}) { var fld = com.claudemod.director.ClaudeLife.class.getDeclaredField(f); fld.setAccessible(true); fld.set(null, null); } } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 2 * s2277W + 2 * s2277H)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); if (s2277Cobble) c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.fallDistance = 0;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.prefs.put("stay_close", "no");
+            var sp = new com.google.gson.JsonArray(); var it = new com.google.gson.JsonObject(); it.addProperty("key", "portal.width"); it.addProperty("value", "" + s2277W); sp.add(it); var it2 = new com.google.gson.JsonObject(); it2.addProperty("key", "portal.height"); it2.addProperty("value", "" + s2277H); sp.add(it2); com.claudemod.director.ClaudeLife.standing(c, sp);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "", 1));
+        }
+        if (t[0] < 12) return true;
+        java.util.List<BlockPos> lit = new java.util.ArrayList<>(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -20), o.offset(20, 12, 20))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL)) lit.add(q.immutable());
+        if (lit.isEmpty() && t[0] < 20 * 120) return true;
+        int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE, minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE; boolean xAxis = !lit.isEmpty() && level.getBlockState(lit.get(0)).getValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS) == net.minecraft.core.Direction.Axis.X;
+        for (BlockPos q : lit) { minY = Math.min(minY, q.getY()); maxY = Math.max(maxY, q.getY()); int a = xAxis ? q.getX() : q.getZ(); minA = Math.min(minA, a); maxA = Math.max(maxA, a); }
+        int wide = lit.isEmpty() ? 0 : maxA - minA + 1, high = lit.isEmpty() ? 0 : maxY - minY + 1; String last = c.lastSkillLine;
+        c.prefs.remove("portal.width"); c.prefs.remove("portal.height"); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, 0, -20), o.offset(20, 12, 20))) if (!level.getBlockState(q).isAir()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        check(!lit.isEmpty(), "no portal lit in 2 min with 12 obsidian on him: last \"" + last + "\"");
+        check(wide == s2277W && high == s2277H && lit.size() == s2277W * s2277H, "their portal " + s2277W + " by " + s2277H + ": lit " + wide + " wide, " + high + " high (" + lit.size() + " portal blocks): last \"" + last + "\"");
+        pass(stage, t, "a 3 by 3 portal lit (" + lit.size() + " portal blocks), " + (t[0] - 12) / 20 + " s");
         return true;
     }
     private static int s2270At;

@@ -3822,13 +3822,13 @@ public final class ClaudeLife {
                             else { pfPin = namedSite(g, player, st); portalPin = pfPin; portalPinTick = g.playerGoalTick; if (pfPin != null) ClaudeMod.LOGGER.info("[Claude life] portal: their order names the site: {} (where {}, their goal \"{}\"): the frame goes there or they're asked (ClaudeLife.namedSite)", pfPin.why(), st.where(), g.playerGoal); }
                         }
                         if (pfHere != null) { // a frame whole and unlit (his, or in view): it's lit, not built again
-                            PFrame hf = facing(level, new PFrame(portalOrigin, portalAlong)); portalOrigin = hf.o(); portalAlong = hf.along();
+                            PFrame hf = facing(level, his()); portalOrigin = hf.o(); portalAlong = hf.along();
                             portalDirect = true; portalCarve = true; portalDirectTries = 0; portalBuilding = hf.norm(); portalMaking = false;
                             portalCorner = portalCornerPick(g, level, 0, 0, 0); // (no slots: nothing of the frame to set, only its corners and the light)
                         } else if (pfPin != null) { String pfRes = portalAtPin(g, level, player, st, pfPin, count); if (pfRes != null) return pfRes; }
                         else {
                         { String ob = portalObsFetch(g, level, st); if (ob != null) return ob; }
-                        boolean carried = g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)) >= PORTAL_ORDER.length; // the frame's obsidian on him: any flat spot near him will do, no lava needed
+                        boolean carried = g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)) >= buildOrder.length; // the frame's obsidian on him: any flat spot near him will do, no lava needed
                         BlockPos lava = carried ? null : nearestLavaSource(g, level, 32);
                         portalDirect = carried; portalDirectTries = 0; portalMaking = false; objectiveSync(g, level);
                         if (!carried && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && underground(g, level) && g.tickCount - obsDryAt > 20 * 120 && (lava != null || lavaTheyMean(g, level) != null || lavaSeen(g).stream().anyMatch(q -> q.distSqr(g.blockPosition()) <= 64 * 64))) { // the diamond level: no 4x5 of air beside the lava down there, and a player with a diamond pick doesn't cast, he pours water on the lava and mines the obsidian
@@ -3838,12 +3838,12 @@ public final class ClaudeLife {
                             return "lava down here and a diamond pick: the frame's obsidian made at the lava (water over it, mined), then the frame up top";
                         }
                         if (carried && !g.commandActive && !portalSite(g, level, g.blockPosition()) && underground(g, level) && g.blueprint != null && !g.blueprint.isEmpty()) { /* (from a cave off his mine too: the obsidian made at its lava, then up by his door, never the caves explored for a flat spot; live 02:04 12-11 World 19, stage 1018) */ if (g.blueprint.touches(g.blockPosition())) bpWalkTo(g, g.blueprint.entrance); g.tasks.add(new Task.GoTo(g.blueprint.outside(), 1.5)); g.skillQueue.addFirst(new Skills.Step(st.skill(), "", count, st.where())); return "the frame's obsidian is on me: up out of the mine to build it (no 4x5 of air down here)"; }
-                        if (carried) { if (!portalSite(g, level, g.blockPosition())) return "failed: no flat spot for a frame near me (5-14 blocks off, 4 wide and 5 high clear)"; for (int[] o : PORTAL_ORDER) portalSlots.add(pcell(o[0], o[1])); ClaudeMod.LOGGER.info("[Claude life] portal: the frame's obsidian is on him: a frame near him, no lava needed"); }
+                        if (carried) { if (!portalSite(g, level, g.blockPosition())) return "failed: no flat spot for a frame near me (5-14 blocks off, 4 wide and 5 high clear)"; for (int[] o : buildOrder) portalSlots.add(pcell(o[0], o[1])); ClaudeMod.LOGGER.info("[Claude life] portal: the frame's obsidian is on him: a frame near him, no lava needed"); }
                         else if (lava == null) { String go = goToLava(g, level, st); if (go != null) return go; return "failed: no lava pool in sight to cast with, none I've seen, and none found exploring for one"; }
                         else {
                         lavaHunts.remove(g.getUUID());
                         if (!portalSite(g, level, lava)) return "failed: no flat spot for a frame within 14 of the lava";
-                        for (int[] o : PORTAL_ORDER) portalSlots.add(pcell(o[0], o[1]));
+                        for (int[] o : buildOrder) portalSlots.add(pcell(o[0], o[1]));
                         }
                         }
                     }
@@ -3854,7 +3854,7 @@ public final class ClaudeLife {
                     if (!portalSlots.isEmpty() && obsOn < portalSlots.size() && g.inventory.count(ClaudeInventory::isBuildingBlock) < 24) { g.skillQueue.addFirst(new Skills.Step(st.skill(), "", count, st.where())); g.skillQueue.addFirst(new Skills.Step("collect", "cobblestone", 32)); return "32 cobble for the mould first"; }
                     // (flint and steel is for the lighting, once the frame stands: asked for first, it walked him off the lava for a flint 186 blocks away, live 12:47)
                     ClaudeMod.LOGGER.info("[Claude life] portal: {} at {} along {}, {} cells to cast", completing ? "completing the ruin" : "a fresh frame", portalOrigin.toShortString(), portalAlong, portalSlots.size());
-                    if (!completing && portalCorner == null && portalCornerNote == null) { PFrame pf0 = new PFrame(portalOrigin, portalAlong); int[] yd = portalYield(level, pf0); portalCorner = portalCornerPick(g, level, portalDirect ? portalSlots.size() : Math.min(obsOn, portalSlots.size()), portalDirect ? yd[0] : 0, portalDirect ? yd[1] : 0); if (portalDirect && portalBuilding == null) portalBuilding = pf0.norm(); }
+                    if (!completing && portalCorner == null && portalCornerNote == null) { PFrame pf0 = his(); int[] yd = portalYield(level, pf0); portalCorner = portalCornerPick(g, level, portalDirect ? portalSlots.size() : Math.min(obsOn, portalSlots.size()), portalDirect ? yd[0] : 0, portalDirect ? yd[1] : 0); if (portalDirect && portalBuilding == null) portalBuilding = pf0.norm(); }
                     portalStep = 0;
                 }
                 if (portalMaking) return portalMakeStep(g, level, st);
@@ -3862,7 +3862,7 @@ public final class ClaudeLife {
                 if (r != null) return r;
                 if (!portalDirect && !completing) { String cr = portalCornersPass(g, level, st); if (cr != null) return cr; } // (the cast's frame stands: its corners next)
                 // the frame stands and is clear: light it from the front, like a player with flint and steel on the bottom block
-                BlockPos stand = portalDirect && portalStandFor(level, new PFrame(portalOrigin, portalAlong)) != null ? portalStandFor(level, new PFrame(portalOrigin, portalAlong)) : pcell(1, 0).relative(pfront(), 2); // (a frame cut into a wall: in front of its inside, on the floor it's flush with)
+                BlockPos stand = portalDirect && portalStandFor(level, his()) != null ? portalStandFor(level, his()) : pcell(1, 0).relative(pfront(), 2); // (a frame cut into a wall: in front of its inside, on the floor it's flush with)
                 if (!g.blockPosition().equals(stand) && g.blockPosition().distSqr(stand) > 2) { g.tasks.add(new Task.GoTo(stand, 0.6)); g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", count, st.where())); return "to the front of the frame"; }
                 if (g.inventory.count(s -> s.is(Items.FLINT_AND_STEEL) || s.is(Items.FIRE_CHARGE)) == 0) { g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", count, st.where())); g.skillQueue.addFirst(new Skills.Step("obtain", "flint_and_steel", 1)); return "the frame stands: flint and steel to light it next (an iron ingot and a flint off gravel)"; }
                 if (!g.hold(s -> s.is(Items.FLINT_AND_STEEL) || s.is(Items.FIRE_CHARGE))) return "failed: no flint and steel to light it";
@@ -3875,7 +3875,7 @@ public final class ClaudeLife {
                 }
                 { // the click didn't light it: a whole frame clear inside lights on the first click, so what's wrong with it is found first
                     List<BlockPos> missing = new ArrayList<>(), inside = new ArrayList<>();
-                    for (int[] o : PORTAL_ORDER) if (!level.getBlockState(pcell(o[0], o[1])).is(Blocks.OBSIDIAN)) missing.add(pcell(o[0], o[1]));
+                    for (int[] o : buildOrder) if (!level.getBlockState(pcell(o[0], o[1])).is(Blocks.OBSIDIAN)) missing.add(pcell(o[0], o[1]));
                     for (int a = 1; a <= 2; a++) for (int y = 1; y <= 3; y++) { BlockPos q = pcell(a, y); BlockState qs = level.getBlockState(q); if (!qs.isAir() && !qs.is(Blocks.FIRE) && !qs.is(Blocks.NETHER_PORTAL)) inside.add(q); }
                     if (!missing.isEmpty()) return "failed: the frame won't light: " + missing.size() + " frame cell(s) aren't obsidian (" + missing.get(0).toShortString() + " is " + level.getBlockState(missing.get(0)).getBlock().getName().getString() + ")";
                     for (BlockPos q : inside) if (!level.getFluidState(q).isEmpty()) return "failed: the frame won't light: " + level.getBlockState(q).getBlock().getName().getString() + " in it at " + q.toShortString();
@@ -10940,8 +10940,10 @@ public final class ClaudeLife {
     static String portalDirectBuild(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         if (portalCarve || portalCorner != null) return portalCarveBuild(g, level, st); // (the corners are the supports: no props)
         Runnable again = () -> g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", st.count(), st.where()));
-        int[][] props = {{0, 0}, {3, 0}, {1, 3}}; // the bottom corners under the sides, and one in the opening under the top row (a top corner prop broken from the ground took the pillar's top with it: the line to it crosses that block)
-        int[][] order = {{1, 0}, {2, 0}, {0, 1}, {3, 1}, {0, 2}, {3, 2}, {0, 3}, {3, 3}, {1, 4}, {2, 4}}; // the bottom row on the ground, the sides up off the props, the top off the top props
+        int w = portalW, h = portalH;
+        int[][] props = {{0, 0}, {w + 1, 0}, {1, h}}; // the bottom corners under the sides, and one in the opening under the top row (a top corner prop broken from the ground took the pillar's top with it: the line to it crosses that block)
+        List<int[]> ord = new ArrayList<>(); for (int i = 1; i <= w; i++) ord.add(new int[] {i, 0}); for (int j = 1; j <= h; j++) { ord.add(new int[] {0, j}); ord.add(new int[] {w + 1, j}); } for (int i = 1; i <= w; i++) ord.add(new int[] {i, h + 1});
+        int[][] order = ord.toArray(new int[0][]); // the bottom row on the ground, the sides up off the props, the top off the top prop (along the row from it)
         int left = 0; for (int[] o : order) if (!level.getBlockState(pcell(o[0], o[1])).is(Blocks.OBSIDIAN)) left++;
         if (left == 0) {
             List<Task> out = new ArrayList<>();
@@ -10949,12 +10951,12 @@ public final class ClaudeLife {
             if (!out.isEmpty()) { g.tasks.addAll(out); g.tasks.add(new Task.Pickup(20)); again.run(); return "the frame stands: its props out"; }
             return null;
         }
-        if (++portalDirectTries > 6) return "failed: couldn't set the frame (" + left + " of 10 cells left at " + portalOrigin.toShortString() + ")";
+        if (++portalDirectTries > 6) return "failed: couldn't set the frame (" + left + " of " + order.length + " cells left at " + portalOrigin.toShortString() + ")";
         if (g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)) < left) return "failed: " + left + " cells left and " + g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)) + " obsidian on me";
         g.tasks.add(new Task.GoTo(pcell(1, 0).relative(pfront(), 2), 0.5));
         int n = 0;
         for (int k = 0; k < order.length; k++) {
-            if (k == 2 || k == 8) for (int[] c : props) { if ((k == 2) != (c[1] == 0)) continue; BlockPos q = pcell(c[0], c[1]); if (level.getBlockState(q).canBeReplaced()) { g.tasks.add(new Task.Place(q, Items.COBBLESTONE)); portalMould().add(q.immutable()); } }
+            if (k == w || k == w + 2 * h) for (int[] c : props) { if ((k == w) != (c[1] == 0)) continue; BlockPos q = pcell(c[0], c[1]); if (level.getBlockState(q).canBeReplaced()) { g.tasks.add(new Task.Place(q, Items.COBBLESTONE)); portalMould().add(q.immutable()); } }
             BlockPos cell = pcell(order[k][0], order[k][1]);
             if (!level.getBlockState(cell).is(Blocks.OBSIDIAN)) { g.tasks.add(new Task.Place(cell, Items.OBSIDIAN)); n++; }
         }
@@ -10964,16 +10966,17 @@ public final class ClaudeLife {
     }
 
     // ---- their site, the corners, one frame (2026-10-30 live 16:04-16:12: "build the frame into this wall", the corners, a second frame for a corners ask) ----
-    /** A portal frame: cell(i, j) = o + along*i, up j; i 0..3, j 0..4: the 10 frame cells, the 4 corners and the 2x3 inside. Its front is along's counter-clockwise side. */
-    public record PFrame(BlockPos o, Direction along) {
+    /** A portal frame with a w x h opening: cell(i, j) = o + along*i, up j; i 0..w+1, j 0..h+1: the frame cells, the 4 corners and the inside (vanilla's: 2x3, i 0..3, j 0..4). Its front is along's counter-clockwise side. */
+    public record PFrame(BlockPos o, Direction along, int w, int h) {
+        public PFrame(BlockPos o, Direction along) { this(o, along, 2, 3); } // (a vanilla frame: the 2x3 opening)
         public BlockPos cell(int i, int j) { return o.relative(along, i).above(j); }
-        public boolean holds(BlockPos p) { for (int i = 0; i < 4; i++) for (int j = 0; j < 5; j++) if (cell(i, j).equals(p)) return true; return false; }
-        public PFrame norm() { return along == Direction.WEST || along == Direction.NORTH ? new PFrame(o.relative(along, 3).immutable(), along.getOpposite()) : this; } // (one record per frame: east or south)
-        public PFrame flip() { return new PFrame(o.relative(along, 3).immutable(), along.getOpposite()); } // the same cells, the other side its front
+        public boolean holds(BlockPos p) { for (int i = 0; i < w + 2; i++) for (int j = 0; j < h + 2; j++) if (cell(i, j).equals(p)) return true; return false; }
+        public PFrame norm() { return along == Direction.WEST || along == Direction.NORTH ? new PFrame(o.relative(along, w + 1).immutable(), along.getOpposite(), w, h) : this; } // (one record per frame: east or south)
+        public PFrame flip() { return new PFrame(o.relative(along, w + 1).immutable(), along.getOpposite(), w, h); } // the same cells, the other side its front
+        public int[][] corners() { return new int[][] {{0, 0}, {w + 1, 0}, {0, h + 1}, {w + 1, h + 1}}; }
     }
     /** A site they named for a build: the spot, the wall face they look at (null: none), and how they named it. */
     public record Pin(BlockPos at, Direction face, String why) {}
-    static final int[][] PORTAL_CORNERS = {{0, 0}, {3, 0}, {0, 4}, {3, 4}};
     private static java.util.Map<java.util.UUID, java.util.List<PFrame>> hisFrames, seenFrames; // the frames he built, in build order (8 kept) / frames in view he was asked to work on
     private static java.util.Map<java.util.UUID, BlockPos> hisPortalScanned; // his lit portal read back into its frame (after a restart), once per portal
     static java.util.List<PFrame> hisFrames(ClaudeEntity g) { if (hisFrames == null) hisFrames = new java.util.HashMap<>(); return hisFrames.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); }
@@ -10986,12 +10989,12 @@ public final class ClaudeLife {
     /** A corner already right as it is: one of the user's corner blocks (16:09). */
     static boolean cornerOk(BlockState s) { return s.is(Blocks.OBSIDIAN) || s.is(Blocks.CRYING_OBSIDIAN) || s.is(Blocks.COBBLED_DEEPSLATE) || s.is(Blocks.COBBLESTONE); }
     static boolean frameWhole(ServerLevel level, PFrame f) {
-        for (int[] b : PORTAL_ORDER) if (!level.getBlockState(f.cell(b[0], b[1])).is(Blocks.OBSIDIAN)) return false;
+        for (int[] b : f.w() == 2 && f.h() == 3 ? PORTAL_ORDER : frameOrder(f.w(), f.h())) if (!level.getBlockState(f.cell(b[0], b[1])).is(Blocks.OBSIDIAN)) return false;
         for (int a = 1; a <= 2; a++) for (int y = 1; y <= 3; y++) if (isSolidAt(level, f.cell(a, y))) return false;
         return true;
     }
     static boolean frameLit(ServerLevel level, PFrame f) { return level.getBlockState(f.cell(1, 1)).is(Blocks.NETHER_PORTAL) || level.getBlockState(f.cell(2, 2)).is(Blocks.NETHER_PORTAL); }
-    static boolean frameSeen(ClaudeEntity g, ServerLevel level, PFrame f) { for (int[] b : PORTAL_ORDER) if (canSee(g, level, f.cell(b[0], b[1]))) return true; return frameLit(level, f) && canSee(g, level, f.cell(1, 2)); }
+    static boolean frameSeen(ClaudeEntity g, ServerLevel level, PFrame f) { for (int[] b : f.w() == 2 && f.h() == 3 ? PORTAL_ORDER : frameOrder(f.w(), f.h())) if (canSee(g, level, f.cell(b[0], b[1]))) return true; return frameLit(level, f) && canSee(g, level, f.cell(1, 2)); }
     /** The finished frame (10 obsidian, its inside open) nearest to near within r, or null. */
     static PFrame frameAt(ServerLevel level, BlockPos near, int r) {
         PFrame best = null; double bd = Double.MAX_VALUE; java.util.Set<PFrame> tried = new java.util.HashSet<>();
@@ -11032,7 +11035,7 @@ public final class ClaudeLife {
         if (!(g.level() instanceof ServerLevel level) || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return null;
         if (portalBuilding != null && portalBuilding.holds(p)) return "the nether portal frame I'm building at " + portalBuilding.cell(1, 1).toShortString();
         hisPortalReadBack(g, level);
-        for (PFrame f : hisFrames(g)) if (f.holds(p)) return "my nether portal's frame at " + f.cell(1, 1).toShortString() + " (" + (p.equals(f.cell(0, 0)) || p.equals(f.cell(3, 0)) || p.equals(f.cell(0, 4)) || p.equals(f.cell(3, 4)) ? "a corner" : "its frame") + ")";
+        for (PFrame f : hisFrames(g)) if (f.holds(p)) return "my nether portal's frame at " + f.cell(1, 1).toShortString() + " (" + (isCornerCell(f, p) ? "a corner" : "its frame") + ")";
         return null;
     }
     /** A cell of a portal frame in view he was asked to work on (its corners): known (Primitives.knownHow). */
@@ -11089,6 +11092,7 @@ public final class ClaudeLife {
      * ("done:": their portal stands; a refusal the rules would only retry).
      */
     static String portalAlreadyHere(ClaudeEntity g, ServerLevel level, String words) {
+        portalSizeVanilla(); // (a frame here is read as vanilla's; a new one takes their spec in portalObsFetch / portalAtPin)
         if (newPortalWords(words)) { ClaudeMod.LOGGER.info("[Claude life] portal: their words ask for another (\"{}\"): a frame standing doesn't stop a new one (ClaudeLife.portalAlreadyHere)", words.trim()); return null; }
         for (PFrame f : hisFramesNow(g, level)) {
             int d = (int) Math.sqrt(f.cell(1, 1).distSqr(g.blockPosition())); if (d > 48) continue;
@@ -11135,10 +11139,10 @@ public final class ClaudeLife {
     }
     /** build_portal at the site they named: the frame there (portalSiteAt), its obsidian from his pack (his chests, or made at the lava when he can), else asked. Null: set up, the build goes on; else the step's result (ClaudeLife.portalAtPin). */
     static String portalAtPin(ClaudeEntity g, ServerLevel level, ServerPlayer player, Skills.Step st, Pin pin, int count) {
-        String bad = portalSiteAt(g, level, player, pin);
+        portalSize(g); String bad = portalSiteAt(g, level, player, pin);
         if (bad != null) return portalAsk(g, player, "the spot they named (" + pin.why() + ") can't take a frame: " + bad, "the portal won't fit " + (pin.face() != null ? "in that wall" : "there") + ": " + bad + ". where else do you want it?");
-        PFrame f = new PFrame(portalOrigin, portalAlong);
-        int need = 0; for (int[] b : PORTAL_ORDER) if (!level.getBlockState(f.cell(b[0], b[1])).is(Blocks.OBSIDIAN)) need++;
+        PFrame f = his();
+        int need = 0; for (int[] b : buildOrder) if (!level.getBlockState(f.cell(b[0], b[1])).is(Blocks.OBSIDIAN)) need++;
         int have = g.inventory.count(s -> s.is(Items.OBSIDIAN));
         if (have < need) {
             int inCh = com.claudemod.entity.life.ChestLedger.count(g, level, Items.OBSIDIAN);
@@ -11151,10 +11155,10 @@ public final class ClaudeLife {
             return portalAsk(g, player, "the frame at their spot needs " + need + " obsidian and I have " + have + ", with no diamond pick and bucket to make more", "i've only " + have + " of the " + need + " obsidian for a frame there and can't make more yet. cast one at a lava pool instead, or bring me obsidian?");
         }
         portalCarve = true; portalBuilding = f.norm(); portalDirect = true; portalDirectTries = 0; portalMaking = false;
-        if (g.blueprint != null && !g.blueprint.isEmpty()) for (int a = 1; a <= 2; a++) for (int y = 1; y <= 3; y++) { BlockPos q = f.cell(a, y); if (g.blueprint.isShell(q)) g.landingCells.add(q.immutable()); } // (the inside of a frame cut into his mine's wall stays open: never patched)
+        if (g.blueprint != null && !g.blueprint.isEmpty()) for (int a = 1; a <= f.w(); a++) for (int y = 1; y <= f.h(); y++) { BlockPos q = f.cell(a, y); if (g.blueprint.isShell(q)) g.landingCells.add(q.immutable()); } // (the inside of a frame cut into his mine's wall stays open: never patched)
         int[] yd = portalYield(level, f);
         portalCorner = portalCornerPick(g, level, need, yd[0], yd[1]);
-        for (int[] b : PORTAL_ORDER) if (!level.getBlockState(f.cell(b[0], b[1])).is(Blocks.OBSIDIAN)) portalSlots.add(f.cell(b[0], b[1])); // (the cells to set: the checks after count these against what he carries)
+        for (int[] b : buildOrder) if (!level.getBlockState(f.cell(b[0], b[1])).is(Blocks.OBSIDIAN)) portalSlots.add(f.cell(b[0], b[1])); // (the cells to set: the checks after count these against what he carries)
         return null;
     }
     /** The frame at their site: in the wall they look at (its plane, the pin in it), else the best fit within 6 of the spot; fewest digs, frame cells with rock behind, near the pin, the inside flush with the floor. Sets the origin and axis; null, or why the spot can't take one (ClaudeLife.portalSiteAt). */
@@ -11225,24 +11229,30 @@ public final class ClaudeLife {
      */
     static String portalCarveBuild(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         Runnable again = () -> g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", st.count(), st.where()));
-        PFrame f = new PFrame(portalOrigin, portalAlong); Item corner = portalCorner;
+        PFrame f = his(); Item corner = portalCorner;
         net.minecraft.world.level.block.Block cb = corner == null ? null : net.minecraft.world.level.block.Block.byItem(corner);
-        int[][] digOrder = {{1, 3}, {2, 3}, {1, 2}, {2, 2}, {1, 1}, {2, 1}, {0, 3}, {3, 3}, {0, 2}, {3, 2}, {0, 1}, {3, 1}, {1, 4}, {2, 4}, {1, 0}, {2, 0}, {0, 4}, {3, 4}, {0, 0}, {3, 0}};
-        int[][] putOrder = {{0, 0}, {3, 0}, {1, 0}, {2, 0}, {0, 1}, {3, 1}, {0, 2}, {3, 2}, {0, 3}, {3, 3}, {0, 4}, {3, 4}, {1, 4}, {2, 4}};
+        int w = f.w(), h = f.h(); List<int[]> dg = new ArrayList<>(), pt = new ArrayList<>(); // (vanilla's 2x3: the same orders as before)
+        for (int j = h; j >= 1; j--) for (int i = 1; i <= w; i++) dg.add(new int[] {i, j}); for (int j = h; j >= 1; j--) { dg.add(new int[] {0, j}); dg.add(new int[] {w + 1, j}); } for (int i = 1; i <= w; i++) dg.add(new int[] {i, h + 1}); for (int i = 1; i <= w; i++) dg.add(new int[] {i, 0}); dg.add(new int[] {0, h + 1}); dg.add(new int[] {w + 1, h + 1}); dg.add(new int[] {0, 0}); dg.add(new int[] {w + 1, 0});
+        pt.add(new int[] {0, 0}); pt.add(new int[] {w + 1, 0}); for (int i = 1; i <= w; i++) pt.add(new int[] {i, 0}); for (int j = 1; j <= h; j++) { pt.add(new int[] {0, j}); pt.add(new int[] {w + 1, j}); }
+        boolean vanilla = w == 2 && h == 3; // (vanilla's: its top corners from the far pillar's top, then the top row against them; wider, the far pillar's out of reach (stage 2277): a prop under the top row's first cell, the top row along from it, its corners against its ends)
+        if (vanilla) { pt.add(new int[] {0, h + 1}); pt.add(new int[] {w + 1, h + 1}); for (int i = 1; i <= w; i++) pt.add(new int[] {i, h + 1}); }
+        else { pt.add(new int[] {1, h, -1}); for (int i = 1; i <= w; i++) pt.add(new int[] {i, h + 1}); pt.add(new int[] {0, h + 1}); pt.add(new int[] {w + 1, h + 1}); }
+        int[][] digOrder = dg.toArray(new int[0][]), putOrder = pt.toArray(new int[0][]);
         List<Task> digs = new ArrayList<>(), puts = new ArrayList<>(); List<String> wrong = new ArrayList<>();
         int obsPuts = 0, cornerPuts = 0;
         for (int[] c : digOrder) {
             BlockPos q = f.cell(c[0], c[1]); BlockState s = level.getBlockState(q);
-            boolean inside = c[0] >= 1 && c[0] <= 2 && c[1] >= 1 && c[1] <= 3, isCorner = (c[0] == 0 || c[0] == 3) && (c[1] == 0 || c[1] == 4);
+            boolean inside = c[0] >= 1 && c[0] <= w && c[1] >= 1 && c[1] <= h, isCorner = (c[0] == 0 || c[0] == w + 1) && (c[1] == 0 || c[1] == h + 1);
             boolean open = s.canBeReplaced() || s.is(Blocks.FIRE) || s.is(Blocks.NETHER_PORTAL);
             if (open) continue;
-            if (inside) { digs.add(new Task.Break(q)); wrong.add(c[0] + "," + c[1]); continue; }
+            if (inside) { if (portalMould().contains(q)) continue; digs.add(new Task.Break(q)); wrong.add(c[0] + "," + c[1]); continue; } // (his prop under the top row stays till the frame stands)
             if (isCorner) { if (portalMould().contains(q) || cb == null || cornerOk(s) || s.is(cb)) continue; digs.add(new Task.Break(q)); wrong.add(c[0] + "," + c[1]); continue; }
             if (!s.is(Blocks.OBSIDIAN)) { digs.add(new Task.Break(q)); wrong.add(c[0] + "," + c[1]); }
         }
         for (int[] c : putOrder) {
             BlockPos q = f.cell(c[0], c[1]); BlockState s = level.getBlockState(q);
-            boolean isCorner = (c[0] == 0 || c[0] == 3) && (c[1] == 0 || c[1] == 4);
+            if (c.length > 2) { if (s.canBeReplaced() && !level.getBlockState(f.cell(1, h + 1)).is(Blocks.OBSIDIAN)) { Item pr = portalPropItem(g); if (pr != null) { puts.add(new Task.Place(q, pr)); portalMould().add(q.immutable()); } } continue; } // the prop: a block of his filler, never the obsidian
+            boolean isCorner = (c[0] == 0 || c[0] == w + 1) && (c[1] == 0 || c[1] == h + 1);
             if (isCorner) {
                 if (cb != null) { if (!(cornerOk(s) || s.is(cb))) { puts.add(new Task.Place(q, corner)); cornerPuts++; if (s.canBeReplaced()) wrong.add(c[0] + "," + c[1]); } }
                 else if (s.canBeReplaced() && !portalMould().contains(q)) { Item pr = portalPropItem(g); if (pr != null) { puts.add(new Task.Place(q, pr)); portalMould().add(q.immutable()); } } // nothing for the corner, out in the open: a prop under the side and beside the top row, out at the end
@@ -11252,7 +11262,9 @@ public final class ClaudeLife {
         }
         if (digs.isEmpty() && obsPuts == 0 && cornerPuts == 0) {
             List<Task> out = new ArrayList<>();
-            for (int[] c : PORTAL_CORNERS) { BlockPos q = f.cell(c[0], c[1]); if (portalMould().remove(q) && isSolidAt(level, q)) out.add(new Task.Break(q)); }
+            for (int[] c : f.corners()) { BlockPos q = f.cell(c[0], c[1]); if (portalMould().remove(q) && isSolidAt(level, q)) out.add(new Task.Break(q)); }
+            { BlockPos q = f.cell(1, h); if (portalMould().remove(q) && isSolidAt(level, q)) out.add(new Task.Break(q)); } // (the prop under the top row)
+            if (!out.isEmpty()) out.add(0, new Task.GoTo(f.cell(1, 0).relative(pfront(), 2), 0.5)); // (down in front first: from up on the frame a prop under its top row is behind the top row, and the top row came out for it, stage 2277)
             if (!out.isEmpty()) { g.tasks.addAll(out); g.tasks.add(new Task.Pickup(20)); again.run(); ClaudeMod.LOGGER.info("[Claude life] portal: the frame at {} stands: its {} corner prop(s) out (no block for the corners) (ClaudeLife.portalCarveBuild)", f.cell(1, 1).toShortString(), out.size()); return "the frame stands: its corner props out"; }
             ClaudeMod.LOGGER.info("[Claude life] portal: the frame at {} along {} stands{} (ClaudeLife.portalCarveBuild)", f.cell(0, 0).toShortString(), f.along(), corner == null ? ", the corners left" : ", corners " + Crafting.name(corner));
             return null;
@@ -11273,13 +11285,13 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] portal: the frame at {} along {}: {} to dig, {} obsidian and {} corner block(s) ({}) to set, from {} (round {}) (ClaudeLife.portalCarveBuild)", f.cell(0, 0).toShortString(), f.along(), digs.size(), obsPuts, cornerPuts, corner == null ? "none" : Crafting.name(corner), stand == null ? "where he is" : stand.toShortString(), portalDirectTries);
         return (digs.isEmpty() ? "the frame from my obsidian" : "cutting the frame in: " + digs.size() + " block(s) out") + ", " + (obsPuts + cornerPuts) + " to set" + (cornerPuts > 0 ? " (corners " + Crafting.name(corner) + ")" : "") + " at " + f.cell(1, 1).toShortString();
     }
-    static boolean isCornerCell(PFrame f, BlockPos p) { for (int[] c : PORTAL_CORNERS) if (f.cell(c[0], c[1]).equals(p)) return true; return false; }
+    static boolean isCornerCell(PFrame f, BlockPos p) { for (int[] c : f.corners()) if (f.cell(c[0], c[1]).equals(p)) return true; return false; }
     /** The cast's frame stands: its corners from his pack, from in front (portalCornerPick's block), before the lighting. Null: done or nothing for them. */
     static String portalCornersPass(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         if (portalCorner == null || portalOrigin == null || portalAlong == null) return null;
-        PFrame f = new PFrame(portalOrigin, portalAlong); Item corner = portalCorner;
+        PFrame f = his(); Item corner = portalCorner;
         List<BlockPos> todo = new ArrayList<>();
-        for (int[] c : PORTAL_CORNERS) { BlockPos q = f.cell(c[0], c[1]); BlockState s = level.getBlockState(q); if (s.canBeReplaced() && s.getFluidState().isEmpty() && !cornerOk(s)) todo.add(q); }
+        for (int[] c : f.corners()) { BlockPos q = f.cell(c[0], c[1]); BlockState s = level.getBlockState(q); if (s.canBeReplaced() && s.getFluidState().isEmpty() && !cornerOk(s)) todo.add(q); }
         if (todo.isEmpty()) return null;
         int on = g.inventory.count(s0 -> s0.is(corner));
         if (on == 0 || ++portalCornerTries > 3) { portalCornerNote = "the corners left: " + (on == 0 ? "no " + Crafting.name(corner) + " on me" : "they didn't go in after 3 rounds"); ClaudeMod.LOGGER.info("[Claude life] portal: the cast stands; {} (ClaudeLife.portalCornersPass)", portalCornerNote); return null; }
@@ -11309,7 +11321,7 @@ public final class ClaudeLife {
         if (block == null) return "failed: no 4 of obsidian, crying obsidian, cobbled deepslate or cobble on me or in my chests for the corners of " + which;
         final Item blk = block;
         List<BlockPos> todo = new ArrayList<>(); List<String> filled = new ArrayList<>();
-        for (int[] c : PORTAL_CORNERS) { BlockPos q = f.cell(c[0], c[1]); BlockState s = level.getBlockState(q); if (s.canBeReplaced() && s.getFluidState().isEmpty()) todo.add(q); else filled.add(s.getBlock().getName().getString().toLowerCase() + " at " + q.toShortString()); }
+        for (int[] c : f.corners()) { BlockPos q = f.cell(c[0], c[1]); BlockState s = level.getBlockState(q); if (s.canBeReplaced() && s.getFluidState().isEmpty()) todo.add(q); else filled.add(s.getBlock().getName().getString().toLowerCase() + " at " + q.toShortString()); }
         String at = f.cell(1, 1).toShortString();
         if (todo.isEmpty()) { ClaudeMod.LOGGER.info("[Claude life] portal corners: {} at {}: all 4 filled already ({}): left alone (ClaudeLife.portalCornerSteps)", which, at, filled); return "done: the corners of " + which + " at " + at + " are filled already (" + String.join(", ", filled) + "): left alone"; }
         int on = g.inventory.count(s -> s.is(blk));
@@ -11344,7 +11356,7 @@ public final class ClaudeLife {
     /** What his objective needs right now that a hazard rule would otherwise keep from him: the rules ask this and bend (never their core: never stood in, never opened without the water ready). */
     public static java.util.EnumSet<Want> wants(ClaudeEntity g, ServerLevel level) {
         var out = java.util.EnumSet.noneOf(Want.class);
-        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && portalWanted(g, level) && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && g.inventory.count(s -> s.is(Items.OBSIDIAN)) < PORTAL_ORDER.length) out.add(Want.LAVA); // the portal's obsidian: lava at the diamond level, water over it
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && portalWanted(g, level) && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && g.inventory.count(s -> s.is(Items.OBSIDIAN)) < 2 * com.claudemod.entity.life.JobSpec.get(g, "portal.width") + 2 * com.claudemod.entity.life.JobSpec.get(g, "portal.height")) out.add(Want.LAVA); // the portal's obsidian: lava at the diamond level, water over it
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !out.contains(Want.LAVA) && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && (obsMaking || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("make_obsidian")))) out.add(Want.LAVA); // obsidian asked for: lava at the diamond level too
         return out;
     }
@@ -11504,7 +11516,7 @@ public final class ClaudeLife {
     }
     private static boolean framed(ServerLevel level, BlockPos q) {
         for (BlockPos n : BlockPos.betweenClosed(q.offset(-1, -1, -1), q.offset(1, 1, 1))) if (level.getBlockState(n).is(Blocks.NETHER_PORTAL)) return true;
-        if (portalOrigin != null && portalAlong != null) for (int[] o : PORTAL_ORDER) if (pcell(o[0], o[1]).equals(q)) return true;
+        if (portalOrigin != null && portalAlong != null) for (int[] o : buildOrder) if (pcell(o[0], o[1]).equals(q)) return true;
         return false;
     }
     private static boolean opens(ServerLevel level, BlockPos q) { BlockState s = level.getBlockState(q); float h = s.getDestroySpeed(level, q); return isSolidAt(level, q) && h >= 0 && (h < 50 || s.is(Blocks.OBSIDIAN)) && !s.hasBlockEntity(); }
@@ -12040,7 +12052,7 @@ public final class ClaudeLife {
     /** build_portal's obsidian round: the frame's 10 made at the lava, then a fresh look (the frame from what he carries, or more lava). */
     static String portalMakeStep(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         Runnable again = () -> g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", st.count(), st.where()));
-        String r = makeObsidian(g, level, PORTAL_ORDER.length, again);
+        String r = makeObsidian(g, level, buildOrder.length, again);
         if (r != null) { if (r.startsWith("failed")) { portalMaking = false; obsPutBack(g, level, "the obsidian work gave up"); } return r; }
         portalMaking = false;
         int have = g.inventory.count(s -> s.is(Items.OBSIDIAN));
@@ -12054,10 +12066,18 @@ public final class ClaudeLife {
         g.skillQueue.addFirst(new Skills.Step(st.skill(), "", st.count(), st.where()));
         obsPutBack(g, level, "the frame's obsidian made"); // (after the re-queue: his patches back first)
         ClaudeMod.LOGGER.info("[Claude life] portal: {} obsidian on him ({} made this round)", have, Math.max(0, have - obsStartHave));
-        return have > obsStartHave ? "obsidian: " + have + " on me" + (have >= PORTAL_ORDER.length ? ", the frame next" : ", the lava here is used up: more lava next") : "no lava I could work here (" + have + " obsidian on me): more lava next"; // (it said "obsidian made" with nothing made)
+        return have > obsStartHave ? "obsidian: " + have + " on me" + (have >= buildOrder.length ? ", the frame next" : ", the lava here is used up: more lava next") : "no lava I could work here (" + have + " obsidian on me): more lava next"; // (it said "obsidian made" with nothing made)
     }
 
-    private static final int[][] PORTAL_ORDER = {{1, 0}, {2, 0}, {0, 1}, {0, 2}, {0, 3}, {3, 1}, {3, 2}, {3, 3}, {1, 4}, {2, 4}}; // bottom row, the sides bottom-up, the top row
+    private static final int[][] PORTAL_ORDER = {{1, 0}, {2, 0}, {0, 1}, {0, 2}, {0, 3}, {3, 1}, {3, 2}, {3, 3}, {1, 4}, {2, 4}}; // bottom row, the sides bottom-up, the top row (vanilla's 4x5: how frames in the world are read)
+    static int portalW = 2, portalH = 3; static int[][] buildOrder = PORTAL_ORDER; // the frame he's building: its opening (their portal.width / portal.height, JobSpec) and its cells in PORTAL_ORDER's order
+    static int[][] frameOrder(int w, int h) { List<int[]> o = new ArrayList<>(); for (int i = 1; i <= w; i++) o.add(new int[] {i, 0}); for (int j = 1; j <= h; j++) o.add(new int[] {0, j}); for (int j = 1; j <= h; j++) o.add(new int[] {w + 1, j}); for (int i = 1; i <= w; i++) o.add(new int[] {i, h + 1}); return o.toArray(new int[0][]); }
+    /** A new frame of his takes their spec's opening (JobSpec portal.width / portal.height), else vanilla's 2x3 (Day to Day 12-13: "your nether portals should be 3 wide" was agreed to and built 2 wide; stage 2277). */
+    static void portalSize(ClaudeEntity g) { int w = com.claudemod.entity.life.JobSpec.get(g, "portal.width"), h = com.claudemod.entity.life.JobSpec.get(g, "portal.height"); if (w != 2 || h != 3) ClaudeMod.LOGGER.info("[Claude life] portal: their spec, a {} by {} opening: a {} by {} frame, {} obsidian (ClaudeLife.portalSize)", w, h, w + 2, h + 2, 2 * w + 2 * h); portalW = w; portalH = h; buildOrder = w == 2 && h == 3 ? PORTAL_ORDER : frameOrder(w, h); }
+    /** A frame that stands (a ruin, one in view, his own read back) is vanilla's 4x5. */
+    static void portalSizeVanilla() { portalW = 2; portalH = 3; buildOrder = PORTAL_ORDER; }
+    /** The frame he's building, its size with it. */
+    static PFrame his() { return new PFrame(portalOrigin, portalAlong, portalW, portalH); }
     private static java.util.List<BlockPos> portalMould() { if (portalMould == null) portalMould = new ArrayList<>(); return portalMould; }
     private static BlockPos pcell(int i, int j) { return portalOrigin.relative(portalAlong, i).above(j); }
     private static Direction pfront() { return portalAlong.getCounterClockWise(); }
@@ -12158,7 +12178,7 @@ public final class ClaudeLife {
     }
     /** The frame's obsidian in his chests is his too (the user: storage is inventory): short of a frame on him with his chests covering it, out of his chests first, then the frame; null when lava is right here and making the rest beats the walk to the chest. Live 00:36 12-06: the 19 he made stashed with a full pack ("his chest at 25, 16, 70: ... 19 obsidian"), then "build_portal -> no lava in sight and none I've seen: branching at my diamond level", the frame 70 blocks off in his own chest; stage 1921. */
     static String portalObsFetch(ClaudeEntity g, ServerLevel level, Skills.Step st) {
-        int on = g.inventory.count(s -> s.is(Items.OBSIDIAN)), frame = PORTAL_ORDER.length; if (on >= frame) return null;
+        portalSize(g); int on = g.inventory.count(s -> s.is(Items.OBSIDIAN)), frame = buildOrder.length; if (on >= frame) return null;
         int boxed = 0; com.claudemod.entity.life.ChestLedger.Spot near = null;
         for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(Items.OBSIDIAN))) { Integer f0 = g.attempts.any.get(sp.pos()); if (f0 != null && g.tickCount - f0 < 20 * 300) continue; boxed += sp.count(); if (near == null) near = sp; } // (a chest he couldn't get at a moment ago doesn't count)
         if (near == null || on + boxed < frame) return null;
@@ -12259,10 +12279,10 @@ public final class ClaudeLife {
                 BlockPos o = new BlockPos(ox, gy, oz);
                 double dist = Math.sqrt(dx * dx + dz * dz); if (dist < 5 || dist > 14) continue;
                 boolean ok = true;
-                for (int i = 0; i < 4 && ok; i++) {
+                for (int i = 0; i < portalW + 2 && ok; i++) {
                     BlockPos b = o.relative(along, i), f = b.relative(front), f2 = b.relative(front, 2), k = b.relative(front.getOpposite());
                     if (!portalGround(g, level, b.below()) || !portalGround(g, level, f.below()) || !portalGround(g, level, f2.below())) { ok = false; break; } // level ground under the frame, the front wall's row and the pillars' row
-                    for (int j = 0; j < 5 && ok; j++) {
+                    for (int j = 0; j < portalH + 2 && ok; j++) {
                         if (isSolidAt(level, b.above(j)) || !level.getFluidState(b.above(j)).isEmpty()) ok = false; // the frame's slab is air
                         if (isSolidAt(level, f.above(j)) || !level.getFluidState(f.above(j)).isEmpty()) ok = false; // the front wall's row
                         if (isSolidAt(level, f2.above(j)) || !level.getFluidState(f2.above(j)).isEmpty()) ok = false; // and the pillars' row
@@ -12273,7 +12293,7 @@ public final class ClaudeLife {
                 BlockPos pit = o.relative(front, 2).relative(along, -1).below();
                 if (ok && (!isSolidAt(level, pit) || isSolidAt(level, pit.above()) || lavaWithin(level, pit, 2))) ok = false;
                 if (!ok) continue;
-                BlockPos far = o.relative(along, 3).relative(front, 2); // (the frame's row, the front wall's and the pillars': the ground the cast takes)
+                BlockPos far = o.relative(along, portalW + 1).relative(front, 2); // (the frame's row, the front wall's and the pillars': the ground the cast takes)
                 double crowd = layoutCrowd(keep, Math.min(o.getX(), far.getX()), Math.min(o.getZ(), far.getZ()), Math.max(o.getX(), far.getX()), Math.max(o.getZ(), far.getZ()), o.getY());
                 double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8); // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
                 if (walk < nearest) { nearest = walk; nearestO = o; }
@@ -12288,6 +12308,7 @@ public final class ClaudeLife {
 
     /** A ruined portal in view: the 4x5 rectangle over the obsidian he can see with the most of its border standing (corners may be anything). Sets the origin and axis; the slots are the border cells that aren't obsidian. */
     static boolean portalFromRuin(ClaudeEntity g, ServerLevel level) {
+        portalSizeVanilla();
         List<BlockPos> obs = findAll(level, g.blockPosition(), 16, b -> b.is(Blocks.OBSIDIAN), 64); obs.removeIf(p -> !canSee(g, level, p));
         if (obs.size() < 4) return false;
         BlockPos bestO = null; Direction bestA = null; int bestScore = 3;

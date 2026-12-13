@@ -16,6 +16,8 @@ public final class JobSpec {
     private static void add(String key, String what, int min, int max, int dflt, String limits) { PARAMS.put(key, new Param(key, what, min, max, dflt, limits)); }
     static {
         add("highway.width", "the Nether highway's floor, blocks across", 1, 9, 2, "a highway floor is 1 to 9 wide");
+        add("portal.width", "a nether portal he builds: its opening, blocks across (the frame is 2 more)", 2, 5, 2, "the portals I can build go 2 to 5 wide inside (vanilla allows up to 21; past 5 the top is out of my reach)"); // (built and lit: 3x3, 4x3, 5x4, 2x5; 7x7, 10x5 and 5x5 not: stage 2277 by hand)
+        add("portal.height", "a nether portal he builds: its opening, blocks high (the frame is 2 more)", 3, 4, 3, "the portals I can build go 3 to 4 high inside (vanilla allows up to 21; past 4 the top is out of my reach)");
         add("tunnel_width", "his mine's tunnels, blocks across", 1, 5, 2, "my tunnels go 1 to 5 wide");
         add("tunnel_height", "his mine's tunnels, blocks high", 2, 4, 4, "my tunnels go 2 to 4 high");
         add("torch_every", "torches along his tunnels, every so many blocks", 3, 64, 6, "torches go every 3 to 64 blocks");

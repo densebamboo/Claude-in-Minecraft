@@ -11531,6 +11531,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2323: return st2323(stage, t, c, h, level, mock);
             case 2322: return st2322(stage, t, c, h, level, mock);
             case 2321: return st2321(stage, t, c, h, level, mock);
             case 2318: return st2318(stage, t, c, h, level, mock);
@@ -47709,6 +47710,40 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** Stage 2323: a walk from his mine to a cave cell one below its floor never digs his floor and patches it, round and round. Live 04:22-04:40+ 12-13 World 20: explore_cave diamond_ore sent him to 294, -59, -375, a cave cell 2 beside his branch at -58 and one below its floor; with no walk there the made way (MAY_DIG) dug his branch's floor at 294, -59, -377 (his shell, cut and "put back at the way's end"), stood in that hole 2 off the goal, the put-back sent him out of it and the walk planned the cut again: [GoTo, GoTo, Place, GoTo] for 15+ minutes, PLACE_BREAK, two stone picks worn out. Here: that branch (1 wide, 2 high at -58, deepslate round it), the cave cell and the one beside it as live, he stands a row past it: a walk to the cave cell digs no floor of his mine, and he's in the cave (within 2 of it, out of his mine's cells) or the walk is dropped, inside 20 s. */
+    private static int s2323T; private static BlockPos s2323Dest; private static final java.util.Map<BlockPos, int[]> s2323Floor = new java.util.HashMap<>(); // floor cell -> {open now, times opened}
+    private static boolean st2323(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(7950, -59, 9300);
+        if (t[0] % 10 == 0 || t[0] < 10) for (int k = -16; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); s2323T = -1; s2323Floor.clear();
+            c.prefs.put("stay_close", "no"); c.prefs.put("torches_while_digging", "no"); c.attempts.clear(); c.pendingPatches.clear(); c.notches.clear(); c.landingCells.clear(); c.pillarBlocks.clear(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o, E, 1, 2);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 16, null)); b.invalidate(); // (a 1x2 tunnel at -58: his branch, as live)
+            int min = level.getMinBuildHeight();
+            for (int x = -4; x <= 20; x++) for (int z = -5; z <= 6; z++) for (int y = min; y <= o.getY() + 6; y++) { BlockPos q = new BlockPos(o.getX() + x, y, o.getZ() + z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : y <= min + 3 ? Blocks.BEDROCK : Blocks.DEEPSLATE).defaultBlockState(), 2); }
+            BlockPos row = b.rows().get(8).first(); s2323Dest = row.offset(0, -1, 2).immutable(); // (294, -59, -375 to his branch's 294, -58, -377)
+            level.setBlock(s2323Dest, Blocks.AIR.defaultBlockState(), 2); level.setBlock(row.offset(2, -1, 1), Blocks.AIR.defaultBlockState(), 2); // (the cave cells live: one below his floor's level 2 beside his branch, and 296, -59, -376)
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); com.claudemod.director.ClaudeLife.bpSync(c);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); c.getInventory().add(new ItemStack(Items.TORCH, 8));
+            BlockPos at = row.east(); com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 140, o.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; }
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(s2323Dest, 2)); s2323T = t[0]; }
+        if (t[0] > 20) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (s2323T < 0 || c.blueprint == null) return true;
+        for (BlockPos q : BlockPos.betweenClosed(s2323Dest.offset(-5, -1, -4), s2323Dest.offset(5, 1, 1))) if (c.blueprint.roleAt(q) == com.claudemod.entity.life.MineBlueprint.Role.FLOOR) { boolean open = level.getBlockState(q).getCollisionShape(level, q).isEmpty(); int[] s = s2323Floor.computeIfAbsent(q.immutable(), k -> new int[2]); if (open && s[0] == 0) s[1]++; s[0] = open ? 1 : 0; }
+        BlockPos me = c.blockPosition(); boolean there = me.distSqr(s2323Dest) <= 4 && !c.blueprint.touches(me) && !c.blueprint.touches(me.above());
+        boolean dropped = t[0] > s2323T + 10 && c.tasks.isEmpty() && c.currentTask == null && !there;
+        if (there || dropped || t[0] >= s2323T + 20 * 20) {
+            double s = (t[0] - s2323T) / 20.0; String dug = s2323Floor.entrySet().stream().filter(e -> e.getValue()[1] > 0).map(e -> e.getKey().toShortString() + " x" + e.getValue()[1]).toList().toString();
+            String q0 = c.tasks.stream().limit(6).map(String::valueOf).toList().toString(); String at = me.toShortString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.prefs.remove("mine_model"); c.mineCells.clear(); c.mineFace = null; c.stairStart = null; c.notches.clear(); c.landingCells.clear(); c.pendingPatches.clear();
+            check(dug.equals("[]"), "a walk to the cave cell " + s2323Dest.toShortString() + " one below his branch's floor: his mine's floor dug " + dug + " in " + s + " s; he's at " + at + ", queued " + q0);
+            check(there || dropped, "a walk to the cave cell " + s2323Dest.toShortString() + " one below his branch's floor: still at it after " + s + " s at " + at + ", queued " + q0);
+            pass(stage, t, there ? "into the cave at " + at + " in " + s + " s, no floor of his mine dug" : "the walk dropped after " + s + " s at " + at + ", no floor of his mine dug"); }
+        return true;
+    }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

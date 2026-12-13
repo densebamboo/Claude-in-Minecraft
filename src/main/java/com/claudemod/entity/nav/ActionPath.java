@@ -146,7 +146,14 @@ public final class ActionPath {
         final java.util.Set<BlockPos> wetPriced = new java.util.HashSet<>();
         /** The dig of the goal from there under water, and the swim in and back out: longer than his air, not done on one breath. */
         boolean airShort(Node n) { double wx = c.wetDig(n.feet); if (wx <= 1 || c.passable(to)) return false; return c.digSeconds(to) * wx + 2 * n.wet * com.claudemod.entity.life.Weights.w("path.swim_cell_s", 0.5) > g.getAirSupply() / 20.0; }
-        boolean arrived(Node n) { if (Math.sqrt(n.feet.distSqr(to)) > within) return false; if (!n.feet.equals(to.below())) return true; var dn = c.dugNow; c.dugNow = java.util.Set.of(); try { return !(c.floor(to) && !c.passable(to.below())); } finally { c.dugNow = dn; } } // (the goal's floor as the world has it: dug by the way, it is still the floor he was to stand on, stage 937)
+        boolean arrived(Node n) { if (Math.sqrt(n.feet.distSqr(to)) > within || inCut(n)) return false; if (!n.feet.equals(to.below())) return true; var dn = c.dugNow; c.dugNow = java.util.Set.of(); try { return !(c.floor(to) && !c.passable(to.below())); } finally { c.dugNow = dn; } } // (the goal's floor as the world has it: dug by the way, it is still the floor he was to stand on, stage 937)
+        /** Feet or head in a cell of his mine's shell this way cut: it goes back at the way's end, the put-back moves him off the goal and the walk cuts it again (live 04:22 12-13 World 20, his branch floor 15+ min; stage 2323). The goal's own cells and his face's wall (left open) aside: the way goes on past the cut. */
+        boolean inCut(Node n) {
+            if (!c.bp || mode != Mode.MAY_DIG && mode != Mode.MAY_BEND || within <= 1.0 && c.passable(to)) return false; // (a goal within 1 he can stand in: the way's own GoTo to it carries him on out of the cut, stage 935)
+            for (BlockPos q : new BlockPos[] {n.feet, n.feet.above()}) { if (q.equals(to) || q.equals(to.above()) || !g.blueprint.isShell(q) || com.claudemod.director.ClaudeLife.aheadOfFace(g, q)) continue;
+                for (Node a0 = n; a0 != null; a0 = a0.from) for (Act x : a0.acts) if (x instanceof Act.Dig d0 && d0.pos().equals(q)) return true; }
+            return false;
+        }
         /** Searches on for up to {@code sliceNs}: the plan, null (no way), or PENDING (the slice ran out, the 500 ms not). */
         Plan run(long sliceNs) {
             long t0 = System.nanoTime(); slices++;
@@ -663,7 +670,7 @@ public final class ActionPath {
         boolean hisBuild(BlockPos p) {
             if (com.claudemod.director.ClaudeLife.nookShell(g, p)) return mode != Mode.MAY_CUT_NOOK; // his nook's walls and roof: never a way through (12:21 a walk to his junk chest cut its roof from the cave above, five digs to save the walk round); only with no way at all, dearly, patched behind him
             if (stray(p)) return false; // (before the nook's and the bed's walls below: those cells refused his own pillar in the pocket, and from the ledge every way into it was "no way", live 14:53-15:01)
-            if (bp && g.blueprint.isShell(p) && !g.landingCells.contains(p) && !g.notches.contains(p) && !((mode == Mode.MAY_REOPEN || mode == Mode.MAY_CUT_SHELL) && reopenable(g, level, p) > 0) && !((mode == Mode.MAY_CUT_SHELL || mode == Mode.MAY_DIG) && cuttableShell(g, level, p))) return true; // (his own patch, or the cell under/over it, reopening: out and back) // (the cut out of his tunnel over to a pool is the obsidian work's: through his wall there, as the user did)
+            if (bp && g.blueprint.isShell(p) && !g.landingCells.contains(p) && !g.notches.contains(p) && !((mode == Mode.MAY_REOPEN || mode == Mode.MAY_CUT_SHELL) && reopenable(g, level, p) > 0) && !((mode == Mode.MAY_CUT_SHELL || mode == Mode.MAY_DIG && g.blueprint.roleAt(p) != com.claudemod.entity.life.MineBlueprint.Role.FLOOR) && cuttableShell(g, level, p))) return true; // (his floor: no MAY_DIG way through it, only the bend's; a cut there to stand in 2 off a cave cell under it was put back and cut again 15+ min, live 04:22 12-13, stage 2323) // (his own patch, or the cell under/over it, reopening: out and back) // (the cut out of his tunnel over to a pool is the obsidian work's: through his wall there, as the user did)
             if (house && g.house.isStructure(p)) return true;
             if (com.claudemod.entity.life.WatchBuild.keeps(g, level, p)) return true; // a block of a build of his going up or finished, as planned (a ladder rung of his lookout dug out by his own way up it: stage 2058)
             if (com.claudemod.entity.life.TempLedger.built(g, p) && !(bp && g.blueprint.isShell(p))) return true; // a block a build system of his put there (his bedroom's wall: 05:30 the walk to his bed dug the room he had just walled); the shell keeps its own rule, its reopen included

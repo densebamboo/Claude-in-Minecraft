@@ -123,7 +123,7 @@ public final class CaveMap {
             BlockPos p = BlockPos.of(e.getLongKey()); if (p.distSqr(me) > w2) continue;
             byte below = m.cells.get(p.below().asLong()); if ((m.cells.get(p.above().asLong()) & SOLID) != 0 || (below & OPEN) != 0) continue;
             if ((fl & NEAR) == 0 ? (below & SOLID) == 0 : unknownSides(m, p) < edge) continue;
-            if (!underground(level, p) || com.claudemod.director.ClaudeLife.isMineCell(g, p)) continue;
+            if (!underground(level, p) || com.claudemod.director.ClaudeLife.isMineCell(g, p) || g.blueprint != null && g.blueprint.touches(p)) continue; // (his mine's shell too: a wall cell seen open before his patch filled it stays open on the map, and was picked, live 04:21 12-13, 290, -58, -376 "filled already, cobbled deepslate there")
             out.add(p);
         }
         return out;

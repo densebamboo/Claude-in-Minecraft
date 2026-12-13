@@ -7601,6 +7601,8 @@ public final class ClaudeBodyTest {
                             if (done) {
                                 long onLedger = java.util.stream.Stream.concat(caps.stream(), lights.stream()).filter(p -> com.claudemod.entity.life.TempLedger.has(c, p)).count();
                                 check(onLedger == 0, "light: " + onLedger + " of his cap/torch blocks on the temporary ledger");
+                                java.util.List<BlockPos> made = new java.util.ArrayList<>(caps); com.claudemod.entity.life.PitGuard.cleanup(c, level); long misread = made.stream().filter(p -> com.claudemod.entity.life.TempLedger.has(c, p) || !com.claudemod.entity.life.PitGuard.isCap(c, p)).count(); // (close() made them: cleanup reads them by the same rule, never litter for the next skirt to cap again)
+                                check(misread == 0, "light: cleanup read " + misread + " of the walkway caps close() made as litter");
                                 check(!lights.isEmpty(), "light: the hollow left dark (no torches), caps " + caps.size());
                                 check(caps.size() <= 60, "light: " + caps.size() + " cobble capped: more than the strip his walks cross and the apron by his door");
                                 ClaudeMod.LOGGER.info("[Claude test] 272: {} capped, {} torches, in {} ticks: the walk to the bed", caps.size(), lights.size(), t[0] - pl272Mark);
@@ -12880,12 +12882,14 @@ public final class ClaudeBodyTest {
             for (int x = 6; x <= 10; x++) for (int z = 2; z <= 3; z++) { BlockPos p0 = h.absolutePos(new BlockPos(x, 2, z)); level.setBlock(p0, Blocks.COBBLESTONE.defaultBlockState(), 2); bc.put(p0.immutable(), "PitGuard.close:276"); } // (10 on flat ground: no hole's)
             for (int y = -3; y <= 1; y++) for (int x = 12; x <= 13; x++) level.setBlock(h.absolutePos(new BlockPos(x, y, 12)), Blocks.AIR.defaultBlockState(), 2);
             for (int x = 12; x <= 13; x++) { BlockPos p1 = h.absolutePos(new BlockPos(x, 2, 12)); level.setBlock(p1, Blocks.COBBLESTONE.defaultBlockState(), 2); bc.put(p1.immutable(), "PitGuard.close:276"); } // (2 over a 5-deep hole: a true cap)
+            { var bp0 = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(new BlockPos(1, 2, 8)), net.minecraft.core.Direction.EAST, 2, 4); bp0.segments.get(0).n = 2; bp0.invalidate(); c.blueprint = bp0; } // (his door to read his caps by: the rule is a door's)
             com.claudemod.entity.life.PitGuard.cleanup(c, level);
             long flat = 0, hole = 0; for (int x = 6; x <= 10; x++) for (int z = 2; z <= 3; z++) { BlockPos p0 = h.absolutePos(new BlockPos(x, 2, z)); if (com.claudemod.entity.life.TempLedger.has(c, p0) && !bc.containsKey(p0)) flat++; } // (litter now: his tidy takes it up, priced, like any block of his)
             for (int x = 12; x <= 13; x++) { BlockPos p1 = h.absolutePos(new BlockPos(x, 2, 12)); if (com.claudemod.entity.life.TempLedger.has(c, p1) || !bc.containsKey(p1)) hole++; }
             check(flat == 10, "cleanup: " + flat + " of the 10 flat-ground caps on his temporary ledger to take back");
             check(hole == 0, "cleanup: the true hole's cap off his builds (" + hole + ")");
             c.tasks.clear(); for (int x = 6; x <= 10; x++) for (int z = 2; z <= 3; z++) com.claudemod.entity.life.TempLedger.book(c).remove(h.absolutePos(new BlockPos(x, 2, z))); for (BlockPos q : new java.util.ArrayList<>(bc.keySet())) if ("PitGuard.close:276".equals(bc.get(q))) bc.remove(q); flatBox(h);
+            c.blueprint = null;
             pass(stage, t, "10 flat-ground caps his litter to take back, the hole's 2 kept");
         }
         return true;
@@ -47054,10 +47058,14 @@ public final class ClaudeBodyTest {
         var caps = new java.util.ArrayList<>(com.claudemod.entity.life.PitGuard.caps(c)); long queued = c.tasks.stream().filter(q -> q instanceof Task.Place p && caps.contains(p.pos())).count();
         long over = com.claudemod.entity.life.TempLedger.builtCells(c).entrySet().stream().filter(e -> e.getValue() != null && e.getValue().startsWith("PitGuard") && e.getKey().getX() > edge).count();
         String last = caps.stream().limit(4).map(BlockPos::toShortString).toList().toString();
+        java.util.List<BlockPos> old = new java.util.ArrayList<>(); for (int x = edge + 1; x <= edge + 6; x++) for (int dz = -2; dz <= 2; dz++) { BlockPos p = new BlockPos(x, o.getY() - 1, door.getZ() + dz); level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.builtCells(c).put(p, "PitGuard.close:310"); old.add(p); } // (the old rule's cap, as live: out over the bank by his door)
+        com.claudemod.entity.life.PitGuard.cleanup(c, level); long oldLeft = old.stream().filter(p -> !com.claudemod.entity.life.TempLedger.has(c, p) || com.claudemod.entity.life.PitGuard.isCap(c, p)).count();
+        for (BlockPos p : old) { level.setBlock(p, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.builtCells(c).remove(p); com.claudemod.entity.life.TempLedger.book(c).remove(p); }
         if (s2321Z != null) s2321Z.discard(); s2321Z = null;
         c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.PitGuard.reset(c); c.blueprint = null; baseStageReset(c); nsHome(c, h, level);
         check(caps.isEmpty() && queued == 0, "the bank by his door, natural low ground with a way back up: " + caps.size() + " cell(s) of it taken for his cap (" + queued + " queued), first " + last);
         check(over == 0, over + " cap block(s) of his set out over the bank's drop");
+        check(oldLeft == 0, "his old cap out over the bank (the old rule's, as live): " + oldLeft + " of " + old.size() + " not read as litter by cleanup");
         pass(stage, t, "him down on the bank by a zombie: natural low ground, walked round, nothing capped, nothing out over the drop");
         return true;
     }

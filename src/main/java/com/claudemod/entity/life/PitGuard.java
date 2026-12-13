@@ -73,6 +73,19 @@ public final class PitGuard {
     public static Set<BlockPos> caps(ClaudeEntity g) { return st(g).caps; }
     /** Open cells under a mouth cell (8 at most): a cap over 3+ of them is a platform out over a drop, not a walkway over a dip (live 20:14:32 12-12 World 20: his routes' strip capped 5-10 out from his door over the river bank's 6-deep drop; stage 2321). */
     static int gapUnder(ServerLevel level, BlockPos c) { int k = 0; for (BlockPos q = c.below(); k < 8 && open(level, q); q = q.below()) k++; return k; }
+    /**
+     * The rule for a cell of a hole's mouth, open or his cap in it: null, it's his to cap; else why not. One test for close() and
+     * cleanup() both, so a cap close() makes is never cleanup's litter (taken up, the next skirt would cap it again). c null: the
+     * hole's own gate only. Natural ground is never capped: a mouth of more than HOLE_MAX cells, under 4 deep, or low ground he walks
+     * back up out of, unless it's a small hole by his door or a pit he's down in and can't walk out of (his way up). A big or low mouth
+     * gets the apron within 3 of his door and, past it, the strip his routes cross where it's shallow, never out over a drop of 3+.
+     */
+    static String capRule(ServerLevel level, BlockPos c, BlockPos door, int size, int depth, boolean low, boolean down, boolean nearDoor, boolean route) {
+        if (c != null && gapUnder(level, c) == 0) return "no hole under it";
+        if (!(down && !low) && !nearDoor && (size > HOLE_MAX || depth < 4 || low)) return "natural ground";
+        if (c != null && (low || size > MAX_CAP) && across(c, door) > 3 && !(route && gapUnder(level, c) < 3)) return gapUnder(level, c) >= 3 ? "past his door's apron, out over a drop" : "past his door's apron, off his routes";
+        return null;
+    }
 
     /** His door: the cell just outside his mine's way in. */
     public static BlockPos door(ClaudeEntity g) { MineBlueprint b = g.blueprint; return b == null || b.isEmpty() ? null : b.outside(); }
@@ -110,15 +123,17 @@ public final class PitGuard {
     }
 
     /** The mouth's cells joined to the start at its level, within SPAN of his door. */
-    static Set<BlockPos> mouth(ClaudeEntity g, ServerLevel level, BlockPos start, BlockPos door, int max) {
+    static Set<BlockPos> mouth(ClaudeEntity g, ServerLevel level, BlockPos start, BlockPos door, int max) { return mouth(g, level, start, door, max, Set.of()); }
+    /** caps: cells of his caps, counted in as the mouth they close (open under them). */
+    static Set<BlockPos> mouth(ClaudeEntity g, ServerLevel level, BlockPos start, BlockPos door, int max, Set<BlockPos> caps) {
         Set<BlockPos> out = new LinkedHashSet<>();
-        if (!mouthCell(g, level, start)) return out;
+        if (!mouthCell(g, level, start) && !(caps.contains(start) && open(level, start.below()))) return out;
         ArrayDeque<BlockPos> q = new ArrayDeque<>(); q.add(start.immutable()); out.add(start.immutable());
         while (!q.isEmpty() && out.size() < max) {
             BlockPos c = q.poll();
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos n = c.relative(d);
-                if (out.contains(n) || across(n, door) > SPAN || !mouthCell(g, level, n)) continue;
+                if (out.contains(n) || across(n, door) > SPAN || !mouthCell(g, level, n) && !(caps.contains(n) && open(level, n.below()))) continue;
                 out.add(n.immutable()); q.add(n.immutable());
             }
         }
@@ -232,25 +247,29 @@ public final class PitGuard {
         ClaudeMod.LOGGER.info("[Claude route] his way by his door skirts a drop at {} (a mouth of {} open cells): noted; skirted again and he closes it (PitGuard.skirted)", c.toShortString(), m.size());
     }
 
-    /** His old caps that were no hole's (a cluster of more than HOLE_MAX, or under 4 deep, not a small hole's by his door): off his builds and onto his temporary ledger, litter his own tidy takes up (priced, from the top, by day, when he's done there) like any block of his (the user, World 15: "why is there so much cobble and deepslate placed there"; World 20 12-12: 94 cells out over the river bank's drop by his door, stage 2321). One with something of his standing on it (his portal's frame) holds it up: it stays. */
+    /** His old caps the rule wouldn't make (capRule: natural ground, no hole under it, past his door's apron out over a drop): off his builds and onto his temporary ledger, litter his own tidy takes up (priced, from the top, by day, when he's done there) like any block of his (the user, World 15: "why is there so much cobble and deepslate placed there"; World 20 12-12: 94 cells out over the river bank's drop by his door, stage 2321). Each read the kind way: he may have been down in it, his routes may have run over it; a cap the rule could have made stays (stage 272), and one with something of his standing on it (his portal's frame) holds it up and stays. */
     private static int cleanTick = -100000;
     public static void cleanup(ClaudeEntity g, ServerLevel level) {
         if (g.tickCount - cleanTick < 200) return;
         cleanTick = g.tickCount;
-        var bc = TempLedger.builtCells(g); List<BlockPos> mine = new ArrayList<>();
+        BlockPos door = door(g); if (door == null) return; // (no door: no rule to read his caps by, they stand)
+        var bc = TempLedger.builtCells(g); Set<BlockPos> mine = new LinkedHashSet<>();
         for (var e : bc.entrySet()) if (e.getValue() != null && e.getValue().startsWith("PitGuard") && e.getKey().distSqr(g.blockPosition()) <= 32 * 32 && level.isLoaded(e.getKey())) { var st0 = level.getBlockState(e.getKey()); if (st0.is(net.minecraft.world.level.block.Blocks.COBBLESTONE) || st0.is(net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE)) mine.add(e.getKey()); }
         if (mine.isEmpty()) return;
-        Set<BlockPos> left = new HashSet<>(mine); List<BlockPos> litter = new ArrayList<>(); State s = st(g);
-        while (!left.isEmpty()) {
-            BlockPos s0 = left.iterator().next(); List<BlockPos> cl = new ArrayList<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); q.add(s0); left.remove(s0);
-            while (!q.isEmpty()) { BlockPos c = q.poll(); cl.add(c); for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(d).above(dy); if (left.remove(n)) q.add(n); } }
-            int deep = 0; for (BlockPos c : cl) { int k = 0; BlockPos q1 = c.below(); while (k < 8 && open(level, q1)) { k++; q1 = q1.below(); } deep = Math.max(deep, k); }
-            if (cl.size() <= HOLE_MAX && deep >= 4 || deep >= 1 && byDoor(cl, door(g))) continue; // (a true hole's cap, or a small hole's by his door: it stays)
-            for (BlockPos c : cl) if (!solid(level, c.above()) || isCap(g, c.above())) litter.add(c);
+        List<BlockPos> litter = new ArrayList<>(); Set<BlockPos> judged = new HashSet<>(); State s = st(g);
+        for (BlockPos c : mine) {
+            if (judged.contains(c)) continue;
+            Set<BlockPos> m = mouth(g, level, c, door, 400, mine); if (m.isEmpty()) m = Set.of(c); // (the hole as it is: his caps in it and what's still open)
+            int depth = 0; BlockPos near = c; for (BlockPos q : m) { depth = Math.max(depth, 1 + gapUnder(level, q)); if (across(q, door) < across(near, door)) near = q; }
+            BlockPos bottom = near.below(gapUnder(level, near)); // (close() reads the walk back up from where it was set off, by his door: its cell nearest his door here)
+            boolean low = gapUnder(level, near) > 0 && com.claudemod.entity.nav.Route.walkLength(g, level, bottom, door, 3 * Math.hypot(bottom.getX() - door.getX(), bottom.getZ() - door.getZ()) + 12, 1) >= 0;
+            boolean nearDoor = byDoor(m, door);
+            for (BlockPos q : m) { if (!mine.contains(q)) continue; judged.add(q);
+                if (capRule(level, q, door, m.size(), depth, low, true, nearDoor, true) != null && (!solid(level, q.above()) || isCap(g, q.above()))) litter.add(q); }
         }
         if (litter.isEmpty()) return;
-        for (BlockPos c : litter) { bc.remove(c); s.caps.remove(c); TempLedger.book(g).putIfAbsent(c.immutable(), new TempLedger.Entry(c.immutable(), TempLedger.name(level.getBlockState(c)), "old cap", level.getGameTime(), "PitGuard: a cap that was no hole's", "")); }
-        ClaudeMod.LOGGER.info("[Claude life] {} of his old cap blocks by his door were no hole's (natural ground): on his temporary ledger now, his tidy takes them up (PitGuard.cleanup)", litter.size());
+        for (BlockPos c : litter) { bc.remove(c); s.caps.remove(c); TempLedger.book(g).putIfAbsent(c.immutable(), new TempLedger.Entry(c.immutable(), TempLedger.name(level.getBlockState(c)), "old cap", level.getGameTime(), "PitGuard: a cap the rule wouldn't make", "")); }
+        ClaudeMod.LOGGER.info("[Claude life] {} of his old cap blocks by his door are caps the rule wouldn't make (natural ground, no hole under them, or out over a drop past his apron): on his temporary ledger now, his tidy takes them up (PitGuard.cleanup)", litter.size());
     }
 
     /** The cells of the caps still open (not set yet). */
@@ -288,10 +307,11 @@ public final class PitGuard {
             }
         }
         int depth = 0; { BlockPos q0 = seed; while (depth < 8 && open(level, q0)) { depth++; q0 = q0.below(); } }
-        if (!(down0(g, seed) && !low) && !byDoor(mouth, door) && (mouth.size() > HOLE_MAX || depth < 4 || low)) { // (down in it: a pit he can't walk out of is his to cap, his way up; low ground he walks back up out of is natural ground, down in it or not: live 20:14:32 12-12 World 20, fighting a zombie down on the river bank by his door, 179 cells 7 deep with a 16-block walk back up, 94 of them capped out over the drop; stage 2321) // (natural ground: a slope, a dip or a drop he can step down: walked round, never capped; World 15: a 400-cell "mouth" by his door took 389 blocks of cobble, a grey blob the user took for a base)
+        final int deep0 = depth; final boolean downIn = down0(g, seed), nearDoor = byDoor(mouth, door);
+        if (capRule(level, null, door, mouth.size(), deep0, low, downIn, nearDoor, false) != null) { // (down in it: a pit he can't walk out of is his to cap, his way up; low ground he walks back up out of is natural ground, down in it or not: live 20:14:32 12-12 World 20, fighting a zombie down on the river bank by his door, 179 cells 7 deep with a 16-block walk back up, 94 of them capped out over the drop; stage 2321) // (natural ground: a slope, a dip or a drop he can step down: walked round, never capped; World 15: a 400-cell "mouth" by his door took 389 blocks of cobble, a grey blob the user took for a base)
             ClaudeMod.LOGGER.info("[Claude life] the drop at {} ({}): a mouth of {} cells, {} deep{}: natural ground, walked round, not capped (PitGuard.close)", seed.toShortString(), why, mouth.size(), depth, low ? ", a walk back up out of it" : ""); return; }
         List<BlockPos> cells = new ArrayList<>(mouth); String part = "its whole mouth (" + mouth.size() + " cells, " + depth + " deep)";
-        if (low || cells.size() > MAX_CAP) { cells.removeIf(c -> across(c, door) > 3 && !(byRoute(s, c) && gapUnder(level, c) < 3)); part = "the apron within 3 of his door and the strip his routes cross where it is shallow (" + cells.size() + " of a mouth of " + mouth.size() + " cells" + (low ? "; low ground, " + (int) back + " blocks' walk back up from its bottom at " + bottom.toShortString() + ", but a hazard by his door" : "") + ")"; }
+        if (low || cells.size() > MAX_CAP) { cells.removeIf(c -> capRule(level, c, door, mouth.size(), deep0, low, downIn, nearDoor, byRoute(s, c)) != null); part = "the apron within 3 of his door and the strip his routes cross where it is shallow (" + cells.size() + " of a mouth of " + mouth.size() + " cells" + (low ? "; low ground, " + (int) back + " blocks' walk back up from its bottom at " + bottom.toShortString() + ", but a hazard by his door" : "") + ")"; }
         int have = stone(g);
         if (!cells.isEmpty() && have == 0) { ClaudeMod.LOGGER.info("[Claude life] the hole at {} ({}): no cobble on him for its {} cells, left for when he has some; the light goes in (PitGuard.close)", seed.toShortString(), why, cells.size()); cells.clear(); }
         cells.sort(Comparator.comparingDouble(c -> c.distSqr(door)));

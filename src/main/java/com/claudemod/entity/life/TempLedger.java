@@ -452,8 +452,7 @@ public final class TempLedger {
         final BlockPos at = first.pos; List<Entry> batch = new ArrayList<>();
         for (Entry e : book(g).values()) if (e.pos.distSqr(at) <= 6 * 6 && due.test(e)) batch.add(e);
         batch.sort(Comparator.comparingInt((Entry e) -> -e.pos.getY())); // top down
-        { java.util.Set<BlockPos> in = new java.util.HashSet<>(); for (Entry e : batch) in.add(e.pos); boolean cut = true; // a stack of his comes down from its top: a block with one of his over it that isn't coming down now stays for the walk-time tidy (the two lowest of a 4-pillar taken from 12 off, then its top: the third hung in the air and 'a drop of 2+ under it' kept it for good, stage 2103's 1 in 3 runs)
-          while (cut) { cut = false; for (var it = batch.iterator(); it.hasNext();) { Entry e = it.next(); BlockPos up = e.pos.above(); if (has(g, up) && !in.contains(up) && !level.getBlockState(up).canBeReplaced()) { it.remove(); in.remove(e.pos); cut = true; } } }
+        { java.util.Set<BlockPos> in = new java.util.HashSet<>(); for (Entry e : batch) in.add(e.pos); keepUnder(g, level, batch, in); // a stack of his comes down from its top: a block with one of his over it that isn't coming down now stays for the walk-time tidy (the two lowest of a 4-pillar taken from 12 off, then its top: the third hung in the air and 'a drop of 2+ under it' kept it for good, stage 2103's 1 in 3 runs)
           if (batch.isEmpty()) return false; }
         { var wp = com.claudemod.entity.nav.ActionPath.plan(g, level, me, go.pos(), 1.5, false, 3000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, null, 0); // the walk's own way out from here, over what stands now: a block of his it stands on or jumps from is the walk's, it stays (taken, the walk climbed back by it and put it back, live 15:56:17 11-12 D2D 155908-89; stage 1634)
           if (wp != null) { java.util.Set<BlockPos> uses = new java.util.HashSet<>(); for (var act : wp.acts()) { if (act instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w) uses.add(w.feet().below()); else if (act instanceof com.claudemod.entity.nav.ActionPath.Act.Leap l) { uses.add(l.from().below()); uses.add(l.land().below()); } }
@@ -469,6 +468,10 @@ public final class TempLedger {
         for (int i = batch.size() - 1; i >= 0; i--) { Entry e = batch.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
         ClaudeMod.LOGGER.info("[Claude temp] setting off for {} ({} off) with {} of his temporary blocks standing here: back up first: {} (TempLedger.leaving)", to.toShortString(), (int) Math.sqrt(to.distSqr(me)), batch.size(), batch);
         return true;
+    }
+    /** A stack of his comes down from its top: out of {@code batch}, a block under one of his that isn't coming down ({@code down}) stays, and so do the ones under it (its dig goes through the one over it, or leaves it hanging). */
+    static void keepUnder(ClaudeEntity g, ServerLevel level, List<Entry> batch, java.util.Set<BlockPos> down) {
+        for (boolean cut = true; cut;) { cut = false; for (var it = batch.iterator(); it.hasNext();) { Entry e = it.next(); BlockPos up = e.pos.above(); if (has(g, up) && !down.contains(up) && !level.getBlockState(up).canBeReplaced()) { it.remove(); down.remove(e.pos); cut = true; } } }
     }
 
     static boolean idle(ClaudeEntity g, ServerLevel level) {
@@ -489,17 +492,22 @@ public final class TempLedger {
     /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. */
     static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) {
         Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
+        List<Entry> ok = new ArrayList<>();
         for (Entry e : book(g).values()) {
             if (!level.isLoaded(e.pos) || level.getBlockState(e.pos).canBeReplaced() || !his(level, e) || !doneWith(g, level, e, false) || !takeable(g, level, e)) continue;
+            ok.add(e);
             if (e.triedAt >= 0 && g.tickCount - e.triedAt < 40) continue; // just queued
             if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(e.pos) && !"light".equals(e.why)) continue; // out in the open at night: it waits for daylight
             double d = e.pos.distSqr(g.blockPosition()); if (d < bd) { bd = d; best = e; }
         }
         if (best == null) return;
         final BlockPos at = best.pos;
-        List<Entry> batch = new ArrayList<>();
-        for (Entry e : book(g).values()) if (e.pos.distSqr(at) <= 6 * 6 && level.isLoaded(e.pos) && !level.getBlockState(e.pos).canBeReplaced() && his(level, e) && doneWith(g, level, e, false) && takeable(g, level, e)) batch.add(e);
+        List<Entry> batch = new ArrayList<>(); java.util.Set<BlockPos> down = new java.util.HashSet<>();
+        for (Entry e : ok) { down.add(e.pos); if (e.pos.distSqr(at) <= 6 * 6) batch.add(e); }
         batch.sort(Comparator.comparingInt((Entry e) -> -e.pos.getY())); // top down, like taking a tower apart
+        { List<Entry> kept = new ArrayList<>(batch); keepUnder(g, level, batch, down); kept.removeAll(batch); // (stage 538: the lower half of his pillar fetched, its upper half "left standing" beside a deadly drop and dug through to get there)
+          if (!kept.isEmpty()) { for (Entry e : kept) e.triedAt = g.tickCount + 20 * 60; ClaudeMod.LOGGER.info("[Claude temp] {} of his temporary blocks at {} stay up: under one of his that stays (TempLedger.tidy): {}", kept.size(), at.toShortString(), kept); }
+          if (batch.isEmpty()) return; }
         { // the trip priced against what the blocks are worth: the way there and back (down is walked, not fallen), the hostiles he knows on it or by them, a dark cave's hits through his armor (live 22:48:42 11-12, D2D 2250death: fresh from a respawn, armor 0, unarmed, a crafting table 35 below in a dark cave; shot dead there)
           BlockPos me = g.blockPosition(); double way = Math.sqrt(Math.pow(at.getX() - me.getX(), 2) + Math.pow(at.getZ() - me.getZ(), 2)) + Math.abs(at.getY() - me.getY()), walk = 2 * way / Decide.sprint();
           int foes = Math.max(Decide.hostilesAlong(g, me, at), Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(16), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy).size());

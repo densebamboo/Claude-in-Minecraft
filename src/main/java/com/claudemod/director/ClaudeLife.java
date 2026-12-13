@@ -1979,6 +1979,7 @@ public final class ClaudeLife {
         try {
             ask = blocked != null && known == null ? ClaudeApi.think(player, turn, stuck) : ClaudeApi.plan(player, turn, simpleToPlan(g, player));
             g.thinkingThrough = blocked != null && known == null;
+            if (g.thinkingThrough) com.claudemod.entity.life.Splits.event(g, ClaudeApi.lastThink, !ClaudeApi.lastThink.equals(com.claudemod.Config.PLAN_MODEL.get()));
             if (known != null) ClaudeMod.LOGGER.info("[Claude learn] blocked on \"{}\": a way of his that worked {} time(s) before goes to the planner, no think ({}) (ClaudeLife.startPlan)", blocked.replace(" -> failed: ", ": "), known[2], known[1]);
         } catch (RuntimeException e) { // a request that can't even be sent: never leaves him "thinking"
             g.planning = false;
@@ -15571,6 +15572,8 @@ public final class ClaudeLife {
         return sb.toString();
     }
 
+    /** The run card's rows done or not, in its order (kit, portal, Nether prep, rods, pearls, eyes, bow, stronghold, End): his splits read their milestones off it. */
+    public static boolean[] dragonRows(ClaudeEntity g, ServerLevel level) { String[][] run = dragonRun(g, level); boolean[] d = new boolean[run.length]; for (int i = 0; i < run.length; i++) d[i] = run[i][0].equals("x"); return d; }
     /** The dragon run's row of the bow: a must before the End, a want before it. */
     static final int DRAGON_BOW_ROW = 6;
 

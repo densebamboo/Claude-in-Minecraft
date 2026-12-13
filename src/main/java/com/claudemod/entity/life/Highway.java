@@ -60,8 +60,31 @@ public final class Highway {
             if (com.claudemod.entity.nav.NetherRoute.onTree(g, p.at, poi)) return null; } // (his road gets there: walked along it)
         if (!rooted) return null;
         State s = state(g); boolean on = s.dest != null && Math.abs(s.dest.getX() - poi.getX()) + Math.abs(s.dest.getZ() - poi.getZ()) <= 2;
+        if (buildOrWalk(g, level, poi, far, on) == null) return null; // (walked: the go_to goes on as a walk)
         ClaudeMod.LOGGER.info("[Claude highway] to {} ({} off): no road of his reaches it{}: built on the way (Highway.firstTrip)", poi.toShortString(), (int) far, on ? ", the one underway goes there" : "");
         return on ? "the road to " + poi.toShortString() + " is underway: building it on the way there" : "no road of mine reaches " + poi.toShortString() + " yet: building it on the way there, off my highway";
+    }
+    /**
+     * The road built on this trip against walking there as Nether ground, both in seconds over the crossings the goal needs of it:
+     * the build (its rows, and the cobbled deepslate for them mined at deepslate level) and the rest on the finished road, against
+     * every crossing as Nether ground (NetherRoute.priceS: his roads where they help). On the dragon run (the user: "as fast as you
+     * can") that is the trip there and back for what the place holds; off it, the user's network rule stands (11-10: between
+     * scouted places his highway carries him) and the walk is out. Null: walk. Live 01:14 12-13 World 20: the plan said "walk
+     * there and then fight blazes", the fortress 896 off; the road was forced on it unpriced (1098 rows, its own guess ~2.2 h) and
+     * took ~8 h of deepslate trips and building before the first rod; walking it took 20 min (stage 2340).
+     */
+    static Decide.Option buildOrWalk(ClaudeEntity g, ServerLevel level, BlockPos poi, double far, boolean on) {
+        boolean run = g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon");
+        double crossings = run ? w("highway.crossings_dragon", 2) : w("highway.crossings", 30), road = far / Decide.sprint(), walk = com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), poi);
+        State s = state(g); int rows = Integer.MAX_VALUE;
+        if (on && s.rows > 0 && s.built >= 0) rows = s.rows - s.built; // (the road underway: only its rows still to build)
+        else for (var p : PortalMap.net(g).portals) if (PortalMap.NETHER.equals(p.dim) && "lit".equals(p.state)) rows = Math.min(rows, Math.abs(p.at.getX() - poi.getX()) + Math.abs(p.at.getZ() - poi.getZ())); // (one L out of a portal of his)
+        double blocks = Math.max(0, rows * w("highway.blocks_per_row", 2.6) - g.inventory.count(x -> x.is(BLOCK))); // shortcut: the deepslate on him only, not his chests'; count them in once a trip for them is priced here
+        double build = rows * w("highway.row_s", 6) + blocks * w("highway.mine_s_per_block", 1.2) + (crossings - 1) * road;
+        var pick = Decide.choose(g, "highway.build", "to " + poi.toShortString() + ", " + (int) far + " off, " + (run ? "the dragon run: " : "") + (int) crossings + " crossing(s) of it", true, java.util.List.of(
+            Decide.Option.of("build the road on the way", build, rows + " rows x " + w("highway.row_s", 6) + " s, " + (int) blocks + " cobbled deepslate to mine, then " + (int) (crossings - 1) + " x " + Math.round(road) + " s on it"),
+            run ? Decide.Option.of("walk there as Nether ground", crossings * walk, (int) crossings + " x " + Math.round(walk) + " s") : Decide.Option.out("walk there as Nether ground", "off a speed run the user's network rule stands: his highway carries him between scouted places")));
+        return pick != null && pick.name().startsWith("build") ? pick : null;
     }
     /** A highway of his is underway (its block is his building stock, never junk). */
     public static boolean underway(ClaudeEntity g) { State s = state(g); return s.dest != null && s.portalId >= 0; }

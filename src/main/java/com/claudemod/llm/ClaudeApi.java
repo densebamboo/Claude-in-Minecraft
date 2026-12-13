@@ -123,8 +123,11 @@ public final class ClaudeApi {
 
     private static final JsonObject THINK_SCHEMA = PLAN_SCHEMA.deepCopy(); // (a plan's shape; its own object so the call gets the long timeout and the room to reason)
     /** A blocked need thought through (Persona.blockedTurn in the turn): a plan back from the think model, 16000 tokens and 120 s for it. */
+    /** The model the last think-through went to. */
+    public static volatile String lastThink = "";
     public static CompletableFuture<JsonObject> think(ServerPlayer player, String turn, boolean stuck) {
         final String plan = Config.PLAN_MODEL.get(), model = stuck ? stuckModel(Config.THINK_MODEL.get(), plan, Config.THINK_PER_HOUR.get(), System.currentTimeMillis()) : thinkModel(Config.THINK_MODEL.get(), plan, Config.THINK_PER_HOUR.get(), System.currentTimeMillis());
+        lastThink = model; // (his splits count the think-throughs per segment, and which went to the think model)
         ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {}{}{} (ClaudeApi.think)", model, stuck ? " (a real stuck: the think model past its hourly cap, " + stuckThinks.size() + " of " + STUCK_PER_HOUR + " this hour)" : "", !Config.THINK_MODEL.get().isBlank() && model.equals(plan) && !plan.equals(Config.THINK_MODEL.get()) ? " (the think model has had its " + Config.THINK_PER_HOUR.get() + (stuck ? " and its " + STUCK_PER_HOUR + " stuck thinks" : "") + " this hour)" : "");
         if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(turn)); // (tests: the head's answer stood in for, from the turn it was given)
         final String sys = Persona.systemPrompt(player.getGameProfile().getName()), ctx = contextFor(player, "", turn);

@@ -570,6 +570,7 @@ public class ClaudeEntity extends ServerPlayer {
     @Override
     public void die(DamageSource source) {
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.died(this, source);
+        if (!level().isClientSide) com.claudemod.entity.life.Splits.event(this, "death", false); // (his splits count the deaths in each segment)
         try { com.claudemod.entity.life.Watchdog.death(this, "died to " + source.getMsgId() + (source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + ")") + " at " + blockPosition().toShortString()); } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude watchdog] death report threw", e); }
         ClaudeLife.noteDeath(this, source); // what did it and how he stood, for the respawned body's reading of the spot
         ClaudeLife.lesson(this, "died to " + source.getMsgId() + (source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + ")")

@@ -11546,6 +11546,8 @@ public final class ClaudeBodyTest {
             case 2330: return st2330(stage, t, c, h, level, mock);
             case 2331: return st2331(stage, t, c, h, level, mock);
             case 2332: return st2332(stage, t, c, h, level, mock);
+            case 2340: return st2340(stage, t, c, h, level, mock);
+            case 2341: return st2341(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
             case 2314: return st2314(stage, t, c, h, level, mock);
@@ -47393,6 +47395,53 @@ public final class ClaudeBodyTest {
     }
     /** Stage 2332 (live World 20 04:20-04:41+ 12-13, D2D: a dig/patch loop at 294, -59, -377 in his mine: WorkGoal.walkTo dug his mine's floor for a cave frontier, ClaudeLife.bpIntegrity patched it, again and again, "[Claude owner] ... claimed by two of his systems", PLACE_BREAK, two stone picks worn out; he was never stuck in place, so no stuck was asked). Here the two systems are stood in for on a cell by him: a dig queued as WorkGoal.walkTo's, a fill as ClaudeLife.bpIntegrity's, a round every 65 s of game time (past the referee's 60 s flip window, as a slow loop is). The third round asks his head with the picture: the fight, both claims with their code lines, the rounds and their cost, and which one yields, priced. The head stood in for takes the first; the loser's jobs there are refused for 10 min: no flip for three rounds after. Red on main: still flipping after 15 min. */
     private static int s2332T0, s2332Flips, s2332Base = -1, s2332DecidedT = -1; private static boolean s2332Solid;
+    /** Stage 2340 (World 20, live 01:14 12-13): the fortress 896 off, his plan "walk there and then fight blazes"; the go_to forced a highway on it unpriced (1098 rows) and the first rod came ~8 h of deepslate trips and building later, the walk was 20 min. On the dragon run the road is priced against walking there as Nether ground, over the trip there and back: he walks. Off a speed run the user's network rule still builds it. */
+    private static boolean st2340(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15800, 70, 11400), poi = o.offset(600, 0, 150);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.PortalMap.net(c).stairs.clear(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 12) { com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o, "him", "lit"); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 16) {
+            c.playerGoal = "beat the ender dragon, as fast as we can"; String run = com.claudemod.entity.life.Highway.firstTrip(c, nl, poi);
+            c.playerGoal = null; String life = com.claudemod.entity.life.Highway.firstTrip(c, nl, poi);
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.Highway.reset(c);
+            String why = "dragon run: " + run + " | off it: " + life;
+            check(run == null, "the dragon run, the fortress ~618 off with no road: the road was built on the way, not walked: " + why);
+            check(life != null, "off a speed run the user's highway rule no longer built the road: " + why);
+            c.getInventory().clearContent(); nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2341: the dragon run's named splits. The order starts the run's clock; first iron 20 ticks on is a split of 0:00:01 since it, with the death and the think-through between them counted (one on the think model); 7 rods banked on him is "rods done"; a look after that adds nothing. */
+    private static boolean st2341(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            c.getInventory().clearContent(); c.playerGoal = null; com.claudemod.entity.life.Splits.resetTest(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.EyeHunt.reset(c); com.claudemod.entity.life.StrongholdRoom.reset(c);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            var none = com.claudemod.entity.life.Splits.look(c); // (the world's first look: nothing of the run yet)
+            c.playerGoal = "beat the ender dragon, as fast as we can";
+            var order = com.claudemod.entity.life.Splits.look(c);
+            s2341 = "first look " + none + " | order " + order + " " + com.claudemod.entity.life.Splits.lastMile;
+            check(none.stream().noneMatch(k -> k.startsWith("M ")), "a milestone before anything happened: " + s2341);
+            check(order.contains("M dragon order") && com.claudemod.entity.life.Splits.lastMile.contains("run=0:00:00"), "the order didn't start the run's clock: " + s2341);
+        }
+        if (t[0] == 20) { com.claudemod.entity.life.Splits.event(c, "death", false); com.claudemod.entity.life.Splits.event(c, "claude-opus-test", true); }
+        if (t[0] == 30) {
+            c.getInventory().add(new ItemStack(Items.IRON_INGOT, 3));
+            var iron = com.claudemod.entity.life.Splits.look(c); String row = com.claudemod.entity.life.Splits.lastMile;
+            c.getInventory().add(new ItemStack(Items.BLAZE_ROD, 7));
+            var rods = com.claudemod.entity.life.Splits.look(c); var again = com.claudemod.entity.life.Splits.look(c);
+            c.getInventory().clearContent(); c.playerGoal = null; com.claudemod.entity.life.Splits.resetTest(c);
+            s2341 += " | iron " + iron + " " + row + " | rods " + rods + " | again " + again;
+            check(iron.contains("M first iron") && row.contains("run=0:00:01") && row.contains("prev=dragon order") && row.contains("deaths=1") && row.contains("thinks=1") && row.contains("deep=1"), "first iron's split: " + s2341);
+            check(rods.contains("M rods done"), "7 rods on him were no split: " + s2341);
+            check(again.isEmpty(), "a milestone split twice: " + s2341);
+            pass(stage, t, s2341);
+        }
+        return true;
+    }
+    private static String s2341 = "";
     private static boolean st2332(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52332, 160, 52332), p = o.offset(2, 0, 0);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

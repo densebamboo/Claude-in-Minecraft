@@ -179,6 +179,7 @@ public class ClaudeEntity extends ServerPlayer {
     public int askedSizeTick = -100000;  // last time he asked how wide/tall to make a new mine
     public int lastDigY = Integer.MIN_VALUE, lastDigTick = -100000; // staircase progress check
     public final java.util.Set<Direction> badDigDirs = java.util.EnumSet.noneOf(Direction.class); // ways down that got stuck
+    public int answeringUntil = 0; // a message of theirs on its way to his planner: nightfall waits for his answer (request bench 35 by chat: dug in 3 s after "keep going if it gets dark", his answer still coming)
     public int awaitingAnswerUntil = 0;  // asked them a question (found a cave): hold off on his own work until this tick
     public int stoppedTick = -1;         // last stop / new order; plans started before it are thrown away
     public int ongoingSetTick = -1;      // when they last set (or cleared) an open-ended job

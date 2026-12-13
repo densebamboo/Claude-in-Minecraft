@@ -35,7 +35,7 @@ final class Enclose {
 
     static String tryBuild(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         String w = st.target() == null ? "" : st.target().toLowerCase(Locale.ROOT).replace('_', ' ');
-        Matcher m = ROUND.matcher(w); if (!m.find()) return null;
+        Matcher m = ROUND.matcher(w); if (!m.find()) return straight(g, w, st);
         var fields = WatchBuild.fields(g);
         if (fields.isEmpty()) return Hands.refuse("design_build", "design_build " + st.target(), "I can't see their " + m.group(3) + " from here: no farmland in my sight to fit it round (bring me to it, or point at it)");
         WatchBuild.Field f = fields.get(0); double best = Double.MAX_VALUE;
@@ -77,6 +77,22 @@ final class Enclose {
         String what = "a " + ax + " by " + az + " " + id.replace('_', ' ') + " ring " + h + " high round their " + fw + " by " + fd + " field (x " + f.x1() + ".." + f.x2() + ", z " + f.z1() + ".." + f.z2() + ")" + gateAt;
         ClaudeMod.LOGGER.info("[Claude enclose] \"{}\": {}; its 0 0 0 cell at {} {} {}; spec {} (Enclose.tryBuild)", st.target(), what, x0, y0, z0, spec);
         return what + ": designed, building it now";
+    }
+
+    static final Pattern LONG = Pattern.compile("\\b(\\d+)\\s*(?:blocks?\\s+)?(?:long|wide|across)\\b");
+    static final Pattern BUILDING = Pattern.compile("\\b(house|cabin|hut|shed|home|room|roof|tower|lookout|barn|base|shelter|castle|fort)\\b");
+    /** A straight wall or fence by their measures ("a 9 long, 3 high cobblestone wall right here"): its length, height and material, put up where they asked as a learned build is (near_them, looked_at, near_you). Null: not one (a building is the house designer's). The house designer read this ask as a house, a bed and chests to gather (request bench 35 by chat). */
+    static String straight(ClaudeEntity g, String w, Skills.Step st) {
+        if (!w.matches("(?s).*\\b(wall|walls|fence|fencing)\\b.*") || BUILDING.matcher(w).find() || w.contains("gate")) return null;
+        Matcher lm = LONG.matcher(w); if (!lm.find()) return null;
+        int len = Math.max(1, Math.min(64, Integer.parseInt(lm.group(1))));
+        boolean fence = w.contains("fenc"); Matcher hm = HIGH.matcher(w); int h = hm.find() ? Math.max(1, Math.min(8, Integer.parseInt(hm.group(1)))) : fence ? 1 : 2;
+        String id = BuiltInRegistries.ITEM.getKey(material(w, fence)).getPath(), name = (fence ? "fence " : "wall ") + len + " by " + h;
+        String designed = Design.skill(g, new Skills.Step("design", name + ": 0.." + (len - 1) + " 0.." + (h - 1) + " 0 " + id, 1, st.where()));
+        if (designed == null || designed.startsWith("failed")) { ClaudeMod.LOGGER.info("[Claude enclose] the straight wall's design failed: {} (Enclose.straight)", designed); return designed; }
+        g.skillQueue.addFirst(new Skills.Step("build_blueprint", name, 1, st.where()));
+        ClaudeMod.LOGGER.info("[Claude enclose] \"{}\": a straight {} of {} {} long and {} high, put up {} (Enclose.straight)", st.target(), fence ? "fence" : "wall", id, len, h, st.where());
+        return "a " + len + " long, " + h + " high " + id.replace('_', ' ') + " " + (fence ? "fence" : "wall") + ": designed, building it now";
     }
 
     /** Their house as he knows it: their base by his owner book, else the middle of the made blocks he sees round the field (planks, doors, beds, chests, glass, outside the ring). Null: none. */

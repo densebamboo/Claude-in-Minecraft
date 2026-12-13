@@ -67,10 +67,11 @@ public final class When {
         Rule r = new Rule(cond, t, g.playerGoal == null || g.playerGoal.isBlank() ? "when " + t : g.playerGoal, body, player);
         Boolean now = holds(g, (ServerLevel) g.level(), r);
         if (now == null) return Hands.refuse("when", "when " + t, "I can't watch for \"" + cond + "\": I can watch for " + KNOWN);
-        r.last = MOB.matcher(cond).matches() ? Boolean.FALSE : now; // (a mob's rule takes one there already; an event waits for its next change)
+        boolean recurring = (r.words + " " + t).toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(every|each|whenever|always|any ?time|each time)\\b.*");
+        r.last = MOB.matcher(cond).matches() || !recurring ? Boolean.FALSE : now; // (a mob's rule takes one there already; "every morning" set in the morning waits for the next; "if it gets dark" set at dusk acts now: request bench 35, the wall finished in the dark with no torch)
         List<Rule> l = RULES.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); l.removeIf(x -> x.text.equals(r.text)); l.add(r); if (l.size() > 8) l.remove(0);
         ClaudeMod.LOGGER.info("[Claude when] rule set: when {} -> {} ({} now; {} rule(s) standing) (When.step)", cond, body, now ? "true" : "false", l.size());
-        return "standing rule till you say stop (or I restart): when " + cond + ", " + String.join("; ", body.stream().map(s -> s.skill() + (s.target().isBlank() ? "" : " " + s.target()) + (s.count() > 1 ? " x" + s.count() : "")).toList()) + (now && r.last ? " (it's " + cond + " now: from the next time)" : "");
+        return "standing rule till you say stop (or I restart): when " + cond + ", " + String.join("; ", body.stream().map(s -> s.skill() + (s.target().isBlank() ? "" : " " + s.target()) + (s.count() > 1 ? " x" + s.count() : "")).toList()) + (now && r.last ? " (it's " + cond + " now: from the next time)" : now ? " (it's " + cond + " now: doing it now)" : "");
     }
 
     /** Once a second (ClaudeLife.tick): each rule's condition read, its steps queued on the change to true. */

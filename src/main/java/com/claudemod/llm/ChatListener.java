@@ -65,7 +65,10 @@ public final class ChatListener {
 
         if (directed) ClaudeApi.remember(player, player.getGameProfile().getName() + " (to you)", rawMessage);
         String context = ClaudeChat.truthFor(player, rawMessage); // (the ask: "ready for the nether?" brings the expert's nether check)
-        ClaudeApi.conversation(player, rawMessage, context, directed).whenComplete((reply, err) -> player.server.execute(() -> {
+        if (mine != null) { mine.answeringUntil = mine.tickCount + 20 * 15; // (a message that got this far is one he answers)
+            if (rawMessage.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(\\b(keep going|keep working|carry on|keep at it|don'?t stop|work on)\\b.{0,60}\\b(dark|night)\\b|\\b(dark|night)\\b.{0,60}\\b(keep going|keep working|carry on|keep at it|don'?t stop|work on)\\b|through the night|even (at|in the) (night|dark)).*")) {
+                mine.prefs.put("night_work", "yes"); com.claudemod.ClaudeMod.LOGGER.info("[Claude chat] their word to work on in the dark (\"{}\"): night_work yes while their job stands (ChatListener)", rawMessage); } }
+        ClaudeApi.conversation(player, rawMessage, context, directed).whenComplete((reply, err) -> player.server.execute(() -> { if (mine != null) mine.answeringUntil = 0;
             if (err != null) {
                 Throwable cause = err.getCause() != null ? err.getCause() : err;
                 ClaudeMod.LOGGER.warn("[Claude] reply failed: {} (his status line answers instead)", cause.getMessage());

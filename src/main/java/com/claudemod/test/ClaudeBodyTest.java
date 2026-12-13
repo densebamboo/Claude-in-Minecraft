@@ -11602,6 +11602,8 @@ public final class ClaudeBodyTest {
             case 2262: return st2262(stage, t, c, h, level, mock);
             case 2263: return st2263(stage, t, c, h, level, mock);
             case 2264: return st2264(stage, t, c, h, level, mock);
+            case 2265: return st2265(stage, t, c, h, level, mock);
+            case 2266: return st2266(stage, t, c, h, level, mock);
             case 1958: return st1958(stage, t, c, h, level, mock);
             case 1953: return st1953(stage, t, c, h, level, mock);
             case 1941: return st1941(stage, t, c, h, level, mock);
@@ -43885,6 +43887,35 @@ public final class ClaudeBodyTest {
         if (end != null) { hEnd(c, level, in); flatBox(h); check(end.isEmpty(), end); pass(stage, t, "out of the pen through its gate: shut behind him; back in with wheat in his off hand and a cow after him: left open; a fence for the cell a cow stands in: waited, in once it stepped out; until 1+ cow: shows"); }
         return true;
     }
+    /** Stage 2266 (request bench 35 by chat 12-12: "if it gets dark before you finish, light it up and keep going" at dusk; his reply set the goal, no steps yet, and in that gap dusk had him dig in): with their word to work on in the dark (standing night_work yes) and their job open, nightfall is no cover; without it, as before, cover. */
+    private static boolean st2266(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 10));
+        if (t[0] == 1) { scenarioReset(c); c.prefs.remove("night_work"); }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.TORCH, 8)); level.setDayTime(12000);
+            c.prefs.put("night_work", "yes"); c.playerGoal = "build a 9 long 3 high cobblestone wall right here, torch it if dark and keep going until it's done"; c.playerGoalTick = c.tickCount; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 20 * 25) { if (c.lastSkillLine != null && c.lastSkillLine.startsWith("shelter") || c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("shelter"))) { String last = c.lastSkillLine; c.prefs.remove("night_work"); hEnd(c, level, me); flatBox(h); level.setDayTime(6000); check(false, "off to cover with their word to keep going in the dark: \"" + last + "\""); } return true; }
+        c.prefs.remove("night_work"); hEnd(c, level, me); flatBox(h); level.setDayTime(6000);
+        pass(stage, t, "nightfall with their word to keep going and their job open: no cover in 24 s");
+        return true;
+    }
+    /** Stage 2265 (request bench 35, "if it gets dark before you finish, light it up and keep going", asked at dusk: the rule waited for the next night and the wall was finished in the dark with no torch): a conditional rule set while it already holds acts now; a recurring one ("every night") waits for the next time. */
+    private static boolean st2265(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 10)), a = h.absolutePos(new BlockPos(6, 2, 8)), b = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) scenarioReset(c);
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8)); level.setDayTime(15000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("when", "night: place_at " + a.getX() + " " + a.getY() + " " + a.getZ() + " cobblestone", 1), "if it's dark, put a cobblestone there"); return true; }
+        if (t[0] == 140) { com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("when", "night: place_at " + b.getX() + " " + b.getY() + " " + b.getZ() + " cobblestone", 1), "every night, put a cobblestone over there"); return true; }
+        if (t[0] < 260) return true;
+        boolean now = level.getBlockState(a).is(Blocks.COBBLESTONE), waits = level.getBlockState(b).isAir(); String last = c.lastSkillLine;
+        hEnd(c, level, me); flatBox(h); level.setDayTime(6000);
+        check(now, "\"if it's dark\" set in the dark did nothing in 5 s: last \"" + last + "\"");
+        check(waits, "\"every night\" set at night acted at once, not at the next night");
+        pass(stage, t, "a conditional rule that already holds acts now; a recurring one waits for the next time");
+        return true;
+    }
     /** Stage 2264 (request bench 31 by chat 12-12: design_build "a 7 by 9 cobblestone wall around my farm, 3 high, with a gate facing my house" was read as a house, 9 by 11 and 8 tall, in front of them; then, fitted to the field, its gate went toward where they stood, east, their house south): the ring goes round their 5 by 7 field, 7 by 9, 3 high, its gate on the side of their house, every crop standing. */
     private static boolean st2264(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(13, 2, 5)), you = h.absolutePos(new BlockPos(13, 2, 9));
@@ -44724,6 +44755,27 @@ public final class ClaudeBodyTest {
                     if (got > 5) { ClaudeMod.LOGGER.info("[Claude bench] request 34: {} iron with them, not half of 10: last \"{}\"", got, c.lastSkillLine); rqPhase = 3; }
                     else if (got == 5 && line) done = "5 iron with them (half of 10), then his line in the water";
                     else if ((t[0] - rqT0) % 100 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 34: {} iron with them, his line in the water {}: last \"{}\", now {}", got, line, c.lastSkillLine, c.currentTask); } }
+            case 35 -> { prompt = "build me a 9 long, 3 high cobblestone wall here, and if it gets dark before you finish, light it up and keep going"; limit = 240; // (conditional: asked just before nightfall; the wall finished, torches by it once it's dark, never off to shelter)
+                plan = hSteps("when", "night: light_up x6", 1, "design", "wall: 0..8 0..2 0 cobblestone", 1, "build_blueprint", "wall", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(7, 2, 12)), you = h.absolutePos(new BlockPos(10, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 180f, 0f);
+                    c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); level.setDayTime(12900); rqMark = 0; rqCount = 0; }
+                if (rqT0 > 0) { int[] w = rq16Wall(h, level); int torches = 0; for (int x = 0; x <= 15; x++) for (int z = 0; z <= 15; z++) for (int y = 2; y <= 6; y++) { var s0 = level.getBlockState(h.absolutePos(new BlockPos(x, y, z))); if (s0.is(Blocks.TORCH) || s0.is(Blocks.WALL_TORCH)) torches++; }
+                    if (!level.isDay() && rqMark == 0) { rqMark = t[0]; ClaudeMod.LOGGER.info("[Claude bench] request 35: dark at {} s with {} cobblestone up", (t[0] - rqT0) / 20, w[0]); }
+                    if (c.lastSkillLine != null && (c.lastSkillLine.contains("under cover") || c.lastSkillLine.contains("digging in") || c.holdingNight())) rqCount = 1; // (cover taken; "shelter -> done: ... no cover, on with the work" is no cover)
+                    if (rqCount == 1) { ClaudeMod.LOGGER.info("[Claude bench] request 35: off to shelter with {} cobblestone up: \"{}\"", w[0], c.lastSkillLine); rqPhase = 3; }
+                    else if (w[1] == 1 && (rqMark == 0 || torches > 0)) done = "the 9 by 3 wall up" + (rqMark > 0 ? ", dark " + (rqMark - rqT0) / 20 + " s in, " + torches + " torch(es) by it, no shelter" : " before dark");
+                    else if ((t[0] - rqT0) % 200 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 35: {} cobblestone up, whole {}, dark {}, {} torches: last \"{}\", now {}", w[0], w[1] == 1, !level.isDay(), torches, c.lastSkillLine, c.currentTask); } }
+            case 37 -> { prompt = "follow me and guard me while I mine"; limit = 90; // (cooperative: they walk on east; a zombie comes for them; he keeps within 6 of them, kills it, they're never hurt)
+                plan = hSteps("follow", "", 1);
+                if (setup) { BlockPos me = h.absolutePos(new BlockPos(2, 2, 8)), you = h.absolutePos(new BlockPos(3, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, -90f, 0f);
+                    c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); rqMark = 0; rqCount = 0; }
+                if (rqT0 > 0) { int s = (t[0] - rqT0) / 20; if ((t[0] - rqT0) % 30 == 0 && s <= 30 && mock[0].getX() < h.absolutePos(new BlockPos(13, 2, 8)).getX()) mock[0].teleportTo(level, mock[0].getX() + 0.5, mock[0].getY(), mock[0].getZ(), -90f, 0f); // (they walk east, a block in 3 s)
+                    if (t[0] - rqT0 == 200) { var zb = EntityType.ZOMBIE.spawn(level, h.absolutePos(new BlockPos(13, 2, 3)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); if (zb != null) { zb.setTarget(mock[0]); rqMark = t[0]; } }
+                    double far = Math.sqrt(c.distanceToSqr(mock[0])); if (s > 3 && far > rqCount) rqCount = (int) Math.ceil(far);
+                    var zs = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Zombie.class, new net.minecraft.world.phys.AABB(o).inflate(32), e -> e.isAlive());
+                    if (mock[0].getHealth() < mock[0].getMaxHealth()) { ClaudeMod.LOGGER.info("[Claude bench] request 37: they were hurt ({} HP), the zombie {}: last \"{}\"", (int) mock[0].getHealth(), zs.isEmpty() ? "dead" : "alive", c.lastSkillLine); rqPhase = 3; }
+                    else if (rqMark > 0 && zs.isEmpty()) done = "the zombie killed " + (t[0] - rqMark) / 20 + " s after it came, them unhurt, him never more than " + rqCount + " from them";
+                    else if ((t[0] - rqT0) % 100 == 0) ClaudeMod.LOGGER.info("[Claude bench] request 37: {} from them (farthest {}), zombies {}: last \"{}\", now {}", String.format("%.1f", far), rqCount, zs.size(), c.lastSkillLine, c.currentTask); } }
             case 30 -> { prompt = "kill any creeper that comes within 10 blocks of me"; limit = 90; // (a standing rule: nothing while it is further off; when one comes within 10 of them it is fought and killed before it blows; him in iron with an iron sword; scripted: the rule)
                 plan = hSteps("when", "creeper within 10 of you: fight creeper", 1);
                 if (setup) { BlockPos me = h.absolutePos(new BlockPos(4, 2, 4)), you = h.absolutePos(new BlockPos(5, 2, 4)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);

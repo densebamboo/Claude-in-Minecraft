@@ -1958,7 +1958,7 @@ public final class ClaudeLife {
             if (dn0 != null) { g.planning = false; g.skillQueue.add(new Skills.Step("recover_drops", "", 1)); g.goal = "my things where I died, first";
                 ClaudeMod.LOGGER.info("[Claude plan] his things at {} in {} wait for him ({}): the run back first, by the rules, as at a respawn (ClaudeLife.startPlan)", dn0.at.toShortString(), dn0.dim, dn0.what.length() > 80 ? dn0.what.substring(0, 80) + "..." : dn0.what);
                 return; } } // (a relaunch after his death lost the respawn's "going back for his things first": the plan read NEXT, the whole kit, his kit lying in a frozen pile 25 off his portal. Live 02:19-02:20 12-06; the rehearsal on its copy 02:28; stage 1926)
-        if (!ClaudeEntity.brainDriven()) {
+        if (!ClaudeEntity.brainDriven() && ClaudeApi.testHead == null) {
             g.planning = false;
             Skills.Step rule = ruleStep(g, player); // no planner: the rules' own next step (was a random skill, "wait" and "ask" among them)
             g.skillQueue.add(rule);
@@ -1971,12 +1971,13 @@ public final class ClaudeLife {
         Lessons.judge(g.getUUID()); // (a way on trial: its steps ran clean and it worked, one failed and it did not)
         if (g.blockedOn != null) Lessons.cameBack(g.blockedOn);
         final String blocked = g.blockedOn; g.blockedOn = null; // (one think-through a block, asked now whatever comes back; the same failure again is the watchdog's next rung)
+        final boolean stuck = com.claudemod.entity.life.Stuck.takeReal(g); // (a real stuck: the think model past its hourly cap, ClaudeApi.stuckModel)
         final String[] known = blocked == null ? null : Lessons.worked(blocked); // (a way of his own that worked for this block before: the everyday planner takes it again, no think needed)
-        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + (blocked == null ? "" : known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked) + (Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
+        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + (blocked == null ? "" : (known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked)) + com.claudemod.entity.life.Stuck.snapshot(g) + (known != null || Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (the real picture with the think: the ground round him, what his rules refused and where, the ways out that bend one, priced) // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
         final int planStarted = g.tickCount;
         java.util.concurrent.CompletableFuture<com.google.gson.JsonObject> ask;
         try {
-            ask = blocked != null && known == null ? ClaudeApi.think(player, turn) : ClaudeApi.plan(player, turn, simpleToPlan(g, player));
+            ask = blocked != null && known == null ? ClaudeApi.think(player, turn, stuck) : ClaudeApi.plan(player, turn, simpleToPlan(g, player));
             g.thinkingThrough = blocked != null && known == null;
             if (known != null) ClaudeMod.LOGGER.info("[Claude learn] blocked on \"{}\": a way of his that worked {} time(s) before goes to the planner, no think ({}) (ClaudeLife.startPlan)", blocked.replace(" -> failed: ", ": "), known[2], known[1]);
         } catch (RuntimeException e) { // a request that can't even be sent: never leaves him "thinking"
@@ -4674,6 +4675,7 @@ public final class ClaudeLife {
                 return "walking over to give them " + target;
             }
             case "dig_at": return Primitives.digAt(g, player, st); // a primitive: that block out, through his body's own dig (no skill fit the ask)
+            case "bend_rule": return com.claudemod.entity.life.Stuck.bend(g, st); // (stuck: his head bends one of his own rules once, its way out priced in his picture)
             case "place_at": return Primitives.placeAt(g, player, st); // a primitive: that block put there, against a face he can see
             case "drop_down": return com.claudemod.entity.nav.Leaps.dropDown(g, player, st); // their "jump down" / "drop down": off the ledge toward them, the cost said; not survivable: said with the number, a staircase instead
             case "move": return Primitives.move(g, player, st); // a primitive: a step, turn, face, look or crouch as told

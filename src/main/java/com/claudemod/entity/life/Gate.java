@@ -46,7 +46,7 @@ public final class Gate {
         return v;
     }
     /** A ruling set by one of his systems (a held access notch: open till unruled at its seal). */
-    public static void rule(ClaudeEntity g, BlockPos p, boolean solid, String why) { Map<Long, Verdict> m = VERDICT.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); if (m.size() > 512) m.clear(); m.put(p.asLong(), new Verdict(solid, null, now(g), true, why)); com.claudemod.entity.nav.ActionPath.forget(g); }
+    public static void rule(ClaudeEntity g, BlockPos p, boolean solid, String why) { Map<Long, Verdict> m = VERDICT.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); if (m.size() > 512) m.clear(); m.put(p.asLong(), new Verdict(solid, null, now(g), true, why)); if (solid) Stuck.rule(g, p, "referee", why); com.claudemod.entity.nav.ActionPath.forget(g); }
     public static void unrule(ClaudeEntity g, BlockPos p) { Map<Long, Verdict> m = VERDICT.get(g.getUUID()); if (m != null && m.remove(p.asLong()) != null) com.claudemod.entity.nav.ActionPath.forget(g); }
     private static boolean fullFill(ClaudeEntity g, Task t, BlockPos p) { return t instanceof Task.Place pl && pl.item() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock().defaultBlockState().isCollisionShapeFullBlock(g.level(), p); }
     public static final Map<UUID, Integer> REFEREED = new HashMap<>();
@@ -121,6 +121,7 @@ public final class Gate {
     private static String changedSince(ClaudeEntity g, BlockPos p, Rec r) {
         Snap now0 = snap(g, p);
         if (now(g) - r.tick() > MEMORY) return "2 min passed";
+        if (Stuck.bentSince(g, r.tick())) return "his head decided to bend a rule of his since (Stuck.bend)";
         if (!now0.block().equals(r.at().block())) return "the block there changed";
         if (now0.pack() != r.at().pack()) return "his pack changed";
         if (now0.feet().distSqr(r.at().feet()) >= 4) return "he moved " + (int) Math.sqrt(now0.feet().distSqr(r.at().feet())) + " off";
@@ -176,6 +177,7 @@ public final class Gate {
      */
     private static boolean referee(ClaudeEntity g, Task t) {
         BlockPos p = Watchdog.target(t); if (p == null) return true;
+        if (t instanceof Task.Break && Stuck.permit(g, p) != null) return true; // (his head's decision to bend his rules at this cell, the referee's ruling among them: once, used up by the dig)
         { Verdict v = verdictAt(g, p); // (a ruling on the cell: any job against it is told, whichever it is; audit 1)
           if (v != null && (t instanceof Task.Break && v.solid() || fullFill(g, t, p) && !v.solid())) {
             Map<Long, Long> said = VSAID.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); Long last = said.get(p.asLong());
@@ -211,12 +213,12 @@ public final class Gate {
         if (pick == keep) {
             String why = p.toShortString() + " " + what + " again by " + redoBy + ": " + undoBy + " had it " + other + " " + (now(g) - undo.tick()) / 20 + " s ago, the referee kept that (" + keep.detail() + ")";
             ClaudeMod.LOGGER.info("[Claude referee] {} (Gate.referee)", why);
-            vs.put(p.asLong(), new Verdict(t instanceof Task.Break, here, now(g), false, why)); MindLog.refused(g, p, "referee: " + why); REFUSED.merge(g.getUUID(), 1, Integer::sum); LAST_WHY.put(g.getUUID(), why);
+            vs.put(p.asLong(), new Verdict(t instanceof Task.Break, here, now(g), false, why)); if (t instanceof Task.Break) Stuck.rule(g, p, "referee", why); MindLog.refused(g, p, "referee: " + why); REFUSED.merge(g.getUUID(), 1, Integer::sum); LAST_WHY.put(g.getUUID(), why);
             return false;
         }
         String why = p.toShortString() + " " + other + " by " + undoBy + " undid " + redoBy + "; the referee gave it to " + redoBy + " (his mine's plan: " + (wants ? "solid" : "open") + ")";
         ClaudeMod.LOGGER.info("[Claude referee] {} (Gate.referee)", why);
-        vs.put(p.asLong(), new Verdict(t instanceof Task.Place, null, now(g), false, why)); // (the undoing job, told: not again for a while; the cell is the redo's now)
+        vs.put(p.asLong(), new Verdict(t instanceof Task.Place, null, now(g), false, why)); if (t instanceof Task.Place) Stuck.rule(g, p, "referee", why); // (the undoing job, told: not again for a while; the cell is the redo's now)
         return true;
     }
 }

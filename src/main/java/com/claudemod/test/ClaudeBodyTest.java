@@ -2230,6 +2230,7 @@ public final class ClaudeBodyTest {
         com.claudemod.entity.life.HuntPatrol.forgetReadied(c); // (the last stage's "get ready first" read as this one's go that brought no armor)
         com.claudemod.entity.life.Gate.reset(c); // (the no-progress gate's record of the last stage's jobs)
         com.claudemod.entity.life.PitGuard.reset(c); // (stages 245-247: his holes' caps and skirts)
+        com.claudemod.entity.life.Stuck.reset(c); // (the last stage's refusals and bends)
         com.claudemod.entity.life.DeathLog.reset(c); // (the test world keeps his death checklist: a stage he died in left piles 2953 off pending, and 817's pearl hunt went to recover them)
         for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
         c.tasks.clear(); c.dropCurrent = true; c.skillQueue.clear(); c.lastStep = null; /* (the last stage's step carried into the next: 934's build_highway made 935's walk NO_DIG in a batch) */ c.attempts.clear(); c.pillarBlocks.clear(); com.claudemod.director.ClaudeLife.bridgeBlocks().clear();
@@ -11532,6 +11533,8 @@ public final class ClaudeBodyTest {
             case 2319: return st2319(stage, t, c, h, level, mock);
             case 2320: return st2320(stage, t, c, h, level, mock);
             case 2317: return st2317(stage, t, c, h, level, mock);
+            case 2330: return st2330(stage, t, c, h, level, mock);
+            case 2331: return st2331(stage, t, c, h, level, mock);
             case 2315: return st2315(stage, t, c, h, level, mock);
             case 2316: return st2316(stage, t, c, h, level, mock);
             case 2314: return st2314(stage, t, c, h, level, mock);
@@ -46939,6 +46942,88 @@ public final class ClaudeBodyTest {
         check(secs <= 50, "his pillar down in " + secs + " s: slower than a player");
         pass(stage, t, "his 20-high pillar down in " + secs + " s, him on the ground at " + at.toShortString() + " unhurt");
         return true;
+    }
+    /** Stage 2330 (live World 20 12-13 00:00-00:25, the stuck solver): sealed in a 1x1 pocket by his own pit caps, his walk's bent way ("bent: [his build at 255, 66, -193]") planned 1215 times and each dig of it refused by the cap rule ("not breaking ...: the mouth of the hole by his door he closed (or its fill), his build"); his head thought 3 times about "the trees are out of reach" and was never told he was sealed in. Since stage 2318 his caps alone he digs out himself, each put back behind him; the seal left is his referee's: each of the ten cells round him his pit cap, and each ruled solid after a flip (filled by PitGuard, dug by a bent way, filled again), and a ruled cell is never planned through, even bending (new main: still in after 30 s). An iron pick and netherrack on him, a walk 8 east, no step of a plan behind it. The body's stuck (no way with every planner, 1 cell to walk to) asks his head at once with the picture: the ground round him, the referee's rule that keeps the cells (Gate.java's line, its words), and the bend priced. The head is stood in for (ClaudeApi.testHead) by one that answers only from what its turn shows: a bend_rule way out listed there it takes, else the walk again (what the live head did). Out of the pocket within 15 s of the head's decision, at the walk's end within 30 s of being sealed, and the caps put back behind him. The stuck think's own cap: the think model past its hourly cap twice an hour, then the usual pick. */
+    private static int s2330T0, s2330Decided; private static BlockPos s2330Goal; private static final java.util.List<String> s2330Turns = new java.util.ArrayList<>();
+    /** The head stood in for: a bend_rule way out its turn lists is taken (with {@code then} after it), else {@code plain}; each turn kept. */
+    private static com.google.gson.JsonObject s2330Head(String turn, String plain, String then, ClaudeEntity c) {
+        s2330Turns.add(turn); var m0 = java.util.regex.Pattern.compile("\\n- bend_rule (-?\\d+ -?\\d+ -?\\d+):").matcher(turn);
+        boolean bend = turn.contains("YOUR WAYS OUT") && m0.find(); if (bend && s2330Decided < 0) s2330Decided = c.tickCount;
+        String steps = bend ? "[{\"skill\":\"bend_rule\",\"target\":\"" + m0.group(1) + "\",\"count\":1,\"where\":\"exact\"}" + (then == null ? "" : "," + then) + "]" : "[" + plain + "]";
+        ClaudeMod.LOGGER.info("[Claude test] the head stood in for: {} ({} chars of turn, a way out listed: {})", steps, turn.length(), bend);
+        return com.google.gson.JsonParser.parseString("{\"goal\":\"out\",\"why\":\"" + (bend ? "my own cap seals me in: bend it once" : "the walk again") + "\",\"steps\":" + steps + "}").getAsJsonObject();
+    }
+    private static boolean st2330(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52330, 160, 52330);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2330T0 = -1; s2330Decided = -1; s2330Turns.clear(); }
+        if (t[0] == 10) {
+            { long h0 = 7_200_000L; String a = com.claudemod.llm.ClaudeApi.stuckModel("strong", "cheap", 0, h0), b = com.claudemod.llm.ClaudeApi.stuckModel("strong", "cheap", 0, h0 + 1000), d = com.claudemod.llm.ClaudeApi.stuckModel("strong", "cheap", 0, h0 + 2000), e = com.claudemod.llm.ClaudeApi.stuckModel("strong", "cheap", 0, h0 + 3_600_001L + 2000), f = com.claudemod.llm.ClaudeApi.stuckModel("", "cheap", 0, h0 + 3_600_002L + 2000); // (the hourly think cap spent (0): a stuck still gets the think model, twice an hour of its own)
+              check(a.equals("strong") && b.equals("strong") && d.equals("cheap") && e.equals("strong") && f.equals("cheap"), "the stuck think's own cap (2 an hour past the think model's hourly cap of 0) gave " + a + ", " + b + ", " + d + ", an hour on " + e + ", none set " + f); }
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            var caps = com.claudemod.entity.life.PitGuard.caps(c);
+            for (BlockPos q : s2330Shell(o)) { level.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 3); caps.add(q.immutable()); com.claudemod.entity.life.Gate.rule(c, q, true, q.toShortString() + " filled by PitGuard.close, dug out by WorkGoal.bendWay, filled again: the referee kept it filled"); } // (his caps, each ruled solid by his referee after a flip: never planned through, even bending; since 2318 his caps alone he digs out himself)
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            s2330Goal = o.offset(8, 0, 0); String go = "{\"skill\":\"go_to\",\"target\":\"" + s2330Goal.getX() + " " + s2330Goal.getY() + " " + s2330Goal.getZ() + "\",\"count\":1,\"where\":\"exact\"}";
+            com.claudemod.llm.ClaudeApi.testHead = turn -> s2330Head(turn, go, go, c);
+            c.tasks.add(new Task.GoTo(s2330Goal, 1.0)); s2330T0 = t[0];
+            return true;
+        }
+        if (s2330T0 < 0) return true;
+        if (c.blockPosition().distSqr(s2330Goal) <= 2 * 2 && s2330Decided >= 0) {
+            java.util.List<BlockPos> open = s2330Shell(o).stream().filter(q -> level.getBlockState(q).canBeReplaced()).toList();
+            if (!open.isEmpty() && t[0] <= s2330T0 + 20 * 40) return true; // (the caps go back behind him)
+            com.claudemod.llm.ClaudeApi.testHead = null;
+            String turn = s2330Turns.stream().filter(x -> x.contains("YOUR WAYS OUT")).findFirst().orElse("");
+            check(turn.contains("YOUR BODY AS IT IS") && turn.contains("blocks round you") && turn.contains("@"), "the head's think wasn't given the ground round him: " + turn);
+            check(turn.contains("your referee rule, \"") && turn.contains("Gate.java:"), "the head's think wasn't told which rule refused and where in the code: " + turn);
+            check(turn.matches("(?s).*- bend_rule -?\\d+ -?\\d+ -?\\d+: overrule the referee once on the \\d+ cell\\(s\\) round you .* ~\\d+ s of digging.*"), "the head's think got no priced bend: " + turn);
+            check(open.isEmpty(), "out, but his caps at " + open + " were left open (not put back behind him)");
+            int out = c.tickCount - s2330Decided;
+            pass(stage, t, "sealed in by his own caps: his head saw the cap rule and bent it once, out and at the walk's end " + out / 20 + " s after the decision (" + (t[0] - s2330T0) / 20 + " s sealed), the caps back");
+            return true;
+        }
+        if (s2330Decided >= 0 && c.tickCount - s2330Decided > 20 * 15 && c.blockPosition().equals(o)) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "his head bent his cap 15 s ago and he's still in the pocket at " + c.blockPosition().toShortString() + "; now " + c.currentTask + ", tasks " + c.tasks); }
+        if (t[0] > s2330T0 + 20 * 30 && s2330Decided < 0 || t[0] > s2330T0 + 20 * 45) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "sealed in a 1x1 pocket by his own pit caps: at " + c.blockPosition().toShortString() + " after " + (t[0] - s2330T0) / 20 + " s, the walk to " + s2330Goal.toShortString() + " not made; the head asked " + s2330Turns.size() + " time(s), decided " + (s2330Decided >= 0) + "; now " + c.currentTask + ", tasks " + c.tasks.size() + ", skills " + c.skillQueue + "; last turn: " + (s2330Turns.isEmpty() ? "-" : s2330Turns.get(s2330Turns.size() - 1).substring(Math.max(0, s2330Turns.get(s2330Turns.size() - 1).length() - 1500)))); }
+        return true;
+    }
+    /** Stage 2331 (live World 20 12-13 00:01-00:25): his plan's own step in the sealed pocket, "collect logs" with trees past his caps: "failed: the trees here are out of reach and I can't go looking further just now (failed: walk to 239, 70, -208 ... NO_PATH ...)" twice, the watchdog's TRIP made it his to think through, and the think (Haiku, the think model's hour spent) read it as "every tree sits across water or behind leaves", dropped the logs and stayed sealed in. What failed never named the cap. Here: the same pocket, an oak 6 east past it, collect logs x4 as his own step (on main: 0 logs in 120 s, "the trees here are out of reach, walking off to find others"). The think he gets shows the cap rule and its priced bend under the failure words, which name no way out; the head stood in for (it answers only from its turn) takes the bend, then collect logs again: 4 logs on him within 60 s of the decision. */
+    private static int s2331T0;
+    private static boolean st2331(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53331, 160, 52331);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2331T0 = -1; s2330Decided = -1; s2330Turns.clear(); }
+        if (t[0] == 10) {
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            var caps = com.claudemod.entity.life.PitGuard.caps(c);
+            for (BlockPos q : s2330Shell(o)) { level.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 3); caps.add(q.immutable()); com.claudemod.entity.life.Gate.rule(c, q, true, q.toShortString() + " filled by PitGuard.close, dug out by WorkGoal.bendWay, filled again: the referee kept it filled"); } // (his caps, each ruled solid by his referee after a flip: never planned through, even bending; since 2318 his caps alone he digs out himself)
+            baseTree(level, o.offset(6, 0, 0));
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            String col = "{\"skill\":\"collect\",\"target\":\"logs\",\"count\":4,\"where\":\"near_you\"}";
+            com.claudemod.llm.ClaudeApi.testHead = turn -> s2330Head(turn, col, col, c);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("collect", "logs", 4)); s2331T0 = t[0];
+            return true;
+        }
+        if (s2331T0 < 0) return true;
+        int logs = c.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
+        if (logs >= 4 && s2330Decided >= 0) {
+            com.claudemod.llm.ClaudeApi.testHead = null;
+            String turn = s2330Turns.stream().filter(x -> x.contains("YOUR WAYS OUT")).findFirst().orElse("");
+            check(turn.contains("YOUR BODY AS IT IS") && turn.contains("your referee rule, \"") && turn.contains("Gate.java:") && turn.contains("- bend_rule "), "the head's think wasn't shown the referee's rule, its code line and its bend: " + turn);
+            var wf = java.util.regex.Pattern.compile("What failed: ([^\\n]*)").matcher(turn); String failed = wf.find() ? wf.group(1) : null; // (all the head was told before: the failed step's words in the blocked turn)
+            check(failed != null && !failed.contains("bend_rule") && !failed.contains("referee"), "what failed already named the way out or the rule: " + failed);
+            java.util.List<BlockPos> open = s2330Shell(o).stream().filter(q -> level.getBlockState(q).canBeReplaced()).toList();
+            pass(stage, t, "collect logs in a pocket sealed by his own caps (what failed: \"" + failed + "\", no way out in it; the picture showed the cap and its bend): " + logs + " logs on him " + (c.tickCount - s2330Decided) / 20 + " s after the decision; caps still open: " + open);
+            return true;
+        }
+        if (t[0] > s2331T0 + 20 * 120 || s2330Decided >= 0 && c.tickCount - s2330Decided > 20 * 60) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "collect logs sealed in by his own caps: " + logs + " logs after " + (t[0] - s2331T0) / 20 + " s, at " + c.blockPosition().toShortString() + ", the head asked " + s2330Turns.size() + " time(s), decided " + (s2330Decided >= 0) + "; now " + c.currentTask + ", tasks " + c.tasks.size() + ", skills " + c.skillQueue + ", last line " + c.lastSkillLine); }
+        return true;
+    }
+    /** The ten cells round his feet and head cells at o: four walls two high, the roof and the floor. */
+    private static java.util.List<BlockPos> s2330Shell(BlockPos o) {
+        java.util.List<BlockPos> l = new java.util.ArrayList<>(java.util.List.of(o.below(), o.above(2)));
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { l.add(o.relative(d)); l.add(o.relative(d).above()); }
+        return l;
     }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

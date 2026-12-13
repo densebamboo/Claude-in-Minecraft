@@ -372,7 +372,8 @@ public final class ExactSpot {
         if (j.theirs) { lastLine = "can't get onto it: i'm at " + xyz(at) + ", your block " + xyz(j.cell) + " is " + rel(at, j.cell) + " of me. which block, the one under you?"; com.claudemod.director.ClaudeChat.say(p, lastLine, "exact: couldn't"); endJob(g, line); return true; }
         if (g.commandActive) g.commandResults.add(line);
         g.lastSkillLine = "go_to " + xyz(j.cell) + " -> " + line;
-        g.skillQueue.clear(); // (the rest of a sequence stood on that cell)
+        if (g.planStartTick <= j.started) g.skillQueue.clear(); // (the rest of a sequence stood on that cell)
+        else ClaudeMod.LOGGER.info("[Claude exact] a plan made since this go_to began ({} s ago) is queued: kept, it isn't this sequence's rest ({}) (ExactSpot.settle)", (g.tickCount - g.planStartTick) / 20, g.skillQueue); // (a plan starts only on an empty queue: what's there now is the newer plan's; his head's bend out of a sealed pocket was wiped by the old go_to's late failure, stage 2330)
         return false;
     }
 

@@ -47,6 +47,7 @@ public final class MindLog {
     /** Two of his rules fighting over one spot: one keeps queuing the job, another keeps refusing it. On the 3rd refusal in 60 s it says so once, in one line (the user: "whenever he's having a conflict, have the bot himself tell you somehow, in the cheapest way possible"). */
     public static void refused(com.claudemod.entity.ClaudeEntity g, net.minecraft.core.BlockPos pos, String job) {
         if (job.contains("doBreak line 1556")) return; // (the block in front broken first, then this: progress, not a fight)
+        Stuck.dig(g, pos, job); // (his head's picture when he's stuck; a bent way's dig refused again and again asks it)
         String k = "conflict:" + pos.asLong(), kt = "conflictT:" + pos.asLong();
         Integer t0 = g.attempts.counters.get(kt);
         if (t0 == null || g.tickCount - t0 > 20 * 60) { g.attempts.counters.put(kt, g.tickCount); g.attempts.counters.put(k, 0); }

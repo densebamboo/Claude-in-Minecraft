@@ -103,6 +103,7 @@ public final class ClaudeApi {
     public static CompletableFuture<JsonObject> plan(ServerPlayer player, String turn, boolean simple) {
         // ponytail: simple job -> the cheap chat model plans it; anything tricky gets the reasoning model
         String model = simple ? Config.CHAT_MODEL.get() : Config.PLAN_MODEL.get();
+        if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(turn)); // (tests: the head stood in for)
         if (capturing()) { String name = player.getGameProfile().getName(); capture("chattpl", requestBody(Persona.systemPrompt(name), Persona.CONVERSATION_GUIDE, contextFor(player, com.claudemod.director.ClaudeChat.truthFor(player), Persona.conversationTurn(name, "<<MSG>>", true)), SPEECH_SCHEMA, "high", Config.CHAT_MODEL.get())); } // the chat request of this same moment, their words to be filled in
         ClaudeMod.LOGGER.info("[Claude plan] thinking with {} ({})", model, simple ? "simple job" : "needs reasoning");
         return complete(Persona.systemPrompt(player.getGameProfile().getName()), Persona.LIFE_GUIDE, contextFor(player, "", turn), PLAN_SCHEMA, simple ? "medium" : "high", model) // real planning thinks harder
@@ -122,10 +123,11 @@ public final class ClaudeApi {
 
     private static final JsonObject THINK_SCHEMA = PLAN_SCHEMA.deepCopy(); // (a plan's shape; its own object so the call gets the long timeout and the room to reason)
     /** A blocked need thought through (Persona.blockedTurn in the turn): a plan back from the think model, 16000 tokens and 120 s for it. */
-    public static CompletableFuture<JsonObject> think(ServerPlayer player, String turn) {
-        final String plan = Config.PLAN_MODEL.get(), model = thinkModel(Config.THINK_MODEL.get(), plan, Config.THINK_PER_HOUR.get(), System.currentTimeMillis());
+    public static CompletableFuture<JsonObject> think(ServerPlayer player, String turn, boolean stuck) {
+        final String plan = Config.PLAN_MODEL.get(), model = stuck ? stuckModel(Config.THINK_MODEL.get(), plan, Config.THINK_PER_HOUR.get(), System.currentTimeMillis()) : thinkModel(Config.THINK_MODEL.get(), plan, Config.THINK_PER_HOUR.get(), System.currentTimeMillis());
+        ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {}{}{} (ClaudeApi.think)", model, stuck ? " (a real stuck: the think model past its hourly cap, " + stuckThinks.size() + " of " + STUCK_PER_HOUR + " this hour)" : "", !Config.THINK_MODEL.get().isBlank() && model.equals(plan) && !plan.equals(Config.THINK_MODEL.get()) ? " (the think model has had its " + Config.THINK_PER_HOUR.get() + (stuck ? " and its " + STUCK_PER_HOUR + " stuck thinks" : "") + " this hour)" : "");
+        if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(turn)); // (tests: the head's answer stood in for, from the turn it was given)
         final String sys = Persona.systemPrompt(player.getGameProfile().getName()), ctx = contextFor(player, "", turn);
-        ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {}{} (ClaudeApi.think)", model, !Config.THINK_MODEL.get().isBlank() && model.equals(plan) && !plan.equals(Config.THINK_MODEL.get()) ? " (the think model has had its " + Config.THINK_PER_HOUR.get() + " this hour)" : "");
         CompletableFuture<String> call = complete(sys, Persona.LIFE_GUIDE, ctx, THINK_SCHEMA, "high", model);
         if (!model.equals(plan)) call = call.exceptionallyCompose(ex -> { // (the stronger model refused, timed out or isn't there for this key: the think still happens)
             ClaudeMod.LOGGER.warn("[Claude think] the think model {} failed ({}): the same think on the plan model {} (ClaudeApi.think)", model, ex.getMessage(), plan);
@@ -133,6 +135,17 @@ public final class ClaudeApi {
         return call.thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
     }
     private static final java.util.ArrayDeque<Long> thinks = new java.util.ArrayDeque<>(); // when the think model was used, for its hourly cap
+    /** Tests: stands in for the head (the think and plan calls answer with it, from their turn); null in play. */
+    public static java.util.function.Function<String, JsonObject> testHead;
+    public static final int STUCK_PER_HOUR = 2; // (a stuck's think past the hourly cap: 2 an hour at most, so a stuck loop can't burn money; the user's ~25 cents an hour)
+    private static final java.util.ArrayDeque<Long> stuckThinks = new java.util.ArrayDeque<>();
+    /** A real stuck's think (no way out at all, or a minute with no progress): the think model even past its hourly cap, at most STUCK_PER_HOUR an hour of its own; past that the usual pick (thinkModel). */
+    public static synchronized String stuckModel(String think, String plan, int perHour, long now) {
+        if (think == null || think.isBlank()) return plan;
+        while (!stuckThinks.isEmpty() && now - stuckThinks.peekFirst() > 3_600_000L) stuckThinks.pollFirst();
+        if (stuckThinks.size() >= STUCK_PER_HOUR) return thinkModel(think, plan, perHour, now);
+        stuckThinks.addLast(now); return think;
+    }
     /** The model a think-through goes to now: the think model at most perHour times in any hour; past that, or with none set, the plan model. */
     public static synchronized String thinkModel(String think, String plan, int perHour, long now) {
         if (think == null || think.isBlank()) return plan;

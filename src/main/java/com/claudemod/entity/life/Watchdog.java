@@ -608,6 +608,7 @@ public final class Watchdog {
         boolean excused = g.holdingNight() || g.isSleeping() || g.staying || Consent.lesson(g) || !on() || bedHold(g); // (by his bed for the morning: live 07:26 11-09, STUCK 3)
         int have = items(g); if (have < s.stillItems) s.stillItems = have; // (a toss or a craft: only a gain counts below)
         if (excused || want == null || pos != s.stillPos || !want.equals(s.stillWant) || s.broken != s.stillBroken || have > s.stillItems) { s.stillPos = pos; s.stillWant = want; s.stillSince = now(g); s.stillBroken = s.broken; s.stillItems = have; return; } // (digging from one spot is work: an obsidian pocket's 10 blocks) // (and something got from one spot is work too: a catch on his rod, live 08:53 11-11 STUCK 466 mid-fishing)
+        if (now(g) - s.stillSince >= 20 * 60 && now(g) - s.stillSince < 20 * 61) Stuck.ask(g, "at " + g.blockPosition().toShortString() + " a minute with the walk to " + want.toShortString() + " queued all that time and nothing dug or got"); // (a real stuck: his head asked with the picture, long before the 3-min incident)
         if (now(g) - s.stillSince >= stuckTicks)
             fileOnce(g, "STUCK", "STUCK|" + pos + "|" + want.asLong(), String.format("at %s for %d s with the walk to %s queued all that time, doing %s (queue %d, step %s)", g.blockPosition().toShortString(), (now(g) - s.stillSince) / 20, want.toShortString(), g.currentTask, g.tasks.size(), g.lastStep == null ? "-" : g.lastStep.skill() + " " + g.lastStep.target()));
     }

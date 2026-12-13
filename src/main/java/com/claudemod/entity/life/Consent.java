@@ -124,6 +124,7 @@ public final class Consent {
         boolean granted = hazard(kind) && s.grant != null && s.grant.cell.equals(cell) && now <= s.grant.until;
         if (by == null && granted) by = "their go-ahead (\"" + s.grant.words + "\")";
         if (by == null && kind.equals("litter") && com.claudemod.director.ClaudeLife.onLeg(g)) by = "their ask (\"" + (g.playerGoal.length() > 60 ? g.playerGoal.substring(0, 60) : g.playerGoal) + "\"), his plan's step for it"; // (a block set down for the job they asked for is no litter on his own guess; their things and the hazards keep their holds on a leg)
+        if (by == null && Stuck.bends(kind)) by = Stuck.permit(g, cell); // (his head's own decision to bend this rule of his here once, stuck: Stuck.bend)
         if (by != null && underFeetLava(g, cell, lavaAt) && !granted && theirStepNames(g, cell) == null) { // (live 15:59: "i told you not to mine the ones below you": the block under his feet with lava under or beside it, never on a lesson's word or a job's; a step naming it, or their go-ahead for it: off it first, from the side)
             refused++;
             if (once(s, "feet " + cell.asLong(), now, 20 * 30)) ClaudeMod.LOGGER.info("[Claude consent] {}: never the block under his feet with lava at {} ({}; {}): refused, his own safety (Consent.theirWord)", xyz(cell), xyz(lavaAt), kind, by);
@@ -139,7 +140,8 @@ public final class Consent {
             if (hazard(kind)) sayRisk(g, s, cell, kind, why, by);
             return true;
         }
-        if (!hazard(kind)) return false; // (an upkeep refusal: its own line says it; only instruction lifts it)
+        Stuck.rule(g, cell, kind, why); // (the refusal, its rule and the code line that asked: his head's picture when he's stuck)
+        if (!hazard(kind)) return false; // (an upkeep refusal: its own line says it; only instruction, or his head's bend, lifts it)
         hold(g, s, cell, kind, why, lavaAt);
         return false;
     }
@@ -293,6 +295,7 @@ public final class Consent {
      */
     public static void broke(ClaudeEntity g, BlockPos pos, BlockState was, BlockPos lv, boolean waterIn) {
         State s = st(g); int now = g.tickCount;
+        Stuck.used(g, pos); // (his head's bend for it, used up)
         boolean granted = s.grant != null && s.grant.cell.equals(pos);
         String by = granted ? "their go-ahead" : instructing(g, pos, was);
         if (granted) { s.grant = null; used++; ClaudeMod.LOGGER.info("[Claude consent] {}: broken on their go-ahead, from {}: used up (Consent.broke)", xyz(pos), xyz(g.blockPosition())); }

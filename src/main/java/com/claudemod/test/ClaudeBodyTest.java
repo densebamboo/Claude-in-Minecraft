@@ -43012,7 +43012,7 @@ public final class ClaudeBodyTest {
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-9, -45, -4), o.offset(4, -41, 4))) level.setBlock(q, Blocks.STONE_BRICKS.defaultBlockState(), 2 | 16); // the stronghold
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -44, -3), o.offset(3, -42, 3))) level.setBlock(q, (q.getY() < o.getY() - 42 ? Blocks.WATER : Blocks.AIR).defaultBlockState(), 2 | 16); // its room, flooded 2 deep
-            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -44, 0), o.offset(-4, -43, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a dry corridor out of its west side
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -44, 0), o.offset(-4, -42, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a corridor out of its west side, 3 high inside as vanilla's are (2 high, the room's water flowed in and filled it to its roof: "water over water", no cell he could stand in, a shape no stronghold has)
             for (int y = -41; y <= -39; y++) level.setBlock(o.offset(1, y, 1), Blocks.WATER.defaultBlockState(), 2 | 16); // the roof hole, full of water
             for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -38, 1), o.offset(3, -37, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his pocket over it
             var tag = com.claudemod.entity.life.EyeHunt.save(c); tag.putLong("found", o.offset(1, -41, 0).asLong()); com.claudemod.entity.life.EyeHunt.load(c, tag); // (the brick on his record: the roof beside the hole)

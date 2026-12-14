@@ -12969,7 +12969,7 @@ public final class ClaudeLife {
     }
     /** A designed house of his whose roof clashes with its walls (stone stairs over plank walls, World 20's cobblestone roof on an oak house: the user 12-13) is re-roofed in its walls' wood, priced: the blocks to swap and the logs they take against living with a base that doesn't look like his (house.palette_clash_s). */
     static void hbRoofMatch(ClaudeEntity g, ServerLevel level, HouseBlueprint h) {
-        if (h.design == null) return; String wall = h.palette("wall"), roof = h.palette("roof"), wood = h.palette("wood");
+        if (h.design == null || safehouseRun(g)) return; /* (a timed run: repairs only) */ String wall = h.palette("wall"), roof = h.palette("roof"), wood = h.palette("wood");
         if (wall == null || roof == null || wood == null || !wall.endsWith("_planks") || roof.startsWith(wood + "_") || !(roof.contains("cobble") || roof.contains("stone") || roof.contains("deepslate") || roof.contains("brick"))) return;
         int cells = 0; for (var e : h.plan().entrySet()) if (h.roleAt(e.getKey()) == HouseBlueprint.Role.ROOF) cells++;
         Integer said = roofSaid().get(g.getUUID()); if (said != null && g.tickCount - said < 20 * 600) return; roofSaid().put(g.getUUID(), g.tickCount);
@@ -12985,6 +12985,7 @@ public final class ClaudeLife {
     private static java.util.Map<java.util.UUID, Integer> roofSaid; static java.util.Map<java.util.UUID, Integer> roofSaid() { if (roofSaid == null) roofSaid = new java.util.HashMap<>(); return roofSaid; }
     /** A set house of his whose front door doesn't see his mine's door gets a second door in the wall that does (priced: two wall blocks and a door against the corner round his mine's arch on every trip). Designed houses (the default); shortcut: the fixed plan keeps its one door, add it there once a live house of that plan needs it. */
     static void hbSideDoor(ClaudeEntity g, ServerLevel level, HouseBlueprint h) {
+        if (safehouseRun(g)) return; // (a timed run: repairs only)
         if (h.design == null || h.sideDoor != null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         BlockPos mine = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.outside() : g.stairStart;
         if (mine == null || !level.isLoaded(mine) || mine.distSqr(h.centre()) > 48 * 48) return;
@@ -13204,6 +13205,17 @@ public final class ClaudeLife {
      * prices best for that footprint (hbChooseSite: the walks to his mine's door and portal, the land's work, the room it leaves);
      * BuildSpec sets it on its ground; WatchBuild's hands gather for it, place it and check it, a lift at a time.
      */
+    /** On a timed dragon run (or their house_size safehouse) his house is a safehouse: small, built in minutes, repairs only; their house_size base asks for the full one. */
+    public static boolean safehouseRun(ClaudeEntity g) { String hs = g.pref("house_size", ""); return "safehouse".equals(hs) || !"base".equals(hs) && g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon"); }
+    /** The block he has most of for a safehouse's walls, floor and roof (on him and in his chests): cobblestone, cobbled deepslate, or his wood's planks (logs count four). */
+    static String hbSafeBlock(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.Designer.Site site) {
+        Item pl = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(site.wood() + "_planks")), lg = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(site.wood() + "_log"));
+        int cob = g.inventory.count(x -> x.is(Items.COBBLESTONE)) + com.claudemod.entity.life.ChestLedger.count(g, level, Items.COBBLESTONE), deep = g.inventory.count(x -> x.is(Items.COBBLED_DEEPSLATE)) + com.claudemod.entity.life.ChestLedger.count(g, level, Items.COBBLED_DEEPSLATE);
+        int wood = g.inventory.count(x -> x.is(pl)) + com.claudemod.entity.life.ChestLedger.count(g, level, pl) + 4 * (g.inventory.count(x -> x.is(lg)) + com.claudemod.entity.life.ChestLedger.count(g, level, lg));
+        String pick = deep > cob && deep >= wood ? "cobbled_deepslate" : wood > cob ? site.wood() + "_planks" : "cobblestone";
+        ClaudeMod.LOGGER.info("[Claude design] his safehouse of {} (cobblestone {}, cobbled deepslate {}, {} planks' worth {}) (ClaudeLife.hbSafeBlock)", pick, cob, deep, site.wood(), wood);
+        return pick;
+    }
     /** One door or a pair (a 2-wide doorway, its path 2 wide; the user 12-13: "if he uses double doors for his base (which he should know how to do)"): the second door's planks and hanging against his taste for a wide front this time (from the site, so it varies). */
     static String hbDoors(ClaudeEntity g, com.claudemod.entity.life.Designer.Site site) {
         double taste = (site.seed() >>> 11 & 7) * com.claudemod.entity.life.Weights.w("house.pair_taste_s", 1);
@@ -13231,7 +13243,8 @@ public final class ClaudeLife {
             { if (com.claudemod.entity.life.JobSpec.set(g, "house.width")) ask0.put("w", "" + com.claudemod.entity.life.JobSpec.get(g, "house.width")); if (com.claudemod.entity.life.JobSpec.get(g, "house.depth") > 0) ask0.put("d", "" + com.claudemod.entity.life.JobSpec.get(g, "house.depth")); String hw = com.claudemod.entity.life.JobSpec.choice(g, "house.wood"); if (hw != null) ask0.put("wood", hw);
               if (ask0.containsKey("w") || ask0.containsKey("d") || hw != null) ClaudeMod.LOGGER.info("[Claude house] their spec for his house: {} (JobSpec; ClaudeLife.hbDesigned)", ask0); } /* (Day to Day 12-13 "build the house out of spruce, 9 by 7"; bench 45) */ int stacks = hbStacks(g); if (stacks > com.claudemod.entity.life.Weights.w("house.stacks_third_row", 120)) ask0.put("rows", "3");
             com.google.gson.JsonObject spec = null; com.claudemod.entity.life.BuildSpec.Plan plan = null; int[] sz = null; double bestForm = -1e9; List<String> forms = new ArrayList<>();
-            for (String form : List.of("long", "wide")) { var a = new java.util.LinkedHashMap<>(ask0); a.put("form", form); var sp = com.claudemod.entity.life.Designer.house(site, a); var pl = com.claudemod.entity.life.BuildSpec.compile(sp); int[] s0 = pl.size(); HouseBlueprint h0 = hbChooseSite(g, player, level, true, sp, s0); double sc = lastSiteScore;
+            boolean safe = safehouseRun(g); if (safe) ask0.put("block", hbSafeBlock(g, level, site)); // (a timed run: the safehouse, of what he carries; the user 12-14)
+            for (String form : safe ? List.of("safehouse") : List.of("long", "wide")) { var a = new java.util.LinkedHashMap<>(ask0); a.put("form", form); var sp = com.claudemod.entity.life.Designer.house(site, a); var pl = com.claudemod.entity.life.BuildSpec.compile(sp); int[] s0 = pl.size(); HouseBlueprint h0 = hbChooseSite(g, player, level, true, sp, s0); double sc = lastSiteScore;
                 forms.add(form + " " + s0[0] + "x" + s0[2] + (h0 == null ? ": no site" : " at " + h0.centre().toShortString() + " facing " + h0.facing.getName() + " ~" + Math.round(-sc) + " s"));
                 boolean close = h != null && h0 != null && Math.abs(sc - bestForm) < com.claudemod.entity.life.Weights.w("house.form_taste_s", 5), likesThis = (site.seed() >>> 7 & 1) == 1; // (two forms within a few seconds of each other: his taste this time, from the site, so his houses differ world to world)
                 if (spec == null || h0 != null && (h == null || (close ? likesThis : sc > bestForm))) { spec = sp; plan = pl; sz = s0; if (h0 != null) { h = h0; bestForm = sc; } } }

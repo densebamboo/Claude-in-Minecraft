@@ -68,6 +68,27 @@ public final class Designer {
     }
     static JsonArray palette(Map<String, String> p) { JsonArray a = new JsonArray(); for (var e : p.entrySet()) { JsonObject o = new JsonObject(); o.addProperty("role", e.getKey()); o.addProperty("block", e.getValue()); a.add(o); } return a; }
 
+    /**
+     * A safehouse (the user 12-14: "a modest safehouse with storage, crafting and furnaces but not get fancy with it. That way he can have
+     * a centralized workstation"): 5 by 5 inside, one door, walls, floor and a flat roof of the one block he carries most of (ask
+     * "block"), lit, two double chests that take anything, a table, three furnaces and his bed. A few minutes' build on a timed run.
+     */
+    static JsonObject safehouse(Site s, Map<String, String> ask) {
+        String b = ask.getOrDefault("block", "cobblestone"), wd = s.wood(); int w = 7, d = 7, h = 3, back = d - 1, mid = w / 2;
+        Map<String, String> p = new LinkedHashMap<>(); for (String r : new String[] {"wall", "frame", "floor", "roof", "roof_block"}) p.put(r, b); p.put("door", wd + "_door"); p.put("wood", wd); if (ask.containsKey("bed")) p.put("bed", ask.get("bed"));
+        JsonArray ops = new JsonArray();
+        op(ops, "fill", 0, -1, 0, w - 1, -1, back, "floor", "", "");
+        op(ops, "walls", 0, 0, 0, w - 1, h - 1, back, "wall", "", "");
+        op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
+        op(ops, "roof", 0, h, 0, w - 1, h, back, "roof", "flat:0", "");
+        op(ops, "chest", 1, 0, 1, 1, 0, 2, "", "all", "right"); op(ops, "chest", 1, 0, 3, 1, 0, 4, "", "all", "right"); // (his storage: anything goes in, no sorting on a timed run)
+        for (int z = 1; z <= 3; z++) op(ops, "furnace", w - 2, 0, z, w - 2, 0, z, "", "", "left");
+        op(ops, "bed", w - 3, 0, back - 2, w - 3, 0, back - 2, "", "", "back");
+        op(ops, "table", 2, 0, back - 1, 2, 0, back - 1, "", "", "");
+        op(ops, "set", mid, h - 1, 1, mid, h - 1, 1, "wall_torch[facing=south]", "light", ""); op(ops, "set", mid, h - 1, back - 1, mid, h - 1, back - 1, "wall_torch[facing=north]", "light", "");
+        JsonObject spec = new JsonObject(); spec.addProperty("name", "safehouse"); spec.add("palette", palette(p)); spec.add("ops", ops);
+        return spec;
+    }
     /** The darker wood a player roofs these walls with. */
     static String trimWood(String wd) { return switch (wd) { case "spruce", "jungle", "acacia", "mangrove", "cherry" -> "dark_oak"; default -> "spruce"; }; }
     /** The biome's way of building, with the wood about: walls, frame, footing, floor, roof and its form, windows (panes with glass on hand, else the wood's fence), the door. */
@@ -101,6 +122,7 @@ public final class Designer {
         { String tw = p.remove("trim"); if (tw != null && ask.containsKey("woods") && !java.util.Arrays.asList(ask.get("woods").split(",")).contains(tw)) { p.put("roof", st.wood() + "_stairs"); p.put("roof_block", st.wood() + "_planks"); } } // (a trim wood he can't get here: the walls' own, never a trip for a roof)
         for (String k : new String[] {"wall", "base", "roof", "roof_form", "floor", "frame", "window", "bed"}) if (ask.containsKey(k)) p.put(k, ask.get(k));
         if (ask.containsKey("roof") && !ask.containsKey("roof_block")) p.remove("roof_block");
+        if ("safehouse".equals(ask.get("form"))) return safehouse(st, ask);
         boolean storage = !"no".equals(ask.get("storage"));
         int mine = ask.containsKey("mine") ? Math.max(1, Math.min(3, Integer.parseInt(ask.get("mine")))) : 0; // the house takes in his mine's door: a room behind the storage room, its back wall open onto the door, that wide
         int w = ask.containsKey("w") ? Integer.parseInt(ask.get("w")) : 7; rnd.nextBoolean(); if (w % 2 == 0 && !ask.containsKey("w")) w++; w = Math.max(5, w); // (an even width asked for is built: the gable's two top courses meet back to back, a two-block ridge; Day to Day 12-13, stage 2285) // shortcut: 7 across and 3 high unless asked: the span and height whose roof his hands reach from his towers and its own courses; wider and taller once the walk up onto a high roof is reliable

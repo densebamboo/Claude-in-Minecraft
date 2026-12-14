@@ -10861,6 +10861,7 @@ public final class ClaudeBodyTest {
             case 2160: return st2159(stage, t, c, h, level, mock, true);
             case 2161: return st2161(stage, t, c, h, level, mock, false);
             case 2162: return st2161(stage, t, c, h, level, mock, true);
+            case 2163: return st2163(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -42548,6 +42549,36 @@ public final class ClaudeBodyTest {
     }
     private static BlockPos s2158Fu;
     private static final java.util.Set<net.minecraft.world.level.block.Block> PATHS = java.util.Set.of(Blocks.DIRT_PATH, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE_BRICKS);
+    /** Stage 2163 (the user 12-14: "I think he should build a modest safehouse with storage, crafting and furnaces but not get fancy with it. That way he can have a centralized workstation"): a timed dragon run, his mine's door on flat ground, cobble, planks and a bed on him. His house is a safehouse: small, of the block he carries, one door, lit, two double chests, a table, three furnaces and his bed, done within 5 minutes of play by his mine; never the full house during the run. */
+    private static boolean st2163(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(45100, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.house = null; c.stairStart = null; c.mineFace = null; s215Cells.clear(); c.failCount.clear(); c.lastSkillLine = null; c.prefs.put("stay_close", "no"); c.prefs.remove("house_size");
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+            var bp = layoutMine(c, level, o); c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "apart"); c.playerGoal = "beat the ender dragon";
+            for (int i = 0; i < 3; i++) c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 64)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 8));
+            for (var it : new net.minecraft.world.item.Item[] {Items.WHITE_BED, Items.CRAFTING_TABLE, Items.STONE_PICKAXE, Items.STONE_AXE, Items.STONE_SWORD}) c.getInventory().add(new ItemStack(it)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            BlockPos mo = bp.outside(); c.teleportTo(level, mo.getX() + 0.5, mo.getY(), mo.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_my_place", "", 1));
+            return true;
+        }
+        if (t[0] < 20) return true;
+        var hb = c.house;
+        if (hb != null) check(hb.design != null && hb.design.has("name") && hb.design.get("name").getAsString().equals("safehouse"), "on the dragon run his house isn't a safehouse: " + hb);
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 40 != 0 || hb == null) return true;
+        int[] b = hb.box(); int fur = 0, chests = 0, tables = 0, beds = 0, lights = 0;
+        for (BlockPos q : BlockPos.betweenClosed(b[0], hb.corner.getY(), b[1], b[2], hb.corner.getY() + 2, b[3])) { var s = level.getBlockState(q); if (s.is(Blocks.FURNACE)) fur++; if (s.is(Blocks.CHEST)) chests++; if (s.is(Blocks.CRAFTING_TABLE)) tables++; if (s.is(net.minecraft.tags.BlockTags.BEDS)) beds++; if (s.is(Blocks.WALL_TORCH) || s.is(Blocks.TORCH)) lights++; }
+        if (hb.complete(level) && fur >= 3 && chests >= 4 && tables >= 1 && beds >= 2 && lights >= 1) {
+            check(b[2] - b[0] + 1 <= 9 && b[3] - b[1] + 1 <= 9, "his safehouse is no small house: " + (b[2] - b[0] + 1) + "x" + (b[3] - b[1] + 1));
+            pass(stage, t, "his safehouse by his mine on the dragon run: " + hb + ", " + (b[2] - b[0] + 1) + "x" + (b[3] - b[1] + 1) + ", " + fur + " furnaces, " + chests / 2 + " double chests, a table, his bed, lit, in " + t[0] / 20 + " s of play");
+            return true;
+        }
+        if (t[0] > 20 * 300) check(false, "5 min and no safehouse done: " + hb + " " + (hb.complete(level) ? "complete" : hb.stage(level)) + " missing " + hb.missing + ", furnaces " + fur + " chests " + chests + " tables " + tables + " beds " + beds + " lights " + lights + "; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
     private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }
     private static String s2161Last;
     /** Stages 2161 and 2162 (the user 12-13: "he should have rules as to where everything should be placed relative to his mine, and have good space and pathing between them in a way that flows and feels intentional ... There should be synergy"; "Doesn't have to be the same every time"): his mine's mouth on flat ground with a lake east of it (2161), or a lake west and a rise of land east (2162). His house, farm, portal and groves are sited as his choosers do it: the house's door in sight of the mine's mouth across a yard (6 to 14), out in front of it; the farm beside or behind the house, nearer the water than the house, not across the walk between them; the portal off that walk (3 to 12); no sapling in a walk line. The two sites give two different layouts. */

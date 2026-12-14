@@ -50,7 +50,7 @@ public final class BaseYard {
     /** One round of his grounds' upkeep: a crater, the trees in the margin, the grove, his storage room. Whether he set off. */
     public static boolean round(ClaudeEntity g, ServerPlayer owner, ServerLevel level) {
         var h = g.house;
-        if (h == null || level.dimension() != Level.OVERWORLD || !level.isLoaded(h.centre()) || !(h.built || h.shellStands(level)) || g.blockPosition().distSqr(h.centre()) > 24 * 24
+        if (h == null || ClaudeLife.safehouseRun(g) || level.dimension() != Level.OVERWORLD || !level.isLoaded(h.centre()) || !(h.built || h.shellStands(level)) || g.blockPosition().distSqr(h.centre()) > 24 * 24 // (a timed dragon run: his house's repairs only; the grounds' work waits for after the dragon, the user 12-14)
                 || !g.tasks.isEmpty() || g.currentTask != null || g.isSleeping() || g.holdingCover() || g.commandActive) return false;
         boolean job = g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
         Walk w = walk(g, level, owner); w.say(g);

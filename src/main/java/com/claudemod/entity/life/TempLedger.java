@@ -129,7 +129,7 @@ public final class TempLedger {
         if (WatchBuild.ownsCell(g, p)) return true; // a learned build going up (or done): its blocks stay
         boolean walkway = g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isWalk(p) || g.mineCells.contains(p) || g.landingCells.contains(p); // the mine's walkway is kept open: a block put in it (a pillar to a drop, live 03:18 11-10, D2D review 36) blocks his own tunnel, never a patch
         if (g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p) && !walkway) return true;
-        if (g.house != null && g.house.touches(p)) return true;
+        if (g.house != null && g.house.touches(p) && !(g.house.roleAt(p) == HouseBlueprint.Role.INTERIOR && (g.house.design == null || g.house.plan().get(p) == null || g.house.plan().get(p).isAir()))) return true; // (a block in his room's air is no part of the house: his pillar up to its roof is temporary, taken down from on top: 2163, his safehouse's never finished, "under his feet: from a side cell first" again and again)
         if (g.farm != null && g.farm.touches(p)) return true;
         if (com.claudemod.director.ClaudeLife.anyNookTouches(g, p)) return true;
         if (ClaudeLife.inHisNook(g, p)) return true; // the old nook's pocket too, while it's moved: its swaps and its fill are the wall going back (live: the walling's cobble booked as "cover", broken straight back out by the step start)

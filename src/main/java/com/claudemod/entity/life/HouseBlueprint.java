@@ -66,7 +66,7 @@ public class HouseBlueprint {
     /** Those cells are another build's: out of this plan for good. */
     public void leave(Collection<BlockPos> cells) { if (skip.addAll(cells)) { want = null; wantRole = null; invalidate(); } }
     public static HouseBlueprint designed(com.google.gson.JsonObject spec, BlockPos corner, Direction facing) {
-        HouseBlueprint h = new HouseBlueprint(corner, facing); h.design = spec; h.corner = corner.immutable(); h.storeRoom = true;
+        HouseBlueprint h = new HouseBlueprint(corner, facing); h.design = spec; h.corner = corner.immutable(); h.storeRoom = !(spec.has("name") && spec.get("name").getAsString().equals("safehouse")); // (a safehouse's chests are one store, unsorted)
         for (var e : spec.getAsJsonArray("palette")) { var o = e.getAsJsonObject(); if (o.get("role").getAsString().equals("wood")) h.wood = o.get("block").getAsString(); }
         return h;
     }
@@ -118,13 +118,13 @@ public class HouseBlueprint {
     public BlockPos bedFoot() { if (design != null) { List<BlockPos> b = marked("bed"); return b.isEmpty() ? centre() : b.get(0); } return cell(2, 5, 0); }
     /** His chests, pair by pair in the order they go in (each pair joins into a double): the living room's by the door, then the storage room's along its side walls. */
     public List<BlockPos> chestCells() {
-        if (design != null) { List<BlockPos> out = new ArrayList<>(); for (Sort s : Sort.values()) out.addAll(marked("chest:" + s.name().toLowerCase())); return out; } // (gear first, then valuables, blocks, food, the rest: each kind's cells together)
+        if (design != null) { List<BlockPos> out = new ArrayList<>(); for (Sort s : Sort.values()) out.addAll(marked("chest:" + s.name().toLowerCase())); out.addAll(marked("chest:all")); return out; } // (gear first, then valuables, blocks, food, the rest: each kind's cells together)
         if (!storeRoom) return List.of(cell(5, 1, 0), cell(5, 2, 0));
         return List.of(cell(5, 1, 0), cell(5, 2, 0), cell(1, D, 0), cell(1, D + 1, 0), cell(1, D + 2, 0), cell(1, D + 3, 0), cell(5, D, 0), cell(5, D + 1, 0), cell(5, D + 2, 0), cell(5, D + 3, 0));
     }
     /** What the chest at p is for (null: no chest cell of a sorted house): pair 0 gear, then valuables, blocks, food, the rest. */
     public Sort sortAt(BlockPos p) {
-        if (design != null) { plan(); String r = wantRole.get(p); if (r == null || !r.startsWith("chest:")) return null; for (Sort s : Sort.values()) if (r.startsWith("chest:" + s.name().toLowerCase())) return s; return Sort.MISC; }
+        if (design != null) { plan(); String r = wantRole.get(p); if (r == null || !r.startsWith("chest:") || r.startsWith("chest:all")) return null; for (Sort s : Sort.values()) if (r.startsWith("chest:" + s.name().toLowerCase())) return s; return Sort.MISC; }
         if (!storeRoom) return null; int i = chestCells().indexOf(p); return i < 0 ? null : Sort.values()[i / 2]; }
     /** The first cell of the pair that takes this kind (the double chest opens from either half). */
     public BlockPos chestFor(Sort s) { if (design != null) { List<BlockPos> c = marked("chest:" + s.name().toLowerCase()); return c.isEmpty() ? null : c.get(0); } return storeRoom ? chestCells().get(s.ordinal() * 2) : null; }

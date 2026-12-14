@@ -11581,6 +11581,7 @@ public final class ClaudeBodyTest {
             case 2383: return st2383(stage, t, c, h, level, mock);
             case 2384: return st2384(stage, t, c, h, level, mock);
             case 2385: return st2384(stage, t, c, h, level, mock); // (2384 from a 2-deep pool's floor)
+            case 2386: return st2386(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48159,6 +48160,36 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2384Min = 999, s2384Top = -999, s2384Air = 999;
+    /** Stage 2386 (World 21 12-14, the walk clock's blame: "WALK failed: BLOCKED_FLUID water at 16023, 81, 14301", the 1-deep pool's next cell he wades through, while the stone at his head's height over it was what stood in his way; a fluid blame is a "far" failure, the spot skipped, never the cut): wading in a 1-deep pool, stone over the next cell at his head: the stone is blamed; a flooded cell (feet and head) is water's; lava is lava's. */
+    private static boolean st2386(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 14700);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); }
+        if (t[0] <= 6) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -2; x <= 8; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), y == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int z = -3; z <= 3; z++) { level.setBlock(o.offset(-1, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(3, 0, z), Blocks.STONE.defaultBlockState(), 2); }
+            for (int x = 0; x <= 2; x++) for (int z = -2; z <= 2; z++) level.setBlock(o.offset(x, 0, z), Blocks.WATER.defaultBlockState(), 3);
+            for (int x = -2; x <= 8; x++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, 10), y == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(o.offset(1, 1, 0), Blocks.STONE.defaultBlockState(), 2); // (row 0: stone over the next cell at his head)
+            level.setBlock(o.offset(1, 1, 2), Blocks.WATER.defaultBlockState(), 3); level.setBlock(o.offset(1, 2, 2), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(0, 2, 2), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(2, 2, 2), Blocks.STONE.defaultBlockState(), 2); // (row 2: the next cell flooded, feet and head)
+            level.setBlock(o.offset(1, 0, 10), Blocks.LAVA.defaultBlockState(), 3); // (row 10, dry, away from the pool: lava in the next cell)
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 3.5, o.getY() + 6, o.getZ() - 3.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        c.getNavigation().stop(); c.tasks.clear(); c.currentTask = null; c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) {
+            String[] got = new String[3]; int[] rows = {0, 2, 10};
+            for (int i = 0; i < 3; i++) { c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + rows[i] + 0.5, -90f, 0f); var cz = com.claudemod.entity.life.Stall.diagnose(c, o.offset(6, 0, rows[i]), 1.0); got[i] = cz.reason() + " " + cz.detail(); }
+            String why = "stone over the next cell: " + got[0] + "; flooded: " + got[1] + "; lava: " + got[2];
+            c.getInventory().clearContent();
+            for (int x = -2; x <= 8; x++) for (int z = -3; z <= 10; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(got[0].startsWith("BLOCKED_BLOCK stone at " + o.offset(1, 1, 0).toShortString()), "wading, stone at his head over the next cell: not the stone blamed: " + why);
+            check(got[1].startsWith("BLOCKED_FLUID water"), "the next cell flooded, feet and head: not the water blamed: " + why);
+            check(got[2].startsWith("BLOCKED_FLUID lava"), "lava in the next cell: not the lava blamed: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
     /** Stage 2383 (World 21, 05:02:13 12-14: on the walk for his iron, "on his way off, 7 of his temporary blocks at 579, 12, -243 (20 off): back up first, then the walk again": a 21-block nerd-pole and a 15-block tower, ~70 s mid-job; Day to Day: litter keeps its value, its take-down is scheduled): their go_to 80 off, his 4-block pillar 20 off the way: he walks on, and takes it down at his next stop, never dropped. */
     private static boolean st2383(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 13900), base = o.offset(20, 2, -20), dest = o.offset(100, 2, 0);

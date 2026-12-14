@@ -42,7 +42,7 @@ public final class Stall {
             var mobs = lv.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(q).inflate(0.4), m -> m.isAlive());
             if (!mobs.isEmpty()) { var m = mobs.get(0); return new Cause(Attempts.Reason.BLOCKED_MOB, m.getType().getDescription().getString() + " at " + m.blockPosition().toShortString(), m.getUUID()); }
             var fs = lv.getFluidState(q);
-            if (!fs.isEmpty()) return new Cause(Attempts.Reason.BLOCKED_FLUID, (fs.is(net.minecraft.tags.FluidTags.LAVA) ? "lava" : "water") + " at " + q.toShortString(), null);
+            if (!fs.isEmpty() && (fs.is(net.minecraft.tags.FluidTags.LAVA) || !lv.getFluidState(next).isEmpty() && !lv.getFluidState(next.above()).isEmpty())) return new Cause(Attempts.Reason.BLOCKED_FLUID, /* (water he wades through, its head cell dry, is no blocker: what's at his head is; blamed, the walk failed "far" and the spot was skipped where the stone over a 1-deep pool's cell stood in his way, stage 2386) */ (fs.is(net.minecraft.tags.FluidTags.LAVA) ? "lava" : "water") + " at " + q.toShortString(), null);
             var bs = lv.getBlockState(q);
             if (bs.getCollisionShape(lv, q).isEmpty()) continue;
             String nm = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(bs.getBlock()).getPath() + " at " + q.toShortString();

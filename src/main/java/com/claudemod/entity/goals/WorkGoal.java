@@ -6001,13 +6001,15 @@ public class WorkGoal extends Goal {
         var c = lit.get(0); var v = themBy(c); int left = CreeperDefuse.fuseLeft(c);
         boolean sprint = g.getFoodData().getFoodLevel() > 6, reach = c.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(c);
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD);
-        int charge = (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay());
+        int shieldWarm = !shield ? -1 : g.isUsingItem() && g.getUseItem().is(net.minecraft.world.item.Items.SHIELD) ? Math.max(0, 5 - g.getTicksUsingItem()) : 5; // (up already: what's left of its 5)
+        ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(bw);
+        int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (a swap to the sword resets its swing, vanilla: "in 0 ticks" with cobblestone in hand, live 00:20:59)
         boolean first = !litFor.containsKey(c.getUUID()); if (first) litFor.put(c.getUUID(), (c.getTarget() != null ? c.getTarget() : v != null ? v : g).getUUID());
         var lf = ((ServerLevel) g.level()).getEntity(litFor.get(c.getUUID()));
-        var p = CreeperDefuse.plan(g, c, v, lf == null ? g : lf, sprint, reach, charge, shield);
+        var p = CreeperDefuse.plan(g, c, v, lf == null ? g : lf, sprint, reach, charge, shieldWarm, delay);
         if (p == null) { if (first) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off, {} ticks to the bang: no way open to run, none to hit it from, no shield (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), left); return false; }
         if (first || p.kind() != lastDefuse) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off him{}, {} ticks to the bang: {}: {} (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), v == null ? "" : String.format(", %.1f off them", c.distanceTo(v)), left,
-                p.kind() == CreeperDefuse.Kind.HIT ? p.hits() + (sprint ? " sprint-hit(s) " : " hit(s) (no sprint, hungry) ") + (p.here() ? "from where he is" : String.format("from %.1f %.1f", p.stand().x, p.stand().z)) + " in " + p.inTicks() + " ticks, then a sprint away" : p.kind() == CreeperDefuse.Kind.RUN ? (sprint ? "a sprint" : "a run (hungry, no sprint)") + " away" : "shield up, facing it",
+                p.kind() == CreeperDefuse.Kind.HIT ? p.hits() + (sprint ? " sprint-hit(s) " : " hit(s) (no sprint, hungry) ") + (p.here() ? "from where he is" : String.format("from %.1f %.1f", p.stand().x, p.stand().z)) + " in " + p.inTicks() + " ticks, then a sprint away" : p.kind() == CreeperDefuse.Kind.HIDE ? String.format("out of its sight round the bend, by %.1f %.1f first", p.stand().x, p.stand().z) : p.kind() == CreeperDefuse.Kind.RUN ? (sprint ? "a sprint" : "a run (hungry, no sprint)") + " away" : "shield up, facing it",
                 p.defused() ? "defused in " + p.endTick() + " ticks" : String.format("it goes: ~%.0f on him, ~%.0f on them", p.hurtHim(), p.hurtThem()));
         lastDefuse = p.kind();
         if (v != null && p.hurtThem() > 0 && first && v instanceof net.minecraft.server.level.ServerPlayer sp) com.claudemod.director.ClaudeChat.say(sp, "creeper hissing right by you, run!", "a creeper lit by them, no move of his keeps it off them");
@@ -6015,6 +6017,7 @@ public class WorkGoal extends Goal {
         if (p.kind() == CreeperDefuse.Kind.SHIELD) { g.setSprinting(false); shieldUp(c); g.getMoveControl().setWantedPosition(g.getX(), g.getY(), g.getZ(), 0); return true; }
         if (g.isUsingItem()) g.stopUsingItem();
         g.setSprinting(sprint);
+        if (p.kind() == CreeperDefuse.Kind.HIDE) { Vec3 to = p.stand(); g.getLookControl().faceNow(to.add(0, g.getEyeHeight(), 0)); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3); return true; }
         if (p.kind() == CreeperDefuse.Kind.RUN) { Vec3 to = g.position().add(p.dir().scale(6)); g.getLookControl().faceNow(to.add(0, g.getEyeHeight(), 0)); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3); return true; }
         equipWeapon();
         if (p.here() && canHitNow(c)) { g.getLookControl().faceNow(c.position().add(0, c.getBbHeight() / 2, 0)); g.attack(c); g.swing(InteractionHand.MAIN_HAND);
@@ -6023,6 +6026,12 @@ public class WorkGoal extends Goal {
         return true;
     }
     private CreeperDefuse.Kind lastDefuse;
+    /** A hostile heard or seen within 6: his best weapon out, unless his hand is at work (a dig, a block going in, a torch, a use); a swap later costs the swing's charge (Day to Day 12-14, World 21: cobblestone in hand when the creeper lit 1.1 off). */
+    public static void drawFor(ClaudeEntity g, net.minecraft.world.entity.Entity m, double d) {
+        if (d > 6 || g.isUsingItem()) return; ItemStack bw = bestWeapon(g); if (bw.isEmpty() || ItemStack.isSameItem(g.getMainHandItem(), bw)) return;
+        if (g.currentTask instanceof Task.Break || g.currentTask instanceof Task.Place || g.currentTask instanceof Task.WallTorch || g.currentTask instanceof Task.Use) return;
+        g.hold(bw); com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] {} {} off: his {} out (WorkGoal.drawFor)", m == null ? "a mob" : m.getType().getDescription().getString(), String.format("%.1f", d), bw.getHoverName().getString());
+    }
     /** The player (not him) its blast would reach where it stands (it stands still while it swells): within 6 of it, the nearest. Past 6 it's his own fight (stage 2270: one lit for him 6.5 off them, him backing off again and again, never killed). */
     private net.minecraft.world.entity.player.Player themBy(net.minecraft.world.entity.monster.Creeper c) {
         return c.level().getNearestPlayer(c.getX(), c.getY(), c.getZ(), 6, e -> e != g && !(e instanceof ClaudeEntity) && e.isAlive() && !e.isSpectator());

@@ -15,7 +15,7 @@ import net.minecraft.world.phys.Vec3;
  *  So: sprint-hits from the side away from them carry it off them; a sprint away past 7 (never a walk backwards) runs its fuse down when it lit for him; the shield when neither does. */
 final class CreeperDefuse {
     static final int FUSE = 30; // Creeper.maxSwell
-    enum Kind { HIT, RUN, SHIELD }
+    enum Kind { HIT, RUN, SHIELD, HIDE }
     /** HIT: from stand (here: where he is), hits of them, the first in inTicks; RUN: along dir; SHIELD: up, facing it. Then: defused (at endTick) or the bang's hurt on them and on him. */
     record Plan(Kind kind, Vec3 stand, boolean here, int hits, int inTicks, Vec3 dir, boolean defused, int endTick, double hurtThem, double hurtHim, double score) {}
 
@@ -26,9 +26,11 @@ final class CreeperDefuse {
     static final double[] RUN = runs(0.1274), WALK = runs(0.098);
     private static double[] runs(double a) { double[] r = new double[80]; double d = 0, v = 0; for (int k = 2; k < 80; k++) { d += v + a; v = (v + a) * 0.546; r[k] = d; } return r; }
 
-    /** His best move: hits (from where he is if it's in reach, or from a spot round it he gets to in time, then a sprint away), a sprint away along an open line, or the shield; null with none (nothing open, no shield). */
-    static Plan plan(ClaudeEntity g, Creeper c, LivingEntity them, Entity litFor, boolean sprint, boolean inReach, int charge, boolean shield) {
-        int left = fuseLeft(c), every = (int) Math.ceil(0.9 * g.getCurrentItemAttackStrengthDelay());
+    /** His best move: hits (from where he is if it's in reach, or from a spot round it he gets to in time, then a sprint away), a sprint away along an open line, out of its sight round a bend, or the shield; null with none (nothing open, no shield).
+     *  charge: ticks till his weapon's swing is back (a swap to it resets it, vanilla); shieldWarm: ticks till his shield blocks (0: up and blocking; -1: none); delay: his weapon's swing time.
+     *  (World 21 00:20:59-00:21:01, death 95: "in 0 ticks" priced with cobblestone in hand; the walls of his mine's bends uncounted, "defused" each time; the shield up at 16 ticks dropped at 5 for a hit, 24.2 on him; stages 2288, 2289) */
+    static Plan plan(ClaudeEntity g, Creeper c, LivingEntity them, Entity litFor, boolean sprint, boolean inReach, int charge, int shieldWarm, double delay) {
+        int left = fuseLeft(c), every = (int) Math.ceil(0.9 * delay);
         double ground = c.onGround() ? c.getY() : floor(c.level(), c);
         double[] run = sprint ? RUN : WALK;
         Plan best = null;
@@ -47,32 +49,71 @@ final class CreeperDefuse {
             if (!standable(g, g.position().add(dir.scale(3)), g.position()) || !standable(g, g.position().add(dir.scale(6)), g.position())) continue;
             best = better(best, judge(g, c, them, litFor, Kind.RUN, g.position(), true, 0, 0, dir, every, left, sprint, run, ground));
         }
-        if (shield && left >= 6) best = better(best, judge(g, c, them, litFor, Kind.SHIELD, g.position(), true, 0, 0, Vec3.ZERO, every, left, sprint, run, ground)); // (5 ticks up before it blocks)
+        if (shieldWarm >= 0 && left > shieldWarm) best = better(best, judge(g, c, them, litFor, Kind.SHIELD, g.position(), true, 0, 0, Vec3.ZERO, every, left, sprint, run, ground)); // (5 ticks up before it blocks; up already, what's left of that: never lowered at the last ticks for a worse move)
+        if (litFor == g) best = better(best, hide(g, c, left, sprint));
         return best;
     }
 
-    private static Plan better(Plan a, Plan b) { return a == null || b.score() > a.score() ? b : a; }
+    /** Out of its sight in time: the nearest spot his feet get to round a bend (or past its 7) before the bang. Vanilla's SwellGoal swells only while it sees the one it lit for; out of sight its swell runs back down. Its first step is `stand`. */
+    static Plan hide(ClaudeEntity g, Creeper c, int left, boolean sprint) {
+        Level lv = g.level(); BlockPos start = g.blockPosition(); Vec3 eye = c.getEyePosition(); double speed = sprint ? 0.26 : 0.2;
+        int maxSteps = (int) Math.min(12, (left - 3) * speed); if (maxSteps < 1) return null;
+        java.util.Map<BlockPos, BlockPos> parent = new java.util.HashMap<>(); java.util.Map<BlockPos, Integer> dist = new java.util.HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
+        parent.put(start, start); dist.put(start, 0); q.add(start);
+        while (!q.isEmpty()) {
+            BlockPos p = q.poll(); int d = dist.get(p);
+            if (d > 0) {
+                Vec3 at = new Vec3(p.getX() + 0.5, p.getY() + g.getEyeHeight(), p.getZ() + 0.5);
+                boolean hidden = lv.clip(new net.minecraft.world.level.ClipContext(eye, at, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getType() != net.minecraft.world.phys.HitResult.Type.MISS;
+                boolean far = c.position().distanceToSqr(p.getX() + 0.5, p.getY(), p.getZ() + 0.5) > 49;
+                int t = 2 + (int) Math.ceil(d / speed);
+                if ((hidden || far) && t < left - 1) { BlockPos s = p; while (!parent.get(s).equals(start)) s = parent.get(s); Vec3 to = Vec3.atBottomCenterOf(s);
+                    return new Plan(Kind.HIDE, to, false, 0, 0, to.subtract(g.position()).normalize(), true, t, 0, 0, 400 - t); }
+            }
+            if (d >= maxSteps) continue;
+            for (net.minecraft.core.Direction dd : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) {
+                BlockPos n = p.relative(dd).above(dy); if (parent.containsKey(n) || !standCell(lv, n) || dy > 0 && !lv.getBlockState(p.above(2)).getCollisionShape(lv, p.above(2)).isEmpty()) continue;
+                parent.put(n, p); dist.put(n, d + 1); q.add(n);
+            }
+        }
+        return null;
+    }
+    private static boolean standCell(Level lv, BlockPos f) {
+        return lv.getBlockState(f).getCollisionShape(lv, f).isEmpty() && lv.getBlockState(f.above()).getCollisionShape(lv, f.above()).isEmpty() && lv.getFluidState(f).isEmpty() && lv.getFluidState(f.above()).isEmpty()
+                && !lv.getBlockState(f.below()).getCollisionShape(lv, f.below()).isEmpty();
+    }
+    /** How far his body goes along dir from `from` before a wall stops it (up to 8). */
+    static double free(ClaudeEntity g, Vec3 from, Vec3 dir) {
+        Level lv = g.level(); net.minecraft.world.phys.AABB b = g.getBoundingBox().move(from.x - g.getX(), from.y - g.getY(), from.z - g.getZ());
+        for (double s = 0.2; s <= 8; s += 0.2) if (!lv.noCollision(g, b.move(dir.x * s, 0, dir.z * s))) return s - 0.2;
+        return 8;
+    }
+
+    private static Plan better(Plan a, Plan b) { return b == null ? a : a == null || b.score() > a.score() ? b : a; } // (no hiding spot: null)
 
     /** One move played out tick by tick: its flight under his hits, his way (to the spot, chasing 2.6 behind it between hits, then away along dir), its fuse following the one it lit for. */
     static Plan judge(ClaudeEntity g, Creeper c, LivingEntity them, Entity litFor, Kind kind, Vec3 spot, boolean here, int hits, int t1, Vec3 dir, int every, int left, boolean sprint, double[] run, double ground) {
         Level lv = c.level();
         double x = c.getX(), y = c.getY(), z = c.getZ(), vx = c.getDeltaMovement().x, vy = c.getDeltaMovement().y, vz = c.getDeltaMovement().z, px = g.getX(), pz = g.getZ(), lx = px, lz = pz;
         boolean on = c.onGround(); int done = 0, last = 0, end = left; boolean defused = false;
+        double runFree = kind == Kind.RUN ? free(g, g.position(), dir) : 8, awayFree = 8; // (his own way's walls: a sprint "away" into the bend's wall gets no farther than it)
+        net.minecraft.world.phys.AABB box = c.getBoundingBox();
         for (int k = 0; k < left; k++) {
-            if (kind == Kind.RUN) { px = g.getX() + dir.x * run[Math.min(k, 79)]; pz = g.getZ() + dir.z * run[Math.min(k, 79)]; }
+            if (kind == Kind.RUN) { double r = Math.min(run[Math.min(k, 79)], runFree); px = g.getX() + dir.x * r; pz = g.getZ() + dir.z * r; }
             else if (kind == Kind.HIT) {
                 if (done == 0) { double f = t1 == 0 ? 1 : Math.min(1, (double) k / t1); px = g.getX() + (spot.x - g.getX()) * f; pz = g.getZ() + (spot.z - g.getZ()) * f; }
                 else if (done < hits) { px = x + dir.x * 2.6; pz = z + dir.z * 2.6; }
-                else { double r = run[Math.min(k - last, 79)]; px = lx + dir.x * r; pz = lz + dir.z * r; } }
+                else { double r = Math.min(run[Math.min(k - last, 79)], awayFree); px = lx + dir.x * r; pz = lz + dir.z * r; } }
             double ax = litFor == g ? px : litFor.getX(), ay = litFor == g ? g.getY() : litFor.getY(), az = litFor == g ? pz : litFor.getZ();
             if ((x - ax) * (x - ax) + (y - ay) * (y - ay) + (z - az) * (z - az) > 49) { defused = true; end = k; break; }
             if (kind == Kind.HIT && done < hits && k >= t1 && (k - t1) % every == 0) { // LivingEntity.hurt's knockback(0.4), then Player.attack's sprint knockback(0.5) along his facing
                 vx = vx / 2 - dir.x * 0.4; vz = vz / 2 - dir.z * 0.4; if (on) vy = Math.min(0.4, vy / 2 + 0.4);
                 if (sprint) { vx = vx / 2 - dir.x * 0.5; vz = vz / 2 - dir.z * 0.5; if (on) vy = Math.min(0.4, vy / 2 + 0.5); }
-                lx = x + dir.x * 2.6; lz = z + dir.z * 2.6; last = k; done++; }
+                lx = x + dir.x * 2.6; lz = z + dir.z * 2.6; last = k; done++; if (done == hits) { lx = px; lz = pz; awayFree = free(g, new Vec3(lx, g.getY(), lz), dir); } } // (away from where he stands at the last hit)
             double f = on ? 0.546 : 0.91; // (grass/stone 0.6 x 0.91 on the ground, 0.91 in the air)
-            BlockPos nx = BlockPos.containing(x + vx, y + 0.5, z + vz);
-            if (!lv.getBlockState(nx).getCollisionShape(lv, nx).isEmpty()) { vx = 0; vz = 0; } // a wall stops it
+            net.minecraft.world.phys.AABB at = box.move(x - c.getX(), y - c.getY(), z - c.getZ()); // a wall stops it: its box, axis by axis as the game moves it (its middle alone carried it 0.3 into the dead end's wall: "defused" where it hadn't moved)
+            if (!lv.noCollision(c, at.move(vx, 0, 0))) vx = 0;
+            if (!lv.noCollision(c, at.move(vx, 0, vz))) vz = 0;
             x += vx; z += vz; y += vy;
             if (y <= ground) { y = ground; vy = 0; on = true; } else { on = false; vy = (vy - 0.08) * 0.98; }
             vx *= f; vz *= f;

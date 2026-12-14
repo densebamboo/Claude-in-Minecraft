@@ -11679,6 +11679,8 @@ public final class ClaudeBodyTest {
             case 2272: return stLitOnHim(stage, t, c, h, level, mock, 0, false, true);
             case 2273: return stLitOnHim(stage, t, c, h, level, mock, 24, true, false);
             case 2274: return stLitOnHim(stage, t, c, h, level, mock, 0, false, false);
+            case 2288: return stLitInTunnel(stage, t, c, h, level, mock, false);
+            case 2289: return stLitInTunnel(stage, t, c, h, level, mock, true);
             case 2275: return st2275(stage, t, c, h, level, mock);
             case 2276: return st2276(stage, t, c, h, level, mock);
             case 2277: return stPortal(stage, t, c, h, level, mock, s2277W, s2277H, s2277Cobble);
@@ -44136,6 +44138,32 @@ public final class ClaudeBodyTest {
      *  2272 fresh against a wall behind it (a cave's: his hit can't carry it straight; main gets away 3 of 3 here: a guard); 2273 its swell set to 24 (~7 ticks left) with a shield in his off hand (no hit or run beats it: the shield, warm by the bang; main's flee has a shield too: a guard);
      *  2274 fresh in the open (a sprint-hit lands first, then a sprint away; main red 3 of 4: defused once, it came back and blew on him, 4.2-4.9 HP). Green: under 4 HP lost over 12 s, the creeper dead or defused. */
     private static net.minecraft.world.entity.monster.Creeper sLitCr; private static int sLitLit, sLitDef; private static float sLitMin;
+    /** Stages 2288, 2289 (Day to Day 12-14, World 21 00:20:57-00:21:01, death 95): in a 1-wide, 2-high tunnel, a creeper lit for him 1.5 off with 16 ticks to the bang and the tunnel's dead end just behind it (live: 1.1-1.6 off after two hits that didn't carry it); him in an iron helmet, chestplate and leggings (13), cobblestone in hand, the sword in his pack; the tunnel turns 2 behind him (a straight tunnel back: main runs and passes).
+     *  Live: sprint-hits priced as carrying it ("defused in 15 ticks") that the walls stopped, the sword's swap uncounted, the shield raised at 16 ticks ("~0 on him") then dropped at 5 for a sprint-hit, 24.2 on him from 20. 2288 no shield; 2289 a shield in his off hand. Green: under 4 HP lost in 12 s, the creeper dead or defused. */
+    private static boolean stLitInTunnel(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, boolean shield) {
+        BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)), you = h.absolutePos(new BlockPos(14, 2, 1));
+        if (t[0] == 1) { scenarioReset(c); sLitCr = null; sLitLit = 0; sLitDef = 0; sLitMin = 20; }
+        if (t[0] == 10) { for (int x = 2; x <= 12; x++) for (int z = 2; z <= 10; z++) for (int y = 2; y <= 4; y++) h.setBlock(new BlockPos(x, y, z), (y <= 3 && (z == 8 && x >= 5 && x <= 9 || x == 5 && z <= 8)) ? Blocks.AIR : Blocks.STONE); /* (the tunnel x 5..9 at z 8, its end at x 10; at x 5 it turns north to the arena at z 1: no straight run back, as in his mine's bends) */
+            hStart(c, h, level, mock, me); c.teleportTo(me.getX(), me.getY(), me.getZ() + 0.5); c.setYRot(-90f); c.setYHeadRot(-90f); mock[0].teleportTo(level, you.getX() + 0.5, you.getY(), you.getZ() + 0.5, 0f, 0f);
+            c.getInventory().items.set(0, new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().items.set(1, new ItemStack(Items.IRON_SWORD)); c.getInventory().selected = 0;
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+            if (shield) c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { c.setHealth(20); sLitCr = EntityType.CREEPER.spawn(level, h.absolutePos(new BlockPos(9, 2, 8)), net.minecraft.world.entity.MobSpawnType.TRIGGERED); /* (1.5 off him, its dead end 0.5 behind it; swell 14: 16 ticks to the bang, as at 00:21:00 live) */
+            if (sLitCr != null) { sLitCr.setTarget(c); try { var f = net.minecraft.world.entity.monster.Creeper.class.getDeclaredField("swell"); f.setAccessible(true); f.setInt(sLitCr, 14); } catch (Exception e) { throw new RuntimeException(e); } } return true; }
+        var cr = sLitCr; if (cr == null) { hEnd(c, level, me); flatBox(h); check(false, "setup: no creeper"); }
+        sLitMin = Math.min(sLitMin, c.getHealth());
+        if (cr.isAlive()) { if (cr.getSwellDir() > 0 && sLitLit == 0) sLitLit = t[0]; if (sLitLit > 0 && sLitDef == 0 && cr.getSwellDir() < 0 && cr.getSwelling(1f) <= 0) sLitDef = t[0]; }
+        if (cr.isAlive() && c.isAlive() && t[0] < 40 + 20 * 12) return true;
+        boolean killed = !cr.isAlive() && cr.getHealth() <= 0, blew = !cr.isAlive() && !killed; float lost = c.isAlive() ? 20 - sLitMin : 20; int lit = sLitLit, def = sLitDef; String last = c.lastSkillLine;
+        hEnd(c, level, me); flatBox(h);
+        check(lit > 0, "setup: the creeper never lit");
+        check(lost < 4, "he lost " + lost + " HP to it in the tunnel (" + (blew ? "it blew" : killed ? "killed" : "alive") + (def > 0 ? ", defused once at " + (def - 40) / 20.0 + " s" : ", never defused") + "): last \"" + last + "\"");
+        check(killed || blew || def > 0, "alive after 12 s and never defused");
+        pass(stage, t, (killed ? "killed" : blew ? "it blew" : "alive and defused") + (def > 0 ? ", defused at " + (def - 40) / 20.0 + " s" : "") + ", him " + (20 - lost) + " HP");
+        return true;
+    }
     private static boolean stLitOnHim(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, int swell, boolean shield, boolean wall) {
         BlockPos me = h.absolutePos(new BlockPos(5, 2, 8)), you = h.absolutePos(new BlockPos(14, 2, 1));
         if (t[0] == 1) { scenarioReset(c); sLitCr = null; sLitLit = 0; sLitDef = 0; sLitMin = 20; }

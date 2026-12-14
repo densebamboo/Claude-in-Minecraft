@@ -234,6 +234,7 @@ public final class Perception {
             double[] lf = src0 == null ? null : m.lookedFor.get(src0.getUUID());
             if (hostile && !seenNow && d <= 24 && lf != null && est.distanceTo(new Vec3(lf[0], lf[1], lf[2])) <= 4 && d > lf[3] - 3) { if (now % 200 < 2) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard the {} again {} blocks off, where he looked for it already (not closer): not turning (Perception.heard)", src0.getType().getDescription().getString(), (int) d); continue; } // a groan through rock he's placed: no new look
             if (hostile && !seenNow && d <= 24 && src0 != null) { m.lookedFor.put(src0.getUUID(), new double[] {est.x, est.y, est.z, d}); m.turns++; if (m.lookedFor.size() > 32) m.lookedFor.clear(); }
+            if (hostile && d <= 6) com.claudemod.entity.goals.WorkGoal.drawFor(g, src0, d); // (heard close: the sword out before it's on him)
             if (hostile && !seenNow && d <= 24) { if (m.turnTo == null || now - m.turnTick > 40) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard a {} {} blocks off (about {}), not in sight: turning to it", src0 == null ? "mob" : src0.getType().getDescription().getString(), (int) d, net.minecraft.core.BlockPos.containing(est).toShortString()); m.turnTo = est.add(0, 1, 0); m.turnTick = now; } // a groan behind him: he turns to it
         }
     }

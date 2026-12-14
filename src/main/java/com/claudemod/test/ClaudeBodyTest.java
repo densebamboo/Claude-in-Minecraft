@@ -11585,6 +11585,7 @@ public final class ClaudeBodyTest {
             case 2385: return st2384(stage, t, c, h, level, mock); // (2384 from a 2-deep pool's floor)
             case 2386: return st2386(stage, t, c, h, level, mock);
             case 2387: return st2387(stage, t, c, h, level, mock);
+            case 2388: return st2388(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -42620,6 +42621,23 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2387Done = -1, s2387Again; private static boolean s2387Was = true; private static String s2387Price;
+    /** Stage 2388 (World 21 live 13:49:47 12-14: "his diamond_pickaxe wore out (main hand) ... in the_nether", no second pick, 0 logs, 1 plank: shut in netherrack; the kit counted a pick, any pick, never its uses against the trip's digging): the dragon run, his portal standing, the Nether ahead, a diamond pick with 100 uses left: a spare pick in his kit; with a fresh one: none. */
+    private static boolean st2388(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] != 20) return true;
+        String goal0 = c.playerGoal; c.playerGoal = "beat the ender dragon"; var portal0 = com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID());
+        com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); // (unloaded far off: taken as standing)
+        java.util.function.Function<Integer, String> ask = left -> { c.getInventory().clearContent(); ItemStack p = new ItemStack(Items.DIAMOND_PICKAXE); p.setDamageValue(p.getMaxDamage() - left); c.getInventory().add(p);
+            c.getInventory().add(new ItemStack(Items.COBBLESTONE, 10)); c.getInventory().add(new ItemStack(Items.STICK, 4)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+            var m = com.claudemod.director.Kit.missing(c, true); StringBuilder sb = new StringBuilder(); m.forEach((k, v) -> { if (k instanceof net.minecraft.world.item.PickaxeItem) sb.append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(k).getPath()).append(" ").append(v).append(" "); }); return sb.toString().trim(); };
+        String worn = ask.apply(100), fresh = ask.apply(1561);
+        c.getInventory().clearContent(); c.playerGoal = goal0; if (portal0 == null) com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); else com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), portal0);
+        String why = "100 uses left: [" + worn + "]; fresh: [" + fresh + "]";
+        check(!worn.isEmpty(), "a diamond pick with 100 uses left before a Nether leg: no spare pick in his kit: " + why);
+        check(fresh.isEmpty(), "a fresh diamond pick: a spare asked anyway: " + why);
+        pass(stage, t, why);
+        return true;
+    }
     private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }
     private static String s2161Last;
     /** Stages 2161 and 2162 (the user 12-13: "he should have rules as to where everything should be placed relative to his mine, and have good space and pathing between them in a way that flows and feels intentional ... There should be synergy"; "Doesn't have to be the same every time"): his mine's mouth on flat ground with a lake east of it (2161), or a lake west and a rise of land east (2162). His house, farm, portal and groves are sited as his choosers do it: the house's door in sight of the mine's mouth across a yard (6 to 14), out in front of it; the farm beside or behind the house, nearer the water than the house, not across the walk between them; the portal off that walk (3 to 12); no sapling in a walk line. The two sites give two different layouts. */

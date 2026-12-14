@@ -200,8 +200,14 @@ public final class Kit {
             if (g.ironSetMade && m.containsKey(Items.IRON_PICKAXE) && m.keySet().stream().anyMatch(i -> i != Items.DIAMOND_PICKAXE && Crafting.name(i).startsWith("diamond_"))) { m.remove(Items.BUCKET); m.remove(Items.SHIELD); } // the user 11-29: past his first iron set with no pick, "craft an iron pick and go straight for diamond gear after": the iron trip is the pick's alone, the bucket and shield wait for the next round (their 4 ingots off the diamond level as he mines; stage 1820); with a pick on him they stay (stage 904)
             m = byValue(g, m);
         }
+        if (netherLeg && !netherDone(g)) { int life = pickLife(g), wear = (int) w("kit.nether_pick_uses", 400); // (the uses on his picks against a Nether leg's digging: tunnels, the bore, a bridge's shell, a fortress approach; an estimate, no break count in the log yet)
+            if (life < wear) { int ing = g.inventory.count(s -> s.is(Items.IRON_INGOT)) + (g.level() instanceof ServerLevel sl2 ? ClaudeLife.stored(g, sl2).getOrDefault(Items.IRON_INGOT, 0) : 0);
+                Item spare = ing >= 3 && m.keySet().stream().noneMatch(i -> ingots(i) > 0) ? Items.IRON_PICKAXE : Items.STONE_PICKAXE; int each = new ItemStack(spare).getMaxDamage(); // (iron when his iron is spare, else stone: 3 cobble and 2 sticks)
+                m.merge(spare, Math.min(3, (wear - life + each - 1) / each), Integer::sum); } } // a spare before the Nether when his picks' uses are under the leg's digging, as an expert carries one: World 21 live 13:49:47 12-14 his diamond pick wore out in the Nether with no second, 0 logs and 1 plank, shut in netherrack; stage 2388
         return m;
     }
+    /** The uses left on every pick he carries. */
+    static int pickLife(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s = g.inventory.items.getItem(i); if (s.getItem() instanceof net.minecraft.world.item.PickaxeItem) n += s.getMaxDamage() - s.getDamageValue(); } return n; }
 
     private static final java.util.Map<java.util.UUID, String> orderSaid = new java.util.HashMap<>();
     /**

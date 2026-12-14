@@ -11570,6 +11570,7 @@ public final class ClaudeBodyTest {
             case 2375: return st2375(stage, t, c, h, level, mock);
             case 2376: return st2376(stage, t, c, h, level, mock);
             case 2377: return st2377(stage, t, c, h, level, mock);
+            case 2378: return st2378(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48076,6 +48077,42 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2378 (World 21, 04:16-06:00 12-14: 16 separate "smelt cooked_X" stops, one kind each, raw food left on him for the next): smelt cooked_cod 3 with raw beef, chicken and cod on him and raw porkchop in his chest by the furnace: every raw food cooked in one stop, his furnaces split. */
+    private static boolean st2378(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 11900), fur = o.offset(4, 2, 0), box = o.offset(5, 2, 2);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2378 = 0; s2378Said = ""; com.claudemod.entity.life.ChestLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -10; x <= 20; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            level.setBlock(fur, Blocks.FURNACE.defaultBlockState(), 3); c.myStations.add(fur.immutable());
+            level.setBlock(box, Blocks.CHEST.defaultBlockState(), 3); c.storageChests.add(box.immutable());
+            if (level.getBlockEntity(box) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity cb) cb.setItem(0, new ItemStack(Items.PORKCHOP, 4));
+            com.claudemod.entity.life.ChestLedger.look(c, level, box);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            c.getInventory().add(new ItemStack(Items.BEEF, 4)); c.getInventory().add(new ItemStack(Items.COD, 3)); c.getInventory().add(new ItemStack(Items.CHICKEN, 2)); c.getInventory().add(new ItemStack(Items.COAL, 8)); c.getInventory().add(new ItemStack(Items.FURNACE, 2)); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(20f); // (full: nothing of the batch eaten)
+        if (t[0] == 20) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("smelt", "cooked_cod", 3));
+        if (t[0] < 20) return true;
+        if (c.lastSkillLine != null && c.lastSkillLine.startsWith("smelt")) s2378Said = c.lastSkillLine;
+        int raw = c.getInventory().countItem(Items.BEEF) + c.getInventory().countItem(Items.COD) + c.getInventory().countItem(Items.CHICKEN) + c.getInventory().countItem(Items.PORKCHOP);
+        int cooked = c.getInventory().countItem(Items.COOKED_BEEF) + c.getInventory().countItem(Items.COOKED_COD) + c.getInventory().countItem(Items.COOKED_CHICKEN) + c.getInventory().countItem(Items.COOKED_PORKCHOP);
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (cooked >= 13 || idle && t[0] > 60 || t[0] > 20 + 20 * 120) {
+            String why = cooked + " cooked and " + raw + " raw on him after " + (t[0] - 20) / 20 + " s (" + c.getInventory().countItem(Items.COOKED_BEEF) + " beef, " + c.getInventory().countItem(Items.COOKED_COD) + " cod, " + c.getInventory().countItem(Items.COOKED_CHICKEN) + " chicken, " + c.getInventory().countItem(Items.COOKED_PORKCHOP) + " porkchop); said: " + s2378Said;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.myStations.remove(fur); c.storageChests.remove(box); com.claudemod.entity.life.ChestLedger.reset(c);
+            for (int x = -10; x <= 20; x++) for (int z = -10; z <= 10; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(cooked >= 13 && raw == 0, "smelt cooked_cod 3, raw beef, chicken and cod on him, raw porkchop in his chest by the furnace: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2378; private static String s2378Said = "";
     /** Stage 2377 (World 21, 03:43 12-14: "opening my pocket at 533 -55 -243, the water ready" with an empty bucket; doBreak's lava guard refused the face 4 times ("lava behind it"), the gate dropped it, a failed line): stage 415's pool, an empty bucket and a pond he saw, behind a wall: the bucket filled before the face comes out, 12 obsidian, no refused break. */
     private static boolean st2377(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { lwReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.obsTestReset(c); s2377Fail = ""; }

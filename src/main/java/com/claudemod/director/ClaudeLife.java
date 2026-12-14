@@ -3617,6 +3617,7 @@ public final class ClaudeLife {
                 if ((input == Items.RAW_IRON || input == Items.RAW_GOLD || !g.commandActive && input == Items.RAW_COPPER) && g.inventory.count(t -> t.is(input)) > count) { int all0 = g.inventory.count(t -> t.is(input)); g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target(), all0, st.where())); return "smelting all " + all0 + " " + Crafting.name(input) + " at once, not just " + count; } // the whole lot at once, like a player (live 12:03 World 15: 2 of 11 raw iron, for the craft's shortfall) // (iron and gold on their job too: "go" made the pickaxe's 3 of 26)
                 int toCook = Math.min(count, g.inventory.count(t -> t.is(input)));
                 boolean coal = g.inventory.count(t -> t.is(Items.COAL) || t.is(Items.CHARCOAL)) * 8 >= toCook;
+                { String rc = rawFoodFromChests(g, level, st, item); if (rc != null) return rc; }
                 String walkingToFurnace = goToStation(g, level, Blocks.FURNACE, st);
                 if (walkingToFurnace != null) return walkingToFurnace;
                 BlockPos furnace = reachableFurnace(g, level, g.blockPosition(), 6);
@@ -14401,6 +14402,27 @@ public final class ClaudeLife {
      * Cooks this step plus every other smelt step in the plan at once, like a player with a furnace row:
      * batches of 8 (one coal each) spread over up to 4 furnaces, all loaded first, then collected.
      */
+    /** What a raw food cooks into when that is food too (raw beef, cod, potato...); null for anything else (rotten flesh, kelp, ore). */
+    static Item cookedFood(ServerLevel level, Item raw) {
+        if (new ItemStack(raw).get(net.minecraft.core.component.DataComponents.FOOD) == null) return null;
+        var r = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(raw)), level);
+        if (r.isEmpty()) return null; ItemStack out = r.get().value().getResultItem(level.registryAccess());
+        return out.get(net.minecraft.core.component.DataComponents.FOOD) != null ? out.getItem() : null;
+    }
+    /** The food's one stop, before the walk to the furnace: raw food in his chests near him (smelt.raw_chest_blocks by his way, 16) comes along, once a step. Null: none to fetch. (Out of runSkill0: at the method size limit.) */
+    static String rawFoodFromChests(ClaudeEntity g, ServerLevel level, Skills.Step st, Item out) {
+        if (new ItemStack(out).get(net.minecraft.core.component.DataComponents.FOOD) == null || st.where() != null && st.where().startsWith("rawfetched")) return null;
+        List<Skills.Step> fetch = new ArrayList<>(); List<String> said = new ArrayList<>(); java.util.Set<Item> seen = new java.util.HashSet<>();
+        for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> cookedFood(level, s.getItem()) != null)) {
+            if (sp.dist() > com.claudemod.entity.life.Weights.w("smelt.raw_chest_blocks", 16) || !seen.add(sp.item()) || !com.claudemod.entity.life.BaseChoice.mayTake(g, sp.pos(), sp.item())) continue;
+            fetch.add(new Skills.Step("take_from_chest", Crafting.name(sp.item()), sp.count())); said.add(sp.count() + " " + Crafting.name(sp.item()) + " at " + sp.pos().toShortString());
+        }
+        if (fetch.isEmpty()) return null;
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target(), st.count(), "rawfetched"));
+        for (int i = fetch.size() - 1; i >= 0; i--) g.skillQueue.addFirst(fetch.get(i));
+        ClaudeMod.LOGGER.info("[Claude smelt] the food's one stop: the raw food in his chests by him first ({}) (ClaudeLife.rawFoodFromChests)", String.join(", ", said));
+        return "the raw food in my chests by me first (" + String.join(", ", said) + "): all of it cooked in one stop";
+    }
     private static String smeltInParallel(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, BlockPos first) {
         List<Skills.Step> jobs = new ArrayList<>(List.of(st));
         g.skillQueue.removeIf(s -> s.skill().equals("smelt") && jobs.add(s));
@@ -14417,6 +14439,11 @@ public final class ClaudeLife {
             loads.add(new Object[] {input, n}); est += (n + 7) / 8;
         }
         if (loads.isEmpty()) return "failed: nothing to smelt";
+        if (loads.stream().anyMatch(l -> cookedFood(level, (Item) l[0]) != null)) { // the food's one stop: every other raw food on him in with it (World 21: 16 separate "smelt cooked_X" stops, one kind each; stage 2378)
+            java.util.Set<Item> in = new java.util.HashSet<>(); for (Object[] l : loads) in.add((Item) l[0]); List<String> more = new ArrayList<>();
+            for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { final Item it = g.inventory.items.getItem(i).getItem(); if (g.inventory.items.getItem(i).isEmpty() || in.contains(it) || cookedFood(level, it) == null) continue;
+                int n = g.inventory.count(x -> x.is(it)); in.add(it); names.add(n + " " + Crafting.name(it)); more.add(n + " " + Crafting.name(it)); loads.add(new Object[] {it, n}); est += (n + 7) / 8; }
+            if (!more.isEmpty()) ClaudeMod.LOGGER.info("[Claude smelt] the food's one stop: {} in with it (ClaudeLife.smeltInParallel)", String.join(", ", more)); }
         // furnaces: every one around (the user's wall of six), plus new ones if he has the cobblestone (one per 8 items, max 4 placed)
         List<BlockPos> furnaces = new ArrayList<>(findAll(level, first, 6, b -> b.is(Blocks.FURNACE), 6)); // the user: six furnaces at a time, never more (64 copper had him put a seventh in his mine wall)
         { Object[] oh = ownHereOver.remove(g.getUUID()); if (oh != null && g.tickCount - (int) oh[1] <= 1) furnaces.remove((BlockPos) oh[0]); } // (the one goToStation passed over: not in the split either; stage 1662)

@@ -45,6 +45,7 @@ public final class Watchdog {
         String wetDoing = "nothing"; boolean wetWalk;             // what he was at in the water (the walk ends as he lands)
         int idleSince = -1; double idleX, idleZ;                  // no task, no queue, standing, since (IDLE)
         long stillPos = Long.MIN_VALUE; BlockPos stillWant, walkTo; int stillSince, stillBroken, stillItems, walkSeen; // same block, the same walk queued, nothing dug, nothing got, since (STUCK)
+        long ssPos = Long.MIN_VALUE; int ssSince, ssBroken, ssPlaced, ssItems, ssRef, placedN; // same block, nothing dug, put down or got, whatever the task, and his refusals since (a standstill: Stuck)
         int startEst; String startWhat = "";                      // the running action's player-pace estimate in ticks, and what it is (SLOW)
         int tripAt = -1, tripBroken, tripItems; BlockPos tripPos; String tripWhat = ""; double legRun; // legRun: the legs of one walk so far (a leg with the next one queued is no trip) // a 16+ block walk that got there: something done within 10 s? (WASTED_TRIP)
         int handRun;                                              // tool blocks broken by hand in a row (BARE_HANDS)
@@ -614,6 +615,19 @@ public final class Watchdog {
         if (now(g) - s.stillSince >= stuckTicks)
             fileOnce(g, "STUCK", "STUCK|" + pos + "|" + want.asLong(), String.format("at %s for %d s with the walk to %s queued all that time, doing %s (queue %d, step %s)", g.blockPosition().toShortString(), (now(g) - s.stillSince) / 20, want.toShortString(), g.currentTask, g.tasks.size(), g.lastStep == null ? "-" : g.lastStep.skill() + " " + g.lastStep.target()));
     }
+    public static int standstillTicks = 20 * 120;
+    /** The same block 2 min, nothing broken, put down or got, whatever the task, while his rules keep refusing what is asked of him: a standstill, his head's (live World 21 12:00-13:18 12-14: a ChopTree's scaffold takedown asked the same refused Break every tick for 80 min with no walk queued, and nothing asked his head; stage 2333). Not holding the night, asleep, staying where told or in their lesson. */
+    private static void standstill(ClaudeEntity g, St s) {
+        long pos = g.blockPosition().asLong(); int have = items(g);
+        boolean excused = g.holdingNight() || g.isSleeping() || g.staying || Consent.lesson(g) || bedHold(g);
+        if (excused || pos != s.ssPos || s.broken != s.ssBroken || s.placedN != s.ssPlaced || have > s.ssItems) { s.ssPos = pos; s.ssSince = now(g); s.ssBroken = s.broken; s.ssPlaced = s.placedN; s.ssItems = have; s.ssRef = Stuck.refusals(g); return; }
+        if (have < s.ssItems) s.ssItems = have; // (a meal or a toss: only a gain is headway)
+        int refused = Stuck.refusals(g) - s.ssRef;
+        if (now(g) - s.ssSince < standstillTicks || refused < 10) return;
+        Task cur = g.currentTask != null ? g.currentTask : g.tasks.peekFirst();
+        Stuck.standstill(g, "at " + g.blockPosition().toShortString() + " " + (now(g) - s.ssSince) / 20 + " s with nothing broken, put down or got, while " + refused + " move(s) asked of him were refused and asked again (doing " + (cur == null ? "nothing" : cur + ", queued by " + ClaudeEntity.originOf(cur)) + ")");
+        s.ssSince = now(g); s.ssRef = Stuck.refusals(g); // (asked: the next one is another 2 min of the same)
+    }
     /** sleepIfNight holding him by his bed tonight, the walks waiting for the morning: a night hold like holdingNight. */
     private static boolean bedHold(ClaudeEntity g) { return g.level() instanceof net.minecraft.server.level.ServerLevel sl && com.claudemod.director.ClaudeLife.nightBedHold(g, sl) != null; }
     /** No task, nothing queued, standing still 20 s+ (not holding the night, asleep, held by them, or thinking under 45 s). */
@@ -658,7 +672,7 @@ public final class Watchdog {
     /** Leaps: a planned drop landed for the damage it planned (no more): that much falling health is his plan, not a threat. */
     public static void plannedHurt(ClaudeEntity g, float hp) { St s = st(g); s.plannedHp = hp; s.plannedAt = now(g); }
     /** He put a block down (the place event). */
-    public static void placedOwn(ClaudeEntity g, BlockPos p) { St s = st(g); if (s.placedAt.size() > 256) s.placedAt.clear(); s.placedAt.put(p.immutable(), new int[] {now(g), s.broken, items(g), s.made}); }
+    public static void placedOwn(ClaudeEntity g, BlockPos p) { St s = st(g); s.placedN++; if (s.placedAt.size() > 256) s.placedAt.clear(); s.placedAt.put(p.immutable(), new int[] {now(g), s.broken, items(g), s.made}); }
     /** He broke a block (the break event, before the drop): his own placement undone with nothing done (PLACE_BREAK); a tool block by hand or with the wrong tool (BARE_HANDS). */
     public static void brokeOwn(ClaudeEntity g, BlockPos p, net.minecraft.world.level.block.state.BlockState st) {
         if (!on()) return;
@@ -782,7 +796,7 @@ public final class Watchdog {
         if (!g.isAlive()) return;
         LogReviewer.tick(g);
         lineIncidents(g);
-        if (now(g) % 20 == 0) { furnaceLeft(g); idle(g, st(g)); stuck(g, st(g)); wastedTrip(g, st(g)); furnaceWait(g, st(g)); idleFurnaces(g); }
+        if (now(g) % 20 == 0) { furnaceLeft(g); idle(g, st(g)); stuck(g, st(g)); standstill(g, st(g)); wastedTrip(g, st(g)); furnaceWait(g, st(g)); idleFurnaces(g); }
         pace(g, st(g)); walkLedger(g, st(g));
         dragAndWater(g, st(g));
         St s = st(g);

@@ -36,7 +36,7 @@ public final class Stuck {
         final Map<BlockPos, Refusal> refused = new LinkedHashMap<>();
         BlockPos wayTo, noneTo, wayFrom; double within; List<Task> wayTasks = List.of(); Map<BlockPos, String> bent = Map.of(); int wayTick = -100000, noneTick = -100000, reached = -1; // (the last way that bends a rule of his, and the last walk with none even bent: kept apart, a later "none" never wipes the way)
         final Map<BlockPos, Integer> permit = new HashMap<>(); String permitWhy = ""; long bendGame = Long.MIN_VALUE; // (in the world's game time, Gate's clock)
-        int askTick = -100000; boolean real;
+        int askTick = -100000, refusals; boolean real; String askWhy = ""; // (refusals: every refused move counted, one a tick: the watchdog's standstill reads its growth)
         final Map<BlockPos, Contest> contests = new LinkedHashMap<>();
         final Map<BlockPos, Integer> decided = new HashMap<>(); // (a fight his head settled, till when: the loser's refused tries there are no new rounds)
     }
@@ -56,7 +56,7 @@ public final class Stuck {
     private static Refusal at(State s, BlockPos cell, int now) {
         Refusal r = s.refused.get(cell);
         if (r == null || now - r.last > KEEP) { if (s.refused.size() > 64) s.refused.clear(); r = new Refusal(); r.cell = cell.immutable(); r.first = now; s.refused.put(r.cell, r); }
-        if (r.last != now) r.n++; // (one refusal a tick: the rule and the dig that ended on it are the same move)
+        if (r.last != now) { r.n++; s.refusals++; } // (one refusal a tick: the rule and the dig that ended on it are the same move)
         r.last = now; return r;
     }
 
@@ -110,23 +110,28 @@ public final class Stuck {
     public static boolean bentSince(ClaudeEntity g, long gameTime) { State s = STATES.get(g.getUUID()); return s != null && s.bendGame >= gameTime; } // (>=: the refusal ended in the very tick he decided; game time, as Gate keeps it, not his own tickCount: stage 2330)
 
     /** A real stuck: his head is asked now, with the picture (once in 2 min); that think goes to the think model past its hourly cap (ClaudeApi.stuckModel, its own small cap). */
-    public static void ask(ClaudeEntity g, String why) {
+    public static void ask(ClaudeEntity g, String why) { ask(g, why, false); }
+    static void ask(ClaudeEntity g, String why, boolean allTasks) {
         State s = st(g); if (g.tickCount - s.askTick < ASK_GAP) return;
         if (!ClaudeEntity.brainDriven() && com.claudemod.llm.ClaudeApi.testHead == null) return; // (no head to answer: the rules' own steps go on)
         var foe = g.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), m -> m.isAlive() && m.getTarget() == g).stream().findFirst();
         if (foe.isPresent() || g.holdingNight() || g.isSleeping() || g.staying) { ClaudeMod.LOGGER.info("[Claude stuck] {}: not asked now: {} (Stuck.ask)", why, foe.isPresent() ? "a " + foe.get().getType().getDescription().getString() + " is after him, his cover and the fight come first" : g.isSleeping() ? "asleep" : g.staying ? "staying where told" : "holding the night"); s.askTick = g.tickCount - ASK_GAP + 20 * 15; return; } // (walled in on purpose mid-fight is no stuck: a blaze fight's box read as one and its job was dropped, stage 1724; asked again in 15 s)
-        s.askTick = g.tickCount; s.real = true;
+        s.askTick = g.tickCount; s.real = true; s.askWhy = why;
         if (g.blockedOn == null) g.blockedOn = "stuck: " + why; // (a step's own failure already on it keeps its words; the picture goes with either)
         g.nextPlanTick = Math.min(g.nextPlanTick, g.tickCount);
         String dropped = "";
         if (!g.commandActive) { // his own plan's steps were made blind to this, its walks go nowhere: his head plans now from the picture (a queued collect and its 45 s walk held the think back, stage 2331); their order's steps stay theirs
             int steps = g.skillQueue.size(); g.skillQueue.clear(); int walks = 0;
-            for (var it = g.tasks.iterator(); it.hasNext();) { Task t = it.next(); String o = ClaudeEntity.originOf(t); if (t instanceof Task.GoTo || o.startsWith("WorkGoal.walkTo") || o.startsWith("WorkGoal.bendWay")) { it.remove(); walks++; } }
-            if (g.currentTask instanceof Task.GoTo) { g.dropCurrent = true; walks++; }
-            if (steps + walks > 0) dropped = "; his plan's " + steps + " step(s) left and " + walks + " walk task(s) dropped for it";
+            for (var it = g.tasks.iterator(); it.hasNext();) { Task t = it.next(); String o = ClaudeEntity.originOf(t); if (allTasks || t instanceof Task.GoTo || o.startsWith("WorkGoal.walkTo") || o.startsWith("WorkGoal.bendWay")) { it.remove(); walks++; } }
+            if (allTasks ? g.currentTask != null : g.currentTask instanceof Task.GoTo) { g.dropCurrent = true; walks++; }
+            if (steps + walks > 0) dropped = "; his plan's " + steps + " step(s) left and " + walks + (allTasks ? " task(s) (the one asking again with them)" : " walk task(s)") + " dropped for it";
         }
         ClaudeMod.LOGGER.info("[Claude stuck] {}: a real stuck, his head asked to think it through with the picture of it{} (Stuck.ask)", why, dropped);
     }
+    /** Refused moves counted so far (the watchdog's standstill: refused and asked again with nothing changing). */
+    public static int refusals(ClaudeEntity g) { State s = STATES.get(g.getUUID()); return s == null ? 0 : s.refusals; }
+    /** Watchdog.standstill: the same block minutes on, nothing changing, his rules refusing what is asked: a real stuck, and the task that keeps asking goes with his plan (it would hold his head's plan off for good, as the ChopTree did for 80 min). */
+    public static void standstill(ClaudeEntity g, String why) { ask(g, why, true); }
     /** ClaudeLife.startPlan: this think is a real stuck's (read once). */
     public static boolean takeReal(ClaudeEntity g) { State s = STATES.get(g.getUUID()); if (s == null || !s.real) return false; s.real = false; return true; }
 
@@ -143,6 +148,7 @@ public final class Stuck {
         State s = st(g); ServerLevel lv = (ServerLevel) g.level(); int now = g.tickCount; BlockPos me = g.blockPosition();
         s.refused.values().removeIf(r -> now - r.last > KEEP);
         StringBuilder b = new StringBuilder("\nYOUR BODY AS IT IS (the real picture, not only the failed step's words)\nyou're at ").append(xyz(me)).append(" in the ").append(lv.dimension().location().getPath());
+        if (now - s.askTick <= KEEP && !s.askWhy.isEmpty()) b.append("; the stuck your body sees (").append((now - s.askTick) / 20).append(" s ago): ").append(s.askWhy); // (a step's own failure words may be what failed above: the body's reason is said here too)
         boolean way = now - s.wayTick <= KEEP && s.wayTo != null;
         if (s.reached >= 0 && (way || now - s.noneTick <= KEEP)) b.append("; the last search for a way found ").append(s.reached).append(" cell(s) you can walk to from where you stand");
         if (now - s.noneTick <= KEEP) b.append("; your walk to ").append(xyz(s.noneTo)).append(" (").append((now - s.noneTick) / 20).append(" s ago) had no way even bending your own rules (what they refused is held till something changes)");

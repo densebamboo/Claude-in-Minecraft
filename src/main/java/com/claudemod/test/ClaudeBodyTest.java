@@ -11562,6 +11562,7 @@ public final class ClaudeBodyTest {
             case 2330: return st2330(stage, t, c, h, level, mock);
             case 2331: return st2331(stage, t, c, h, level, mock);
             case 2332: return st2332(stage, t, c, h, level, mock);
+            case 2333: return st2333(stage, t, c, h, level, mock);
             case 2352: return st2352(stage, t, c, h, level, mock);
             case 2353: return st2353(stage, t, c, h, level, mock);
             case 2356: return st2356(stage, t, c, h, level, mock);
@@ -48831,6 +48832,36 @@ public final class ClaudeBodyTest {
             return true;
         }
         if (t[0] > s2332T0 + 20 * 60 * 15) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "two of his systems still undo each other at " + p.toShortString() + " after 15 min: " + s2332Flips + " flips, the head asked " + s2330Turns.size() + " time(s), decided " + (s2332DecidedT >= 0)); }
+        return true;
+    }
+    /** Stage 2333 (live World 21 12:00-13:18 12-14, D2D: he stood still 80 min in the Nether at health 20, no fight: a ChopTree's scaffold takedown (WorkGoal.doChopTree:4466) asked Break 601, 58, 938 every tick, doBreak refused it ("no way to it 2762s ago"), the gate refused it again ("ended N s ago with nothing changed") and "[Claude conflict] 3 times in 40 s" every 20 s; no walk was queued, so no stuck was asked, the [Claude stuck] count flat for 71 min). Here the takedown is stood in for: a netherrack block 8 under him in a bedrock shell, no way to it, its Break asked every tick as WorkGoal.doChopTree:4466's. Within 3 min of standing there with nothing broken, put down or got while it is refused and asked again, his head is asked with the picture (the standstill and the refused job in it). Red on main: not asked in 5 min. */
+    private static int s2333T0; private static BlockPos s2333P;
+    private static boolean st2333(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52333, 160, 52333);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2333T0 = -1; s2330Decided = -1; s2330Turns.clear(); }
+        if (t[0] == 10) {
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2333P = o.offset(3, -8, 0);
+            for (BlockPos q : BlockPos.betweenClosed(s2333P.offset(-1, -1, -1), s2333P.offset(1, 1, 1))) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 3);
+            level.setBlock(s2333P, Blocks.NETHERRACK.defaultBlockState(), 3);
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            String stay = "{\"skill\":\"go_to\",\"target\":\"" + o.getX() + " " + o.getY() + " " + o.getZ() + "\",\"count\":1,\"where\":\"exact\"}";
+            com.claudemod.llm.ClaudeApi.testHead = turn -> { s2330Turns.add(turn); if (turn.contains("YOUR BODY AS IT IS") && turn.contains("refused and asked again") && s2330Decided < 0) s2330Decided = c.tickCount; return com.google.gson.JsonParser.parseString("{\"goal\":\"here\",\"why\":\"stay\",\"steps\":[" + stay + "]}").getAsJsonObject(); };
+            s2333T0 = t[0]; return true;
+        }
+        if (s2333T0 < 0) return true;
+        if (s2330Decided < 0) { Task b = new Task.Break(s2333P); com.claudemod.entity.ClaudeEntity.ORIGIN.put(b, "WorkGoal.doChopTree:4466"); c.tasks.addFirst(b); } // (the takedown asking again, every tick, as the live one did)
+        if (s2330Decided >= 0) {
+            com.claudemod.llm.ClaudeApi.testHead = null;
+            String turn = s2330Turns.stream().filter(x -> x.contains("YOUR BODY AS IT IS") && x.contains("refused and asked again")).findFirst().orElse("");
+            String at = s2333P.getX() + " " + s2333P.getY() + " " + s2333P.getZ();
+            check(turn.contains("nothing broken, put down or got") && turn.contains("refused and asked again"), "the head's think wasn't told of the standstill: " + turn);
+            check(turn.contains(at), "the head's picture doesn't show the refused job at " + at + ": " + turn);
+            pass(stage, t, "a job refused and asked again every tick, nothing changing: his head asked with the picture " + (t[0] - s2333T0) / 20 + " s in");
+            return true;
+        }
+        if (t[0] > s2333T0 + 20 * 300) { com.claudemod.llm.ClaudeApi.testHead = null; check(false, "a job refused and asked again every tick for 5 min with nothing changing, and his head wasn't asked (at " + c.blockPosition().toShortString() + ", " + s2330Turns.size() + " plain plans)"); }
         return true;
     }
     /** The ten cells round his feet and head cells at o: four walls two high, the roof and the floor. */

@@ -11554,6 +11554,7 @@ public final class ClaudeBodyTest {
             case 2332: return st2332(stage, t, c, h, level, mock);
             case 2352: return st2352(stage, t, c, h, level, mock);
             case 2353: return st2353(stage, t, c, h, level, mock);
+            case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
             case 2349: return st2349(stage, t, c, h, level, mock);
@@ -47931,37 +47932,74 @@ public final class ClaudeBodyTest {
     private static boolean lootOpened(ServerLevel l, BlockPos p) { return l.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity rc && rc.getLootTable() == null; }
     /** Stage 2352 (the user 12-14: "He should be looting chests and stuff that he comes across too. Ruined portal chests ... especially"): a ruined portal 30 off his 120-block walk, its frame's obsidian and crying obsidian about a chest with its loot in it: he loots it on the way, priced (a short detour against what it holds), and walks on. */
     private static boolean st2352(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(16000, 100, 8300), chest = o.offset(60, 2, 30);
+        BlockPos o = new BlockPos(16000, 100, 8300), chest = o.offset(62, 2, 31), decoy = o.offset(90, -1, -25); // (decoy: buried the other side of his way, no structure's place for a chest)
         if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 144; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 16)), 3, o.offset(k, 0, 16));
         if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2352 = 0; }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 5) {
             for (int x = -10; x <= 130; x++) for (int z = -10; z <= 45; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
-            for (int[] f : new int[][] {{58, 2, 32}, {58, 3, 32}, {58, 4, 32}, {59, 5, 32}, {61, 2, 32}, {62, 2, 32}, {62, 3, 32}}) level.setBlock(o.offset(f[0], f[1], f[2]), (f[0] + f[1]) % 3 == 0 ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState(), 2); // (a broken frame)
+            for (int z = 30; z <= 33; z++) for (int y = 2; y <= 6; y++) if (z == 30 || z == 33 || y == 2 || y == 6) level.setBlock(o.offset(60, y, z), (z + y) % 3 == 0 ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState(), 2); // (a broken frame)
             level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) r.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.RUINED_PORTAL, 2352L);
+            level.setBlock(decoy, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(decoy) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r2) r2.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.RUINED_PORTAL, 2353L);
             for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
             c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
             com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f);
         }
         if (t[0] < 5) return true;
         level.setDayTime(6000);
+        if (t[0] == 25) { net.minecraft.world.phys.Vec3 e = c.getEyePosition(), at = net.minecraft.world.phys.Vec3.atCenterOf(o.offset(60, 4, 31)); double dx = at.x - e.x, dy = at.y - e.y, dz = at.z - e.z; float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)); c.setYRot(yaw); c.yBodyRot = yaw; c.setYHeadRot(yaw); c.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)))); com.claudemod.entity.life.FarSight.scan(c, level, true); } // (a careful look over the field before the walk: what he sees is perception's, the stage is the loot decision)
+        if (t[0] == 30) check(com.claudemod.entity.life.Perception.sightings(c).stream().anyMatch(sg -> sg.id().equals("ruined_portal") || sg.id().equals("obsidian")), "the frame 70 off in the open, not on his record after a careful look at it (far sight): him at " + c.blockPosition().toShortString() + " yaw " + Math.round(c.getYRot()) + " pitch " + Math.round(c.getXRot()) + ", a clip to it hits " + level.clip(new net.minecraft.world.level.ClipContext(c.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(o.offset(60, 4, 31)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getBlockPos().toShortString() + " " + level.getBlockState(o.offset(58, 2, 32)).getBlock() + ", " + com.claudemod.entity.life.Perception.sightings(c).size() + " sightings");
         if (t[0] == 30) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(120, 2, 0), 1.5));
         if (t[0] < 30) return true;
         boolean opened = lootOpened(level, chest); if (c.getX() >= o.getX() + 115) s2352++;
         if (opened || s2352 > 40 || t[0] > 30 + 20 * 90) {
-            String why = opened ? "looted on the way, him at " + c.blockPosition().toShortString() : "walked by it: at " + c.blockPosition().toShortString() + ", the chest unopened";
+            boolean decoyOpen = lootOpened(level, decoy); com.claudemod.director.Structures.testPiece = null;
+            String why = (opened ? "looted on the way, him at " + c.blockPosition().toShortString() : "walked by it: at " + c.blockPosition().toShortString() + ", the chest unopened") + (decoyOpen ? "; the buried chest he couldn't know of opened too" : "");
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
             for (int x = -10; x <= 130; x++) for (int z = -10; z <= 45; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(opened, "a ruined portal's chest 30 off his walk: " + why);
+            check(!decoyOpen, "a buried chest at no structure's place, out of his sight, was walked to: " + why);
             nsHome(c, h, level); pass(stage, t, why);
         }
         return true;
     }
     private static int s2352;
+    /** Stage 2355 (the user 12-14: "He shouldn't know where all the chests are, but he should know where chests can be"): a ruined portal's broken frame 30 off his walk with no chest by it (as some have none): he goes over and looks, as a player who can't see in from the path does, finds nothing and walks on to where he was going. */
+    private static boolean st2355(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 8700), frame = o.offset(60, 2, 31);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 144; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 16)), 3, o.offset(k, 0, 16));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2355 = 0; s2355near = false; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -10; x <= 130; x++) for (int z = -10; z <= 45; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int z = 30; z <= 33; z++) for (int y = 2; y <= 6; y++) if (z == 30 || z == 33 || y == 2 || y == 6) level.setBlock(o.offset(60, y, z), (z + y) % 3 == 0 ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState(), 2); // (the same broken frame as 2352's, no chest)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000);
+        if (t[0] == 25) { net.minecraft.world.phys.Vec3 e = c.getEyePosition(), at = net.minecraft.world.phys.Vec3.atCenterOf(o.offset(60, 4, 31)); double dx = at.x - e.x, dy = at.y - e.y, dz = at.z - e.z; float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)); c.setYRot(yaw); c.yBodyRot = yaw; c.setYHeadRot(yaw); c.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)))); com.claudemod.entity.life.FarSight.scan(c, level, true); } // (a careful look over the field before the walk: what he sees is perception's, the stage is the loot decision)
+        if (t[0] == 30) check(com.claudemod.entity.life.Perception.sightings(c).stream().anyMatch(sg -> sg.id().equals("ruined_portal") || sg.id().equals("obsidian")), "the frame 70 off in the open, not on his record after a careful look at it (far sight): him at " + c.blockPosition().toShortString() + " yaw " + Math.round(c.getYRot()) + " pitch " + Math.round(c.getXRot()) + ", a clip to it hits " + level.clip(new net.minecraft.world.level.ClipContext(c.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(o.offset(60, 4, 31)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getBlockPos().toShortString() + " " + level.getBlockState(o.offset(58, 2, 32)).getBlock() + ", " + com.claudemod.entity.life.Perception.sightings(c).size() + " sightings");
+        if (t[0] == 30) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(120, 2, 0), 1.5));
+        if (t[0] < 30) return true;
+        if (c.blockPosition().closerThan(frame, 6)) s2355near = true;
+        if (c.getX() >= o.getX() + 115) s2355++;
+        if (s2355 > 40 || t[0] > 30 + 20 * 120) {
+            String why = (s2355near ? "looked at the frame" : "never went to look at the frame") + ", him at " + c.blockPosition().toShortString() + (s2355 > 40 ? " (where he was going)" : " (short of where he was going after 2 min)");
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            for (int x = -10; x <= 130; x++) for (int z = -10; z <= 45; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(s2355near, "a ruined portal's frame 30 off his walk, its chest unseen from the path: " + why);
+            check(s2355 > 40, "an empty frame looked at, then on to where he was going: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2355; private static boolean s2355near;
     /** Stage 2353 (World 20: its fortress's 6 nether_bridge chests unopened after ~69 min there, 4 beside the deck he walked; the user 12-14: "And fortress chests."): a fortress corridor, its chest in an alcove beside his 80-block walk to the spawner's end: he takes it on the way. */
     private static boolean st2353(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-        BlockPos o = new BlockPos(19400, 70, 11800), chest = o.offset(40, 0, 2);
+        BlockPos o = new BlockPos(19400, 70, 11800), chest = o.offset(40, 0, 2), hidden = o.offset(60, 0, 3); // (hidden: in the outer wall behind the inner one, never in his sight)
         if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 96; k += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
         if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); }
         c.nextPlanTick = c.tickCount + 20 * 600; nsTick(nl, c, o, t);
@@ -47969,6 +48007,7 @@ public final class ClaudeBodyTest {
             for (int x = -4; x <= 84; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 4; y++) nl.setBlock(o.offset(x, y, z), y == -1 || y == 4 || Math.abs(z) >= 2 || x == -4 || x == 84 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
             nl.setBlock(chest.above(), Blocks.AIR.defaultBlockState(), 2); nl.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2); // (its alcove, open to the corridor)
             if (nl.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) r.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.NETHER_BRIDGE, 2353L);
+            nl.setBlock(hidden.south(), Blocks.NETHER_BRICKS.defaultBlockState(), 2); nl.setBlock(hidden, Blocks.CHEST.defaultBlockState(), 2); if (nl.getBlockEntity(hidden) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r3) r3.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.NETHER_BRIDGE, 2354L);
             c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
             c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f);
         }
@@ -47977,9 +48016,11 @@ public final class ClaudeBodyTest {
         if (t[0] < 30) return true;
         boolean opened = lootOpened(nl, chest), there = c.level() == nl && c.getX() >= o.getX() + 75;
         if (opened || there && t[0] > 30 + 20 * 5 || t[0] > 30 + 20 * 60) {
-            String why = opened ? "taken on the way, him at " + c.blockPosition().toShortString() : "walked by it to " + c.blockPosition().toShortString() + ", the chest unopened";
+            boolean hiddenOpen = lootOpened(nl, hidden);
+            String why = (opened ? "taken on the way, him at " + c.blockPosition().toShortString() : "walked by it to " + c.blockPosition().toShortString() + ", the chest unopened") + (hiddenOpen ? "; the chest behind the wall opened too" : "");
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
             check(opened, "a fortress chest beside his walk to the spawner: " + why);
+            check(!hiddenOpen, "a chest behind the corridor wall, never in his sight, was gone for: " + why);
             nsHome(c, h, level); pass(stage, t, why);
         }
         return true;

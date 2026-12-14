@@ -177,6 +177,7 @@ public final class Structures {
             double d = c.distSqr(at);
             if (d <= (double) r * r && d < bd) { bd = d; best = c.immutable(); }
         }
+        if (best == null && "ruined_portal".equals(idPart)) return nearestPiece(g, level, at, "obsidian", r); // (plain obsidian he saw may be one: a player walks over to look)
         return best;
     }
 

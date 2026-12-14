@@ -11537,6 +11537,8 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2364: return st2364(stage, t, c, h, level, mock);
+            case 2365: return st2365(stage, t, c, h, level, mock);
             case 2362: return st2362(stage, t, c, h, level, mock);
             case 2363: return st2363(stage, t, c, h, level, mock);
             case 2360: return st2360(stage, t, c, h, level, mock);
@@ -50082,6 +50084,58 @@ public final class ClaudeBodyTest {
             check(r[2].contains("gone before I get there"), "30 s on the clock: not let go, said: " + r[2]);
             pass(stage, t, "the night prices the pile's loss, the pick fits the clock: \"" + (r[1].length() > 140 ? r[1].substring(0, 140) : r[1]) + "\"");
         }
+        return true;
+    }
+    /** Stage 2364 (live World 21 12-14 09:37-09:56, the Nether at 286, 32, -36, explore warped_forest): out of blocks at the end of his own bridge over a lava lake, the bore's next floor cell lava; "[Claude bore] blocks for the floor (no block on him to floor 287, 31, -36 with: a few dug from the rock beside him first): a pocket 2 slices into the north wall 6 off" 7389 times in 19 min. The wall's pocket lay across the lava with no floor to walk over (WorkGoal.boreStock's side scan read open cells only, never the floor under them): its digs and walks were refused, the same pocket queued the next tick. Here: his 1-wide bridge (his build, its rails up to the column behind him) 7 out over the lake, its netherrack walls 6 off each side across the lava, the bank behind him (lava along it to the walls), the far bank past a 1-block lava gap ahead; no blocks on him, the bore east. Red on main: still at his bridge's end 30 s on. Now: rock from the bank he can walk to, the gap floored, over it. */
+    private static int s2364T0;
+    private static boolean st2364(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(23640, 70, 23640), goal = o.offset(12, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2364T0 = -1; }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(50))) e.discard();
+        if (t[0] == 10) { // a hall over a lava lake (x -6..1, 3 deep), its netherrack walls 6 off either side; the bank behind him 5 wide with lava along it to the walls, the far bank past the gap; a bedrock shell round it all (no way out of the hall but over the lava: the test's, never his)
+            for (int x = -14; x <= 16; x++) for (int z = -7; z <= 7; z++) for (int y = -4; y <= 5; y++) { boolean shell = y == -4 || y == 5 || Math.abs(z) == 7 || x == -14 || x == 16 || Math.abs(z) == 6 && (x < -6 || x > 1);
+                nl.setBlock(o.offset(x, y, z), shell ? Blocks.BEDROCK.defaultBlockState() : Math.abs(z) == 6 || y <= -1 && (x <= -7 && Math.abs(z) <= 2 || x >= 2) ? Blocks.NETHERRACK.defaultBlockState() : y <= -1 ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+            var built = com.claudemod.entity.life.TempLedger.builtCells(c);
+            for (int x = -6; x <= 0; x++) { BlockPos fl = o.offset(x, -1, 0); nl.setBlock(fl, Blocks.COBBLESTONE.defaultBlockState(), 2); built.put(fl.immutable(), "WorkGoal.doBore:4156"); // his bridge's floor out over the lake
+                if (x < 0) for (int z : new int[] {-1, 1}) { BlockPos r = o.offset(x, 0, z); nl.setBlock(r, Blocks.COBBLESTONE.defaultBlockState(), 2); built.put(r.immutable(), "WorkGoal.doBore:4156"); } } // its rails, to the column behind him (his last block went into the floor under him)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear();
+        }
+        if (t[0] == 30) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.Bore(goal, goal.getY())); s2364T0 = t[0]; }
+        if (s2364T0 > 0) {
+            check(c.isAlive(), "dead on his bridge's end over the lava");
+            if (c.blockPosition().getX() >= o.getX() + 2 && c.onGround()) { int at = t[0] - s2364T0; BlockPos gap = o.offset(1, -1, 0); boolean floored = !nl.getBlockState(gap).getCollisionShape(nl, gap).isEmpty();
+                for (int x = -14; x <= 16; x++) for (int z = -7; z <= 7; z++) for (int y = -4; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                com.claudemod.entity.life.TempLedger.builtCells(c).clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; nsHome(c, h, level);
+                pass(stage, t, "no blocks at his bridge's end, the walls over the lava: over the 1-block gap in " + at / 20.0 + " s (the gap " + (floored ? "floored" : "gone round") + ")"); return true; }
+            check(t[0] - s2364T0 < 20 * 30, "no blocks at his bridge's end over the lava: still at " + c.blockPosition().subtract(o).toShortString() + " after 30 s (" + c.currentTask + " " + c.tasks + "; " + c.lastSkillLine + ")");
+        }
+        return true;
+    }
+    /** Stage 2365 (live World 21 12-14 09:37-09:56): 19 min of the same [GoTo 286, 32, -36, Pickup, Bore] round and round on one block, nothing dug or got, and no "[Claude stuck]" line: the watchdog's minute (Watchdog.stuck -> Stuck.ask) counted only with the same walk in his queue at every look, and the cycle's walk was off it between. Here the cycle stood in for (a walk to his own cell, a pickup of nothing, a short wait, again) 70 s on one block. Red on main: his head never asked. Now: a real stuck at the minute, his head asked. */
+    private static int s2365T0; private static boolean s2365Asked;
+    private static boolean st2365(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53365, 160, 52365);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2365T0 = -1; s2365Asked = false; }
+        if (t[0] == 10) {
+            basePlatform(level, o, 12); hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.life.Stuck.reset(c);
+            c.nextPlanTick = c.tickCount + 24000; c.getInventory().add(new ItemStack(Items.BREAD, 8)); com.claudemod.entity.life.Watchdog.linesInTests = true;
+            com.claudemod.llm.ClaudeApi.testHead = turn -> { if (turn.contains("a minute with the walk")) s2365Asked = true; ClaudeMod.LOGGER.info("[Claude test] the head stood in for: a wait ({} chars of turn)", turn.length()); return com.google.gson.JsonParser.parseString("{\"goal\":\"wait\",\"why\":\"test\",\"steps\":[]}").getAsJsonObject(); };
+            s2365T0 = t[0]; return true;
+        }
+        if (s2365T0 < 0) return true;
+        if (c.blockedOn != null && c.blockedOn.contains("a minute with the walk")) s2365Asked = true;
+        if (s2365Asked || t[0] > s2365T0 + 20 * 70) {
+            com.claudemod.llm.ClaudeApi.testHead = null; com.claudemod.entity.life.Watchdog.linesInTests = false; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.blockedOn = null;
+            check(s2365Asked, "70 s of the same [GoTo, Pickup, Wait] cycle at " + c.blockPosition().toShortString() + ", nothing dug or got: his head never asked (no [Claude stuck])");
+            pass(stage, t, "the same 3-task cycle on one block: a real stuck, his head asked " + (t[0] - s2365T0) / 20 + " s in"); return true;
+        }
+        if (c.currentTask == null && c.tasks.isEmpty()) { c.tasks.add(new Task.GoTo(o, 0.5)); c.tasks.add(new Task.Pickup(10)); c.tasks.add(new Task.Wait(10, false)); } // (the live cycle: the walk to where he stands, a pickup of nothing, the bore that queued them again)
         return true;
     }
     private static int s1828Seen;

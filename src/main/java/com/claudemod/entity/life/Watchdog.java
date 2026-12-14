@@ -44,7 +44,7 @@ public final class Watchdog {
         java.util.Map<String, Integer> wetJobs = new java.util.LinkedHashMap<>(); // every job he was at in the water, in ticks (D2D review 010339-22 11-11: 272 swum read as a walk to a furnace 32 off; it was 14 salmon caught by hand while the furnace cooked)
         String wetDoing = "nothing"; boolean wetWalk;             // what he was at in the water (the walk ends as he lands)
         int idleSince = -1; double idleX, idleZ;                  // no task, no queue, standing, since (IDLE)
-        long stillPos = Long.MIN_VALUE; BlockPos stillWant; int stillSince, stillBroken, stillItems; // same block, the same walk queued, nothing dug, nothing got, since (STUCK)
+        long stillPos = Long.MIN_VALUE; BlockPos stillWant, walkTo; int stillSince, stillBroken, stillItems, walkSeen; // same block, the same walk queued, nothing dug, nothing got, since (STUCK)
         int startEst; String startWhat = "";                      // the running action's player-pace estimate in ticks, and what it is (SLOW)
         int tripAt = -1, tripBroken, tripItems; BlockPos tripPos; String tripWhat = ""; double legRun; // legRun: the legs of one walk so far (a leg with the next one queued is no trip) // a 16+ block walk that got there: something done within 10 s? (WASTED_TRIP)
         int handRun;                                              // tool blocks broken by hand in a row (BARE_HANDS)
@@ -171,6 +171,7 @@ public final class Watchdog {
     private static int items(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) n += g.inventory.items.getItem(i).getCount(); return n; }
     public static boolean starting(ClaudeEntity g, Task t) {
         St s0 = st(g); s0.started = t; s0.startTick = now(g); s0.startBroken = s0.broken; s0.startItems = items(g); s0.startDist = targetDist(g, t);
+        if (t instanceof Task.GoTo w) { s0.walkSeen = now(g); s0.walkTo = w.pos(); } // (a walk that starts and ends between two of stuck()'s looks still counts as queued)
         if (t instanceof Task.Chest) { s0.bagAtStart = new HashMap<>(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i); if (!it.isEmpty()) s0.bagAtStart.merge(it.getHoverName().getString(), it.getCount(), Integer::sum); } } else s0.bagAtStart = null;
         try { paceAndSight(g, s0, t); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude watchdog] pace estimate threw", e); }
         if (target(t) != null) { s0.lastTargeted = t; s0.lastTargetedTick = now(g); }
@@ -607,6 +608,7 @@ public final class Watchdog {
         long pos = g.blockPosition().asLong();
         boolean excused = g.holdingNight() || g.isSleeping() || g.staying || Consent.lesson(g) || !on() || bedHold(g); // (by his bed for the morning: live 07:26 11-09, STUCK 3)
         int have = items(g); if (have < s.stillItems) s.stillItems = have; // (a toss or a craft: only a gain counts below)
+        if (want != null) { s.walkSeen = now(g); s.walkTo = want; } else if (s.walkTo != null && now(g) - s.walkSeen <= 200) want = s.walkTo; // the same walk off his queue a moment, a cycle queueing it again: still the one stuck (live 12-14 09:37-09:56 World 21: [GoTo, Pickup, Bore] round and round 19 min, the walk gone between, no minute ever counted)
         if (excused || want == null || pos != s.stillPos || !want.equals(s.stillWant) || s.broken != s.stillBroken || have > s.stillItems) { s.stillPos = pos; s.stillWant = want; s.stillSince = now(g); s.stillBroken = s.broken; s.stillItems = have; return; } // (digging from one spot is work: an obsidian pocket's 10 blocks) // (and something got from one spot is work too: a catch on his rod, live 08:53 11-11 STUCK 466 mid-fishing)
         if (now(g) - s.stillSince >= 20 * 60 && now(g) - s.stillSince < 20 * 61) Stuck.ask(g, "at " + g.blockPosition().toShortString() + " a minute with the walk to " + want.toShortString() + " queued all that time and nothing dug or got"); // (a real stuck: his head asked with the picture, long before the 3-min incident)
         if (now(g) - s.stillSince >= stuckTicks)

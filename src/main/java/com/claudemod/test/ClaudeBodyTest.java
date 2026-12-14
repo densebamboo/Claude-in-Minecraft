@@ -47993,7 +47993,7 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
-    /** Stage 2356 (World 21, 00:21 12-14: first iron at 0:29, dead at 0:34 to a creeper in a tunnel with no shield; his 3 ingots had gone to the pick): 3 iron, a stone pick and sword, no shield: the first round makes the shield (1 ingot against creepers and skeletons at once), the pick when the 4th comes. */
+    /** Stage 2356 (ironPiecemeal's fixed order had no shield in it: with iron short, the pick and armor took every ingot; World 21's creeper death was the defence lowering the shield he had, f9c0e301): no shield on him: 3 iron and a stone pick make the shield (1 ingot against creepers and skeletons at once), 4 the shield and the pick, and 8 with an iron pick the shield before any armor. */
     private static boolean st2356(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; }
         if (t[0] == 10) {
@@ -48005,11 +48005,17 @@ public final class ClaudeBodyTest {
             c.skillQueue.clear(); c.getInventory().add(new ItemStack(Items.IRON_INGOT));
             com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
             String q4 = String.valueOf(c.skillQueue); boolean sword3 = q3.contains("iron_sword"); boolean both4 = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().equals("shield")) && c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().equals("iron_pickaxe"));
-            c.skillQueue.clear(); c.getInventory().clearContent(); c.tasks.clear(); c.dropCurrent = true;
+            c.skillQueue.clear(); c.getInventory().clearContent();
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 12)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 8));
+            com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
+            String q8 = String.valueOf(c.skillQueue); boolean shield8 = q8.contains("target=shield");
+            c.skillQueue.clear(); c.getInventory().clearContent();
+            c.tasks.clear(); c.dropCurrent = true;
+            check(shield8, "8 iron, an iron pick, no shield: " + q8 + " (armor before the shield)");
             check(shield3, "3 iron, no shield: the first round made " + q3 + ", no shield");
             check(both4, "4 iron, no shield, a stone pick: " + q4 + " (want the shield and the iron pick)");
             check(!sword3, "3 iron: an iron sword over his stone one (as many swings a kill) took the pick's 2 ingots: " + q3);
-            pass(stage, t, "3 iron: " + q3 + "; 4 iron: " + q4);
+            pass(stage, t, "3 iron: " + q3 + "; 4 iron: " + q4 + "; 8 iron and a pick: " + q8);
         }
         return true;
     }

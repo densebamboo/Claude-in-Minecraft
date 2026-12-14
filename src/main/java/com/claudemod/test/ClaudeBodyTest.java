@@ -11539,6 +11539,7 @@ public final class ClaudeBodyTest {
             case 1748: return st1748(stage, t, c, h, level, mock);
             case 2364: return st2364(stage, t, c, h, level, mock);
             case 2365: return st2365(stage, t, c, h, level, mock);
+            case 2366: return st2366(stage, t, c, h, level, mock);
             case 2362: return st2362(stage, t, c, h, level, mock);
             case 2363: return st2363(stage, t, c, h, level, mock);
             case 2360: return st2360(stage, t, c, h, level, mock);
@@ -50235,6 +50236,36 @@ public final class ClaudeBodyTest {
             pass(stage, t, "the same 3-task cycle on one block: a real stuck, his head asked " + (t[0] - s2365T0) / 20 + " s in"); return true;
         }
         if (c.currentTask == null && c.tasks.isEmpty()) { c.tasks.add(new Task.GoTo(o, 0.5)); c.tasks.add(new Task.Pickup(10)); c.tasks.add(new Task.Wait(10, false)); } // (the live cycle: the walk to where he stands, a pickup of nothing, the bore that queued them again)
+        return true;
+    }
+    /** Stage 2366 (live World 21 12-14: 49 min at 600,64,938 and 30 min at 565,65,904 in the Nether): a warped stem chopped, the last block of his tower (601,58,938) hanging over a drop onto a lava lake with no way to it; doBreak refused it ("no way to it") and doChopTree queued the same Break every tick, never hearing the refusal. Here: the tree's logs gone, one netherrack of his tower out over a lava lake 8 off the bedrock ledge he stands on, nothing to bridge with. Red on main: the chop never ends. Now: the block left standing and the chop done inside 30 s. */
+    private static int s2366T0;
+    private static boolean st2366(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(23700, 70, 23700), s = o.offset(8, -4, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2366T0 = -1; }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+        if (t[0] == 10) { // a bedrock ledge (x <= 0) over a lava lake 19 down (x 1..11); his tower's last netherrack at x 8, 4 down, nothing under it but the lake; a bedrock shell round it all
+            for (int x = -8; x <= 12; x++) for (int z = -5; z <= 5; z++) for (int y = -24; y <= 6; y++) { boolean shell = x == -8 || x == 12 || Math.abs(z) == 5 || y == -24 || y == 6;
+                nl.setBlock(o.offset(x, y, z), shell || x <= 0 && y <= -1 ? Blocks.BEDROCK.defaultBlockState() : y <= -19 ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); }
+            nl.setBlock(s, Blocks.NETHERRACK.defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); // (no blocks: nothing to bridge out with)
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() - 1.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.pillarBlocks.clear(); c.pillarBlocks.add(s.immutable());
+        }
+        if (t[0] == 30) { com.claudemod.entity.life.Perception.reset(c); c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.ChopTree(o.immutable(), 0)); s2366T0 = t[0]; }
+        if (s2366T0 > 0 && t[0] > s2366T0 + 5) {
+            check(c.isAlive(), "dead by the lava lake");
+            java.util.function.Predicate<Task> chop = q -> q instanceof Task.ChopTree || q instanceof Task.FinishTree || q instanceof Task.Break b0 && b0.pos().equals(s);
+            if (!chop.test(c.currentTask) && c.tasks.stream().noneMatch(chop)) { int at = t[0] - s2366T0; boolean left = nl.getBlockState(s).is(Blocks.NETHERRACK); Integer gave = c.attempts.last(com.claudemod.entity.life.Attempts.Kind.REACH, s);
+                for (int x = -8; x <= 12; x++) for (int z = -5; z <= 5; z++) for (int y = -24; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+                c.pillarBlocks.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; nsHome(c, h, level);
+                check(left && gave != null, "the chop ended without a go at his tower's block over the lava (left " + left + ", REACH on record " + (gave != null) + ")");
+                pass(stage, t, "his tower's block over the lava, no way to it: left standing, the chop done in " + at / 20.0 + " s"); return true; }
+            check(t[0] - s2366T0 < 20 * 30, "still on the chop 30 s on, his tower's block over the lava not got at (" + c.currentTask + " " + c.tasks + "; at " + c.blockPosition().subtract(o).toShortString() + ")");
+        }
         return true;
     }
     private static int s1828Seen;

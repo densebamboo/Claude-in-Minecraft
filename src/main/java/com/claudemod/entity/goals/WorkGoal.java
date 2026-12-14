@@ -2618,6 +2618,11 @@ public class WorkGoal extends Goal {
     private java.util.Set<BlockPos> plugCells; private java.util.List<java.util.UUID> plugFrom; private int plugSaid = -100000; // his escape plug and what he fled through it (lazy: fields added live start null)
     private Task digBestFor; private float digBest; private int digBestTick; // (the dig's crack and when it last rose: the 45 s clock spares a dig still cracking)
     private Task goBestFor; private double goBest; private int goBestTick; // (the walk's best distance to its goal, and when: the 45 s clock spares a walk still getting nearer)
+    /** A block out of his reach that doBreak skips: a give-up getting to it on record whose cause still holds (that give-up's tick; null: doBreak goes at it). The chop's tower take-down asks the same, so the two never disagree. */
+    private Integer reachGaveUp(BlockPos pos) {
+        Integer gaveUp = g.attempts.last(com.claudemod.entity.life.Attempts.Kind.REACH, pos);
+        return gaveUp != null && g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.REACH, pos, g.tickCount, 20 * 300) ? gaveUp : null;
+    }
     private boolean doBreak(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();
         { String pw = com.claudemod.entity.life.Barter.guardWhy(g, level, pos, false); if (pw != null && !g.commandActive) return piglinHold(pos, pw); } // (a gold block, gold ore or chest broken turns every piglin within 16 on him: he waits for them to wander off, as a player does)
@@ -2740,7 +2745,7 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no tool for {} anymore (broke?), re-tooling", name(state));
             return exit("doBreak line 1501");
         }
-        if (!inReach(pos)) { Integer gaveUp = g.attempts.last(com.claudemod.entity.life.Attempts.Kind.REACH, pos); if (gaveUp != null && g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.REACH, pos, g.tickCount, 20 * 300)) { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not digging {} at {}: no way to it {}s ago", name(state), pos.toShortString(), (g.tickCount - gaveUp) / 20); return exit("no way to it " + (g.tickCount - gaveUp) / 20 + " s ago (doBreak)"); } return approach(pos); } // gave up reaching it a moment ago: skipped outright, not walked at again (a plan re-queued the same 150 out-of-reach cells every lap)
+        if (!inReach(pos)) { Integer gaveUp = reachGaveUp(pos); if (gaveUp != null) { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not digging {} at {}: no way to it {}s ago", name(state), pos.toShortString(), (g.tickCount - gaveUp) / 20); return exit("no way to it " + (g.tickCount - gaveUp) / 20 + " s ago (doBreak)"); } return approach(pos); } // gave up reaching it a moment ago: skipped outright, not walked at again (a plan re-queued the same 150 out-of-reach cells every lap)
 
         // Standing in water (it flooded in): stop it where it comes in, like a player. Every spot where water flows into
         // his mine from outside (within 6) gets blocked for good; a source inside the mine gets blocked and mined straight
@@ -4450,7 +4455,7 @@ public class WorkGoal extends Goal {
         int budget = chopTop - b.getY() + 3; // as many blocks as the tree is tall + 2 (a cap of 12 left the tops of tall trees standing)
         g.pillarBlocks.removeIf(p -> p.distSqr(b) <= 10 * 10 && level.getBlockState(p).getCollisionShape(level, p).isEmpty()); // (taken down, or never placed)
         java.util.List<BlockPos> scaffold = new java.util.ArrayList<>();
-        for (BlockPos p : g.pillarBlocks) if (p.distSqr(b) <= 10 * 10 && !scaffold.contains(p)) scaffold.add(p);
+        for (BlockPos p : g.pillarBlocks) if (p.distSqr(b) <= 10 * 10 && !scaffold.contains(p) && !chopSkip.contains(p)) scaffold.add(p);
         scaffold.sort((p1, p2) -> Integer.compare(p2.getY(), p1.getY())); // the top first
         if (chopGoal != null) { // back from a walk in under a bough
             if (chopUnder != null && chopUnder.distSqr(g.blockPosition()) > 2.5 && !inReach(chopGoal)) { chopSkip.add(chopGoal); logs.remove(chopGoal); chopWhy = "couldn't get in under the bough at " + chopGoal.toShortString(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] couldn't get in under the bough at {}: leaving it for now", chopGoal.toShortString()); }
@@ -4462,8 +4467,12 @@ public class WorkGoal extends Goal {
             chopSkip.addAll(logs); chopWhy = "no headway on it for 40 s (" + logs.size() + " logs up, the lowest at " + logs.get(0).toShortString() + ")"; logs.clear(); { var c0 = com.claudemod.entity.life.Stall.diagnose(g, b, 4.5); g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.BREAK, b, g.tickCount, g.blockPosition(), c0.reason(), c0.detail(), c0.mob()); g.attempts.bandaid("the 40 s chop clock fired on the tree at " + b.toShortString() + ": " + c0.say()); }
         }
         if (logs.isEmpty() || chopDown) {
-            if (!scaffold.isEmpty()) { // his tower comes down from the top, under his feet, one block at a time (bottom-first left him on a floating top)
-                g.tasks.addFirst(t); g.tasks.addFirst(new Task.Break(scaffold.get(0))); return true;
+            for (var it = scaffold.iterator(); it.hasNext(); ) { BlockPos p = it.next(); // his tower comes down from the top, under his feet, one block at a time (bottom-first left him on a floating top)
+                Integer gaveUp = inReach(p) ? null : reachGaveUp(p);
+                if (gaveUp == null) { g.tasks.addFirst(t); g.tasks.addFirst(new Task.Break(p)); return true; }
+                // doBreak skips it (no way to it, nothing changed): left standing like a player would, not queued again every tick (live World 21 12-14: 49 min at 600,64,938 on one netherrack over a lava lake; stage 2366)
+                it.remove(); chopSkip.add(p); var w0 = g.attempts.why(com.claudemod.entity.life.Attempts.Kind.REACH, p);
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his scaffold at {} can't be got at from here ({}): left standing, {} (WorkGoal.doChopTree)", p.toShortString(), w0 == null ? "gave up getting to it " + (g.tickCount - gaveUp) / 20 + " s ago" : w0.reason() + (w0.detail().isEmpty() ? "" : ": " + w0.detail()), logs.isEmpty() ? "the tree at " + b.toShortString() + " finishes" : "on with the tree at " + b.toShortString());
             }
             chopDown = false;
             if (logs.isEmpty()) { g.tasks.addFirst(new Task.FinishTree(b, t.round() + 1)); g.tasks.addFirst(new Task.Pickup(200)); chopBase = null; return true; } // the drops, a sapling where it stood (and anything missed)

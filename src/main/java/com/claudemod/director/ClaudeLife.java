@@ -4490,8 +4490,8 @@ public final class ClaudeLife {
                     g.skillQueue.addFirst(st);
                     return "waiting: " + guard.size() + " mob(s) still standing over my things at " + spot.toShortString() + (properSword ? "" : " and I've nothing proper to fight with") + "; trying again in a bit";
                 }
-                if (g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 && com.claudemod.entity.life.Decide.underGround(level, spot)) { // (ground over it, never leaves: "no sky seen" called a pile under mangrove leaves "in the rock" a second after the run's kit said "no pick needed (an open way)", 5 min of iron and sticks first, live 16:46 12-04, stage 1851) // in the rock and no pick: the way there may need digging (live 07:11 11-05: two minutes of "no way" 20 under his pile, then it despawned)
-                    String pk = pilePick(g, level); // (the best his stock makes: its head is on hand, only sticks to get. 9 diamonds 11 off and "stone_pickaxe first" failed for cobblestone 3 times in 9 s, live 20:20 and 20:53 12-04, stage 1869)
+                if (g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 && com.claudemod.entity.life.Decide.underGround(level, spot) && !pileWalk(g, level, spot)) { // (ground over it, never leaves: "no sky seen" called a pile under mangrove leaves "in the rock" a second after the run's kit said "no pick needed (an open way)", 5 min of iron and sticks first, live 16:46 12-04, stage 1851) // in the rock and no pick: the way there may need digging (live 07:11 11-05: two minutes of "no way" 20 under his pile, then it despawned)
+                    String pk = pilePickOnClock(g, level, spot); // (the best his stock makes: its head is on hand, only sticks to get. 9 diamonds 11 off and "stone_pickaxe first" failed for cobblestone 3 times in 9 s, live 20:20 and 20:53 12-04, stage 1869)
                     g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", pk, 1)); // (obtain: the whole chain from nothing, tools first, or the pick itself out of his chest)
                     ClaudeMod.LOGGER.info("[Claude life] his drops at {} are in the rock and he has no pickaxe: {} first (ClaudeLife recover_drops)", spot.toShortString(), pk);
                     return "my things at " + spot.toShortString() + " are underground and I've no pickaxe: " + pickGet(g, level, pk) + " first, then going for them";
@@ -7307,6 +7307,20 @@ public final class ClaudeLife {
         }
         return null;
     }
+    /** recover_drops' pile under the ground with no pick on him: his walker asked first for a way there with nothing dug (his own open tunnel down to it is a walk, no pick; live 01:57:49 12-14, World 21, "in the rock and he has no pickaxe: stone_pickaxe first" at the top of the stairs he had walked down; stage 2362). */
+    static boolean pileWalk(ClaudeEntity g, ServerLevel level, BlockPos spot) {
+        if (!com.claudemod.entity.life.Decide.walksTo(g, level, spot)) return false;
+        ClaudeMod.LOGGER.info("[Claude life] his drops at {} lie under the ground, and his walker has a way there with nothing dug: no pick first (ClaudeLife recover_drops)", spot.toShortString());
+        return true;
+    }
+    /** The pick recover_drops makes for a pile in the rock: pilePick's, or the wooden one when the clock has no time for the stone one's cobble and craft (Clocks.reachS). None fits: Clocks.race let the pile go before this, said. Stage 2363. */
+    static String pilePickOnClock(ClaudeEntity g, ServerLevel level, BlockPos spot) {
+        var nb = new StringBuilder(); double reach = com.claudemod.entity.life.Clocks.reachS(g, level, spot, nb);
+        if (!com.claudemod.entity.life.Clocks.lastWooden) return pilePick(g, level);
+        var cl = com.claudemod.entity.life.Clocks.pile(g, level);
+        ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: {} left on it, no time for a stone pick's cobble and craft: the wooden one from a tree, there ~{} s (the run{}) (ClaudeLife recover_drops)", spot.toShortString(), cl == null ? "?" : com.claudemod.entity.life.Clocks.fmt(cl.left()), (int) reach, nb);
+        return "wooden_pickaxe";
+    }
     /** The pick made before a run to a pile under ground: the best his stock makes (its head is on hand, only sticks to get). */
     /** How he gets the pick pilePick named, said as he does it: out of his chest when one is there, else made. */
     static String pickGet(ClaudeEntity g, ServerLevel level, String pk) { String n = pk.replace('_', ' '); return haveFor(g, level, BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(pk))) > 0 ? "my " + n + " out of my chest" : "making a " + n; }
@@ -7348,7 +7362,7 @@ public final class ClaudeLife {
         String dim = level.dimension().location().getPath(); var dn = com.claudemod.entity.life.DeathLog.next(g, dim);
         if (dn == null || !dn.dim.equals(dim) || !level.isPositionEntityTicking(dn.at)) return 0;
         var p = com.claudemod.entity.life.Clocks.pile(g, level); double left = p != null && p.stacks() > 0 ? p.left() / 20.0 : 300;
-        return left < toDawn ? com.claudemod.entity.life.DeathLog.worthS(dn.what) : 0;
+        return left - com.claudemod.entity.life.Clocks.reachS(g, level, dn.at, new StringBuilder()) - com.claudemod.entity.life.Clocks.MARGIN < toDawn ? com.claudemod.entity.life.DeathLog.worthS(dn.what) : 0; // (the run there and its pick after dawn on the same clock: live 01:57:50 12-14, 227 s left against 201 to dawn read "keeps", "wait for first light", the pile lost; stage 2363)
     }
     /** A far cell let through by the night rule's light checks, logged (World 17 21:45:41: village_iron walked him 139 blocks out of his lit mine at tick ~13620, ungeared, the rule at the village's cell passing, which way unknown; 20 -> 2 HP). */
     private static void nightPass(ClaudeEntity g, ServerLevel level, BlockPos at, String why) {

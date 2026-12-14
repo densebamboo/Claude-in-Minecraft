@@ -286,6 +286,17 @@ public final class Decide {
             if (level.getBlockState(n).getCollisionShape(level, n).isEmpty() && level.getBlockState(n.above()).getCollisionShape(level, n.above()).isEmpty() && level.getHeightmapPos(hm, n).getY() <= n.getY() + 1) return false; }
         return true;
     }
+    /** A walk from where he stands to p with nothing dug (his walker's NO_DIG plan): a spot under the ground at the end of his own open tunnel needs no pick (live 01:57:49 12-14, World 21: "in the rock and he has no pickaxe: stone_pickaxe first" for his pile at the foot of the stairs he had walked down, the pick never made at night, the pile lost; stage 2362). Kept per spot while he stays within 32 of where it was asked, 10 s (a way found) or 30 s (none: a failed search spends its whole budget on the server's thread, ~0.1 ms a node live). */
+    public static boolean walksTo(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        if (walks == null || walks.size() > 64) walks = new java.util.HashMap<>();
+        String key = g.getUUID() + "|" + p.asLong(); Object[] k = walks.get(key); int now = g.tickCount; // (one per pile: DeathLog.next prices each pending pile in turn)
+        if (k != null && now >= (int) k[1] && now - (int) k[1] < ((boolean) k[2] ? 200 : 600) && g.blockPosition().distSqr((BlockPos) k[0]) <= 32 * 32) return (boolean) k[2];
+        long t0 = System.nanoTime(); var plan = com.claudemod.entity.nav.ActionPath.plan(g, level, g.blockPosition(), p, 1.5, false, (int) w("recovery.walk_nodes", 3000), com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, g.attempts.of(Attempts.Kind.WALK), now); boolean ok = plan != null;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] a walk from {} to {} ({} off) with nothing dug: {} ({} ms) (Decide.walksTo)", g.blockPosition().toShortString(), p.toShortString(), (int) Math.sqrt(g.blockPosition().distSqr(p)), ok ? plan.walks() + " walks" : "none found", (System.nanoTime() - t0) / 1_000_000);
+        walks.put(key, new Object[] {g.blockPosition(), now, ok});
+        return ok;
+    }
+    private static java.util.Map<String, Object[]> walks; // his id|spot -> {his feet, tick, walk?} (static: fields added live start null)
 
     /** What a run back to a pile in an unloaded chunk needs first (empty: go now), and the reasons, priced. */
     public record RunKit(java.util.List<Skills.Step> first, String why) {}

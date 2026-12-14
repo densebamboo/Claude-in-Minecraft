@@ -79,14 +79,21 @@ public final class Clocks {
     }
 
     /** Seconds to get to a loaded pile of his: the run, and what the run needs on the same clock: a pick to make when he has none and it lies under ground, and the way down to it (needs: those, for his line). Live 20:53 12-04: 124 s left, 327 off and 33 under ground, no pick: "can make it" by the ~78 s run alone (stage 1870). */
-    static double reachS(ClaudeEntity g, ServerLevel level, BlockPos spot, StringBuilder needs) {
-        double eta = eta(g.blockPosition(), spot);
+    public static double reachS(ClaudeEntity g, ServerLevel level, BlockPos spot, StringBuilder needs) {
+        double eta = eta(g.blockPosition(), spot); lastWooden = false;
         if (level.dimensionType().hasCeiling() || !Decide.underGround(level, spot)) return eta;
-        int down = Math.min(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot).getY() - spot.getY(), Math.max(0, g.getBlockY() - spot.getY()));
         boolean pick = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
+        if (!pick && Decide.walksTo(g, level, spot)) return eta; // (an open way down, his own tunnel: the walk, no pick to make; stage 2362)
+        int down = Math.min(level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spot).getY() - spot.getY(), Math.max(0, g.getBlockY() - spot.getY()));
+        double dig = down * Weights.w("recovery.down_s_per_block", 1.0), stone = eta + (pick ? 0 : Weights.w("recovery.pick_s", 40)) + dig; // ponytail: flat estimates (a pick from a log and his stock; a block down a second, dug or walked), not the planned way
+        double wood = eta + Weights.w("recovery.wood_pick_s", 25) + dig * Weights.w("recovery.wood_dig_x", 2); Pile p = piles().get(g.getUUID());
+        if (!pick && 2 * down <= 59 && wood < stone && p != null && p.ticking() && p.left() / 20.0 < stone + MARGIN && "stone_pickaxe".equals(com.claudemod.director.ClaudeLife.pilePick(g, level)) && com.claudemod.director.ClaudeLife.haveFor(g, level, net.minecraft.world.item.Items.STONE_PICKAXE) == 0) { // made from nothing on a clock with no time for the stone pick's cobble and craft: the wooden one from a tree, its dig slower, within its 59 uses (2 blocks a step down). Stage 2363
+            lastWooden = true; needs.append(", a wooden pick to make first (no time for a stone one)").append(down > 0 ? ", " + down + " blocks down through the ground" : ""); return wood; }
         needs.append(pick ? "" : ", a pick to make first").append(down > 0 ? ", " + down + " blocks down through the ground" : "");
-        return eta + (pick ? 0 : Weights.w("recovery.pick_s", 40)) + down * Weights.w("recovery.down_s_per_block", 1.0); // ponytail: flat estimates (a pick from a log and his stock; a block down a second, dug or walked), not the planned way
+        return stone;
     }
+    /** The last reachS had him make a wooden pick, not the stone one (recover_drops makes that one). */
+    public static boolean lastWooden;
 
     /** Seconds his pile's running clock spares once he has got to it (reachS and MARGIN off what's left): what a detour before the run may cost. A clock that isn't running (no pile of his, or its chunk not ticking) spares all he likes. */
     public static double spare(ClaudeEntity g, ServerLevel level, BlockPos spot) {

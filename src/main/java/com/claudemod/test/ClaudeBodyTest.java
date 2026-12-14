@@ -11560,6 +11560,9 @@ public final class ClaudeBodyTest {
             case 2352: return st2352(stage, t, c, h, level, mock);
             case 2353: return st2353(stage, t, c, h, level, mock);
             case 2356: return st2356(stage, t, c, h, level, mock);
+            case 2370: return st2370(stage, t, c, h, level, mock);
+            case 2371: return st2371(stage, t, c, h, level, mock);
+            case 2372: return st2372(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48066,6 +48069,112 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2372 (2353 failed right after 2352 in one server: lootOnTheWay held while lastStep was "loot", which outlives the look; live, every look after one waited for another step, and the follow rule's walks are bare tasks): a chest by him that he looks in while idle, then a bare walk past a second chest in sight: he opens that one too. */
+    private static boolean st2372(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 9900), a = o.offset(4, 2, 3), b = o.offset(40, 2, 4);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 96; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2372 = 0; s2372Walk = 0; s2372Idle = false; }
+        if (t[0] <= 5) mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -10; x <= 90; x++) for (int z = -10; z <= 15; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (BlockPos p : new BlockPos[] {a, b}) { level.setBlock(p, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity r) r.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON, 2372L + p.getX()); }
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(100))) m.discard();
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); mock[0].teleportTo(level, c.getX() - 2, c.getY(), c.getZ() - 2, 0f, 0f); // (them at his side: the follow rule stays out of it)
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; } // (the follow rule's walk to their old ground is out of it) // (no walk in hand when the first look starts: it ends with nothing of his to go on with)
+        boolean aOpen = lootOpened(level, a), bOpen = lootOpened(level, b) && s2372Walk > 0;
+        if (c.lastStep != null && c.lastStep.skill().equals("loot") && hIdle(c)) s2372Idle = true; // (the look over, "loot" still his last step)
+        if (aOpen && s2372Walk == 0 && hIdle(c)) { s2372Walk = t[0]; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(80, 2, 0), 1.5)); } // (a bare walk, as the follow rule's are)
+        if (c.getX() >= o.getX() + 75) s2372++;
+        if (bOpen || s2372 > 40 || t[0] > 30 + 20 * 90) {
+            String why = (aOpen ? "the first chest looked in" : "the first chest by him never opened") + (s2372Walk == 0 ? ", the walk never began" : bOpen ? ", the second taken on the walk" : ", walked past the second unopened") + " (last step " + (c.lastStep == null ? "none" : c.lastStep.skill() + " " + c.lastStep.target()) + (s2372Idle ? ", idle after the look with loot his last step" : "") + "), him at " + c.blockPosition().toShortString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            for (int x = -10; x <= 90; x++) for (int z = -10; z <= 15; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.prefs.remove("stay_close");
+            check(aOpen, "a chest 5 off in plain sight while idle: " + why);
+            check(bOpen, "a second chest in sight on a bare walk, after a look that ended: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2372, s2372Walk; private static boolean s2372Idle;
+    /** Stage 2370 (the universal-mod session 12-14: a ruined-portal look leaking into the next click): a ruin of crying obsidian 20 off that he looks round, and the moment the look has run, "light that portal" on a whole frame 6 off: the click finds its face and the portal lights, nothing of the look in its way. */
+    private static boolean st2370(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 9100), in = o.offset(13, 3, 2); // (the frame 8 from the ruin: in sight from where the look ends; an order on a spot he never saw is refused as it should be)
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 48; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2370 = 0; s2370Look = 0; s2370Looks = 0; s2370Seen = null; s2370Lit = false; }
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; } // (the follow rule's walk to their old ground is out of it)
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -10; x <= 40; x++) for (int z = -15; z <= 20; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int z = 8; z <= 11; z++) for (int y = 2; y <= 6; y++) if (z == 8 || z == 11 || y == 2 || y == 6) level.setBlock(o.offset(20, y, z), (z + y) % 3 == 0 ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState(), 2); // (the ruin: crying obsidian in it, no chest)
+            for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) if (dz == -1 || dz == 2 || dy == -1 || dy == 3) level.setBlock(in.offset(0, dy, dz), Blocks.OBSIDIAN.defaultBlockState(), 3); // (the whole frame to light, as 2060's)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) m.discard();
+            c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 2.5, o.getY() + 2, o.getZ() - 2.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000);
+        if (t[0] == 25) { net.minecraft.world.phys.Vec3 e = c.getEyePosition(), at = net.minecraft.world.phys.Vec3.atCenterOf(o.offset(20, 4, 9)); double dx = at.x - e.x, dy = at.y - e.y, dz = at.z - e.z; float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)); c.setYRot(yaw); c.yBodyRot = yaw; c.setYHeadRot(yaw); c.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)))); com.claudemod.entity.life.FarSight.scan(c, level, true); }
+        if (level.getBlockState(in).is(Blocks.NETHER_PORTAL)) s2370Lit = true;
+        if (s2370Look == 0 && t[0] > 30 && c.lastStep != null && c.lastStep.skill().equals("loot")) s2370Look = t[0];
+        if (c.lastStep != null && c.lastStep.skill().equals("loot") && c.lastStep.target().equals("ruined_portal") && s2370Seen != c.lastStep) { s2370Seen = c.lastStep; s2370Looks++; }
+        if (s2370 == 0 && s2370Look > 0 && t[0] > s2370Look + 40 && hIdle(c) && t[0] % 10 == 0) { s2370 = t[0]; com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("use_on", com.claudemod.entity.life.OwnEvents.xyz(in) + " flint_and_steel", 1), "light that portal"); } // (at the look's end, idle: the next click)
+        if (s2370Lit || s2370 == 0 && t[0] > 30 + 20 * 90 || s2370 > 0 && t[0] > s2370 + 20 * 30) {
+            int left = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, 2, -15), o.offset(40, 12, 20))) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) left++;
+            String why = (s2370Look == 0 ? "no look at the ruin" : s2370 == 0 ? "the look never ended (90 s)" : s2370Lit ? "lit " + (t[0] - s2370) / 20 + " s after the look ended" : "not lit 30 s after the look ended") + ", " + s2370Looks + " look(s) round the ruin, " + left + " cobble of his standing; him at " + c.blockPosition().toShortString() + ", last: " + c.lastSkillLine;
+            boolean looked = s2370 > 0, lit = s2370Lit, once = s2370Looks <= 1, clean = left == 0;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.getInventory().clearContent();
+            for (int x = -10; x <= 40; x++) for (int z = -15; z <= 20; z++) for (int y = 0; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.prefs.remove("stay_close");
+            check(looked, "a ruin of crying obsidian 20 off in plain sight: " + why);
+            check(lit, "\"light that portal\" right after a look round a ruin: " + why);
+            check(once, "one empty ruin, looked round more than once: " + why);
+            check(clean, "a look round a ruin left his cobble standing: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2370, s2370Look, s2370Looks; private static boolean s2370Lit; private static Object s2370Seen;
+    /** Stage 2371 (the universal-mod session 12-14: the look round stage 2060's frame went up a 7-block cobble pillar, no pick to take it down): a ruin's 5-high frame 30 off his walk, 32 cobble on him and no pick: he looks round it from the ground and walks on, no block of his left standing. */
+    private static boolean st2371(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 9500), frame = o.offset(60, 2, 31);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 144; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 16)), 3, o.offset(k, 0, 16));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2371 = 0; s2371near = false; }
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; } // (the follow rule's walk to their old ground is out of it)
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -10; x <= 130; x++) for (int z = -10; z <= 45; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int z = 30; z <= 33; z++) for (int y = 2; y <= 6; y++) if (z == 30 || z == 33 || y == 2 || y == 6) level.setBlock(o.offset(60, y, z), (z + y) % 3 == 0 ? Blocks.CRYING_OBSIDIAN.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState(), 2);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000);
+        if (t[0] == 25) { net.minecraft.world.phys.Vec3 e = c.getEyePosition(), at = net.minecraft.world.phys.Vec3.atCenterOf(o.offset(60, 4, 31)); double dx = at.x - e.x, dy = at.y - e.y, dz = at.z - e.z; float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)); c.setYRot(yaw); c.yBodyRot = yaw; c.setYHeadRot(yaw); c.setXRot((float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)))); com.claudemod.entity.life.FarSight.scan(c, level, true); }
+        if (t[0] == 30) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(120, 2, 0), 1.5));
+        if (t[0] < 30) return true;
+        if (c.blockPosition().closerThan(frame, 7)) s2371near = true;
+        if (c.getX() >= o.getX() + 115) s2371++;
+        if (s2371 > 40 || t[0] > 30 + 20 * 120) {
+            int left = 0; BlockPos high = null; for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, 2, -10), o.offset(130, 12, 45))) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) { left++; if (high == null || q.getY() > high.getY()) high = q.immutable(); }
+            String why = (s2371near ? "looked round the frame" : "never went to the frame") + ", him at " + c.blockPosition().toShortString() + (s2371 > 40 ? " (where he was going)" : " (short of it after 2 min)") + ", " + left + " cobble of his standing" + (high == null ? "" : " (up to " + high.toShortString() + ")");
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            for (int x = -10; x <= 130; x++) for (int z = -10; z <= 45; z++) for (int y = 0; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.prefs.remove("stay_close");
+            check(s2371near, "a ruin's frame 30 off his walk: " + why);
+            check(left == 0, "a look round a ruin, cobble on him and no pick: " + why);
+            check(s2371 > 40, "the look, then on to where he was going: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2371; private static boolean s2371near;
     /** Stage 2356 (ironPiecemeal's fixed order had no shield in it: with iron short, the pick and armor took every ingot; World 21's creeper death was the defence lowering the shield he had, f9c0e301): no shield on him: 3 iron and a stone pick make the shield (1 ingot against creepers and skeletons at once), 4 the shield and the pick, and 8 with an iron pick the shield before any armor. */
     private static boolean st2356(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; }
@@ -48145,7 +48254,7 @@ public final class ClaudeBodyTest {
         boolean opened = lootOpened(nl, chest), there = c.level() == nl && c.getX() >= o.getX() + 75;
         if (opened || there && t[0] > 30 + 20 * 5 || t[0] > 30 + 20 * 60) {
             boolean hiddenOpen = lootOpened(nl, hidden);
-            String why = (opened ? "taken on the way, him at " + c.blockPosition().toShortString() : "walked by it to " + c.blockPosition().toShortString() + ", the chest unopened") + (hiddenOpen ? "; the chest behind the wall opened too" : "");
+            String why = (opened ? "taken on the way, him at " + c.blockPosition().toShortString() : "walked by it to " + c.blockPosition().toShortString() + ", the chest unopened (queue " + c.skillQueue + ", last step " + c.lastStep + ", looks held: " + com.claudemod.director.ClaudeLife.lootHeld(c) + ")") + (hiddenOpen ? "; the chest behind the wall opened too" : "");
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
             check(opened, "a fortress chest beside his walk to the spawner: " + why);
             check(!hiddenOpen, "a chest behind the corridor wall, never in his sight, was gone for: " + why);

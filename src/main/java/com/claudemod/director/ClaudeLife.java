@@ -264,7 +264,7 @@ public final class ClaudeLife {
         Hands.tick(g); // (a window left open with no click on it is closed)
         if (g.tickCount % 20 == 9) When.tick(g); // (their standing rules: "every morning ...", "if it starts raining ...")
         Brewing.reflex(g); // (low in a fight: a healing potion; in lava: fire resistance)
-        if (g.tickCount % 40 == 13 && !g.isSleeping()) lootOnTheWay(g); // (a structure's chest by his way: looted when it pays; here, not in his work's tick: idle, that one doesn't run)
+        if (g.tickCount % 10 == 3 && !g.isSleeping()) lootOnTheWay(g); // (each 0.5 s: a chest in a wall's alcove is in sight for ~4 blocks of a sprint, 0.7 s; at 2 s the look missed it by the tick's phase, 2353 after 2352) // (a structure's chest by his way: looted when it pays; here, not in his work's tick: idle, that one doesn't run)
         { String ongoing = g.prefs.get("ongoing_job"); if (ongoing != null && g.tickCount % 20 == 15) { var um = java.util.regex.Pattern.compile("until ([0-9]+) (.+)$").matcher(ongoing.toLowerCase()); boolean uf = um.find(); Item ui = uf ? itemNamedIn(um.group(2)) : null; if (ui == null && uf) ui = itemNamedIn(um.group(2).replaceAll("s( |$)", "$1")); if (ui != null && g.inventory.items.countItem(ui) >= Integer.parseInt(um.group(1))) { ClaudeMod.LOGGER.info("[Claude plan] their job \"{}\" is done: {} {} on him (ClaudeLife tick)", ongoing, g.inventory.items.countItem(ui), Crafting.name(ui)); g.prefs.remove("ongoing_job"); g.playerGoal = "done: " + ongoing; } } } // ponytail: a job with a count ends at the count; live 22:0x 12 pearls on him and "fight hostile next" kept firing
         if (g.justRespawned) respawnTicks().put(g.getUUID(), g.tickCount); // (before anything below clears the flag)
         if (g.tickCount % 100 == 47 && g.level() instanceof ServerLevel clockLevel) { com.claudemod.entity.life.Clocks.pile(g, clockLevel); com.claudemod.entity.life.DeathLog.tick(g, clockLevel); } // his pile's clock kept current, in every dimension: up top, since the Nether branch below returns early (his Nether piles were never looked at, so a despawned one stayed "pending": 12:22 "his drops are gone")
@@ -3975,7 +3975,7 @@ public final class ClaudeLife {
                     BlockPos piece = Structures.nearestPiece(g, level, g.blockPosition(), idPart, 96);
                     if (piece == null && visibleChests(g, level, player, 16).isEmpty()) return "failed: no " + kind.replace('_', ' ') + " within 96 that he knows of, and no chest in view";
                     if (piece != null && !piece.closerThan(g.blockPosition(), 10)) {
-                        g.tasks.add(new Task.GoTo(surfaceOver(level, piece), 6)); // (a wreck: the water's surface over it, never a dug stair into the pool)
+                        g.tasks.add(new Task.GoTo(walkSpot(level, piece, kind, g.blockPosition()), 6)); // (a wreck: the water's surface over it, never a dug stair into the pool)
                         g.skillQueue.addFirst(new Skills.Step("loot", kind + "@1", count, st.where()));
                         return "walking to the " + kind.replace('_', ' ') + " at " + piece.toShortString();
                     }
@@ -4082,7 +4082,7 @@ public final class ClaudeLife {
                     if (!g.tasks.isEmpty()) { g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + Math.max(phase, 1), count, st.where())); return "clearing the way to the chest first"; } // (netherrack to dig)
                     if (idPart != null && phase < 4) { // not in view yet: a few steps into the piece and look again (a player walks the rooms)
                         BlockPos piece = Structures.nearestPiece(g, level, g.blockPosition(), idPart, 64);
-                        if (piece != null) { g.tasks.add(new Task.GoTo(surfaceOver(level, piece.offset(phase % 2 == 0 ? 4 : -4, 0, phase < 2 ? 4 : -4)), 1.5)); g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + (phase + 1), count, st.where())); return "no chest in view: walking the " + kind.replace('_', ' '); }
+                        if (piece != null) { g.tasks.add(new Task.GoTo(walkSpot(level, piece.offset(phase % 2 == 0 ? 4 : -4, 0, phase < 2 ? 4 : -4), kind, null), 1.5)); g.skillQueue.addFirst(new Skills.Step("loot", kind + "@" + (phase + 1), count, st.where())); return "no chest in view: walking the " + kind.replace('_', ' '); }
                     }
                     if (kind.equals("fortress")) { int[] got = fortressLoot().getOrDefault(g.getUUID(), new int[2]); if (got[0] + got[1] > 0) { ClaudeMod.LOGGER.info("[Claude life] fortress looted: {} chest(s), {} wart; nothing more in view (ClaudeLife.runSkill loot)", got[0], got[1]); return "done: the fortress's " + got[0] + " chest" + (got[0] == 1 ? "" : "s") + " and " + got[1] + " ripe wart in view are in; nothing more in view here"; } }
                     return "failed: no chest in view here" + (idPart == null ? "" : " (walked the " + kind.replace('_', ' ') + ")");
@@ -10947,11 +10947,9 @@ public final class ClaudeLife {
      * World 20: all 6 of its fortress's chests unopened after ~69 min there, 4 beside the deck he walked (stages 2352-2354).
      */
     public static void lootOnTheWay(ClaudeEntity g) {
-        if (!(g.level() instanceof ServerLevel level) || g.commandActive || g.isInWater() || g.getHealth() < 12 || g.getFoodData().getFoodLevel() < 6) return;
-        if (!(g.currentTask == null || g.currentTask instanceof Task.GoTo) || g.tasks.stream().anyMatch(q -> q instanceof Task.Attack || q instanceof Task.Flee)) return;
-        if (g.lastStep != null && java.util.Set.of("loot", "fight", "flee", "shelter", "sleep", "recover_drops", "build_portal", "make_obsidian", "light_end_portal", "fight_dragon").contains(g.lastStep.skill())) return;
-        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), e -> e.isAlive()).isEmpty()) return;
-        if (!(g.currentTask == null || g.currentTask instanceof Task.GoTo) || g.tasks.stream().anyMatch(tk -> !(tk instanceof Task.GoTo))) return; // (mid-work: a player finishes the row in hand first; only a walk is broken off for a look: 69's replanting was dropped)
+        if (!(g.level() instanceof ServerLevel level)) return;
+        String held = lootHeld(g); if (!held.equals(lootHeldSaid().getOrDefault(g.getUUID(), ""))) { lootHeldSaid().put(g.getUUID(), held); if (!held.isEmpty()) ClaudeMod.LOGGER.info("[Claude life] no looks on the way while {} (ClaudeLife.lootOnTheWay)", held); }
+        if (!held.isEmpty()) return;
         BlockPos me = g.blockPosition(), headed = g.currentTask instanceof Task.GoTo go ? go.pos() : me; double sprint = com.claudemod.entity.life.Decide.sprint();
         for (Task tk : g.tasks) if (tk instanceof Task.GoTo go2) headed = go2.pos(); // (where the walk ends: its last leg, not the one in hand)
         boolean run = g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon");
@@ -10971,18 +10969,20 @@ public final class ClaudeLife {
         for (var sg : com.claudemod.entity.life.Perception.sightings(g)) { // 2. a ruined portal he has seen: its chest by the frame
             if (sg.dim() != level.dimension() || !(sg.id().equals("ruined_portal") || sg.id().equals("obsidian"))) continue;
             BlockPos at = sg.nearestCell(Vec3.atCenterOf(me)); if (at.distSqr(me) > 64 * 64) continue;
-            Integer looked = lootTried().get(sg.saw()); if (looked != null && g.tickCount - looked < 20 * 1800 && g.tickCount >= looked) continue;
+            if (lookedNear(g, at, 10, 20 * 1800)) continue; // (a ruin is one look, whichever of its sightings: its crying obsidian and its plain obsidian are two, stage 2370 looked round the same empty frame twice)
             if (sg.id().equals("obsidian") && builtPortal(level, at)) { if (saidBuilt().add(at.immutable())) ClaudeMod.LOGGER.info("[Claude life] the obsidian at {} is a whole portal frame: one someone built, not a ruin's, so no chest by it to look for (ClaudeLife.lootOnTheWay)", at.toShortString()); continue; }
             double odds = com.claudemod.entity.life.Weights.w("loot.odds." + sg.id(), sg.id().equals("ruined_portal") ? 0.9 : 0.3);
-            leads.add(new Object[] {at, "the " + (sg.id().equals("ruined_portal") ? "ruined portal" : "obsidian (a ruined portal, or lava that met water)") + " at " + at.toShortString() + ": its chest by the frame, " + Math.round(odds * 100) + "%", "ruined_portal", odds * com.claudemod.entity.life.Weights.w("loot.worth.ruined_portal", lootWorthDefault("ruined_portal")) * (run && !com.claudemod.entity.life.PortalMap.litPortal(g) ? 2 : 1), com.claudemod.entity.life.Weights.w("loot.look_s.ruined_portal", 25), sg.saw()});
+            leads.add(new Object[] {at, "the " + (sg.id().equals("ruined_portal") ? "ruined portal" : "obsidian (a ruined portal, or lava that met water)") + " at " + at.toShortString() + ": its chest by the frame, " + Math.round(odds * 100) + "%", "ruined_portal", odds * com.claudemod.entity.life.Weights.w("loot.worth.ruined_portal", lootWorthDefault("ruined_portal")) * (run && !com.claudemod.entity.life.PortalMap.litPortal(g) ? 2 : 1), com.claudemod.entity.life.Weights.w("loot.look_s.ruined_portal", 25), at.immutable()});
         }
-        for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -8, -16), me.offset(16, 4, 16))) // 3. a desert temple's marker in sight: four chests under the middle of its floor
+        if (g.tickCount % 40 == 13) for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -8, -16), me.offset(16, 4, 16))) // (the wide scan each 2 s) 3. a desert temple's marker in sight: four chests under the middle of its floor
             if (level.getBlockState(q).is(Blocks.BLUE_TERRACOTTA) && !(lootTried().containsKey(q.immutable()) && g.tickCount - lootTried().get(q.immutable()) < 20 * 1800) && canSee(g, level, q)) {
                 leads.add(new Object[] {q.immutable(), "the desert temple at " + q.toShortString() + ": four chests under the middle of its floor", "desert_pyramid", 4 * com.claudemod.entity.life.Weights.w("loot.odds.desert_pyramid", 1.0) * com.claudemod.entity.life.Weights.w("loot.worth.desert_pyramid", lootWorthDefault("desert_pyramid")), com.claudemod.entity.life.Weights.w("loot.routine_s.desert_pyramid", 90), q.immutable()}); break; }
         Object[] best = null; double bestGain = 0, bestCost = 0;
         for (Object[] l : leads) { BlockPos p = (BlockPos) l[0]; double cost = (Math.sqrt(p.distSqr(me)) + Math.sqrt(p.distSqr(headed)) - Math.sqrt(me.distSqr(headed))) / sprint + (double) l[4], gain = (double) l[3] - cost; if (gain > bestGain) { bestGain = gain; best = l; bestCost = cost; } }
         if (best == null) return;
-        var pick = com.claudemod.entity.life.Decide.choose(g, "loot.on_way", (String) best[1], true, java.util.List.of(
+        Object leadKey = best.length > 5 ? best[5] : best[0]; Object[] saidL = lootSaidLead().get(g.getUUID()); boolean sayIt = saidL == null || !saidL[0].equals(leadKey) || g.tickCount - (int) saidL[1] >= 200 || g.tickCount < (int) saidL[1];
+        if (sayIt) lootSaidLead().put(g.getUUID(), new Object[] {leadKey, g.tickCount}); // (weighed each check, said once a lead and again after 10 s)
+        var pick = com.claudemod.entity.life.Decide.choose(g, "loot.on_way", (String) best[1], sayIt, java.util.List.of(
             com.claudemod.entity.life.Decide.Option.of("go and look", bestCost, "the walk there and on to where he was going, " + (best[2].equals("chest") ? "the opening" : "the look round" + (best[2].equals("desert_pyramid") ? " and the temple's trap" : ""))),
             com.claudemod.entity.life.Decide.Option.of("walk on", (double) best[3], "what it likely holds, left (its odds x loot.worth)")));
         if (pick == null || !pick.name().startsWith("go")) return;
@@ -11011,6 +11011,26 @@ public final class ClaudeLife {
         boolean smiths = findNear(level, c0, 4, b -> b.is(Blocks.GRINDSTONE)) != null; String vm = g.pref("village_mode", "useful");
         if (kind.equals("blacksmith")) return smiths;
         return !kind.equals("chest") || !(vm.equals("guest") || vm.equals("off")) || !lootContext(g, level, c0).equals("village") || smiths && vm.equals("guest");
+    }
+    /** Why no look on the way may start now ("" when one may); each hold is said once, as it begins (a silent hold kept 2353 quiet right after 2352). */
+    public static String lootHeld(ClaudeEntity g) {
+        if (g.commandActive) return "their order is running"; if (g.isInWater()) return "he is in water"; if (g.getHealth() < 12) return "his health is under 12"; if (g.getFoodData().getFoodLevel() < 6) return "he is hungry (food under 6)";
+        if (!(g.currentTask == null || g.currentTask instanceof Task.GoTo) && (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) || g.tasks.stream().anyMatch(q -> q instanceof Task.Attack || q instanceof Task.Flee)) return "a fight or a flight is in hand";
+        java.util.Set<String> busyWith = java.util.Set.of("loot", "fight", "flee", "shelter", "sleep", "recover_drops", "build_portal", "make_obsidian", "light_end_portal", "fight_dragon");
+        if (g.lastStep != null && busyWith.contains(g.lastStep.skill()) && !g.lastStep.skill().equals("loot") && (g.currentTask != null || !g.tasks.isEmpty())) return g.lastStep.skill() + " is underway";
+        for (Skills.Step s0 : g.skillQueue) if (busyWith.contains(s0.skill())) return "a " + s0.skill() + " step is queued"; // (one of these underway: its tasks running or its step queued. A loot by its queued steps only: lastStep outlives the look, and a bare walk after it read as the loot's own, so a look that ended held every look after it till another step ran: 2353 right after 2352, stage 2372; its work tasks hold looks off below)
+        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), e -> e.isAlive()).isEmpty()) return "a monster he knows of is within 12";
+        if (!(g.currentTask == null || g.currentTask instanceof Task.GoTo) || g.tasks.stream().anyMatch(tk -> !(tk instanceof Task.GoTo))) return "work is in hand"; // (mid-work: a player finishes the row in hand first; only a walk is broken off for a look: 69's replanting was dropped)
+        boolean run = g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon");
+        if (!run && openAsks != null && openAsks.get(g.getUUID()) instanceof Object[] oa && oa[0].equals(g.playerGoal)) return "their ask \"" + g.playerGoal + "\" stands open"; // (their ask stands open between its legs: his time is theirs, no look of his own; stage 2370's second look took their "light that portal" gap)
+        return "";
+    }
+    private static java.util.Map<java.util.UUID, Object[]> lootSaidLead; private static java.util.Map<java.util.UUID, Object[]> lootSaidLead() { if (lootSaidLead == null) lootSaidLead = new java.util.HashMap<>(); return lootSaidLead; } // (static: fields added live start null)
+    private static java.util.Map<java.util.UUID, String> lootHeldSaid; private static java.util.Map<java.util.UUID, String> lootHeldSaid() { if (lootHeldSaid == null) lootHeldSaid = new java.util.HashMap<>(); return lootHeldSaid; } // (static: fields added live start null)
+    /** He looked at a spot within r of this one in the last `ticks` (lootTried: the chests and ruins he went to look at). */
+    static boolean lookedNear(ClaudeEntity g, BlockPos at, int r, int ticks) {
+        for (var e : lootTried().entrySet()) if (e.getKey().closerThan(at, r) && g.tickCount - e.getValue() < ticks && g.tickCount >= e.getValue()) return true;
+        return false;
     }
     /** The structure a chest he sees stands in, by what he has seen round it (his sightings): its loot's worth key; "chest" when none. */
     static String lootContext(ClaudeEntity g, ServerLevel level, BlockPos p) {
@@ -11103,6 +11123,19 @@ public final class ClaudeLife {
     }
 
     /** A spot under water becomes the surface over it: he swims there and looks down, like a player over a wreck. */
+    /**
+     * Where the loot routine walks by a structure's piece: out of the rock or water (surfaceOver); by a ruined portal, a spot on the
+     * ground beside its frame (2 off on his side, or the spot given), never on the frame's top or in the air at the height of the cell
+     * he saw, which only a pillar reaches (stage 2370: four cobble steps round a ruin, no pick to take them back, a trip for logs).
+     */
+    static BlockPos walkSpot(ServerLevel level, BlockPos piece, String kind, BlockPos from) {
+        if (!kind.equals("ruined_portal")) return surfaceOver(level, piece);
+        BlockPos c = piece; double bd = Double.MAX_VALUE;
+        if (from != null) for (int dx = -2; dx <= 2; dx += 2) for (int dz = -2; dz <= 2; dz += 2) { BlockPos q = piece.offset(dx, 0, dz); if ((dx != 0 || dz != 0) && level.getBlockState(q).getCollisionShape(level, q).isEmpty() && q.distSqr(from) < bd) { bd = q.distSqr(from); c = q; } }
+        BlockPos s = surfaceOver(level, c), q = s;
+        for (int n = 0; n < 12; n++) { BlockPos b = q.below(); if (!level.getBlockState(b).getCollisionShape(level, b).isEmpty()) return q; if (!level.getFluidState(b).isEmpty()) return s; q = b; } // (down through open air onto the ground; over water or lava, the spot as it was)
+        return s;
+    }
     static BlockPos surfaceOver(ServerLevel level, BlockPos p) {
         int n = 0; while ((!level.getFluidState(p).isEmpty() || !level.getBlockState(p).getCollisionShape(level, p).isEmpty()) && n++ < 32) p = p.above();
         return p;

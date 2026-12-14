@@ -911,6 +911,8 @@ public class WorkGoal extends Goal {
     }
 
     private BlockPos forceDigAt; // a spot the plan keeps sending him to: walking failed, so he digs toward it
+    /** A walk to p that digs its way (a job that means digging there: the stronghold's bricks under the rock), sky over him or not. */
+    public void digTo(BlockPos p) { forceDigAt = p.immutable(); }
     private int detours; // which side he went round last (a field added live starts 0: fine)
 
     /** A spot 8 blocks off to the side of the straight line to pos, on the ground, alternating sides each call. Surface only. */

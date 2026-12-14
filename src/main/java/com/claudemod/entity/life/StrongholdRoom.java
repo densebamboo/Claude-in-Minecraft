@@ -366,6 +366,7 @@ public final class StrongholdRoom {
                 return "onto the stronghold's roof at " + brick.toShortString();
             }
             if (stand == null && brick.getY() < f.getY() - 2) { BlockPos over = brick.above(); // still under the rock: dig down to them, like a player over the bricks he triangulated (the walker plans the digs)
+                g.work.digTo(over); // (a walk that digs: under open sky the walker keeps a plain walk from digging, "kept: no digging on this walk", no way, and light_end_portal failed at once; stages 1201, 1999)
                 g.tasks.add(new Task.GoTo(over, 1.5)); g.skillQueue.addFirst(again);
                 ClaudeMod.LOGGER.info("[Claude stronghold] its bricks at {} on his record, {} under him in the rock: digging down to them (StrongholdRoom.breakIn)", brick.toShortString(), f.getY() - brick.getY());
                 return "digging down to the stronghold's bricks at " + brick.toShortString() + " (" + (f.getY() - brick.getY()) + " down)"; }

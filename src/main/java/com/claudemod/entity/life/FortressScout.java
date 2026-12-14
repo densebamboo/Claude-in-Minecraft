@@ -253,8 +253,11 @@ public final class FortressScout {
     static long region(int rx, int rz) { return ((long) rx << 32) ^ (rz & 0xffffffffL); }
     static int regionOf(int block) { return Math.floorDiv(Math.floorDiv(block, 16), 27); }
     static BlockPos middle(int rx, int rz, int y) { return new BlockPos(rx * REGION + MIDDLE, y, rz * REGION + MIDDLE); }
-    static boolean regionDone(State s, int rx, int rz) {
+    /** A region scouted, or holding a bastion (its one complex): his notes this trip, and what he keeps across a relaunch (the ground on his atlas about its middle, his bastion sightings). Live World 20: the relaunches at 23:18 and 23:34 12-12 cleared his notes, and he walked 13 legs back west over the line he had just scouted east (stage 2347). */
+    static boolean regionDone(ClaudeEntity g, ServerLevel level, State s, int rx, int rz) {
         if (s.regionsDone.contains(region(rx, rz))) return true;
+        if (Atlas.coveredNear(g, level, middle(rx, rz, 0), 64)) return true;
+        for (var sg : Perception.sightings(g)) if (sg.dim() == level.dimension() && "bastion_remnant".equals(com.claudemod.director.Structures.key(sg.id()))) { BlockPos c = sg.box().getCenter(); if (regionOf(c.getX()) == rx && regionOf(c.getZ()) == rz) return true; }
         BlockPos m = middle(rx, rz, 0);
         for (Leg l : s.legs) { int dx = l.to().getX() - m.getX(), dz = l.to().getZ() - m.getZ(); if (dx * dx + dz * dz <= 64 * 64) return true; }
         return false;
@@ -384,7 +387,7 @@ public final class FortressScout {
         int rx0 = regionOf(me.getX()), rz0 = regionOf(me.getZ());
         BlockPos goal = null; int grx = 0, grz = 0; double gd = Double.MAX_VALUE;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
-            if (regionDone(s, rx0 + i, rz0 + j)) continue;
+            if (regionDone(g, level, s, rx0 + i, rz0 + j)) continue;
             BlockPos m = middle(rx0 + i, rz0 + j, me.getY()); double d = horiz(m, me);
             if (s.dir != null && (m.getX() - me.getX()) * s.dir.getStepX() + (m.getZ() - me.getZ()) * s.dir.getStepZ() > 0) d -= 24; // (near-ties: the one on the way he's going)
             if (d < gd) { gd = d; goal = m; grx = rx0 + i; grz = rz0 + j; }
@@ -408,7 +411,7 @@ public final class FortressScout {
             BlockPos to = legEnd(g, level, d, LEG);
             if (to == null && d == first && bores(g, level)) { to = me.relative(d, LEG).atY(Math.max(FORT_LO, Math.min(FORT_HI, me.getY()))); ClaudeMod.LOGGER.info("[Claude scout] no open ground {} of {}: on that bearing through it, to {} (FortressScout.plan)", dirName(d), me.toShortString(), to.toShortString()); } // (Day to Day 11-05: "no ground <dir>" fired ~85 times and turned him round the portal)
             if (to == null) { ClaudeMod.LOGGER.info("[Claude scout] no ground {} of {} (lava too wide or rock) (FortressScout.plan)", dirName(d), me.toShortString()); continue; }
-            if (scouted(s, to, me)) { ClaudeMod.LOGGER.info("[Claude scout] {} to {}: scouted already (FortressScout.plan)", dirName(d), to.toShortString()); continue; }
+            if (scouted(s, to, me) || Atlas.coveredNear(g, level, to, 0)) { ClaudeMod.LOGGER.info("[Claude scout] {} to {}: scouted already{} (FortressScout.plan)", dirName(d), to.toShortString(), scouted(s, to, me) ? "" : " (ground on his atlas)"); continue; } // (the grid's legs; a sign or a road still pulls him over walked ground)
             dir[0] = d;
             why[0] = base + (d == first ? "" : "(that way's blocked or scouted) ") + dirName(d) + " in legs of " + LEG + " along the ground, looking out over the open from each end";
             return to;
@@ -416,7 +419,7 @@ public final class FortressScout {
         // no open ground in sight any way: through the rock, as a player does with a pickaxe (live 08:10:37, review-95: one leg, then "which way?" with a diamond pick and 40 cobble on him)
         if (g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0) for (Direction d : order) {
             BlockPos to = tunnelEnd(level, me, d, TUNNEL);
-            if (to == null || scouted(s, to, me)) continue;
+            if (to == null || scouted(s, to, me) || Atlas.coveredNear(g, level, to, 0)) continue;
             dir[0] = d;
             why[0] = base + "no open ground in sight that way, so " + dirName(d) + " through the rock (" + TUNNEL + " blocks), looking out from the far end";
             ClaudeMod.LOGGER.info("[Claude scout] no open ground any way from {}: a tunnel {} to {} (FortressScout.plan)", me.toShortString(), dirName(d), to.toShortString());

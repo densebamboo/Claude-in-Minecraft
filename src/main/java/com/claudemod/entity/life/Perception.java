@@ -342,7 +342,7 @@ public final class Perception {
         return n[i] + (dy > 3 ? ", above" : dy < -3 ? ", below" : "");
     }
     /** A test's clean slate. */
-    public static void reset(ClaudeEntity g) { if (lavaEar != null) lavaEar.remove(g.getUUID()); minds.remove(g.getUUID()); fluids.remove(g.getUUID()); if (sighted != null) sighted.remove(g.getUUID()); if (signsSeen != null) signsSeen.remove(g.getUUID()); if (signsHeard != null) signsHeard.remove(g.getUUID()); if (spawnerEars != null) spawnerEars.remove(g.getUUID()); if (dripsSeen != null) dripsSeen.remove(g.getUUID()); FarSight.reset(g); }
+    public static void reset(ClaudeEntity g) { if (lavaEar != null) lavaEar.remove(g.getUUID()); minds.remove(g.getUUID()); fluids.remove(g.getUUID()); if (sighted != null) sighted.remove(g.getUUID()); if (signsSeen != null) signsSeen.keySet().removeIf(k -> k.startsWith(g.getUUID() + "|")); if (signsHeard != null) signsHeard.keySet().removeIf(k -> k.startsWith(g.getUUID() + "|")); if (spawnerEars != null) spawnerEars.remove(g.getUUID()); if (dripsSeen != null) dripsSeen.remove(g.getUUID()); FarSight.reset(g); }
 
     // ---- the fluid he has seen: a player knows the lava and water he has looked at, never what's inside the rock ----
     static final class Fluids { final Map<BlockPos, Integer> lava = new HashMap<>(), water = new HashMap<>(); }
@@ -567,10 +567,12 @@ public final class Perception {
     public static void scanStructures(ClaudeEntity g, ServerLevel level) { FarSight.nearScan(g, level); }
 
     // ---- the hazard signs he knows of: seen (in his line of sight) or heard (a sculk sensor's clicks, a shrieker's shriek, a trial spawner's hum, a spawner's mobs), never read through rock ----
-    private static Map<UUID, Map<BlockPos, String>> signsSeen, signsHeard; // (static: fields added live start null)
+    private static Map<String, Map<BlockPos, String>> signsSeen, signsHeard; // per bot and world, "uuid|dimension": a sign seen in one world is no sign at the same x y z in another (World 20, 23:48 12-12: the overworld dungeon spawner he broke at 216, 23, -230 sent his Nether scout tunnelling to that spot for a fortress, six legs; stage 2346) (static: fields added live start null)
+    static String signKey(ClaudeEntity g, String dim) { return g.getUUID() + "|" + dim; }
     private static Map<UUID, Map<BlockPos, Map<UUID, Integer>>> spawnerEars; // per spawner, the mobs heard about it lately and when
-    static Map<BlockPos, String> seenSigns(ClaudeEntity g) { if (signsSeen == null) signsSeen = new HashMap<>(); return signsSeen.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); }
-    static Map<BlockPos, String> heardSigns(ClaudeEntity g) { if (signsHeard == null) signsHeard = new HashMap<>(); return signsHeard.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); }
+    static Map<BlockPos, String> seenSigns(ClaudeEntity g) { return seenSigns(g, g.level().dimension().location().toString()); }
+    static Map<BlockPos, String> seenSigns(ClaudeEntity g, String dim) { if (signsSeen == null) signsSeen = new HashMap<>(); return signsSeen.computeIfAbsent(signKey(g, dim), k -> new HashMap<>()); }
+    static Map<BlockPos, String> heardSigns(ClaudeEntity g) { if (signsHeard == null) signsHeard = new HashMap<>(); return signsHeard.computeIfAbsent(signKey(g, g.level().dimension().location().toString()), k -> new HashMap<>()); }
     /** The hazard he knows at this cell (seen there, or heard from about there), or null. */
     /** (tests) A sign he saw earlier: on his record as if seen. */
     /** Tests: he has just seen {@code e} (a stage's blaze, known to his planner without the wait for his eyes). */
@@ -601,8 +603,13 @@ public final class Perception {
         }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude see] {} structure sightings back from his save: {} (Perception.loadSightings)", l.size(), l);
     }
-    public static net.minecraft.nbt.CompoundTag saveSigns(ClaudeEntity g) { var t = new net.minecraft.nbt.CompoundTag(); seenSigns(g).forEach((p, w) -> t.putString(Long.toString(p.asLong()), w)); return t; }
-    public static void loadSigns(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) { var m = seenSigns(g); for (String k : t.getAllKeys()) { try { m.put(BlockPos.of(Long.parseLong(k)), t.getString(k)); } catch (NumberFormatException ignored) {} } }
+    public static net.minecraft.nbt.CompoundTag saveSigns(ClaudeEntity g) { var t = new net.minecraft.nbt.CompoundTag(); String pre = g.getUUID() + "|";
+        if (signsSeen != null) signsSeen.forEach((k, m) -> { if (!k.startsWith(pre)) return; var d = new net.minecraft.nbt.CompoundTag(); m.forEach((p, w) -> d.putString(Long.toString(p.asLong()), w)); t.put(k.substring(pre.length()), d); }); // (one compound a world)
+        return t; }
+    public static void loadSigns(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) { int old = 0;
+        for (String k : t.getAllKeys()) { if (t.contains(k, net.minecraft.nbt.Tag.TAG_COMPOUND)) { var d = t.getCompound(k); var m = seenSigns(g, k); for (String q : d.getAllKeys()) { try { m.put(BlockPos.of(Long.parseLong(q)), d.getString(q)); } catch (NumberFormatException ignored) {} } }
+            else { try { seenSigns(g, "minecraft:overworld").put(BlockPos.of(Long.parseLong(k)), t.getString(k)); old++; } catch (NumberFormatException ignored) {} } } // (a save from before 12-13 kept no world: read as the overworld's)
+        if (old > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] {} sign(s) from a save that kept no world: read as the overworld's (Perception.loadSigns)", old); }
     /** The nearest spawner he has seen (heard ones are only a guess at where) within r of p and still standing there, or null. */
     public static BlockPos seenSpawner(ClaudeEntity g, ServerLevel level, BlockPos p, int r) {
         BlockPos best = null; double bd = (double) r * r;

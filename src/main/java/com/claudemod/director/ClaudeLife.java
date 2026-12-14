@@ -1616,6 +1616,26 @@ public final class ClaudeLife {
     }
 
     private static java.util.Map<java.util.UUID, BlockPos> animalsSeen; // where he last found animals (static: fields added live start null)
+    /** Where he last saw animals to eat and left them (null: none he knows of): collect walks back there first, the kit prices it. */
+    public static BlockPos knownAnimals(ClaudeEntity g) { return animalsSeen().get(g.getUUID()); }
+    /**
+     * Every 2 s (Atlas.tick): a herd of 2+ food animals of a kind in his sight in the overworld, with no hunt of his underway, is
+     * where animals are: a player remembers the cows he walked past. Before, only a herd of more than 16 left behind was kept; the
+     * kit had no way to price animals out of sight and hand-fished with cows he had passed (the user 12-13 14:25: animals in sight
+     * or known first, fish after; stage 2348).
+     */
+    public static void noteAnimals(ClaudeEntity g, ServerLevel level) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || g.currentTask instanceof Task.Attack || g.tasks.stream().anyMatch(q -> q instanceof Task.Attack)) return;
+        java.util.Map<net.minecraft.world.entity.EntityType<?>, java.util.List<net.minecraft.world.entity.animal.Animal>> by = new java.util.HashMap<>();
+        for (var a : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.animal.Animal.class, g.getBoundingBox().inflate(48, 16, 48), a -> a.isAlive() && !a.isBaby() && (a instanceof net.minecraft.world.entity.animal.Cow || a instanceof net.minecraft.world.entity.animal.Pig || a instanceof net.minecraft.world.entity.animal.Sheep || a instanceof net.minecraft.world.entity.animal.Chicken || a instanceof net.minecraft.world.entity.animal.Rabbit)))
+            by.computeIfAbsent(a.getType(), k -> new ArrayList<>()).add(a);
+        java.util.List<net.minecraft.world.entity.animal.Animal> herd = null; for (var l : by.values()) if (l.size() >= 2 && (herd == null || l.size() > herd.size())) herd = l;
+        if (herd == null) return;
+        BlockPos at = herd.get(0).blockPosition(), old = animalsSeen().get(g.getUUID());
+        if (old != null && old.distSqr(at) <= 16 * 16) return;
+        animalsSeen().put(g.getUUID(), at.immutable());
+        ClaudeMod.LOGGER.info("[Claude life] {} {}(s) seen at {}, {} off: he knows where animals are (ClaudeLife.noteAnimals)", herd.size(), BuiltInRegistries.ENTITY_TYPE.getKey(herd.get(0).getType()).getPath(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())));
+    }
     private static java.util.Map<java.util.UUID, BlockPos> animalsSeen() { if (animalsSeen == null) animalsSeen = new java.util.HashMap<>(); return animalsSeen; }
     private static java.util.Map<java.util.UUID, Integer> animalsTripTick; // when he last set off for that spot
     private static java.util.Map<java.util.UUID, Integer> animalsTripTick() { if (animalsTripTick == null) animalsTripTick = new java.util.HashMap<>(); return animalsTripTick; }
@@ -2275,6 +2295,7 @@ public final class ClaudeLife {
                         if (nightHuntNo(g, level)) return "failed: it's night and I've nothing proper to fight with or wear; no wandering the open for " + animal + " now, shelter till morning (dig in) and look at first light";
                         { String no = searchNightNo(g, level); if (no != null) return no; } // (iron+ and fed: otherwise no hunting at night; priced as the search it is, not a 30 s job)
                         BlockPos seen = animalsSeen().get(g.getUUID()); if (seen != null && level.isLoaded(seen) && seen.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, seen.getX(), seen.getZ()) - 3) seen = null; // (a cave spot is no pasture: the chicken 60 down was saved as one)
+                        if (seen != null && seen.distSqr(g.blockPosition()) <= 24 * 24) { animalsSeen().remove(g.getUUID()); dropSavedAnimals(player); ClaudeMod.LOGGER.info("[Claude skill] collect {}: none at {} where he saw animals: that spot is off his mind (ClaudeLife collect)", animal, seen.toShortString()); seen = null; } // (there, and none in sight: they've gone)
                         // the spot he last found animals at: there first (sheep 180 blocks north fed him once; a blind sweep walked 500 blocks past them)
                         int tripCap = g.getFoodData().getFoodLevel() <= 10 || g.getHealth() <= 6 ? 96 : count <= 8 ? 128 : 400; /* (a small top-up isn't worth a 250-block walk to where some animals once were: 6 beef for his kit sent him 253 blocks) */ // hungry or hurt: the animals round here, not a 250-block sprint back to where some were (it took his food from 13 to 6 at 3 health, and night came down on him on the way)
                         if (seen != null && seen.distSqr(g.blockPosition()) > 48 * 48 && seen.distSqr(g.blockPosition()) <= (long) tripCap * tripCap && Math.abs(g.tickCount - animalsTripTick().getOrDefault(g.getUUID(), -100000)) > 20 * 240) {

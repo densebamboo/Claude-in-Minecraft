@@ -11550,6 +11550,9 @@ public final class ClaudeBodyTest {
             case 2332: return st2332(stage, t, c, h, level, mock);
             case 2345: return st2345(stage, t, c, h, level, mock);
             case 2344: return st2344(stage, t, c, h, level, mock);
+            case 2346: return st2346(stage, t, c, h, level, mock);
+            case 2347: return st2347(stage, t, c, h, level, mock);
+            case 2348: return st2348(stage, t, c, h, level, mock);
             case 2340: return st2340(stage, t, c, h, level, mock);
             case 2342: return st2342(stage, t, c, h, level, mock);
             case 2343: return st2343(stage, t, c, h, level, mock);
@@ -22427,12 +22430,12 @@ public final class ClaudeBodyTest {
         if (t[0] > 30 && t[0] % 10 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
         if (t[0] == 30) {
             for (int x = -6; x <= 14; x++) for (int z = -6; z <= 6; z++) for (int y = -2; y <= 8; y++) nl.setBlock(o.offset(x, y, z), y < 0 ? Blocks.NETHER_BRICKS.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
-            nl.setBlock(sp, Blocks.SPAWNER.defaultBlockState(), 2); com.claudemod.entity.life.Perception.noteSignTest(c, sp, "a mob spawner");
+            nl.setBlock(sp, Blocks.SPAWNER.defaultBlockState(), 2);
             var l = new net.minecraft.nbt.ListTag();
             for (int y = 0; y <= 2; y++) { nl.setBlock(o.above(y), Blocks.COBBLESTONE.defaultBlockState(), 2); var e = new net.minecraft.nbt.CompoundTag(); e.putString("dim", "minecraft:the_nether"); e.putLong("p", o.above(y).asLong()); e.putString("i", "cobblestone"); e.putString("w", "cover"); e.putLong("t", nl.getGameTime() - 20 * 60 * 19); e.putString("b", "-"); e.putString("d", "-"); l.add(e); }
             var tag = new net.minecraft.nbt.CompoundTag(); tag.put("e", l); com.claudemod.entity.life.TempLedger.load(c, tag);
             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
-            c.teleportTo(nl, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, 90f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, 90f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); com.claudemod.entity.life.Perception.noteSignTest(c, sp, "a mob spawner"); // (noted in the Nether, where he saw it: signs are kept per world, stage 2346)
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.nextPlanTick = c.tickCount + 20 * 600;
         }
         if (t[0] == 30 + 20 * 8) {
@@ -47757,6 +47760,84 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static String s2344 = "";
+    /** Stage 2346 (World 20: at 21:34 12-12 he saw and broke a dungeon spawner in the overworld at 216, 23, -230; at 23:48 his Nether scout read "a spawner 66 blocks south-west: blazes, wither skeletons and their spawners are a fortress's" and tunnelled to 216, 23, -230 in the Nether, six legs round a spawner that was never there). A sign is kept for the world he saw it in: a spawner seen in the overworld is no sign in the Nether at the same x y z, and one seen in the Nether is no sign in the overworld. */
+    private static boolean st2346(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(19000, 70, 11400), owSp = new BlockPos(o.getX() - 10, 23, o.getZ()), nSp = o.offset(5, 0, 5);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.Perception.reset(c); s2346 = ""; }
+        nsTick(nl, c, o, t);
+        if (t[0] == 10) { com.claudemod.entity.life.Perception.noteSignTest(c, owSp, "a mob spawner"); s2346 = "overworld, his own: " + com.claudemod.entity.life.Perception.nearestSign(c, owSp, 8, "a mob spawner"); }
+        if (t[0] == 12) { for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 16) {
+            BlockPos inN = com.claudemod.entity.life.Perception.nearestSign(c, c.blockPosition(), 96, "a mob spawner");
+            com.claudemod.entity.life.Perception.noteSignTest(c, nSp, "a mob spawner"); BlockPos inN2 = com.claudemod.entity.life.Perception.nearestSign(c, c.blockPosition(), 96, "a mob spawner");
+            s2346 += " | in the Nether, before one of its own: " + inN + ", after: " + inN2;
+            check(inN == null, "the overworld's spawner at " + owSp.toShortString() + " read as a sign in the Nether: " + s2346);
+            check(nSp.equals(inN2), "a spawner seen in the Nether not on his record there: " + s2346);
+            BlockPos home = h.absolutePos(new BlockPos(8, 2, 8)); c.tasks.clear(); c.skillQueue.clear(); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0f, 0f); // (by hand: nsHome forgets his signs)
+        }
+        if (t[0] == 20) {
+            BlockPos back = com.claudemod.entity.life.Perception.nearestSign(c, owSp, 8, "a mob spawner"), nAt = com.claudemod.entity.life.Perception.nearestSign(c, nSp, 8, "a mob spawner");
+            s2346 += " | back in the overworld: his own " + back + ", the Nether's " + nAt;
+            check(owSp.equals(back) && nAt == null, "back in the overworld, the signs mixed: " + s2346);
+            nsHome(c, h, level); pass(stage, t, s2346);
+        }
+        return true;
+    }
+    private static String s2346 = "";
+    /** Stage 2347 (World 20, relaunches at 23:18 and 23:34 12-12: his scout's notes went with them, and he walked 13 legs back west along z -260 over the line he had just scouted east; 23:25 north again by x 626 beside his x 584 legs). The ground on his atlas is his record across a relaunch: with the middle of his own region walked (no notes this session), the scout heads for the next region east, not back to that middle. */
+    private static boolean st2347(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17580, 70, 13140), mid = new BlockPos(17464, 70, 13144); // (region 40, 30 of the 432-block grid: its middle 116 west)
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -208; k <= 208; k += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); s2347 = ""; }
+        nsTick(nl, c, o, t);
+        if (t[0] == 12) {
+            for (int x = -200; x <= 200; x++) for (int z = -3; z <= 3; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f);
+        }
+        if (t[0] == 16) {
+            for (int x = mid.getX() - 80; x <= o.getX() - 50; x += 32) for (int z = mid.getZ() - 80; z <= mid.getZ() + 80; z += 32) com.claudemod.entity.life.Atlas.coverTest(c, nl, x, z); // (walked before the relaunch: on his atlas, in his save)
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "find_fortress", "fortress", 1); s2347 = r;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent();
+            com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c);
+            check(r != null && r.contains("scouting east"), "his region's middle walked (on his atlas), his notes gone with a relaunch: the scout didn't head on east: " + r);
+            nsHome(c, h, level); pass(stage, t, r);
+        }
+        return true;
+    }
+    private static String s2347 = "";
+    /** Stage 2348 (the user 12-13 14:25: animals in sight or known first, cod in the water after; live 14:14-14:22 a 24-cod top-up with "search for animals out (food in view to hunt first)"). He passes 3 cows 100 blocks out, then stands by a pond with 3 cod and no land animal within 48, nothing on him to eat: the kit goes back for the cows he saw, not the cod. */
+    private static boolean st2348(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(14200, 100, 8300);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 128; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2348 = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -20; x <= 120; x++) for (int z = -12; z <= 12; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 0; x <= 8; x++) for (int z = 0; z <= 3; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.WATER.defaultBlockState(), 2); } // a pond by him, two deep
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(200))) m.discard();
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(16); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (int[] xz : new int[][] {{100, -2}, {101, 0}, {99, 1}}) { var cow = EntityType.COW.create(level); cow.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 2, o.getZ() + xz[1] + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow); }
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 92.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() - 1.5, 0f, 0f); // (by the cows: in his sight)
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); c.tasks.clear(); c.skillQueue.clear();
+        if (t[0] == 70) { com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+            for (int[] xz : new int[][] {{3, 1}, {5, 2}, {6, 1}}) { var f = EntityType.COD.create(level); f.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 1.1, o.getZ() + xz[1] + 0.5, 0, 0); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); } }
+        if (t[0] == 90) {
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String pick = com.claudemod.director.Kit.foodPick(c);
+            s2348 = "the kit's pick: " + pick;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); level.setDayTime(1000);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(200))) m.discard();
+            for (int x = -20; x <= 120; x++) for (int z = -12; z <= 12; z++) for (int y = -1; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(pick != null && pick.startsWith("the animals I saw"), "3 cows he passed 100 out, 3 cod in the pond by him: not back for the cows: " + s2348);
+            nsHome(c, h, level); pass(stage, t, s2348);
+        }
+        return true;
+    }
+    private static String s2348 = "";
     private static boolean st2332(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52332, 160, 52332), p = o.offset(2, 0, 0);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

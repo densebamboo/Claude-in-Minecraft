@@ -73,6 +73,7 @@ public final class Atlas {
     public static void tick(ClaudeEntity g) {
         if (g.tickCount % 40 != 7 || !(g.level() instanceof ServerLevel l)) return;
         FortressScout.noteDeck(g);
+        com.claudemod.director.ClaudeLife.noteAnimals(g, l); // (the herds in his sight: where animals are)
         if (g.tickCount % 200 == 7) for (Perception.Sighting s0 : Perception.landmarks(g)) if ((s0.id().contains("nether_brick") || s0.id().contains("fortress")) && s0.dim() == l.dimension()) note(g, l, "fortress", s0.nearestCell(g.getEyePosition())); // (a fortress seen far off: on his atlas; World 15 23:47 he saw one 94 off and scouted on for another)
         Book b = book(g); String d = dim(l);
         Set<Long> cov = b.covered.computeIfAbsent(d, k -> new HashSet<>());
@@ -157,6 +158,15 @@ public final class Atlas {
         StringBuilder sb = new StringBuilder();
         for (BlockPos q : spots) sb.append(sb.length() == 0 ? "" : "; ").append(q.toShortString()).append(" (").append((int) Math.sqrt(q.distSqr(g.blockPosition()))).append(" off, ").append(Perception.compassOf(net.minecraft.world.phys.Vec3.atCenterOf(q).subtract(g.position()))).append(")");
         return sb.toString();
+    }
+    /** Ground he has covered in this world (a cell of his grid walked) with its middle within r of p: kept across a relaunch, in his save. */
+    public static boolean coveredNear(ClaudeEntity g, ServerLevel l, BlockPos p, int r) {
+        Set<Long> c = book(g).covered.get(dim(l)); if (c == null || c.isEmpty()) return false;
+        if (r <= 0) return c.contains(cell(p.getX(), p.getZ())); // (the cell p is in)
+        for (int cx = Math.floorDiv(p.getX() - r, CELL); cx <= Math.floorDiv(p.getX() + r, CELL); cx++) for (int cz = Math.floorDiv(p.getZ() - r, CELL); cz <= Math.floorDiv(p.getZ() + r, CELL); cz++) {
+            if (!c.contains(((long) cx << 32) | (cz & 0xffffffffL))) continue;
+            double dx = cx * CELL + CELL / 2.0 - p.getX(), dz = cz * CELL + CELL / 2.0 - p.getZ(); if (dx * dx + dz * dz <= (double) (r + CELL / 2) * (r + CELL / 2)) return true; }
+        return false;
     }
     public static int covered(ClaudeEntity g, ServerLevel l) { Set<Long> c = book(g).covered.get(dim(l)); return c == null ? 0 : c.size(); }
 

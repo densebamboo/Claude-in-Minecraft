@@ -11574,6 +11574,7 @@ public final class ClaudeBodyTest {
             case 2379: return st2379(stage, t, c, h, level, mock);
             case 2380: return st2380(stage, t, c, h, level, mock);
             case 2381: return st2381(stage, t, c, h, level, mock);
+            case 2382: return st2382(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48080,6 +48081,39 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2382 (World 21, 07:33 12-14: build_portal at his base "no lava in sight and none I've seen: branching at my diamond level", 13 min of strip_mine and a chest trip for diamonds, while his portal #1 stood unlit ~190 off down by the lava he'd worked, on his record since 05:01): his whole frame unlit 150 off behind a wall, out of his sight, flint and steel on him, no lava anywhere: build_portal goes and lights it, no new frame. */
+    private static boolean st2382(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 13500), in = o.offset(150, 3, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 176; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2382 = 0; s2382Said = ""; com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -10; x <= 165; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 2; y <= 10; y++) level.setBlock(o.offset(x, y, z), (x == 140 && Math.abs(z) >= 2 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); } // (a wall at 140 with a 3-wide way through: the frame out of his sight from here)
+            for (int z = -1; z <= 1; z++) for (int y = 5; y <= 10; y++) level.setBlock(o.offset(140, y, z), Blocks.STONE.defaultBlockState(), 2);
+            for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) if (dz == -1 || dz == 2 || dy == -1 || dy == 3) level.setBlock(in.offset(0, dy, dz), Blocks.OBSIDIAN.defaultBlockState(), 3); // (a whole frame, its inside 2x3: as 2060's)
+            com.claudemod.entity.life.PortalMap.note(c, "overworld", in, "him", "unlit"); // (his portal #1, on his record: lit once, out since)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.WATER_BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        if (t[0] == 20) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "nether_portal", 1));
+        if (t[0] < 20) return true;
+        if (c.lastSkillLine != null && c.lastSkillLine.startsWith("build_portal")) s2382Said = c.lastSkillLine;
+        boolean lit = level.getBlockState(in).is(Blocks.NETHER_PORTAL);
+        if (lit || t[0] > 20 + 20 * 90) {
+            String why = (lit ? "lit in " + (t[0] - 20) / 20 + " s" : "not lit after 90 s") + ", him at " + c.blockPosition().toShortString() + "; build_portal said: " + s2382Said;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+            for (int x = -10; x <= 165; x++) for (int z = -10; z <= 10; z++) for (int y = 0; y <= 10; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(lit, "his whole frame unlit 150 off out of sight, on his record, flint and steel on him, no lava anywhere: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2382; private static String s2382Said = "";
     /** Stage 2381 (World 21, 05:01-05:17 12-14: the walker's way out said "his way back along his trail: none (2261 cells of it in 20 min, none joins the open sky)" while bpWalkTo walked the same trail into his mine; the two read his trail two ways): stage 2379's cave, a plain walk into his mine 34 across: the walker backs out along his trail as bpWalkTo would, never "none". */
     private static boolean st2381(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 70, 13100);

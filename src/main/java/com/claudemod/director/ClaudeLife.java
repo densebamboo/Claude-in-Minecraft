@@ -3820,6 +3820,7 @@ public final class ClaudeLife {
             case "build_portal": case "complete_portal": { // a nether portal with one bucket and a lava pool: obsidian cast in place in a 4x5 frame (10, no corners), lit with flint and steel
                 boolean completing = st.skill().equals("complete_portal");
                 int phase2 = 0; int at2 = target.indexOf('@'); if (at2 >= 0) phase2 = Integer.parseInt(target.substring(at2 + 1));
+                if (!completing && phase2 == 0) { String rl = relightOwnPortal(g, player, level, st); if (rl != null) return rl; }
                 if (!completing && phase2 == 0) { // the corners of a frame that stands are place_at steps, never a second frame (16:10: build_portal cobbled_deepslate x4 for "put deepslate in the 4 corners of the one you just built" built a whole new frame)
                     String pfWords = (g.commandActive && g.playerGoal != null ? g.playerGoal : "").toLowerCase();
                     Item pfCt = target.contains("obsidian") && !target.contains("crying") ? null : cornerItem(target);
@@ -11324,6 +11325,45 @@ public final class ClaudeLife {
         for (String w : s.split("[^a-z0-9_]+")) { if (w.isEmpty() || w.startsWith("corner") || w.equals("portal")) continue; Item it = item(w); if (it instanceof net.minecraft.world.item.BlockItem) return it; }
         return null;
     }
+    /**
+     * build_portal with a whole frame on his record standing unlit (PortalMap, within portal.relight_blocks, 256): that one lit
+     * again, never a second built: a walk to it and one click, flint and steel (or a fire charge) got first when none is on him
+     * (1 iron, 1 flint). Not when their words ask for another portal. World 21 07:33 12-14: build_portal at his base, "no lava
+     * in sight and none I've seen: branching at my diamond level", 13 min and a chest trip for diamonds, while his portal #1
+     * stood unlit ~190 off since 05:01; stage 2382. Null: no frame of his to light. (Out of runSkill0: at the method size limit.)
+     */
+    static String relightOwnPortal(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
+        String words0 = ((g.commandActive && g.playerGoal != null ? g.playerGoal : "") + " " + st.target()).toLowerCase();
+        if (newPortalWords(words0) || words0.contains("corner") || st.target().contains("obsidian") || cornerItem(st.target()) != null) return null; // (another portal asked for, or its corners, or obsidian itself: their own ways below)
+        String dim = com.claudemod.entity.life.PortalMap.dim(level); com.claudemod.entity.life.PortalMap.Portal best = null; BlockPos[] bestFr = null;
+        double bd = Math.pow(com.claudemod.entity.life.Weights.w("portal.relight_blocks", 256), 2);
+        for (var p : com.claudemod.entity.life.PortalMap.net(g).portals) {
+            if (!dim.equals(p.dim) || p.at == null || !level.isLoaded(p.at) || p.at.distSqr(g.blockPosition()) >= bd) continue;
+            BlockPos[] fr = com.claudemod.entity.life.PortalMap.frameOf(level, p.at); if (fr == null || level.getBlockState(fr[0]).is(Blocks.NETHER_PORTAL)) continue;
+            boolean whole = true; for (int i = 1; i < fr.length; i++) if (!level.getBlockState(fr[i]).is(Blocks.OBSIDIAN)) { whole = false; break; }
+            if (!whole) continue; // (a frame short of obsidian: the build's own repair and casting)
+            bd = p.at.distSqr(g.blockPosition()); best = p; bestFr = fr;
+        }
+        if (best == null) return null;
+        if (!bestFr[0].equals(best.at)) best.at = bestFr[0];
+        String where = "my portal #" + best.id + " at " + best.at.toShortString();
+        if (g.inventory.count(s -> s.is(Items.FLINT_AND_STEEL) || s.is(Items.FIRE_CHARGE)) == 0) {
+            g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", "flint_and_steel", 1));
+            ClaudeMod.LOGGER.info("[Claude portal] build_portal: {} stands whole and unlit: flint and steel first to light it, no new frame (ClaudeLife.relightOwnPortal)", where);
+            return where + " stands whole, unlit: flint and steel first to light it (no new frame)"; }
+        if (!g.blockPosition().closerThan(best.at, 3)) { g.tasks.add(new Task.GoTo(best.at, 2)); g.skillQueue.addFirst(st);
+            ClaudeMod.LOGGER.info("[Claude portal] build_portal: {} stands whole and unlit, {} off: over to light it, no new frame (ClaudeLife.relightOwnPortal)", where, (int) Math.sqrt(best.at.distSqr(g.blockPosition())));
+            return "to " + where + ": it stands whole and unlit, lighting it (no new frame)"; }
+        g.hold(s -> s.is(Items.FLINT_AND_STEEL) || s.is(Items.FIRE_CHARGE));
+        g.useOnAt(best.at.below(), Direction.UP, false, Vec3.atCenterOf(best.at.below()).add(0, 0.5, 0));
+        best.state = com.claudemod.entity.life.PortalMap.stateAt(level, best.at);
+        ClaudeMod.LOGGER.info("[Claude portal] build_portal: {} lit again: {} (ClaudeLife.relightOwnPortal)", where, best.state);
+        if ("lit".equals(best.state)) { relightTries.remove(best.id); return "relit " + where + " (no new frame)"; }
+        int[] tr = relightTries.computeIfAbsent(best.id, k -> new int[] {0, g.tickCount}); if (g.tickCount - tr[1] > 20 * 60) { tr[0] = 0; tr[1] = g.tickCount; }
+        if (++tr[0] >= 3) { ClaudeMod.LOGGER.info("[Claude portal] build_portal: {} didn't light in 3 clicks in a minute: the build goes on as it would (ClaudeLife.relightOwnPortal)", where); return null; }
+        g.skillQueue.addFirst(st); return "lighting " + where + ": the click didn't take, again";
+    }
+    private static final java.util.Map<Integer, int[]> relightTries = new java.util.HashMap<>();
     static boolean newPortalWords(String w) { return w != null && w.toLowerCase().matches("(?s).*\\b(another|second|2nd|one more|new one|new portal|new frame|a new)\\b.*"); }
     /** The corners' block, the user's list (16:09): one their words named, crying obsidian if he has 4, spare obsidian when he'll have 14+ in all (frameObs of it for the frame), else cobbled deepslate, else cobble; his chests count, and the rock the frame's own dig yields. Null: none, the corners left (portalCornerNote says why). */
     static Item portalCornerPick(ClaudeEntity g, ServerLevel level, int frameObs, int deepYield, int stoneYield) {

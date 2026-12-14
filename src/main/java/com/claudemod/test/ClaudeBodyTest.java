@@ -11551,6 +11551,7 @@ public final class ClaudeBodyTest {
             case 2330: return st2330(stage, t, c, h, level, mock);
             case 2331: return st2331(stage, t, c, h, level, mock);
             case 2332: return st2332(stage, t, c, h, level, mock);
+            case 2351: return st2351(stage, t, c, h, level, mock);
             case 2349: return st2349(stage, t, c, h, level, mock);
             case 2350: return st2350(stage, t, c, h, level, mock);
             case 2345: return st2345(stage, t, c, h, level, mock);
@@ -47894,6 +47895,30 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); level.setDayTime(1000);
             for (int x = -24; x <= 40; x++) for (int z = -12; z <= 12; z++) for (int y = -5; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(r != null && !r.startsWith("failed") && (r.contains("shore") || r.contains("open ground") || r.contains("crafted")), "afloat in deep water, a table on him: craft furnace " + r + " (" + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
+            nsHome(c, h, level); pass(stage, t, r);
+        }
+        return true;
+    }
+    /** Stage 2351 (World 20, 16:01 12-13: "find_stronghold -> failed: 81 steps down and no stone bricks (at 1246, -6, 1040)", the stronghold's top at y -28 under that spot; then a new staircase from the top, stopped the same way, three times). 81 steps down his staircase from y 100, at y 19 with a stronghold's bricks at y 8 under him: the staircase goes on down. */
+    private static boolean st2351(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(15600, 100, 8300), me = new BlockPos(o.getX(), 19, o.getZ());
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); com.claudemod.entity.life.EyeHunt.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) { for (int y = 0; y <= 99; y++) level.setBlock(new BlockPos(o.getX() + x, y, o.getZ() + z), y == 8 ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2); for (int y = 100; y <= 104; y++) level.setBlock(new BlockPos(o.getX() + x, y, o.getZ() + z), Blocks.AIR.defaultBlockState(), 2); }
+            level.setBlock(me, Blocks.AIR.defaultBlockState(), 2); level.setBlock(me.above(), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        if (t[0] < 20) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 20) {
+            var tag = new net.minecraft.nbt.CompoundTag(); tag.putLong("digAt", o.asLong()); tag.putLong("spot", o.asLong()); tag.putLong("stepAt", me.asLong()); tag.putString("dig", "north"); tag.putInt("steps", 81);
+            com.claudemod.entity.life.EyeHunt.load(c, tag); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "find_stronghold", "stronghold", 1);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.EyeHunt.reset(c);
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) for (int y = 0; y <= 104; y++) level.setBlock(new BlockPos(o.getX() + x, y, o.getZ() + z), Blocks.AIR.defaultBlockState(), 2);
+            check(r != null && !r.startsWith("failed"), "81 steps down from y 100, the stronghold's bricks 11 under him: given up: " + r);
             nsHome(c, h, level); pass(stage, t, r);
         }
         return true;

@@ -287,8 +287,8 @@ public final class EyeHunt {
             return "done: broke into the stronghold, " + level.getBlockState(q).getBlock().getName().getString().toLowerCase() + " at " + h.found.toShortString() + " (" + h.steps + " steps down)";
         }
         if (h.steps > 0 && horiz(Vec3.atCenterOf(f), Vec3.atCenterOf(h.stepAt != null ? h.stepAt : h.digAt)) > 6 + 3 && restartAtSpot(g, h, f, "he's away from his staircase")) { g.skillQueue.addFirst(again); return "back to the eye's spot to dig down there"; } // (the planner's "explore" took him 90 blocks off up a new stair; the next run dug on from there)
-        if ((h.steps > 80 + h.shore || f.getY() <= level.getMinBuildHeight() + 5) && restartAtSpot(g, h, f, "no bricks in " + h.steps + " steps")) { g.skillQueue.addFirst(again); return "back to the eye's spot to dig down there"; }
-        if (h.steps > 80 + h.shore || f.getY() <= level.getMinBuildHeight() + 5) { String why = "failed: " + h.steps + " steps down and no stone bricks (at " + f.toShortString() + ")"; h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; return why; } // (the dig given up starts over on the next try: kept, every find_stronghold after it failed at once with the same 127 steps, live 16:02 12-09)
+        if ((h.steps > stairCap(level, h) || f.getY() <= level.getMinBuildHeight() + 5) && restartAtSpot(g, h, f, "no bricks in " + h.steps + " steps")) { g.skillQueue.addFirst(again); return "back to the eye's spot to dig down there"; }
+        if (h.steps > stairCap(level, h) || f.getY() <= level.getMinBuildHeight() + 5) { String why = "failed: " + h.steps + " steps down and no stone bricks (at " + f.toShortString() + ")"; h.digAt = null; h.steps = 0; h.stepAt = null; h.shore = 0; return why; } // (the dig given up starts over on the next try: kept, every find_stronghold after it failed at once with the same 127 steps, live 16:02 12-09)
         if (h.fromDry && h.wetSeen) h.tunnelY = Math.min(h.tunnelY, Math.max(level.getMinBuildHeight() + 6, h.wetY - 6)); // (the tunnel 6 under the lowest water met so far: deep water across his level ahead lowers it, and he steps on down under it, as a player does; live 16:01 12-09 at y 45 it closed the way north and he went back and forth east and west, 82 "steps" in one place, stage 1977)
         boolean across = h.shore > 0 && h.spot != null && horiz(Vec3.atCenterOf(f), Vec3.atCenterOf(h.spot)) > 6; // (from the shore: on toward the spot, level once under the sea floor; the spiral at the spot)
         if (h.fromDry && h.shore > 0 && !across && h.digAt != null && !h.digAt.equals(h.goodStart)) { h.goodStart = h.digAt.immutable(); ClaudeMod.LOGGER.info("[Claude eye] the tunnel from {} got under the water to the eye's spot: that start kept for another try (EyeHunt)", h.goodStart.toShortString()); }
@@ -348,6 +348,13 @@ public final class EyeHunt {
     }
 
     /** The staircase ended away from where the eye went down (the old straight one ran 71 blocks off it, live 00:24): back to the spot, a fresh spiral from there. Once only (steps reset; the spot is kept). */
+    /**
+     * The steps a staircase gets before it's given up: down from where it began to the bottom of the world (a stronghold's top sits
+     * anywhere from there up to y 53: vanilla puts it below sea level at random), and eye.stair_slack_steps for steps across. Was a
+     * flat 80: World 20, 16:01 12-13, "81 steps down and no stone bricks (at 1246, -6, 1040)" with the stronghold's top at y -28
+     * under that spot, then a new staircase from the top, stopped the same way, three times (stage 2351).
+     */
+    static int stairCap(ServerLevel level, Hunt h) { return (h.digAt == null ? 80 : Math.max(0, h.digAt.getY() - (level.getMinBuildHeight() + 5))) + (int) Weights.w("eye.stair_slack_steps", 20) + h.shore; }
     static boolean restartAtSpot(ClaudeEntity g, Hunt h, BlockPos f, String why) {
         if (h.spot == null && h.digAt != null) h.spot = h.digAt.immutable(); // (the staircase began at the eye's spot; h.spot stays null when his pickup reflex took the eye first, and the restart never fired, live 00:26)
         if (h.spot == null || h.shore > 0 || horiz(Vec3.atCenterOf(f), Vec3.atCenterOf(h.spot)) <= 6) return false; // (dug to from the shore: back at the spot is the sea)

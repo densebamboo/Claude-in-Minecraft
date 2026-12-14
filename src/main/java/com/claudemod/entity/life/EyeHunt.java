@@ -47,6 +47,7 @@ public final class EyeHunt {
         int shore, tunnelY; BlockPos stepAt; // (the stronghold under the sea: dug to from the shore, level under its floor)
         boolean wetSeen, fromDry; int wetY, shoreMin; BlockPos prevAt; BlockPos goodStart; final List<BlockPos> badStarts = new ArrayList<>(); // (goodStart: the dry start whose tunnel reached the spot; badStarts: dry starts that flooded at once, left for good; stage 1981) // (prevAt: the cell his last step left, so a dry way never takes him straight back into it) // (the water his staircase met, its lowest cell; the stronghold under water too much for his stone: dug to from dry ground shoreMin+ off, level under that water, stage 1976)
         boolean viaTried, viaKit; // (the Nether way: taken once a hunt; its kit asked for once)
+        BlockPos viaSaid; // (the estimate the walk-over-Nether choice was last said for: once an estimate)
     }
     private static Map<UUID, Hunt> hunts; // per bot (static: fields added live start null)
     static Hunt hunt(ClaudeEntity g) { if (hunts == null) hunts = new HashMap<>(); return hunts.computeIfAbsent(g.getUUID(), k -> new Hunt()); }
@@ -176,7 +177,7 @@ public final class EyeHunt {
         int obs = g.inventory.count(x -> x.is(Items.OBSIDIAN)); boolean lighter = g.inventory.count(x -> x.is(Items.FLINT_AND_STEEL) || x.is(Items.FIRE_CHARGE)) > 0;
         boolean kit = obs >= 10 && lighter;
         double cost = pd + horiz(Vec3.atCenterOf(ne), Vec3.atCenterOf(to)) * com.claudemod.entity.nav.NetherRoute.offRoad(g) + 100 + (kit ? 0 : 300); // (+100: the frame and two crossings; +300: the kit got first)
-        if (cost >= toEst) return null;
+        if (cost >= toEst) { if (h.viaSaid == null || !h.viaSaid.equals(est)) { h.viaSaid = est.immutable(); ClaudeMod.LOGGER.info("[Claude eye] estimate {} is {} off: walking; the Nether way by portal #{} {} off prices {} (its {} in the Nether x{} the Nether's off-road, the frame and two crossings 100{}) (EyeHunt.viaNether)", est.toShortString(), (int) toEst, p.id, (int) pd, (int) cost, (int) horiz(Vec3.atCenterOf(ne), Vec3.atCenterOf(to)), String.format("%.1f", com.claudemod.entity.nav.NetherRoute.offRoad(g)), kit ? "" : ", the kit got first 300: " + obs + " obsidian of 10, lighter " + lighter); } return null; } // (a silent path is a bug: World 20 walked 1,451 blocks at 15:45 12-13 and nothing said why)
         if (!kit) {
             if (h.viaKit) { ClaudeMod.LOGGER.info("[Claude eye] the Nether way to {} would save {} blocks but the kit didn't come ({} obsidian of 10, lighter {}): walking (EyeHunt.viaNether)", est.toShortString(), (int) (toEst - cost), obs, lighter); return null; }
             h.viaKit = true; g.skillQueue.addFirst(again);

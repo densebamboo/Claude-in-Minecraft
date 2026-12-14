@@ -13802,7 +13802,7 @@ public final class ClaudeBodyTest {
             net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(me.getX(), me.getY(), me.getZ() - 100), b = new net.minecraft.world.phys.Vec3(me.getX(), me.getY(), me.getZ() + 100);
             com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(a, Math.atan2(100, 1200), a, false)); // (both lines cross 1,200 east of him)
             com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(b, Math.atan2(-100, 1200), b, false));
-            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 4)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 4)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); // (the pick every run has by now: by hand the Nether leg priced as netherrack dug by hand, ~26x a walk, and walking won)
             var st = new com.claudemod.entity.life.Skills.Step("find_stronghold", "", 1);
             String said = com.claudemod.entity.life.EyeHunt.skill(c, mock[0], level, st);
             var next = c.skillQueue.peekFirst(); Task go = c.tasks.peekFirst();
@@ -13812,7 +13812,7 @@ public final class ClaudeBodyTest {
                 com.claudemod.entity.life.EyeHunt.reset(c); c.tasks.clear(); c.skillQueue.clear();
                 com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(a, Math.atan2(100, 1200), a, false));
                 com.claudemod.entity.life.EyeHunt.testThrow(c, new com.claudemod.entity.life.EyeHunt.Throw(b, Math.atan2(-100, 1200), b, false));
-                c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 4)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 4)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+                c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_EYE, 4)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 4)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
                 saidKit = com.claudemod.entity.life.EyeHunt.skill(c, mock[0], level, st);
                 var k = c.skillQueue.peekFirst(); in = k != null && k.skill().equals("make_obsidian") && k.count() == 6;
             }

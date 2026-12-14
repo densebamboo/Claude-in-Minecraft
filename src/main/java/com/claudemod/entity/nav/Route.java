@@ -112,17 +112,24 @@ public final class Route {
      * chest 65-75 off, "back along his trail ... (676 steps)", then 854, 1088, 1186, the queue at 258 and 322; stage 2379).
      * Newest first, as {@link #wayBack}; with no goal on the trail, the trail as it was.
      */
-    public static List<BlockPos> shortcut(List<BlockPos> back, java.util.function.Predicate<BlockPos> goal) {
+    public static List<BlockPos> shortcut(List<BlockPos> back, java.util.function.Predicate<BlockPos> goal) { return shortcut(back, goal, q -> false); }
+    /** Lava in or beside a cell, feet or head (it may have run there since he passed, D2D 12:17): no step of a way back. */
+    public static boolean nearLava(net.minecraft.world.level.Level lv, BlockPos q) {
+        for (BlockPos c0 : new BlockPos[] {q, q.above()}) { if (lv.getFluidState(c0).is(net.minecraft.tags.FluidTags.LAVA)) return true; for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(c0.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) return true; }
+        return false;
+    }
+    /** As {@link #shortcut(List, java.util.function.Predicate)}, never by a cell {@code avoid} holds (lava by it), his own first cell aside; an empty list when no way over his trail reaches {@code goal}: the walker's way out (WorkGoal.wayOut) and his way back into his mine (ClaudeLife.bpWalkTo) read his trail the one way (World 21 05:01: one said "none joins the open sky", the other walked it 676 steps). */
+    public static List<BlockPos> shortcut(List<BlockPos> back, java.util.function.Predicate<BlockPos> goal, java.util.function.Predicate<BlockPos> avoid) {
         if (back.isEmpty()) return back;
         Map<BlockPos, Integer> idx = new HashMap<>(); for (int i = 0; i < back.size(); i++) idx.put(back.get(i), i); Map<BlockPos, BlockPos> prev = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
         BlockPos start = back.get(0).immutable(); q.add(start); prev.put(start, start);
         while (!q.isEmpty()) {
             BlockPos p = q.poll();
             if (goal.test(p)) { List<BlockPos> out = new ArrayList<>(); for (BlockPos c = p; ; c = prev.get(c)) { out.add(c); if (c.equals(start)) break; } java.util.Collections.reverse(out); return out; }
-            Integer pi = idx.get(p); if (pi != null && pi + 1 < back.size()) { BlockPos nx = back.get(pi + 1).immutable(); if (!prev.containsKey(nx)) { prev.put(nx, p); q.add(nx); } } // (the next cell back as he walked it: a gap in his trail, a climb or a drop it didn't keep, joined as the trail joins it)
-            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) { if (!idx.containsKey(n) || prev.containsKey(n)) continue; BlockPos ni = n.immutable(); prev.put(ni, p); q.add(ni); }
+            Integer pi = idx.get(p); if (pi != null && pi + 1 < back.size()) { BlockPos nx = back.get(pi + 1).immutable(); if (!prev.containsKey(nx) && !avoid.test(nx)) { prev.put(nx, p); q.add(nx); } } // (the next cell back as he walked it: a gap in his trail, a climb or a drop it didn't keep, joined as the trail joins it)
+            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) { if (!idx.containsKey(n) || prev.containsKey(n) || avoid.test(n)) continue; BlockPos ni = n.immutable(); prev.put(ni, p); q.add(ni); }
         }
-        return back;
+        return new ArrayList<>(); // (no way over his trail to it)
     }
     public static List<BlockPos> wayBack(ClaudeEntity g, int ticks) {
         List<BlockPos> out = new ArrayList<>(); var m = trail.get(g.getUUID()); if (m == null) return out;

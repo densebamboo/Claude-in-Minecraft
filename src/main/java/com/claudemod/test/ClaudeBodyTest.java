@@ -48153,6 +48153,7 @@ public final class ClaudeBodyTest {
             check(!out, "a walk to a pocket 32 across and 28 below in the rock: back up toward the surface for it: " + why);
             check(stage[0] != 2385 || s2384Air >= 200, "on a 2-deep pool's floor, his head under: kept down there (a player swims up or steps out at once): " + why);
             check(s2384Min <= 12, "a walk to a pocket 32 across and 28 below in the rock: not there in 2 min (48 off at the start): " + why);
+            check(secs <= 70, "a walk to a pocket 32 across and 28 below in the rock: slower than a player's 45 blocks of dig (70 s): " + why); // (main 99 s: 45 s bobbing at the 1-deep pool's edge, "in the air ... planned once he's landed", never landing)
             nsHome(c, h, level); pass(stage, t, why);
         }
         return true;

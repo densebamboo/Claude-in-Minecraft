@@ -1725,9 +1725,9 @@ public class WorkGoal extends Goal {
             BlockPos mid = null;
             for (double ang : new double[] {0, 40, -40, 80, -80}) { // straight at it first; a hop that just failed: one off to the side instead
                 double r = Math.toRadians(ang), dx = (hx * Math.cos(r) - hz * Math.sin(r)) / hd, dz = (hx * Math.sin(r) + hz * Math.cos(r)) / hd;
-                int x = (int) Math.floor(g.getX() + dx * 20), z = (int) Math.floor(g.getZ() + dz * 20);
+                int hr = underRockWalk(pos) ? 10 : 20; int x = (int) Math.floor(g.getX() + dx * hr), z = (int) Math.floor(g.getZ() + dz * hr); // (under the rock a leg of 10: a 20-block dig ran past the planner's 500 ms on a busy server, or its way stepped through a pool's water cell, bobbed there and had its plug refused, 45 s a block off; stage 2384)
                 BlockPos m = roofed ? com.claudemod.entity.life.FortressScout.alongRay(g, (ServerLevel) g.level(), Math.atan2(dz, dx), 20) // under a roof: ground at his height 20 out, never the roof, lava or fire
-                        : underRockWalk(pos) ? new BlockPos(x, (int) Math.floor(g.getY() + (pos.getY() - g.getY()) * Math.min(1, 20.0 / hd)), z) // (under the rock both: 20 out along the line, as far down toward it as that is: his planner digs there, stage 2384)
+                        : underRockWalk(pos) ? new BlockPos(x, (int) Math.floor(g.getY() + (pos.getY() - g.getY()) * Math.min(1, (double) hr / hd)), z) // (under the rock both: 10 out along the line, as far down toward it as that is: his planner digs there, stage 2384)
                         : new BlockPos(x, g.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
                 if (m == null || m.distSqr(pos) <= 6 * 6) continue; /* (no ground that way, or the hop is the goal itself: live 23:56 "long walk to -450 49 57: hopping to -450 49 57 first" every 2 s) */
                 Integer failed = null;

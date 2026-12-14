@@ -11554,6 +11554,7 @@ public final class ClaudeBodyTest {
             case 2332: return st2332(stage, t, c, h, level, mock);
             case 2352: return st2352(stage, t, c, h, level, mock);
             case 2353: return st2353(stage, t, c, h, level, mock);
+            case 2356: return st2356(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -13744,10 +13745,10 @@ public final class ClaudeBodyTest {
             String q0 = String.valueOf(c.skillQueue);
             c.skillQueue.clear(); c.getInventory().add(new ItemStack(Items.FURNACE));
             com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
-            boolean withFurnace = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().equals("iron_boots"));
+            boolean withFurnace = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && java.util.Set.of("iron_boots", "bucket").contains(s.target())); // (more than the 1 ingot buys: the raw counted; by worth per ingot the bucket may come before the boots, stage 2356)
             c.myStations.remove(far); level.setBlock(far, Blocks.AIR.defaultBlockState(), 2); c.skillQueue.clear(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, ItemStack.EMPTY);
             check(!queued, "4 raw iron that smelt sends 44 home counted as ingots: queued " + q0 + " (the craft fails missing iron_ingot)");
-            check(withFurnace, "a furnace on him, 1 ingot + 4 raw: no iron_boots queued (the raw smelts right here)");
+            check(withFurnace, "a furnace on him, 1 ingot + 4 raw: no iron_boots or bucket queued (the raw smelts right here): " + c.skillQueue);
             c.tasks.clear(); c.dropCurrent = true; pass(stage, t, "raw iron counts for armor only where it smelts");
         }
         return true;
@@ -47992,6 +47993,26 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2356 (World 21, 00:21 12-14: first iron at 0:29, dead at 0:34 to a creeper in a tunnel with no shield; his 3 ingots had gone to the pick): 3 iron, a stone pick and sword, no shield: the first round makes the shield (1 ingot against creepers and skeletons at once), the pick when the 4th comes. */
+    private static boolean st2356(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; }
+        if (t[0] == 10) {
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 12)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 3));
+            c.skillQueue.clear(); c.commandActive = false; c.lastStep = null; c.setHealth(20f);
+            com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
+            String q3 = String.valueOf(c.skillQueue); boolean shield3 = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().equals("shield"));
+            c.skillQueue.clear(); c.getInventory().add(new ItemStack(Items.IRON_INGOT));
+            com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level);
+            String q4 = String.valueOf(c.skillQueue); boolean sword3 = q3.contains("iron_sword"); boolean both4 = c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().equals("shield")) && c.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && s.target().equals("iron_pickaxe"));
+            c.skillQueue.clear(); c.getInventory().clearContent(); c.tasks.clear(); c.dropCurrent = true;
+            check(shield3, "3 iron, no shield: the first round made " + q3 + ", no shield");
+            check(both4, "4 iron, no shield, a stone pick: " + q4 + " (want the shield and the iron pick)");
+            check(!sword3, "3 iron: an iron sword over his stone one (as many swings a kill) took the pick's 2 ingots: " + q3);
+            pass(stage, t, "3 iron: " + q3 + "; 4 iron: " + q4);
+        }
+        return true;
+    }
     /** Stage 2355 (the user 12-14: "He shouldn't know where all the chests are, but he should know where chests can be"): a ruined portal's broken frame 30 off his walk with no chest by it (as some have none): he goes over and looks, as a player who can't see in from the path does, finds nothing and walks on to where he was going. */
     private static boolean st2355(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 8700), frame = o.offset(60, 2, 31);

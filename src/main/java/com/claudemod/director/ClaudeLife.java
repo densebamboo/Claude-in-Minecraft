@@ -10145,7 +10145,7 @@ public final class ClaudeLife {
     public static boolean craftToolNow(ClaudeEntity g, BlockState state) { return craftToolNow(g, state, null); }
     /** only: just that tool (the wear rule's stone pick for rock: never an iron or diamond one because the stone one waits on a table). */
     public static boolean craftToolNow(ClaudeEntity g, BlockState state, Item only) {
-        ServerLevel level = (ServerLevel) g.level();
+        ServerLevel level = (ServerLevel) g.level(); toolMiss = null;
         Item[] kinds = state.is(BlockTags.MINEABLE_WITH_AXE) ? AXES : state.is(BlockTags.MINEABLE_WITH_SHOVEL) && !state.requiresCorrectToolForDrops() ? SHOVELS : PICKAXES;
         for (int k = 1; k <= kinds.length; k++) { // the cheapest that does the job (stone, then iron...), wooden only as a last resort
             int i = k % kinds.length;
@@ -10163,7 +10163,8 @@ public final class ClaudeLife {
                 return false;
             }
             Crafting.Result cr = Crafting.craft(level, g.inventory, kinds[i], kinds[i] == Items.STONE_PICKAXE ? (int) com.claudemod.entity.life.Weights.w("tools.stone_pick_handful", 3) : 1, table); // stone picks by the handful (the user: strip mining is for mass-made stone picks; the iron one is kept for ore till there's a diamond one)
-            if (cr.made() == 0) ClaudeMod.LOGGER.info("[Claude life] couldn't make a {} on the spot: table {}, missing {}", Crafting.name(kinds[i]), table, cr.missing());
+            if (cr.made() == 0 && Crafting.ROOM.equals(cr.missing())) { dumpJunk(g); cr = Crafting.craft(level, g.inventory, kinds[i], kinds[i] == Items.STONE_PICKAXE ? (int) com.claudemod.entity.life.Weights.w("tools.stone_pick_handful", 3) : 1, table); } // a full pack, not a missing stick: a slot freed (his junk), then the craft (live 17:10 12-13 World 20: "missing stick" with 32 logs and 0 free slots, the table walked to again and again; stage 2358)
+            if (cr.made() == 0) { toolMiss = Crafting.ROOM.equals(cr.missing()) ? "no free slot in his pack (nothing he'd throw now)" : "missing " + cr.missing(); ClaudeMod.LOGGER.info("[Claude life] couldn't make a {} on the spot: table {}, {}", Crafting.name(kinds[i]), table, toolMiss); }
             if (cr.made() > 0) {
                 String kept = null; for (int j = kinds.length - 1; j > i && kept == null; j--) { Item k0 = kinds[j]; if (g.inventory.count(x -> x.is(k0)) > 0) kept = Crafting.name(k0); } // (a better one on him, kept)
                 String why = kept == null ? "none on him" : "his " + kept + " kept for better work"; // (the truth, not "tool broke": with an iron pick kept for ore he makes stone ones for rock, review 003922-104)
@@ -10176,6 +10177,8 @@ public final class ClaudeLife {
     }
 
     private static java.util.Map<java.util.UUID, Integer> toolWaitLog; // (static: fields added live start null)
+    /** Why craftToolNow's last craft failed (null: it didn't, or nothing was tried): WorkGoal prices the stone pick out on it for a while. */
+    public static String toolMiss;
     private static java.util.Map<java.util.UUID, Integer> toolWaitLog() { if (toolWaitLog == null) toolWaitLog = new java.util.HashMap<>(); return toolWaitLog; }
     /** A crafting table already on its way in his queue: one going down, or the walk to one. */
     static boolean tableOnItsWay(ClaudeEntity g, ServerLevel level) {
@@ -10307,7 +10310,7 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.info("[Claude skill] could not make a crafting table: missing {}", r.missing());
                 boolean askedCraft = g.lastStep != null && g.lastStep.skill().equals("craft"); // (his step in hand is a craft: the table's chain is part of it, wood fetched however it comes)
                 boolean woodStored = !askedCraft && com.claudemod.entity.life.ChestLedger.where(g, level, s0 -> s0.is(ItemTags.LOGS) || s0.is(ItemTags.PLANKS)).stream().anyMatch(sp -> sp.dist() <= 48);
-                if (!askedCraft && !woodStored) { String k0 = "tableNoWood"; Integer said0 = g.attempts.counters.get(k0); if (said0 == null || g.tickCount - said0 > 20 * 60 || g.tickCount < said0) { g.attempts.counters.put(k0, g.tickCount); ClaudeMod.LOGGER.info("[Claude skill] no table for the {}: no planks or logs on him or in his chests, and it's no craft he was asked for: no wood errand for it now, it waits for wood (ClaudeLife.ensureCraftingTable)", Crafting.name(target)); } return false; } // (193: dig_down's craftSwordIfCan queued a crafting table's wood trip mid-mine, and the no-trees scouting behind it walked him off his stairs for 300 s)
+                if (!askedCraft && !woodStored) { String k0 = "tableNoWood"; Integer said0 = g.attempts.counters.get(k0); if (said0 == null || g.tickCount - said0 > 20 * 60 || g.tickCount < said0) { g.attempts.counters.put(k0, g.tickCount); ClaudeMod.LOGGER.info("[Claude skill] no table for the {}: missing {} ({} logs, {} planks on him), none in his chests, and it's no craft he was asked for: no wood errand for it now, it waits for wood (ClaudeLife.ensureCraftingTable)", Crafting.name(target), r.missing(), g.inventory.count(t -> t.is(ItemTags.LOGS)), g.inventory.count(t -> t.is(ItemTags.PLANKS))); } return false; } // (193: dig_down's craftSwordIfCan queued a crafting table's wood trip mid-mine, and the no-trees scouting behind it walked him off his stairs for 300 s)
                 if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("craft") && s0.target().equals("crafting_table"))) { // a table's planks come from his logs, his chest's or a tree, like any craft's (the craft skill fetches them): then the craft again (17:27 "could not make a crafting table" every 5 s, no planks on him, logs in his chest)
                     g.skillQueue.addFirst(new Skills.Step("craft", Crafting.name(target), 1)); g.skillQueue.addFirst(new Skills.Step("craft", "crafting_table", 1));
                     ClaudeMod.LOGGER.info("[Claude skill] a crafting table first (its planks fetched), then the {} again", Crafting.name(target));

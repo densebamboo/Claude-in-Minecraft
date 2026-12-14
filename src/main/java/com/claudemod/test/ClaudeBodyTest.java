@@ -11533,6 +11533,9 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2357: return st2357(stage, t, c, h, level, mock);
+            case 2358: return st2358(stage, t, c, h, level, mock);
+            case 2359: return st2359(stage, t, c, h, level, mock);
             case 2328: return st2328(stage, t, c, h, level, mock);
             case 2324: return st2324(stage, t, c, h, level, mock);
             case 2325: return st2325(stage, t, c, h, level, mock);
@@ -48835,6 +48838,102 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** The live pack of 17:10 12-13 World 20 (0 free slots, logs but no sticks or planks), in 36 slots. */
+    private static void s2357Pack(ClaudeEntity c) {
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        net.minecraft.world.item.Item[] one = {Items.DIAMOND_PICKAXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.BOW, Items.WATER_BUCKET, Items.OAK_BOAT, Items.GOLDEN_BOOTS};
+        for (net.minecraft.world.item.Item it : one) c.getInventory().add(new ItemStack(it));
+        Object[][] st = {{Items.BIRCH_LOG, 10}, {Items.OAK_LOG, 22}, {Items.ENDER_EYE, 13}, {Items.COOKED_BEEF, 6}, {Items.COOKED_COD, 4}, {Items.COOKED_PORKCHOP, 5}, {Items.SALMON, 1}, {Items.ARROW, 35}, {Items.COBBLESTONE, 64}, {Items.COBBLESTONE, 64},
+            {Items.DIRT, 32}, {Items.GRANITE, 20}, {Items.SAND, 21}, {Items.FLINT, 5}, {Items.GOLD_NUGGET, 14}, {Items.GUNPOWDER, 1}, {Items.LEATHER, 3}, {Items.STRING, 1}, {Items.RAW_GOLD, 2}, {Items.RAW_IRON, 1}, {Items.REDSTONE, 5}, {Items.LAPIS_LAZULI, 25},
+            {Items.CRIMSON_STEM, 4}, {Items.WARPED_STEM, 4}, {Items.WARPED_ROOTS, 7}, {Items.WARPED_NYLIUM, 1}, {Items.TUFF, 2}, {Items.DIORITE, 19}};
+        for (Object[] s : st) c.getInventory().items.set(c.getInventory().getFreeSlot(), new ItemStack((net.minecraft.world.item.Item) s[0], (Integer) s[1]));
+    }
+    private static int s2357At; private static int s2357Stone;
+    /** Stage 2357 (live 17:05-17:25 12-13 World 20, find_stronghold, "digging a staircase down to the stronghold (step 81, y -19)"): 2 diamond picks, a full pack (logs, no sticks), his table 6 off; the stone-picks-for-rock rule sent him to the table for a stone pick before each deepslate cut, the craft failed on room ("missing stick"), and no step was dug for 15+ min. On the dragon run's last leg his picks' 3,000 uses outlast the run: his diamond pick cuts the staircase's 2 steps (6 deepslate) at once, no stone pick made. */
+    private static boolean st2357(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(7, 8, 6));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); s2357At = -1; s2357Stone = 0; level.setDayTime(6000); c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            for (int x = -7; x <= 4; x++) for (int z = -2; z <= 2; z++) for (int y = -4; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.DEEPSLATE.defaultBlockState(), 2);
+            for (int x = -5; x <= 0; x++) for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 2); /* his cell and the way back to his table */
+            level.setBlock(o.offset(-6, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState(), 2); /* his table 6 off, as live */
+            s2357Pack(c);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.playerGoal = "kill the ender dragon"; c.lastStep = new com.claudemod.entity.life.Skills.Step("find_stronghold", "stronghold", 1, "");
+        }
+        if (t[0] == 20) { check(c.getInventory().getFreeSlot() < 0, "setup: his pack has a free slot");
+            for (int k = 1; k <= 2; k++) { c.tasks.add(new Task.Break(o.offset(k, 2 - k, 0))); c.tasks.add(new Task.Break(o.offset(k, 1 - k, 0))); c.tasks.add(new Task.Break(o.offset(k, -k, 0))); c.tasks.add(new Task.GoTo(o.offset(k, -k, 0), 0.3)); } } /* EyeHunt.dig's two steps: three cells cut, then the step down */
+        int left = 0; if (t[0] > 20) for (int k = 1; k <= 2; k++) for (int y = -k; y <= 2 - k; y++) if (!level.getBlockState(o.offset(k, y, 0)).isAir()) left++;
+        if (t[0] > 20) s2357Stone = Math.max(s2357Stone, c.inventory.count(x -> x.is(Items.STONE_PICKAXE)));
+        if (t[0] > 20 && s2357At < 0 && left == 0) s2357At = t[0] - 20;
+        if (t[0] > 20 && (s2357At >= 0 || t[0] == 20 + 400)) {
+            int wear = 0; for (int i = 0; i < c.inventory.items.getContainerSize(); i++) { ItemStack s = c.inventory.items.getItem(i); if (s.is(Items.DIAMOND_PICKAXE)) wear += s.getDamageValue(); }
+            String q = c.currentTask + " " + c.tasks; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); c.playerGoal = ""; c.lastStep = null;
+            for (int x = -7; x <= 4; x++) for (int z = -2; z <= 2; z++) for (int y = -4; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            flatBox(h); BlockPos home = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(home.getX() + 0.5, home.getY(), home.getZ() + 0.5); c.getInventory().clearContent();
+            check(s2357At >= 0, left + " of the staircase's 6 deepslate still standing after 20 s (stone picks made " + s2357Stone + ", " + q + ")");
+            check(s2357Stone == 0, "a stone pick made on the dragon run's last leg with 2 diamond picks on him (" + s2357Stone + ")");
+            check(s2357At <= 200, "the staircase's 2 steps took " + s2357At + " ticks (10 s at most)");
+            check(wear >= 6, "the diamond picks worn " + wear + " for 6 deepslate");
+            pass(stage, t, "the stronghold staircase's 6 deepslate cut with his diamond pick in " + s2357At + " ticks, no stone pick, wear " + wear);
+        }
+        return true;
+    }
+    /** Stage 2358 (live 16:29-16:41 and 17:10 12-13 World 20): 0 free slots, birch and oak logs on him, no sticks or planks: the planks' craft failed on room and the craft said "missing oak_planks (or similar)" / "missing stick", then "no planks or logs on him". The craft says room, and craftToolNow frees a slot (his junk) and makes the stone pick at his table. */
+    private static boolean st2358(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(7, 2, 7));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); level.setDayTime(6000); c.prefs.put("stay_close", "no"); c.playerGoal = ""; c.lastStep = null; }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            flatBox(h); level.setBlock(o.offset(1, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
+            s2357Pack(c);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) {
+            check(c.getInventory().getFreeSlot() < 0, "setup: his pack has a free slot"); int logs0 = c.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS));
+            var rt = com.claudemod.entity.life.Crafting.craft(level, c.inventory, Items.CRAFTING_TABLE, 1, false);
+            var rp = com.claudemod.entity.life.Crafting.craft(level, c.inventory, Items.STONE_PICKAXE, 1, true);
+            int logs = c.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS));
+            boolean made = com.claudemod.director.ClaudeLife.craftToolNow(c, Blocks.DEEPSLATE.defaultBlockState(), Items.STONE_PICKAXE);
+            int stone = c.inventory.count(x -> x.is(Items.STONE_PICKAXE));
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); level.setBlock(o.offset(1, 0, 0), Blocks.AIR.defaultBlockState(), 2);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(16))) e.discard();
+            c.getInventory().clearContent();
+            check(rt.made() == 0 && String.valueOf(rt.missing()).contains("room"), "a table's craft with 32 logs and a full pack said: missing " + rt.missing() + " (not the room it lacks)");
+            check(rp.made() == 0 && String.valueOf(rp.missing()).contains("room"), "a stone pick's craft with 32 logs, 128 cobble and a full pack said: missing " + rp.missing() + " (not the room it lacks)");
+            check(logs == logs0, "the failed crafts changed his pack: " + logs + " logs, not " + logs0);
+            check(made && stone > 0, "craftToolNow at his table with a full pack of junk: made " + made + ", stone picks " + stone + " (no slot freed for it)");
+            pass(stage, t, "a full pack's crafts say room; at his table a slot freed and " + stone + " stone pick(s) made");
+        }
+        return true;
+    }
+    private static int s2359At;
+    /** Stage 2359 (the user's rule kept, stage 2357's other side): off the dragon run, his table beside him, room in his pack, 2 diamond picks, cobble and sticks: stone picks for rock, the diamond ones unworn. */
+    private static boolean st2359(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(7, 2, 7));
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); s2359At = -1; level.setDayTime(6000); c.prefs.put("stay_close", "no"); c.playerGoal = ""; c.lastStep = null; }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            flatBox(h); level.setBlock(o.offset(-1, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
+            for (int z = -1; z <= 1; z++) level.setBlock(o.offset(2, 0, z), Blocks.DEEPSLATE.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.STICK, 8)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 20) for (int z = -1; z <= 1; z++) c.tasks.add(new Task.Break(o.offset(2, 0, z)));
+        int left = 0; if (t[0] > 20) for (int z = -1; z <= 1; z++) if (!level.getBlockState(o.offset(2, 0, z)).isAir()) left++;
+        if (t[0] > 20 && s2359At < 0 && left == 0) s2359At = t[0] - 20;
+        if (t[0] > 20 && (s2359At >= 0 || t[0] == 20 + 400)) {
+            int wear = 0; for (int i = 0; i < c.inventory.items.getContainerSize(); i++) { ItemStack s = c.inventory.items.getItem(i); if (s.is(Items.DIAMOND_PICKAXE)) wear += s.getDamageValue(); }
+            int stone = c.inventory.count(x -> x.is(Items.STONE_PICKAXE)); String q = c.currentTask + " " + c.tasks;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.remove("stay_close"); flatBox(h); c.getInventory().clearContent();
+            check(s2359At >= 0, left + " of the 3 deepslate still standing after 20 s (" + q + ")");
+            check(stone > 0 && wear == 0, "off the dragon run with his table beside him: stone picks " + stone + ", the diamond picks worn " + wear + " (stone picks for rock)");
+            pass(stage, t, "3 deepslate cut with a stone pick made at his table in " + s2359At + " ticks, the diamond picks unworn");
+        }
+        return true;
+    }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

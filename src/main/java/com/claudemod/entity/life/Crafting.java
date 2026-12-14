@@ -22,6 +22,8 @@ public final class Crafting {
 
     /** Outcome of one attempt: how many were made, or what was missing. */
     public record Result(int made, String missing, boolean needsTable) {}
+    /** The lack when the pack has no free slot for what a craft (or its planks or sticks) would make. */
+    public static final String ROOM = "room in my pack (it's full)";
 
     public static Result craft(Level level, ClaudeInventory inv, Item target, int count, boolean hasTable) {
         String had = count == 1 ? Watchdog.dupHeld(inv, target) : null; // (a tool or station he already carries in good shape: DUP_CRAFT once made)
@@ -67,7 +69,7 @@ public final class Crafting {
                 int have = inv.count(ing::test);
                 int want = (int) needed.stream().filter(o -> o == ing || sameAs(o, ing)).count();
                 if (have >= want) continue;
-                boolean madeOne = false;
+                boolean madeOne = false, roomShort = false; // (roomShort: an intermediate he had everything for but a slot; live 17:10 12-13 World 20: 32 logs, 0 free slots, "missing stick" and "missing oak_planks (or similar)"; stage 2358)
                 if (depth < 3) {
                     for (ItemStack option : ing.getItems()) {
                         Item sub = option.getItem();
@@ -76,7 +78,8 @@ public final class Crafting {
                         subPath.add(sub);
                         while (inv.count(ing::test) < want) {
                             int before = inv.count(ing::test);
-                            if (craftOnce(level, inv, sub, hasTable, depth + 1, subPath).made() == 0) break;
+                            Result sr = craftOnce(level, inv, sub, hasTable, depth + 1, subPath);
+                            if (sr.made() == 0) { if (ROOM.equals(sr.missing())) roomShort = true; break; }
                             madeOne = true;
                             if (inv.count(ing::test) <= before) break; // no net gain: a conversion loop, stop
                         }
@@ -85,7 +88,7 @@ public final class Crafting {
                 }
                 if (inv.count(ing::test) < want) {
                     ok = false;
-                    lacks.add(describe(ing) + (madeOne ? " (made some, not enough)" : ""));
+                    lacks.add(roomShort ? ROOM : describe(ing) + (madeOne ? " (made some, not enough)" : ""));
                     break;
                 }
             }
@@ -101,12 +104,12 @@ public final class Crafting {
             }
             ItemStack rest = inv.add(out);
             for (ItemStack s : stays) if (rest.isEmpty()) rest = inv.add(s);
-            if (!rest.isEmpty()) { inv.restore(was); return new Result(0, "room in my pack (it's full)", false); }
+            if (!rest.isEmpty()) { inv.restore(was); return new Result(0, ROOM, false); }
             com.claudemod.entity.life.Watchdog.noteMade(inv.player());
             return new Result(out.getCount(), null, false);
         }
         if (tableProblem) return new Result(0, "a crafting table nearby", true); // a recipe he has everything for but the 3x3: the table is the lack
-        return new Result(0, lacks.isEmpty() ? "ingredients" : String.join(" or ", lacks), false);
+        return new Result(0, lacks.isEmpty() ? "ingredients" : lacks.contains(ROOM) ? ROOM : String.join(" or ", lacks), false); // (a slot is the lack when one way had all but room: the stick's bamboo way read "room or bamboo")
     }
 
     private static boolean sameAs(Ingredient a, Ingredient b) {

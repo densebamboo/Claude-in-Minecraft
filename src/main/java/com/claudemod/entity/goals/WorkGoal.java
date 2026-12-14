@@ -9354,6 +9354,44 @@ public class WorkGoal extends Goal {
         if (!best.isEmpty()) g.hold(best);
     }
 
+    private int stoneNoAt = -1, pickSaidAt; private String stoneNoWhy;
+    /**
+     * The stone pick for rock (the user: stone picks for all rock, the good pick kept for ore), priced against the pick he holds, per
+     * stone pick's life of uses: its getting (his table's walk, or one made; a slot freed; the craft) and its slower digs, against his
+     * pick's wear at what a new one costs him (tools.diamond_pick_rebuy_s, tools.iron_pick_rebuy_s). On the dragon run's last leg (the
+     * stronghold, its portal, the End) the wear is free while his picks' uses left outlast it (tools.last_leg_uses): the run ends at the
+     * dragon. A stone pick's craft that failed a moment ago is out for a minute, with its reason. Live 17:05-17:25 12-13 World 20: the
+     * stronghold's staircase at y -19, 2 diamond picks, a full pack, his table 6 off and the stone pick's craft failing on room: 15+ min,
+     * no step dug (stage 2357). True: his own pick.
+     * shortcut: the table's walk is straight-line at a sprint over tables within 16; take routeDist and his nook's table if it misprices.
+     */
+    private boolean ownPickBeats(BlockState state, ItemStack pick) {
+        ServerLevel lv = level(); ItemStack stone = new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE); int uses = stone.getMaxDamage(), usesLeft = 0;
+        for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s = g.inventory.items.getItem(i); if (s.getItem() instanceof net.minecraft.world.item.PickaxeItem && !s.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !s.is(net.minecraft.world.item.Items.WOODEN_PICKAXE) && s.isCorrectToolForDrops(state)) usesLeft += s.getMaxDamage() - s.getDamageValue(); }
+        boolean lastLeg = lv.dimension() == net.minecraft.world.level.Level.END || g.lastStep != null && java.util.Set.of("find_stronghold", "light_end_portal", "fight_dragon").contains(g.lastStep.skill()); // (the steps themselves: the planner's goal line read "find the stronghold and light the end portal", no "dragon" in it, live 16:09 12-13)
+        boolean wearFree = lastLeg && usesLeft >= w("tools.last_leg_uses", 400);
+        double rebuy = pick.is(net.minecraft.world.item.Items.DIAMOND_PICKAXE) ? w("tools.diamond_pick_rebuy_s", 1800) : pick.is(net.minecraft.world.item.Items.IRON_PICKAXE) ? w("tools.iron_pick_rebuy_s", 600) : com.claudemod.director.ClaudeLife.worthEach(pick) * w("recovery.trip_s_per_point", 3);
+        double perUse = wearFree ? 0 : rebuy / Math.max(1, pick.getMaxDamage()), hard = state.getBlock().defaultDestroyTime();
+        double slower = Math.max(0, Math.ceil(hard * 30 / Math.max(0.001f, stone.getDestroySpeed(state))) - Math.ceil(hard * 30 / Math.max(0.001f, pick.getDestroySpeed(state)))) / 20.0;
+        String pn = BuiltInRegistries.ITEM.getKey(pick.getItem()).getPath();
+        var own = com.claudemod.entity.life.Decide.Option.of("his " + pn, uses * perUse, wearFree ? "the dragon run's last leg: his picks' " + usesLeft + " uses left outlast it, the wear is free" : uses + " uses' wear at ~" + Math.round(rebuy) + " s a new one");
+        com.claudemod.entity.life.Decide.Option st;
+        int free = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).isEmpty()) free++;
+        boolean wood = g.inventory.count(x -> x.is(net.minecraft.world.item.Items.STICK)) >= 2 || g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS) || x.is(net.minecraft.tags.ItemTags.LOGS)) > 0;
+        BlockPos at = g.blockPosition(), table = null; double near = Double.MAX_VALUE;
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-16, -8, -16), at.offset(16, 8, 16))) if (lv.getBlockState(q).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) { double d = Math.sqrt(q.distSqr(at)); if (d < near) { near = d; table = q.immutable(); } }
+        if (stoneNoAt >= 0 && g.tickCount - stoneNoAt >= 0 && g.tickCount - stoneNoAt < 20 * 60) st = com.claudemod.entity.life.Decide.Option.out("a stone pick", "its craft failed " + (g.tickCount - stoneNoAt) / 20 + " s ago: " + stoneNoWhy);
+        else if (!wood) st = com.claudemod.entity.life.Decide.Option.out("a stone pick", "no sticks and no wood for them on him");
+        else {
+            double tableS = table != null && near <= 5 ? 0 : table != null ? 2 * near / com.claudemod.entity.life.Decide.sprint() : g.inventory.count(x -> x.is(net.minecraft.world.item.Items.CRAFTING_TABLE)) > 0 ? w("station.table_set_s", 3) : w("station.table_make_s", 5);
+            double slotS = free == 0 ? w("tools.free_slot_s", 3) : 0, craftS = w("tools.craft_s", 2);
+            st = com.claudemod.entity.life.Decide.Option.of("a stone pick", tableS + slotS + craftS + uses * slower, (table != null && near <= 5 ? "his table by him" : table != null ? "his table " + (int) near + " off, there and back" : "a table set down here") + (free == 0 ? ", a slot freed first" : "") + ", the craft, " + uses + " digs " + Math.round(slower * 100) / 100.0 + " s slower");
+        }
+        boolean say = pickSaidAt == 0 || g.tickCount - pickSaidAt > 20 * 10 || g.tickCount < pickSaidAt;
+        var best = com.claudemod.entity.life.Decide.choose(g, "tools.pick", "rock " + state.getBlock().getName().getString() + " with " + free + " free slot(s)", say, java.util.List.of(own, st));
+        if (say) pickSaidAt = g.tickCount;
+        return best == own;
+    }
     /** The fastest tool he has for this block in hand (or an empty hand / harmless item when nothing helps). */
     private void equipBestTool(BlockState state) {
         // Pickaxe work: the cheapest pickaxe that still gets the drop (stone for stone, coal, iron; iron only for diamonds,
@@ -9370,9 +9408,11 @@ public class WorkGoal extends Goal {
             // only the good pick left for plain rock (the stone one broke): make a stone one rather than wear the iron down
             if (!pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !pickWooden && g.tickCount % 200 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude tool] rock {} with {}: stone pick does it {}, since retool {}t, materials {}", state.getBlock().getName().getString(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(pick.getItem()).getPath(), new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state), g.tickCount - g.retoolTick, g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS))); // (why the iron pick is on rock: the 01:57 stone pick broke and no new one came)
             if (!pick.isEmpty() && !pick.is(net.minecraft.world.item.Items.STONE_PICKAXE) && !pickWooden
-                    && !race && new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state)) { // no timer: each dig asks again, and the answer follows the state (a table in reach: craft; none: the walk to one goes first, see doBreak) // (a table in reach: craft now, whatever the timer: he walked to the nook table, stood 1 block from it inside the 30 s and walked back on the iron pick)
+                    && !race && new ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE).isCorrectToolForDrops(state)
+                    && !(g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS)) >= 3 && ownPickBeats(state, pick))) { // (a stone pick priced against his own: ownPickBeats) // no timer: each dig asks again, and the answer follows the state (a table in reach: craft; none: the walk to one goes first, see doBreak) // (a table in reach: craft now, whatever the timer: he walked to the nook table, stood 1 block from it inside the 30 s and walked back on the iron pick)
                 g.retoolTick = g.tickCount;
-                if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; } // (a stone pick only: one waiting on a table is no reason for a diamond one)
+                if (com.claudemod.director.ClaudeLife.craftToolNow(g, state, net.minecraft.world.item.Items.STONE_PICKAXE)) { equipBestTool(state); return; }
+                if (com.claudemod.director.ClaudeLife.toolMiss != null) { stoneNoAt = g.tickCount; stoneNoWhy = com.claudemod.director.ClaudeLife.toolMiss; } // (its craft failed: priced out a while, his own pick meanwhile, not the table walked to again and again) // (a stone pick only: one waiting on a table is no reason for a diamond one)
                 if (g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS)) < 3 /* (a stone pick takes 3: live 13:46 12-11 with 2 cobble his new iron pick wore out on netherrack) */ && new ItemStack(net.minecraft.world.item.Items.WOODEN_PICKAXE).isCorrectToolForDrops(state)) { // no stone pick to be had (no cobble or blackstone on him: the Nether): a wooden one for rock it gets, the good pick spared (live 10:21-10:37 12-11: the stone pick broke, the diamond one dug netherrack 16 min, "stone pick does it, materials 0", and wore out; stage 1745)
                     ItemStack wood = g.inventory.find(x -> x.is(net.minecraft.world.item.Items.WOODEN_PICKAXE));
                     if (!wood.isEmpty()) { g.hold(wood); return; }

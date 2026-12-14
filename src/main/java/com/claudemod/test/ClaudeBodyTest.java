@@ -11536,6 +11536,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2360: return st2360(stage, t, c, h, level, mock);
             case 2329: return st2329(stage, t, c, h, level, mock);
             case 2357: return st2357(stage, t, c, h, level, mock);
             case 2358: return st2358(stage, t, c, h, level, mock);
@@ -49301,6 +49302,73 @@ public final class ClaudeBodyTest {
         check(s2329At >= 0, "a husk after him sealed in stone 6 off, no hit for 10 s+: the junk still on him after 30 s (" + cob + " cobble, the fight's episode open " + open + ")");
         check(s2329At <= 100, "the junk went only after " + s2329At + " ticks");
         pass(stage, t, "the junk went " + s2329At + " ticks after the quiet 10 s, the husk behind the rock still after him (episode open " + open + ")"); return true;
+    }
+    /** Stage 2360 (death World 21, live 00:20:59 12-14, incident 20261214-002101-death-95, 35 min into the run): a creeper blew him up at 462, -3, -289 in his own tunnel at night, an enderman 16 off; his pile 32 stacks (iron pick, iron sword, shield, iron armor, torches, coal, food). Respawned naked 88 off: "next: his pile ... passed over: worth ~960 s, the run ~2401 s (... at the pile 2214 s ...)" and at 00:58:02 abandoned, "2 hostile(s) known there, 1 creeper(s)": the record held the creeper his blast had spent and the neutral enderman as a 7 HP hitter. Here: the same, scaled: his pile (iron pick, sword, shield, 4 iron armor, torches, coal, food) 50 off down a dark tunnel, filed with the creeper's blast on him, an enderman 14 off it and a skeleton 8 off it known, night, 4m42s on its clock, him naked by his chest (a stone sword and a stone pick in it). An expert takes the sword and goes: the kit back on him, alive. */
+    private static net.minecraft.world.entity.monster.Skeleton s2360S; private static int s2360T, s2360Set; private static float s2360Low; private static String s2360Rec;
+    private static boolean st2360(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52360, 100, 52360), chest = o.offset(-2, 0, 2), pile = o.offset(50, 0, -6);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 4, pile); }
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.director.ClaudeLife.deathTestReset(c); s2360T = -1; s2360Set = -1; s2360Low = 20; s2360Rec = ""; if (s2360S != null) s2360S.discard(); s2360S = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80), m -> m != s2360S)) m.discard(); // (the dark tunnel spawns its own)
+        if (t[0] >= 10 && s2360Set < 0) {
+            if (!(level.isPositionEntityTicking(o) && level.isPositionEntityTicking(pile))) { check(t[0] < 400, "setup: his room and the pile's spot not ticking in 20 s"); return true; }
+            s2360Set = t[0];
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -3, -10), o.offset(56, 5, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -2), o.offset(3, 2, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his room by his chest
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -6), o.offset(1, 2, -3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // out of it north
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -7), o.offset(54, 2, -5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his tunnel east to the pile: 3 wide, 3 high, dark
+            level.setBlock(o.offset(0, 2, 3), Blocks.TORCH.defaultBlockState(), 2); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ce) { ce.setItem(0, new ItemStack(Items.STONE_SWORD)); ce.setItem(1, new ItemStack(Items.STONE_PICKAXE)); ce.setItem(2, new ItemStack(Items.COBBLESTONE, 20)); }
+            hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.myStations.add(chest); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.removeAllEffects(); c.fallDistance = 0;
+            return true;
+        }
+        if (s2360Set < 0 || t[0] < s2360Set + 10) return true;
+        if (s2360T < 0) {
+            level.setDayTime(18000); // (night, as live: 17885 at his death)
+            c.teleportTo(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 90f, 0f); // (where he died: what falls there this tick is his)
+            var cr = EntityType.CREEPER.create(level); cr.moveTo(pile.getX() + 2.5, pile.getY(), pile.getZ() + 0.5, 90, 0); cr.setNoAi(true); level.addFreshEntity(cr);
+            var em = EntityType.ENDERMAN.create(level); em.moveTo(pile.getX() - 13.5, pile.getY(), pile.getZ() + 0.5, -90, 0); em.setNoAi(true); level.addFreshEntity(em);
+            s2360S = EntityType.SKELETON.create(level); s2360S.moveTo(pile.getX() - 7.5, pile.getY(), pile.getZ() + 0.5, -90, 0); s2360S.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); s2360S.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); s2360S.setPersistenceRequired(); level.addFreshEntity(s2360S);
+            for (var m : new net.minecraft.world.entity.Entity[] {cr, em, s2360S}) com.claudemod.entity.life.Perception.noteSeenTest(c, m);
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.IRON_HELMET), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_LEGGINGS), new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.TORCH, 16), new ItemStack(Items.COAL, 32), new ItemStack(Items.COOKED_BEEF, 4)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); level.addFreshEntity(it); fell.add(it); }
+            c.setLastHurtByMob(cr); com.claudemod.director.ClaudeLife.noteDeath(c, level.damageSources().explosion(cr, cr)); com.claudemod.director.ClaudeLife.markOwnDrops(c); // (ClaudeEntity.die's order: its blast, his death noted, then what fell filed)
+            cr.discard(); em.discard(); // (the creeper spent in its blast, as vanilla discards it; the enderman off elsewhere)
+            for (var it : fell) it.lifespan = it.getAge() + 20 * 282; // (4m42s left on them, as live)
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.setYHeadRot(-90); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setHealth(20); c.setLastHurtByMob(null);
+            var dl = com.claudemod.entity.life.DeathLog.of(c); check(!dl.isEmpty() && fell.stream().allMatch(net.minecraft.world.entity.item.ItemEntity::isAlive), "setup: the pile isn't on his death list");
+            var d = dl.get(dl.size() - 1); s2360Rec = "its record: " + d.threat + " hostile(s), " + d.creepers + " creeper(s), hit " + d.hit;
+            var nx = com.claudemod.entity.life.DeathLog.next(c, "overworld"); s2360Rec += "; next: " + (nx == null ? "none (passed over: " + com.claudemod.entity.life.DeathLog.lastTripSaid + ")" : "it") + ", worth ~" + (int) com.claudemod.entity.life.DeathLog.worthS(d.what) + " s, the run ~" + (int) com.claudemod.entity.life.DeathLog.tripS(c, "overworld", pile) + " s (" + com.claudemod.entity.life.DeathLog.lastTripSaid + ")";
+            com.claudemod.ClaudeMod.LOGGER.info("ST2360 setup: {}", s2360Rec);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s2360T = t[0]; // (DeathLog.tick's "back for it now", as live)
+            return true;
+        }
+        s2360Low = Math.min(s2360Low, c.getHealth());
+        var dl = com.claudemod.entity.life.DeathLog.of(c); String st = dl.isEmpty() ? "none" : dl.get(dl.size() - 1).status;
+        boolean worn = c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), sword = c.getInventory().countItem(Items.IRON_SWORD) > 0 || c.getMainHandItem().is(Items.IRON_SWORD), pickBack = c.getInventory().countItem(Items.IRON_PICKAXE) > 0 || c.getMainHandItem().is(Items.IRON_PICKAXE);
+        if (!(worn && sword && pickBack) && c.isAlive() && !st.startsWith("abandoned") && t[0] - s2360T < 20 * 240) {
+            if ((t[0] - s2360T) % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("ST2360 {} s: at {} health {} doing {} queue {} line {}", (t[0] - s2360T) / 20, c.blockPosition().subtract(o).toShortString(), c.getHealth(), c.currentTask, c.skillQueue, c.lastSkillLine);
+            return true;
+        }
+        double secs = (t[0] - s2360T) / 20.0; float hp = c.getHealth(); boolean alive = c.isAlive(); String at = c.blockPosition().subtract(o).toShortString(), last = String.valueOf(c.lastSkillLine), hand = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.getMainHandItem().getItem()).getPath();
+        boolean skel = s2360S != null && s2360S.isAlive(); int items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pile).inflate(6)).size();
+        if (s2360S != null) s2360S.discard(); s2360S = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.removeAllEffects(); if (alive) c.setHealth(20); c.fallDistance = 0; level.setDayTime(6000);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(80), e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+        hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.myStations.clear(); c.storageChests.clear(); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.director.ClaudeLife.deathTestReset(c);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -3, -10), o.offset(56, 5, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        String how = secs + " s, at " + at + " of his start (pile at 50 0 -6), health " + hp + " (lowest " + s2360Low + "), holding " + hand + ", skeleton " + (skel ? "alive" : "dead") + ", " + items + " item(s) left at the pile, its status " + st + "; " + s2360Rec + "; last: " + last;
+        check(!st.startsWith("abandoned"), "his iron kit 50 off down his own dark tunnel, the creeper spent in its blast, a neutral enderman and a skeleton by it: written off: " + how);
+        check(alive, "naked down his dark tunnel to his pile past a skeleton: dead: " + how);
+        check(worn && sword && pickBack, "his pile 50 off on a 4m42s clock: its iron chestplate, sword and pick not back on him: " + how);
+        pass(stage, t, "his kit back in " + secs + " s, lowest health " + s2360Low + ", holding " + hand + "; " + s2360Rec);
+        return true;
     }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

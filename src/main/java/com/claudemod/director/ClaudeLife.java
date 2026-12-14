@@ -7472,6 +7472,7 @@ public final class ClaudeLife {
         return sb.toString();
     }
     public static void noteDeath(ClaudeEntity g, net.minecraft.world.damagesource.DamageSource src) {
+        if (src.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && src.getDirectEntity() instanceof net.minecraft.world.entity.monster.Creeper spent) spent.getPersistentData().putBoolean(com.claudemod.entity.life.DeathLog.SPENT, true); // (its blast spends it: alive till the tick ends, so his pile's record would keep it; DeathLog.knownAt, stage 2360)
         { String line = "died to " + src.getMsgId() + (src.getEntity() == null ? "" : " (" + src.getEntity().getType().getDescription().getString() + ")") + " in " + g.level().dimension().location().getPath() + " at " + g.blockPosition().toShortString()
                 + (g.lastStep == null ? "" : ", on " + g.lastStep.skill()) + "; " + kitNow(g);
           var q = deathKits.computeIfAbsent(g.getUUID(), k -> new java.util.ArrayDeque<>()); q.addFirst(new String[] {Long.toString(g.level().getGameTime()), line}); while (q.size() > 3) q.removeLast();

@@ -177,17 +177,24 @@ public final class DeathLog {
     static int threatAt(ClaudeEntity g, BlockPos at) { return threatsAt(g, at, false)[0]; }
     /** {hostiles, creepers among them} he knows of within 16 of a pile; at his death the one that killed him too, seen or not (live 04:12 11-10: shot dead in a cave by a skeleton he never saw, the pile priced as if nothing was there, and he ran straight back into it unarmored). */
     static int[] threatsAt(ClaudeEntity g, BlockPos at, boolean dying) {
-        var ms = new java.util.ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new AABB(at).inflate(16), m -> m.isAlive()));
-        if (dying && g.getLastHurtByMob() instanceof net.minecraft.world.entity.monster.Monster k && k.isAlive() && k.blockPosition().distSqr(at) <= 24 * 24 && !ms.contains(k)) ms.add(k);
+        var ms = knownAt(g, at, dying);
         int c = 0, gone = 0; for (var m : ms) if (m instanceof net.minecraft.world.entity.monster.Creeper) c++; else if (dayGone(m)) gone++;
         return new int[] {ms.size(), c, gone};
     }
+    /** The hostiles he knows of within 16 of a pile, at his death the one that killed him too, seen or not. Not the creeper spent on him (vanilla discards a creeper in its own blast, the same tick, after his death is filed: ClaudeLife.noteDeath tags it) nor a neutral one not on him (an enderman: he never meets its eyes outside the hunt, ClaudeEntity.tick; a zombified piglin left be). Live World 21 00:20:59 12-14: the creeper that blew him up and an enderman 16 off filed as the pile's 2 threats (hit 7.0), "at the pile 2214 s" for his iron kit 40 s off down his own tunnel, passed over and abandoned; stage 2360. */
+    static java.util.List<net.minecraft.world.entity.monster.Monster> knownAt(ClaudeEntity g, BlockPos at, boolean dying) {
+        var ms = new java.util.ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new AABB(at).inflate(16), m -> m.isAlive()));
+        if (dying && g.getLastHurtByMob() instanceof net.minecraft.world.entity.monster.Monster k && k.isAlive() && k.blockPosition().distSqr(at) <= 24 * 24 && !ms.contains(k)) ms.add(k);
+        ms.removeIf(m -> m.getPersistentData().getBoolean(SPENT) || m instanceof net.minecraft.world.entity.NeutralMob && m.getTarget() != g);
+        return ms;
+    }
+    /** The tag on the creeper whose blast killed him (ClaudeLife.noteDeath): gone with its blast, never a threat at his pile. */
+    public static final String SPENT = "claudeSpent";
     /** A kind that leaves a pile be by day under the open sky: the undead that burn (not a husk, a zombified piglin or a wither skeleton), a phantom, spiders and endermen gone neutral. shortcut: a helmet keeps one from burning; not read. */
     static boolean dayGone(net.minecraft.world.entity.Entity m) { return m instanceof net.minecraft.world.entity.monster.Zombie && !(m instanceof net.minecraft.world.entity.monster.Husk) && !(m instanceof net.minecraft.world.entity.monster.ZombifiedPiglin) || m instanceof net.minecraft.world.entity.monster.AbstractSkeleton && !(m instanceof net.minecraft.world.entity.monster.WitherSkeleton) || m instanceof net.minecraft.world.entity.monster.Phantom || m instanceof net.minecraft.world.entity.monster.Spider || m instanceof net.minecraft.world.entity.monster.EnderMan; }
     /** One hit of theirs before armor, the average over the hostiles he knows of round the pile (0: none known). */
     static double hitAt(ClaudeEntity g, BlockPos at, boolean dying) {
-        var ms = new java.util.ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new AABB(at).inflate(16), m -> m.isAlive()));
-        if (dying && g.getLastHurtByMob() instanceof net.minecraft.world.entity.monster.Monster k && k.isAlive() && k.blockPosition().distSqr(at) <= 24 * 24 && !ms.contains(k)) ms.add(k);
+        var ms = knownAt(g, at, dying);
         double sum = 0; int n = 0; for (var m : ms) if (!(m instanceof net.minecraft.world.entity.monster.Creeper)) { sum += Decide.rawHit(m); n++; }
         return n == 0 ? 0 : sum / n;
     }

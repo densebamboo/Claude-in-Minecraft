@@ -11567,6 +11567,7 @@ public final class ClaudeBodyTest {
             case 2372: return st2372(stage, t, c, h, level, mock);
             case 2373: return st2373(stage, t, c, h, level, mock);
             case 2374: return st2374(stage, t, c, h, level, mock);
+            case 2375: return st2375(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48073,6 +48074,41 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2375 (World 21, 03:07 12-14: 14 cobblestone for his house, at the surface by his mine, he went down to its face at y -58 and strip-mined deepslate for it, 132 cells a push, ~20 min, none of it cobblestone): literal cobblestone wanted, his mine's face in deepslate, stone under the dirt by him: dug here, never down the mine. */
+    private static boolean st2375(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 60, 11100), face = new BlockPos(16020, -58, 11100), entrance = o.offset(10, 8, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2375 = 0; s2375Said = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -12; x <= 24; x++) for (int z = -12; z <= 12; z++) { for (int y = -20; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 4; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.DIRT.defaultBlockState(), 2); level.setBlock(o.offset(x, 7, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 8; y <= 14; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (BlockPos q : BlockPos.betweenClosed(face.offset(-3, -1, -3), face.offset(3, 3, 3))) level.setBlock(q, Blocks.DEEPSLATE.defaultBlockState(), 2);
+            level.setBlock(face, Blocks.AIR.defaultBlockState(), 2); level.setBlock(face.above(), Blocks.AIR.defaultBlockState(), 2);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            c.mineFace = face; c.stairStart = entrance; c.mineIsTunnel = true;
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 8, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 8, o.getZ() - 1.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 8, o.getZ() - 1.5, 0f, 0f);
+        if (t[0] == 20) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("collect", "cobblestone", 14));
+        if (t[0] < 20) return true;
+        String line = c.lastSkillLine == null ? "" : c.lastSkillLine; if (line.contains("collect")) s2375Said = line;
+        boolean mine = line.contains("my mine further") || line.contains("down my mine to its face"), deep = c.getY() < o.getY() - 20;
+        int have = c.getInventory().countItem(Items.COBBLESTONE);
+        if (have >= 14 || mine || deep || t[0] > 20 + 20 * 90) {
+            String why = have + " cobblestone on him after " + (t[0] - 20) / 20 + " s, him at " + c.blockPosition().toShortString() + "; collect said: " + s2375Said;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); c.mineFace = null; c.stairStart = null; c.mineIsTunnel = false;
+            for (int x = -12; x <= 24; x++) for (int z = -12; z <= 12; z++) for (int y = -20; y <= 14; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(!mine && !deep, "14 cobblestone with stone under his feet, his mine's face in deepslate at y -58: off down the mine for it: " + why);
+            check(have >= 14, "14 cobblestone with stone under his feet: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2375; private static String s2375Said = "";
     /** Stage 2374 (World 21, 03:19-03:39 12-14: ~60 conflict lines, his mine's sweeps queued wall torches with none on him, "the torch at ...: none on him, skipped", queued again each sweep): a dark blueprint tunnel, no torch on him: bpIntegrity and bpReconcile queue no wall torch; with torches on him they do. */
     private static boolean st2374(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 60, 10700);

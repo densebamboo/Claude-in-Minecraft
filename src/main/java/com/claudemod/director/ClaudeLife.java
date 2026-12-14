@@ -2453,7 +2453,7 @@ public final class ClaudeLife {
                     String light = charcoalForTorches(g, level, st); if (light != null && !light.startsWith("failed")) return light; // (no light to be had: the rock near him, below)
                     torchesOn = g.inventory.count(x -> x.is(Items.TORCH)); }
                 BlockPos baseAt0 = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart; boolean byBase0 = baseAt0 != null && baseAt0.distSqr(g.blockPosition()) <= 24 * 24 || g.house != null && g.house.centre().distSqr(g.blockPosition()) <= 24 * 24; // (by his base "only a few needed" is no reason for a hole beside it: his mine, kitted, gives them; live 13:48 12-12 World 20 "a few steps down right here for the cobble" between his house and his mine's door; the user: "that's dumb because he has stacks of cobble in his mine"; stage 2306. Unkitted, the steps as before: stage 930)
-                boolean faceFarDown = g.mineFace != null && g.getBlockY() - g.mineFace.getY() > 12 && (need0 < 16 && !byBase0 || torchesOn == 0 || Kit.food(g) == 0 || g.getHealth() < 14); // (not kitted for down there: no light, no food or hurt, the rock up here gives the cobble whatever the count; he went 50 down at 11 health with neither for a furnace's worth) // a handful of cobble: the nearest rock, not a walk 30 down to the face (that walk took him, no torches and no food, back into the cave by his stairs)
+                boolean faceFarDown = faceFarDown(g, level, cobble, target, need0, byBase0, torchesOn); // (not kitted for down there: no light, no food or hurt, the rock up here gives the cobble whatever the count; he went 50 down at 11 health with neither for a furnace's worth) // a handful of cobble: the nearest rock, not a walk 30 down to the face (that walk took him, no torches and no food, back into the cave by his stairs)
                 boolean atHouse = g.stairStart == null && g.mineFace == null && g.house != null && g.blockPosition().distSqr(g.house.centre()) <= 10 * 10; // no mine yet and he's at his house: a mine never starts in its footprint (one dug for 4 cobble went in under his own foundation and stalled on it); the rock about him gives it
                 boolean localGives = localGives(level, g.blockPosition(), target); // plain stone never gives cobbled deepslate: no dig here for it unless deepslate is in reach (live 01:07-01:31 11-11: pits at y 58 for the highway's 75, cobblestone 103 -> 435, deepslate 0; stage 1097)
                 boolean digHere = false; // kitted and away from his mine: the walk back priced against a staircase here, the price the unkitted pit below uses (live 06:10 11-09, review 54: "his chest vs digging it here: dug here", then a 184-block walk to his mine taken unpriced; stage 1241)
@@ -16724,18 +16724,28 @@ public final class ClaudeLife {
             BlockPos sp = start;
             for (int k = 1; k <= 6; k++) { sp = sp.relative(sd).below(); if (!level.getFluidState(sp).isEmpty() || !level.getFluidState(sp.above()).isEmpty()) break; g.tasks.add(new Task.Break(sp.above(2))); g.tasks.add(new Task.Break(sp.above())); g.tasks.add(new Task.Break(sp)); g.tasks.add(new Task.GoTo(sp, 0.8)); }
             g.tasks.add(new Task.Pickup(80));
-            return (digHere ? "my mine's further off than a dig here" : count < 16 ? "only " + count + " needed, not worth the trip down my mine" : torchesOn == 0 ? "no torches for my dark mine" : Kit.food(g) == 0 ? "no food for the trip down" : "too hurt for the trip down") + ": a few steps down right here for the cobble"; // (the real reason: "no torches or armor" was said with 33 torches and iron on, 05:11)
+            g.skillQueue.addFirst(st); // (the collect back on after the steps till its count is on him, as rockHere's: a pit through 3 dirt gave 3 of 14 and the collect ended there, stage 2375)
+            return (g.mineFace != null && !localGives(level, g.mineFace, st.target()) ? "my mine's face is in deepslate, no " + st.target().replace('_', ' ') + " from it" : digHere ? "my mine's further off than a dig here" : count < 16 ? "only " + count + " needed, not worth the trip down my mine" : torchesOn == 0 ? "no torches for my dark mine" : Kit.food(g) == 0 ? "no food for the trip down" : "too hurt for the trip down") + ": a few steps down right here for the cobble"; // (the real reason: "no torches or armor" was said with 33 torches and iron on, 05:11)
         }
         if (!pit.isEmpty()) {
             for (BlockPos b0 : pit.subList(0, Math.min(pit.size(), Math.max(count, 3)))) g.tasks.add(new Task.Break(b0));
             g.tasks.add(new Task.Pickup(80));
             ClaudeMod.LOGGER.info("[Claude life] no kit for the deep mine (face {} down): a pit to the stone here for {} cobble", g.getBlockY() - g.mineFace.getY(), count);
-            return (digHere ? "my mine's further off than a dig here" : count < 16 ? "only " + count + " needed, not worth the trip down my mine" : torchesOn == 0 ? "no torches for my dark mine" : Kit.food(g) == 0 ? "no food for the trip down" : "too hurt for the trip down") + ": digging to the stone right here for the cobble"; // (the real reason: "no torches or armor" was said with 33 torches and iron on, 05:11)
+            g.skillQueue.addFirst(st); // (the collect back on after the steps till its count is on him, as rockHere's: a pit through 3 dirt gave 3 of 14 and the collect ended there, stage 2375)
+            return (g.mineFace != null && !localGives(level, g.mineFace, st.target()) ? "my mine's face is in deepslate, no " + st.target().replace('_', ' ') + " from it" : digHere ? "my mine's further off than a dig here" : count < 16 ? "only " + count + " needed, not worth the trip down my mine" : torchesOn == 0 ? "no torches for my dark mine" : Kit.food(g) == 0 ? "no food for the trip down" : "too hurt for the trip down") + ": digging to the stone right here for the cobble"; // (the real reason: "no torches or armor" was said with 33 torches and iron on, 05:11)
         }
         return null;
     }
     /** A dig here gives what's asked: plain stone never gives cobbled deepslate, so for that only with deepslate in reach. (Out of runSkill0: at the method size limit.) */
-    static boolean localGives(ServerLevel level, BlockPos at, String target) { return !target.equals("cobbled_deepslate") || !findAll(level, at, 10, b0 -> b0.is(Blocks.DEEPSLATE), 1).isEmpty(); }
+    /** His mine's face is no place to go for this rock now: far down and he isn't kitted for it (or only a few wanted, away from his base), or a face in deepslate for cobblestone (the mine only goes deeper). (Out of runSkill0: at the method size limit.) */
+    static boolean faceFarDown(ClaudeEntity g, ServerLevel level, boolean cobble, String target, int need0, boolean byBase0, int torchesOn) {
+        return g.mineFace != null && (g.getBlockY() - g.mineFace.getY() > 12 && (need0 < 16 && !byBase0 || torchesOn == 0 || Kit.food(g) == 0 || g.getHealth() < 14) || target.equals("cobblestone") && !localGives(level, g.mineFace, target)); // (cobbled deepslate below a stone face comes from the mine dug on down: stage 865)
+    }
+    static boolean localGives(ServerLevel level, BlockPos at, String target) {
+        if (target.equals("cobbled_deepslate")) return !findAll(level, at, 10, b0 -> b0.is(Blocks.DEEPSLATE), 1).isEmpty();
+        if (target.equals("cobblestone")) return !findAll(level, at, 10, b0 -> b0.is(Blocks.STONE) || b0.is(Blocks.COBBLESTONE), 1).isEmpty(); // (and deepslate never gives cobblestone: World 21 went down to its y -58 face for 14 of it, ~20 min strip-mining deepslate; stage 2375)
+        return true;
+    }
     private static List<BlockPos> findAll(ServerLevel level, BlockPos center, int r, Predicate<BlockState> test, int limit) {
         List<BlockPos> hits = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(center.offset(-r, -6, -r), center.offset(r, 8, r))) {

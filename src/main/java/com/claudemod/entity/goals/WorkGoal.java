@@ -1869,6 +1869,8 @@ public class WorkGoal extends Goal {
 
     /** Blocks of a way out he's cutting: these get punched through by hand if he has no pickaxe (slow, no drops: a trapped player does it anyway). */
     private java.util.Set<BlockPos> punchThrough; // (lazy: fields added live start null)
+    /** This block may come out by hand, no tool (its drop lost): his own block whose take-down by hand was priced cheaper than a tool first (TempLedger.noToolWay). */
+    public void punchByHand(BlockPos p) { punchThrough().add(p.immutable()); }
     private java.util.Set<BlockPos> punchThrough() { if (punchThrough == null) punchThrough = new java.util.HashSet<>(); if (punchThrough.size() > 200) punchThrough.clear(); return punchThrough; }
 
     /**

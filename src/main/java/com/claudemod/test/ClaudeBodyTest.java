@@ -11565,6 +11565,7 @@ public final class ClaudeBodyTest {
             case 2370: return st2370(stage, t, c, h, level, mock);
             case 2371: return st2371(stage, t, c, h, level, mock);
             case 2372: return st2372(stage, t, c, h, level, mock);
+            case 2373: return st2373(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48071,6 +48072,49 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2373 (Day to Day 12-14: two cobble steps of his from a look, no pick to take them back, and the ask went to logs for one, none within 100): his own blocks that want a pick, taken down by the cheaper way. A: no pick, no wood, no trees in reach: by hand (~10 s a cobble, its drop lost), no pick trip. B: wood and cobble on him, a table by him: the pick made there and the cobble back in his pack. */
+    private static boolean st2373(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 10300), a1 = o.offset(3, 2, 0), a2 = o.offset(3, 3, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 32; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2373 = 0; s2373Obtain = false; s2373Phase = 0; com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -10; x <= 20; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+            for (BlockPos p : new BlockPos[] {a1, a2}) { level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        if (c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("obtain")) || c.lastStep != null && c.lastStep.skill().equals("obtain") || c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("collect") && s0.target().contains("log"))) s2373Obtain = true;
+        boolean down = !level.getBlockState(a1).is(Blocks.COBBLESTONE) && !level.getBlockState(a2).is(Blocks.COBBLESTONE);
+        if (s2373Phase == 0 && t[0] > 10 && (down || t[0] > 10 + 20 * 60)) {
+            String why = "A (no pick, no wood, no trees in reach): " + (down ? "both down in " + (t[0] - 10) / 20 + " s" : "still standing after 60 s") + (s2373Obtain ? ", a pick or logs sent for" : "") + ", him at " + c.blockPosition().toShortString() + ", held: " + (com.claudemod.entity.life.TempLedger.entry(c, a1) == null ? "-" : com.claudemod.entity.life.TempLedger.entry(c, a1).blocked);
+            s2373Said = why;
+            if (!down || s2373Obtain || !c.blockPosition().closerThan(o, 15)) { s2373Phase = 9; }
+            else { s2373Phase = 1; s2373 = t[0]; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; com.claudemod.entity.life.TempLedger.reset(c); s2373Obtain = false;
+                c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 3));
+                level.setBlock(o.offset(-1, 2, 2), Blocks.CRAFTING_TABLE.defaultBlockState(), 2); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f);
+                for (BlockPos p : new BlockPos[] {a1, a2}) { level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); } }
+        }
+        if (s2373Phase == 1 && t[0] > s2373 + 10 && (down && c.getInventory().countItem(Items.COBBLESTONE) >= 2 || t[0] > s2373 + 20 * 60)) {
+            int cob = c.getInventory().countItem(Items.COBBLESTONE); boolean pick = c.getInventory().countItem(Items.STONE_PICKAXE) + c.getInventory().countItem(Items.WOODEN_PICKAXE) > 0;
+            s2373Said += "; B (wood and cobble on him, a table by him): " + (down ? "both down in " + (t[0] - s2373) / 20 + " s" : "still standing after 60 s") + ", a pick " + (pick ? "made" : "not made") + ", " + cob + " cobble on him";
+            s2373Phase = down && pick && cob >= 2 ? 2 : 8;
+        }
+        if (s2373Phase >= 2) {
+            String why = s2373Said; int ph = s2373Phase;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = -10; x <= 20; x++) for (int z = -10; z <= 10; z++) for (int y = 0; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(ph != 9, "his two cobble steps, no pick and none to be had near: " + why);
+            check(ph != 8, "his two cobble steps, a pick's makings on him: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2373, s2373Phase; private static boolean s2373Obtain; private static String s2373Said = "";
     /** Stage 2372 (2353 failed right after 2352 in one server: lootOnTheWay held while lastStep was "loot", which outlives the look; live, every look after one waited for another step, and the follow rule's walks are bare tasks): a chest by him that he looks in while idle, then a bare walk past a second chest in sight: he opens that one too. */
     private static boolean st2372(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 9900), a = o.offset(4, 2, 3), b = o.offset(40, 2, 4);
@@ -58366,7 +58410,7 @@ public final class ClaudeBodyTest {
             BlockPos me = h.absolutePos(new BlockPos(6, 2, 8)), p = me.east(2); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.getInventory().clearContent(); c.currentTask = null;
             level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
             var e = com.claudemod.entity.life.TempLedger.entry(c, p); check(e != null, "setup: cobble not booked as temporary");
-            com.claudemod.entity.life.TempLedger.stepStart(c, level, "collect"); check(e.blocked.equals("no tool that drops it") && c.tasks.isEmpty(), "no pick: cleanup should wait");
+            e.blocked = "no tool that drops it"; // (a hold from before, in his save: no pick is no hold now, its take-down is priced, stage 2373)
             c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
             int n = com.claudemod.entity.life.TempLedger.stepStart(c, level, "dig_down");
             check(n == 1 && c.tasks.contains(new Task.Break(p)) && e.blocked.isEmpty(), "correct pick arrived but stale refusal still prevents cleanup: " + e.blocked);

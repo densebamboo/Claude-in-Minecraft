@@ -10822,6 +10822,8 @@ public final class ClaudeLife {
         return level.getBlockState(q).is(BlockTags.LOGS) && !structureLog(level, q) && hasCrown(level, q) && touchesOpen(level, q) && !villageBuilding(g, q) && !hisBuildKeeps(g, level, q) && !com.claudemod.entity.life.TempLedger.has(g, q) && !isStorageSpot(g, q)
             && !(g.house != null && g.house.roleAt(q) != null) && !(g.farm != null && g.farm.touches(q)) && !anyNookTouches(g, q);
     }
+    /** The nearest tree he can walk to within range, or null (collect's own search). */
+    public static BlockPos treesWithin(ClaudeEntity g, ServerLevel level, int range) { return reachableTreetops(g, level, range); }
     private static BlockPos reachableTreetops(ClaudeEntity g, ServerLevel level, int range) {
         BlockPos from = g.blockPosition();
         List<BlockPos> tops = new ArrayList<>();

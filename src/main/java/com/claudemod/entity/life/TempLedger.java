@@ -320,14 +320,45 @@ public final class TempLedger {
         if ("shut off".equals(e.blocked)) e.blocked = "";
         for (Direction d : Direction.values()) { BlockPos n = e.pos.relative(d); if (d != Direction.DOWN && !level.getFluidState(n).isEmpty()) { if (!"holds fluid".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} holds back the {} at {} now: a plug, not litter; it stays (TempLedger.takeable)", e.item, e.pos.toShortString(), level.getFluidState(n).getType().builtInRegistryHolder().key().location().getPath(), n.toShortString()); e.blocked = "holds fluid"; return false; } } // live 02:01 11-05: his 23-min-old scaffold at -91,14,-46 came up and let the water into his tunnel
         if ("holds fluid".equals(e.blocked)) e.blocked = ""; // (the water gone: litter again)
-        if (s.requiresCorrectToolForDrops() && g.inventory.find(t -> t.isCorrectToolForDrops(s)).isEmpty()) { e.blocked = "no tool that drops it"; return false; }
-        if (e.blocked.equals("no tool that drops it")) { e.blocked = ""; ClaudeMod.LOGGER.info("[Claude temp] correct tool now on him for {} at {}: the missing-tool hold is cleared (TempLedger.takeable)", e.item, e.pos.toShortString()); } // Live Nov 4 00:19: a previous bare-handed refusal survived a new stone pick forever.
+        if (s.requiresCorrectToolForDrops() && g.inventory.find(t -> t.isCorrectToolForDrops(s)).isEmpty() && (boolean) noToolWay(g, level, e.pos)[1] && g.work != null) g.work.punchByHand(e.pos); // (no tool for it: by hand or a pick first, whichever costs less; a pick first is doBreak's own re-tool. Was a flat hold: Day to Day 12-14, two cobble steps stood while the ask went for logs, none within 100; stage 2373)
+        if (e.blocked.equals("no tool that drops it")) { e.blocked = ""; ClaudeMod.LOGGER.info("[Claude temp] the no-tool hold on his {} at {} is lifted: its take-down is priced now, by hand or a tool first (TempLedger.takeable)", e.item, e.pos.toShortString()); } // (a hold from before, in his save) // Live Nov 4 00:19: a previous bare-handed refusal survived a new stone pick forever.
         if (!e.blocked.isEmpty()) return false; // couldn't get it last time: again once he's been away and is back by it (tick clears the hold within 16; a try made from 32+ off read as "been away" at once and the tidy re-queued it every 5 s: live 05:06 11-08, review 109, stage 1030)
         if (Watchdog.off(g, new Task.Break(e.pos))) { if (!"written off".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {}: its take-up is written off by the watchdog (no way to it): left, not queued again (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "written off"; return false; } // (World 15 13:50: a stray table re-queued every few seconds after the write-off, 32+ lines)
         { String edge = deadlyEdge(g, level, e.pos); // the take-up priced: beside a drop that kills him a slip is his death and his kit, and the block is worth the litter it leaves (live 17:45:59 11-13 in the Nether, death 234: back for his pillar at 321,55,442 over the lava lake by the fortress, the way along its perches, 20 down into the lava, his iron kit lost; stage 1340)
           if (edge != null) { double risk = Weights.w("temp.deadly_edge_slip_p", 0.02) * Decide.deathS(g), worth = Weights.w("tidy.litter_s", 15);
             if (risk > worth) { e.blocked = "beside a deadly drop"; ClaudeMod.LOGGER.info("[Claude temp] his {} at {}: beside it {}; a slip there ~{} s (his death and kit) against ~{} s of litter left: left standing (TempLedger.takeable)", e.item, e.pos.toShortString(), edge, Math.round(risk), Math.round(worth)); return false; } } }
         return true;
+    }
+
+    /**
+     * His blocks by `at` that want a tool he hasn't got (cobble without a pick): by hand, vanilla's time with no tool (5 s a point of
+     * hardness, ~10 s a cobble) and each block's drop lost, or a pick first: made from what's on him (a stone one with 3 stone and 2
+     * planks for sticks, a wooden one from 5 planks; a table's 4 more with none within 6), or its wood from the nearest tree he can
+     * walk to (collect's search), or a search for one with none within 100. {seconds of the cheaper, by hand, said}; said once a spot.
+     */
+    static Object[] noToolWay(ClaudeEntity g, ServerLevel level, BlockPos at) {
+        double hand = 0; int n = 0;
+        for (Entry e : book(g).values()) { if (!e.pos.closerThan(at, 6.5) || !level.isLoaded(e.pos)) continue; BlockState s = level.getBlockState(e.pos); if (!s.requiresCorrectToolForDrops() || !g.inventory.find(t -> t.isCorrectToolForDrops(s)).isEmpty()) continue;
+            n++; hand += 5 * Math.max(0, s.getDestroySpeed(level, e.pos)) + ClaudeLife.worthEach(new net.minecraft.world.item.ItemStack(s.getBlock().asItem())) * Weights.w("recovery.trip_s_per_point", 3); }
+        int stone = g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.STONE_TOOL_MATERIALS)), wood = g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS)) + 4 * g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.LOGS)) + g.inventory.count(x -> x.is(net.minecraft.world.item.Items.STICK)) / 2;
+        boolean table = false; for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-6, -3, -6), g.blockPosition().offset(6, 3, 6))) if (level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) { table = true; break; }
+        double craft = Weights.w("temp.tool_craft_s", 8), trip; String how;
+        if (wood >= (stone >= 3 ? 2 : 5) + (table ? 0 : 4)) { trip = craft; how = "a " + (stone >= 3 ? "stone" : "wooden") + " pick made from what's on him"; }
+        else { BlockPos tree = treeNear(g, level);
+            if (tree == null) { trip = Weights.w("temp.no_trees_s", 300) + craft; how = "a pick, with no tree he can walk to within 100 (a search for one)"; }
+            else { double d = Math.sqrt(tree.distSqr(g.blockPosition())); trip = 2 * d / Decide.sprint() + 2 * Weights.w("temp.log_s", 4) + craft; how = "a pick, its wood from the tree " + (int) d + " off"; } }
+        boolean byHand = hand < trip;
+        String said = n + " block(s) of his by " + at.toShortString() + " want a pick he hasn't got: by hand ~" + Math.round(hand) + " s (their drops lost) against " + how + " ~" + Math.round(trip) + " s: " + (byHand ? "by hand" : "the pick first");
+        if (saidNoTool == null) saidNoTool = new java.util.HashSet<>(); if (saidNoTool.size() > 512) saidNoTool.clear();
+        if (saidNoTool.add(at.asLong() * 2 + (byHand ? 1 : 0))) ClaudeMod.LOGGER.info("[Claude temp] {} (TempLedger.noToolWay)", said);
+        return new Object[] {Math.min(hand, trip), byHand, said};
+    }
+    private static java.util.Set<Long> saidNoTool; private static Map<UUID, Object[]> treeSeen; // (static: fields added live start null)
+    /** The nearest tree he can walk to within 100, kept 30 s (collect's search reads the ground round him). */
+    static BlockPos treeNear(ClaudeEntity g, ServerLevel level) {
+        if (treeSeen == null) treeSeen = new HashMap<>(); Object[] k = treeSeen.get(g.getUUID());
+        if (k != null && g.tickCount - (int) k[0] < 20 * 30 && g.tickCount >= (int) k[0] && ((BlockPos) k[2]).closerThan(g.blockPosition(), 16)) return (BlockPos) k[1];
+        BlockPos t = ClaudeLife.treesWithin(g, level, 100); treeSeen.put(g.getUUID(), new Object[] {g.tickCount, t, g.blockPosition()}); return t;
     }
 
     /** At the start of a step that isn't crafting or smelting: what he put down round him for the last one comes back up first. */
@@ -508,6 +539,7 @@ public final class TempLedger {
         { List<Entry> kept = new ArrayList<>(batch); keepUnder(g, level, batch, down); kept.removeAll(batch); // (stage 538: the lower half of his pillar fetched, its upper half "left standing" beside a deadly drop and dug through to get there)
           if (!kept.isEmpty()) { for (Entry e : kept) e.triedAt = g.tickCount + 20 * 60; ClaudeMod.LOGGER.info("[Claude temp] {} of his temporary blocks at {} stay up: under one of his that stays (TempLedger.tidy): {}", kept.size(), at.toShortString(), kept); }
           if (batch.isEmpty()) return; }
+        String lost = "";
         { // the trip priced against what the blocks are worth: the way there and back (down is walked, not fallen), the hostiles he knows on it or by them, a dark cave's hits through his armor (live 22:48:42 11-12, D2D 2250death: fresh from a respawn, armor 0, unarmed, a crafting table 35 below in a dark cave; shot dead there)
           BlockPos me = g.blockPosition(); double way = Math.sqrt(Math.pow(at.getX() - me.getX(), 2) + Math.pow(at.getZ() - me.getZ(), 2)) + Math.abs(at.getY() - me.getY()), walk = 2 * way / Decide.sprint();
           int foes = Math.max(Decide.hostilesAlong(g, me, at), Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(16), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy).size());
@@ -524,16 +556,17 @@ public final class TempLedger {
                 double digS = pl.digs() * Weights.w("tidy.way_dig_s", 0.75); walk = 2 * pl.walks() / Decide.sprint() + digS; way = pl.walks();
                 take += digS + holes * Weights.w("tidy.litter_s", 15);
                 dug = ", " + pl.digs() + " dig(s) on the way, " + holes + " of them new holes in the rock (litter of their own)"; } } }
+          for (Entry e : batch) { BlockState s0 = level.getBlockState(e.pos); if (s0.requiresCorrectToolForDrops() && g.inventory.find(t -> t.isCorrectToolForDrops(s0)).isEmpty()) { Object[] nt = noToolWay(g, level, at); take += (double) nt[0]; risk += ", " + nt[2]; if ((boolean) nt[1]) lost = " (by hand, no pick: their drops lost)"; break; } } // (no tool for them: by hand or a pick first)
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
           var later = Decide.Option.of("leave them for now", leave, "their worth and the litter; weighed again in a minute");
           if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; } }
         if (onWalk) { if (g.currentTask instanceof Task.GoTo go) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (the walk again once they're up)
             g.tasks.addFirst(new Task.Pickup(80)); for (int i = batch.size() - 1; i >= 0; i--) { Entry e = batch.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
-            ClaudeMod.LOGGER.info("[Claude temp] on his way off, {} of his temporary blocks at {} ({} off): back up first, then the walk again: {} (TempLedger.tidy)", batch.size(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())), batch); return; }
+            ClaudeMod.LOGGER.info("[Claude temp] on his way off, {} of his temporary blocks at {} ({} off): back up first{}, then the walk again: {} (TempLedger.tidy)", batch.size(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())), lost, batch); return; }
         for (Entry e : batch) { g.tasks.add(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
         g.tasks.add(new Task.Pickup(80));
         g.noteDoing("taking up the blocks i put down at " + at.toShortString());
-        ClaudeMod.LOGGER.info("[Claude temp] tidying up: {} of his temporary blocks at {} back in his pack: {}", batch.size(), at.toShortString(), batch);
+        ClaudeMod.LOGGER.info("[Claude temp] tidying up: {} of his temporary blocks at {} {}: {}", batch.size(), at.toShortString(), lost.isEmpty() ? "back in his pack" : "taken down" + lost, batch);
     }
 
     // ---- trees he couldn't finish

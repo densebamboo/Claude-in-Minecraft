@@ -11865,7 +11865,7 @@ public final class ClaudeLife {
         }
         { // none in sight: the nearest water he has seen, wherever it is (live 05:42 11-05: three "no water in sight" fails, then a 900-block wander for an ocean)
             BlockPos known = null; double kd = Double.MAX_VALUE; java.util.List<BlockPos> stale = new java.util.ArrayList<>();
-            for (BlockPos p : com.claudemod.entity.life.Perception.knownWater(g)) { if (g.farm != null && g.farm.waterCells().contains(p)) continue; double d = p.distSqr(g.blockPosition()); if (d <= 4 * 4) { stale.add(p); continue; } if (d < kd) { kd = d; known = p; } } // (one in reach with no source in sight: not a source, or gone)
+            for (BlockPos p : com.claudemod.entity.life.Perception.knownWater(g)) { if (g.farm != null && g.farm.waterCells().contains(p)) continue; if (level.isLoaded(p) && !(level.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(p).isSource())) { stale.add(p); continue; } /* (a bucket fills only at a source: flowing water he'd seen led him a step at a time along a spring's flow for ~18 min, World 21 03:56-04:14; stage 2376) */ double d = p.distSqr(g.blockPosition()); if (d <= 4 * 4) { stale.add(p); continue; } if (d < kd) { kd = d; known = p; } } // (one in reach with no source in sight: not a source, or gone)
             for (BlockPos p : stale) com.claudemod.entity.life.Perception.forgetWater(g, p);
             if (known != null) { g.tasks.add(new Task.GoTo(known, 2.5)); again.run(); return "no water in sight: to the water I saw at " + known.toShortString() + " (" + (int) Math.sqrt(kd) + " blocks) to fill my bucket"; }
         }
@@ -12440,7 +12440,11 @@ public final class ClaudeLife {
     static Vec3 fluidAim(ClaudeEntity g, BlockPos fluid) {
         Vec3 c = Vec3.atCenterOf(fluid).add(0, 0.3, 0);
         double dx = g.getX() - c.x, dz = g.getZ() - c.z, h = Math.sqrt(dx * dx + dz * dz);
-        return h < 0.01 ? c : c.add(dx / h * 0.3, 0, dz / h * 0.3);
+        Vec3 side = h < 0.01 ? c : c.add(dx / h * 0.3, 0, dz / h * 0.3), eye = g.getEyePosition();
+        for (Vec3 a : new Vec3[] {side, Vec3.atCenterOf(fluid).add(0, 0.38, 0), Vec3.atCenterOf(fluid)}) { // the first point his eye's ray reaches the source by, as the bucket's own ray goes (outline, sources only): from a bank level with a pond, the side toward him is under the bank's edge (stage 2376: six clicks on the stone in front of it)
+            var hit = g.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(a.subtract(eye).normalize().scale(eye.distanceTo(a) + 1)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY, g));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(fluid)) return a; }
+        return side;
     }
     private static boolean isSolidAt(ServerLevel level, BlockPos p) { return !level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getFluidState(p).isEmpty(); }
     private static boolean lavaWithin(ServerLevel level, BlockPos p, int r) { for (BlockPos q : BlockPos.betweenClosed(p.offset(-r, -r, -r), p.offset(r, r, r))) if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true; return false; }

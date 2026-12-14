@@ -11568,6 +11568,7 @@ public final class ClaudeBodyTest {
             case 2373: return st2373(stage, t, c, h, level, mock);
             case 2374: return st2374(stage, t, c, h, level, mock);
             case 2375: return st2375(stage, t, c, h, level, mock);
+            case 2376: return st2376(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48074,6 +48075,40 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2376 (World 21, 03:56-04:14 12-14: ~18 min of "no water in sight: to the water I saw at ... (4 blocks) to fill my bucket", a step at a time along flowing water; a bucket fills only at a source): an empty bucket, a spring's flow round him (its source hidden 7 up), a pond he saw 45 off: he goes to the pond and fills it. */
+    private static boolean st2376(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 11500), spring = o.offset(-5, 9, 3), pond = o.offset(45, 1, 0); // (the spring behind him, west: his way east to the pond never meets its fall)
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 64; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2376 = 0; s2376Steps = 0; s2376Said = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -10; x <= 60; x++) for (int z = -10; z <= 14; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (BlockPos q : BlockPos.betweenClosed(spring.offset(-1, -1, -1), spring.offset(1, 1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            level.setBlock(spring, Blocks.WATER.defaultBlockState(), 3); level.setBlock(spring.south(), Blocks.AIR.defaultBlockState(), 3); // (out of its box to the south only, then down and over the ground)
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setBlock(pond.offset(dx, 0, dz), Blocks.WATER.defaultBlockState(), 3);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) m.discard();
+            c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        if (t[0] == 60) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, 2, -6), o.offset(8, 3, 12))) if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER)) com.claudemod.entity.life.Perception.sawCell(c, level, q); // (the flow round him, seen)
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) com.claudemod.entity.life.Perception.sawCell(c, level, pond.offset(dx, 0, dz)); } // (the pond, seen on his way in)
+        if (t[0] < 61) return true;
+        boolean full = c.getInventory().countItem(Items.WATER_BUCKET) > 0;
+        if (!full && c.tasks.isEmpty() && c.currentTask == null && t[0] % 5 == 0) { String r = com.claudemod.director.ClaudeLife.obsWater(c, level, () -> {}); if (r != null) { s2376Said = r; if (r.contains("no water in sight")) s2376Steps++; if (r.startsWith("filling")) { var e0 = c.getEyePosition(); var v0 = c.getViewVector(1f); var hit = level.clip(new net.minecraft.world.level.ClipContext(e0, e0.add(v0.scale(4.5)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.SOURCE_ONLY, c)); ClaudeMod.LOGGER.info("[Claude test] 2376 click: {} | eye {} xRot {} yRot {} yHead {} | clip {} {} {}", r, e0, c.getXRot(), c.getYRot(), c.getYHeadRot(), hit.getType(), hit.getBlockPos().toShortString(), level.getFluidState(hit.getBlockPos())); } } }
+        if (full || t[0] > 61 + 20 * 90) {
+            String why = (full ? "filled in " + (t[0] - 61) / 20 + " s" : "no water in his bucket after 90 s") + ", " + s2376Steps + " walk(s) to water he'd seen, him at " + c.blockPosition().toShortString() + "; last: " + s2376Said;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close");
+            for (int x = -10; x <= 60; x++) for (int z = -10; z <= 14; z++) for (int y = 0; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(full, "an empty bucket, a spring's flow round him, a pond he saw 45 off: " + why);
+            check(s2376Steps <= 3, "a bucket filled after a walk along the flowing water: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2376, s2376Steps; private static String s2376Said = "";
     /** Stage 2375 (World 21, 03:07 12-14: 14 cobblestone for his house, at the surface by his mine, he went down to its face at y -58 and strip-mined deepslate for it, 132 cells a push, ~20 min, none of it cobblestone): literal cobblestone wanted, his mine's face in deepslate, stone under the dirt by him: dug here, never down the mine. */
     private static boolean st2375(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 60, 11100), face = new BlockPos(16020, -58, 11100), entrance = o.offset(10, 8, 0);

@@ -10987,6 +10987,7 @@ public final class ClaudeLife {
             if (sg.dim() != level.dimension() || !(sg.id().equals("ruined_portal") || sg.id().equals("obsidian"))) continue;
             BlockPos at = sg.nearestCell(Vec3.atCenterOf(me)); if (at.distSqr(me) > 64 * 64) continue;
             if (lookedNear(g, at, 10, 20 * 1800)) continue; // (a ruin is one look, whichever of its sightings: its crying obsidian and its plain obsidian are two, stage 2370 looked round the same empty frame twice)
+            if (sg.id().equals("obsidian") && !standsUp(level, at)) { if (saidBuilt().add(at.immutable())) ClaudeMod.LOGGER.info("[Claude life] the obsidian at {} lies flat, no two of it stacked: lava that met water (his own pour's too), not a ruin's frame, so no chest by it to look for (ClaudeLife.lootOnTheWay)", at.toShortString()); continue; } // (stage 270: the obsidian of his own pool read as a ruin, a look took him 8 off it)
             if (sg.id().equals("obsidian") && builtPortal(level, at)) { if (saidBuilt().add(at.immutable())) ClaudeMod.LOGGER.info("[Claude life] the obsidian at {} is a whole portal frame: one someone built, not a ruin's, so no chest by it to look for (ClaudeLife.lootOnTheWay)", at.toShortString()); continue; }
             double odds = com.claudemod.entity.life.Weights.w("loot.odds." + sg.id(), sg.id().equals("ruined_portal") ? 0.9 : 0.3);
             leads.add(new Object[] {at, "the " + (sg.id().equals("ruined_portal") ? "ruined portal" : "obsidian (a ruined portal, or lava that met water)") + " at " + at.toShortString() + ": its chest by the frame, " + Math.round(odds * 100) + "%", "ruined_portal", odds * com.claudemod.entity.life.Weights.w("loot.worth.ruined_portal", lootWorthDefault("ruined_portal")) * (run && !com.claudemod.entity.life.PortalMap.litPortal(g) ? 2 : 1), com.claudemod.entity.life.Weights.w("loot.look_s.ruined_portal", 25), at.immutable()});
@@ -11014,6 +11015,11 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] {}: looking on the way (~{} s against ~{} s it likely holds), then {} (ClaudeLife.lootOnTheWay)", best[1], Math.round(bestCost), Math.round((double) best[3]), job != null ? job.skill() + " " + job.target() : walk != null ? "on to " + walk.toShortString() : "on");
     }
     /** A whole portal frame of obsidian by that cell, lit or ready (vanilla's own frame check): a portal someone built, where a ruin's obsidian is broken and patched with other blocks, and lava that met water is a heap (stage 2145; eac7990a's 30% lead sent him round stage 2060's frame). */
+    /** Obsidian standing up by that cell (one on another, within 3): a frame's, whole or broken; lava that met water lies flat. */
+    static boolean standsUp(ServerLevel level, BlockPos near) {
+        for (BlockPos q : BlockPos.betweenClosed(near.offset(-3, -3, -3), near.offset(3, 3, 3))) if ((level.getBlockState(q).is(Blocks.OBSIDIAN) || level.getBlockState(q).is(Blocks.CRYING_OBSIDIAN)) && (level.getBlockState(q.above()).is(Blocks.OBSIDIAN) || level.getBlockState(q.above()).is(Blocks.CRYING_OBSIDIAN))) return true;
+        return false;
+    }
     static boolean builtPortal(ServerLevel level, BlockPos near) {
         for (BlockPos q : BlockPos.betweenClosed(near.offset(-4, -4, -4), near.offset(4, 4, 4))) {
             BlockState s = level.getBlockState(q); if (s.is(Blocks.NETHER_PORTAL)) return true;

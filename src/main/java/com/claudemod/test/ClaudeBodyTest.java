@@ -11572,6 +11572,7 @@ public final class ClaudeBodyTest {
             case 2377: return st2377(stage, t, c, h, level, mock);
             case 2378: return st2378(stage, t, c, h, level, mock);
             case 2379: return st2379(stage, t, c, h, level, mock);
+            case 2380: return st2380(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -46170,7 +46171,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 10) {
             flatBox(h); com.claudemod.entity.life.Atlas.reset(c);
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
-            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 1)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.CHARCOAL, 8)); c.playerGoal = "dragon run: ender pearls";
+            c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); /* (the kit carries it once his portal stands: stage 2380) */ c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 1)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.CHARCOAL, 8)); c.playerGoal = "dragon run: ender pearls";
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
             com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); /* (unloaded far off: taken as standing) */
             c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
@@ -48078,6 +48079,23 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2380 (World 21, 05:01 12-14: "my portal #1 is out: getting flint and steel to relight it", no iron on him; 1 raw iron in a chest 65-75 down in his mine, ~15 min and the 258-task queue): on the dragon run, his portal standing, the Nether ahead: the kit carries flint and steel (1 iron, 1 flint), not when one is on him or a fire charge. */
+    private static boolean st2380(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; }
+        if (t[0] == 10) {
+            String goal0 = c.playerGoal; BlockPos portal0 = com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.IRON_INGOT, 2));
+            c.playerGoal = "beat the ender dragon"; com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), c.blockPosition().east(5));
+            boolean none = com.claudemod.director.Kit.missing(c, true).containsKey(Items.FLINT_AND_STEEL);
+            c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); boolean withOne = com.claudemod.director.Kit.missing(c, true).containsKey(Items.FLINT_AND_STEEL);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FIRE_CHARGE)); boolean withCharge = com.claudemod.director.Kit.missing(c, true).containsKey(Items.FLINT_AND_STEEL);
+            c.playerGoal = goal0; if (portal0 == null) com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); else com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), portal0); c.getInventory().clearContent();
+            check(none, "the dragon run, his portal standing, no flint and steel on him: the kit doesn't ask for one");
+            check(!withOne && !withCharge, "flint and steel or a fire charge on him: the kit still asks for one (" + withOne + ", " + withCharge + ")");
+            pass(stage, t, "his portal standing: flint and steel in the kit; not with one or a fire charge on him");
+        }
+        return true;
+    }
     /** Stage 2379 (World 21, 05:02-05:17 12-14: for a chest 65-75 off in his mine, "off his mine ...: no way of his own ...: back along his trail into it at 392, 67, -290 (676 steps)", 148 legs queued; cut short, then 854, 1088, 1186 steps as each try's walking went on his trail; the queue at 258 and 322): his trail out of row 30 goes round a ~70-cell loop in a cave before a corridor to him; no way of his own to the rows: the way back along it skips the loop. */
     private static boolean st2379(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 70, 12700);

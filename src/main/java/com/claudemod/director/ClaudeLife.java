@@ -10971,6 +10971,7 @@ public final class ClaudeLife {
             if (sg.dim() != level.dimension() || !(sg.id().equals("ruined_portal") || sg.id().equals("obsidian"))) continue;
             BlockPos at = sg.nearestCell(Vec3.atCenterOf(me)); if (at.distSqr(me) > 64 * 64) continue;
             Integer looked = lootTried().get(sg.saw()); if (looked != null && g.tickCount - looked < 20 * 1800 && g.tickCount >= looked) continue;
+            if (sg.id().equals("obsidian") && builtPortal(level, at)) { if (saidBuilt().add(at.immutable())) ClaudeMod.LOGGER.info("[Claude life] the obsidian at {} is a whole portal frame: one someone built, not a ruin's, so no chest by it to look for (ClaudeLife.lootOnTheWay)", at.toShortString()); continue; }
             double odds = com.claudemod.entity.life.Weights.w("loot.odds." + sg.id(), sg.id().equals("ruined_portal") ? 0.9 : 0.3);
             leads.add(new Object[] {at, "the " + (sg.id().equals("ruined_portal") ? "ruined portal" : "obsidian (a ruined portal, or lava that met water)") + " at " + at.toShortString() + ": its chest by the frame, " + Math.round(odds * 100) + "%", "ruined_portal", odds * com.claudemod.entity.life.Weights.w("loot.worth.ruined_portal", lootWorthDefault("ruined_portal")) * (run && !com.claudemod.entity.life.PortalMap.litPortal(g) ? 2 : 1), com.claudemod.entity.life.Weights.w("loot.look_s.ruined_portal", 25), sg.saw()});
         }
@@ -10994,6 +10995,16 @@ public final class ClaudeLife {
         g.skillQueue.addFirst(new Skills.Step("loot", (String) best[2], best[2].equals("desert_pyramid") ? 4 : 1, "on_way")); // ("on_way": the runner goes on with his job when the look ends, found or not)
         ClaudeMod.LOGGER.info("[Claude life] {}: looking on the way (~{} s against ~{} s it likely holds), then {} (ClaudeLife.lootOnTheWay)", best[1], Math.round(bestCost), Math.round((double) best[3]), job != null ? job.skill() + " " + job.target() : walk != null ? "on to " + walk.toShortString() : "on");
     }
+    /** A whole portal frame of obsidian by that cell, lit or ready (vanilla's own frame check): a portal someone built, where a ruin's obsidian is broken and patched with other blocks, and lava that met water is a heap (stage 2145; eac7990a's 30% lead sent him round stage 2060's frame). */
+    static boolean builtPortal(ServerLevel level, BlockPos near) {
+        for (BlockPos q : BlockPos.betweenClosed(near.offset(-4, -4, -4), near.offset(4, 4, 4))) {
+            BlockState s = level.getBlockState(q); if (s.is(Blocks.NETHER_PORTAL)) return true;
+            if (!s.isAir()) continue; boolean byFrame = false; for (Direction d : Direction.values()) if (level.getBlockState(q.relative(d)).is(Blocks.OBSIDIAN)) { byFrame = true; break; }
+            if (byFrame && (net.minecraft.world.level.portal.PortalShape.findEmptyPortalShape(level, q, Direction.Axis.X).isPresent() || net.minecraft.world.level.portal.PortalShape.findEmptyPortalShape(level, q, Direction.Axis.Z).isPresent())) return true;
+        }
+        return false;
+    }
+    private static java.util.Set<BlockPos> saidBuilt; private static java.util.Set<BlockPos> saidBuilt() { if (saidBuilt == null) saidBuilt = new java.util.HashSet<>(); return saidBuilt; }
     /** A chest the loot routine may open by the village rules: "blacksmith" only the smith's (a grindstone within 4); a plain "chest" in a village leaves the villagers' own when village_mode is guest (the smith's aside) or off. */
     static boolean villageChestOk(ClaudeEntity g, ServerLevel level, String kind, BlockPos c0) {
         boolean smiths = findNear(level, c0, 4, b -> b.is(Blocks.GRINDSTONE)) != null; String vm = g.pref("village_mode", "useful");

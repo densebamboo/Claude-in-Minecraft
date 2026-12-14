@@ -10686,6 +10686,7 @@ public final class ClaudeBodyTest {
             case 2141: case 2142: return st2141(stage, t, c, h, level, mock);
             case 2143: return st2143(stage, t, c, h, level, mock);
             case 2144: return st2144(stage, t, c, h, level, mock);
+            case 2145: return st2145(stage, t, c, h, level, mock);
             case 2180: return st2180(stage, t, c, h, level, mock);
             case 2181: return st2181(stage, t, c, h, level, mock);
             case 2182: return st2182(stage, t, c, h, level, mock);
@@ -36222,6 +36223,29 @@ public final class ClaudeBodyTest {
                 check(plain && !enchanted, "the take by name gave back what he put in, not what the grindstone made (plain " + plain + ", enchanted " + enchanted + "): " + s2144Take);
                 pass(stage, t, "a grindstone's result taken by name: the sword came out plain");
             }
+        }
+        return true;
+    }
+
+    private static int s2145Loot;
+    /** Stage 2145: a whole obsidian portal frame in sight is a portal someone built, not a ruin: no loot lead to look round it (eac7990a counted any obsidian as a ruined portal's, 30%, and stage 2060's frame sent him off to look round it, a 7-block cobble pillar up its side, no pick to take it down, then logs to make one: 2060 red 3 of 3 from 12-14). Loose obsidian (lava that met water, or a ruin's) is still the 30% lead. 10 s idle by the frame, then the frame turned to a loose heap. */
+    private static boolean st2145(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)), in = h.absolutePos(new BlockPos(10, 3, 7));
+        if (t[0] == 1) { scenarioReset(c); s2145Loot = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { hStart(c, h, level, mock, o); for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) if (dz == -1 || dz == 2 || dy == -1 || dy == 3) level.setBlock(in.offset(0, dy, dz), Blocks.OBSIDIAN.defaultBlockState(), 3); }
+        boolean loot = c.skillQueue.stream().anyMatch(s -> s.skill().equals("loot")) || c.lastSkillLine != null && c.lastSkillLine.startsWith("loot");
+        if (t[0] > 10 && t[0] < 210 && loot) { String last = c.lastSkillLine; for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) level.setBlock(in.offset(0, dy, dz), Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o);
+            check(false, "a whole obsidian portal frame sent him looking for a ruined portal's chest round it: " + last + " " + c.skillQueue); }
+        if (t[0] == 210) { for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) level.setBlock(in.offset(0, dy, dz), Blocks.AIR.defaultBlockState(), 3); // (now a loose heap where it stood: lava that met water, or a ruin's)
+            level.setBlock(in.offset(0, -1, 0), Blocks.OBSIDIAN.defaultBlockState(), 3); level.setBlock(in.offset(0, -1, 1), Blocks.OBSIDIAN.defaultBlockState(), 3); level.setBlock(in.offset(0, 0, 1), Blocks.OBSIDIAN.defaultBlockState(), 3);
+                com.claudemod.director.ClaudeLife.lootOnTheWay(c); if (c.skillQueue.stream().anyMatch(s -> s.skill().equals("loot"))) s2145Loot = t[0]; c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; // (the rule asked at once, on the heap he has on record: the look is queued, and cleared below before it runs)
+            }
+        if (t[0] > 210 && loot && s2145Loot == 0) s2145Loot = t[0];
+        if (t[0] > 210 && (s2145Loot > 0 || t[0] >= 210 + 20 * 15)) {
+            int got = s2145Loot; for (int dz = -1; dz <= 2; dz++) for (int dy = -1; dy <= 3; dy++) level.setBlock(in.offset(0, dy, dz), Blocks.AIR.defaultBlockState(), 3); hEnd(c, level, o);
+            check(got > 0, "loose obsidian in sight is no longer the 30% lead it was: no look in 15 s");
+            pass(stage, t, "a whole portal frame left alone for 10 s; a loose obsidian heap in its place looked round");
         }
         return true;
     }

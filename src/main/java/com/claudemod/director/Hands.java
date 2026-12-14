@@ -547,10 +547,46 @@ public final class Hands {
         Item item = w.isEmpty() ? null : ClaudeLife.item(w.get(0));
         if (item == null) return refuse("useItem", "use_item " + t, w.isEmpty() ? "use_item takes the item to use" : "no item called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
         if (g.inventory.count(x -> x.is(item)) == 0) return refuse("useItem", "use_item " + t, "no " + Knowledge.id(item) + " on me (get it first)");
+        String pearl = item == net.minecraft.world.item.Items.ENDER_PEARL ? pearl(g, t) : "";
+        if (pearl.startsWith("failed")) return pearl;
         fresh(g);
         g.tasks.add(new Task.Use(null, null, item, Math.max(1, Math.min(64, st.count()))));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
-        return "using the " + Knowledge.id(item);
+        return "using the " + Knowledge.id(item) + pearl;
+    }
+
+    /**
+     * A pearl throw read as a player reads it before throwing: it flies from his eye along his look (ThrowableProjectile.tick: 1.5 a
+     * tick, x0.99 and 0.03 down each tick), lands where its path first meets a block and puts him there for 5 HP of fall damage
+     * (ThrownEnderpearl.onHit). Refused, with why, when it hits within 3 of his eye (it only moves him there, into the wall if it's one)
+     * or falls out of the world, or when the landing kills him; else where it lands and what it costs, for his head to price. Live
+     * World 21 12-14: six pearls at a tunnel behind the netherrack a block off, each landing him in the wall, 20 -> 5 HP and every pearl
+     * for his eyes gone (stages 2368-2369).
+     */
+    static String pearl(ClaudeEntity g, String t) {
+        ServerLevel level = (ServerLevel) g.level();
+        Vec3 p = new Vec3(g.getX(), g.getEyeY() - 0.1, g.getZ()), v = g.getLookAngle().scale(1.5); // (the game's start and speed; its small random wobble left out)
+        net.minecraft.world.phys.BlockHitResult hit = null;
+        for (int i = 0; i < 200 && hit == null && p.y > level.getMinBuildHeight() - 64; i++) {
+            var r = level.clip(new net.minecraft.world.level.ClipContext(p, p.add(v), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+            if (r.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) hit = r; else { p = p.add(v); v = v.scale(0.99).add(0, -0.03, 0); }
+        }
+        float hp = com.claudemod.entity.nav.Leaps.health(g), hurt = g.getAbilities().invulnerable ? 0 : com.claudemod.entity.nav.Leaps.fallHurt(g, level, 5f);
+        String cost = com.claudemod.entity.nav.Leaps.fmt(hurt) + " HP", where = " far off (it meets nothing in 10 s of flight)";
+        List<String> no = new ArrayList<>();
+        if (hit == null && p.y <= level.getMinBuildHeight() - 64) no.add("it would fall out of the world: the pearl gone and me nowhere");
+        if (hit != null) {
+            BlockPos b = hit.getBlockPos(), eye = BlockPos.containing(p.x, p.y + g.getEyeHeight(), p.z); String block = Knowledge.id(level.getBlockState(b).getBlock());
+            boolean wall = level.getBlockState(eye).isSuffocating(level, eye); double near = hit.getLocation().distanceTo(g.getEyePosition());
+            if (near < 3) no.add("the pearl would hit the " + block + " at " + Primitives.xyz(b) + ", " + Math.max(1, (int) Math.ceil(near)) + " block(s) off, and land me there" + (wall ? ", in the wall" : "") + ": the throw gets me nowhere, for a pearl and " + cost + " (a pearl lands where it first hits: it wants a clear line to where I'm going)");
+            where = " at " + Primitives.xyz(BlockPos.containing(p)) + " (" + (int) p.distanceTo(g.position()) + " off, on the " + block + (wall ? ", in the wall there: suffocating till I'm out" : "") + ")";
+        }
+        if (hurt >= hp) no.add("a pearl's landing does " + cost + " and I'm at " + com.claudemod.entity.nav.Leaps.fmt(hp) + ": it would kill me");
+        if (!no.isEmpty()) return refuse("pearl", "use_item " + t, String.join("; and ", no));
+        int pearls = g.inventory.count(x -> x.is(net.minecraft.world.item.Items.ENDER_PEARL)), eyes = g.inventory.count(x -> x.is(net.minecraft.world.item.Items.ENDER_EYE)), want = ClaudeLife.pearlsWanted(g);
+        String said = ": it lands me" + where + ", its landing " + cost + " (" + com.claudemod.entity.nav.Leaps.fmt(hp) + " -> " + com.claudemod.entity.nav.Leaps.fmt(hp - hurt) + "), " + (pearls - 1) + " pearl(s) left" + (want > 0 ? ", pearls and eyes " + (pearls - 1 + eyes) + " of the " + want + " the trip needs" : "");
+        ClaudeMod.LOGGER.info("[Claude hands] use_item {}{} (Hands.pearl)", t, said);
+        return said;
     }
 
     /**

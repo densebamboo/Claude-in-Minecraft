@@ -11541,6 +11541,7 @@ public final class ClaudeBodyTest {
             case 2365: return st2365(stage, t, c, h, level, mock);
             case 2366: return st2366(stage, t, c, h, level, mock);
             case 2367: return st2367(stage, t, c, h, level, mock);
+            case 2368: case 2369: return st2368(stage, t, c, h, level, mock);
             case 2362: return st2362(stage, t, c, h, level, mock);
             case 2363: return st2363(stage, t, c, h, level, mock);
             case 2360: return st2360(stage, t, c, h, level, mock);
@@ -50369,6 +50370,50 @@ public final class ClaudeBodyTest {
             check(s2367C.isEmpty(), s2367C);
             check(there && took <= 20 * 30 && bentNone, "(b) the walk 6 off through netherrack with no pick: there " + there + " after " + took + " ticks (30 s bound), rules bent " + com.claudemod.entity.nav.ActionPath.lastBent + "; " + got);
             pass(stage, t, "no pick in netherrack: dig_at queued (\"" + s2367Line + "\"), the magma out in " + s2367ATook / 20.0 + " s; walked 6 off in " + took / 20.0 + " s, no rule bent");
+        }
+        return true;
+    }
+    /** Stages 2368-2369 (live World 21 12-14, 13:58-14:44: shut in a netherrack pocket in the Nether, no pick, no food, his head's plan "move look at 190 35 98, use_item ender_pearl" at a tunnel behind the wall; each pearl hit the netherrack a block off and put him in it, "5.0 damage from fall" and "inWall", six times: all 6 pearls for his eyes gone, 20 -> 5 HP). A pearl lands where it first hits, and its landing is 5 HP. 2368: a sealed 1x2 netherrack pocket, the tunnel past the wall, 6 pearls: the head's two steps at 20 HP are refused naming the netherrack and the cost, no pearl thrown, no HP lost; again at 5 HP, refused. 2369: an open run 12 long: at 20 HP the throw goes ahead, its reply says where it lands, 20 -> 15, the pearls left of the 14, and he lands there; at 5 HP it is refused (the landing would kill him). */
+    private static String s2368R = ""; private static float s2368Hp; private static int s2368N; private static net.minecraft.world.phys.Vec3 s2368At;
+    private static boolean st2368(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        boolean open = stage[0] == 2369;
+        BlockPos o = new BlockPos(open ? 24500 : 24400, 70, 24300), aim = open ? o.offset(0, -1, 12) : o.offset(8, 0, 11);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2368R = ""; }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+        Runnable clear = () -> { for (int x = -4; x <= 12; x++) for (int z = -4; z <= 17; z++) for (int y = -3; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20); nsHome(c, h, level); };
+        if (t[0] == 10 || t[0] == 102) { // (the room; at 102 him back at its start with his 6 pearls, for the 5 HP throw)
+            if (t[0] == 10) for (int x = -4; x <= 12; x++) for (int z = -4; z <= 17; z++) for (int y = -3; y <= 5; y++) { boolean shell = x == -4 || x == 12 || z == -4 || z == 17 || y == -3 || y == 5;
+                boolean air = open ? Math.abs(x) <= 2 && z >= -2 && z <= 15 && y >= 0 : x == 0 && z == 0 && (y == 0 || y == 1) || x >= 6 && x <= 9 && z >= 9 && z <= 12 && (y == 0 || y == 1); // (2369: an open run; 2368: his 1x2 pocket, the tunnel past the netherrack)
+                nl.setBlock(o.offset(x, y, z), (shell ? Blocks.BEDROCK : air ? Blocks.AIR : Blocks.NETHERRACK).defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 6));
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.fallDistance = 0;
+            c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); // (no regen, as live: no food)
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+        }
+        if (t[0] == 40 || t[0] == 110) { // the head's two steps, through his primitives
+            c.setHealth(t[0] == 40 ? 20 : 5);
+            com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "move", "look at " + aim.getX() + " " + aim.getY() + " " + aim.getZ(), 1);
+            s2368R = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "use_item", "ender_pearl", 1);
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {} at {} HP: use_item ender_pearl -> {}", stage[0], (int) c.getHealth(), s2368R);
+        }
+        if (t[0] == 100 || t[0] == 170) { // 3 s on: what the throw (if any) came to
+            s2368Hp = c.getHealth(); s2368N = c.inventory.count(x -> x.is(Items.ENDER_PEARL)); s2368At = c.position();
+            String got = "\"" + s2368R + "\"; health " + s2368Hp + ", pearls " + s2368N + ", at " + c.blockPosition().subtract(o).toShortString() + " from the start";
+            if (t[0] == 100) {
+                var m = java.util.regex.Pattern.compile("lands me at (-?\\d+) (-?\\d+) (-?\\d+)").matcher(s2368R);
+                double off = m.find() ? Math.hypot(s2368At.x - Integer.parseInt(m.group(1)) - 0.5, s2368At.z - Integer.parseInt(m.group(3)) - 0.5) : 99;
+                boolean ok = open ? !s2368R.startsWith("failed") && s2368R.contains("20 -> 15") && s2368R.contains("5 pearl(s) left") && s2368R.contains("of the 14") && s2368Hp == 15 && s2368N == 5 && s2368At.distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(o)) >= 5 && off <= 1.5
+                    : s2368R.startsWith("failed") && s2368R.contains("netherrack") && s2368R.contains("5 HP") && s2368Hp == 20 && s2368N == 6;
+                if (!ok) { clear.run(); check(false, open ? "(20 HP, open run) the throw didn't go ahead with its landing and cost said, or he didn't land where it said (" + off + " off): " + got : "(20 HP, sealed pocket) a pearl thrown into the netherrack, or the refusal doesn't name the wall and the cost: " + got); }
+            } else {
+                clear.run();
+                check(s2368R.startsWith("failed") && s2368R.contains("5 HP") && s2368R.contains("I'm at 5") && s2368Hp >= 5 && s2368N == 6, "(5 HP" + (open ? ", open run" : ", sealed pocket") + ") a pearl's landing would kill him and the throw wasn't refused with why: " + got);
+                pass(stage, t, open ? "an open run: the pearl thrown with its landing and cost said, landed there; at 5 HP refused" : "a sealed pocket: no pearl thrown into the netherrack, the wall and the cost said; at 5 HP refused");
+            }
         }
         return true;
     }

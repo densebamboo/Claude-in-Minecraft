@@ -62,7 +62,11 @@ public final class Leaps {
         double fm = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FALL_DAMAGE_MULTIPLIER);
         int raw = Mth.ceil((dist - safe) * mult * fm - 1e-3); // LivingEntity.calculateFallDamage (less a hair: the tick sum of a 7-block fall is 7.0000005 here, 7 in the game's own float sum)
         if (raw <= 0) return 0;
-        float d = raw;
+        return fallHurt(g, level, raw);
+    }
+
+    /** What {@code d} of fall damage comes to on him: Resistance, then Feather Falling / Protection (fall damage goes past armor points). A pearl's landing is 5 of it (ThrownEnderpearl.onHit). */
+    public static float fallHurt(ClaudeEntity g, ServerLevel level, float d) {
         var res = g.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE);
         if (res != null) d = Math.max(d * (25 - (res.getAmplifier() + 1) * 5) / 25f, 0f); // LivingEntity.getDamageAfterMagicAbsorb
         if (d <= 0) return 0;

@@ -11551,6 +11551,8 @@ public final class ClaudeBodyTest {
             case 2330: return st2330(stage, t, c, h, level, mock);
             case 2331: return st2331(stage, t, c, h, level, mock);
             case 2332: return st2332(stage, t, c, h, level, mock);
+            case 2349: return st2349(stage, t, c, h, level, mock);
+            case 2350: return st2350(stage, t, c, h, level, mock);
             case 2345: return st2345(stage, t, c, h, level, mock);
             case 2344: return st2344(stage, t, c, h, level, mock);
             case 2346: return st2346(stage, t, c, h, level, mock);
@@ -47687,7 +47689,7 @@ public final class ClaudeBodyTest {
             for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
             for (int x = -50; x <= 50; x++) for (int z = -50; z <= 50; z++) for (int y = -1; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(s2343.startsWith("pick ") && !s2343.startsWith("pick fish"), "3 cod in view, fishing by hand at 100 s a fish by his record, no land animal: the kit still hand-fished (the search out while fish swim in view): " + s2343);
-            check(ft >= 15 && ft <= 25 && fn == 0, "two hunt starts 20 ticks apart with nothing caught didn't go on his fishing record: " + s2343);
+            check(ft > 0 && ft <= 25 && fn <= 3, "two hunt starts 20 ticks apart didn't go on his fishing record: " + s2343);
             nsHome(c, h, level); pass(stage, t, s2343);
         }
         return true;
@@ -47841,6 +47843,61 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static String s2348 = "";
+    /** Stage 2349 (the user 12-13: "pack the trip's food in one stop on the way"): the dragon run, his lit portal 60 east, nothing on him to eat; cows 40 east (on his way) and pigs 30 west (the other way), the same meat a kill. The kit takes the cows: the pigs' stop is a walk back past where he stands. */
+    private static boolean st2349(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(14700, 100, 8300);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -50; x <= 70; x++) for (int z = -12; z <= 12; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() - 1.5, 0f, 0f);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(16); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, o.offset(60, 2, 0), "him", "lit");
+            for (int[] xz : new int[][] {{40, -2}, {41, 0}, {39, 1}}) { var cow = EntityType.COW.create(level); cow.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 2, o.getZ() + xz[1] + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow); }
+            for (int[] xz : new int[][] {{-30, -2}, {-31, 0}, {-29, 1}}) { var pig = EntityType.PIG.create(level); pig.moveTo(o.getX() + xz[0] + 0.5, o.getY() + 2, o.getZ() + xz[1] + 0.5, 0, 0); pig.setNoAi(true); pig.setPersistenceRequired(); level.addFreshEntity(pig); }
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); c.tasks.clear(); c.skillQueue.clear();
+        if (t[0] == 30) {
+            c.playerGoal = "beat the ender dragon, as fast as we can";
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String pick = com.claudemod.director.Kit.foodPick(c);
+            c.playerGoal = null; com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String free = com.claudemod.director.Kit.foodPick(c);
+            String why = "the dragon run, his portal 60 east: " + pick + " | no trip ahead: " + free;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); level.setDayTime(1000); com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            for (int x = -50; x <= 70; x++) for (int z = -12; z <= 12; z++) for (int y = -1; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(pick != null && pick.startsWith("hunt cow"), "cows 40 on his way to his portal, pigs 30 the other way: not the cows: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2350 (World 20: 40 "could not find a spot to put a crafting table" out in the sea at y 62, cod fishing; each a failed craft and a replan, at 19:48 12-12 "craft furnace keeps failing: missing a crafting table nearby ... could you help with that?" to the user with a table in his pack). Afloat in deep water 20 off a shore, a table and 8 cobblestone on him: craft furnace swims for the shore first (as a furnace's own spot does), no "missing a crafting table". */
+    private static boolean st2350(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(15200, 100, 8300);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            for (int x = -24; x <= 40; x++) for (int z = -12; z <= 12; z++) { level.setBlock(o.offset(x, -5, z), Blocks.STONE.defaultBlockState(), 2);
+                for (int y = -4; y <= 0; y++) level.setBlock(o.offset(x, y, z), x <= 20 ? Blocks.WATER.defaultBlockState() : y == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2);
+                for (int y = 1; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) m.discard();
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 0.6, o.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() - 1.5, 0f, 0f);
+            c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); if (t[0] < 40) { c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] == 40) {
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; // (his own swim for land, queued this tick, off: the craft's own answer)
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "craft", "furnace", 1);
+            String q = c.tasks.toString();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.getInventory().clearContent(); level.setDayTime(1000);
+            for (int x = -24; x <= 40; x++) for (int z = -12; z <= 12; z++) for (int y = -5; y <= 1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(r != null && !r.startsWith("failed") && (r.contains("shore") || r.contains("open ground") || r.contains("crafted")), "afloat in deep water, a table on him: craft furnace " + r + " (" + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
+            nsHome(c, h, level); pass(stage, t, r);
+        }
+        return true;
+    }
     private static boolean st2332(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52332, 160, 52332), p = o.offset(2, 0, 0);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

@@ -3493,6 +3493,7 @@ public final class ClaudeLife {
                 boolean table = shortRaw == null && ensureCraftingTable(g, level, item);
                 if (shortRaw == null && !table && Crafting.needsTable(level, item) && (g.tasks.peekFirst() instanceof Task.GoTo || tableComing(g))) { // (or its notch queued: the table goes in, then the craft; review 58, stage 1210)
                     g.skillQueue.addFirst(st); return "over to the crafting table first"; } // it sent him to the table a few steps off: the craft waits for the walk (it reported "no table" and the replan dropped the walk: a diamond pick asked for 8 times in a row)
+                if (shortRaw == null && !table) { String ts = tableShore(g, level, st, item); if (ts != null) return ts; } // (runSkill0 is at the 64 KB limit: the rest in tableShore)
                 if (g.tablePlacedTick == g.tickCount) {
                     g.tasks.add(new Task.Wait(3, false));
                     g.skillQueue.addFirst(st);
@@ -10268,6 +10269,11 @@ public final class ClaudeLife {
         return "no room for " + what + " right here: over to open ground at " + roomy.toShortString() + " to set it down";
     }
 
+    /** No spot for his table right here (out in the water) with one in his pack: the shore or open ground first, as his furnace goes, then the craft. Null: not that. World 20: 40 "could not find a spot to put a crafting table" in the sea, each a failed craft and a replan, at 19:48 12-12 a "could you help with that?" to the user with a table on him (stage 2350). */
+    static String tableShore(ClaudeEntity g, ServerLevel level, Skills.Step st, Item item) {
+        if (!Crafting.needsTable(level, item) || g.inventory.count(t0 -> t0.is(Items.CRAFTING_TABLE)) == 0 || !Integer.valueOf(g.tickCount).equals(g.attempts.counters.get("tableNoSpot"))) return null;
+        return toOpenGround(g, level, st, "a crafting table");
+    }
     private static boolean ensureCraftingTable(ClaudeEntity g, ServerLevel level, Item target) {
         if (tableInReach(g, level) != null) return true; if (tableComing(g)) return false; // (one already on its way in: never a second one down beside it; review 58)
         boolean woodOn = g.inventory.count(t -> t.is(Items.CRAFTING_TABLE)) > 0 || g.inventory.count(t -> t.is(ItemTags.PLANKS)) >= 4 || g.inventory.count(t -> t.is(ItemTags.LOGS)) > 0;

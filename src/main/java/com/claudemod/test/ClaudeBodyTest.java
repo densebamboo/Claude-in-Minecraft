@@ -11577,6 +11577,7 @@ public final class ClaudeBodyTest {
             case 2382: return st2382(stage, t, c, h, level, mock);
             case 2383: return st2383(stage, t, c, h, level, mock);
             case 2384: return st2384(stage, t, c, h, level, mock);
+            case 2385: return st2384(stage, t, c, h, level, mock); // (2384 from a 2-deep pool's floor)
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48100,28 +48101,30 @@ public final class ClaudeBodyTest {
             for (BlockPos q : trail) { c.setPos(q.getX() + 0.5, q.getY(), q.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); }
             for (int yy = 0; yy < 3; yy++) for (int dx = -1; dx <= 1; dx++) level.setBlock(dest.offset(dx, yy, 0), Blocks.AIR.defaultBlockState(), 2); // (the pocket he's walking to, in the rock)
             BlockPos me = trail.get(trail.size() - 1);
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { BlockPos w0 = me.offset(dx, -1, dz); level.setBlock(w0, Blocks.WATER.defaultBlockState(), 3); level.setBlock(w0.below(), Blocks.STONE.defaultBlockState(), 3); } // (in a 1-deep pool down there, as World 21's walk stalled at 08:36:13: "water=true path=none under him Deepslate")
+            int deep = stage[0] == 2385 ? 2 : 1; // (2385: a 2-deep pool, him on its floor with his head under)
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { BlockPos w0 = me.offset(dx, -1, dz); for (int k = 0; k < deep; k++) level.setBlock(w0.below(k), Blocks.WATER.defaultBlockState(), 3); level.setBlock(w0.below(deep), Blocks.STONE.defaultBlockState(), 3); } // (in a 1-deep pool down there, as World 21's walk stalled at 08:36:13: "water=true path=none under him Deepslate")
             for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(90))) m.discard();
             c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
-            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY() - 1, me.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 3.5, o.getY() + 2, o.getZ() - 3.5, 0f, 0f);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY() - deep, me.getZ() + 0.5, -90f, 0f); c.setAirSupply(c.getMaxAirSupply()); s2384Air = 999; mock[0].teleportTo(level, o.getX() - 3.5, o.getY() + 2, o.getZ() - 3.5, 0f, 0f);
         }
         if (t[0] < 5) return true;
         level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
         if (t[0] == 30) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(dest, 1.5));
         if (t[0] < 30) return true;
-        s2384Min = Math.min(s2384Min, (int) Math.sqrt(c.blockPosition().distSqr(dest))); s2384Top = Math.max(s2384Top, c.getBlockY());
+        s2384Min = Math.min(s2384Min, (int) Math.sqrt(c.blockPosition().distSqr(dest))); s2384Top = Math.max(s2384Top, c.getBlockY()); s2384Air = Math.min(s2384Air, c.getAirSupply());
         boolean out = s2384Top > o.getY() - 10; // (back up his stairs toward the surface)
         if (s2384Min <= 12 || out || t[0] > 30 + 20 * 120) { int secs = (t[0] - 30) / 20;
-            String why = secs + " s, nearest " + s2384Min + " off it, highest y " + s2384Top + " (the pocket he started in at " + (o.getY() - 18) + ", the surface " + (o.getY() + 2) + "), him at " + c.blockPosition().toShortString() + ", last: " + c.lastSkillLine;
+            String why = secs + " s, least air " + s2384Air + ", nearest " + s2384Min + " off it, highest y " + s2384Top + " (the pocket he started in at " + (o.getY() - 18) + ", the surface " + (o.getY() + 2) + "), him at " + c.blockPosition().toShortString() + ", last: " + c.lastSkillLine;
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.prefs.remove("stay_close"); com.claudemod.entity.nav.Route.forgetTrail(c);
             for (int x = -6; x <= 72; x++) for (int z = -12; z <= 12; z++) for (int y = -62; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(!out, "a walk to a pocket 32 across and 28 below in the rock: back up toward the surface for it: " + why);
+            check(stage[0] != 2385 || s2384Air >= 200, "on a 2-deep pool's floor, his head under: kept down there (a player swims up or steps out at once): " + why);
             check(s2384Min <= 12, "a walk to a pocket 32 across and 28 below in the rock: not there in 2 min (48 off at the start): " + why);
             nsHome(c, h, level); pass(stage, t, why);
         }
         return true;
     }
-    private static int s2384Min = 999, s2384Top = -999;
+    private static int s2384Min = 999, s2384Top = -999, s2384Air = 999;
     /** Stage 2383 (World 21, 05:02:13 12-14: on the walk for his iron, "on his way off, 7 of his temporary blocks at 579, 12, -243 (20 off): back up first, then the walk again": a 21-block nerd-pole and a 15-block tower, ~70 s mid-job; Day to Day: litter keeps its value, its take-down is scheduled): their go_to 80 off, his 4-block pillar 20 off the way: he walks on, and takes it down at his next stop, never dropped. */
     private static boolean st2383(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 13900), base = o.offset(20, 2, -20), dest = o.offset(100, 2, 0);

@@ -1044,6 +1044,8 @@ public class WorkGoal extends Goal {
         var hm = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES;
         return g.getBlockY() < lv.getHeight(hm, g.getBlockX(), g.getBlockZ()) - 3 && pos.getY() < lv.getHeight(hm, pos.getX(), pos.getZ()) - 8;
     }
+    /** His head under water on a walk to a spot below him in the rock (not water: nothing to dive for): out onto the shore first, before any cut. A cut from the pool's floor opens the rock under the waterline and the pool floods it (World 21: a 2-deep pool's floor, least air 86, stage 2385). */
+    private boolean outFirst(BlockPos pos) { return g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && pos.getY() < g.getBlockY() - 1 && !g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER); }
     private BlockPos outNoSaid; // (the walk wayOut last stood aside for, said once)
     private boolean wayOut(BlockPos pos, double within) {
         ServerLevel lv = (ServerLevel) g.level(); BlockPos here = g.blockPosition();
@@ -1426,7 +1428,7 @@ public class WorkGoal extends Goal {
         // Stuck swimming (a flooded cave, a pool with a roof): no route plans through water and none of the digging rules below run in it, so he'd tread water for ever
         // (45 s stuck, then idle, "nah not in water"). A player towers out of the water (a block in under him) and digs up through whatever's over him; with nothing to
         // tower with, a notch in the nearest wall at the waterline to swim into. From there the rules for land take over (steps up, digging through).
-        if ((g.isInWater() && !com.claudemod.entity.body.Controls.wading(g) || !g.onGround() && !g.level().getFluidState(g.blockPosition().below()).isEmpty()) && stuck == 60 && !walkNoDig && pos.getY() >= g.getBlockY() - 1 && d > within) { // (in it, or bobbing just over it: on the one tick he was up out of it the rule never ran, stage 1436) (once per stuck spell: every 3 s restarted the slow underwater dig and it never finished)
+        if ((g.isInWater() && !com.claudemod.entity.body.Controls.wading(g) || !g.onGround() && !g.level().getFluidState(g.blockPosition().below()).isEmpty()) && (stuck == 60 && pos.getY() >= g.getBlockY() - 1 || stuck == 40 && outFirst(pos)) && !walkNoDig && d > within) { // (in it, or bobbing just over it: on the one tick he was up out of it the rule never ran, stage 1436) (once per stuck spell: every 3 s restarted the slow underwater dig and it never finished)
             ServerLevel lv = (ServerLevel) g.level();
             BlockPos feet = g.blockPosition(), head = feet.above(2);
             // first, the obvious: a shore. A flood-fill through the water (and the air over it) to the nearest cell with ground under it and room to stand, then waypoints there

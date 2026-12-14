@@ -11575,6 +11575,7 @@ public final class ClaudeBodyTest {
             case 2380: return st2380(stage, t, c, h, level, mock);
             case 2381: return st2381(stage, t, c, h, level, mock);
             case 2382: return st2382(stage, t, c, h, level, mock);
+            case 2383: return st2383(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48081,6 +48082,40 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2383 (World 21, 05:02:13 12-14: on the walk for his iron, "on his way off, 7 of his temporary blocks at 579, 12, -243 (20 off): back up first, then the walk again": a 21-block nerd-pole and a 15-block tower, ~70 s mid-job; Day to Day: litter keeps its value, its take-down is scheduled): their go_to 80 off, his 4-block pillar 20 off the way: he walks on, and takes it down at his next stop, never dropped. */
+    private static boolean st2383(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 13900), base = o.offset(20, 2, -20), dest = o.offset(100, 2, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 128; k += 16) for (int kz = -32; kz <= 0; kz += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, kz)), 2, o.offset(k, 0, kz));
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2383Down = 0; s2383Arrived = 0; s2383Gone = 0; com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -10; x <= 120; x++) for (int z = -30; z <= 10; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(140))) m.discard();
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            for (int y = 0; y < 4; y++) { BlockPos p = base.above(y); level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() - 1.5, o.getY() + 2, o.getZ() - 1.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] == 30) com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("go_to", dest.getX() + " " + dest.getY() + " " + dest.getZ(), 1), "go over there");
+        if (t[0] < 30) return true;
+        int standing = 0; for (int y = 0; y < 4; y++) if (level.getBlockState(base.above(y)).is(Blocks.COBBLESTONE)) standing++;
+        if (standing < 4 && s2383Down == 0) s2383Down = t[0];
+        if (s2383Arrived == 0 && c.blockPosition().closerThan(dest, 4)) s2383Arrived = t[0];
+        if (standing == 0 && s2383Gone == 0) s2383Gone = t[0];
+        boolean early = s2383Down > 0 && (s2383Arrived == 0 || s2383Down < s2383Arrived);
+        if (early || s2383Gone > 0 || t[0] > 30 + 20 * 180) {
+            String why = (s2383Arrived > 0 ? "there in " + (s2383Arrived - 30) / 20 + " s" : "never there") + ", the pillar " + (s2383Down == 0 ? "untouched" : "first block down at " + (s2383Down - 30) / 20 + " s") + (s2383Gone > 0 ? ", all down at " + (s2383Gone - 30) / 20 + " s" : ", " + standing + " of 4 standing") + ", him at " + c.blockPosition().toShortString() + ", last: " + c.lastSkillLine;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.getInventory().clearContent(); c.prefs.remove("stay_close"); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = -10; x <= 120; x++) for (int z = -30; z <= 10; z++) for (int y = 0; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(!early, "their go_to 80 off, his pillar 20 off the way: taken down before he got there: " + why);
+            check(s2383Gone > 0, "his pillar left after their walk, never taken down at his next stop: " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2383Down, s2383Arrived, s2383Gone;
     /** Stage 2382 (World 21, 07:33 12-14: build_portal at his base "no lava in sight and none I've seen: branching at my diamond level", 13 min of strip_mine and a chest trip for diamonds, while his portal #1 stood unlit ~190 off down by the lava he'd worked, on his record since 05:01): his whole frame unlit 150 off behind a wall, out of his sight, flint and steel on him, no lava anywhere: build_portal goes and lights it, no new frame. */
     private static boolean st2382(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 13500), in = o.offset(150, 3, 0);

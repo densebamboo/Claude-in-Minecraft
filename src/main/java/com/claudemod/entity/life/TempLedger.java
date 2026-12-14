@@ -54,6 +54,7 @@ public final class TempLedger {
     public static final class Entry {
         public final BlockPos pos; public final String item, why; public final long at; // game time put down
         public String before, during, now = "", after = "", blocked = ""; public boolean reported; public int triedAt = -1; public boolean awayAfterTry;
+        public boolean deferred; // (waits for his next stop: a job was on and it wasn't in his way; the idle tidy takes it from anywhere, priced)
         Entry(BlockPos pos, String item, String why, long at, String before, String during) { this.pos = pos; this.item = item; this.why = why; this.at = at; this.before = before; this.during = during; }
         public String toString() { return item + " (" + why + ") at " + pos.toShortString(); }
     }
@@ -523,14 +524,21 @@ public final class TempLedger {
     /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. */
     static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) {
         Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
+        boolean jobOn = onWalk && (g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")); double inWay = Weights.w("tidy.in_way_blocks", 6);
+        Entry bestDef = null; double bdDef = Double.MAX_VALUE; List<Entry> waits = new ArrayList<>(); boolean anywhere = !onWalk && !(g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty());
         List<Entry> ok = new ArrayList<>();
         for (Entry e : book(g).values()) {
             if (!level.isLoaded(e.pos) || level.getBlockState(e.pos).canBeReplaced() || !his(level, e) || !doneWith(g, level, e, false) || !takeable(g, level, e)) continue;
             ok.add(e);
             if (e.triedAt >= 0 && g.tickCount - e.triedAt < 40) continue; // just queued
             if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(e.pos) && !"light".equals(e.why)) continue; // out in the open at night: it waits for daylight
-            double d = e.pos.distSqr(g.blockPosition()); if (d < bd) { bd = d; best = e; }
+            double d = e.pos.distSqr(g.blockPosition());
+            if (jobOn && d > inWay * inWay) { if (!e.deferred) { e.deferred = true; waits.add(e); } continue; } // (a job's on and it isn't in his way: it waits for his next stop, never dropped; Day to Day 12-14, World 21 05:02: a 21-block pole taken down mid-walk for his iron, ~70 s; stage 2383)
+            if (d < bd) { bd = d; best = e; }
+            else if (anywhere && e.deferred && d < bdDef) { bdDef = d; bestDef = e; } // (one that waited: from anywhere at his stop, the trip priced below)
         }
+        if (!waits.isEmpty()) ClaudeMod.LOGGER.info("[Claude temp] {} of his temporary blocks wait for his next stop, never dropped: a job's on ({}) and they're not in his way ({}+ off): {} (TempLedger.tidy)", waits.size(), g.commandActive ? "their order" : g.playerGoal, (int) inWay, waits);
+        if (best == null) best = bestDef;
         if (best == null) return;
         final BlockPos at = best.pos;
         List<Entry> batch = new ArrayList<>(); java.util.Set<BlockPos> down = new java.util.HashSet<>();
@@ -563,6 +571,7 @@ public final class TempLedger {
         if (onWalk) { if (g.currentTask instanceof Task.GoTo go) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (the walk again once they're up)
             g.tasks.addFirst(new Task.Pickup(80)); for (int i = batch.size() - 1; i >= 0; i--) { Entry e = batch.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
             ClaudeMod.LOGGER.info("[Claude temp] on his way off, {} of his temporary blocks at {} ({} off): back up first{}, then the walk again: {} (TempLedger.tidy)", batch.size(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())), lost, batch); return; }
+        if (!at.closerThan(g.blockPosition(), 6)) g.tasks.add(new Task.GoTo(at, 3)); // (over to them first: the top block's break tried from 80 off dropped at once and its hold kept it up with him beside it; stage 2383)
         for (Entry e : batch) { g.tasks.add(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
         g.tasks.add(new Task.Pickup(80));
         g.noteDoing("taking up the blocks i put down at " + at.toShortString());

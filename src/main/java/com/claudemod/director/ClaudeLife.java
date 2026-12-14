@@ -5885,13 +5885,22 @@ public final class ClaudeLife {
         if (dumping) return;
         dumping = true; try { dumpJunk0(g); } finally { dumping = false; }
     }
+    /** What's on him now, as a player sorting his pack judges it, or null: a mob's hit in the last 5 s, or a mob after him in reach (3.5) or in sight within 8. Not CombatLog.inFight: that episode is his fight's record, open while anything within 16 has him as its target, cave zombies behind the rock included (live World 20 17:10-17:58 12-13: "the junk waits" 124 times, his last hit at 17:10; stage 2329). */
+    private static String threatNow(ClaudeEntity g) {
+        if (g.getLastHurtByMob() instanceof net.minecraft.world.entity.Mob by && g.tickCount - g.getLastHurtByMobTimestamp() <= 100) return "hit by a " + BuiltInRegistries.ENTITY_TYPE.getKey(by.getType()).getPath() + " " + (g.tickCount - g.getLastHurtByMobTimestamp()) / 20 + " s ago";
+        for (var m : g.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m.getTarget() == g)) {
+            double d = m.distanceTo(g);
+            if (d <= 3.5 || d <= 8 && g.hasLineOfSight(m)) return String.format("a %s %.1f off %s", BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath(), d, d <= 3.5 ? "in reach" : "in sight");
+        }
+        return null;
+    }
     private static void dumpJunk0(ClaudeEntity g) {
         var inv = g.getInventory();
         if (g.level() instanceof ServerLevel slS && g.tickCount % 400 == 0 && spareStacks(g) >= 2 && g.blueprint != null && !g.blueprint.isEmpty() && inHisMine(g, g.blockPosition()) && g.currentTask == null && g.tasks.stream().noneMatch(t -> t instanceof Task.Deposit)) { // stone well past his 2 stacks with room left still: to the junk chest on his way (World 15 14:48: 331-404 cobbled deepslate, 5 slots free, never put away)
             String r = junkChestRound(g, slS, com.claudemod.entity.life.Weights.w("junk.spare_round_max", 32), false); if (r != null) { ClaudeMod.LOGGER.info("[Claude life] {} spare stacks of stone on him in his mine: {}", spareStacks(g), r); return; } // (room left: only a junk chest he's by; live 09:41 11-08, reviews 311/312: 120 along his tunnels for 2 stacks with 5 free slots, and the next step took him straight back)
         }
         { int free0 = 0; for (var st0 : inv.items) if (st0.isEmpty()) free0++; if (free0 >= 2) return; }
-        if (com.claudemod.entity.life.CombatLog.inFight(g)) { if (g.tickCount % 200 == 0) ClaudeMod.LOGGER.info("[Claude life] pack nearly full mid-fight: the junk waits till the fight is over (ClaudeLife.dumpJunk)"); return; } // a player sorts his pack after the fight (live 09:15:44-09:17:01 11-11, D2D reviews 50/51: the wither skeletons' stone swords taken up by touch with their bones, thrown out, taken up again, five throws at 9-10 HP; stage 1509) // (room for a craft's two steps: one free slot and "could not make a crafting table: missing room" every 5 s, 05:11)
+        { String th = threatNow(g); if (th != null) { if (g.tickCount % 200 == 0) ClaudeMod.LOGGER.info("[Claude life] pack nearly full mid-fight ({}): the junk waits till the fight is over (ClaudeLife.dumpJunk)", th); return; } } // a player sorts his pack after the fight (live 09:15:44-09:17:01 11-11, D2D reviews 50/51: the wither skeletons' stone swords taken up by touch with their bones, thrown out, taken up again, five throws at 9-10 HP; stage 1509) // (room for a craft's two steps: one free slot and "could not make a crafting table: missing room" every 5 s, 05:11)
         if (g.commandActive && g.lastStep != null && (g.lastStep.skill().equals("go_to") || g.lastStep.skill().equals("follow")) && inv.getFreeSlot() >= 0) return; // on their go_to/follow: the junk waits till the pack is truly full (they called him over to teach him; a 17-block junk chest run went first, 14:25)
         if (g.currentTask instanceof Task.Deposit || g.tasks.stream().anyMatch(t -> t instanceof Task.Deposit)) return; // on his way to put it away: nothing on the floor meanwhile (the toss went while the walk to the chest was queued)
         final int logs0 = g.inventory.count(x -> x.is(ItemTags.LOGS)); // (the deposit keeps a stack of 64 logs and what a queued step needs: read without those, a pack of them sent him to store 0 every 5 s for 4 min, live 02:30-02:35 11-11, D2D hourly 1, stage 1448)

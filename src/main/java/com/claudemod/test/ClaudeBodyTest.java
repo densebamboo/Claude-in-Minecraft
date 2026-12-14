@@ -11533,6 +11533,7 @@ public final class ClaudeBodyTest {
             case 1746: return st1746(stage, t, c, h, level, mock);
             case 1747: return st1747(stage, t, c, h, level, mock);
             case 1748: return st1748(stage, t, c, h, level, mock);
+            case 2329: return st2329(stage, t, c, h, level, mock);
             case 2357: return st2357(stage, t, c, h, level, mock);
             case 2358: return st2358(stage, t, c, h, level, mock);
             case 2359: return st2359(stage, t, c, h, level, mock);
@@ -34481,7 +34482,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 1509 (D2D reviews 50/51, live 09:15:44-09:17:01 11-11 in a fortress, 2 wither skeletons on him at 9-10 HP): their stone swords taken up by touch with the bones, each thrown back out as junk a few seconds later, picked up again, five throws. No junk toss while a fight is open; it goes once the fight is over. */
+    /** Stage 1509 (D2D reviews 50/51, live 09:15:44-09:17:01 11-11 in a fortress, 2 wither skeletons on him at 9-10 HP): their stone swords taken up by touch with the bones, each thrown back out as junk a few seconds later, picked up again, five throws. No junk toss while one is on him (in reach here); it goes once it's gone (restaged for 2329: the hold reads the threat, not CombatLog's open record). */
     private static boolean st1509(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) it.discard(); }
         if (t[0] == 5) {
@@ -34489,14 +34490,15 @@ public final class ClaudeBodyTest {
             inv.items.set(0, new ItemStack(Items.IRON_PICKAXE)); inv.selected = 0; inv.items.set(1, new ItemStack(Items.IRON_SWORD)); inv.items.set(2, new ItemStack(Items.STONE_SWORD));
             for (int i = 3; i < inv.items.size() - 1; i++) inv.items.set(i, new ItemStack(Items.TORCH, 64)); // one slot free, as live
             String err = null; int inFightSw = -1, afterSw = -1;
+            var ws = EntityType.WITHER_SKELETON.create(level); ws.moveTo(c.getX() + 2, c.getY(), c.getZ(), 0, 0); ws.setNoAi(true); ws.setPersistenceRequired(); level.addFreshEntity(ws); ws.setTarget(c); c.setLastHurtByMob(null);
             try {
-                var open = com.claudemod.entity.life.CombatLog.class.getDeclaredMethod("open", ClaudeEntity.class); open.setAccessible(true); open.invoke(null, c);
                 com.claudemod.director.ClaudeLife.dumpJunkTest(c);
                 inFightSw = c.inventory.count(x -> x.is(Items.STONE_SWORD));
-                var f = com.claudemod.entity.life.CombatLog.class.getDeclaredField("OPEN"); f.setAccessible(true); ((java.util.Map<?, ?>) f.get(null)).remove(c.getUUID());
+                ws.discard();
                 com.claudemod.director.ClaudeLife.dumpJunkTest(c);
                 afterSw = c.inventory.count(x -> x.is(Items.STONE_SWORD));
             } catch (Exception e) { err = "setup threw " + e; }
+            ws.discard();
             for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) it.discard();
             inv.clearContent();
             check(err == null, err == null ? "" : err);
@@ -49015,6 +49017,34 @@ public final class ClaudeBodyTest {
             pass(stage, t, "3 deepslate cut with a stone pick made at his table in " + s2359At + " ticks, the diamond picks unworn");
         }
         return true;
+    }
+    private static net.minecraft.world.entity.monster.Husk s2329Z; private static int s2329At = -1;
+    /** Stage 2329 (live World 20 17:10-17:58 12-13, underground by a stronghold): his pack full, the zombies in the caves round him kept him as their target behind the rock and never reached him, so CombatLog's fight episode (open while anything within 16 targets him) never closed: "pack nearly full mid-fight: the junk waits till the fight is over" 124 times, his last hit at 17:10, and the full pack then blocked a craft. A husk after him sealed in stone 6 off, nothing on him for 10 s, his pack all cobble: the junk goes within 5 s. */
+    private static boolean st2329(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(4, 2, 8)); final int quiet = 205;
+        if (t[0] == 1) { scenarioReset(c); if (s2329Z != null) s2329Z.discard(); s2329Z = null; s2329At = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5) {
+            hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(5, -1, -1), o.offset(7, 2, 1))) level.setBlockAndUpdate(p, Blocks.STONE.defaultBlockState()); // its cell, stone all round: no way to him, no sight of him
+            level.setBlockAndUpdate(o.offset(6, 0, 0), Blocks.AIR.defaultBlockState()); level.setBlockAndUpdate(o.offset(6, 1, 0), Blocks.AIR.defaultBlockState());
+            s2329Z = EntityType.HUSK.create(level); s2329Z.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 0.5, 90, 0); s2329Z.setNoAi(true); s2329Z.setSilent(true); s2329Z.setPersistenceRequired(); level.addFreshEntity(s2329Z); s2329Z.setTarget(c);
+            var inv = c.getInventory(); inv.items.set(0, new ItemStack(Items.IRON_PICKAXE)); inv.selected = 0; for (int i = 1; i < inv.items.size(); i++) inv.items.set(i, new ItemStack(Items.COBBLESTONE, 64));
+            c.setLastHurtByMob(null);
+            try { var open = com.claudemod.entity.life.CombatLog.class.getDeclaredMethod("open", ClaudeEntity.class); open.setAccessible(true); open.invoke(null, c); } catch (Exception e) { check(false, "setup: the fight's episode not opened: " + e); } // (as live: the 17:10 hit opened it)
+            return true;
+        }
+        if (t[0] < quiet || s2329Z == null) return true;
+        if (t[0] == quiet) check(com.claudemod.entity.life.CombatLog.inFight(c) && !c.hasLineOfSight(s2329Z) && s2329Z.getTarget() == c, "setup: the live state not made (episode open " + com.claudemod.entity.life.CombatLog.inFight(c) + ", sight " + c.hasLineOfSight(s2329Z) + ", its target " + s2329Z.getTarget() + ")");
+        if ((t[0] - quiet) % 20 == 0) com.claudemod.director.ClaudeLife.dumpJunkTest(c); // (his life loop's look at a full pack)
+        if (s2329At < 0 && c.getInventory().countItem(Items.COBBLESTONE) < 35 * 64) s2329At = t[0] - quiet;
+        if (s2329At < 0 && t[0] - quiet < 600) return true;
+        boolean open = com.claudemod.entity.life.CombatLog.inFight(c); int cob = c.getInventory().countItem(Items.COBBLESTONE);
+        s2329Z.discard(); s2329Z = null; com.claudemod.entity.life.CombatLog.closeNow(c);
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); hEnd(c, level, o);
+        check(s2329At >= 0, "a husk after him sealed in stone 6 off, no hit for 10 s+: the junk still on him after 30 s (" + cob + " cobble, the fight's episode open " + open + ")");
+        check(s2329At <= 100, "the junk went only after " + s2329At + " ticks");
+        pass(stage, t, "the junk went " + s2329At + " ticks after the quiet 10 s, the husk behind the rock still after him (episode open " + open + ")"); return true;
     }
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */

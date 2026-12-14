@@ -70,7 +70,7 @@ public final class CombatLog {
         if (f == null) { f = new Fight(g, ++counter); OPEN.put(g.getUUID(), f); }
         f.last = g.tickCount; return f;
     }
-    /** The fight open now, if any (tests, his own state lines). */
+    /** The fight open now, if any (tests, his own state lines): a record, never a "danger now" gate, as it stays open while anything within 16 targets him unseen (ClaudeLife.threatNow, stage 2329). */
     public static boolean inFight(ClaudeEntity g) { return OPEN.containsKey(g.getUUID()); }
 
     /** A weight read (Weights.w): a combat one, inside a fight, rides on his next decision. */

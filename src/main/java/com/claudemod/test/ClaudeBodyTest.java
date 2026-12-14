@@ -10858,6 +10858,8 @@ public final class ClaudeBodyTest {
             case 2158: return st2158(stage, t, c, h, level, mock);
             case 2159: return st2159(stage, t, c, h, level, mock, false);
             case 2160: return st2159(stage, t, c, h, level, mock, true);
+            case 2161: return st2161(stage, t, c, h, level, mock, false);
+            case 2162: return st2161(stage, t, c, h, level, mock, true);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -42501,6 +42503,50 @@ public final class ClaudeBodyTest {
     }
     private static BlockPos s2158Fu;
     private static final java.util.Set<net.minecraft.world.level.block.Block> PATHS = java.util.Set.of(Blocks.DIRT_PATH, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE_BRICKS);
+    private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }
+    private static String s2161Last;
+    /** Stages 2161 and 2162 (the user 12-13: "he should have rules as to where everything should be placed relative to his mine, and have good space and pathing between them in a way that flows and feels intentional ... There should be synergy"; "Doesn't have to be the same every time"): his mine's mouth on flat ground with a lake east of it (2161), or a lake west and a rise of land east (2162). His house, farm, portal and groves are sited as his choosers do it: the house's door in sight of the mine's mouth across a yard (6 to 14), out in front of it; the farm beside or behind the house, nearer the water than the house, not across the walk between them; the portal off that walk (3 to 12); no sapling in a walk line. The two sites give two different layouts. */
+    private static boolean st2161(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, boolean b2) {
+        BlockPos o = new BlockPos(b2 ? 45000 : 44900, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] != 20) return true;
+        basePlatform(level, o, 34); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.house = null; c.farm = null; c.stairStart = null; c.mineFace = null; c.prefs.put("stay_close", "no"); c.playerGoal = "";
+        c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); com.claudemod.director.ClaudeLife.replantDue().clear();
+        int lx0 = b2 ? -30 : 14, lx1 = b2 ? -16 : 28; java.util.List<BlockPos> lake = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(lx0, -1, -14), o.offset(lx1, -1, 14))) { level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); lake.add(q.immutable()); }
+        if (b2) for (BlockPos q : BlockPos.betweenClosed(o.offset(6, 0, -30), o.offset(30, 5, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (a rise of rock east of his mine)
+        BlockPos lv0 = b2 ? o.offset(-10, -1, -12) : o.offset(-3, -1, 20); for (BlockPos q : BlockPos.betweenClosed(lv0, lv0.offset(2, 0, 2))) level.setBlock(q, Blocks.LAVA.defaultBlockState(), 2 | 16); // (the lava his portal is cast by: south of his mine, or between it and the lake)
+        var bp = layoutMine(c, level, o); c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "apart");
+        BlockPos mo = bp.outside(); c.teleportTo(level, mo.getX() + 0.5, mo.getY(), mo.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        var site = com.claudemod.entity.life.Designer.site(c, level, bp.entrance, 9, 12); var spec = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("bed", "white_bed")));
+        var hb = s215Choose(c, mock[0], level, spec); check(hb != null, "no house site"); if (hb == null) return true;
+        s215Cells.clear(); s215Stamp(level, hb); hb.built = true; c.house = hb;
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        BlockPos door = hb.outside(); double yard = Math.sqrt(door.distSqr(mo)); var mouth = bp.segments.get(0).dir.getOpposite(); double front = ((door.getX() - mo.getX()) * mouth.getStepX() + (door.getZ() - mo.getZ()) * mouth.getStepZ()) / Math.max(1, yard);
+        if (yard < 6 || yard > 14) bad.add("house door " + Math.round(yard) + " from the mine's mouth (a yard is 6-14)");
+        if (front < 0) bad.add("house behind the mine's mouth");
+        if (!s215Sees(level, door, mo, hb.box())) bad.add("house door out of sight of the mine's mouth");
+        var f = com.claudemod.director.ClaudeLife.farmChooseSite(c, mock[0], level, 1); check(f != null, "no farm site"); if (f == null) return true;
+        BlockPos fc = f.centre(), hc = hb.centre(); double fd = Math.sqrt(fc.distSqr(hc)); double ff = fd < 1 ? 0 : ((fc.getX() - hc.getX()) * hb.facing.getStepX() + (fc.getZ() - hc.getZ()) * hb.facing.getStepZ()) / fd;
+        if (ff > 0.5) bad.add("farm in the house's front yard");
+        double fw = Double.MAX_VALUE, hw = Double.MAX_VALUE; for (BlockPos q : lake) { fw = Math.min(fw, q.distSqr(fc)); hw = Math.min(hw, q.distSqr(hc)); } if (fw >= hw) bad.add("farm no nearer the water than the house (" + Math.round(Math.sqrt(fw)) + " vs " + Math.round(Math.sqrt(hw)) + ")");
+        for (BlockPos q : f.cells().keySet()) if (s2161Seg(q, door, mo) <= 1) { bad.add("farm across the walk from his house to his mine"); break; }
+        BlockPos lava = lv0.offset(1, 0, 1); try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("portalSite", ClaudeEntity.class, ServerLevel.class, BlockPos.class); m.setAccessible(true); boolean ok = (boolean) m.invoke(null, c, level, lava);
+            var fo = com.claudemod.director.ClaudeLife.class.getDeclaredField("portalOrigin"); fo.setAccessible(true); var fa = com.claudemod.director.ClaudeLife.class.getDeclaredField("portalAlong"); fa.setAccessible(true);
+            BlockPos po = (BlockPos) fo.get(null); var pa = (net.minecraft.core.Direction) fa.get(null);
+            if (ok && po != null) { double pd = s2161Seg(po.relative(pa.getCounterClockWise(), 2), door, mo); if (pd < 3 || pd > 12) bad.add("portal " + Math.round(pd) + " off the walk between house and mine (3-12)"); } else bad.add("no portal site"); }
+        catch (ReflectiveOperationException ex) { throw new AssertionError("portalSite: " + ex); }
+        c.getInventory().add(new ItemStack(Items.OAK_SAPLING, 16)); int n = com.claudemod.director.ClaudeLife.plantGroves(c, level, 48);
+        for (var tk : c.tasks) if (tk instanceof com.claudemod.entity.life.Task.Place pl && s2161Seg(pl.pos(), door, mo) <= 2) { bad.add("a sapling at " + pl.pos().toShortString() + " in the walk to his mine"); break; }
+        c.tasks.clear();
+        String layout = "house " + (door.getX() < mo.getX() ? "west" : "east") + " facing " + hb.facing.getName() + ", farm " + (fc.getX() < hc.getX() ? "west" : "east") + " of it";
+        ClaudeMod.LOGGER.info("[Claude test] stage {}: {} (house {} yard {}, farm {}, {} saplings)", b2 ? 2162 : 2161, layout, hb, Math.round(yard), f, n);
+        check(bad.isEmpty(), (b2 ? "2162" : "2161") + ": " + bad + " (" + layout + ")");
+        if (b2 && s2161Last != null) check(!layout.equals(s2161Last), "the same layout on both sites: " + layout);
+        if (!b2) s2161Last = layout;
+        pass(stage, t, "his base laid out round his mine: " + layout + ", the door " + Math.round(yard) + " from the mine's mouth in sight of it, the farm toward the water off the walk, the portal off the walk, no sapling in it");
+        return true;
+    }
     /** His house's front doors as they stand (lower halves hung across the front), left to right as he walks out. */
     private static java.util.List<BlockPos> s2159Doors(ServerLevel level, com.claudemod.entity.life.HouseBlueprint hb) {
         int[] b = hb.box(); java.util.List<BlockPos> out = new java.util.ArrayList<>(); var left = hb.facing.getCounterClockWise();

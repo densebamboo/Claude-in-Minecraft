@@ -6944,7 +6944,8 @@ public final class ClaudeLife {
         int reach = BaseYard.canopyReach(sapling.getItem()), near = 0;
         for (BlockPos spot : spots) {
             if (planted >= sapling.getCount()) break;
-            if (BaseYard.tooNear(g, spot, reach)) { replantDue().remove(spot); near++; continue; } // a grown tree there would spread onto his house: never planted closer than its crown's reach and a free row (the user 12-12); the tree he felled there is replanted out past it
+            if (BaseYard.tooNear(g, spot, reach)) { replantDue().remove(spot); near++; continue; }
+            if (BasePlan.inWalk(g, level, spot, 2)) { replantDue().remove(spot); near++; continue; } // (never in a walk between his builds: the base plan's) // a grown tree there would spread onto his house: never planted closer than its crown's reach and a free row (the user 12-12); the tree he felled there is replanted out past it
             if (spot.distSqr(g.blockPosition()) > radius * radius || !level.isLoaded(spot)) continue;
             if (!level.getBlockState(spot).canBeReplaced() || !level.getFluidState(spot).isEmpty()) { replantDue().remove(spot); continue; }
             BlockState under = level.getBlockState(spot.below());
@@ -6973,7 +6974,7 @@ public final class ClaudeLife {
     /** A flat dirt-or-grass plot for the farm near home: a grid within 24 of his house (else the base origin, else the mine entrance), the nearest that fits, its gate side toward home. */
     public static com.claudemod.entity.life.FarmBlueprint farmChooseSite(ClaudeEntity g, ServerPlayer player, ServerLevel level, int plots) {
         BlockPos home = g.house != null ? g.house.centre() : PlayerProfile.baseOrigin(player) != null ? PlayerProfile.baseOrigin(player) : bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.outside() : g.stairStart != null ? g.stairStart : g.blockPosition();
-        com.claudemod.entity.life.FarmBlueprint best = null; double bd = Double.MAX_VALUE;
+        com.claudemod.entity.life.FarmBlueprint best = null; double bd = Double.MAX_VALUE; String bestWhy = ""; List<BlockPos> waters = BasePlan.waters(level, home, 44);
         for (int dx = -24; dx <= 24; dx += 2) for (int dz = -24; dz <= 24; dz += 2) {
             int x = home.getX() + dx, z = home.getZ() + dz;
             BlockPos ground = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
@@ -6981,7 +6982,8 @@ public final class ClaudeLife {
             for (Direction along : Direction.Plane.HORIZONTAL) {
                 com.claudemod.entity.life.FarmBlueprint f = new com.claudemod.entity.life.FarmBlueprint(ground, along, plots);
                 if (f.home() != Direction.getNearest(home.getX() - f.centre().getX(), 0, home.getZ() - f.centre().getZ())) continue; // the gate toward home
-                double d = f.centre().distSqr(home); if (d < 8 * 8 || d >= bd) continue; // (not on the doorstep: room for the grove and the door)
+                double d0 = f.centre().distSqr(home); if (d0 < 8 * 8) continue; // (not on the doorstep: room for the grove and the door)
+                StringBuilder fw = new StringBuilder(); double d = Math.sqrt(d0) + BasePlan.farm(g, level, f, waters, fw); if (d >= bd) continue; // (the base plan's: the house's back or side, toward water, off the walks)
                 if (!com.claudemod.entity.life.FarmBlueprint.fits(level, ground, along, plots)) continue;
                 boolean clash = farmOnHis(g, level, f) != null;
                 if (!clash) for (BlockPos c : f.cells().keySet()) {
@@ -6989,10 +6991,11 @@ public final class ClaudeLife {
                     if (nearestBuild(g, player, c, 6) != null) { clash = true; break; }
                 }
                 if (clash) continue;
-                bd = d; best = f;
+                bd = d; best = f; bestWhy = fw.toString();
             }
         }
         if (best != null && g.house != null && g.house.wood != null) best.wood = g.house.wood;
+        if (best != null) BasePlan.say(g, level, "farm", best.centre(), best.home(), "its gate toward home; " + bestWhy);
         return best;
     }
 
@@ -12582,12 +12585,13 @@ public final class ClaudeLife {
                 if (!ok) continue;
                 BlockPos far = o.relative(along, portalW + 1).relative(front, 2); // (the frame's row, the front wall's and the pillars': the ground the cast takes)
                 double crowd = layoutCrowd(keep, Math.min(o.getX(), far.getX()), Math.min(o.getZ(), far.getZ()), Math.max(o.getX(), far.getX()), Math.max(o.getZ(), far.getZ()), o.getY());
-                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) + (g.house != null ? Math.sqrt(o.distSqr(g.house.outside())) * com.claudemod.entity.life.Weights.w("layout.portal_house_w", 1) : 0); // (and the walk from his house's door: the base one layout, the user 12-13) // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
+                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) + (g.house != null ? Math.sqrt(o.distSqr(g.house.outside())) * com.claudemod.entity.life.Weights.w("layout.portal_house_w", 1) : 0) + BasePlan.portal(g, o.relative(front, 2), new StringBuilder()); // (and the walk from his house's door, off the walk to his mine: the base one layout, the user 12-13) // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
                 if (walk < nearest) { nearest = walk; nearestO = o; }
                 if (dh < bd) { bd = dh; best = o; bestAlong = along; bestCrowd = crowd; }
             }
         }
         if (best == null) return false;
+        { StringBuilder pw = new StringBuilder(); BasePlan.portal(g, best.relative(bestAlong.getCounterClockWise(), 2), pw); BasePlan.say(g, level, "portal", best, bestAlong.getCounterClockWise(), "flat ground 5-14 off the lava, the room his builds need; " + pw); }
         if (!keep.isEmpty() && !best.equals(portalOrigin)) ClaudeMod.LOGGER.info("[Claude decide] portal site: {} along {} ({} blocks off, {} short of clear room){}: of the flat spots 5-14 off, the nearest that leaves his mine's door, his house and anyone's things their room (ClaudeLife.portalSite)", best.toShortString(), bestAlong.getName(), (int) Math.sqrt(best.distSqr(g.blockPosition())), (int) bestCrowd, nearestO != null && !nearestO.equals(best) ? "; the nearest flat spot, " + nearestO.toShortString() + ", " + (int) nearest + " off, crowds them" : "");
         portalOrigin = best.immutable(); portalAlong = bestAlong;
         return true;
@@ -12934,7 +12938,8 @@ public final class ClaudeLife {
                 double crowd = layoutCrowd(keep, Math.min(n0.getX(), n1.getX()), Math.min(n0.getZ(), n1.getZ()), Math.max(n0.getX(), n1.getX()), Math.max(n0.getZ(), n1.getZ()), y);
                 double score = Math.min(logs, 32) * com.claudemod.entity.life.Weights.w("layout.site_log_s", 1.5) + Math.min(animals, 6) * 3.0 - walk * perBlock - crowd * 4 * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) - land * com.claudemod.entity.life.Weights.w("layout.site_land_s", 1.5) + (f == toMine ? 5 : 0); // in seconds of his time: the walks over the trips he'll make from it, the trees and animals by it, the room it leaves
                 boolean bent = mineDoor != null && !doorsSee(level, door, mineDoor, q -> q.getX() >= Math.min(n0.getX(), n1.getX()) && q.getX() <= Math.max(n0.getX(), n1.getX()) && q.getZ() >= Math.min(n0.getZ(), n1.getZ()) && q.getZ() <= Math.max(n0.getZ(), n1.getZ()));
-                if (bent) score -= com.claudemod.entity.life.Weights.w("layout.door_bend_s", 1.5) * com.claudemod.entity.life.Weights.w("layout.site_trips", 12) * 2; // his door out of sight of his mine's door: round a corner (the arch, his own wall) on every trip, and a base laid out back to front
+                if (bent) score -= com.claudemod.entity.life.Weights.w("layout.door_bend_s", 1.5) * com.claudemod.entity.life.Weights.w("layout.site_trips", 12) * 2;
+                score -= BasePlan.house(g, door, new StringBuilder()); // (the base plan's: a yard to the mine's mouth, out in front of it) // his door out of sight of his mine's door: round a corner (the arch, his own wall) on every trip, and a base laid out back to front
                 ranked.add(new Object[] {h, score, walk, bent});
                 if (score > bestScore) { bestScore = score; best = h; }
             }
@@ -12954,6 +12959,7 @@ public final class ClaudeLife {
             if (sc > pickScore) { pickScore = sc; pick = h; }
         }
         ClaudeMod.LOGGER.info("[Claude decide] house site{}: {}: {} (ClaudeLife.hbChooseSite)", room ? " (with its storage room)" : "", String.join("; ", said), pick.centre().toShortString());
+        { final HouseBlueprint pk = pick; StringBuilder pw = new StringBuilder(); BasePlan.house(g, pk.outside(), pw); BasePlan.say(g, level, "house", pk.centre(), pk.facing, (mineDoor != null && doorsSee(level, pk.outside(), mineDoor, q -> pk.offBox(q) == 0) ? "its door in sight of the mine's door; " : "") + pw); }
         lastSiteScore = pickScore;
         return pick;
     }

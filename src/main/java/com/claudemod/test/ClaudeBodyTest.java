@@ -42090,7 +42090,7 @@ public final class ClaudeBodyTest {
                 for (int y = top; y < -1; y++) level.setBlock(o.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), 2 | 16);
                 if (top < 0) level.setBlock(o.offset(dx, top - 1, dz), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); }
             buildKit(c, "oak");
-            c.prefs.put("house_model", "designed"); c.playerGoal = "beat the ender dragon";
+            c.prefs.put("house_model", "designed"); c.prefs.put("house_size", "base"); c.playerGoal = "beat the ender dragon"; // (the full house on a slope: a dragon run's own house is the safehouse, stage 2163)
             c.teleportTo(level, o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
         }
         if (t[0] < 20) return true;

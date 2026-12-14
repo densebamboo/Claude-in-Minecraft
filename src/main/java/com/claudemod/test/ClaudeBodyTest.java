@@ -11587,6 +11587,8 @@ public final class ClaudeBodyTest {
             case 2386: return st2386(stage, t, c, h, level, mock);
             case 2387: return st2387(stage, t, c, h, level, mock);
             case 2388: return st2388(stage, t, c, h, level, mock);
+            case 2389: return st2389(stage, t, c, h, level, mock);
+            case 2390: return st2390(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -17037,7 +17039,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 70) { // (past the kit's 2 s memo)
             for (var it : new net.minecraft.world.item.Item[] {Items.STONE_SWORD, Items.IRON_PICKAXE, Items.FURNACE, Items.BUCKET}) c.getInventory().add(new ItemStack(it));
             c.getInventory().add(new ItemStack(Items.COAL, 32)); c.getInventory().add(new ItemStack(Items.BIRCH_LOG, 32)); c.getInventory().add(new ItemStack(Items.TORCH, 64));
-            c.skillQueue.clear(); c.tasks.clear(); c.gearTick = -100000;
+            c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.gearTick = -100000; /* (no furnace take already in hand: gearFirst stands down for one by design, and its timing raced this tick) */
             var miss = com.claudemod.director.Kit.missing(c, false);
             String r = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 22), false);
             var q = new java.util.ArrayList<>(c.skillQueue); c.skillQueue.clear();
@@ -26587,7 +26589,7 @@ public final class ClaudeBodyTest {
             st1521 = t[0]; ledTo(c, home);
             c.playerGoal = "beat the ender dragon"; c.prefs.put("stay_close", "no");
             c.getInventory().clearContent();
-            c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+            c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.STICK, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 3)); /* (a pick's makings, the Nether kit's since stage 2390) */
             c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 2)); c.getInventory().add(new ItemStack(Items.FLINT, 4)); c.getInventory().add(new ItemStack(Items.STICK, 4));
             btKit(c); check(com.claudemod.director.Kit.missing(c, true).isEmpty(), "setup: the kit still misses " + com.claudemod.director.Kit.missing(c, true));
             com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); // (unloaded far off: taken as standing)
@@ -42639,6 +42641,46 @@ public final class ClaudeBodyTest {
         pass(stage, t, why);
         return true;
     }
+    /** Stage 2389 (World 21 live 13:49:47 12-14: his diamond pick wore out in the Nether and nothing had watched it run down; the next pick only thought of after, with nothing on him to make one): a pick with 20 uses left, the makings on him: the next pick made before it breaks, (a) 3 cobblestone, 2 sticks and a table; (b) in the Nether's way, 3 blackstone and 3 logs. */
+    private static boolean st2389(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 15100);
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s2389Phase = 0; s2389A = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] <= 6) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5 || s2389Phase == 1 && s2389A >= 0 && t[0] == s2389A + 20) {
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), y == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); ItemStack p = new ItemStack(Items.STONE_PICKAXE); p.setDamageValue(p.getMaxDamage() - 20); c.getInventory().add(p); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            if (s2389Phase == 0) { c.getInventory().add(new ItemStack(Items.COBBLESTONE, 3)); c.getInventory().add(new ItemStack(Items.STICK, 2)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); }
+            else { c.getInventory().add(new ItemStack(Items.BLACKSTONE, 3)); c.getInventory().add(new ItemStack(Items.CRIMSON_STEM, 3)); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; s2389T0 = t[0];
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, o.getX() - 3.5, o.getY(), o.getZ() - 3.5, 0f, 0f);
+        }
+        if (t[0] < 6) return true;
+        boolean got = false; for (int i = 0; i < c.inventory.items.getContainerSize(); i++) { ItemStack s = c.inventory.items.getItem(i); /* (the worn one stays on him: it's never used here) */ if (s.is(Items.STONE_PICKAXE) && s.getDamageValue() == 0) got = true; }
+        String why = (s2389Phase == 0 ? "(a) cobble" : "(b) blackstone and stems") + ": " + (t[0] - s2389T0) / 20 + " s, a new stone pick " + got + ", queue " + c.skillQueue + ", now " + c.currentTask + ", last " + c.lastSkillLine;
+        if (got && s2389Phase == 0 && s2389A < 0) { s2389A = t[0]; s2389Phase = 1; s2389Why = why; return true; }
+        if (got && s2389Phase == 1 && t[0] > s2389A + 20) { c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; pass(stage, t, s2389Why + "; " + why); return true; }
+        if (t[0] - s2389T0 > 20 * 45) { c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; check(false, "a pick with 20 uses left and the makings on him: no new pick in 45 s: " + why); }
+        return true;
+    }
+    private static int s2389Phase, s2389A = -1, s2389T0; private static String s2389Why = "";
+    /** Stage 2390 (World 21 live 12-14: 63 logs at 11:16, 0 by 13:40, 1 plank when his pick wore out in the Nether: no way to make another): his portal standing, the Nether ahead, a good pick, no wood on him: a pick's makings in his kit (a table, 2 sticks, 3 planks); with 3 logs and a table on him: none. */
+    private static boolean st2390(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); }
+        if (t[0] != 20) return true;
+        String goal0 = c.playerGoal; c.playerGoal = "beat the ender dragon"; var portal0 = com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID());
+        com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000)));
+        java.util.function.Function<Boolean, String> ask = wood -> { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+            if (wood) { c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 3)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); }
+            var m = com.claudemod.director.Kit.missing(c, true); StringBuilder sb = new StringBuilder(); m.forEach((k, v) -> { if (k == Items.CRAFTING_TABLE || k == Items.STICK || new ItemStack(k).is(net.minecraft.tags.ItemTags.PLANKS)) sb.append(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(k).getPath()).append(" ").append(v).append(" "); }); return sb.toString().trim(); };
+        String bare = ask.apply(false), wooded = ask.apply(true);
+        c.getInventory().clearContent(); c.playerGoal = goal0; if (portal0 == null) com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); else com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), portal0);
+        String why = "no wood: [" + bare + "]; 3 spruce logs and a table: [" + wooded + "]";
+        check(bare.contains("crafting_table") && bare.contains("stick") && bare.contains("planks"), "no wood on him before a Nether leg: a pick's makings not in his kit: " + why);
+        check(wooded.isEmpty(), "3 logs and a table on him: makings asked anyway: " + why);
+        pass(stage, t, why);
+        return true;
+    }
     private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }
     private static String s2161Last;
     /** Stages 2161 and 2162 (the user 12-13: "he should have rules as to where everything should be placed relative to his mine, and have good space and pathing between them in a way that flows and feels intentional ... There should be synergy"; "Doesn't have to be the same every time"): his mine's mouth on flat ground with a lake east of it (2161), or a lake west and a rise of land east (2162). His house, farm, portal and groves are sited as his choosers do it: the house's door in sight of the mine's mouth across a yard (6 to 14), out in front of it; the farm beside or behind the house, nearer the water than the house, not across the walk between them; the portal off that walk (3 to 12); no sapling in a walk line. The two sites give two different layouts. */
@@ -46267,7 +46309,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 10) {
             flatBox(h); com.claudemod.entity.life.Atlas.reset(c);
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
-            c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); /* (the kit carries it once his portal stands: stage 2380) */ c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 1)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.CHARCOAL, 8)); c.playerGoal = "dragon run: ender pearls";
+            c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.STICK, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 3)); /* (a pick's makings, the Nether kit's since stage 2390) */ /* (the kit carries it once his portal stands: stage 2380) */ c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 32)); c.getInventory().add(new ItemStack(Items.ENDER_PEARL, 1)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.CHARCOAL, 8)); c.playerGoal = "dragon run: ender pearls";
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
             com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); /* (unloaded far off: taken as standing) */
             c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20f); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
@@ -57006,7 +57048,7 @@ public final class ClaudeBodyTest {
             st1360 = t[0]; ledTo(c, home);
             c.playerGoal = "beat the ender dragon"; c.prefs.put("stay_close", "no");
             c.getInventory().clearContent();
-            c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+            c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.getInventory().add(new ItemStack(Items.STICK, 2)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 3)); /* (a pick's makings, the Nether kit's since stage 2390) */
             btKit(c); check(com.claudemod.director.Kit.missing(c, true).isEmpty(), "setup: the kit still misses " + com.claudemod.director.Kit.missing(c, true));
             com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), h.absolutePos(new BlockPos(3000, 2, 3000))); // (unloaded far off: taken as standing)
             String p = com.claudemod.director.ClaudeLife.dragonPath(c, level);

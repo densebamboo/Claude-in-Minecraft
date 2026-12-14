@@ -353,6 +353,7 @@ public final class ClaudeLife {
         if (g.tickCount % 40 == 7 || g.isInWater() && g.tickCount % 5 == 0) fillBucket(g, ((ServerLevel) g.level())); // (standing in the water he just threw under himself: scooped at once, before he walks off and leaves it flooding his stairs) // an empty bucket and water in reach: fill it (and take back the water he threw)
         if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
         if (g.tickCount % 100 == 50) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
+        if (g.tickCount % 20 == 17) pickWatch(g); // his picks near their end: the next one made while the last still digs
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
         if (g.tickCount % 20 == 0 && g.urgentAttacker == null) guard(g, player);
         if (g.tickCount % 20 == 10) eatIfHungry(g, player);
@@ -14404,6 +14405,20 @@ public final class ClaudeLife {
         return "done: " + target + " on" + (worn.isEmpty() ? "" : ", my " + worn.getHoverName().getString().toLowerCase() + " in my pack") + "; it stays on till you say";
     }
 
+    /** The uses on every pick he carries at or under pick.next_at_uses (48: room to dig the makings while it lasts): the next pick made now from what he carries, the best it makes (iron, stone of cobblestone, blackstone or cobbled deepslate, wood), before the last one breaks; nothing on him to make one from, said, and the planner's obtain goes for the makings while the pick still digs. World 21 live 13:49:47 12-14: his diamond pick wore out in the Nether with nothing watching it, the next only thought of after; stage 2389. */
+    static void pickWatch(ClaudeEntity g) {
+        if (g.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return; // (none at all: the planner's, as ever)
+        int life = Kit.pickLife(g); if (life > com.claudemod.entity.life.Weights.w("pick.next_at_uses", 48)) return;
+        if (g.skillQueue.stream().anyMatch(s -> s.target().endsWith("_pickaxe")) || g.lastStep != null && g.lastStep.target().endsWith("_pickaxe") && !g.tasks.isEmpty()) return;
+        int ing = g.inventory.count(s -> s.is(Items.IRON_INGOT)), stone = g.inventory.count(s -> s.is(Items.COBBLESTONE) || s.is(Items.BLACKSTONE) || s.is(Items.COBBLED_DEEPSLATE)), wood = g.inventory.count(s -> s.is(ItemTags.PLANKS)) + 4 * g.inventory.count(s -> s.is(ItemTags.LOGS));
+        boolean makings = ing >= 3 || stone >= 3 || wood >= 3;
+        Integer last = pickWatchTick.get(g.getUUID()); if (last != null && g.tickCount - last < 20 * (makings ? 60 : 300) && g.tickCount >= last) return; pickWatchTick.put(g.getUUID(), g.tickCount); // (nothing on him to make one from: its obtain asked again only every 5 min)
+        Item next = ing >= 3 ? Items.IRON_PICKAXE : stone >= 3 ? Items.STONE_PICKAXE : wood >= 3 ? Items.WOODEN_PICKAXE : Items.STONE_PICKAXE;
+        String name = BuiltInRegistries.ITEM.getKey(next).getPath(); int have = g.inventory.count(s -> s.is(next));
+        g.skillQueue.addFirst(new Skills.Step("obtain", name, have + 1));
+        ClaudeMod.LOGGER.info("[Claude gear] {} use(s) left on his picks: the next one now, a {} ({}), while the last still digs (ClaudeLife.pickWatch)", life, name, ing >= 3 ? ing + " iron on him" : stone >= 3 ? stone + " cobblestone/blackstone on him" : wood >= 3 ? wood + " planks' worth of wood on him" : "nothing on him to make one from: the makings got while it lasts");
+    }
+    private static final java.util.Map<java.util.UUID, Integer> pickWatchTick = new java.util.HashMap<>();
     /** His off hand empty and a shield in his pack: the spare goes on now, the tick after one breaks, never at the next 5 s round (stage 2190). */
     static boolean spareShieldDue(ClaudeEntity g) { return g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).isEmpty() && g.inventory.count(s -> s.is(Items.SHIELD)) > 0; }
     /** Wears the best armor he is carrying, and a shield in his off hand. */

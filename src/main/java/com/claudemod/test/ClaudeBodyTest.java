@@ -11571,6 +11571,7 @@ public final class ClaudeBodyTest {
             case 2376: return st2376(stage, t, c, h, level, mock);
             case 2377: return st2377(stage, t, c, h, level, mock);
             case 2378: return st2378(stage, t, c, h, level, mock);
+            case 2379: return st2379(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48077,6 +48078,53 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2379 (World 21, 05:02-05:17 12-14: for a chest 65-75 off in his mine, "off his mine ...: no way of his own ...: back along his trail into it at 392, 67, -290 (676 steps)", 148 legs queued; cut short, then 854, 1088, 1186 steps as each try's walking went on his trail; the queue at 258 and 322): his trail out of row 30 goes round a ~70-cell loop in a cave before a corridor to him; no way of his own to the rows: the way back along it skips the loop. */
+    private static boolean st2379(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 70, 12700);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 64; k += 16) for (int kz = -48; kz <= 0; kz += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, kz)), 2, o.offset(k, 0, kz));
+        if (t[0] == 1) { lnReset(c); c.commandActive = false; }
+        if (t[0] == 10) {
+            for (int x = -10; x <= 50; x++) for (int z = -46; z <= 6; z++) for (int y = -6; y <= 22; y++) level.setBlock(o.offset(x, y, z), Blocks.BEDROCK.defaultBlockState(), 2); // (bedrock: his trail under a roof, never the open sky, and no way of his own through it but down the shaft, a 15-block drop his planner turns down; World 21's search ran out the same way)
+            var E = net.minecraft.core.Direction.EAST;
+            var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 40, null)); b.invalidate();
+            for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) level.setBlock(f.above(yy), Blocks.AIR.defaultBlockState(), 2);
+            var rs = b.rows(); BlockPos j = rs.get(30).first(); int ty = o.getY() + 15;
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.mineIsTunnel = true; com.claudemod.director.ClaudeLife.bpSync(c); level.setDayTime(1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            com.claudemod.entity.nav.Route.forgetTrail(c);
+            java.util.List<BlockPos> trail = new java.util.ArrayList<>(); trail.add(j);
+            for (int y = j.getY() + 1; y <= ty; y++) trail.add(new BlockPos(j.getX(), y, j.getZ())); // up a shaft out of row 30
+            int x0 = j.getX(), z0 = j.getZ() - 1; trail.add(new BlockPos(x0, ty, z0)); // one south: the loop's start
+            for (int x = x0 - 1; x >= x0 - 10; x--) trail.add(new BlockPos(x, ty, z0)); // the loop: west 10, south 20, east 20, north 19, west 9 (back beside where it began)
+            for (int z = z0 - 1; z >= z0 - 20; z--) trail.add(new BlockPos(x0 - 10, ty, z));
+            for (int x = x0 - 9; x <= x0 + 10; x++) trail.add(new BlockPos(x, ty, z0 - 20));
+            for (int z = z0 - 19; z <= z0 - 1; z++) trail.add(new BlockPos(x0 + 10, ty, z));
+            for (int x = x0 + 9; x >= x0 + 1; x--) trail.add(new BlockPos(x, ty, z0 - 1));
+            for (int x = x0 + 1; x <= x0 + 9; x++) trail.add(new BlockPos(x, ty, z0 - 2)); // then off east along a corridor (inside the loop's square, one row in)
+            BlockPos s = new BlockPos(x0 + 9, ty, z0 - 2); for (int k = 1; k <= 3; k++) trail.add(s.offset(0, -k, -k)); // three steps down his own little staircase to where he is
+            BlockPos me = trail.get(trail.size() - 1);
+            for (BlockPos q : trail) for (int yy = 0; yy < 2; yy++) level.setBlock(q.above(yy), Blocks.AIR.defaultBlockState(), 2);
+            for (BlockPos q : trail) { c.setPos(q.getX() + 0.5, q.getY(), q.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); }
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true; c.lastStep = null; c.nextPlanTick = c.tickCount + 20 * 600;
+            s2379Trail = trail.size();
+        }
+        if (t[0] == 30) {
+            var b = c.blueprint; BlockPos dest = b.rows().get(10).first(); int ty = o.getY() + 15;
+            c.tasks.clear(); boolean ok = com.claudemod.director.ClaudeLife.bpWalkTo(c, dest);
+            long up = c.tasks.stream().filter(x -> x instanceof Task.GoTo go && go.pos().getY() >= ty - 3).count(); // legs of the way back above the rows: the cave, the corridor, the steps
+            String q = c.tasks.stream().limit(8).toList().toString(); int n = c.tasks.size();
+            { var wb = com.claudemod.entity.nav.Route.wayBack(c, 20 * 60 * 20); var sc = com.claudemod.entity.nav.Route.shortcut(wb, q0 -> b.rowOf(q0) >= 0); ClaudeMod.LOGGER.info("[Claude test] 2379 trail: wayBack {} cells, shortcut {} cells; first {} | short {}", wb.size(), sc.size(), wb.stream().limit(12).toList(), sc.stream().limit(40).toList()); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.prefs.remove("mine_model"); c.mineShape = null; c.mineCells.clear(); c.mineSpine.clear(); c.prefs.remove("stay_close"); com.claudemod.entity.nav.Route.forgetTrail(c); c.attempts.clear();
+            for (int x = -10; x <= 50; x++) for (int z = -46; z <= 6; z++) for (int y = -6; y <= 22; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(ok, "bpWalkTo: no walk (" + q + ")");
+            check(up <= 10, "his way back along a trail of " + s2379Trail + " cells, ~70 of them a loop round a cave: " + up + " legs above the rows (" + n + " tasks): " + q);
+            pass(stage, t, up + " legs above the rows, " + n + " tasks, for a trail of " + s2379Trail);
+        }
+        return true;
+    }
+    private static int s2379;  private static int s2379Trail;
     /** Stage 2378 (World 21, 04:16-06:00 12-14: 16 separate "smelt cooked_X" stops, one kind each, raw food left on him for the next): smelt cooked_cod 3 with raw beef, chicken and cod on him and raw porkchop in his chest by the furnace: every raw food cooked in one stop, his furnaces split. */
     private static boolean st2378(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 11900), fur = o.offset(4, 2, 0), box = o.offset(5, 2, 2);

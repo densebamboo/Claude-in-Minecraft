@@ -136,7 +136,7 @@ public final class Stuck {
     public static boolean takeReal(ClaudeEntity g) { State s = STATES.get(g.getUUID()); if (s == null || !s.real) return false; s.real = false; return true; }
 
     /** Seconds to dig it with the best tool on him: the game's own sum, hardness x 1.5 with a tool that takes it (x 5 without) over the tool's speed. shortcut: no Efficiency, Haste or water, upgrade when a price turns on them. */
-    static double digS(ClaudeEntity g, ServerLevel lv, BlockPos p) {
+    public static double digS(ClaudeEntity g, ServerLevel lv, BlockPos p) {
         BlockState bs = lv.getBlockState(p); float hard = bs.getDestroySpeed(lv, p); if (hard <= 0) return 0;
         float speed = 1; boolean right = !bs.requiresCorrectToolForDrops();
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack it = g.inventory.items.getItem(i); if (it.isEmpty()) continue; speed = Math.max(speed, it.getDestroySpeed(bs)); if (it.isCorrectToolForDrops(bs)) right = true; }

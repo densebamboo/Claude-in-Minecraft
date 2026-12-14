@@ -426,8 +426,8 @@ public final class NetherRoute {
                 else {
                     boolean right = !s.requiresCorrectToolForDrops(); float speed = 1f;
                     for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack it = g.inventory.items.getItem(i); if (it.isEmpty()) continue; speed = Math.max(speed, it.getDestroySpeed(s)); if (!right && it.isCorrectToolForDrops(s)) right = true; }
-                    if (!right) c = -1.0;
-                    else { float prog = hard <= 0 ? 1f : speed / hard / 30f; c = Math.min(10, 1.0 / (prog * 20)) + 0.25; } // (+ aiming at it and picking it up)
+                    if (!right && !ActionPath.quickByHand(hard, speed)) c = -1.0; // (no tool for it: netherrack by hand, 2 s, is a dig like any; stone-hard is never one: stage 2367)
+                    else { float prog = hard <= 0 ? 1f : speed / hard / (right ? 30f : 100f); c = Math.min(10, 1.0 / (prog * 20)) + 0.25; } // (+ aiming at it and picking it up)
                 }
                 digCache.put(s, c);
             }

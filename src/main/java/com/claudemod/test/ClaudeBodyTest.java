@@ -11540,6 +11540,7 @@ public final class ClaudeBodyTest {
             case 2364: return st2364(stage, t, c, h, level, mock);
             case 2365: return st2365(stage, t, c, h, level, mock);
             case 2366: return st2366(stage, t, c, h, level, mock);
+            case 2367: return st2367(stage, t, c, h, level, mock);
             case 2362: return st2362(stage, t, c, h, level, mock);
             case 2363: return st2363(stage, t, c, h, level, mock);
             case 2360: return st2360(stage, t, c, h, level, mock);
@@ -50283,6 +50284,49 @@ public final class ClaudeBodyTest {
                 check(left && gave != null, "the chop ended without a go at his tower's block over the lava (left " + left + ", REACH on record " + (gave != null) + ")");
                 pass(stage, t, "his tower's block over the lava, no way to it: left standing, the chop done in " + at / 20.0 + " s"); return true; }
             check(t[0] - s2366T0 < 20 * 30, "still on the chop 30 s on, his tower's block over the lava not got at (" + c.currentTask + " " + c.tasks + "; at " + c.blockPosition().subtract(o).toShortString() + ")");
+        }
+        return true;
+    }
+    /** Stage 2367 (live World 21 12-14 from 13:49: his diamond pick wore out boring at 182,35,87 in the Nether, no pick left, shut in netherrack at ~185,35,94; "dig_at 184 35 94 -> failed: no tool on me that takes magma block (by hand it drops nothing)", the walk out "no way even with his own rules bent", his head waiting for someone to toss him a pickaxe). A player punches netherrack, 2 s a block by hand (magma 2.5 s). Here: no pick (a wooden axe, a sword, a plank, food), a 1x2 pocket in netherrack, magma at his feet's south, a tunnel open 6 off: (a) dig_at the magma is queued, not refused, and it is out inside 6 s; (b) the walk to the tunnel is planned with no rule bent and he is there inside 30 s (5 cells, 9 hand digs); (c) the live walk, 11 west 16 south through solid netherrack, is found as walkTo searches (plain, then greedy), and by NetherRoute. */
+    private static int s2367A, s2367ATook, s2367B; private static String s2367Line = "", s2367C = "";
+    private static boolean st2367(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(24300, 70, 24300), magma = o.south(), goal = o.offset(0, 0, 7), far = o.offset(-11, 0, 16);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2367A = -1; s2367ATook = -1; s2367B = -1; s2367Line = ""; }
+        if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -2; cx <= 1; cx++) for (int cz = -1; cz <= 2; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+        if (t[0] == 10) { // netherrack in a bedrock shell; his 1x2 pocket at 0,0, the tunnel z 6..9 south of it, a room 11 west 16 south
+            for (int x = -15; x <= 4; x++) for (int z = -4; z <= 20; z++) for (int y = -4; y <= 5; y++) { boolean shell = x == -15 || x == 4 || z == -4 || z == 20 || y == -4 || y == 5, open = (y == 0 || y == 1) && (x == 0 && (z == 0 || z >= 6 && z <= 9) || x == -11 && z >= 16 && z <= 17);
+                nl.setBlock(o.offset(x, y, z), (shell ? Blocks.BEDROCK : open ? Blocks.AIR : Blocks.NETHERRACK).defaultBlockState(), 2); }
+            nl.setBlock(magma, Blocks.MAGMA_BLOCK.defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WOODEN_AXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire();
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+        }
+        if (t[0] == 30) { // (c) the live 27-off walk's searches, from the pocket
+            var plain = com.claudemod.entity.nav.ActionPath.plan(c, nl, o, far, 1.0, false, 3000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, null, 0);
+            var greedy = plain != null ? plain : com.claudemod.entity.nav.ActionPath.plan(c, nl, o, far, 1.0, false, 6000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, null, 0, java.util.List.of(), com.claudemod.entity.nav.ActionPath.lineWeight(nl, o, far));
+            var bend = com.claudemod.entity.nav.ActionPath.plan(c, nl, o, far, 1.0, false, 3000, com.claudemod.entity.nav.ActionPath.Mode.MAY_BEND, null, 0);
+            var nr = com.claudemod.entity.nav.NetherRoute.plan(c, nl, o, far);
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2367 searches 11 west 16 south: plain {}, greedy {}, bent {}, NetherRoute {}", plain == null ? "none" : plain.digs() + " digs", greedy == null ? "none" : greedy.digs() + " digs", bend == null ? "none" : bend.digs() + " digs", nr == null ? "none" : nr.legs().size() + " legs, " + nr.digs() + " digs");
+            s2367C = greedy != null && nr != null ? "" : "(c) no way 11 west 16 south through netherrack with no pick: plain " + (plain != null) + ", greedy " + (greedy != null) + ", bent " + (bend != null) + ", NetherRoute " + (nr != null);
+        }
+        if (t[0] == 40) { s2367Line = com.claudemod.director.Primitives.digAt(c, mock[0], new com.claudemod.entity.life.Skills.Step("dig_at", magma.getX() + " " + magma.getY() + " " + magma.getZ(), 1)); s2367A = t[0]; }
+        if (s2367A > 0 && s2367B < 0 && (nl.getBlockState(magma).isAir() || t[0] == s2367A + 20 * 6)) { // (b) once the magma is out, or 6 s on
+            if (nl.getBlockState(magma).isAir()) s2367ATook = t[0] - s2367A;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.nav.ActionPath.lastBent = java.util.Map.of();
+            c.tasks.addFirst(new Task.GoTo(goal, 0.9)); s2367B = t[0];
+        }
+        boolean there = s2367B > 0 && t[0] > s2367B + 2 && c.blockPosition().distSqr(goal) <= 1;
+        if (s2367B > 0 && (there || t[0] == s2367B + 20 * 45)) {
+            int took = t[0] - s2367B; boolean bentNone = com.claudemod.entity.nav.ActionPath.lastBent.isEmpty(); String got = "at " + c.blockPosition().subtract(o).toShortString() + ", task " + c.currentTask + ", queue " + c.tasks.size();
+            for (int x = -15; x <= 4; x++) for (int z = -4; z <= 20; z++) for (int y = -4; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.forget(com.claudemod.entity.life.Attempts.Kind.WALK, goal); nsHome(c, h, level);
+            check(!s2367Line.startsWith("failed") && s2367ATook >= 0 && s2367ATook <= 20 * 6, "(a) dig_at the magma with no pick: \"" + s2367Line + "\", out after " + s2367ATook + " ticks (-1: not out in 6 s)");
+            check(s2367C.isEmpty(), s2367C);
+            check(there && took <= 20 * 30 && bentNone, "(b) the walk 6 off through netherrack with no pick: there " + there + " after " + took + " ticks (30 s bound), rules bent " + com.claudemod.entity.nav.ActionPath.lastBent + "; " + got);
+            pass(stage, t, "no pick in netherrack: dig_at queued (\"" + s2367Line + "\"), the magma out in " + s2367ATook / 20.0 + " s; walked 6 off in " + took / 20.0 + " s, no rule bent");
         }
         return true;
     }

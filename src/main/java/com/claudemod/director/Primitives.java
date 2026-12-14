@@ -201,11 +201,16 @@ public final class Primitives {
         if (s.getDestroySpeed(level, p) < 0) return refuse("digAt", what, "the " + name(s) + " can't be broken");
         String guard = digGuard(g, player, level, p, s);
         if (guard != null) return refuse("digAt", what, guard);
-        if (s.requiresCorrectToolForDrops() && g.inventory.find(x -> x.isCorrectToolForDrops(s)).isEmpty()) return refuse("digAt", what, "no tool on me that takes " + name(s) + " (by hand it drops nothing)");
+        String hand = null; // no tool for it on me: by hand, its cost said (a player punches netherrack out, 2 s; live World 21 12-14 the refusal left him shut in waiting for a pickaxe; stage 2367)
+        if (s.requiresCorrectToolForDrops() && g.inventory.find(x -> x.isCorrectToolForDrops(s)).isEmpty()) {
+            hand = "by hand, ~" + String.format("%.1f", com.claudemod.entity.life.Stuck.digS(g, level, p)) + " s, nothing drops";
+            if (s.is(net.minecraft.tags.BlockTags.NEEDS_IRON_TOOL) || s.is(net.minecraft.tags.BlockTags.NEEDS_DIAMOND_TOOL)) return refuse("digAt", what, "no tool on me that takes " + name(s) + " (" + hand + ", and my dig never punches a block that wants an iron or diamond pick: a pick first)"); // (doBreak re-tools those, never by hand)
+            g.work.punchByHand(p);
+        }
         g.tasks.add(new Task.Break(p.immutable()));
         Seq q = seq(g); q.pendingAt = p.immutable(); q.pendingItem = null; q.pendingSkill = "dig_at"; q.pendingLine = what + " (" + name(s) + ")";
-        ClaudeMod.LOGGER.info("[Claude prim] {}: the {} (known: {}), the dig queued (Primitives.digAt)", what, name(s), how);
-        return "digging out the " + name(s) + " at " + xyz(p);
+        ClaudeMod.LOGGER.info("[Claude prim] {}: the {} (known: {}), the dig queued{} (Primitives.digAt)", what, name(s), how, hand == null ? "" : ", no tool on me that takes it: " + hand);
+        return "digging out the " + name(s) + " at " + xyz(p) + (hand == null ? "" : " (" + hand + ")");
     }
 
     static final java.util.Map<java.util.UUID, java.util.Set<BlockPos>> POURED = new java.util.HashMap<>();

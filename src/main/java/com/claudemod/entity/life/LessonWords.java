@@ -642,6 +642,7 @@ public final class LessonWords {
         Tech k = techs().get(u);
         if (k != null && g.tickCount - k.started() > 20 * 120 && !ownPocket(g, k.pocket())) { ClaudeMod.LOGGER.info("[Claude obsidian] the pocket at {} not made in 2 minutes: left, the old way (LessonWords.technique)", xyz(k.pocket())); g.attempts.fail(Attempts.Kind.REACH, k.pocket(), g.tickCount); techs().remove(u); return null; }
         if (k == null) {
+            if (g.inventory.count(x -> x.is(Items.WATER_BUCKET)) == 0) return null; // (the technique starts with the water in hand: the old way fills the bucket first, stage 2377)
             BlockPos lava = null; double ld = Double.MAX_VALUE;
             for (BlockPos q : com.claudemod.director.ClaudeLife.lavaSeen(g)) if (level.isLoaded(q) && lavaSrc(level, q) && q.distSqr(g.blockPosition()) < ld && q.distSqr(g.blockPosition()) <= 24 * 24) { ld = q.distSqr(g.blockPosition()); lava = q.immutable(); }
             if (lava == null) for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-8, -4, -8), g.blockPosition().offset(8, 3, 8))) if (lavaSrc(level, q) && q.distSqr(g.blockPosition()) < ld && com.claudemod.director.ClaudeLife.canSee(g, level, q)) { ld = q.distSqr(g.blockPosition()); lava = q.immutable(); }
@@ -675,6 +676,7 @@ public final class LessonWords {
             ClaudeMod.LOGGER.info("[Claude obsidian] the water's in the pocket at {}: in there (LessonWords.technique)", xyz(e));
             return "into my water at " + xyz(e) + ", at the lava's level";
         }
+        if (!level.getBlockState(e).getCollisionShape(level, e).isEmpty() && g.inventory.count(x -> x.is(Items.WATER_BUCKET)) == 0) return null; // (the face beside the lava comes out only with the water in hand: doBreak's lava guard holds it otherwise; "the water ready" said with an empty bucket, refused 4 times, World 21 03:43; checked before the walk to his spot, or it and the walk to the water took turns: stage 2377. The old way fills it first.)
         if (!f.equals(k.from()) && !(Vec3.atCenterOf(e).distanceTo(g.getEyePosition()) <= 4.0 && level.getFluidState(f).isEmpty() && !f.equals(e))) {
             g.tasks.add(new Task.GoTo(k.from(), 0.4)); again.run();
             return "over to " + xyz(k.from()) + ", beside my pocket at " + xyz(e) + " (the lava's level)";

@@ -11569,6 +11569,7 @@ public final class ClaudeBodyTest {
             case 2374: return st2374(stage, t, c, h, level, mock);
             case 2375: return st2375(stage, t, c, h, level, mock);
             case 2376: return st2376(stage, t, c, h, level, mock);
+            case 2377: return st2377(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48075,6 +48076,31 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2377 (World 21, 03:43 12-14: "opening my pocket at 533 -55 -243, the water ready" with an empty bucket; doBreak's lava guard refused the face 4 times ("lava behind it"), the gate dropped it, a failed line): stage 415's pool, an empty bucket and a pond he saw, behind a wall: the bucket filled before the face comes out, 12 obsidian, no refused break. */
+    private static boolean st2377(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { lwReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.obsTestReset(c); s2377Fail = ""; }
+        if (t[0] > 8 && t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 3, c.blockPosition());
+        if (t[0] == 10) {
+            esStart(c, h, level, mock, new BlockPos(3, 2, 7), new BlockPos(1, 2, 14));
+            for (int x = 8; x <= 10; x++) for (int z = 6; z <= 8; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.LAVA.defaultBlockState(), 3); level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.LAVA.defaultBlockState(), 3); com.claudemod.director.ClaudeLife.lavaSeen(c).add(h.absolutePos(new BlockPos(x, 1, z)).immutable()); }
+            for (int x = 0; x <= 5; x++) for (int y = 2; y <= 4; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, 10)), Blocks.STONE.defaultBlockState(), 3); // (a wall: the pond behind it out of his sight, as World 21's water was 76 off)
+            for (int x = 1; x <= 2; x++) for (int z = 11; z <= 12; z++) { BlockPos pw = h.absolutePos(new BlockPos(x, 1, z)); level.setBlock(pw, Blocks.WATER.defaultBlockState(), 3); com.claudemod.entity.life.Perception.sawCell(c, level, pw); } // (seen on his way in)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BUCKET)); c.getInventory().add(new ItemStack(Items.BREAD, 4));
+        }
+        if (t[0] == 20) com.claudemod.director.ClaudeLife.command(c, mock[0], steps1("make_obsidian", "obsidian", 12, "near_you"), "make 12 obsidian", "replace");
+        if (t[0] <= 20) return true;
+        if (c.lastSkillLine != null && c.lastSkillLine.contains("failed: break") && s2377Fail.isEmpty()) s2377Fail = c.lastSkillLine;
+        int obs = c.inventory.count(x -> x.is(Items.OBSIDIAN));
+        if (obs >= 12 || !s2377Fail.isEmpty() || t[0] > 20 + 20 * 240) {
+            String why = obs + " obsidian in " + (t[0] - 20) / 20 + " s" + (s2377Fail.isEmpty() ? "" : "; " + s2377Fail) + "; last: " + c.lastSkillLine;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false;
+            check(s2377Fail.isEmpty(), "an empty bucket at stage 415's pool, a pond he saw behind a wall: the pocket's face refused: " + why);
+            check(obs >= 12, "an empty bucket at stage 415's pool, a pond he saw behind a wall: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static String s2377Fail = "";
     /** Stage 2376 (World 21, 03:56-04:14 12-14: ~18 min of "no water in sight: to the water I saw at ... (4 blocks) to fill my bucket", a step at a time along flowing water; a bucket fills only at a source): an empty bucket, a spring's flow round him (its source hidden 7 up), a pond he saw 45 off: he goes to the pond and fills it. */
     private static boolean st2376(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 11500), spring = o.offset(-5, 9, 3), pond = o.offset(45, 1, 0); // (the spring behind him, west: his way east to the pond never meets its fall)

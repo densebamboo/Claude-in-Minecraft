@@ -262,6 +262,7 @@ public final class ClaudeLife {
         Hands.tick(g); // (a window left open with no click on it is closed)
         if (g.tickCount % 20 == 9) When.tick(g); // (their standing rules: "every morning ...", "if it starts raining ...")
         Brewing.reflex(g); // (low in a fight: a healing potion; in lava: fire resistance)
+        if (g.tickCount % 40 == 13 && !g.isSleeping()) lootOnTheWay(g); // (a structure's chest by his way: looted when it pays; here, not in his work's tick: idle, that one doesn't run)
         { String ongoing = g.prefs.get("ongoing_job"); if (ongoing != null && g.tickCount % 20 == 15) { var um = java.util.regex.Pattern.compile("until ([0-9]+) (.+)$").matcher(ongoing.toLowerCase()); boolean uf = um.find(); Item ui = uf ? itemNamedIn(um.group(2)) : null; if (ui == null && uf) ui = itemNamedIn(um.group(2).replaceAll("s( |$)", "$1")); if (ui != null && g.inventory.items.countItem(ui) >= Integer.parseInt(um.group(1))) { ClaudeMod.LOGGER.info("[Claude plan] their job \"{}\" is done: {} {} on him (ClaudeLife tick)", ongoing, g.inventory.items.countItem(ui), Crafting.name(ui)); g.prefs.remove("ongoing_job"); g.playerGoal = "done: " + ongoing; } } } // ponytail: a job with a count ends at the count; live 22:0x 12 pearls on him and "fight hostile next" kept firing
         if (g.justRespawned) respawnTicks().put(g.getUUID(), g.tickCount); // (before anything below clears the flag)
         if (g.tickCount % 100 == 47 && g.level() instanceof ServerLevel clockLevel) { com.claudemod.entity.life.Clocks.pile(g, clockLevel); com.claudemod.entity.life.DeathLog.tick(g, clockLevel); } // his pile's clock kept current, in every dimension: up top, since the Nether branch below returns early (his Nether piles were never looked at, so a despawned one stayed "pending": 12:22 "his drops are gone")
@@ -10926,6 +10927,66 @@ public final class ClaudeLife {
 
     // ---- batch 1 (2026-10-28): loot and villages ----
     private static java.util.Set<BlockPos> lootedChests; // chests he has emptied (static: fields added live start null)
+    /**
+     * A structure's chest by his way with its loot still in it, looted on the way when what it holds is worth more than the detour,
+     * as a player does: every 2 s while he walks or stands idle (no fight, no mob on him, fed, not swimming, no order of theirs in
+     * hand). A chest he knows of: one in his sight, or one where its structure puts it (a ruined portal's by the obsidian on his
+     * record, a desert temple's under the blue terracotta in his sight, a fortress's or bastion's inside the one he has seen). Its
+     * worth by its loot table (loot.worth.*, seconds of his time; a ruined portal's doubled on the dragon run with no lit portal:
+     * its obsidian and flint and steel finish one) against the walk to it and on to where he was going, the opening and the
+     * structure's own routine (a desert temple's trap). The user 12-14: "He should be looting chests and stuff that he comes across
+     * too. Ruined portal chests and village chests especially. And fortress chests." World 20: all 6 nether_bridge chests of its
+     * fortress unopened after ~69 min there, 4 of them beside the deck he walked (stages 2352-2354).
+     */
+    public static void lootOnTheWay(ClaudeEntity g) {
+        if (!(g.level() instanceof ServerLevel level) || g.commandActive || g.isInWater() || g.getHealth() < 12 || g.getFoodData().getFoodLevel() < 6) return;
+        if (!(g.currentTask == null || g.currentTask instanceof Task.GoTo) || g.tasks.stream().anyMatch(q -> q instanceof Task.Attack || q instanceof Task.Flee)) return;
+        if (g.lastStep != null && java.util.Set.of("loot", "fight", "flee", "shelter", "sleep", "recover_drops", "build_portal", "make_obsidian", "light_end_portal", "fight_dragon").contains(g.lastStep.skill())) return;
+        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), e -> e.isAlive()).isEmpty()) return;
+        BlockPos me = g.blockPosition(), headed = g.currentTask instanceof Task.GoTo go ? go.pos() : me; double sprint = com.claudemod.entity.life.Decide.sprint();
+        BlockPos best = null; String bestKind = null, bestTable = null; double bestGain = 0, bestCost = 0, bestWorth = 0;
+        for (int cx = (me.getX() >> 4) - 2; cx <= (me.getX() >> 4) + 2; cx++) for (int cz = (me.getZ() >> 4) - 2; cz <= (me.getZ() >> 4) + 2; cz++) {
+            if (!level.hasChunk(cx, cz)) continue;
+            for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                if (!(be instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity rc) || rc.getLootTable() == null) continue; // (its loot still in it: a structure's own, unopened)
+                BlockPos p = be.getBlockPos(); if (p.distSqr(me) > 32 * 32 || lootedChests().contains(p)) continue;
+                Integer tried = lootTried().get(p); if (tried != null && g.tickCount - tried < 20 * 600 && g.tickCount >= tried) continue;
+                String table = rc.getLootTable().location().getPath(), key = table.substring(table.lastIndexOf('/') + 1);
+                if (!knowsChest(g, level, p, key)) continue;
+                String kind = key.equals("desert_pyramid") ? "desert_pyramid" : "chest";
+                double worth = com.claudemod.entity.life.Weights.w("loot.worth." + key, lootWorthDefault(key)) * (key.equals("ruined_portal") && g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon") && !com.claudemod.entity.life.PortalMap.litPortal(g) ? 2 : 1);
+                double cost = (Math.sqrt(p.distSqr(me)) + Math.sqrt(p.distSqr(headed)) - Math.sqrt(me.distSqr(headed))) / sprint + com.claudemod.entity.life.Weights.w("loot.open_s", 5) + com.claudemod.entity.life.Weights.w("loot.routine_s." + kind, kind.equals("desert_pyramid") ? 90 : 0);
+                if (worth - cost > bestGain) { bestGain = worth - cost; best = p.immutable(); bestKind = kind; bestTable = key; bestCost = cost; bestWorth = worth; }
+            }
+        }
+        if (best == null) return;
+        var pick = com.claudemod.entity.life.Decide.choose(g, "loot.on_way", "the " + bestTable.replace('_', ' ') + " chest at " + best.toShortString() + ", " + (int) Math.sqrt(best.distSqr(me)) + " off", true, java.util.List.of(
+            com.claudemod.entity.life.Decide.Option.of("loot it on the way", bestCost, "the walk there and on to where he was going, the opening" + (bestKind.equals("desert_pyramid") ? ", the temple's trap" : "")),
+            com.claudemod.entity.life.Decide.Option.of("walk on", bestWorth, "what it holds, left (loot.worth." + bestTable + ")")));
+        if (pick == null || !pick.name().startsWith("loot")) return;
+        lootTried().put(best, g.tickCount);
+        Skills.Step job = g.lastStep; clearTasks(g); g.dropCurrent = true;
+        if (job != null && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals(job.skill()) && s0.target().equals(job.target()))) g.skillQueue.addFirst(job); // (the job after it, as it was)
+        if (bestKind.equals("desert_pyramid")) g.skillQueue.addFirst(new Skills.Step("loot", "desert_pyramid", 4)); // (its own routine: the corner, the plate, the four chests)
+        else { g.tasks.add(new Task.GoTo(best, 2.5)); g.skillQueue.addFirst(new Skills.Step("loot", "chest", 1)); }
+        ClaudeMod.LOGGER.info("[Claude life] the {} chest at {} by his way: looted on the way (~{} s against ~{} s of what it holds), then {} (ClaudeLife.lootOnTheWay)", bestTable.replace('_', ' '), best.toShortString(), Math.round(bestCost), Math.round(bestWorth), job == null ? "on" : job.skill() + " " + job.target());
+    }
+    /** He'd know a chest is there: in his sight, or where its structure keeps one (the obsidian of a ruined portal on his record within 8, the blue terracotta over a desert temple's chamber in his sight, the fortress or bastion he has seen round it). */
+    static boolean knowsChest(ClaudeEntity g, ServerLevel level, BlockPos p, String table) {
+        if (visibleBlock(g, level, p)) return true;
+        if (table.equals("desert_pyramid")) { for (BlockPos q : BlockPos.betweenClosed(p.offset(-4, 0, -4), p.offset(4, 16, 4))) if (level.getBlockState(q).is(Blocks.BLUE_TERRACOTTA) && canSee(g, level, q)) return true; return false; } // (canSee, as the temple's routine reads its marker: a floor block's middle line grazes its neighbour's top first, its face is in plain sight)
+        for (var sg : com.claudemod.entity.life.Perception.sightings(g)) { if (sg.dim() != level.dimension()) continue; String id = sg.id();
+            if (table.equals("ruined_portal") && (id.contains("obsidian") || id.contains("ruined_portal")) && sg.nearestCell(Vec3.atCenterOf(p)).distSqr(p) <= 8 * 8) return true;
+            if ((table.equals("nether_bridge") && (id.contains("fortress") || id.contains("nether_brick")) || table.startsWith("bastion") && id.contains("bastion")) && sg.box().isInside(p)) return true; }
+        return false;
+    }
+    static double lootWorthDefault(String key) {
+        return switch (key) { case "nether_bridge" -> 200; case "ruined_portal" -> 180; case "desert_pyramid" -> 150; case "jungle_temple" -> 100; case "simple_dungeon", "abandoned_mineshaft", "stronghold_corridor", "pillager_outpost" -> 80;
+            case "shipwreck_treasure", "village_weaponsmith", "village_toolsmith", "village_armorer" -> 150; case "buried_treasure" -> 200; case "bastion_treasure" -> 300; case "stronghold_crossing", "shipwreck_supply" -> 60;
+            case "stronghold_library", "village_plains_house", "village_desert_house", "village_savanna_house", "village_snowy_house", "village_taiga_house" -> 40; case "shipwreck_map", "igloo_chest" -> 20;
+            default -> key.startsWith("bastion") ? 100 : 50; };
+    }
+    private static java.util.Map<BlockPos, Integer> lootTried; private static java.util.Map<BlockPos, Integer> lootTried() { if (lootTried == null) lootTried = new java.util.HashMap<>(); return lootTried; }
     public static java.util.Set<BlockPos> lootedChests() { if (lootedChests == null) lootedChests = new java.util.HashSet<>(); return lootedChests; }
     private static java.util.Set<BlockPos> safeDrops; // blocks under his feet a loot routine may dig out despite the drop under them (a room he knows is 3 high)
     public static boolean safeDrop(BlockPos p) { return safeDrops != null && safeDrops.contains(p); }

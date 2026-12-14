@@ -11582,6 +11582,7 @@ public final class ClaudeBodyTest {
             case 2384: return st2384(stage, t, c, h, level, mock);
             case 2385: return st2384(stage, t, c, h, level, mock); // (2384 from a 2-deep pool's floor)
             case 2386: return st2386(stage, t, c, h, level, mock);
+            case 2387: return st2387(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -42582,6 +42583,41 @@ public final class ClaudeBodyTest {
         if (t[0] > 20 * 300) check(false, "5 min and no safehouse done: " + hb + " " + (hb.complete(level) ? "complete" : hb.stage(level)) + " missing " + hb.missing + ", furnaces " + fur + " chests " + chests + " tables " + tables + " beds " + beds + " lights " + lights + "; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
         return true;
     }
+    /** Stage 2387 (World 21 12-14: "his house comes after the 11 step(s) of their job" at 00:06, then 02:22, 02:32, 02:42, 02:52, each time queued after the dragon plan's steps and never reached; at 03:03 a full house sited, then "isn't finished: going on with it" walks every 10-15 min; priced each time as the full house, "250 blocks to set", flipping to "no base yet" at dusk. The user 12-14: a modest safehouse, a centralized workstation): a timed dragon run, stone-age kit, the iron trip queued: the safehouse is priced as the safehouse, built first, once, early; then no build queued again. */
+    private static boolean st2387(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(45100, 140, 41400);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            basePlatform(level, o, 30); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.house = null; c.stairStart = null; c.mineFace = null; s215Cells.clear(); c.failCount.clear(); c.lastSkillLine = null; c.prefs.put("stay_close", "no"); c.prefs.remove("house_size"); c.commandActive = false;
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID());
+            var bp = layoutMine(c, level, o); c.prefs.put("house_model", "designed"); c.prefs.put("house_at_mine", "apart"); c.playerGoal = "beat the ender dragon";
+            for (int i = 0; i < 3; i++) c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 40)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 6));
+            for (var it : new net.minecraft.world.item.Item[] {Items.WHITE_BED, Items.CRAFTING_TABLE, Items.STONE_PICKAXE, Items.STONE_AXE, Items.STONE_SWORD}) c.getInventory().add(new ItemStack(it)); c.getInventory().add(new ItemStack(Items.TORCH, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            BlockPos mo = bp.outside(); c.teleportTo(level, mo.getX() + 0.5, mo.getY(), mo.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("strip_mine", "iron_ore", 30)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("smelt", "iron_ingot", 30)); // (the iron trip, the dragon plan's next steps)
+            s2387Done = -1; s2387Again = 0; s2387Price = null;
+            com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]); // (his 30 s home upkeep, as the run's plan lands)
+            return true;
+        }
+        if (t[0] < 20) return true;
+        if (s2387Price == null) s2387Price = com.claudemod.entity.life.BaseChoice.line(c);
+        if (t[0] % 600 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]); // (every 30 s, as live)
+        var hb = c.house;
+        boolean queued = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_my_place"));
+        if (s2387Done >= 0 && queued && !s2387Was) s2387Again++; s2387Was = queued; // (a fresh queueing, not the build's own last round finishing)
+        if (s2387Done < 0 && hb != null && hb.complete(level)) s2387Done = t[0];
+        String why = "price: " + s2387Price + "; house " + hb + (hb != null ? " " + (hb.complete(level) ? "complete" : hb.stage(level)) : "") + ", queue " + c.skillQueue + ", now " + c.currentTask;
+        if (s2387Done >= 0 && t[0] - s2387Done >= 20 * 60 || t[0] > 20 * 300) {
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; c.getInventory().clearContent();
+            check(s2387Price.contains("safehouse"), "the run's base priced as the full house, not the safehouse he'd build: " + why);
+            check(s2387Done >= 0, "5 min of the run and no safehouse (queued after the iron trip's steps?): " + why);
+            check(hb != null && hb.design != null && hb.design.has("name") && hb.design.get("name").getAsString().equals("safehouse"), "on the run his house isn't the safehouse: " + why);
+            check(s2387Again == 0, "the safehouse done, the build queued again " + s2387Again + " time(s) in the minute after: " + why);
+            pass(stage, t, "the safehouse first, done at " + s2387Done / 20 + " s of play, nothing queued again in the minute after; " + s2387Price);
+        }
+        return true;
+    }
+    private static int s2387Done = -1, s2387Again; private static boolean s2387Was = true; private static String s2387Price;
     private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }
     private static String s2161Last;
     /** Stages 2161 and 2162 (the user 12-13: "he should have rules as to where everything should be placed relative to his mine, and have good space and pathing between them in a way that flows and feels intentional ... There should be synergy"; "Doesn't have to be the same every time"): his mine's mouth on flat ground with a lake east of it (2161), or a lake west and a rise of land east (2162). His house, farm, portal and groves are sited as his choosers do it: the house's door in sight of the mine's mouth across a yard (6 to 14), out in front of it; the farm beside or behind the house, nearer the water than the house, not across the walk between them; the portal off that walk (3 to 12); no sapling in a walk line. The two sites give two different layouts. */

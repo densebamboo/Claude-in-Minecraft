@@ -13206,6 +13206,15 @@ public final class ClaudeLife {
      * BuildSpec sets it on its ground; WatchBuild's hands gather for it, place it and check it, a lift at a time.
      */
     /** On a timed dragon run (or their house_size safehouse) his house is a safehouse: small, built in minutes, repairs only; their house_size base asks for the full one. */
+    /** The safehouse he'd build now, drawn as the build will be (its main block left as cobblestone: the one he has most of goes there), for its price; a minute's memory. */
+    public static com.claudemod.entity.life.BuildSpec.Plan safehousePlan(ClaudeEntity g, ServerLevel level) {
+        Object[] m = safePlans.get(g.getUUID()); if (m != null && g.tickCount - (int) m[0] < 1200 && g.tickCount >= (int) m[0]) return (com.claudemod.entity.life.BuildSpec.Plan) m[1];
+        BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
+        var site = com.claudemod.entity.life.Designer.site(g, level, around, 9, 12);
+        java.util.Map<String, String> ask = new java.util.LinkedHashMap<>(java.util.Map.of("bed", hbBed(g), "woods", hbWoods(g, level, around), "doors", hbDoors(g, site), "block", "cobblestone", "form", "safehouse"));
+        var plan = com.claudemod.entity.life.BuildSpec.compile(com.claudemod.entity.life.Designer.house(site, ask)); safePlans.put(g.getUUID(), new Object[] {g.tickCount, plan}); return plan;
+    }
+    private static final java.util.Map<java.util.UUID, Object[]> safePlans = new java.util.HashMap<>();
     public static boolean safehouseRun(ClaudeEntity g) { String hs = g.pref("house_size", ""); return "safehouse".equals(hs) || !"base".equals(hs) && g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon"); }
     /** The block he has most of for a safehouse's walls, floor and roof (on him and in his chests): cobblestone, cobbled deepslate, or his wood's planks (logs count four). */
     static String hbSafeBlock(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.Designer.Site site) {
@@ -13458,7 +13467,7 @@ public final class ClaudeLife {
     }
     /** His storage chests, and those of the base he shares (a guest stashes his valuables there as he would at home). */
     private static List<BlockPos> hisAndShared(ClaudeEntity g) { List<BlockPos> l = new ArrayList<>(g.storageChests); l.addAll(com.claudemod.entity.life.BaseChoice.sharedChests(g, (ServerLevel) g.level())); return l; }
-    private static int baseLogTick = -100000;
+    private static int baseLogTick = -100000, safeFirstSaid = -100000;
     private static String storeShared(ClaudeEntity g, ServerLevel level) {
         java.util.Set<Item> kinds = new java.util.HashSet<>(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s0 = g.inventory.items.getItem(i); if (!s0.isEmpty()) kinds.add(s0.getItem()); }
         BlockPos sc = com.claudemod.entity.life.BaseChoice.sharedChestFor(g, level, kinds, null);
@@ -13478,12 +13487,13 @@ public final class ClaudeLife {
         boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
         if (pick != com.claudemod.entity.life.BaseChoice.Pick.OWN) { if (g.house != null) hbUpkeep(g, player, level, job || pick == com.claudemod.entity.life.BaseChoice.Pick.SHARED); return true; } // (what stands of his house: kept shut while their job or a shared base comes first; with neither, its upkeep as ever)
         if (g.house == null) { hbUpkeep(g, player, level, false); // (the site and the first round: its own day and ten-minute checks)
-            if (job && g.skillQueue.size() > 1 && g.skillQueue.peekFirst().skill().equals("build_my_place")) { g.skillQueue.addLast(g.skillQueue.pollFirst()); ClaudeMod.LOGGER.info("[Claude life] his house comes after the {} step(s) of their job queued now, not across them (ClaudeLife.baseChoice)", g.skillQueue.size() - 1); } // (their job on: the house at the next break in his plan, never mid-trip)
+            if (job && safehouseRun(g) && g.skillQueue.size() > 1 && g.skillQueue.peekFirst().skill().equals("build_my_place") && g.tickCount - safeFirstSaid > 20 * 60) { safeFirstSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] his safehouse first, before the run's next {} step(s): the run's workstation, its storage and furnaces paying from the iron trip on; built once, repairs only after (ClaudeLife.baseChoice)", g.skillQueue.size() - 1); } // (the user 12-14: a modest safehouse, a centralized workstation; queued after the job it was never reached, World 21 00:06-02:52, five times; stage 2387)
+            if (job && !safehouseRun(g) && g.skillQueue.size() > 1 && g.skillQueue.peekFirst().skill().equals("build_my_place")) { g.skillQueue.addLast(g.skillQueue.pollFirst()); ClaudeMod.LOGGER.info("[Claude life] his house comes after the {} step(s) of their job queued now, not across them (ClaudeLife.baseChoice)", g.skillQueue.size() - 1); } // (their job on: the house at the next break in his plan, never mid-trip)
             return true; }
         if (g.blockPosition().distSqr(g.house.centre()) <= 24 * 24) { hbUpkeep(g, player, level, false); if (!g.tasks.isEmpty() || g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place"))) return true; }
         if (g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place")) || g.lastStep != null && g.lastStep.skill().equals("build_my_place") && !g.tasks.isEmpty() || Math.abs(g.tickCount - homeTick().getOrDefault(g.getUUID(), -100000)) < 20 * 120) return true;
         homeTick().put(g.getUUID(), g.tickCount);
-        if (job) g.skillQueue.addLast(new Skills.Step("build_my_place", "", 1)); else g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); // (their job on: after what's queued, at the next break in his plan)
+        if (job && !safehouseRun(g)) g.skillQueue.addLast(new Skills.Step("build_my_place", "", 1)); else g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); // (their job on: after what's queued, at the next break in his plan; a run's safehouse is the run's own, first, done in one go)
         ClaudeMod.LOGGER.info("[Claude life] his house at {} isn't finished ({}): going on with it (ClaudeLife.baseChoice)", g.house.centre().toShortString(), level.isLoaded(g.house.centre()) ? g.house.stage(level) : "out of sight");
         return true;
     }

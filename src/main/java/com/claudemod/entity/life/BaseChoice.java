@@ -178,6 +178,19 @@ public final class BaseChoice {
 
     // ---------------------------------------------------------------- where he bases: the priced choice
 
+    /** What a run's safehouse takes, in seconds: its blocks to set, its main block (the one he has most of: stone or wood) and its stations' stuff he is short of, his pack and chests counted. */
+    static double safeS(ClaudeEntity g, ServerLevel level, BuildSpec.Plan plan, StringBuilder why) {
+        int main = 0, fur = 0, chest = 0, table = 0, door = 0;
+        for (var c : plan.cells()) { var s = c.state(); if (s.isAir()) continue; if (s.is(net.minecraft.world.level.block.Blocks.COBBLESTONE)) main++; else if (s.is(net.minecraft.world.level.block.Blocks.FURNACE)) fur++; else if (s.is(net.minecraft.world.level.block.Blocks.CHEST)) chest++; else if (s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) table++; else if (s.is(net.minecraft.tags.BlockTags.DOORS)) door++; }
+        java.util.function.ToIntFunction<java.util.function.Predicate<ItemStack>> have = want -> { int n = g.inventory.count(want); for (var sp : ChestLedger.where(g, level, want)) n += sp.count(); return n; };
+        int cob = have.applyAsInt(s -> s.is(Items.COBBLESTONE) || s.is(Items.COBBLED_DEEPSLATE)), wood = have.applyAsInt(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) + 4 * have.applyAsInt(s -> s.is(net.minecraft.tags.ItemTags.LOGS));
+        int plankNeed = 8 * Math.max(0, chest - have.applyAsInt(s -> s.is(Items.CHEST))) + 4 * Math.max(0, table - have.applyAsInt(s -> s.is(Items.CRAFTING_TABLE))) + door, cobNeed = 8 * Math.max(0, fur - have.applyAsInt(s -> s.is(Items.FURNACE)));
+        if (cob >= wood) cobNeed += main; else plankNeed += main; // (its walls, floor and roof of the one he has most of, as the build picks it)
+        int cobShort = Math.max(0, cobNeed - cob), logsShort = (Math.max(0, plankNeed - wood) + 3) / 4, cells = plan.blocks();
+        why.append("my safehouse: ").append(logsShort).append(" logs to chop, ").append(cobShort > 0 ? cobShort + " cobble to dig, " : "").append(cells).append(" blocks to set");
+        return logsShort * w("base.s_per_log", 5) + cobShort * w("base.s_per_cobble", 2) + cells * w("base.s_per_block", 0.8);
+    }
+
     /** What his house still takes, in seconds: the wood and stone he is short of (his pack and chests counted), and every block still to set. */
     static double buildS(ClaudeEntity g, ServerLevel level, HouseBlueprint h, boolean fresh, StringBuilder why) {
         int planks = 0, logs = 0, cobble = 0, cells = 0;
@@ -220,7 +233,7 @@ public final class BaseChoice {
         else if (h == null && failed != null && g.tickCount - failed < 20 * w("base.no_site_wait_s", 1200)) opts.add(Decide.Option.out("my own house", "no flat spot for it near my mine at my last look, " + (g.tickCount - failed) / 20 + " s ago"));
         else {
             HouseBlueprint plan = h; if (plan == null) { plan = new HouseBlueprint(work, net.minecraft.core.Direction.NORTH); plan.storeRoom = true; } // (not sited yet: the whole bill, by his work)
-            StringBuilder why = new StringBuilder(); double build = buildS(g, level, plan, h == null, why);
+            StringBuilder why = new StringBuilder(); double build = h == null && com.claudemod.director.ClaudeLife.safehouseRun(g) ? safeS(g, level, com.claudemod.director.ClaudeLife.safehousePlan(g, level), why) : buildS(g, level, plan, h == null, why); // (a timed run's house is the safehouse: priced as it, not the full house's 250 blocks and 40-70 logs that flipped to "no base yet" at every dusk, World 21)
             double walk = 2 * Math.sqrt((h != null ? h.centre() : work).distSqr(g.blockPosition())) / Decide.sprint(); // there, and back to what he was at
             long tod = level.getDayTime() % 24000; boolean darkNow = !level.dimensionType().hasFixedTime() && tod >= Decide.darkAt(level, tod) && tod < 23460;
             double out = Math.min(build + walk, darkNow ? (23460 - tod) / 20.0 : w("base.stretch_s", 120)); // by day the next stretch of it (he chooses again every half minute, and stops when the dark comes); in the dark already, all of it till dawn

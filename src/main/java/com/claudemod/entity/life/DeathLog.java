@@ -31,14 +31,14 @@ public final class DeathLog {
 
     public static final class Death {
         public final String dim; public final BlockPos at; public final long time; public String what; // (what fell, less what was lost off it since: onLeave)
-        public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
+        public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; public boolean checked; String repriceKey; /* (checked: its threat columns came through knownAt, filed or seen since; repriceKey: the inputs an abandoned pile was last priced at, DeathLog.reprice) */ /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
         public boolean pending() { return status.equals("pending"); }
         /** What fell worth a run of its own from where he stands (worthS against tripS); a pile of planks and a wooden pick is picked up only on his way. */
         public boolean worth(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at); }
         /** A frozen pile in the other world (its clock stopped while he's away): worth its run when what fell beats the walk there and back; the hits waiting at it are the run's prep (Decide.runKit), not priced through the armor he respawned in. Live 02:19:57 12-06: naked at the world spawn, his diamond pick, diamond leggings and iron kit 25 off his Nether portal read "~5923 s there and back", and the run's prep was never asked; stage 1925. */
         public boolean worthWalk(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at) - pileS(g, dim, at) + spawnerBlazesS(g, dim, at); } /* (the spawner's blazes stay in: from the overworld pile 18 by the blaze spawner read "~10 s from his portal", he crossed into the fortress exit and only there priced it "~28901 s" and left it; rehearsal 12:57 12-08, stage 1961) */
-        String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit + "\t" + dayGone; }
+        String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit + "\t" + dayGone + "\t" + (checked ? 1 : 0); }
     }
 
     private static Map<UUID, List<Death>> all; // (static, lazy: fields added live start null)
@@ -50,7 +50,7 @@ public final class DeathLog {
         return all.computeIfAbsent(g.getUUID(), k -> {
             List<Death> l = new ArrayList<>();
             try { Path f = file(g); if (Files.exists(f)) for (String s : Files.readAllLines(f, StandardCharsets.UTF_8)) { String[] p = s.split("\t", -1); if (p.length >= 8) try { Death d0 =
-                new Death(p[0], new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])), Long.parseLong(p[4]), p[7], p[5], Integer.parseInt(p[6])); if (p.length >= 9) d0.threat = Integer.parseInt(p[8].trim()); if (p.length >= 10) d0.creepers = Integer.parseInt(p[9].trim()); if (p.length >= 11) d0.hit = Double.parseDouble(p[10].trim()); if (p.length >= 12) d0.dayGone = Integer.parseInt(p[11].trim()); l.add(d0); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude deaths] a line of his death list unread ({}), the rest kept: {}", e.toString(), s.length() > 200 ? s.substring(0, 200) : s); } } } /* (every column: fix153 wrote a 12th, the 11-way split glued it to the 11th and the whole list was lost at each load, live 03:08 12-08; stage 1951) */
+                new Death(p[0], new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])), Long.parseLong(p[4]), p[7], p[5], Integer.parseInt(p[6])); if (p.length >= 9) d0.threat = Integer.parseInt(p[8].trim()); if (p.length >= 10) d0.creepers = Integer.parseInt(p[9].trim()); if (p.length >= 11) d0.hit = Double.parseDouble(p[10].trim()); if (p.length >= 12) d0.dayGone = Integer.parseInt(p[11].trim()); if (p.length >= 13) d0.checked = p[12].trim().equals("1"); l.add(d0); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude deaths] a line of his death list unread ({}), the rest kept: {}", e.toString(), s.length() > 200 ? s.substring(0, 200) : s); } } } /* (every column: fix153 wrote a 12th, the 11-way split glued it to the 11th and the whole list was lost at each load, live 03:08 12-08; stage 1951) */
             catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude deaths] couldn't read his death list: {}", e.toString()); }
             if (l.isEmpty()) for (String[] s : com.claudemod.director.ClaudeLife.deathKitsOf(g.getUUID())) { // (first run, live: the deaths he remembers already; newest first in, so oldest first out)
                 var m = java.util.regex.Pattern.compile(" in (\\w+) at (-?\\d+), (-?\\d+), (-?\\d+)[^;]*; (.*)").matcher(s[1]);
@@ -74,7 +74,7 @@ public final class DeathLog {
         List<Death> l = of(g);
         boolean burnt = level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(at.above()).is(net.minecraft.tags.FluidTags.LAVA); // items in lava burn at once (Day to Day 11-05: after his 13:28 death in a lava sea he planned a trip back for a pile that was ash)
         Death nd = new Death(level.dimension().location().getPath(), at.immutable(), level.getGameTime(), sb.toString(), burnt ? "gone (burnt: he died in lava)" : "pending", 0);
-        int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.hit = hitAt(g, at, true); l.add(nd);
+        int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.hit = hitAt(g, at, true); nd.checked = true; l.add(nd);
         while (l.size() > 20) l.remove(0); // ponytail: the last 20 deaths
         save(g);
         ClaudeMod.LOGGER.info("[Claude deaths] died in {} at {}: {} on his list as pending ({})", level.dimension().location().getPath(), at.toShortString(), fell.size() + " stack(s)", sb);
@@ -84,8 +84,10 @@ public final class DeathLog {
     private static int backForTick = -100000;
     public static void tick(ClaudeEntity g, ServerLevel level) {
         String dim = level.dimension().location().getPath(); boolean changed = false;
+        for (Death d : new ArrayList<>(of(g))) if (d.dim.equals(dim) && reopenable(d)) reprice(g, level, d);
         for (Death d : of(g)) {
-            if (!d.pending() || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at)) continue;
+            if (!(d.pending() || reopenable(d)) || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at)) continue; // (an abandoned pile's clock runs on while it's loaded: abandoned is not gone)
+            String st0 = d.status;
             d.loadedTicks += 100;
             var lost = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i) && d.what.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath())); // (what the death on file says fell there)
             int again = com.claudemod.director.ClaudeLife.ownAgain(g, lost);
@@ -98,8 +100,8 @@ public final class DeathLog {
             if (d.pending() && left > 0 && Math.sqrt(g.blockPosition().distSqr(d.at)) / 4.0 < (6000 - d.loadedTicks) / 20.0 && g.tickCount - backForTick > 20 * 30 && !(g.skillQueue.peek() != null && g.skillQueue.peek().skill().equals("recover_drops")) && !(g.lastStep != null && g.lastStep.skill().equals("recover_drops") && !(g.tasks.isEmpty() && g.currentTask == null && g.skillQueue.isEmpty() && String.valueOf(g.lastSkillLine).startsWith("recover_drops -> going"))) /* (the run set off and all its walks and pickups gone, the pile still there, is no run: a walk written off for the skeleton in the way, it killed at his corner, and he stood by with 3 min on the clock; stage 2317) */ /* (queued behind other steps counts as not going: the food a frozen pile's run had put first kept him on a beef hunt 2m18s with the clock running, rehearsal 22:16 12-09, stage 1990) */ && next(g, dim) == d && !(g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Eat || g.tasks.stream().anyMatch(t -> t instanceof Task.Flee) || g.holdingCover() || g.buildingCover())) { // (deaths 25 and 26, live 21:05 and 22:05 11-10: an iron kit despawned 9 and 40 off him while he strip-mined round it; only the idle pickup read the clock)
                 backForTick = g.tickCount; g.tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(g); g.skillQueue.removeIf(s0 -> s0.skill().equals("recover_drops")); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); // (the work round it waits: a strip-mine's 168 queued tasks ran past the clock live)
                 ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} is loaded, its clock running ({} s counted of 300), he's {} off: back for it now, before {} (DeathLog.tick)", d.at.toShortString(), d.loadedTicks / 20, (int) Math.sqrt(g.blockPosition().distSqr(d.at)), g.lastStep == null ? "anything else" : g.lastStep.skill()); }
-            if (g.blockPosition().distSqr(d.at) <= 24 * 24) { int[] th = threatsAt(g, d.at, false); double hit = hitAt(g, d.at, false); if (th[0] != d.threat || th[1] != d.creepers || th[2] != d.dayGone || Math.abs(hit - d.hit) > 0.5) { d.threat = th[0]; d.creepers = th[1]; d.dayGone = th[2]; d.hit = hit; changed = true; } } // (seen there now: what's there now, not what was)
-            if (!d.pending()) { changed = true; ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded)", d.at.toShortString(), dim, d.status, d.loadedTicks / 20); }
+            if (g.blockPosition().distSqr(d.at) <= 24 * 24) { int[] th = threatsAt(g, d.at, false); double hit = hitAt(g, d.at, false); if (th[0] != d.threat || th[1] != d.creepers || th[2] != d.dayGone || Math.abs(hit - d.hit) > 0.5) { d.threat = th[0]; d.creepers = th[1]; d.dayGone = th[2]; d.hit = hit; changed = true; } if (!d.checked) { d.checked = true; changed = true; } } // (seen there now: what's there now, not what was)
+            if (!d.status.equals(st0)) { changed = true; ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded)", d.at.toShortString(), dim, d.status, d.loadedTicks / 20); }
         }
         if (changed) save(g);
     }
@@ -156,7 +158,30 @@ public final class DeathLog {
         for (Skills.Step st : steps) { String tg = st.target() == null ? "" : st.target().toLowerCase(); int at = tg.indexOf('@'); if (at >= 0) tg = tg.substring(0, at); if (!tg.isEmpty() && (tg.equals(id) || tg.replace(' ', '_').equals(id))) return true; }
         return false;
     }
-    public static void abandon(ClaudeEntity g, Death d, String why) { d.status = "abandoned: " + why; save(g); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {}", d.at.toShortString(), d.dim, d.status); }
+    public static void abandon(ClaudeEntity g, Death d, String why) { d.status = "abandoned: " + why; d.repriceKey = priceKey(g, d); save(g); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {}", d.at.toShortString(), d.dim, d.status); }
+    /** An abandoned pile that may still lie there: left on a priced look (recovery.trip, not their word, not "nothing left there", not the Nether way's own price), its clock not run out (loaded under 6000 ticks; seen gone settles it in tick). */
+    /** What an abandoned pile was priced on: day or night where he is, his armor, a proper weapon, his health by 4s, the threats on record, him within 24 of it. */
+    static String priceKey(ClaudeEntity g, Death d) { return com.claudemod.director.ClaudeLife.dayHere(g.level()) + "|" + g.getArmorValue() + "|" + com.claudemod.entity.goals.WorkGoal.properWeapon(g) + "|" + (int) g.getHealth() / 4 + "|" + d.threat + "/" + d.creepers + "/" + d.hit + "/" + d.dayGone + "|" + (g.blockPosition().distSqr(d.at) <= 24 * 24); }
+    static boolean reopenable(Death d) { return d.status.startsWith("abandoned: looked: worth") && d.loadedTicks < 6000; }
+    /**
+     * An abandoned pile priced again, on load and whenever what priced it changes (day or night, his armor, weapon and health, the threats
+     * on record, him within 24 of it): back to pending when it now pays its run. A record filed before knownAt (checked false) has its threat
+     * columns re-derived through knownAt first. Live World 21 00:58:02 12-14: his iron kit abandoned at ~960 s against ~2376 s on a spent
+     * creeper and a neutral enderman on record, and "abandoned" was for good with minutes left on its clock; stage 2361.
+     * shortcut: an old record's re-derivation keeps only what he knows round the pile now (an unseen killer on it is lost with it); gone once no abandoned pile predates knownAt.
+     */
+    static void reprice(ClaudeEntity g, ServerLevel level, Death d) {
+        if (!d.checked) { String was = d.threat + " hostile(s), " + d.creepers + " creeper(s), hit " + d.hit; int[] th = threatsAt(g, d.at, false); d.threat = th[0]; d.creepers = th[1]; d.dayGone = th[2]; d.hit = hitAt(g, d.at, false); d.checked = true; save(g);
+            ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: its threats on record re-derived through knownAt: {} -> {} hostile(s), {} creeper(s), hit {} (a record filed before it; DeathLog.reprice)", d.at.toShortString(), d.dim, was, d.threat, d.creepers, d.hit); }
+        String key = priceKey(g, d);
+        if (key.equals(d.repriceKey)) return; // (the same inputs it was left at: no flip back and forth)
+        d.repriceKey = key;
+        double worth = worthS(d.what), trip = tripS(g, d.dim, d.at);
+        var m = java.util.regex.Pattern.compile("worth ~(\\d+) s, the run ~(\\d+) s").matcher(d.status); String was = m.find() ? "~" + m.group(1) + " s vs ~" + m.group(2) + " s" : d.status;
+        if (worth <= trip) { ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: re-priced, still left: worth ~{} s, the run ~{} s ({}) (DeathLog.reprice)", d.at.toShortString(), d.dim, (int) worth, (int) trip, lastTripSaid); return; }
+        d.status = "pending"; save(g);
+        ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: re-priced: was abandoned at {}, now ~{} s vs ~{} s ({}): pending again (DeathLog.reprice)", d.at.toShortString(), d.dim, was, (int) worth, (int) trip, lastTripSaid);
+    }
 
     /** The valuables he grabs first at his pile (Decide.grabAndRun): iron or better, or the gear the dragon path needs. The run itself is priced (worthS, tripS). */
     public static boolean worthTrip(String id) {

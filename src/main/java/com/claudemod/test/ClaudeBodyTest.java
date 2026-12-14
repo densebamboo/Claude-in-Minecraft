@@ -20983,7 +20983,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 40) {
             c.skillQueue.clear(); c.tasks.clear(); c.setHealth(20);
             String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "blaze_rods", "blaze_rod", 7);
-            boolean toIt = c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.GoTo g0 && g0.pos().distSqr(sp) <= 6 * 6);
+            boolean toIt = c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.GoTo g0 && g0.pos().distSqr(sp) <= 6 * 6 || q instanceof com.claudemod.entity.life.Task.Pocket p0 && p0.spawner().equals(sp)); /* (or his pocket at it: since 3e94e37e 11-13 a spawner he knows is fought from a pocket beside its cage, the pocket's own walk takes him there; this stage, from 11-11, had read only a plain walk and was red from then on) */
             String q = c.tasks.toString(); c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true;
             for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); com.claudemod.entity.life.Atlas.reset(c);
             nl.setBlock(sp, Blocks.AIR.defaultBlockState(), 2);

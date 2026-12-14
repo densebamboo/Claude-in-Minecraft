@@ -11566,6 +11566,7 @@ public final class ClaudeBodyTest {
             case 2371: return st2371(stage, t, c, h, level, mock);
             case 2372: return st2372(stage, t, c, h, level, mock);
             case 2373: return st2373(stage, t, c, h, level, mock);
+            case 2374: return st2374(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -48072,6 +48073,35 @@ public final class ClaudeBodyTest {
         return true;
     }
     private static int s2352;
+    /** Stage 2374 (World 21, 03:19-03:39 12-14: ~60 conflict lines, his mine's sweeps queued wall torches with none on him, "the torch at ...: none on him, skipped", queued again each sweep): a dark blueprint tunnel, no torch on him: bpIntegrity and bpReconcile queue no wall torch; with torches on him they do. */
+    private static boolean st2374(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 60, 10700);
+        if (t[0] == 1) { scenarioReset(c); c.prefs.put("stay_close", "no"); c.attempts.clear(); c.pendingPatches.clear(); c.pillarBlocks.clear(); c.notches.clear(); c.landingCells.clear(); }
+        if (t[0] > 1 && t[0] % 5 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) m.discard();
+        if (t[0] == 10) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.teleportTo(o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5); c.fallDistance = 0; c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 16) {
+            var E = net.minecraft.core.Direction.EAST; var b = new com.claudemod.entity.life.MineBlueprint(o, E, 2, 3);
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(false), E, 30, null)); b.invalidate();
+            c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.stairStart = b.entrance;
+            c.mineShape = new ClaudeEntity.MineShape(2, 3, 4, 8, 6, "right"); for (var e : b.roles().entrySet()) if (e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK) c.mineCells.add(e.getKey().immutable());
+            BlockPos row = b.rows().get(12).first(); int fy = row.getY();
+            for (int x = -4; x <= 40; x++) for (int z = -8; z <= 8; z++) for (int y = -7; y <= 6; y++) { BlockPos q = new BlockPos(o.getX() + x, fy + y, row.getZ() + z); level.setBlock(q, (b.isWalk(q) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2); }
+            c.teleportTo(row.getX() + 0.5, fy, row.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20) {
+            var b = c.blueprint;
+            com.claudemod.director.ClaudeLife.bpIntegrityTest(c, level); com.claudemod.director.ClaudeLife.bpReconcile(c, level, 0, b.rows().size() - 1, false);
+            long none = c.tasks.stream().filter(x -> x instanceof com.claudemod.entity.life.Task.WallTorch).count();
+            c.tasks.clear(); c.currentTask = null; c.getInventory().add(new ItemStack(Items.TORCH, 32));
+            com.claudemod.director.ClaudeLife.bpIntegrityTest(c, level); com.claudemod.director.ClaudeLife.bpReconcile(c, level, 0, b.rows().size() - 1, false);
+            long some = c.tasks.stream().filter(x -> x instanceof com.claudemod.entity.life.Task.WallTorch).count();
+            c.tasks.clear(); c.blueprint = null; c.prefs.remove("mine_model"); c.prefs.remove("stay_close"); c.mineCells.clear(); c.stairStart = null; c.getInventory().clearContent();
+            check(none == 0, "no torch on him, his dark tunnel: " + none + " wall torch(es) queued that can't go up");
+            check(some > 0, "32 torches on him, his dark tunnel: no wall torch queued (the stage's tunnel isn't dark or isn't his)");
+            pass(stage, t, "no torch: none queued; 32 torches: " + some + " queued"); return true;
+        }
+        return true;
+    }
     /** Stage 2373 (Day to Day 12-14: two cobble steps of his from a look, no pick to take them back, and the ask went to logs for one, none within 100): his own blocks that want a pick, taken down by the cheaper way. A: no pick, no wood, no trees in reach: by hand (~10 s a cobble, its drop lost), no pick trip. B: wood and cobble on him, a table by him: the pick made there and the cobble back in his pack. */
     private static boolean st2373(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 100, 10300), a1 = o.offset(3, 2, 0), a2 = o.offset(3, 3, 0);

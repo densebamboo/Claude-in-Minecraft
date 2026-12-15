@@ -11701,6 +11701,7 @@ public final class ClaudeBodyTest {
             case 2097: return st2097(stage, t, c, h, level, mock);
             case 2098: return st2098(stage, t, c, h, level, mock);
             case 2099: return st2099(stage, t, c, h, level, mock);
+            case 2403: return st2403(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
@@ -50678,6 +50679,44 @@ public final class ClaudeBodyTest {
             for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(20))) e.discard(); c.clearFire(); c.setHealth(20f);
             check(burn >= 2, "3 s of fire on him in a fight a blaze opened: its tally holds " + (burn < 0 ? "no burn (" + err + ")" : String.format("%.1f", burn) + " HP of it"));
             pass(stage, t, "the fight's burn tally: " + String.format("%.1f", burn) + " HP");
+        }
+        return true;
+    }
+
+    /** Stage 2403 (World 21 live death 3, 21:23:02-59 12-14, by the fortress on his pile run: a wither skeleton 4 up on the fortress deck, no way down to him, "in the air out of his reach: holding his ground for it to come in" in the open; a blaze 20 off burned him 20 -> 0, "hit by a Blaze (20.1 off) while fighting a Wither Skeleton with the hitter not on him: on with that one, the Blaze next" every 2 s, and the stranded wither skeleton vetoed every cover ("142 ... by a melee mob", "a melee mob 10.7 off ... (the cover proximity rule)")). On an open floor, fighting a wither skeleton stranded 5 up on a deck 10 off, a blaze 22 off with a line on him hitting him every 2 s: out of the blaze's sight (in it at most 60 of the 200 ticks from 5 s to 15 s). */
+    private static int s2403T, s2403Seen;
+    private static boolean st2403(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15600, 64, 8600);
+        if (t[0] == 1) { scenarioReset(c); s2403T = -1; s2403Seen = 0; }
+        if (t[0] > 10 && t[0] % 10 == 0 && c.level() == nl) { nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 3, c.blockPosition()); if (t[0] < 40) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard(); } /* (not nsTick: it clears every mob, these two too) */
+        if (t[0] == 12) {
+            for (int x = -12; x <= 30; x++) for (int z = -14; z <= 14; z++) { for (int y = -12; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 12; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 8; x <= 12; x++) for (int z = -2; z <= 2; z++) { nl.setBlock(o.offset(x, 4, z), Blocks.NETHER_BRICKS.defaultBlockState(), 2); if (x == 8 || x == 12 || z == -2 || z == 2) nl.setBlock(o.offset(x, 5, z), Blocks.NETHER_BRICK_FENCE.defaultBlockState(), 2); } /* (a fortress deck 5 up, fenced round as its bridges are: no way down to him) */
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 4)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; c.setHealth(20f); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 40) {
+            var ws = EntityType.WITHER_SKELETON.create(nl); ws.moveTo(o.getX() + 10.5, o.getY() + 5, o.getZ() + 0.5, 90, 0); ws.setPersistenceRequired(); /* (its own AI, as live: stranded by the fence, not frozen) */ nl.addFreshEntity(ws); ws.setTarget(c);
+            var bz = EntityType.BLAZE.create(nl); bz.moveTo(o.getX() + 20.5, o.getY() + 3, o.getZ() + 8.5, 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz); bz.setTarget(c);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new Task.Attack(ws.getUUID(), 600)); s2403T = t[0];
+        }
+        if (s2403T > 0 && t[0] > s2403T) {
+            var bzs = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(40)); var bz = bzs.isEmpty() ? null : bzs.get(0);
+            boolean sees = bz != null && bz.hasLineOfSight(c); int waited = t[0] - s2403T;
+            c.setHealth(Math.max(c.getHealth(), 10f));
+            if (bz != null && sees && waited % 40 == 5) { c.hurt(nl.damageSources().mobAttack(bz), 1f); c.urgentAttacker = bz.getUUID(); c.setRemainingFireTicks(40); }
+            if (sees && waited >= 100) s2403Seen++; boolean done = waited >= 300 && s2403Seen <= 60, bad = waited >= 300 && !done;
+            if (done || bad) {
+                String q = c.currentTask + " | " + c.tasks; BlockPos at = c.blockPosition();
+                for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+                c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; c.clearFire(); c.setHealth(20f); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+                nsHome(c, h, level);
+                check(done, "a wither skeleton stranded 5 up out of his reach, a blaze 22 off hitting him every 2 s: in its sight " + s2403Seen + " of the last 200 ticks, at " + at.toShortString() + " (" + (q.length() > 180 ? q.substring(0, 180) : q) + ")");
+                pass(stage, t, "out of the blaze's sight: in it " + s2403Seen + " of the last 200 ticks, at " + at.toShortString());
+            }
         }
         return true;
     }

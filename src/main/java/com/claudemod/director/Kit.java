@@ -127,18 +127,28 @@ public final class Kit {
     }
     /** missing() is the shortfall; Procure plans to a total held: what he holds goes back on (1 cooked cod short with 4 on him planned nothing, and enter_portal looped on an empty kit-first, live 03:45 11-08, stage 1032). */
     public static Map<Item, Integer> totals(ClaudeEntity g, Map<Item, Integer> shortfall) { Map<Item, Integer> m = new LinkedHashMap<>(); shortfall.forEach((k, v) -> m.put(k, v + g.inventory.count(s -> s.is(k)))); return m; }
-    /** The run back to a pile by a fortress (Decide.runKit): a sword, a shield and iron on his bare armor slots, only what his pack and chests make without a trip for ore (crafts, smelts, a few logs); the rest of his kit is in the pile. A player's re-gear after a death, from the iron he banked. Live 02:19:57 12-06, World 18: naked, 47 ingots in his chest, and the run's prep was the whole Nether kit (diamond pieces), hours of mining; stage 1925. */
+    /** The run back to a pile by a fortress (Decide.runKit): a sword, a shield and iron on his bare armor slots, the armor only what his pack and chests make (crafts, smelts, a few logs), the shield and the sword a short dig for their iron at most, never the cave kit (World 21 death 4, live 23:01:48 12-14: his stores made no more and the run asked the whole kit, strip-mining 14 diamonds at night for the diamond kit the pile held; stage 2406); the rest of his kit is in the pile. A player's re-gear after a death, from the iron he banked. Live 02:19:57 12-06, World 18: naked, 47 ingots in his chest, and the run's prep was the whole Nether kit (diamond pieces), hours of mining; stage 1925. */
     public static Map<Item, Integer> runMissing(ClaudeEntity g, ServerLevel level) {
         Map<Item, Integer> want = new LinkedHashMap<>();
+        if (!shield(g)) want.put(Items.SHIELD, 1); // (first: a blocked fireball lights nothing)
         if (!sword(g, false)) want.put(Items.IRON_SWORD, 1);
-        if (!shield(g)) want.put(Items.SHIELD, 1);
         for (Item a : new Item[] {Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_HELMET, Items.IRON_BOOTS}) if (!has(g, a)) want.put(a, 1);
-        Map<Item, Integer> keep = new LinkedHashMap<>();
-        for (var e : want.entrySet()) { Map<Item, Integer> add = new LinkedHashMap<>(keep); add.put(e.getKey(), e.getValue());
-            Procure.Plan p = Procure.planAll(g, level, totals(g, add));
-            if (p.problem() == null && p.steps().stream().allMatch(s -> s.skill().equals("craft") || s.skill().equals("smelt") || s.skill().equals("collect") && s.target().contains("log"))) keep = add; }
+        if (!sword(g, false)) want.put(Items.STONE_SWORD, 1); // (the sword if no iron one comes: two cobblestone)
+        Map<Item, Integer> keep = new LinkedHashMap<>(); Map<String, Integer> dug = runDigs(Procure.planAll(g, level, totals(g, keep))); StringBuilder skipped = new StringBuilder();
+        for (var e : want.entrySet()) { if (e.getKey() == Items.STONE_SWORD && keep.containsKey(Items.IRON_SWORD)) continue;
+            Map<Item, Integer> add = new LinkedHashMap<>(keep); add.put(e.getKey(), e.getValue());
+            Procure.Plan p = Procure.planAll(g, level, totals(g, add)); Map<String, Integer> d = runDigs(p);
+            boolean digs = e.getKey() == Items.SHIELD || e.getKey() == Items.IRON_SWORD || e.getKey() == Items.STONE_SWORD; // a short dig for the shield's and the sword's iron (and a stone sword's cobble); his armor only from his pack and chests
+            String bad = p.problem() != null ? p.problem() : p.steps().stream().filter(s -> !(s.skill().equals("craft") || s.skill().equals("smelt") || s.skill().equals("collect") && (s.target().contains("log") || s.target().equals("cobblestone")) || s.skill().equals("strip_mine") && (s.target().equals("iron_ore") || s.target().equals("coal_ore")))).map(s -> s.skill() + " " + s.target()).findFirst().orElse(!digs && !d.equals(dug) ? "an ore dig (" + d + ")" : null);
+            if (bad == null) { keep = add; dug = d; } else skipped.append(skipped.length() == 0 ? "" : "; ").append(Crafting.name(e.getKey())).append(": ").append(bad); }
+        runSkipped = skipped.toString();
         return keep;
     }
+    /** Why the last run kit left a piece out ("iron_leggings: an ore dig"), for the run's line. */
+    public static String runSkipped = "";
+    private static Map<String, Integer> runDigs(Procure.Plan p) { Map<String, Integer> m = new java.util.TreeMap<>(); for (var s : p.steps()) if (s.skill().equals("strip_mine") || s.skill().equals("collect") && s.target().equals("cobblestone")) m.merge(s.target(), s.count(), Integer::sum); return m; }
+    /** Whether the run kit's plan digs (an ore or stone trip), for its price. */
+    public static boolean runKitDigs(ClaudeEntity g, ServerLevel level, Map<Item, Integer> rk) { return !runDigs(Procure.planAll(g, level, totals(g, rk))).isEmpty(); }
     /** What the kit still lacks (item -> count), in the order he'd make it. full: the whole cave kit; else just a sword and food. */
     // (the Nether trip's diamond pick is for a portal's obsidian: with a lit portal on record it isn't in that kit; the user, 14:06 World 15: "he already had the portal so that's not the right reasoning to mine for diamonds")
     public static Map<Item, Integer> missing(ClaudeEntity g, boolean full) {

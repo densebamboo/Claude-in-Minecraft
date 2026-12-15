@@ -11704,6 +11704,7 @@ public final class ClaudeBodyTest {
             case 2403: return st2403(stage, t, c, h, level, mock);
             case 2404: return st2404(stage, t, c, h, level, mock);
             case 2405: return st2405(stage, t, c, h, level, mock);
+            case 2406: return st2406(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
@@ -50830,6 +50831,31 @@ public final class ClaudeBodyTest {
         check(s2410Hp >= 14, "down to " + s2410Hp + " HP: " + how);
         check(s2410Back > 0 && s2410Back - s2410T <= 20 * 15, "not backed off the lip in 15 s (the walk there, a look over, a step back: a player's ~6 s): " + how);
         pass(stage, t, "kept out of the cave: " + how);
+        return true;
+    }
+
+    /** Stage 2406 (World 21 death 4, live 23:01:48 12-14: respawned naked with a stone pickaxe, his pile at 89, 51, 47 in the Nether by the fortress at 87, 52, 94, his stores making no more run kit: "gear up first (his cave kit: his stores make no run kit ...)", then "gear_up -> missing ... iron_pickaxe, diamond_sword, diamond_leggings, diamond_helmet ...: strip_mine diamond_ore 14": strip-mining at night for the diamond kit the pile held; his stair broke into a cave, 12 hostiles, dead at 23:45:55). Here: the overworld, naked but a stone pickaxe, nothing in his chests, his Nether pile 47 off a fortress he knows of: the run kit first (a shield and a sword, a short dig for their iron), never the whole cave kit. */
+    private static boolean st2406(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos fort = new BlockPos(9617, 52, 9604), pile = fort.offset(2, -1, -47);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", fort);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 12) {
+            com.claudemod.entity.life.DeathLog.Death d;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", pile, nl.getGameTime() - 20 * 60, "diamond_pickaxe, diamond_sword, diamond_helmet, diamond_leggings, iron_pickaxe, bow, arrow 32, cooked_porkchop 12", "pending", 0); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            var rk = com.claudemod.entity.life.Decide.runKit(c, level, d); var run = com.claudemod.director.Kit.runMissing(c, level);
+            com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            check(rk.first().stream().noneMatch(s -> s.skill().equals("gear_up") && s.target().isBlank()), "naked, his diamond kit in the pile: the whole cave kit first (" + rk.first() + "): " + rk.why());
+            check(rk.first().stream().anyMatch(s -> s.skill().equals("gear_up") && s.target().equals("run")), "naked by a fortress, ~54 HP of its hits and fire: no run kit first (" + rk.first() + "): " + rk.why());
+            check(run.keySet().stream().allMatch(i -> i == Items.SHIELD || i == Items.IRON_SWORD || i == Items.STONE_SWORD || i == Items.IRON_CHESTPLATE || i == Items.IRON_LEGGINGS || i == Items.IRON_HELMET || i == Items.IRON_BOOTS) && run.containsKey(Items.SHIELD), "the run kit: " + run);
+            pass(stage, t, rk.first() + " | run kit " + run + " | " + rk.why());
+        }
         return true;
     }
 

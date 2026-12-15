@@ -95,11 +95,22 @@ public final class Leaps {
     private static final java.util.Map<java.util.UUID, Integer> PRICE_SAID = new java.util.HashMap<>();
     /** Hostiles he knows of (seen or heard) within 24: a calm zombified piglin is none, a piglin is one only when he wears no gold. */
     static int threats(ClaudeEntity g) {
-        boolean gold = false; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) { var it = g.getItemBySlot(sl); if (it.is(net.minecraft.world.item.Items.GOLDEN_HELMET) || it.is(net.minecraft.world.item.Items.GOLDEN_CHESTPLATE) || it.is(net.minecraft.world.item.Items.GOLDEN_LEGGINGS) || it.is(net.minecraft.world.item.Items.GOLDEN_BOOTS)) gold = true; }
-        final boolean gold0 = gold;
-        return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy
-                && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry()) && !(gold0 && m instanceof net.minecraft.world.entity.monster.piglin.Piglin)).size();
+        boolean gold = wearsGold(g);
+        return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> hostile(m, gold)).size();
     }
+    static boolean wearsGold(ClaudeEntity g) { for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) { var it = g.getItemBySlot(sl); if (it.is(net.minecraft.world.item.Items.GOLDEN_HELMET) || it.is(net.minecraft.world.item.Items.GOLDEN_CHESTPLATE) || it.is(net.minecraft.world.item.Items.GOLDEN_LEGGINGS) || it.is(net.minecraft.world.item.Items.GOLDEN_BOOTS)) return true; } return false; }
+    static boolean hostile(net.minecraft.world.entity.Mob m, boolean gold) { return m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry()) && !(gold && m instanceof net.minecraft.world.entity.monster.piglin.Piglin); }
+    /** The crowd at a drop's landing, read as the engagement rule reads one (ClaudeLife.crowdFit): 2+ hostiles he knows of within leap.crowd_r of it, while he's short of iron+ armor, food or health or a creeper is by it. A drop is one way: he comes down among them with no step back up (World 21 death, live 23:45:24 12-14: "17 down into water is 0 HP, I'm at 20 (keep 10, a hostile about)", two skeletons, a creeper, zombies and a witch round the pool; stage 2410). Null: no crowd there, or he's fit for it. */
+    public static String crowdAt(ClaudeEntity g, BlockPos land) {
+        double r = com.claudemod.entity.life.Weights.w("leap.crowd_r", 8); Vec3 c = Vec3.atBottomCenterOf(land); boolean gold = wearsGold(g);
+        var them = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(land).inflate(r), m -> hostile(m, gold) && !(m instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) && m.position().distanceTo(c) <= r); // (the dragon is the fight's own, not a crowd at a landing)
+        if (them.size() < 2) return null;
+        boolean creeper = them.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Creeper && m.position().distanceTo(c) < 6);
+        if (com.claudemod.director.ClaudeLife.crowdFit(g) && !creeper) return null;
+        them.sort(java.util.Comparator.comparingDouble(m -> m.position().distanceTo(c)));
+        return them.size() + " hostiles by the landing (" + them.stream().map(m -> m.getType().getDescription().getString() + " " + (int) m.position().distanceTo(c)).collect(java.util.stream.Collectors.joining(", ")) + "), " + (creeper ? "a creeper by it" : "armor " + g.getArmorValue() + ", health " + (int) g.getHealth()) + ": " + AMONG;
+    }
+    public static final String AMONG = "a drop is one way, I'd come down among them";
     public static String marginWhy(ClaudeEntity g) { return "keep " + (int) margin(g) + (hostileAbout(g) ? ", a hostile about" : "") + (foodOnHim(g) ? "" : ", no food on me"); }
     static boolean foodOnHim(ClaudeEntity g) { return g.inventory.count(s -> s.has(net.minecraft.core.component.DataComponents.FOOD)) > 0; }
     /** A melee mob after him within w("leap.melee_r",3.5), named with its distance; null when none. */
@@ -239,7 +250,7 @@ public final class Leaps {
     public static Ctl control(Player p) { Ctl c = CTL.get(p.getUUID()); return c != null && c.tick == p.tickCount ? c : null; }
     static void hands(ClaudeEntity g, Vec3 walk, double scale, boolean sprint, boolean jump) { CTL.put(g.getUUID(), new Ctl(walk, scale, sprint, jump, g.tickCount)); }
 
-    private static final class St { Task.Leap task; int phase, t0, ground, takeoff = -1; float hp0; String plan = ""; }
+    private static final class St { Task.Leap task; int phase, t0, ground, takeoff = -1; float hp0; String plan = ""; boolean looked; }
     private static final Map<UUID, St> RUN = new HashMap<>();
     public static boolean running(ClaudeEntity g, Task.Leap t) { St s = RUN.get(g.getUUID()); return s != null && s.task == t && s.phase >= 1; }
 
@@ -322,6 +333,16 @@ public final class Leaps {
         if (s.phase == 1) { // the run and the take-off
             Vec3 latFix = side.scale(Mth.clamp(-lat * 3, -0.3, 0.3));
             if (t.kind() == DROP) {
+                if (!s.looked && g.onGround() && along >= 0.3) { // at the lip's edge, before the step over: a look down at the landing and what stands round it (from its middle the lip's own block hides the cave floor under it)
+                    s.looked = true; Vec3 v = Vec3.atBottomCenterOf(t.land()).subtract(g.getEyePosition()); g.setXRot((float) Math.toDegrees(-Math.atan2(v.y, Math.hypot(v.x, v.z)))); com.claudemod.entity.life.Perception.lookNow(g);
+                    String crowd = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o && com.claudemod.entity.life.ExactSpot.lesson(g, o) ? null : crowdAt(g, t.land()); // (their lesson: their step, not his hold)
+                    if (crowd != null) {
+                        hands(g, null, 0, false, false); RUN.remove(g.getUUID()); refusedNote(g, "drop at " + t.from().toShortString() + ": " + crowd);
+                        com.claudemod.ClaudeMod.LOGGER.info("[Claude leap] drop from {} to {}: looked over the edge, not taken: {} (Leaps.tick)", t.from().toShortString(), t.land().toShortString(), crowd);
+                        com.claudemod.entity.life.MindLog.refused(g, t.from(), "drop [" + crowd + "]"); g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, t.land(), g.tickCount);
+                        return "refused: " + crowd;
+                    }
+                }
                 if (!g.onGround() || g.isInWater() && along > 0.5) { s.phase = 2; s.takeoff = g.tickCount; }
                 else hands(g, dir.add(latFix), 0.3, false, false); // a slow step over: little drift in the air
                 if (age > 40 && s.phase == 1) { RUN.remove(g.getUUID()); com.claudemod.ClaudeMod.LOGGER.info("[Claude leap] drop from {}: 2 s at the lip and still on it (along {}) (Leaps.tick)", t.from().toShortString(), String.format("%.2f", along)); return "stuck at the lip"; }

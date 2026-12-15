@@ -585,6 +585,9 @@ public final class ActionPath {
         }
         void refuse(String what, String why) { if (refused.size() < 40) refused.putIfAbsent(what, why); }
         final java.util.Map<BlockPos, Leaps.Fall> falls = new java.util.HashMap<>();
+        final java.util.Map<BlockPos, String> crowdMemo = new java.util.HashMap<>();
+        /** The crowd he knows of at a drop's landing (Leaps.crowdAt, as the lip's look judges it): null none. */
+        String crowd(BlockPos land) { String s = crowdMemo.computeIfAbsent(land.immutable(), k -> { String w = g == null ? null : Leaps.crowdAt(g, k); return w == null ? "" : w; }); return s.isEmpty() ? null : s; }
         Leaps.Fall fallAt(BlockPos col) { return falls.computeIfAbsent(col.immutable(), k -> Leaps.fall(g, level, k, k.getY(), 0)); }
         final java.util.Map<BlockPos, Boolean> structMemo = new java.util.HashMap<>();
         boolean structure(BlockPos p) { return structMemo.computeIfAbsent(p.immutable(), k -> structureBlock(level, k) && !com.claudemod.entity.life.TempLedger.built(g, k) || theirs(k)); }
@@ -827,6 +830,7 @@ public final class ActionPath {
                 if (why == null && bs(f.land()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) why = "powder snow where he'd land (no damage, but it freezes him and holds him)";
                 if (why == null && !water(f.land()) && hurts(f.land())) why = "the landing hurts (" + bs(f.land()).getBlock().getName().getString() + " on " + bs(f.land().below()).getBlock().getName().getString() + ")";
                 if (why == null && !seesLanding(feet, d, f.land())) why = "he can't see the landing from the lip";
+                if (why == null) why = crowd(f.land());
                 boolean clutched = clutch && f.down() >= 6 && !water(f.land()) && bs(f.land().below()).isFaceSturdy(level, f.land().below(), Direction.UP); // (water placed on the landing's top as he comes down: the fall does nothing; live 17:13-17:28 12-12 World 20 he stood on his own floating block 35 up with a water bucket, every drop "0 after, under the 6 he keeps", 15 min; stage 2312)
                 float fhp0 = clutched ? 0f : f.hp();
                 float left = hp - hurtNow - fhp0;
@@ -848,6 +852,7 @@ public final class ActionPath {
                 if (!water(f.land()) && hurts(f.land())) continue;
                 float fhp = water(f.land()) ? 0 : Leaps.damage(g, level, down, bs(f.land().below()));
                 String what = "dig the floor off " + feet.toShortString() + " " + d.getName() + " and drop";
+                if (crowd(f.land()) != null) { refuse(what, crowd(f.land())); continue; }
                 if (hp - hurtNow - fhp < margin) { refuse(what, down + " down is " + Leaps.fmt(fhp) + " HP: he's at " + Leaps.fmt(hp - hurtNow) + ", under the " + (int) margin + " he keeps"); continue; }
                 double cost = (sec + com.claudemod.entity.life.Weights.w("path.dig_overhead_s", 0.05)) * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + failPenalty(f.land());
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av;

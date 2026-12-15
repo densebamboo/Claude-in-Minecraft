@@ -3043,6 +3043,14 @@ public class WorkGoal extends Goal {
         String r = com.claudemod.entity.nav.Leaps.tick(g, (ServerLevel) g.level(), t);
         if (r == null) return false;
         exitWhy = r.equals("landed") ? null : "leap: " + r; // (a landed leap leaves no "why" for the next walk's line)
+        String crowd = r.startsWith("refused: ") && r.endsWith(com.claudemod.entity.nav.Leaps.AMONG) ? r.substring("refused: ".length()) : null;
+        if (crowd != null) { // the way on and the job past it go down among them: dropped, as a retreat drops a job among them, and back off the edge out of their sight (the stale legs below were dug down to: stage 2410)
+            int n = g.tasks.size(); com.claudemod.director.ClaudeLife.clearTasks(g);
+            Direction d = Direction.getNearest(t.land().getX() - t.from().getX(), 0, t.land().getZ() - t.from().getZ()); BlockPos back = null;
+            for (int dy : new int[] {0, 1, -1}) { BlockPos b = t.from().relative(d.getOpposite()).above(dy); if (com.claudemod.entity.life.PlaceAim.standable((ServerLevel) g.level(), b)) { back = b; break; } }
+            if (back != null) g.tasks.addFirst(new Task.GoTo(back.immutable(), 0.4));
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the way down off {} goes among them ({}): the job past it ({} tasks) dropped, {} (WorkGoal.doLeap)", t.from().toShortString(), crowd, n, back == null ? "no step back off the edge open" : "back off the edge to " + back.toShortString());
+        }
         return true;
     }
 
@@ -3221,6 +3229,8 @@ public class WorkGoal extends Goal {
             { boolean lv = com.claudemod.entity.body.Controls.lavaCell(g, side); for (int k = 1; k <= Math.max(1, drop) + 1 && !lv; k++) lv = level.getFluidState(side.below(k)).is(net.minecraft.tags.FluidTags.LAVA); BlockPos land0 = side.below(Math.max(0, drop)); for (Direction d2 : Direction.Plane.HORIZONTAL) if (!lv && com.claudemod.entity.body.Controls.lavaCell(g, land0.relative(d2))) lv = true;
               if (lv) { if (g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: not toward {}: lava in it, under it or beside where he'd land (WorkGoal)", side.toShortString()); continue; } } // (World 15 13:07 and 21:30: "stepping off toward 161, 50, -33 (1 block drop)" into lava, twice)
             if (drop == -1 || (drop >= 1 && drop <= 3)) {
+                var off = com.claudemod.entity.nav.Leaps.fall(g, level, side, side.getY(), 0); String crowd = off.down() > 3 ? com.claudemod.entity.nav.Leaps.crowdAt(g, off.land()) : null;
+                if (crowd != null) { if (g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: not toward {}: {} (WorkGoal.descendStep)", side.toShortString(), crowd); continue; } // (a step off into water at any height: one way down among them, as the drop's own look judges it)
                 if (!side.equals(lastStepSide)) stepTries().clear();
                 stepTries().merge(side.immutable(), 1, Integer::sum);
                 lastStepSide = side.immutable();

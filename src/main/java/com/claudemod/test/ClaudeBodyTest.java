@@ -11704,6 +11704,7 @@ public final class ClaudeBodyTest {
             case 2403: return st2403(stage, t, c, h, level, mock);
             case 2404: return st2404(stage, t, c, h, level, mock);
             case 2405: return st2405(stage, t, c, h, level, mock);
+            case 2410: return st2410(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
@@ -50784,6 +50785,51 @@ public final class ClaudeBodyTest {
             check(all >= 4 && seen <= 2, "at 4 HP, nothing to eat: " + seen + " of " + all + " middle samples of his route in the sight of the fortress bricks he has seen (legs " + wk + ", ~" + (int) weak.seconds() + " s)");
             pass(stage, t, "out of the seen fortress's sight at 4 HP: " + seen + " of " + all + " samples seen (legs " + wk + ")");
         }
+        return true;
+    }
+
+    /** Stage 2410 (World 21 death, live 23:45:17-55 12-14 at 376, 25, -270, wip/w21-2300-2346.log): at night on strip_mine to a diamond 40 off, armor 8, a stone sword and a shield, his stairs came out high in a cave's wall; his own way to the ore dropped 17 into its pool ("drop off 376, 25, -270 onto 377, 8, -270 (17 down, 0 HP; he's at 20, keeps 6)"), and at the lip "17 down into water is 0 HP, I'm at 20 (keep 10, a hostile about)": he came down among a crowd ("2 on him (Skeleton 4, Creeper 6)", 12 hostiles in sight) and a witch killed him 30 s on. Here: the lip high in a tall cave's wall, its pool 17 down, two skeletons, a creeper and two zombies on its floor 3-9 off the landing (held still till he comes down by them), the ore past the cave, his way out planned as live: he doesn't come down among them (never 4 under the lip in 30 s) keeps 14+ HP, and is back off the lip within 15 s. */
+    private static int s2410T, s2410Low, s2410Lip, s2410Back; private static float s2410Hp; private static final java.util.List<net.minecraft.world.entity.Mob> s2410M = new java.util.ArrayList<>();
+    private static boolean st2410(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52410, 100, 52410), ore = o.offset(22, -20, 0); // o: the lip, his feet on it; the cave east of it, its floor 18 down
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { scenarioReset(c); s2410T = -1; for (var m : s2410M) m.discard(); s2410M.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] < 10) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -24, -10), o.offset(30, 4, 10))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, 0), o.offset(0, 1, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his stairs' last cells, 1 wide, to the lip
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -17, -5), o.offset(16, 2, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the cave: 16 x 11, 20 high, its floor 18 under the lip
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -17, -1), o.offset(2, -17, 1))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); // the pool under the lip
+            level.setBlock(ore, Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2 | 16);
+            hStart(c, h, level, mock, o.offset(-4, 0, 0)); level.setDayTime(18000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); // (armor 8, as live: an iron chestplate and boots)
+            c.getInventory().items.set(0, new ItemStack(Items.STONE_PICKAXE)); c.getInventory().items.set(1, new ItemStack(Items.STONE_SWORD)); c.getInventory().items.set(2, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().selected = 0;
+            c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.TORCH, 14)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 6)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 2)); c.getInventory().add(new ItemStack(Items.WATER_BUCKET));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.removeAllEffects(); c.fallDistance = 0;
+            Object[][] mobs = {{EntityType.SKELETON, 6, 3}, {EntityType.SKELETON, 9, -3}, {EntityType.CREEPER, 4, -2}, {EntityType.ZOMBIE, 5, 1}, {EntityType.ZOMBIE, 3, 3}};
+            for (Object[] mb : mobs) { var m = (net.minecraft.world.entity.Mob) ((EntityType<?>) mb[0]).create(level); m.moveTo(o.getX() + (int) mb[1] + 0.5, o.getY() - 17, o.getZ() + (int) mb[2] + 0.5, 90, 0); if (m instanceof net.minecraft.world.entity.monster.Skeleton) m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); s2410M.add(m); }
+            return true;
+        }
+        if (t[0] == 30) { // his way to the ore, as the stuck solver planned it live
+            c.tasks.add(new Task.GoTo(ore, 3.5)); c.tasks.add(new Task.Break(ore)); boolean made = com.claudemod.director.ClaudeLife.escapeStuck(c, level, null);
+            ClaudeMod.LOGGER.info("[Claude test] 2410: his way out made {}: {}", made, c.tasks.toString().length() > 400 ? c.tasks.toString().substring(0, 400) : c.tasks);
+            s2410T = t[0]; s2410Low = c.getBlockY(); s2410Hp = c.getHealth(); s2410Lip = -1; s2410Back = -1; return true;
+        }
+        if (s2410T < 0) return true;
+        s2410Low = Math.min(s2410Low, c.getBlockY()); s2410Hp = Math.min(s2410Hp, c.getHealth());
+        if (s2410Lip < 0 && c.blockPosition().equals(o)) s2410Lip = t[0]; if (s2410Lip > 0 && s2410Back < 0 && c.getBlockX() < o.getX()) s2410Back = t[0]; // (on the lip, then back off it)
+        if (c.getY() < o.getY() - 4 || s2410M.stream().anyMatch(m -> m.isAlive() && m.distanceTo(c) < 10)) for (var m : s2410M) if (m.isAlive() && m.isNoAi()) { m.setNoAi(false); m.setTarget(c); } // (down by them: they come at him, as live)
+        if (c.isAlive() && t[0] - s2410T < 20 * 30) return true;
+        boolean alive = c.isAlive(); float hp = alive ? c.getHealth() : 0; String at = c.blockPosition().subtract(o).toShortString(), doing = c.currentTask + " | " + c.tasks, leap = com.claudemod.entity.nav.Leaps.lastRefusal(c, 20 * 40);
+        for (var m : s2410M) m.discard(); s2410M.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.removeAllEffects(); if (alive) c.setHealth(20); c.fallDistance = 0;
+        hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        String how = (t[0] - s2410T) / 20 + " s, on the lip at " + (s2410Lip - s2410T) / 20.0 + " s, back off it at " + (s2410Back < 0 ? "never" : (s2410Back - s2410T) / 20.0 + " s") + ", at " + at + " of the lip (lowest " + (s2410Low - o.getY()) + "), health " + hp + " (lowest " + s2410Hp + "), the last leap refusal " + leap + ", doing " + (doing.length() > 200 ? doing.substring(0, 200) : doing);
+        check(alive, "dead in the cave: " + how);
+        check(s2410Low >= o.getY() - 4, "came down 17 among the crowd (two skeletons, a creeper, two zombies by the landing) in armor 8 with a stone sword: " + how);
+        check(s2410Hp >= 14, "down to " + s2410Hp + " HP: " + how);
+        check(s2410Back > 0 && s2410Back - s2410T <= 20 * 15, "not backed off the lip in 15 s (the walk there, a look over, a step back: a player's ~6 s): " + how);
+        pass(stage, t, "kept out of the cave: " + how);
         return true;
     }
 

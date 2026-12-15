@@ -11600,6 +11600,8 @@ public final class ClaudeBodyTest {
             case 2393: return st2393(stage, t, c, h, level, mock);
             case 2394: return st2394(stage, t, c, h, level, mock);
             case 2395: return st2395(stage, t, c, h, level, mock);
+            case 2396: return st2396(stage, t, c, h, level, mock);
+            case 2397: return st2397(stage, t, c, h, level, mock);
             case 2392: return st2392(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
@@ -42988,13 +42990,15 @@ public final class ClaudeBodyTest {
             c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.justRespawned = false; c.recoverPending = false;
             var pO = com.claudemod.entity.life.PortalMap.note(c, "overworld", po, "him", "lit"); var pN = com.claudemod.entity.life.PortalMap.note(c, "the_nether", pn, "him", "lit"); pO.link = pN.id; pN.link = pO.id; pO.linkWalked = true; pN.linkWalked = true;
             java.util.List<int[]> ow = new java.util.ArrayList<>(); int k = -100000; // his overworld trail: up from the cave to his house, out of it, down his mine's stairs, along to his portal
-            for (int i = 0; i < 68; i++) ow.add(new int[] {k++, cave.getX() + Math.round(17f * i / 68), cave.getY() + i, cave.getZ() - Math.round(9f * i / 68)});
+            for (int i = 68; i >= 17; i--) ow.add(new int[] {k++, cave.getX() + Math.round(17f * i / 68), cave.getY() + i, cave.getZ() - Math.round(9f * i / 68)}); // (his way down from his house as he came: a staircase to 17 over the cave's floor, then two drops, 8 and 9 (World 21 23:45:16-23:45:36 12-14))
+            ow.add(new int[] {k++, cave.getX() + 3, cave.getY() + 9, cave.getZ() - 2}); ow.add(new int[] {k++, cave.getX(), cave.getY(), cave.getZ()});
             for (int i = 0; i < 64; i++) ow.add(new int[] {k++, me.getX() + i, me.getY(), me.getZ()});
             for (int i = 1; i <= 87; i++) ow.add(new int[] {k++, me.getX() + 63 + i, me.getY() - i, me.getZ()});
             for (int j = 1; j <= 41; j++) ow.add(new int[] {k++, me.getX() + 150, me.getY() - 87, me.getZ() + j});
             com.claudemod.entity.nav.Route.trailForTest(c, ow.toArray(new int[0][]));
             int[][] wp = {{1, 0, 0}, {-3, 0, -1}, {-6, 2, 17}, {-4, 3, 32}, {-10, 4, 35}, {-10, 5, 45}, {-2, 1, 48}, {4, 0, 54}, {6, 0, 64}, {12, 0, 71}, {19, 0, 77}, {26, -1, 79}, {26, 0, 85}, {30, 10, 82}, {32, 16, 82}, {31, 16, 81}}; // (his Nether path 21:20:56-21:23:17 off his portal at 58, 35, -34)
             java.util.List<BlockPos> nt = new java.util.ArrayList<>();
+            for (int i = 0; i <= 12; i++) nt.add(pn.offset(64 - i, 2, 107)); // (an older walk of his that ends at A from the east, before death 2: joined to the portal only by that death's seam, as on the 00:30 save)
             for (int i = 1; i < wp.length; i++) { int[] a = wp[i - 1], b = wp[i]; int n = Math.max(Math.abs(b[0] - a[0]), Math.max(Math.abs(b[1] - a[1]), Math.abs(b[2] - a[2]))); for (int s = 0; s < n; s++) { BlockPos q = pn.offset(a[0] + Math.round((float) (b[0] - a[0]) * s / n), a[1] + Math.round((float) (b[1] - a[1]) * s / n), a[2] + Math.round((float) (b[2] - a[2]) * s / n)); if (nt.isEmpty() || !nt.get(nt.size() - 1).equals(q)) nt.add(q); } }
             nt.add(pn.offset(31, 16, 81));
             try { var tp = Class.forName("com.claudemod.entity.life.TripPlan"); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); // (the evidence leg as it was then: no trail yet, his diamond pick on him)
@@ -43048,7 +43052,7 @@ public final class ClaudeBodyTest {
             com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, a0.getX() + 0.5, a0.getY(), a0.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
             double old = com.claudemod.entity.life.Clocks.eta(a0, end); var lg = com.claudemod.entity.life.TripPlan.leg(c, "overworld", a0, "overworld", end);
             var stop = new com.claudemod.entity.life.TripPlan.Stop("end", "overworld", end, 100, -1, false, 0, "end");
-            com.claudemod.entity.life.TripPlan.begin(c, new com.claudemod.entity.life.TripPlan.Plan(java.util.List.of(stop), new java.util.LinkedHashMap<>(), java.util.List.of(lg), new double[] {lg.s()}, new double[] {Double.POSITIVE_INFINITY}, 0, lg.s(), 1, ""));
+            com.claudemod.entity.life.TripPlan.begin(c, new com.claudemod.entity.life.TripPlan.Plan(java.util.List.of(stop), new java.util.LinkedHashMap<>(), java.util.List.of(lg), new double[] {lg.s()}, new double[] {Double.POSITIVE_INFINITY}, new double[] {1}, 0, lg.s(), 1, ""));
             s2394Old = old; s2394New = lg.s(); s2394How = lg.how(); s2394Phase++; s2394T = t[0] + 2; return true; }
         if ((s2394Phase == 3 || s2394Phase == 5) && t[0] == s2394T) { c.tasks.add(new com.claudemod.entity.life.Task.GoTo(end, 1.0)); s2394Start = t[0]; return true; }
         if ((s2394Phase == 3 || s2394Phase == 5) && t[0] > s2394T && com.claudemod.entity.life.TripPlan.current(c) == null) { // the stop reached: TripPlan.tick measured the leg
@@ -43088,6 +43092,57 @@ public final class ClaudeBodyTest {
         pass(stage, t, why);
         return true;
     }
+    /** Stage 2396 (Day to Day 12-15: World 21's way into the cave under his base was two drops, 8 and 9 (and 17 into water the night before); "his trail 258 cells to his portal" priced it as a walk back up, Route found no legs out and he never left): a trail with a 12-block drop in it: down it is a drop; back up it is a climb (a pillar of his cobble), dearer by the pillar's time and said so. */
+    private static boolean st2396(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        if (t[0] != 20) return true;
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)).above(60); java.util.List<int[]> rows = new java.util.ArrayList<>(); int k = -1000;
+        for (int x = 0; x <= 5; x++) rows.add(new int[] {k++, o.getX() + x, o.getY(), o.getZ()});
+        for (int x = 6; x <= 11; x++) rows.add(new int[] {k++, o.getX() + x, o.getY() - 12, o.getZ()}); // (off the edge at x 5: 12 down, the landing at x 6)
+        com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][])); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+        String down = "", up = ""; double dS = 0, uS = 0;
+        try { var tp = Class.forName("com.claudemod.entity.life.TripPlan"); var lm = tp.getMethod("leg", ClaudeEntity.class, String.class, BlockPos.class, String.class, BlockPos.class);
+            Object d = lm.invoke(null, c, "overworld", o, "overworld", o.offset(11, -12, 0)), u = lm.invoke(null, c, "overworld", o.offset(11, -12, 0), "overworld", o);
+            dS = (double) d.getClass().getMethod("s").invoke(d); uS = (double) u.getClass().getMethod("s").invoke(u); down = (String) d.getClass().getMethod("how").invoke(d); up = (String) u.getClass().getMethod("how").invoke(u); } catch (Exception e) { down = "(no trip planner: " + e + ")"; }
+        c.getInventory().clearContent(); com.claudemod.entity.nav.Route.forgetTrail(c);
+        String why = String.format("down %.1f s over %s; back up %.1f s over %s", dS, down, uS, up);
+        check(uS - dS >= 10, "back up a 12-block drop priced within 10 s of the drop itself (a walk up, not a climb): " + why);
+        check(up.contains("climb back up"), "the climb back up not said: " + why);
+        pass(stage, t, why);
+        return true;
+    }
+    /** Stage 2397 (Day to Day 12-15: "if he's fighting or slowed on the way to A, does it switch to B early enough that B is still safe?"): two piles of his ~60 either side, A's items 25 s from their end, B's 300 s; his run starts for A, then he's held where he stands (a fight): the run re-aimed for B before A's clock is out, with B still sure. */
+    private static boolean st2397(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(60, 0, 0), b = o.offset(-60, 0, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s2397Aim = -1; s2397First = ""; s2397Why = ""; }
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -5; cx <= 5; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0)); // (renewed: both piles loaded and ticking, as by him live)
+        if (t[0] == 40) { flatBox(h); for (int x = -64; x <= 64; x++) for (int z = -2; z <= 2; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) m.discard();
+            for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(32767); it.lifespan = p.equals(a) ? 500 : 6000; level.addFreshEntity(it); }
+            try { var kd = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); kd.setAccessible(true);
+                com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance("overworld", a, 1L, "diamond_chestplate, diamond_helmet, diamond_sword", "pending", 0)); com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance("overworld", b, 2L, "diamond_leggings, diamond_boots, diamond_pickaxe", "pending", 0)); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); } }
+        if (t[0] < 60) return true; // (2 s for the far chunks to load and tick)
+        c.tasks.clear(); c.currentTask = null; // (held where he stands: the fight on the way)
+        if (t[0] == 60) { try { var tp = Class.forName("com.claudemod.entity.life.TripPlan"); var d0 = (com.claudemod.entity.life.DeathLog.Death) tp.getMethod("firstPile", ClaudeEntity.class, ServerLevel.class).invoke(null, c, level); s2397First = d0 == null ? "none" : d0.at.toShortString(); } catch (Exception e) { s2397First = "(no trip planner: " + e + ")"; }
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1); s2397T0 = t[0]; }
+        var aIt = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(a).inflate(3)); int aLeft = aIt.isEmpty() ? 0 : com.claudemod.entity.life.Clocks.left(aIt.get(0));
+        Object cur = null; try { cur = Class.forName("com.claudemod.entity.life.TripPlan").getMethod("current", ClaudeEntity.class).invoke(null, c); } catch (Exception e) { }
+        boolean onB = false; String tb = ""; try { if (cur != null) { var ord = (java.util.List<?>) cur.getClass().getMethod("order").invoke(cur); onB = !ord.isEmpty() && b.equals(ord.get(0).getClass().getMethod("at").invoke(ord.get(0))); tb = String.valueOf(cur.getClass().getMethod("table").invoke(cur)); } } catch (Exception e) { }
+        if (s2397Aim < 0 && onB && t[0] > 61) { // the run re-aimed: his plan's first stop is B now
+            s2397Aim = t[0]; s2397ALeft = aLeft; s2397Why = String.format("re-aimed %.1f s into the hold, A's clock %.1f s left; plan %s", (t[0] - s2397T0) / 20.0, aLeft / 20.0, tb.replace('\n', '|')); }
+        if (s2397Aim > 0 || t[0] > s2397T0 + 20 * 40) {
+            String why = "first " + s2397First + " (A " + a.toShortString() + ", B " + b.toShortString() + "); " + (s2397Aim > 0 ? s2397Why : "never re-aimed in 40 s");
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80))) it.discard();
+            check(s2397First.equals(a.toShortString()), "his first wasn't the urgent pile A: " + why);
+            check(s2397Aim > 0 && s2397Why.contains("100% chance"), "held on the way to A, the run never turned for B while B was sure: " + why);
+            check(s2397ALeft > 0, "turned for B only once A's pile was gone, not when it could no longer be made: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s2397Aim = -1, s2397T0, s2397ALeft; private static String s2397First = "", s2397Why = "";
     private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }
     private static String s2161Last;
     /** Stages 2161 and 2162 (the user 12-13: "he should have rules as to where everything should be placed relative to his mine, and have good space and pathing between them in a way that flows and feels intentional ... There should be synergy"; "Doesn't have to be the same every time"): his mine's mouth on flat ground with a lake east of it (2161), or a lake west and a rise of land east (2162). His house, farm, portal and groves are sited as his choosers do it: the house's door in sight of the mine's mouth across a yard (6 to 14), out in front of it; the farm beside or behind the house, nearer the water than the house, not across the walk between them; the portal off that walk (3 to 12); no sapling in a walk line. The two sites give two different layouts. */

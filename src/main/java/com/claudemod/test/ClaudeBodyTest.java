@@ -10864,6 +10864,7 @@ public final class ClaudeBodyTest {
             case 2163: return st2163(stage, t, c, h, level, mock);
             case 2164: return st2164(stage, t, c, h, level, mock, "designed");
             case 2167: return st2164(stage, t, c, h, level, mock, "blueprint");
+            case 2168: return st2168(stage, t, c, h, level, mock);
             case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
@@ -42583,6 +42584,30 @@ public final class ClaudeBodyTest {
         BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
         c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
         return hb;
+    }
+    /** Stage 2168 (the speed-splits session 12-14, with d7c04f37's pile rule: a death pile worth the run holds all house work): his house stands with no bed in it, his diamond kit in a pile in the Nether, three sheep by his house by day. The bed waits for the pile: no wool hunt from his house's upkeep while the pile is pending. */
+    private static boolean st2168(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(46200, 140, 41000); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pile = new BlockPos(14200, 63, 9280);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); c.farm = null; com.claudemod.entity.life.DeathLog.reset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            level.setBlock(hb.bedHead(), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(hb.bedFoot(), Blocks.AIR.defaultBlockState(), 2 | 16); c.setRespawnPosition(level.dimension(), null, 0f, false, false);
+            c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.playerGoal = "beat the ender dragon";
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st0);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.DIAMOND_SWORD))));
+            BlockPos sp = hb.outside().relative(hb.facing, 4);
+            for (int i = 0; i < 3; i++) { var sh = net.minecraft.world.entity.EntityType.SHEEP.create(level); if (sh == null) continue; sh.setColor(net.minecraft.world.item.DyeColor.WHITE); sh.setNoAi(true); sh.moveTo(sp.getX() + 0.5 + i, sp.getY(), sp.getZ() + 0.5, 0f, 0f); level.addFreshEntity(sh); }
+            return true;
+        }
+        if (t[0] < 30 || t[0] % 20 != 0) return true;
+        check(com.claudemod.entity.life.DeathLog.next(c, level.dimension().location().getPath()) != null, "setup: his Nether pile isn't the next to go for");
+        check(c.house != null && c.house.built, "setup: his house isn't standing: " + c.house);
+        com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        for (var s0 : c.skillQueue) check(!(s0.skill().equals("obtain") && s0.target().endsWith("_bed") || s0.skill().equals("collect") && s0.target().endsWith("_wool")), "his diamond kit in a pile, and his house's upkeep went for a bed off the sheep by it: " + c.skillQueue);
+        if (t[0] >= 200) { pass(stage, t, "his house's bed waits while his pile is pending, sheep by it or not (queue " + c.skillQueue + ")"); c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard(); }
+        return true;
     }
     private static boolean s2164Sheep; private static int s2164At;
     /** Stages 2164 (his designed house, the live default) and 2167 (the fixed plan) (live 17:21-18:09 12-14 World 21: his house up and no bed, no wool, no sheep about: "white_bed: ... collect black_wool 3, ... craft black_bed 1, craft white_bed 1", 26 min and 350 blocks north for sheep with his diamond armor in a pile in the Nether, and build_my_place queued itself behind each failed try, "my house is up; a bed for it next" 6 times a second): his house stands with no bed, none on him or in his chests, no wool, no sheep within 48; build_my_place comes round to it. (a) 150 s: the house is up and its bed waits, no wool hunt, he stays home. (b) three sheep come by: their wool makes his bed and it stands in his house. */

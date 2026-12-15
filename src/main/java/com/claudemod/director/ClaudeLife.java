@@ -13380,7 +13380,7 @@ public final class ClaudeLife {
                 return;
             }
         }
-        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain") || q.skill().equals("build_my_place")) && Math.abs(g.tickCount - bedAskTick.getOrDefault(g.getUUID(), -100000)) > 20 * 60) { // its bed, the moment one is to hand (the flock he passes, wool put away): got, then put in by this pass
+        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain") || q.skill().equals("build_my_place")) && Math.abs(g.tickCount - bedAskTick.getOrDefault(g.getUUID(), -100000)) > 20 * 60 && com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()) == null) { // its bed, the moment one is to hand (never while a pile worth the run waits: d7c04f37's rule, the house's bed included; stage 2168) (the flock he passes, wool put away): got, then put in by this pass
             String src = bedToHand(g, level); if (src != null) { bedAskTick.put(g.getUUID(), g.tickCount); g.skillQueue.addFirst(new Skills.Step("obtain", hbBed(g), 1)); ClaudeMod.LOGGER.info("[Claude life] his house at {} has no bed and one is to hand ({}): getting it (ClaudeLife.hbUpkeep)", h.centre().toShortString(), src); return; } }
         int queued = 0; for (Task t : g.tasks) if (t instanceof Task.Place || t instanceof Task.Break) queued++;
         if (queued >= 8) return;

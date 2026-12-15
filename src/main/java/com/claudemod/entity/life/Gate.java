@@ -60,6 +60,11 @@ public final class Gate {
     public static void reset(ClaudeEntity g) { BOOK.remove(g.getUUID()); SAID.remove(g.getUUID()); START.remove(g.getUUID()); HIST.remove(g.getUUID()); VERDICT.remove(g.getUUID()); VSAID.remove(g.getUUID()); }
     /** A cell one job opens and shuts on purpose (his spawner pocket's window: shut to heal, opened again): its flips are that job's plan, not two systems undoing each other; the history is cleared as it toggles it (stage 1724). */
     public static void ownToggle(ClaudeEntity g, BlockPos p) { Map<Long, Change[]> h = HIST.get(g.getUUID()); if (h != null) h.remove(p.asLong()); }
+    /** A cell his cover digs or fills with mobs about: his life is the claim on it, over a ruling between two of his jobs, their flips and its own last try (rehearsed 12-15 14:53: a wall's cell "ruled open" for the crafting table he had just taken up there, his box open on that side till he was shot dead; stage 2425). */
+    public static void shelter(ClaudeEntity g, Task t) {
+        BlockPos p = Watchdog.target(t); if (p == null) return; ownToggle(g, p); book(g).remove(t);
+        Verdict v = verdictAt(g, p); if (v == null) return;
+        ClaudeMod.LOGGER.info("[Claude referee] {}: ruled {} ({}), his cover needs it: the ruling goes (Gate.shelter)", p.toShortString(), v.solid() ? "solid" : "open", v.why()); unrule(g, p); }
     public static int refused(ClaudeEntity g) { return REFUSED.getOrDefault(g.getUUID(), 0); }
 
     /** The jobs it measures: those with a target cell, the fight and the flight left out (D2D's combat rewrite owns those). */

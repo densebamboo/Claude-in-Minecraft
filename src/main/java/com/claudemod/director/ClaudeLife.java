@@ -13468,7 +13468,7 @@ public final class ClaudeLife {
     }
     /** His storage chests, and those of the base he shares (a guest stashes his valuables there as he would at home). */
     private static List<BlockPos> hisAndShared(ClaudeEntity g) { List<BlockPos> l = new ArrayList<>(g.storageChests); l.addAll(com.claudemod.entity.life.BaseChoice.sharedChests(g, (ServerLevel) g.level())); return l; }
-    private static int baseLogTick = -100000, safeFirstSaid = -100000;
+    private static int baseLogTick = -100000, safeFirstSaid = -100000, pileHouseSaid = -100000;
     private static String storeShared(ClaudeEntity g, ServerLevel level) {
         java.util.Set<Item> kinds = new java.util.HashSet<>(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s0 = g.inventory.items.getItem(i); if (!s0.isEmpty()) kinds.add(s0.getItem()); }
         BlockPos sc = com.claudemod.entity.life.BaseChoice.sharedChestFor(g, level, kinds, null);
@@ -13486,6 +13486,9 @@ public final class ClaudeLife {
             if (!g.house.built) { g.house.built = true; registerHouse(g, level, g.house); ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage) (ClaudeLife.baseChoice)", g.house, g.house.chestCells().size()); } // (finished by its upkeep's own fixes, not by the build's last round: its chests and stations go on his files here; with their job on the upkeep is shell-only and never got to it: stage 2057)
             return false; }
         boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
+        { var pileNext = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // his things in a pile worth the run: the run back before any house work (what fell is worth more than the house, its bed and its grounds). World 21 16:11-20:15 12-14: the unfinished house queued first again and again, ~64 min, his diamond kit ~21 s from his portal; stage 2391
+          if (pileNext != null) { if (g.tickCount - pileHouseSaid > 20 * 60 || g.tickCount < pileHouseSaid) { pileHouseSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] his things at {} in {} wait for him: his house after them, no house work meanwhile (ClaudeLife.baseChoice)", pileNext.at.toShortString(), pileNext.dim); }
+            return true; } } // (no upkeep either: its last round queues the build itself on an empty queue)
         if (pick != com.claudemod.entity.life.BaseChoice.Pick.OWN) { if (g.house != null) hbUpkeep(g, player, level, job || pick == com.claudemod.entity.life.BaseChoice.Pick.SHARED); return true; } // (what stands of his house: kept shut while their job or a shared base comes first; with neither, its upkeep as ever)
         if (g.house == null) { hbUpkeep(g, player, level, false); // (the site and the first round: its own day and ten-minute checks)
             if (job && safehouseRun(g) && g.skillQueue.size() > 1 && g.skillQueue.peekFirst().skill().equals("build_my_place") && g.tickCount - safeFirstSaid > 20 * 60) { safeFirstSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] his safehouse first, before the run's next {} step(s): the run's workstation, its storage and furnaces paying from the iron trip on; built once, repairs only after (ClaudeLife.baseChoice)", g.skillQueue.size() - 1); } // (the user 12-14: a modest safehouse, a centralized workstation; queued after the job it was never reached, World 21 00:06-02:52, five times; stage 2387)
@@ -13494,7 +13497,8 @@ public final class ClaudeLife {
         if (g.blockPosition().distSqr(g.house.centre()) <= 24 * 24) { hbUpkeep(g, player, level, false); if (!g.tasks.isEmpty() || g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place"))) return true; }
         if (g.skillQueue.stream().anyMatch(st -> st.skill().equals("build_my_place")) || g.lastStep != null && g.lastStep.skill().equals("build_my_place") && !g.tasks.isEmpty() || Math.abs(g.tickCount - homeTick().getOrDefault(g.getUUID(), -100000)) < 20 * 120) return true;
         homeTick().put(g.getUUID(), g.tickCount);
-        if (job && !safehouseRun(g)) g.skillQueue.addLast(new Skills.Step("build_my_place", "", 1)); else g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); // (their job on: after what's queued, at the next break in his plan; a run's safehouse is the run's own, first, done in one go)
+        boolean safeForm = g.house.design != null && g.house.design.has("name") && "safehouse".equals(g.house.design.get("name").getAsString()); // (only the safehouse is the run's own: a full house begun before it, unfinished, waits behind the job as ever; ef39ae40 queued that one first too, World 21 16:11-20:15)
+        if (job && !(safehouseRun(g) && safeForm)) g.skillQueue.addLast(new Skills.Step("build_my_place", "", 1)); else g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); // (their job on: after what's queued, at the next break in his plan; a run's safehouse is the run's own, first, done in one go)
         ClaudeMod.LOGGER.info("[Claude life] his house at {} isn't finished ({}): going on with it (ClaudeLife.baseChoice)", g.house.centre().toShortString(), level.isLoaded(g.house.centre()) ? g.house.stage(level) : "out of sight");
         return true;
     }

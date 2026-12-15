@@ -11590,6 +11590,7 @@ public final class ClaudeBodyTest {
             case 2388: return st2388(stage, t, c, h, level, mock);
             case 2389: return st2389(stage, t, c, h, level, mock);
             case 2390: return st2390(stage, t, c, h, level, mock);
+            case 2391: return st2391(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -42682,6 +42683,33 @@ public final class ClaudeBodyTest {
         String why = "no wood: [" + bare + "]; 3 spruce logs and a table: [" + wooded + "]";
         check(bare.contains("crafting_table") && bare.contains("stick") && bare.contains("planks"), "no wood on him before a Nether leg: a pick's makings not in his kit: " + why);
         check(wooded.isEmpty(), "3 logs and a table on him: makings asked anyway: " + why);
+        pass(stage, t, why);
+        return true;
+    }
+    /** Stage 2391 (World 21 16:11-20:15 12-14, the game relaunched after death 2: his full diamond armor and sword in a pile in the Nether ~21 s from his portal, and 4 h in the overworld without going back: kit.food read "263 food points short of the trip's 263" (the whole Nether trip's food) and the planner fished 22 cod for "the nether run" for an hour; his unfinished house was queued first over and over, ~64 min of it): his pile pending in the Nether, no food, a stone sword: the kit's food is the run's few meals, not the trip's; no house queued while the pile waits. */
+    private static boolean st2391(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(13900, 60, 9280), pile = o.offset(300, 3, 0);
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 10) {
+            flatBox(h); level.setDayTime(6000);
+            BlockPos me = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 30, me.getZ() + 0.5);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = "beat the ender dragon"; c.house = null; c.prefs.put("house_model", "designed"); c.prefs.remove("house_size");
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.justRespawned = false; c.recoverPending = false;
+            c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 2)); // (the stone age: a house of his own on the table)
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_HELMET)), at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.DIAMOND_BOOTS)), at.apply(new ItemStack(Items.DIAMOND_SWORD)), at.apply(new ItemStack(Items.DIAMOND_PICKAXE))));
+        }
+        if (t[0] != 30) return true;
+        var pend = com.claudemod.entity.life.DeathLog.next(c, level.dimension().location().getPath());
+        var fa = com.claudemod.director.Kit.foodAsk(c); int askN = fa == null ? 0 : fa.count(); String ask = fa == null ? "none" : fa.count() + " " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(fa.item()).getPath();
+        com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        String q = c.skillQueue.toString(); boolean house = q.contains("build_my_place");
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.playerGoal = ""; c.getInventory().clearContent(); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.remove("house_model");
+        String why = "pile pending " + (pend != null) + "; food asked: " + ask + "; queue after his home upkeep " + q;
+        check(pend != null, "setup: his Nether pile isn't the next to go for: " + why);
+        check(askN <= 8, "his diamond kit in a pile ~21 s from his portal, no food: the kit asks the whole trip's food, not the run's few meals: " + why);
+        check(!house, "his pile waiting in the Nether: a house queued before it: " + why);
         pass(stage, t, why);
         return true;
     }

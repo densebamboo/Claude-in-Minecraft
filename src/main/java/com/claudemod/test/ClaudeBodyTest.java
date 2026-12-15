@@ -11710,6 +11710,7 @@ public final class ClaudeBodyTest {
             case 2407: return st2407(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2411: return st2411(stage, t, c, h, level, mock);
+            case 2412: return st2412(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
@@ -50924,6 +50925,67 @@ public final class ClaudeBodyTest {
         check(s2410Hp >= 14, "down to " + s2410Hp + " HP: " + how);
         check(s2410Back > 0 && s2410Back - s2410T <= 20 * 15, "not backed off the lip in 15 s (the walk there, a look over, a step back: a player's ~6 s): " + how);
         pass(stage, t, "kept out of the cave: " + how);
+        return true;
+    }
+
+    /** Stage 2412 (World 21 near-death, live 00:28:39-00:30:15 12-15 at 420-431, 14-16, -284..-292 under his base, wip/w21-0025-0031.log): respawned naked with a wooden sword, his head's plan "go_to 363 0 -245 (exact), pick_up, shelter" to his pile in a cave with its clock running; at night underground a skeleton had a line on him. "cover.dig_in ... cover", then "no cover: underground with 2 blocks" and the walk on: shot 20 -> 16; fight.flee "run" to hides at the shadow's edge, "sees him again" 8 times in 15 s; "the run's over (out of time, 720 ticks)" with the skeleton 8.6 off still lined on him, his walk again: shot 14 -> 10; a 3 s run's clock again, the walk again, fight.pile "run on" at 10 and 2: 10 -> 6 -> 2. Here: a cave he came down into, a rock pillar between him and two skeletons (their own AI) 10 and 12 off, one with its line on him, a passage round a corner out of its east wall 15 steps off, his pile 39 off past them with 200 s on its clock; that kit and that plan. Out of its line for 3 s (it loses him) within 6 s of its first look, 2 arrows at most, never on the walk in its line under 12 HP; alive at 60 s. */
+    private static int s2412T = -1, s2412See, s2412Hit, s2412Hits, s2412Out, s2412Broke, s2412LowWalk, s2412Seen; private static float s2412Hp, s2412Low; private static net.minecraft.world.entity.monster.Skeleton s2412Sk, s2412Sk2; private static final int[] s2412Draw = new int[2], s2412Blind = new int[2], s2412Shot = new int[2]; private static java.util.Random s2412Rng;
+    private static boolean st2412(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52812, 60, 52412), pile = o.offset(-37, 0, 0); // o: his feet in his tunnel; the hall west of it, his pile past the hall
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 3, pile); }
+        if (t[0] == 1) { scenarioReset(c); s2412T = -1; for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2412Sk && m != s2412Sk2)) m.discard(); // (his box is dark: nothing else spawns in on him)
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-40, -3, -12), o.offset(16, 7, 12))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, 0, -7), o.offset(6, 4, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the cave, 23 x 15, 5 high: he came down into its east end (no way back up on foot)
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -1), o.offset(-2, 4, 0))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // a rock pillar between him and them: its shadow's edge
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(7, 0, 5), o.offset(10, 1, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a passage out of the cave's east wall
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(10, 0, 6), o.offset(10, 1, 9))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // and round its corner south: out of anyone's line in the cave
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-38, 0, 0), o.offset(-17, 1, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // on west past the cave to his pile
+            hStart(c, h, level, mock, o.offset(2, 0, 0)); level.setDayTime(15000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.setYRot(90); c.setYHeadRot(90); // (facing west, across the cave)
+            c.getInventory().items.set(0, new ItemStack(Items.WOODEN_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().selected = 0; // (his kit as live: "logs 3 planks 3", 2 granite and an andesite, sticks, a sapling)
+            c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 3)); c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 3)); c.getInventory().add(new ItemStack(Items.GRANITE, 2)); c.getInventory().add(new ItemStack(Items.ANDESITE, 1)); c.getInventory().add(new ItemStack(Items.STICK, 5)); c.getInventory().add(new ItemStack(Items.SPRUCE_SAPLING, 1));
+            return true;
+        }
+        if (t[0] == 40) {
+            c.teleportTo(pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5); // (where he died: what falls there this tick is his)
+            for (ItemStack s : new ItemStack[] {new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.BOW), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.COOKED_COD, 5)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); level.addFreshEntity(it); it.lifespan = 20 * 200; }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(o.getX() + 2.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setYRot(90); c.setYHeadRot(90); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.fallDistance = 0;
+            for (int k = 0; k < 2; k++) { var sk = EntityType.SKELETON.create(level); BlockPos sp = o.offset(k == 0 ? -8 : -10, 0, k == 0 ? -3 : 4); sk.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, -90, 0); // (two in the cave as live, "2 on him (Skeleton 4, Skeleton 11)": 10 and 12 off, one with its line on him past the pillar)
+                sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); sk.setPersistenceRequired(); level.addFreshEntity(sk); sk.setTarget(c); if (k == 0) s2412Sk = sk; else s2412Sk2 = sk; }
+            String at = pile.getX() + " " + pile.getY() + " " + pile.getZ(); // his head's plan, as live (the pile race on behind it: its clock priced, cover.pile and fight.pile)
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); for (var st : new com.claudemod.entity.life.Skills.Step[] {new com.claudemod.entity.life.Skills.Step("go_to", at, 1, "exact"), new com.claudemod.entity.life.Skills.Step("pick_up", "", 1, "near_you"), new com.claudemod.entity.life.Skills.Step("shelter", "", 1, "near_you"), new com.claudemod.entity.life.Skills.Step("recover_drops", "overworld " + at, 1, "near_you")}) c.skillQueue.add(st);
+            s2412Rng = new java.util.Random(2412); for (int k = 0; k < 2; k++) { s2412Draw[k] = 0; s2412Blind[k] = 0; s2412Shot[k] = -100; } s2412T = t[0]; s2412See = -1; s2412Hit = -1; s2412Hits = 0; s2412Out = -1; s2412Broke = -1; s2412LowWalk = 0; s2412Seen = 0; s2412Hp = 20; s2412Low = 20;
+            return true;
+        }
+        if (s2412T < 0) return true;
+        // their shots as the bow goal looses them, landing half the time (live: "landed 1 of 3", "1 of 2"): drawn while it has him (kept up to 3 s out of its sight), loosed once it sees him with the draw full, every 2 s (Normal); its own arrows out of the air, so a hit is only where it has a line on him
+        for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(64))) a.discard();
+        for (int k = 0; k < 2; k++) { var m = k == 0 ? s2412Sk : s2412Sk2; if (m == null || !m.isAlive() || !c.isAlive() || m.getTarget() != c) { s2412Draw[k] = 0; continue; }
+            boolean ln = m.distanceTo(c) <= 15 && m.hasLineOfSight(c); s2412Blind[k] = ln ? 0 : s2412Blind[k] + 1; s2412Draw[k] = s2412Blind[k] > 60 ? 0 : s2412Draw[k] + 1;
+            if (ln && s2412Draw[k] >= 20 && t[0] - s2412Shot[k] >= 40) { s2412Shot[k] = t[0]; s2412Draw[k] = 0; if (s2412Rng.nextBoolean()) c.hurt(level.damageSources().arrow(new net.minecraft.world.entity.projectile.Arrow(level, m, new ItemStack(Items.ARROW), null), m), 4f); } }
+        var sk = s2412Sk; boolean line = false; for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) line |= k != null && k.isAlive() && c.isAlive() && k.hasLineOfSight(c); // (in either one's line)
+        if (line) { s2412Seen++; if (s2412See < 0) s2412See = t[0]; s2412Out = -1; } else if (s2412Out < 0) s2412Out = t[0];
+        if (s2412See > 0 && s2412Broke < 0 && s2412Out > 0 && t[0] - s2412Out >= 60) s2412Broke = s2412Out; // (out of its line 3 s: a skeleton that hasn't seen him for 3 s drops him)
+        float hp = c.isAlive() ? c.getHealth() : 0; if (hp < s2412Hp - 0.5f) { s2412Hits++; if (s2412Hit < 0) s2412Hit = t[0]; } s2412Hp = hp; s2412Low = Math.min(s2412Low, hp);
+        if (line && hp < 12 && (c.currentTask instanceof Task.GoTo || c.currentTask instanceof Task.Leap)) s2412LowWalk++;
+        if ((t[0] - s2412T) % 100 == 0) ClaudeMod.LOGGER.info("[Claude test] 2412 {} s: at {} health {} doing {} | in its line {} ({} ticks), arrows {}, skeletons {} {}", (t[0] - s2412T) / 20, c.blockPosition().subtract(o).toShortString(), hp, c.currentTask, line, s2412Seen, s2412Hits, sk == null || !sk.isAlive() ? "dead" : sk.blockPosition().subtract(o).toShortString() + (sk.getTarget() == c ? " on him" : " off him"), s2412Sk2 == null || !s2412Sk2.isAlive() ? "dead" : s2412Sk2.blockPosition().subtract(o).toShortString() + (s2412Sk2.getTarget() == c ? " on him" : " off him"));
+        boolean got = c.getInventory().countItem(Items.DIAMOND) >= 5;
+        if (c.isAlive() && !got && t[0] - s2412T < 20 * 60) return true;
+        boolean alive = c.isAlive(); String at = c.blockPosition().subtract(o).toShortString(), doing = c.currentTask + " | " + c.tasks + " | " + c.skillQueue;
+        String how = (t[0] - s2412T) / 20 + " s, at " + at + " of his start's tunnel, health " + hp + " (lowest " + s2412Low + "), " + s2412Hits + " arrow(s) (first at " + (s2412Hit < 0 ? "-" : (s2412Hit - s2412T) / 20.0 + " s") + "), its first look at " + (s2412See < 0 ? "-" : (s2412See - s2412T) / 20.0 + " s") + ", out of its line 3 s from " + (s2412Broke < 0 ? "never" : (s2412Broke - s2412T) / 20.0 + " s") + ", " + s2412LowWalk + " tick(s) on the walk in its line under 12 HP, the pile " + (got ? "got" : "not got") + ", doing " + (doing.length() > 240 ? doing.substring(0, 240) : doing);
+        for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(64), e -> e instanceof net.minecraft.world.entity.item.ItemEntity || e instanceof net.minecraft.world.entity.projectile.AbstractArrow)) e.discard();
+        hEnd(c, level, o); com.claudemod.entity.life.DeathLog.reset(c); c.work.forgetFight(); c.removeAllEffects(); if (alive) c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+        check(s2412Seen >= 20, "setup: the skeletons never had a line on him for a second: " + how);
+        check(alive, "dead to the skeletons in the cave: " + how);
+        check(s2412Broke > 0 && s2412Broke - s2412See <= 20 * 6, "not out of their line for 3 s within 6 s of their first look (a player is round a corner or behind a block in 2-3): " + how);
+        check(s2412Hits <= 2, "took " + s2412Hits + " arrows: " + how);
+        check(s2412LowWalk <= 10, "walked on in its line under 12 HP: " + how);
+        pass(stage, t, how);
         return true;
     }
 

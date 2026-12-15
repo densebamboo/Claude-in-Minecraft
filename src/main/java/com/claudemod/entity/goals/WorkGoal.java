@@ -6610,6 +6610,13 @@ public class WorkGoal extends Goal {
             for (int n = 1; n < path.getNodeCount(); n++) { double d = Vec3.atBottomCenterOf(path.getNode(n).asBlockPos()).distanceTo(m.position()); if (d < r && d < now - 1) return m; } } // (a block nearer at least: the first node beside him is a hair nearer on a run away too, stage 596)
         return null;
     }
+    /** 1b of pickEscape, shooters on him: out of their sight, the nearest spot he walks to that none of them sees (round a corner, behind rock), held there. */
+    private boolean hideEscape(ServerLevel lv, BlockPos feet, java.util.List<? extends net.minecraft.world.entity.Mob> mobs, String from) {
+        if (!((com.claudemod.entity.life.Food.regenS(g, 1) < w("flee.heals_within_s", 30) || g.tasks.stream().noneMatch(x -> x instanceof Task.GoTo)) && mobs.stream().anyMatch(m -> hidFrom(m)) && mobs.stream().filter(m -> !farShooter(m) && m.distanceTo(g) < 16).count() <= w("flee.hide_melee_most", 1))) return false; BlockPos hide = hideSpot(lv, feet, mobs); // (held out of sight, what walks in is fought one at a time: two or more on foot after him and the held spot is a fight with them all; then the run on the heading out of their sight)
+        if (hide == null) return false; var hp0 = g.getNavigation().createPath(hide, 0);
+        if (hp0 == null || !hp0.canReach() || walksPast(hp0, mobs) != null) return false;
+        setEscape("hide", hide, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: out of the shooters' sight at {} ({} off on foot), held there, from {} (WorkGoal.pickEscape)", hide.toShortString(), hp0.getNodeCount(), from); return true;
+    }
     private void pickEscape(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
         ServerLevel lv = level(); BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Vec3 eye = g.getEyePosition(); int now = g.tickCount;
         String from = mobs.stream().map(m -> m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + " " + com.claudemod.entity.life.Perception.compassOf(m.position().subtract(g.position()))).toList().toString(); // (with the bearing: which run went through which mob)
@@ -6630,9 +6637,8 @@ public class WorkGoal extends Goal {
         if (portal != null && lv.dimension() == net.minecraft.world.level.Level.OVERWORLD && !com.claudemod.director.ClaudeLife.hasGoldPiece(g)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: not the portal at {}, no gold piece on him for the Nether side (WorkGoal.pickEscape)", portal.toShortString()); portal = null; } /* live 00:51: a creeper escape into the Nether with no gold, dead to piglins 5 min later */
         if (portal != null) { setEscape("portal", portal, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: the portal at {} ({} off, in sight, there with its 4 s to spare) from {} (WorkGoal.pickEscape)", portal.toShortString(), (int) pd, from); return; }
         // 1b shooters on him: out of their sight, the nearest spot he walks to that none of them sees (round a corner, behind rock), held there; a run in the open or a hold in a straight passage only gives them more shots (World 17 09:40, 10:19; stage 773)
-        if ((com.claudemod.entity.life.Food.regenS(g, 1) < w("flee.heals_within_s", 30) || g.tasks.stream().noneMatch(x -> x instanceof Task.GoTo)) && mobs.stream().anyMatch(m -> hidFrom(m)) && mobs.stream().filter(m -> !farShooter(m) && m.distanceTo(g) < 16).count() <= w("flee.hide_melee_most", 1)) { BlockPos hide = hideSpot(lv, feet, mobs); // (held out of sight, what walks in is fought one at a time: two or more on foot after him and the held spot is a fight with them all; then the run on the heading out of their sight)
-            if (hide != null) { var hp0 = g.getNavigation().createPath(hide, 0);
-                if (hp0 != null && hp0.canReach() && walksPast(hp0, mobs) == null) { setEscape("hide", hide, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: out of the shooters' sight at {} ({} off on foot), held there, from {} (WorkGoal.pickEscape)", hide.toShortString(), hp0.getNodeCount(), from); return; } } }
+        boolean plugFirst = solidScaffold().getCount() >= 2 && mobs.stream().anyMatch(m -> hidFrom(m) && !(m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast)); // (a gap he plugs behind him shuts a walking archer's line for good; a hide is out of it only till its next step round: World 21 live 00:28:45-57 12-15, 8 hides in a row seen again; stage 2412)
+        if (!plugFirst && hideEscape(lv, feet, mobs, from)) return;
         // 2 a 1-wide gap he can see and gets to first: through it, then plugged or held
         java.util.List<BlockPos[]> gaps = new java.util.ArrayList<>();
         for (int dx = -18; dx <= 18; dx++) for (int dz = -18; dz <= 18; dz++) for (int dy = -2; dy <= 2; dy++) {
@@ -6663,6 +6669,7 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: the 1-wide gap at {} ({} off, in sight, none of them nearer it), held from {} on its far side, from {} (WorkGoal.pickEscape)", gaps.get(i)[0].toShortString(), (int) Math.sqrt(gaps.get(i)[0].distSqr(feet)), gaps.get(i)[1].toShortString(), from);
             return;
         }
+        if (plugFirst && hideEscape(lv, feet, mobs, from)) return;
         // 3 a run: 16 out on the best heading he can walk (Day to Day, live 22:03 in a Nether basin: three runs in a row to ends 10-16 off up the basin's walls, "no closer in 2.5 s" each, 7 magma cubes round him, dead; his portal was 75 off). His known portal first when it isn't toward them, then the best heading turned 30 degrees at a time; each end must have a walk to it
         Vec3 base = fleeHeading(mobs), away = g.position().subtract(crowd).multiply(1, 0, 1); away = away.lengthSqr() < 1e-4 ? base : away.normalize();
         java.util.List<Vec3> heads = new java.util.ArrayList<>(); String portalNote = "";
@@ -6999,7 +7006,7 @@ public class WorkGoal extends Goal {
             if (g.urgentAttacker != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the run's over ({}): the hit he took while running is left behind, no fight for it (WorkGoal.doFlee)", mobs.isEmpty() ? "nothing after him" : "out of time, " + ticks + " ticks");
             g.urgentAttacker = null; // whatever hit him while he ran is behind him now: no running again from a mob that's gone
             staleWalk();
-            healUp();
+            runEnding = !mobs.isEmpty(); healUp(); runEnding = false;
             return true;
         }
         // One escape, kept till it's reached or proven blocked (live 16:25: a new heading every 8-20 ticks, round in circles in a horde he outruns two to one)
@@ -7087,7 +7094,7 @@ public class WorkGoal extends Goal {
         var lined = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(20), m -> m.isAlive() && (com.claudemod.entity.goals.WorkGoal.shoots(m)) && (m.getTarget() == g || m.distanceTo(g) < 10 || m.distanceTo(g) <= 16 && com.claudemod.entity.life.Perception.clear((ServerLevel) g.level(), m.getEyePosition(), g.getEyePosition()))); /* (a line on him counts, targeting him yet or not: a skeleton heard 10.6 off with a clear line, "healing here first, ~6 s" at 3 HP, its arrow 3 -> 0, D2D death 75; stage 1723) */
         if (!diggingIn() && !lined.isEmpty() && g.getHealth() < g.getMaxHealth() - 4) { // (with healing to do: at full health there is no eating to stand there for, and "healing up" is no reason for a hole. Live 20:48:03 12-05, health 20 in full iron: "hit by a Zombie that isn't on him ... healing up", "a skeleton still on him (health 20): under cover before any healing", 4 min 50 s in the hole; stage 1914)
             if (digInFromArrows()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] a skeleton still on him (health {}): under cover before any healing", (int) g.getHealth()); return; }
-            if (!(current instanceof Task.Flee) && !(g.tasks.peek() instanceof Task.Flee)) { g.tasks.addFirst(new Task.Flee(60)); fleeSeed = lined.get(0).getUUID(); /* (the run is from it: not hunting him yet, the run's own list left it out and ended at once) */ com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the {} {} off has a line on him (health {}) and no cover goes up under it: out of its line first, the healing after (WorkGoal.healUp)", lined.get(0).getType().getDescription().getString(), Math.round(lined.get(0).distanceTo(g)), (int) g.getHealth()); return; } /* (the dig-in's "out of their sights before any building" had nothing carry it out: he stood in its line) */
+            if ((runEnding || !(current instanceof Task.Flee)) && !(g.tasks.peek() instanceof Task.Flee)) { g.tasks.addFirst(new Task.Flee(60)); /* (the run ending on its clock is no run: live 00:29:18 12-15 "the run's over (out of time, 720 ticks)" with the skeleton 8.6 off lined on him, the walk again, shot 14 -> 10; stage 2412) */ fleeSeed = lined.get(0).getUUID(); /* (the run is from it: not hunting him yet, the run's own list left it out and ended at once) */ com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the {} {} off has a line on him (health {}) and no cover goes up under it: out of its line first, the healing after (WorkGoal.healUp)", lined.get(0).getType().getDescription().getString(), Math.round(lined.get(0).distanceTo(g)), (int) g.getHealth()); return; } /* (the dig-in's "out of their sights before any building" had nothing carry it out: he stood in its line) */
         }
         if (!diggingIn() && g.getHealth() < g.getMaxHealth() - 4 && !(current instanceof Task.Attack)) { // a blaze with its line on him: not a shooter healUp's dig-in knows, and no wait in its fire; its own fight's cover is the one (walled in where he stands or out of its sight, priced by blazeRetreat), the healing in there (stage 1724 on 23b4e7c8: at 7 HP, burning, withered on the fortress bridge, "clear of them at health 7: a moment here" 6 s in two blazes' sight, 7 -> 1, dead; the dig-in had read the blaze 8 off as a melee chaser and refused every cover)
             var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(20), m -> m.isAlive() && (m.getTarget() == g || m.distanceTo(g) < 10 || m.distanceTo(g) <= 16 && com.claudemod.entity.life.Perception.clear((ServerLevel) g.level(), m.getEyePosition(), g.getEyePosition())));
@@ -7132,6 +7139,7 @@ public class WorkGoal extends Goal {
     private BlockPos digInAt;
     private int holeCentreSaid = -100000;
     private boolean desperateNow; // at a heart with nothing to eat: cover now, no running for a gap first
+    private boolean runEnding; // healUp called from a run that's over on its clock: that run is no run still going
     public int desperateTick; // when he last tried (a field added live starts 0: fine)
     private int digInTick = -100000;
     private int digInRise; // how high the tower under his cover is (0: a hole)

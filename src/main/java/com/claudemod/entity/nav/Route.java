@@ -104,6 +104,9 @@ public final class Route {
     /** The cells he passed in the last {@code ticks}, newest first: the way he came (the drowning escape swims back along it). */
     public static boolean walked(ClaudeEntity g, BlockPos p) { var m = trail.get(g.getUUID()); return m != null && m.containsKey(p); }
     public static void trailForTest(ClaudeEntity g, int[][] rows) { var m = new java.util.LinkedHashMap<BlockPos, Integer>(512, 0.75f, true); for (int[] r : rows) m.put(new BlockPos(r[1], r[2], r[3]), g.tickCount + r[0]); trail.put(g.getUUID(), m); } // (tests: a live trail, {ticks before now, x, y, z})
+    /** His trail in {@code dim} ("minecraft:the_nether"), oldest cell first: the one in hand or the one kept from his last time there (TripPlan's legs over his own way). */
+    public static List<BlockPos> trailIn(ClaudeEntity g, String dim) { if (dim.equals(trailDim.getOrDefault(g.getUUID(), dimKey(g)))) { var m = trail.get(g.getUUID()); return m == null ? List.of() : inOrder(m); } var by = parked.get(g.getUUID()); List<BlockPos> l = by == null ? null : by.get(dim); return l == null ? List.of() : l; }
+    public static void parkForTest(ClaudeEntity g, String dim, List<BlockPos> cells) { parked.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(dim, new ArrayList<>(cells)); }
     public static void forgetTrail(ClaudeEntity g) { trail.remove(g.getUUID()); near.remove(g.getUUID()); parked.remove(g.getUUID()); trailDim.remove(g.getUUID()); } // (no trail at all, in any dimension: the tests' clean slate)
     /**
      * The way back to the first cell of his trail that is {@code goal}, as the fewest steps over the cells he stood on (each a step

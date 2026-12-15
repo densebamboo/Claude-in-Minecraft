@@ -354,6 +354,7 @@ public final class ClaudeLife {
         if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
         if (g.tickCount % 100 == 50) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
         if (g.tickCount % 20 == 17) pickWatch(g); // his picks near their end: the next one made while the last still digs
+        if (g.tickCount % 20 == 3) com.claudemod.entity.life.TripPlan.tick(g); // the trip he's on: each stop reached held against its estimate
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
         if (g.tickCount % 20 == 0 && g.urgentAttacker == null) guard(g, player);
         if (g.tickCount % 20 == 10) eatIfHungry(g, player);

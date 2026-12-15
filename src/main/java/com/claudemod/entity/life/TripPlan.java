@@ -1,0 +1,247 @@
+package com.claudemod.entity.life;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
+/**
+ * His trips of several stops, priced as a whole (the user 12-15: "everything should be prioritized by time he has left, time it
+ * takes to get there, and the whole route from a to b to c to d etc should have accurate estimates. he's an ai and should have
+ * ai-precise calculation"). Each leg from the way itself: his own trail where he has walked it (timed step by step), the ground
+ * he hasn't as NetherRoute prices it (a range), his portals between the worlds. Each stop's clock: a pile's 6000 ticks run only
+ * while its chunk is within his simulation distance, all of them at once, from the moment he comes in range. Every order of the
+ * stops is tried, one or more left out too; a stop reached after its clock is worth nothing. The plan is said as a table, and
+ * every leg he walks is held against its estimate: the error corrects the next one (TripPlan.tick).
+ * World 21 12-14: "~21 s straight from his portal" for a run that took 111 s and still wasn't there; DeathLog.next took the
+ * newest pile, never the clocks.
+ */
+public final class TripPlan {
+    private TripPlan() {}
+
+    /** A stop: its worth (s), its clock (ticks left once it runs, -1: none), running already, the work there (s). */
+    public record Stop(String name, String dim, BlockPos at, double worthS, int ticksLeft, boolean runningNow, double workS, Object key) {}
+    /** A point on the way, s from the leg's start. */
+    public record Point(String dim, BlockPos at, double t) {}
+    /** A leg as estimated: s (calibrated), its range, the raw parts the feedback corrects, what it goes over, its points. */
+    public record Leg(double s, double lo, double hi, double trailRaw, double groundRaw, double crossS, String how, List<Point> pts) {}
+    /** The plan: the stops in order, the ones left out (and why), each leg, arrival and clock end per stop (s from now). */
+    public record Plan(List<Stop> order, Map<Stop, String> left, List<Leg> legs, double[] arrive, double[] clockEnd, double gain, double totalS, int tried, String table) {}
+
+    static double w(String n, double d) { return Weights.w(n, d); }
+    static String full(String dim) { return dim.contains(":") ? dim : "minecraft:" + dim; }
+
+    // ---------------------------------------------------------------- calibration: each leg kind's factor, from his own legs
+
+    private static Map<String, double[]> calib; // kind -> {factor, legs measured}
+    private static java.nio.file.Path calibFile(ClaudeEntity g) { return g.getServer() == null ? null : g.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve("trip-calib-" + g.getUUID() + ".tsv"); }
+    static double f(ClaudeEntity g, String kind) { load(g); double[] c = calib.get(kind); return c == null ? 1.0 : c[0]; }
+    static int measuredLegs(ClaudeEntity g, String kind) { load(g); double[] c = calib.get(kind); return c == null ? 0 : (int) c[1]; }
+    private static void load(ClaudeEntity g) {
+        if (calib != null) return; calib = new HashMap<>();
+        try { var p = calibFile(g); if (p != null && java.nio.file.Files.exists(p)) for (String l : java.nio.file.Files.readAllLines(p)) { String[] a = l.split("\t"); if (a.length >= 3) calib.put(a[0], new double[] {Double.parseDouble(a[1]), Double.parseDouble(a[2])}); } }
+        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude trip] calibration unread: {} (TripPlan.load)", e.toString()); }
+    }
+    private static void saveCalib(ClaudeEntity g) {
+        try { var p = calibFile(g); if (p == null) return; java.nio.file.Files.createDirectories(p.getParent()); StringBuilder sb = new StringBuilder(); for (var e : calib.entrySet()) sb.append(e.getKey()).append('\t').append(e.getValue()[0]).append('\t').append((int) e.getValue()[1]).append('\n'); java.nio.file.Files.writeString(p, sb); }
+        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude trip] calibration unsaved: {} (TripPlan.saveCalib)", e.toString()); }
+    }
+    public static void forgetCalibForTest(ClaudeEntity g) { calib = new HashMap<>(); try { var p = calibFile(g); if (p != null) java.nio.file.Files.deleteIfExists(p); } catch (Exception e) { } } // (the file too: a stage's learned factors never carry into the next)
+
+    // ---------------------------------------------------------------- legs
+
+    /** The ground he hasn't walked, raw s: the Nether as NetherRoute prices it off his records (h x off-road, his highways); the overworld as a sprint with its detours, climbs and drops. */
+    static double groundS(ClaudeEntity g, String dim, BlockPos a, BlockPos b) {
+        if (a.equals(b)) return 0;
+        if (PortalMap.NETHER.equals(dim)) return com.claudemod.entity.nav.NetherRoute.priceS(g, a, b);
+        double dx = Math.abs(a.getX() - b.getX()), dz = Math.abs(a.getZ() - b.getZ()), dy = b.getY() - a.getY();
+        return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * w("trip.ow_detour", 1.0) / Decide.sprint() + Math.max(0, dy) * w("trip.up_s", 0.5) + Math.max(0, -dy) * w("trip.ow_down_s", 0.6); // (the grid's way, as NetherRoute's h: no detour guessed, his own legs teach it the ground's)
+    }
+    /** His trail, raw s step by step: a sprint step on the level (the diagonal its length), a climb and a drop their own. */
+    static double trailS(List<BlockPos> path) {
+        double s = 0; for (int i = 1; i < path.size(); i++) { BlockPos a = path.get(i - 1), b = path.get(i); int dy = b.getY() - a.getY();
+            s += Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ()) / Decide.sprint() + Math.max(0, dy) * w("trip.up_s", 0.5) + Math.max(0, -dy) * w("trip.down_s", 0.15); }
+        return s;
+    }
+    /** The way over his trail from cell ia to cell ib: his steps in either direction, and any of his cells beside another (a cut between two of his passes). */
+    static List<BlockPos> trailPath(List<BlockPos> tr, int ia, int ib) {
+        if (ia == ib) return List.of(tr.get(ia));
+        Map<BlockPos, Integer> idx = new HashMap<>(tr.size() * 2); for (int i = 0; i < tr.size(); i++) idx.putIfAbsent(tr.get(i), i);
+        Map<BlockPos, BlockPos> prev = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); BlockPos s0 = tr.get(ia), goal = tr.get(ib); q.add(s0); prev.put(s0, s0);
+        while (!q.isEmpty()) { BlockPos p = q.poll(); if (p.equals(goal)) { List<BlockPos> out = new ArrayList<>(); for (BlockPos c = p; ; c = prev.get(c)) { out.add(c); if (c.equals(s0)) break; } java.util.Collections.reverse(out); return out; }
+            int pi = idx.get(p); for (int k : new int[] {pi - 1, pi + 1}) if (k >= 0 && k < tr.size() && !prev.containsKey(tr.get(k))) { prev.put(tr.get(k), p); q.add(tr.get(k)); }
+            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) { if (!idx.containsKey(n) || prev.containsKey(n)) continue; BlockPos ni = n.immutable(); prev.put(ni, p); q.add(ni); } }
+        return null;
+    }
+    static int nearest(List<BlockPos> tr, BlockPos p) { int best = -1; double bd = Double.MAX_VALUE; for (int i = 0; i < tr.size(); i++) { double d = tr.get(i).distSqr(p); if (d < bd) { bd = d; best = i; } } return best; }
+
+    /** One leg within a world: the ground straight, or the ground to his trail, along it, and the ground off it: the quicker. */
+    static Leg sameDim(ClaudeEntity g, String dim, BlockPos from, BlockPos to) {
+        double fT = f(g, "trail"), fG = f(g, "ground." + dim), rawG = groundS(g, dim, from, to);
+        Leg best = new Leg(rawG * fG, rawG * fG * w("trip.ground_lo", 0.6), rawG * fG * w("trip.ground_hi", 1.7), 0, rawG, 0, "ground he hasn't walked (" + (int) Math.sqrt(from.distSqr(to)) + " blocks)", List.of(new Point(dim, from, 0), new Point(dim, to, rawG * fG)));
+        List<BlockPos> tr = com.claudemod.entity.nav.Route.trailIn(g, full(dim));
+        if (tr.size() < 2) return best;
+        int ia = nearest(tr, from), ib = nearest(tr, to); if (ia < 0 || ib < 0 || ia == ib) return best;
+        List<BlockPos> path = trailPath(tr, ia, ib); if (path == null) return best;
+        double rawT = trailS(path), g1 = groundS(g, dim, from, tr.get(ia)), g2 = groundS(g, dim, tr.get(ib), to), s = rawT * fT + (g1 + g2) * fG;
+        double onR = w("trip.on_trail_blocks", 6); boolean onTrail = from.distSqr(tr.get(ia)) <= onR * onR && to.distSqr(tr.get(ib)) <= onR * onR;
+        if (!onTrail && s >= best.s()) return best; // (both ends on his trail: that's the way he goes, never a straight line through ground nobody has seen; stage 2394, the S of corridor read as 12 blocks of straight ground, 2.8 s against 9 s walked)
+        double err = measuredLegs(g, "trail") > 0 ? w("trip.trail_err", 0.15) : w("trip.trail_err_new", 0.4); // (a trail not yet walked against an estimate: a wide range, till his own legs narrow it)
+        double lo = rawT * fT * (1 - err) + (g1 + g2) * fG * w("trip.ground_lo", 0.6), hi = rawT * fT * (1 + err) + (g1 + g2) * fG * w("trip.ground_hi", 1.7);
+        List<Point> pts = new ArrayList<>(); pts.add(new Point(dim, from, 0)); double t = g1 * fG; pts.add(new Point(dim, tr.get(ia), t));
+        for (int i = 8; i < path.size(); i += 8) pts.add(new Point(dim, path.get(i), t + rawT * fT * i / path.size()));
+        t += rawT * fT; pts.add(new Point(dim, tr.get(ib), t)); pts.add(new Point(dim, to, t + g2 * fG));
+        String how = "his trail " + path.size() + " cells" + (g1 + g2 >= 1 ? ", " + (int) (Math.sqrt(from.distSqr(tr.get(ia))) + Math.sqrt(tr.get(ib).distSqr(to))) + " blocks of ground he hasn't walked" : "");
+        return new Leg(s, lo, hi, rawT, g1 + g2, 0, how, pts);
+    }
+
+    /** A leg from anywhere to anywhere: within a world, or through the lit portal of his that leads there, the quickest. Null: none leads there. */
+    public static Leg leg(ClaudeEntity g, String fromDim, BlockPos from, String toDim, BlockPos to) {
+        if (fromDim.equals(toDim)) return sameDim(g, fromDim, from, to);
+        Leg best = null; double cross = w("recovery.portal_cross_s", 4);
+        for (var p : PortalMap.net(g).portals) { if (!p.dim.equals(fromDim) || !"lit".equals(p.state)) continue; var q = PortalMap.leadsTo(g, p); if (q == null || !q.dim.equals(toDim)) continue;
+            Leg a = sameDim(g, fromDim, from, p.at), b = sameDim(g, toDim, q.at, to); double s = a.s() + cross + b.s();
+            if (best != null && s >= best.s()) continue;
+            List<Point> pts = new ArrayList<>(a.pts()); for (Point pt : b.pts()) pts.add(new Point(pt.dim(), pt.at(), pt.t() + a.s() + cross));
+            best = new Leg(s, a.lo() + cross + b.lo(), a.hi() + cross + b.hi(), a.trailRaw() + b.trailRaw(), a.groundRaw() + b.groundRaw(), cross, a.how() + " to his portal at " + p.where() + ", through, then " + b.how(), pts); }
+        if (best == null) { double flat = w("recovery.other_dim_trip_s", 180) / 2; best = new Leg(flat, flat * 0.5, flat * 2, 0, 0, 0, "no portal of his leads there: a flat price", List.of(new Point(fromDim, from, 0), new Point(toDim, to, flat))); } // (as DeathLog.tripS priced it: a pile across with no portal of his known isn't out of reach, it's unpriced; stage 740)
+        return best;
+    }
+
+    // ---------------------------------------------------------------- clocks
+
+    /** How far a chunk ticks round him: within his simulation distance, chunk to chunk, the larger of the two axes (the game's ticking ticket spreads a step a chunk, diagonals too; stage 2394 reads it off the server). */
+    public static int simChunks(ServerLevel level) { return level.getServer().getPlayerList().getSimulationDistance(); }
+    static boolean inRange(int sim, String dimA, BlockPos a, String dimB, BlockPos b) { return dimA.equals(dimB) && Math.max(Math.abs((a.getX() >> 4) - (b.getX() >> 4)), Math.abs((a.getZ() >> 4) - (b.getZ() >> 4))) <= sim; }
+    /** The first moment (s) on the way his position brings that spot within range: points checked, and the stretch between two checked every 2 blocks. */
+    static double firstInRange(int sim, List<Point> way, String dim, BlockPos at) {
+        for (int i = 0; i < way.size(); i++) { Point p = way.get(i);
+            if (i > 0) { Point a = way.get(i - 1); if (a.dim().equals(p.dim()) && a.dim().equals(dim)) { int n = Math.max(1, (int) (Math.sqrt(a.at().distSqr(p.at())) / 2)); for (int k = 1; k < n; k++) { double fr = (double) k / n; BlockPos m = BlockPos.containing(a.at().getX() + (p.at().getX() - a.at().getX()) * fr, a.at().getY(), a.at().getZ() + (p.at().getZ() - a.at().getZ()) * fr); if (inRange(sim, a.dim(), m, dim, at)) return a.t() + (p.t() - a.t()) * fr; } } }
+            if (inRange(sim, p.dim(), p.at(), dim, at)) return p.t(); }
+        return Double.NaN;
+    }
+
+    // ---------------------------------------------------------------- the order
+
+    /** Every order of the stops (any of them left out) from where he stands: the most worth home before its clock, less the time it takes. */
+    public static Plan best(ClaudeEntity g, ServerLevel level, String startDim, BlockPos start, List<Stop> stops0) { return best(g, level, startDim, start, stops0, null); }
+    /** As best, the first stop held to {@code first} when given (the one he's on his way to: what keeping it is worth). */
+    public static Plan best(ClaudeEntity g, ServerLevel level, String startDim, BlockPos start, List<Stop> stops0, Object first) {
+        long t0 = System.nanoTime();
+        List<Stop> stops = new ArrayList<>(stops0); stops.sort((a, b) -> Double.compare(b.worthS(), a.worthS())); if (stops.size() > 6) stops = new ArrayList<>(stops.subList(0, 6)); // (the 6 most worth: 1957 orders)
+        int n = stops.size(), sim = simChunks(level); Leg[][] legs = new Leg[n + 1][n];
+        for (int j = 0; j < n; j++) legs[n][j] = leg(g, startDim, start, stops.get(j).dim(), stops.get(j).at());
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) legs[i][j] = leg(g, stops.get(i).dim(), stops.get(i).at(), stops.get(j).dim(), stops.get(j).at());
+        double timeCost = w("trip.time_cost", 1.0), margin = Clocks.MARGIN; int[] tried = {0};
+        Object[] bestOut = {null, Double.NEGATIVE_INFINITY}; // {int[] order, gain}
+        int[] seq = new int[n]; boolean[] used = new boolean[n];
+        java.util.function.IntConsumer[] dfs = new java.util.function.IntConsumer[1];
+        List<Stop> fs = stops;
+        dfs[0] = depth -> { // the sequence seq[0..depth) is a plan: priced
+            tried[0]++; double gain = depth == 0 ? 0 : price(g, sim, fs, legs, seq, depth, timeCost, margin, null);
+            if (gain > (double) bestOut[1] + 1e-6 || gain > (double) bestOut[1] - 1e-6 && bestOut[0] != null && depth < ((int[]) bestOut[0]).length) { bestOut[0] = java.util.Arrays.copyOf(seq, depth); bestOut[1] = gain; }
+            for (int k = 0; k < fs.size(); k++) { if (used[k] || depth == 0 && first != null && fs.get(k).key() != first) continue; int prev = depth == 0 ? fs.size() : seq[depth - 1]; if (legs[prev][k] == null) continue; used[k] = true; seq[depth] = k; dfs[0].accept(depth + 1); used[k] = false; } };
+        dfs[0].accept(0);
+        int[] ord = (int[]) bestOut[0]; if (ord == null || first != null && ord.length == 0) ord = new int[0];
+        double[] arrive = new double[ord.length], end = new double[ord.length], chance = new double[ord.length];
+        price(g, sim, stops, legs, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance});
+        List<Stop> order = new ArrayList<>(); List<Leg> legOut = new ArrayList<>(); for (int i = 0; i < ord.length; i++) { order.add(stops.get(ord[i])); legOut.add(legs[i == 0 ? n : ord[i - 1]][ord[i]]); }
+        Map<Stop, String> left = new java.util.LinkedHashMap<>();
+        for (int k = 0; k < n; k++) { boolean in = false; for (int o : ord) in |= o == k; if (in) continue; Stop s = stops.get(k); Leg l = legs[n][k];
+            if (l == null) { left.put(s, "no way of his leads there"); continue; }
+            double st = s.runningNow() ? 0 : firstInRange(sim, l.pts(), s.dim(), s.at()); double endK = s.ticksLeft() < 0 ? Double.POSITIVE_INFINITY : (Double.isNaN(st) ? l.s() : st) + s.ticksLeft() / 20.0;
+            left.put(s, l.lo() + margin > endK ? String.format("its clock ends at %.0f s, the soonest he's there %.0f s (%.0f-%.0f): no chance", endK, l.s(), l.lo(), l.hi()) : String.format("not worth its time in this plan (straight there %.0f s (%.0f-%.0f), its clock ends at %.0f s)", l.s(), l.lo(), l.hi(), endK)); }
+        double total = ord.length == 0 ? 0 : arrive[ord.length - 1] + order.get(ord.length - 1).workS();
+        long ms = (System.nanoTime() - t0) / 1_000_000;
+        StringBuilder tb = new StringBuilder(String.format("from %s (%s), %d stop(s) pending, clocks run within %d chunks of him, %d orders tried in %d ms: %s", start.toShortString(), startDim, n, sim, tried[0], ms, order.isEmpty() ? "none" : String.join(", ", order.stream().map(Stop::name).toList())));
+        for (var e : left.entrySet()) tb.append("; ").append(e.getKey().name()).append(" left out: ").append(e.getValue());
+        for (int i = 0; i < order.size(); i++) { Stop s = order.get(i); Leg l = legOut.get(i);
+            tb.append(String.format("\n  leg %d -> %s %s (%s): %.0f s [%.0f-%.0f] over %s; there at %.0f s", i + 1, s.name(), s.at().toShortString(), s.dim(), l.s(), l.lo(), l.hi(), l.how(), arrive[i]));
+            if (s.ticksLeft() >= 0) tb.append(String.format("; its clock %s, %d s on it, ends at %.0f s: %.0f s to spare, a %.0f%% chance he's there in time", s.runningNow() ? "running now" : String.format("starts at %.0f s", end[i] - s.ticksLeft() / 20.0), s.ticksLeft() / 20, end[i], end[i] - arrive[i], 100 * chance[i])); }
+        return new Plan(order, left, legOut, arrive, end, (double) bestOut[1], total, tried[0], tb.toString());
+    }
+    /** One order's worth: each stop's worth by the chance he's there before its clock ends (less the margin), his arrival anywhere in its range alike; less the time. Out: the arrivals, clock ends and chances. */
+    static double price(ClaudeEntity g, int sim, List<Stop> stops, Leg[][] legs, int[] seq, int depth, double timeCost, double margin, double[][] out) {
+        List<Point> way = new ArrayList<>(); double t = 0, tLo = 0, tHi = 0, gain = 0; double[] arr = new double[depth], arrLo = new double[depth], arrHi = new double[depth];
+        for (int i = 0; i < depth; i++) { Leg l = legs[i == 0 ? stops.size() : seq[i - 1]][seq[i]]; for (Point p : l.pts()) way.add(new Point(p.dim(), p.at(), p.t() + t)); t += l.s(); tLo += l.lo(); tHi += l.hi(); arr[i] = t; arrLo[i] = tLo; arrHi[i] = tHi; double wk = stops.get(seq[i]).workS(); t += wk; tLo += wk; tHi += wk; }
+        for (int i = 0; i < depth; i++) { Stop s = stops.get(seq[i]); double end = Double.POSITIVE_INFINITY;
+            if (s.ticksLeft() >= 0) { double st = s.runningNow() ? 0 : firstInRange(sim, way, s.dim(), s.at()); if (Double.isNaN(st)) st = arr[i]; end = st + s.ticksLeft() / 20.0; }
+            double lim = end - margin, p = arrHi[i] <= lim ? 1 : arrLo[i] >= lim ? 0 : (lim - arrLo[i]) / Math.max(1e-6, arrHi[i] - arrLo[i]); // (the chance he's there in time: a stop at its clock's edge is a gamble priced as one, never all or nothing at one end of the range)
+            if (out != null) { out[0][i] = arr[i]; out[1][i] = end; out[2][i] = p; }
+            gain += p * s.worthS(); }
+        return gain - t * timeCost;
+    }
+
+    // ---------------------------------------------------------------- his piles
+
+    /** His pending piles as stops: worth (DeathLog.worthS), the clock left (a loaded pile's own items read exactly, else the count on file), running now when its chunk ticks. */
+    public static List<Stop> piles(ClaudeEntity g, ServerLevel level) {
+        List<Stop> out = new ArrayList<>(); String here = PortalMap.dim(level); char nm = 'A';
+        for (var d : DeathLog.of(g)) { if (!d.pending()) continue;
+            int left = 6000 - d.loadedTicks - (int) w("trip.count_step_ticks", 100); boolean running = false; // (on file it's counted in steps of 100 ticks while loaded: up to a step more has run than it says, World 21's "3600 of 6000: 2 min, or a few seconds less")
+            if (d.dim.equals(here) && level.isLoaded(d.at) && level.isPositionEntityTicking(d.at)) { running = true; int min = Integer.MAX_VALUE; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i))) min = Math.min(min, Clocks.left(it)); if (min != Integer.MAX_VALUE) left = min; }
+            out.add(new Stop(String.valueOf(nm++), d.dim, d.at, DeathLog.worthS(d.what), Math.max(0, left), running, w("trip.pickup_s", 4), d)); }
+        return out;
+    }
+    /** The pile his plan goes for first (null: none worth it). Made again every 5 s or when a pile's state changes; the one he's on his way to kept unless it's lost now or another order beats keeping it by trip.switch_s (no flip-flop on a second's difference); the plan said, and walked against its estimates (begin), when it changes. */
+    public static DeathLog.Death firstPile(ClaudeEntity g, ServerLevel level) {
+        List<Stop> st = piles(g, level); if (st.isEmpty()) { active.remove(g.getUUID()); return null; }
+        String key = PortalMap.dim(level) + (g.getBlockX() >> 3) + "," + (g.getBlockY() >> 3) + "," + (g.getBlockZ() >> 3) + st.stream().map(s -> s.at().toShortString()).toList(); // (where he is too: a plan made 8+ blocks off is stale)
+        Object[] m = memo.get(g.getUUID()); if (m != null && key.equals(m[1]) && g.tickCount - (int) m[0] < 100 && g.tickCount >= (int) m[0]) return (DeathLog.Death) m[2];
+        Plan p = best(g, level, PortalMap.dim(level), g.blockPosition(), st), cur = current(g);
+        { Stop dflt = null; double most = Double.NEGATIVE_INFINITY; for (Stop s : st) { Leg l = leg(g, PortalMap.dim(level), g.blockPosition(), s.dim(), s.at()); double net = s.worthS() - (l == null ? 1e9 : l.s()); if (net > most) { most = net; dflt = s; } } // his old first: the pile most worth its trip (DeathLog.next's), kept unless another order brings strictly more home; a second saved is no reason to leave a diamond pick for a pile of cobble (stage 740, the blaze session's rule)
+          if (dflt != null && !p.order().isEmpty() && p.order().get(0).key() != dflt.key()) { Object dk = dflt.key(); Plan d = best(g, level, PortalMap.dim(level), g.blockPosition(), st, dk); if (!d.order().isEmpty() && home(d) >= home(p) - w("trip.more_home_s", 1)) p = d; } }
+        Object onWay = cur == null || active.get(g.getUUID()).leg >= cur.order().size() ? null : cur.order().get(active.get(g.getUUID()).leg).key();
+        if (onWay != null && !p.order().isEmpty() && p.order().get(0).key() != onWay && st.stream().anyMatch(s -> s.key() == onWay)) {
+            Plan keep = best(g, level, PortalMap.dim(level), g.blockPosition(), st, onWay);
+            if (!keep.order().isEmpty() && keep.gain() >= p.gain() - w("trip.switch_s", 20)) { ClaudeMod.LOGGER.info("[Claude trip] his way to {} kept: the best order now ({}) beats it by {} s, under the {} s it takes to change his mind (TripPlan.firstPile)", keep.order().get(0).name(), String.join(", ", p.order().stream().map(Stop::name).toList()), (int) (p.gain() - keep.gain()), (int) w("trip.switch_s", 20)); p = keep; } }
+        said(g, p); if (cur == null || !cur.order().stream().map(Stop::key).toList().equals(p.order().stream().map(Stop::key).toList())) begin(g, p);
+        DeathLog.Death d = p.order().isEmpty() ? null : (DeathLog.Death) p.order().get(0).key(); memo.put(g.getUUID(), new Object[] {g.tickCount, key, d}); return d;
+    }
+    private static final Map<UUID, Object[]> memo = new HashMap<>();
+    /** What a plan brings home: each stop's worth by its chance of being there in time. */
+    static double home(Plan p) { return p.gain() + p.totalS() * w("trip.time_cost", 1.0); }
+    private static final Map<UUID, String> saidKey = new HashMap<>(); private static final Map<UUID, Integer> saidTick = new HashMap<>();
+    static void said(ClaudeEntity g, Plan p) {
+        String key = p.order().stream().map(s -> s.at().toShortString()).toList() + "|" + p.left().keySet().stream().map(s -> s.at().toShortString()).toList();
+        if (key.equals(saidKey.get(g.getUUID())) && g.tickCount - saidTick.getOrDefault(g.getUUID(), -100000) < 20 * 120 && g.tickCount >= saidTick.getOrDefault(g.getUUID(), 0)) return;
+        saidKey.put(g.getUUID(), key); saidTick.put(g.getUUID(), g.tickCount);
+        ClaudeMod.LOGGER.info("[Claude trip] plan {} (TripPlan.best)", p.table());
+    }
+
+    // ---------------------------------------------------------------- each leg held against its estimate
+
+    private static final class Active { Plan plan; int leg; int legTick; String dim; }
+    private static final Map<UUID, Active> active = new HashMap<>();
+    /** The plan he's walking now: each stop reached closes its leg, the time it took against the estimate, the factor of each kind it went over corrected. */
+    public static void begin(ClaudeEntity g, Plan p) { if (p.order().isEmpty()) { active.remove(g.getUUID()); return; } Active a = new Active(); a.plan = p; a.leg = 0; a.legTick = g.tickCount; a.dim = PortalMap.dim(g.level()); active.put(g.getUUID(), a); }
+    public static Plan current(ClaudeEntity g) { Active a = active.get(g.getUUID()); return a == null ? null : a.plan; }
+    /** Every second: the next stop reached? */
+    public static void tick(ClaudeEntity g) {
+        Active a = active.get(g.getUUID()); if (a == null || !(g.level() instanceof ServerLevel level)) return;
+        if (a.leg >= a.plan.order().size()) { active.remove(g.getUUID()); return; }
+        Stop s = a.plan.order().get(a.leg); Leg l = a.plan.legs().get(a.leg); double took = (g.tickCount - a.legTick) / 20.0;
+        double atR = w("trip.at_blocks", 2.5); if (!(s.dim().equals(PortalMap.dim(level)) && g.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(s.at())) <= atR * atR)) {
+            if (took > 3 * l.hi() + 60) { ClaudeMod.LOGGER.info("[Claude trip] leg {} -> {} {}: {} s, past three times its high estimate {} s: the plan's off, made again from here (TripPlan.tick)", a.leg + 1, s.name(), s.at().toShortString(), (int) took, (int) l.hi()); active.remove(g.getUUID()); }
+            return; }
+        measured(g, a.leg + 1, s, l, took);
+        a.leg++; a.legTick = g.tickCount; if (a.leg >= a.plan.order().size()) active.remove(g.getUUID());
+    }
+    /** One leg's time against its estimate: logged, and each kind's factor moved toward what it took (its share of the leg, damped). */
+    public static void measured(ClaudeEntity g, int n, Stop s, Leg l, double took) {
+        load(g); double est = l.s(), r = Math.max(0.2, Math.min(5, took / Math.max(0.5, est - l.crossS())));
+        double fT = f(g, "trail"), fG = f(g, "ground." + s.dim()), partT = l.trailRaw() * fT, partG = l.groundRaw() * fG, sum = Math.max(1e-6, partT + partG);
+        StringBuilder moved = new StringBuilder();
+        for (Object[] kv : new Object[][] {{"trail", partT / sum}, {"ground." + s.dim(), partG / sum}}) { String k = (String) kv[0]; double share = (double) kv[1]; if (share < 0.05) continue;
+            double[] c = calib.computeIfAbsent(k, kk -> new double[] {1.0, 0}); double old = c[0]; c[0] = Math.max(0.3, Math.min(5, old * Math.pow(r, share * w("trip.learn", 0.5)))); c[1]++; moved.append(String.format("%s %.2f -> %.2f; ", k, old, c[0])); }
+        saveCalib(g);
+        ClaudeMod.LOGGER.info("[Claude trip] leg {} -> {} {}: estimated {} s [{}-{}], took {} s ({}{}%){} (TripPlan.measured)", n, s.name(), s.at().toShortString(), (int) Math.round(est), (int) l.lo(), (int) l.hi(), String.format("%.1f", took), took >= est ? "+" : "", (int) Math.round(100 * (took - est) / Math.max(0.5, est)), moved.length() == 0 ? "" : "; " + moved.toString().trim());
+    }
+}

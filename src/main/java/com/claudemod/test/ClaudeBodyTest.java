@@ -11708,6 +11708,7 @@ public final class ClaudeBodyTest {
             case 2405: return st2405(stage, t, c, h, level, mock);
             case 2406: return st2406(stage, t, c, h, level, mock);
             case 2407: return st2407(stage, t, c, h, level, mock);
+            case 2408: return st2408(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2411: return st2411(stage, t, c, h, level, mock);
             case 2412: return st2412(stage, t, c, h, level, mock);
@@ -51137,6 +51138,56 @@ public final class ClaudeBodyTest {
         return true;
     }
 
+    /** Stage 2408 (World 21, the user 12-15 before the relaunch: "make sure he prioritizes picking those nether piles up, and weighs the items correctly. He should prioritize wearing the diamond armor and keeping the 2nd set as well as the tools." Two Nether piles by the fortress, a diamond set in each: 110, 37, 73 with ~2 min of its clock left, 89, 51, 47 with ~5 min, 36 apart, 119 and 88 off his portal; 38 stacks each, netherrack and rotten flesh among them). Here, in the Nether at his portal's spot: (W) a diamond chestplate (8 diamonds) weighs more than boots (4) and a sword (2), and wear takes from it; (P) wearing a diamond set, his pack full of junk and his pick, a wither skeleton on him: room made for a second diamond chestplate (junk thrown, the pick kept); (G) a rushed grab takes his bucket and flint and steel with the gear; (S) a spare iron helmet still gets no room on a pack of logs (stage 1352). */
+    private static int[] s2408W; private static net.minecraft.world.entity.monster.WitherSkeleton s2408Ws;
+    private static boolean st2408(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16200, 64, 9200), me = h.absolutePos(new BlockPos(2, 2, 2));
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); s2408W = null; }
+        if (t[0] == 8) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) { // (W)
+            int chest = com.claudemod.director.ClaudeLife.worthEach(new ItemStack(Items.DIAMOND_CHESTPLATE)), boots = com.claudemod.director.ClaudeLife.worthEach(new ItemStack(Items.DIAMOND_BOOTS)), sword = com.claudemod.director.ClaudeLife.worthEach(new ItemStack(Items.DIAMOND_SWORD));
+            ItemStack worn = new ItemStack(Items.DIAMOND_CHESTPLATE); worn.setDamageValue(worn.getMaxDamage() / 2); int chestWorn = com.claudemod.director.ClaudeLife.worthEach(worn);
+            s2408W = new int[] {chest, boots, sword, chestWorn};
+        }
+        if (t[0] > 16 && t[0] % 10 == 0 && c.level() == nl) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 3, c.blockPosition());
+        if (t[0] == 16) {
+            for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 22) { // (P)'s scene: armor counts from the next tick
+            var inv0 = c.getInventory(); inv0.clearContent(); inv0.add(new ItemStack(Items.DIAMOND_PICKAXE)); inv0.add(new ItemStack(Items.SPRUCE_STAIRS, 64)); inv0.add(new ItemStack(Items.SNOWBALL, 16)); inv0.add(new ItemStack(Items.ROTTEN_FLESH, 64));
+            while (inv0.getFreeSlot() >= 0) inv0.add(new ItemStack(Items.NETHERRACK, 64));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS));
+            s2408Ws = EntityType.WITHER_SKELETON.create(nl); s2408Ws.moveTo(o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 90, 0); s2408Ws.setNoAi(true); s2408Ws.setPersistenceRequired(); nl.addFreshEntity(s2408Ws); s2408Ws.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, s2408Ws);
+        }
+        if (t[0] == 24) {
+            int chest = s2408W[0], boots = s2408W[1], sword = s2408W[2], chestWorn = s2408W[3];
+            var ws = s2408Ws; ws.setTarget(c); c.hurt(nl.damageSources().mobAttack(ws), 1f); c.setHealth(20f); /* (a hit from it just now: the fight his junk toss waits on, as by the fortress) */
+            var inv = c.getInventory(); int junk0 = c.inventory.count(x -> x.is(Items.NETHERRACK) || x.is(Items.ROTTEN_FLESH)); boolean full0 = inv.getFreeSlot() < 0;
+            com.claudemod.director.ClaudeLife.makeRoom(c, c.position().add(1, 0, 0), new ItemStack(Items.DIAMOND_CHESTPLATE));
+            boolean room = inv.getFreeSlot() >= 0; int junk1 = c.inventory.count(x -> x.is(Items.NETHERRACK) || x.is(Items.ROTTEN_FLESH)); boolean pickKept = c.inventory.count(x -> x.is(Items.DIAMOND_PICKAXE)) == 1, stairsKept = c.inventory.count(x -> x.is(Items.SPRUCE_STAIRS)) == 64;
+            // (G)
+            c.setHealth(3f); BlockPos spot = o.offset(2, 0, 0);
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> drops = new java.util.ArrayList<>();
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.BUCKET), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.ROTTEN_FLESH, 30), new ItemStack(Items.SPRUCE_STAIRS, 64)}) drops.add(new net.minecraft.world.entity.item.ItemEntity(nl, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, it));
+            var grab = com.claudemod.entity.life.Decide.grabAndRun(c, nl, spot, drops); boolean rushed = grab.why().startsWith("grab and run"), bucket = grab.fetch().stream().anyMatch(d -> d.getItem().is(Items.BUCKET)), fns = grab.fetch().stream().anyMatch(d -> d.getItem().is(Items.FLINT_AND_STEEL));
+            // (S)
+            inv.clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); inv.add(new ItemStack(Items.IRON_PICKAXE)); inv.add(new ItemStack(Items.TORCH, 64)); while (inv.getFreeSlot() >= 0) inv.add(new ItemStack(Items.OAK_LOG, 64));
+            com.claudemod.director.ClaudeLife.makeRoom(c, c.position().add(1, 0, 0), new ItemStack(Items.IRON_HELMET)); boolean spareLeft = inv.getFreeSlot() < 0;
+            ws.discard(); for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(12))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20f); nsHome(c, h, level);
+            check(chest > boots && boots > sword && chestWorn < chest, "diamond gear weighed: chestplate " + chest + ", boots " + boots + ", sword " + sword + ", a half-worn chestplate " + chestWorn);
+            check(full0 && room && junk1 < junk0 && pickKept && stairsKept, "in a diamond set, a full pack, a wither skeleton on him: room for a second diamond chestplate " + room + " (junk " + junk0 + " -> " + junk1 + ", pick kept " + pickKept + ", stairs kept " + stairsKept + ")");
+            check(rushed && bucket && fns, "a rushed grab (" + grab.why() + "): bucket " + bucket + ", flint and steel " + fns);
+            check(spareLeft, "a spare iron helmet on a pack of his kit and logs: room made for it");
+            pass(stage, t, "chestplate " + chest + " > boots " + boots + " > sword " + sword + " (half-worn " + chestWorn + "); room for the second set; the grab takes bucket and flint and steel");
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -55792,7 +55843,7 @@ public final class ClaudeBodyTest {
             check(d8 == 8 * d1, "8 diamonds worth " + d8 + ", 1 worth " + d1);
             check(d8 > i7, "8 diamonds (" + d8 + ") not above 7 iron ingots (" + i7 + ")");
             check(p4 == 4 * worth.apply(new ItemStack(Items.ENDER_PEARL, 1)), "4 pearls worth " + p4);
-            check(sw == 120, "a diamond sword worth " + sw + ", want 120 (gear once per piece)");
+            check(sw == 2 * d1, "a diamond sword worth " + sw + ", want its 2 diamonds' " + 2 * d1 + " (gear once per piece, by what it costs to get again: stage 2408)");
             pass(stage, t, "8 diamonds " + d8 + ", 7 iron " + i7 + ", 4 pearls " + p4 + ", a diamond sword " + sw);
         }
         return true;

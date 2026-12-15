@@ -377,7 +377,7 @@ public final class Decide {
      */
     public static Grab grabAndRun(ClaudeEntity g, ServerLevel level, BlockPos spot, java.util.List<net.minecraft.world.entity.item.ItemEntity> drops) {
         java.util.List<net.minecraft.world.entity.item.ItemEntity> val = new java.util.ArrayList<>(), junk = new java.util.ArrayList<>();
-        for (var d : drops) (DeathLog.worthTrip(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(d.getItem().getItem()).getPath()) ? val : junk).add(d);
+        for (var d : drops) { String id0 = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(d.getItem().getItem()).getPath(); (DeathLog.worthTrip(id0) || id0.equals("bucket") || id0.endsWith("_bucket") && !id0.endsWith("fish_bucket") || id0.equals("flint_and_steel") ? val : junk).add(d); } // (his buckets and his flint and steel with the gear: a portal's lighting and a bucket's water are the run's, World 21 12-15; stage 2408)
         java.util.List<net.minecraft.world.entity.item.ItemEntity> all = new java.util.ArrayList<>(val); all.addAll(junk);
         if (val.isEmpty() || junk.isEmpty()) return new Grab(all, null, "");
         int hostiles = 0; for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32).minmax(new net.minecraft.world.phys.AABB(spot).inflate(16)), x -> x.isAlive())) hostiles++;

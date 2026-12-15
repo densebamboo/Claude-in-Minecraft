@@ -11702,6 +11702,8 @@ public final class ClaudeBodyTest {
             case 2098: return st2098(stage, t, c, h, level, mock);
             case 2099: return st2099(stage, t, c, h, level, mock);
             case 2403: return st2403(stage, t, c, h, level, mock);
+            case 2404: return st2404(stage, t, c, h, level, mock);
+            case 2405: return st2405(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
@@ -50717,6 +50719,70 @@ public final class ClaudeBodyTest {
                 check(done, "a wither skeleton stranded 5 up out of his reach, a blaze 22 off hitting him every 2 s: in its sight " + s2403Seen + " of the last 200 ticks, at " + at.toShortString() + " (" + (q.length() > 180 ? q.substring(0, 180) : q) + ")");
                 pass(stage, t, "out of the blaze's sight: in it " + s2403Seen + " of the last 200 ticks, at " + at.toShortString());
             }
+        }
+        return true;
+    }
+
+    /** Stage 2404 (World 21 death 3, live 21:19:11 12-14: the run to his pile at 110, 37, 73 by the fortress at 122, 36, 136, in diamond armor (20), no sword or shield (both in the pile): "~6 HP of its mobs' hits in armor 20, he can take it"; by that fortress a blaze burned him 20 -> 0, "7.5 HP in 6 hits and 17.0 HP burning"). Here: the overworld, his Nether pile 63 off a fortress he knows of, him in diamond armor with a pick, no sword or shield, 20 health: the fire counted, he gears up first, not straight in. */
+    private static boolean st2404(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos fort = new BlockPos(9417, 36, 9404), pile = fort.offset(-12, 1, -63);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", fort);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.CRIMSON_STEM, 29)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 1));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 12) { /* (armor counts from the next tick) */
+            com.claudemod.entity.life.DeathLog.Death d;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", pile, nl.getGameTime() - 20 * 60, "arrow 32, bow, bucket, diamond_sword, shield, flint_and_steel, golden_boots", "pending", 0); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            var rk = com.claudemod.entity.life.Decide.runKit(c, level, d); int armor = c.getArmorValue();
+            com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            check(armor == 20, "setup: armor " + armor);
+            check(rk.why().contains("fortress"), "the fortress by the pile isn't priced: " + rk.why());
+            check(rk.first().stream().anyMatch(s -> s.skill().equals("gear_up")), "by a fortress, its fireballs' fire uncounted: straight in with no sword or shield (" + rk.first() + "): " + rk.why());
+            pass(stage, t, rk.first() + " | " + rk.why());
+        }
+        return true;
+    }
+
+    /** Stage 2405 (World 21 death 3, live 21:22:50 12-14: on the run to his pile he poled and bridged up in the open at 85-90, 35-50, 47-52, 5 off the box of the 1165 bricks of the fortress he had seen, 95 off its one atlas point at 122, 36, 136; NetherRoute counted a fortress only by its atlas points within 24, so the bricks he'd seen read as blaze-free ground, and a blaze unseen till it shot burned him 20 -> 0). As stage 2400, but the fortress is only bricks he has seen (a bridge 17 long, 3 up, 14 off the straight line), none on his atlas: at 4 HP, nothing to eat, his route keeps out of their sight. */
+    private static boolean st2405(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15800, 64, 8800), to = o.offset(48, 0, 0), fort = o.offset(24, 3, 14);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.loadSightings(c, new net.minecraft.nbt.ListTag()); }
+        nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -16; mx <= 96; mx += 16) for (int mz = -48; mz <= 48; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 12) {
+            for (int x = -8; x <= 56; x++) for (int z = -24; z <= 24; z++) { for (int y = -12; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 8; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 4; x <= 44; x++) for (int y = 0; y <= 6; y++) nl.setBlock(o.offset(x, y, -5), Blocks.NETHERRACK.defaultBlockState(), 2); /* (a wall: the lane south of it out of the fortress's sight) */
+            for (int x = 16; x <= 32; x++) nl.setBlock(o.offset(x, 3, 14), Blocks.NETHER_BRICKS.defaultBlockState(), 2);
+            var src = level.getServer().createCommandSourceStack().withSuppressedOutput().withPermission(4);
+            level.getServer().getCommands().performPrefixedCommand(src, "execute in minecraft:the_nether run fillbiome " + (o.getX() - 8) + " " + (o.getY() - 4) + " " + (o.getZ() - 24) + " " + (o.getX() + 56) + " " + (o.getY() + 8) + " " + (o.getZ() + 24) + " minecraft:nether_wastes");
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 15) { com.claudemod.entity.nav.Route.forgetTrail(c); for (int x = -8; x <= 56; x++) for (int z = -24; z <= 24; z++) for (int y = -12; y <= 8; y++) com.claudemod.entity.life.FarSight.sawCell(c, o.getX() + x, o.getY() + y, o.getZ() + z); /* (the field as his eyes took it in, the rock under it too) */
+            try { var m = com.claudemod.entity.life.FarSight.class.getDeclaredMethod("addSeen", ClaudeEntity.class, ServerLevel.class, BlockPos.class, net.minecraft.world.level.block.state.BlockState.class, double.class, String.class); m.setAccessible(true);
+                for (int x = 16; x <= 32; x++) { BlockPos q = o.offset(x, 3, 14); m.invoke(null, c, nl, q, nl.getBlockState(q), 20.0, "seen"); } } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; } /* (the bricks as his eyes took them in: a fortress sighting, no atlas point) */ }
+        if (t[0] == 20) {
+            boolean sighted = com.claudemod.entity.life.Perception.sightings(c).stream().anyMatch(s -> "fortress".equals(com.claudemod.director.Structures.key(s.id())) && s.size() >= 10);
+            c.setHealth(4f); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0f);
+            var weak = com.claudemod.entity.nav.NetherRoute.plan(c, nl, c.blockPosition(), to);
+            net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atCenterOf(fort).add(0, 2, 0); int seen = 0, all = 0; StringBuilder wk = new StringBuilder();
+            if (weak != null) { BlockPos prev = c.blockPosition(); for (BlockPos l : weak.legs()) { wk.append(l.getX() - o.getX()).append(",").append(l.getZ() - o.getZ()).append(" "); for (int i = 1; i <= 8; i++) { net.minecraft.world.phys.Vec3 head = new net.minecraft.world.phys.Vec3(prev.getX() + (l.getX() - prev.getX()) * i / 8.0 + 0.5, l.getY() + 1.62, prev.getZ() + (l.getZ() - prev.getZ()) * i / 8.0 + 0.5); double dx = head.x - o.getX(); if (dx < 8 || dx > 40) continue; all++;
+                if (head.distanceTo(eye) <= 48 && nl.clip(new net.minecraft.world.level.ClipContext(eye, head, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) seen++; } prev = l; } }
+            for (int x = -8; x <= 56; x++) for (int z = -24; z <= 24; z++) { for (int y = -12; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); if (z == -5) for (int y = 0; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); if (z == 14) nl.setBlock(o.offset(x, 3, z), Blocks.AIR.defaultBlockState(), 2); }
+            com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.loadSightings(c, new net.minecraft.nbt.ListTag());
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20f); c.getFoodData().setFoodLevel(20);
+            check(sighted, "setup: no fortress sighting from the bricks he saw");
+            check(weak != null, "no route");
+            check(all >= 4 && seen <= 2, "at 4 HP, nothing to eat: " + seen + " of " + all + " middle samples of his route in the sight of the fortress bricks he has seen (legs " + wk + ", ~" + (int) weak.seconds() + " s)");
+            pass(stage, t, "out of the seen fortress's sight at 4 HP: " + seen + " of " + all + " samples seen (legs " + wk + ")");
         }
         return true;
     }

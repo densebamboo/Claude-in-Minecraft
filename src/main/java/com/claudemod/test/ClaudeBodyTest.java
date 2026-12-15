@@ -11705,6 +11705,7 @@ public final class ClaudeBodyTest {
             case 2404: return st2404(stage, t, c, h, level, mock);
             case 2405: return st2405(stage, t, c, h, level, mock);
             case 2406: return st2406(stage, t, c, h, level, mock);
+            case 2407: return st2407(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2411: return st2411(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
@@ -50907,6 +50908,37 @@ public final class ClaudeBodyTest {
         check(s2411Rev <= 1, "back the way he came " + s2411Rev + " times on his stairs (a shuffle): " + how);
         check(off == 0, off + " cell(s) cut beside his stairs' line (steps cut north or south of it): " + how);
         pass(stage, t, how);
+        return true;
+    }
+
+    /** Stage 2407 (World 21 live 00:26:07 12-15: the head asked "recover_drops overworld 368 0 -246", his pile in the mob cave under his base (passed over at 00:25:45: "worth ~1581 s, the run ~4600 s"), and got the Nether pile's refusal, "failed: the run to my things at 89, 51, 47 still needs obtain stone_pickaxe and gear_up run first, tried 17 s ago and not got"; told nothing true of the pile it asked for, it planned a bare go_to into the cave. The step's spot was never read, and the run kit's 10-minute guard was one for all his piles). Here, naked in the overworld, the Nether pile's prep asked 75 s ago: (1) asked for a junk pile 20 off by its spot: the answer is that pile, not worth its run; (2) asked for a second Nether pile by its spot: its own run, not the first pile's refusal. */
+    private static boolean st2407(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), ow = me.offset(20, 0, 0), na = new BlockPos(9817, 51, 9647), nb = new BlockPos(9917, 64, 9547);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.counters.remove("recoverGear"); c.attempts.counters.remove("recoverGearAt"); }
+        if (t[0] > 2 && t[0] % 10 == 2) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(ow), 3, ow); /* (the pile's chunk ticking, as a pile by him is) */
+        if (t[0] == 10) {
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear();
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true); long now = nl.getGameTime();
+                var l = com.claudemod.entity.life.DeathLog.of(c);
+                l.add((com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", na, now - 20 * 600, "diamond_pickaxe, diamond_sword, diamond_helmet, diamond_leggings, iron_pickaxe, bow, arrow 32", "pending", 0));
+                l.add((com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", nb, now - 20 * 300, "diamond_chestplate, diamond_boots, iron_sword, shield, cooked_porkchop 12", "pending", 0));
+                l.add((com.claudemod.entity.life.DeathLog.Death) k.newInstance("overworld", ow, now - 20 * 30, "cobblestone 1", "pending", 0));
+            } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            c.attempts.counters.put("recoverGear", level.getServer().getTickCount() - 20 * 75); c.attempts.counters.put("recoverGearAt", na.hashCode()); /* (the first Nether pile's prep asked 75 s ago, not got) */
+        }
+        if (t[0] == 14) {
+            boolean ticking = level.isPositionEntityTicking(ow);
+            String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "overworld " + ow.getX() + " " + ow.getY() + " " + ow.getZ(), 1); c.skillQueue.clear(); c.tasks.clear();
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "the_nether " + nb.getX() + " " + nb.getY() + " " + nb.getZ(), 1); c.skillQueue.clear(); c.tasks.clear();
+            com.claudemod.entity.life.DeathLog.reset(c); c.attempts.counters.remove("recoverGear"); c.attempts.counters.remove("recoverGearAt"); c.getInventory().clearContent();
+            check(ticking, "setup: the overworld pile's chunk isn't ticking");
+            check(r1 != null && r1.contains(ow.toShortString()) && r1.contains("worth") && !r1.contains(na.toShortString()), "asked for his overworld pile by its spot: \"" + r1 + "\"");
+            check(r2 != null && r2.contains(nb.toShortString()) && !r2.contains("tried"), "asked for his second Nether pile by its spot, the first one's prep asked 75 s ago: \"" + r2 + "\"");
+            pass(stage, t, "\"" + r1 + "\" | \"" + r2 + "\"");
+        }
         return true;
     }
 

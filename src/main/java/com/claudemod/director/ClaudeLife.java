@@ -4406,18 +4406,19 @@ public final class ClaudeLife {
                 // his death checklist, not the game's last-death spot: a second death in the other dimension made him forget the fortress pile (11:53 "my drops are on this side")
                 String dimHere = level.dimension().location().getPath();
                 var dn = com.claudemod.entity.life.DeathLog.next(g, dimHere);
+                { Object ra = recoverNamed(g, level, target, dimHere); if (ra instanceof String s0) return s0; if (ra instanceof com.claudemod.entity.life.DeathLog.Death d0) dn = d0; } // (the pile he was asked for by its spot: stage 2407)
                 { String wj = dn == null || dn.dim.equals(dimHere) ? null : pileWithJob(g, dn); if (wj != null) return wj; } // (a frozen pile his job's trip goes to anyway: with that trip, before a run of its own; stage 1691)
                 if (dn != null && !(dn.dim.equals(dimHere) && level.isPositionEntityTicking(dn.at))) { // the pile's chunk not loaded (the other dimension, or far off): its 5-min despawn clock is stopped, so no going back unready to the place that killed him (World 15 12:40: back into the fortress with 0 meals, no pick, 0 blocks, fireballed)
                     var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)
                     ClaudeMod.LOGGER.info("[Claude decide] {} (Decide.runKit)", kit.why());
                     Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
-                    if (!kit.first().isEmpty() && tried != null && nowT - tried <= 20 * 600 && nowT >= tried) { // (its needs queued in the last 10 min and still not met: a refusal with its cause for the planner, never the run without them; the cooldown sent him ungeared into piglins at 20:49, World 17)
-                        java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : kit.first()) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target()));
+                    if (!kit.first().isEmpty() && tried != null && nowT - tried <= 20 * 600 && nowT >= tried && recoverGearFor(g, dn)) { // (its needs queued in the last 10 min and still not met: a refusal with its cause for the planner, never the run without them; the cooldown sent him ungeared into piglins at 20:49, World 17)
+                        java.util.List<String> names = stepNames(kit.first());
                         return "failed: the run to my things at " + dn.at.toShortString() + " still needs " + String.join(" and ", names) + " first, tried " + (nowT - tried) / 20 + " s ago and not got (" + kit.why() + ")"; }
                     if (!kit.first().isEmpty()) {
-                        g.attempts.counters.put("recoverGear", nowT); // (one go at it every 10 min: a step he can't finish never holds the pile up for good)
+                        g.attempts.counters.put("recoverGear", nowT); g.attempts.counters.put("recoverGearAt", dn.at.hashCode()); // (one go at it every 10 min: a step he can't finish never holds the pile up for good)
                         g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); for (int i = kit.first().size() - 1; i >= 0; i--) g.skillQueue.addFirst(kit.first().get(i));
-                        java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : kit.first()) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target()));
+                        java.util.List<String> names = stepNames(kit.first());
                         return "my things at " + dn.at.toShortString() + " keep while nobody's near them; first " + String.join(", then ", names) + ", then straight back for them (" + kit.why() + ")";
                     }
                     if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && dn.dim.equals(dimHere)) { String dark = nightOutsideNo(g, level, dn.at, -1, false); if (dark != null) return dark; } // its clock stopped, the run out over open ground waits on the night, priced (live 11:02 11-28: respawned in his lit nook at night, naked, off at once on the 3786-block run; stage 1801)
@@ -14363,6 +14364,20 @@ public final class ClaudeLife {
         for (var d0 : com.claudemod.entity.life.DeathLog.of(g)) if (d0.pending() && com.claudemod.entity.life.DeathLog.withJob(g, d0) != null) { java.util.List<String> dup = new java.util.ArrayList<>(); for (var it0 : want) { String id0 = BuiltInRegistries.ITEM.getKey(it0).getPath(); if ((", " + d0.what + ",").contains(", " + id0 + ",") || (", " + d0.what + ",").contains(", " + id0 + " ")) dup.add(id0); }
             if (!dup.isEmpty()) ClaudeMod.LOGGER.info("[Claude kit] gear_up makes {} again; the same lie on his pile at {} in the {}, which goes with his {} trip (logging only: no wait-for-the-pile pricing per piece yet, D2D 11-12) (ClaudeLife gear_up)", dup, d0.at.toShortString(), d0.dim, com.claudemod.entity.life.DeathLog.withJob(g, d0).skill()); }
     }
+    /** recover_drops asked for a pile by its spot ("overworld 368 0 -246"): that pile, answered for itself, never the one next on his list. A String is the answer (no pile pending there; a loaded one not worth its run), a Death the pile to run for, null when the step names no spot. World 21 live 00:26:07 12-15: asked for the overworld pile in the cave under his base, refused with the Nether pile's prep ("still needs gear_up run first, tried 17 s ago"), the head, told nothing true of it, went for it with a bare go_to; stage 2407. */
+    static Object recoverNamed(ClaudeEntity g, ServerLevel level, String target, String dimHere) {
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)").matcher(target == null ? "" : target); if (!mt.find()) return null;
+        BlockPos ap = new BlockPos(Integer.parseInt(mt.group(1)), Integer.parseInt(mt.group(2)), Integer.parseInt(mt.group(3))); String low = target.toLowerCase(java.util.Locale.ROOT), ad = low.contains("nether") ? "the_nether" : (low.contains("the_end") || low.matches("(?s).*\\bend\\b.*")) ? "the_end" : low.contains("overworld") ? "overworld" : dimHere;
+        com.claudemod.entity.life.DeathLog.Death named = null; StringBuilder pend = new StringBuilder();
+        for (var d0 : com.claudemod.entity.life.DeathLog.of(g)) if (d0.pending()) { pend.append(pend.length() == 0 ? "" : ", ").append(d0.dim).append(" ").append(d0.at.toShortString()); if (d0.dim.equals(ad) && d0.at.distSqr(ap) <= 16 * 16) named = d0; }
+        if (named == null) return "failed: no pile of mine is pending at " + ad + " " + ap.toShortString() + " (pending: " + (pend.length() == 0 ? "none" : pend) + ")";
+        if (named.dim.equals(dimHere) && level.isPositionEntityTicking(named.at) && !named.worth(g)) return "done: my things at " + named.at.toShortString() + " (" + named.what + ") aren't worth the run from here (~" + (int) com.claudemod.entity.life.DeathLog.worthS(named.what) + " s to get them again, ~" + (int) com.claudemod.entity.life.DeathLog.tripS(g, named.dim, named.at) + " s there and back: " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): letting them go, picked up if I pass them";
+        return named;
+    }
+    /** The run kit's 10-minute guard is the pile's whose prep was asked: another pile's ask is no refusal of this one (stage 2407). */
+    static boolean recoverGearFor(ClaudeEntity g, com.claudemod.entity.life.DeathLog.Death dn) { Integer at = g.attempts.counters.get("recoverGearAt"); return at == null || at == dn.at.hashCode(); }
+    /** "obtain stone_pickaxe", "gear_up run": a run's prep by name. */
+    static java.util.List<String> stepNames(java.util.List<Skills.Step> steps) { java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : steps) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target())); return names; }
     /** A pending pile his plan goes to anyway (DeathLog.withJob): the three ways priced, and when the job's trip wins, recover_drops' answer; else null. Live 19:38:43 11-12: dead at the blaze spawner, the pile priced as a run of its own, naked, now, and written off while the rods trip went back to that spawner (stage 1691). */
     private static String pileWithJob(ClaudeEntity g, com.claudemod.entity.life.DeathLog.Death d0) {
         var job = com.claudemod.entity.life.DeathLog.withJob(g, d0); BlockPos site = job == null ? null : com.claudemod.entity.life.DeathLog.jobSite(g, d0);

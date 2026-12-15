@@ -198,7 +198,7 @@ public final class BaseChoice {
         for (var e : h.cells().entrySet()) { HouseBlueprint.Role r = e.getValue();
             if (r == HouseBlueprint.Role.FOUNDATION || r == HouseBlueprint.Role.STEP || r == HouseBlueprint.Role.INTERIOR || r == HouseBlueprint.Role.WINDOW || h.spareFurnace(e.getKey())) continue;
             if (loaded && h.rightBlock(level, e.getKey(), r)) continue;
-            if (r == HouseBlueprint.Role.DOOR && !e.getKey().equals(h.doorCell()) || r == HouseBlueprint.Role.BED && !e.getKey().equals(h.bedFoot())) continue;
+            if (r == HouseBlueprint.Role.DOOR && !e.getKey().equals(h.doorCell()) || r == HouseBlueprint.Role.BED && (!e.getKey().equals(h.bedFoot()) || com.claudemod.director.ClaudeLife.bedToHand(g, level) == null)) continue; // (a bed with none to hand waits for a flock he passes: not a block to set, live 17:28 12-14 "1 blocks to set" sent him back to his house for it)
             cells++;
             switch (r) { case POST -> logs++; case WALL, ROOF -> planks++; case DOOR -> planks += 2; case CHEST -> planks += 8; case TABLE -> planks += 4; case BED -> planks += 3; case FURNACE -> cobble += 8; default -> {} }
         }

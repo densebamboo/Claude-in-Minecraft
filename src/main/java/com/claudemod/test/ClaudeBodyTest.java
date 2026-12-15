@@ -10862,6 +10862,9 @@ public final class ClaudeBodyTest {
             case 2161: return st2161(stage, t, c, h, level, mock, false);
             case 2162: return st2161(stage, t, c, h, level, mock, true);
             case 2163: return st2163(stage, t, c, h, level, mock);
+            case 2164: return st2164(stage, t, c, h, level, mock, "designed");
+            case 2167: return st2164(stage, t, c, h, level, mock, "blueprint");
+            case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
             case 1197: return st1197(stage, t, c, h, level, mock);
@@ -42565,6 +42568,89 @@ public final class ClaudeBodyTest {
     }
     private static BlockPos s2158Fu;
     private static final java.util.Set<net.minecraft.world.level.block.Block> PATHS = java.util.Set.of(Blocks.DIRT_PATH, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE_BRICKS);
+    // ---- stages 2164, 2165, 2167: his house's bed and its build's peace (Day to Day, live World 21 16:11-20:13 12-14) ----
+    /** His house on the flat platform, stamped whole: designed (as build_my_place designs it, ClaudeLife.hbDesigned) or the fixed plan (s215Setup); him at its door with food only. */
+    private static com.claudemod.entity.life.HouseBlueprint s216House(ClaudeEntity c, ServerLevel level, ServerPlayer player, BlockPos o, String model) {
+        if (!model.equals("designed")) { c.prefs.put("house_model", model); return s215Setup(c, level, player, o, true); }
+        basePlatform(level, o, 30);
+        c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastSkillLine = null; c.failCount.clear(); c.prefs.put("stay_close", "no"); c.playerGoal = "";
+        c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.director.BaseYard.craters(c).clear(); com.claudemod.director.ClaudeLife.replantDue().clear(); s215Was.clear(); s215Cells.clear();
+        c.prefs.put("house_model", "designed"); c.prefs.put("house_size", "base"); c.blueprint = null; c.stairStart = null; c.mineFace = null; c.house = null;
+        c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        var hb = s215Design(c, player, level); if (hb == null) return null;
+        s215Stamp(level, hb); hb.built = true;
+        for (BlockPos q : hb.chestCells()) { c.storageChests.add(q); c.myStations.add(q); }
+        BlockPos out = hb.outside(); c.teleportTo(level, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16));
+        return hb;
+    }
+    private static boolean s2164Sheep; private static int s2164At;
+    /** Stages 2164 (his designed house, the live default) and 2167 (the fixed plan) (live 17:21-18:09 12-14 World 21: his house up and no bed, no wool, no sheep about: "white_bed: ... collect black_wool 3, ... craft black_bed 1, craft white_bed 1", 26 min and 350 blocks north for sheep with his diamond armor in a pile in the Nether, and build_my_place queued itself behind each failed try, "my house is up; a bed for it next" 6 times a second): his house stands with no bed, none on him or in his chests, no wool, no sheep within 48; build_my_place comes round to it. (a) 150 s: the house is up and its bed waits, no wool hunt, he stays home. (b) three sheep come by: their wool makes his bed and it stands in his house. */
+    private static boolean st2164(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, String model) {
+        BlockPos o = new BlockPos(model.equals("designed") ? 45400 : 46000, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { baseStageReset(c); c.farm = null; s2164Sheep = false; s2164At = 0; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        if (t[0] % 3000 == 0) level.setDayTime(1000);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64, 30, 64))) if (!(s2164Sheep && m instanceof net.minecraft.world.entity.animal.Sheep)) m.discard();
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, model); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            level.setBlock(hb.bedHead(), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(hb.bedFoot(), Blocks.AIR.defaultBlockState(), 2 | 16); s215Cells.remove(hb.bedHead()); s215Cells.remove(hb.bedFoot());
+            hb.built = false; c.setRespawnPosition(level.dimension(), null, 0f, false, false);
+            for (BlockPos q : hb.chestCells()) com.claudemod.entity.life.ChestLedger.look(c, level, q);
+            c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 32)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COAL, 8)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); /* (a table on him, as live; the fixed plan's lights and the run's kit: on him, as live, not a log hunt) */
+            c.playerGoal = "beat the ender dragon"; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_my_place", "", 1));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2164: {}, no bed in it, none on him, no wool, no sheep", hb);
+            return true;
+        }
+        if (t[0] < 20) return true;
+        var hb = c.house; if (hb == null) { check(false, "his house is gone"); return true; }
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (!s2164Sheep) {
+            java.util.List<com.claudemod.entity.life.Skills.Step> steps = new java.util.ArrayList<>(c.skillQueue); if (c.lastStep != null) steps.add(c.lastStep);
+            for (var s : steps) check(!(s.skill().equals("obtain") && s.target().endsWith("_bed") || s.skill().equals("collect") && s.target().endsWith("_wool")), "(a) no sheep about and he set off for a bed: " + s.skill() + " " + s.target() + "; last: " + c.lastSkillLine);
+            check(c.blockPosition().distSqr(hb.centre()) <= 24 * 24, "(a) no sheep about: he walked off from his house for it, at " + c.blockPosition().toShortString() + "; last: " + c.lastSkillLine);
+            if (t[0] >= 20 * 150) {
+                check(c.lastSkillLine != null && c.lastSkillLine.contains("its bed when I pass sheep"), "(a) 150 s and his house never said its bed waits: last " + c.lastSkillLine);
+                s2164Sheep = true; s2164At = t[0]; BlockPos at = hb.outside().relative(hb.facing, 8);
+                for (int i = 0; i < 3; i++) { var sh = net.minecraft.world.entity.EntityType.SHEEP.create(level); if (sh == null) continue; sh.setColor(net.minecraft.world.item.DyeColor.WHITE); sh.setNoAi(true); /* (a flock standing together: their wool lands in one spot) */ sh.moveTo(at.getX() + 0.5 + i, at.getY(), at.getZ() + 0.5, 0f, 0f); level.addFreshEntity(sh); }
+                ClaudeMod.LOGGER.info("[Claude test] stage 2164 (b): three white sheep at {}", at.toShortString());
+            }
+            return true;
+        }
+        boolean bedIn = level.getBlockState(hb.bedHead()).is(net.minecraft.tags.BlockTags.BEDS); int wool = c.inventory.count(s -> s.is(Items.WHITE_WOOL));
+        if (bedIn || wool >= 3) { pass(stage, t, "his house's bed waited with no sheep about (no wool hunt, he stayed home 150 s), then the sheep that came by were his bed's: " + (bedIn ? level.getBlockState(hb.bedHead()).getBlock().getName().getString() + " in his house" : wool + " white wool for it on him (the craft by his house: its own follow-up)") + " in " + (t[0] - s2164At) / 20 + " s"); return true; }
+        if (t[0] - s2164At > 20 * 240) check(false, "(b) 4 min with sheep by his house and no bed in it: on him " + c.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.BEDS)) + " bed(s), " + c.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.WOOL)) + " wool; tasks " + c.tasks.size() + " now " + c.currentTask + " queue " + c.skillQueue + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    private static final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> s2165Was = new java.util.LinkedHashMap<>(); private static BlockPos s2165Goal;
+    /** Stage 2165 (live 18:19-18:55 12-14 World 21: "his house at 382, 73, -256" bent for a way, patched back with cobblestone; the house's check "386 73 -256: cobblestone for spruce stairs", mended through the next roof cell, that patched with cobblestone too, round and round): him shut in his house (its doors walled up), sent out; his way bends through his house. The hole is put back with the block that was there, not his scaffold. */
+    private static boolean st2165(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(45600, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no designed house on the flat platform"); if (hb == null) return true;
+            var wall = level.getBlockState(hb.doorCell().relative(hb.facing.getClockWise(), 2));
+            for (BlockPos d : hb.plan().keySet()) if (level.getBlockState(d).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) { level.setBlock(d, wall, 2 | 16); level.setBlock(d.above(), wall, 2 | 16); }
+            s2165Was.clear(); for (BlockPos q : hb.plan().keySet()) for (BlockPos q2 : new BlockPos[] {q, q.above()}) { var st = level.getBlockState(q2); if (!st.isAir() && hb.touches(q2)) s2165Was.put(q2.immutable(), st); }
+            c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_AXE));
+            BlockPos in = hb.centre(); while (!level.getBlockState(in).isAir() && in.getY() < o.getY() + 4) in = in.above();
+            c.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2165Goal = hb.outside().relative(hb.facing, 8); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(s2165Goal, 1.5));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2165: {} with its doors walled up ({}), him inside at {}, sent out to {}", hb, wall.getBlock().getName().getString(), in.toShortString(), s2165Goal.toShortString());
+            return true;
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null;
+        if (idle && c.blockPosition().distSqr(s2165Goal) <= 9 && t[0] % 20 == 0) {
+            java.util.List<String> off = new java.util.ArrayList<>(); for (var e : s2165Was.entrySet()) { var now = level.getBlockState(e.getKey()); if (now.getBlock() != e.getValue().getBlock()) off.add(e.getKey().toShortString() + " " + now.getBlock().getName().getString() + " (was " + e.getValue().getBlock().getName().getString() + ")"); }
+            check(off.isEmpty(), "out of his walled-up house, its cells not as they were: " + off);
+            pass(stage, t, "out of his walled-up house by a way through it, every cell of it put back as it was (" + s2165Was.size() + " checked), in " + t[0] / 20 + " s"); return true;
+        }
+        if (t[0] > 20 * 120) check(false, "2 min and not out of his walled-up house at " + s2165Goal.toShortString() + ": at " + c.blockPosition().toShortString() + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
     /** Stage 2163 (the user 12-14: "I think he should build a modest safehouse with storage, crafting and furnaces but not get fancy with it. That way he can have a centralized workstation"): a timed dragon run, his mine's door on flat ground, cobble, planks and a bed on him. His house is a safehouse: small, of the block he carries, one door, lit, two double chests, a table, three furnaces and his bed, done within 5 minutes of play by his mine; never the full house during the run. */
     private static boolean st2163(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(45100, 140, 41000);

@@ -12936,6 +12936,7 @@ public final class ClaudeLife {
     /** house_model designed (the default): his house designed for its site (Designer, BuildSpec); blueprint: the one fixed plan (the stages from before the builder keep it unless they ask). */
     public static boolean designMode(ClaudeEntity g) { return "designed".equals(g.pref("house_model", com.claudemod.entity.ClaudeSpawner.testing ? "blueprint" : "designed")); }
     private static int houseLogTick = -100000;
+    private static final java.util.Map<java.util.UUID, Integer> bedAskTick = new java.util.HashMap<>(); // his house's bed last asked for (once a minute at most while one stays to hand)
 
     /** What he carries plus what his storage chests hold, for the house pass (storage is inventory). */
     public static int haveFor(ClaudeEntity g, ServerLevel level, Item it) {
@@ -13107,7 +13108,9 @@ public final class ClaudeLife {
         List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), 16);
         if (ts.isEmpty() && h.missing.isEmpty()) { registerHouse(g, level, h); if (!h.built && h.complete(level)) { h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage{}) (ClaudeLife.hbBuild)", h, h.chestCells().size(), h.storeRoom ? ", sorted: gear by the door, then valuables, blocks, food, the rest" : ""); } return "done: my house stands (" + h.stage(level) + ")"; }
         if (ts.isEmpty()) { // the next stage needs something he hasn't got on him: out of his chests, crafted, or fetched; then back here
-            var e = h.missing.entrySet().iterator().next(); Item need = e.getKey(); int n = e.getValue();
+            java.util.Map.Entry<Item, Integer> e = null; for (var e0 : h.missing.entrySet()) { if (new ItemStack(e0.getKey()).is(ItemTags.BEDS) && bedToHand(g, level) == null) continue; e = e0; break; } // (a bed with none to hand waits for the next flock he passes: the rest of the house first, then done)
+            if (e == null) { registerHouse(g, level, h); h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house at {} is up, its bed waits: no bed or wool on him or in his chests, no sheep within 48 (or night out): the next flock he passes, not a search for wool (ClaudeLife.hbBuild)", h.centre().toShortString()); return "done: my house is up (its bed when I pass sheep: none about)"; }
+            Item need = e.getKey(); int n = e.getValue();
             String got = hbGather(g, level, h, need, n, st);
             return "my house (" + h.stage(level) + "): " + got;
         }
@@ -13178,6 +13181,20 @@ public final class ClaudeLife {
     private static final java.util.Map<java.util.UUID, Object[]> houseJobs = new java.util.HashMap<>(); // {step, the plan set on its ground}
     static double lastSiteScore = -1e9; // the last site search's best score, in seconds of his time (the price the house onto his mine's door is weighed against)
     /** The bed his house takes: the one he carries, else the colour his wool makes (his pocket's, his chest's, the sheep about; Kit.bedChoice): any bed sleeps the same. It asked for a white one whatever wool he had (stages 2066, 2067). */
+    /**
+     * Where his house's bed would come from now, or null: no bed on him or in his chests, no 3 wool of a colour on him or in a chest, no
+     * sheep within 48 (or night holds the hunt): the bed waits for the next flock he passes, never a search for wool, as the kit has it
+     * (Kit.missing). Live 17:21-17:47 12-14 World 21: "white_bed: ... collect black_wool 3, ... craft black_bed 1, craft white_bed 1",
+     * 350 blocks north and no sheep, with his diamond armor in a pile in the Nether; build_my_place queued itself behind each try.
+     */
+    public static String bedToHand(ClaudeEntity g, ServerLevel level) {
+        if (g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) > 0) return "a bed on him";
+        for (Item it : BuiltInRegistries.ITEM) if (it instanceof net.minecraft.world.item.BedItem && haveFor(g, level, it) > 0) return "a bed in his chest";
+        String wool = Kit.woolForBed(g); if (wool != null) return "3 " + wool + " wool on him";
+        if (Kit.woolStored(g) != null) return "wool in his chest";
+        int sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, g.getBoundingBox().inflate(48), s0 -> s0.isAlive() && !s0.isSheared()).size();
+        return sheep > 0 && searchNightNo(g, level) == null ? sheep + " sheep about" : null;
+    }
     static String hbBed(ClaudeEntity g) { ItemStack has = g.inventory.find(s0 -> s0.is(ItemTags.BEDS)); return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(has.isEmpty() ? Kit.bedChoice(g) : has.getItem()).getPath(); }
     /**
      * His house set onto his mine's door (the user 12-11: "he may even decide to incorporate his mine and portal into his builds"):
@@ -13292,7 +13309,11 @@ public final class ClaudeLife {
         if (!r.startsWith("done")) return "my house: " + r;
         houseJobs.remove(g.getUUID()); registerHouse(g, level, h); h.invalidate();
         if (h.complete(level)) { if (!h.built) ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage, sorted: gear by the door, then valuables, blocks, food, the rest) (ClaudeLife.hbDesigned)", h, h.chestCells().size()); h.built = true; return "done: my house stands (" + h.stage(level) + ")"; }
-        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain"))) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", hbBed(g), 1)); return "my house is up; a bed for it next"; }
+        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain"))) {
+            String src = bedToHand(g, level);
+            if (src == null) { h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house at {} is up, its bed waits: no bed or wool on him or in his chests, no sheep within 48 (or night out): the next flock he passes, not a search for wool (ClaudeLife.hbDesigned)", h.centre().toShortString()); return "done: my house is up (its bed when I pass sheep: none about)"; } // (it stands: its upkeep puts the bed in when wool or sheep come to hand; left unbuilt, his base choice queued this build again every 2 min)
+            if (!src.endsWith("sheep about")) g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", hbBed(g), 1)); // (a hunt can fail: its bed goes in with his upkeep once he carries it, never this build queued again behind each try)
+            return "my house is up; a bed for it next (" + src + ")"; }
         return "done: my house is up (" + (h.stage(level).equals("done") ? "its rooms to clear of what's left in them" : h.stage(level) + " still to come") + ")";
     }
     /** A material the house needs: out of his chests when it's there, crafted from what he has (planks from his logs, the door, the chest, the table, the furnace), else fetched by the collect/obtain skills. */
@@ -13359,6 +13380,8 @@ public final class ClaudeLife {
                 return;
             }
         }
+        if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain") || q.skill().equals("build_my_place")) && Math.abs(g.tickCount - bedAskTick.getOrDefault(g.getUUID(), -100000)) > 20 * 60) { // its bed, the moment one is to hand (the flock he passes, wool put away): got, then put in by this pass
+            String src = bedToHand(g, level); if (src != null) { bedAskTick.put(g.getUUID(), g.tickCount); g.skillQueue.addFirst(new Skills.Step("obtain", hbBed(g), 1)); ClaudeMod.LOGGER.info("[Claude life] his house at {} has no bed and one is to hand ({}): getting it (ClaudeLife.hbUpkeep)", h.centre().toShortString(), src); return; } }
         int queued = 0; for (Task t : g.tasks) if (t instanceof Task.Place || t instanceof Task.Break) queued++;
         if (queued >= 8) return;
         ServerPlayer owner = player;
@@ -13370,7 +13393,7 @@ public final class ClaudeLife {
             if (ts.isEmpty()) return; if (ts.size() > 12) ts = new ArrayList<>(ts.subList(0, 12)); }
         if (ts.isEmpty()) {
             registerHouse(g, level, h);
-            if (!h.missing.isEmpty() && g.tickCount - houseLogTick > 20 * 60 && com.claudemod.director.ClaudeLife.dayHere(level) && g.skillQueue.isEmpty() && !h.complete(level)) { houseLogTick = g.tickCount; g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); ClaudeMod.LOGGER.info("[Claude life] his house is at {}: {} missing, going on with it", h.stage(level), h.missing); return; }
+            if (!h.missing.isEmpty() && !(h.missing.keySet().stream().allMatch(it0 -> new ItemStack(it0).is(ItemTags.BEDS)) && bedToHand(g, level) == null) && g.tickCount - houseLogTick > 20 * 60 && com.claudemod.director.ClaudeLife.dayHere(level) && g.skillQueue.isEmpty() && !h.complete(level)) { houseLogTick = g.tickCount; g.skillQueue.addFirst(new Skills.Step("build_my_place", "", 1)); ClaudeMod.LOGGER.info("[Claude life] his house is at {}: {} missing, going on with it", h.stage(level), h.missing); return; }
             plantGroves(g, level, 24); // the grove: saplings he picked up go in the spots by the house (wood on tap, the user's steady supply), past a grown crown's reach of it
             return;
         }

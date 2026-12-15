@@ -1,0 +1,250 @@
+package com.claudemod.test;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Task;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+
+/** Stages 2171-2177 (his house's yard, roof and stations, the user 12-15): their own class, ClaudeBodyTest's constant pool is full. Its helpers by name. */
+final class HouseStages {
+    private HouseStages() {}
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        switch (stage[0]) {
+            case 2171: return st2171(stage, t, c, h, level, mock);
+            case 2172: return st2172(stage, t, c, h, level, mock);
+            case 2173: return st2173(stage, t, c, h, level, mock);
+            case 2174: return st2174(stage, t, c, h, level, mock);
+            case 2175: return st2175(stage, t, c, h, level, mock);
+            case 2176: return st2176(stage, t, c, h, level, mock);
+            case 2177: return st2177(stage, t, c, h, level, mock);
+            default: return false;
+        }
+    }
+    static void check(boolean ok, String what) { ClaudeBodyTest.check(ok, what); }
+    static void pass(int[] stage, int[] t, String what) { ClaudeBodyTest.pass(stage, t, what); }
+    static void s215Tick(int[] t, ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) { ClaudeBodyTest.s215Tick(t, c, level, mock, o); }
+    static com.claudemod.entity.life.HouseBlueprint s216House(ClaudeEntity c, ServerLevel level, ServerPlayer player, BlockPos o, String model) { return ClaudeBodyTest.s216House(c, level, player, o, model); }
+    static void s215Intact(ServerLevel level, ClaudeEntity c, String stageName) { ClaudeBodyTest.s215Intact(level, c, stageName); }
+    static int s215Count(ServerLevel level, java.util.Collection<BlockPos> chests, net.minecraft.world.item.Item it) { return ClaudeBodyTest.s215Count(level, chests, it); }
+    static void basePlatform(ServerLevel level, BlockPos o, int r) { ClaudeBodyTest.basePlatform(level, o, r); }
+
+    // ---- stages 2171-2175: his yard solid and level, his scaffold down, his stations in and out of his door's way (the user 12-15, World 21's house at 379,69,-258; Day to Day 12-15) ----
+    private static final java.util.List<BlockPos> s2171Crater = new java.util.ArrayList<>(), s2171Holes = new java.util.ArrayList<>(), s2171Litter = new java.util.ArrayList<>(), s2171Stations = new java.util.ArrayList<>(); private static int s2171T0;
+    /** The open cells of a list (nothing to stand on or in). */
+    private static int s2171Open(ServerLevel level, java.util.List<BlockPos> l) { int n = 0; for (BlockPos q : l) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) n++; return n; }
+    private static int s2171Standing(ServerLevel level, java.util.List<BlockPos> l) { int n = 0; for (BlockPos q : l) if (!level.getBlockState(q).isAir()) n++; return n; }
+    /** His dirt pillar `high` tall at `foot` and a bridge off its top `len` long toward `d`: on his ledger as he puts them down. */
+    private static void s2171Pillar(ClaudeEntity c, ServerLevel level, BlockPos foot, int high, net.minecraft.core.Direction d, int len) {
+        java.util.List<BlockPos> put = new java.util.ArrayList<>(); for (int y = 0; y < high; y++) put.add(foot.above(y)); for (int k = 1; k <= len; k++) put.add(foot.above(high - 1).relative(d, k));
+        for (BlockPos q : put) { level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState()); s2171Litter.add(q.immutable());
+            check(com.claudemod.entity.life.TempLedger.has(c, q), "setup: his dirt at " + q.toShortString() + " isn't on his ledger"); }
+    }
+    /** Stage 2171 (the user 12-15, World 21: "a bunch of holes around his house ... the area around his house should be solid ground", "a crafting table blocking his door, and a chest and furnace on the outside of his house", "a dirt pillar he littered right outside of his house"; his yard upkeep never ran on the dragon run, BaseYard.round was off for it): his designed house on a timed dragon run, its yard as World 21's: holes 1 to 3 deep two out of his door, a creeper's crater 3 deep on his list with 2 more dug under its middle, a shaft up out of the ground, his dirt pillar 4 high with a bridge off its top over the crater, his table in front of his door, his furnace against his front wall, his junk chest against his back wall with junk in it. A pile of his things pending: his yard waits. The pile picked up: his upkeep puts it right, every hole filled level, the pillar and bridge up, table, furnace and chest taken in, the junk in his house; his house as it was. */
+    static boolean st2171(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(46800, 140, 41000); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pile = new BlockPos(14300, 63, 9280);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (ground under the platform, as land has)
+            c.prefs.remove("house_size"); c.playerGoal = "beat the ender dragon"; c.projectOrigin = hb.centre(); c.lastStep = null; // (as World 21: a timed run, his full house from before the safehouse)
+            int y0 = hb.corner.getY(); var f = hb.facing; var side = f.getClockWise(); BlockPos d = hb.doorCell();
+            s2171Holes.clear(); s2171Crater.clear(); s2171Litter.clear(); s2171Stations.clear();
+            java.util.function.BiConsumer<BlockPos, Integer> dig = (top, n) -> { for (int k = 1; k <= n; k++) { BlockPos q = new BlockPos(top.getX(), y0 - k, top.getZ()); check(!hb.touches(q), "setup: a hole cell in his house " + q.toShortString()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2171Holes.add(q); } };
+            dig.accept(d.relative(f, 2), 3); dig.accept(d.relative(f, 2).relative(side), 1); dig.accept(d.relative(f, 2).relative(side, -1), 2); // his door's holes, two out (World 21's 385-389,-259)
+            BlockPos cc = d.relative(f, 7).relative(side, -4); // a creeper's crater 7 out, on his list as the blast left it; 2 more under its middle (World 21's north hole, 5 to 6 deep)
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int k = 1; k <= 3; k++) { BlockPos q = new BlockPos(cc.getX() + dx, y0 - k, cc.getZ() + dz); com.claudemod.director.BaseYard.craters(c).put(q, level.getBlockState(q)); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2171Holes.add(q); s2171Crater.add(q); }
+            for (int k = 4; k <= 5; k++) { BlockPos q = new BlockPos(cc.getX(), y0 - k, cc.getZ()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2171Holes.add(q); s2171Crater.add(q); }
+            BlockPos sh = d.relative(f, 6).relative(side, 4); for (int k = 1; k <= 9; k++) { BlockPos q = new BlockPos(sh.getX(), y0 - k, sh.getZ()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); if (k <= 3) s2171Holes.add(q); } // his shaft up out of the ground (World 21's 386,10..69,-262): capped, its top three filled
+            s2171Pillar(c, level, d.relative(f, 6).relative(side, -1), 4, side.getOpposite(), 3); // his dirt pillar and its bridge out over the crater (World 21's 385,69..72,-262)
+            BlockPos table = d.relative(f), furnace = d.relative(f).relative(side, 3), chest = d; while (hb.touches(chest) || hb.touches(chest.below())) chest = chest.relative(f.getOpposite()); // his table in front of his door, his furnace against his front wall, his junk chest against his back wall
+            for (BlockPos q : new BlockPos[] {table, furnace, chest}) check(!hb.touches(q), "setup: a station cell in his house " + q.toShortString());
+            level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 2 | 16); level.setBlock(furnace, Blocks.FURNACE.defaultBlockState().setValue(net.minecraft.world.level.block.AbstractFurnaceBlock.FACING, f), 2 | 16); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2 | 16);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.ROTTEN_FLESH, 8)); box.setItem(1, new ItemStack(Items.GRAVEL, 12)); }
+            c.myStations.add(table); c.myStations.add(furnace); c.myStations.add(chest); c.storageChests.add(chest); c.prefs.put("junk_chests", chest.getX() + " " + chest.getY() + " " + chest.getZ()); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
+            s2171Stations.add(table); s2171Stations.add(furnace); s2171Stations.add(chest);
+            for (var it : new net.minecraft.world.item.Item[] {Items.STONE_PICKAXE, Items.STONE_SHOVEL, Items.STONE_AXE, Items.STONE_SWORD}) c.getInventory().add(new ItemStack(it));
+            c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st0);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.DIAMOND_SWORD))));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2171: {} facing {}, door {}; {} hole cell(s), crater at {}, shaft at {}, pillar {}, table {}, furnace {}, junk chest {}", hb, f.getName(), d.toShortString(), s2171Holes.size(), cc.toShortString(), sh.toShortString(), s2171Litter.get(0).toShortString(), table.toShortString(), furnace.toShortString(), chest.toShortString());
+            s2171T0 = 0; return true;
+        }
+        if (t[0] < 20 || c.house == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 20 != 0) return true;
+        s215Intact(level, c, "2171");
+        int open = s2171Open(level, s2171Holes), litter = s2171Standing(level, s2171Litter), stations = s2171Standing(level, s2171Stations);
+        if (s2171T0 == 0) { // his things in a pile: the yard waits for them
+            check(com.claudemod.entity.life.DeathLog.next(c, level.dimension().location().getPath()) != null, "setup: his Nether pile isn't the next to go for");
+            for (Task k : c.tasks) check(!(k instanceof Task.Place pl && s2171Crater.contains(pl.pos()) || k instanceof Task.Break br && s2171Stations.contains(br.pos())), "his pile pending and his yard's work went first: " + k);
+            check(s2171Open(level, s2171Crater) == s2171Crater.size() && stations == 3, "his pile pending and his yard's crater or stations were seen to: " + s2171Open(level, s2171Crater) + " of " + s2171Crater.size() + " crater cells open, " + stations + " of 3 stations");
+            if (t[0] >= 400) { com.claudemod.entity.life.DeathLog.reset(c); s2171T0 = t[0]; ClaudeMod.LOGGER.info("[Claude test] stage 2171: his pile picked up at tick {}", t[0]); }
+            return true;
+        }
+        int flesh = s215Count(level, c.house.chestCells(), Items.ROTTEN_FLESH) + c.inventory.count(s -> s.is(Items.ROTTEN_FLESH));
+        if (idle && open == 0 && litter == 0 && stations == 0 && flesh >= 8) { pass(stage, t, "his yard put right on his dragon run once his pile was picked up: " + s2171Holes.size() + " hole cell(s) filled level (his door's, the crater and under it, his shaft's top), his pillar and bridge up, his table, furnace and junk chest in, the junk in his house; his house as it was (" + (t[0] - s2171T0) + " ticks)"); c.playerGoal = ""; c.prefs.remove("junk_chests"); return true; }
+        if (t[0] - s2171T0 > 20 * 360) check(false, "6 min after his pile and his yard isn't right: " + open + " of " + s2171Holes.size() + " hole cell(s) open (" + s2171Holes.stream().filter(q -> level.getBlockState(q).getCollisionShape(level, q).isEmpty()).limit(4).map(BlockPos::toShortString).toList() + "), " + litter + " of " + s2171Litter.size() + " pillar/bridge block(s) standing, " + stations + " of 3 stations out, rotten flesh in his house or pack " + flesh + "/8; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    /** Stage 2172 (the user 12-15, World 21 16:50: "3 smelt jobs for one furnace: his table down at 389, 69, -258", one in front of his door at 389, 69, -257, and it stood there as his base's for good: "a crafting table blocking his door"): his house stands (its own table in it), him two out of its door with blocks on his other three sides, a table to set down for a craft. It goes down out of the way to his door, and on his ledger as for now: his house has its own. */
+    static boolean st2172(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(46900, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] != 10) return true;
+        var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+        c.projectOrigin = hb.centre(); c.playerGoal = "beat the ender dragon";
+        var f = hb.facing; var side = f.getClockWise(); BlockPos d = hb.doorCell(), at = d.relative(f, 2);
+        java.util.List<BlockPos> walls = new java.util.ArrayList<>(); for (BlockPos q : new BlockPos[] {at.relative(f), at.relative(side), at.relative(side.getOpposite())}) for (int y = 0; y < 2; y++) { level.setBlock(q.above(y), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); walls.add(q.above(y)); } // (his only free cell a block off: the one between him and his door)
+        c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE));
+        c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, f.getOpposite().toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        BlockPos got;
+        try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("placeNextTo", ClaudeEntity.class, ServerLevel.class, net.minecraft.world.item.Item.class); m.setAccessible(true); got = (BlockPos) m.invoke(null, c, level, Items.CRAFTING_TABLE); }
+        catch (ReflectiveOperationException ex) { throw new AssertionError("placeNextTo: " + ex); }
+        check(got != null, "no spot in reach for his table at all");
+        if (got != null) {
+            boolean inWay = (got.getX() == d.getX() + f.getStepX() && got.getZ() == d.getZ() + f.getStepZ()) || (got.getX() == at.getX() && got.getZ() == at.getZ()) || (got.getX() == d.getX() - f.getStepX() && got.getZ() == d.getZ() - f.getStepZ());
+            check(!inWay, "his table went down at " + got.toShortString() + ", in the way to his door at " + d.toShortString() + " (World 21's at his door)");
+            var e = com.claudemod.entity.life.TempLedger.entry(c, got);
+            check(e != null, "his table at " + got.toShortString() + " by his house (which has its own table) isn't on his ledger: it stays for good, as World 21's did");
+            if (!inWay && e != null) pass(stage, t, "his table down at " + got.toShortString() + ", out of the way to his door at " + d.toShortString() + ", on his ledger as " + e.why + ": for now, his house has its own");
+            level.setBlock(got, Blocks.AIR.defaultBlockState(), 2 | 16); c.myStations.remove(got); c.tempStations.remove(got); com.claudemod.entity.life.TempLedger.book(c).remove(got);
+        }
+        for (BlockPos q : walls) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        c.playerGoal = "";
+        return true;
+    }
+    /** A design's chimney read: its top over the ridge, its foot one course under it (not the eave). Null: right; else what's wrong. */
+    private static String s2173Chimney(com.google.gson.JsonObject spec) {
+        var plan = com.claudemod.entity.life.BuildSpec.compile(spec); int ridge = Integer.MIN_VALUE;
+        for (var cl : plan.cells()) if (cl.role().equals("roof")) ridge = Math.max(ridge, cl.at().getY());
+        BlockPos top = null; for (var cl : plan.cells()) if (!cl.role().equals("roof") && (top == null || cl.at().getY() > top.getY())) top = cl.at();
+        if (top == null || top.getY() <= ridge) return "nothing stands over the roof's ridge at y " + ridge + " (its highest other block at " + (top == null ? "-" : top.toShortString()) + ")";
+        final BlockPos tp = top; int foot = tp.getY(); for (var cl : plan.cells()) if (cl.at().getX() == tp.getX() && cl.at().getZ() == tp.getZ() && !cl.role().equals("roof") && cl.state().equals(plan.cells().stream().filter(c0 -> c0.at().equals(tp)).findFirst().get().state())) foot = Math.min(foot, cl.at().getY());
+        if (foot < ridge - 1) return "its foot at y " + foot + " is down the slope by the eave (the ridge at " + ridge + "): a stack at the roof's edge";
+        return null;
+    }
+    /** Stage 2173 (the user 12-15, World 21: "a pillar of cobble that i initially though was a chimney but is probably just a cobble pillar coming out of his roof"; his house's chimney stood on the roof's eave course in a stair's place, 2 up, under the ridge): a house drawn with a chimney, both forms, has it up through the slope by the ridge and over the ridge; and a saved design with World 21's eave stub is drawn that way when his house loads. */
+    static boolean st2173(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47000, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] != 10) return true;
+        basePlatform(level, o, 20);
+        var site = com.claudemod.entity.life.Designer.site(c, level, o, 9, 12); StringBuilder said = new StringBuilder(); String bad = null;
+        for (String form : new String[] {"long", "wide"}) {
+            var ask = new java.util.LinkedHashMap<String, String>(java.util.Map.of("chimney", "yes", "bed", "white_bed")); if (form.equals("wide")) ask.put("form", "wide");
+            String why = s2173Chimney(com.claudemod.entity.life.Designer.house(site, ask)); said.append(form).append(": ").append(why == null ? "right" : why).append("; "); if (why != null && bad == null) bad = form + ": " + why;
+        }
+        var old = com.claudemod.entity.life.Designer.house(site, new java.util.LinkedHashMap<>(java.util.Map.of("chimney", "yes", "bed", "white_bed", "form", "wide")));
+        for (var e0 : old.getAsJsonArray("ops")) { var op = e0.getAsJsonObject(); if (!"chimney".equals(op.get("op").getAsString())) continue; var a = op.getAsJsonArray("from"); int x = a.get(0).getAsInt(), y = a.get(1).getAsInt(), z = a.get(2).getAsInt(); // (World 21's: a base fill at the front eave, 2 up)
+            var fr = new com.google.gson.JsonArray(); fr.add(x); fr.add(y); fr.add(z - 1); var to = new com.google.gson.JsonArray(); to.add(x); to.add(y + 2); to.add(z - 1); op.addProperty("op", "fill"); op.add("from", fr); op.add("to", to); }
+        String oldWhy = s2173Chimney(old.deepCopy()); check(oldWhy != null, "setup: World 21's eave stub reads as a chimney: " + said);
+        var loaded = com.claudemod.entity.life.HouseBlueprint.fromNbt(com.claudemod.entity.life.HouseBlueprint.designed(old, o, net.minecraft.core.Direction.NORTH).toNbt()); // (saved and loaded, as his house is)
+        String newWhy = loaded.design == null ? "no design after loading" : s2173Chimney(loaded.design);
+        check(bad == null, "a new house's chimney, " + bad);
+        check(newWhy == null, "World 21's saved design (" + oldWhy + "), loaded: " + newWhy);
+        if (bad == null && newWhy == null) pass(stage, t, "a chimney through the slope by the ridge and over it, the long house and the wide one; World 21's eave stub (" + oldWhy + ") drawn so when his house loads");
+        return true;
+    }
+    /** Stage 2174 (World 21 05:00-20:00 12-14: his dirt pillar 385,69..72,-262 by his door "left standing" 15 h: his ledger held every block of his within 16 of a house that wasn't complete as its build's scaffold, build or no build on, and his house waited on its bed all day): his house up, its bed not in and none to hand, no build on, his dirt pillar 4 high 6 out of his door, him idle by it with no job. His ledger's own tidy takes it up. */
+    static boolean st2174(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47100, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            level.setBlock(hb.bedHead(), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(hb.bedFoot(), Blocks.AIR.defaultBlockState(), 2 | 16); c.lastStep = null; c.lastSkillLine = null; c.playerGoal = "";
+            check(!hb.complete(level), "setup: his house reads complete without its bed");
+            s2171Litter.clear(); s2171Pillar(c, level, hb.doorCell().relative(hb.facing, 6), 4, hb.facing.getClockWise(), 0);
+            c.getInventory().add(new ItemStack(Items.STONE_SHOVEL));
+            return true;
+        }
+        if (t[0] < 20 || t[0] % 20 != 0 || c.house == null) return true;
+        int up = s2171Standing(level, s2171Litter);
+        if (up == 0) { pass(stage, t, "his dirt pillar by his house (which waits on its bed, no build on) taken up by his ledger's own tidy (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 120) { var e = com.claudemod.entity.life.TempLedger.entry(c, s2171Litter.get(0)); check(false, "2 min and " + up + " of his 4 pillar blocks by his house still stand (ledger: " + (e == null ? "off it" : e.why + (e.blocked.isEmpty() ? "" : ", " + e.blocked)) + "); tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine); }
+        return true;
+    }
+    private static BlockPos s2175Dug; private static boolean s2175Seen;
+    /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    static boolean st2175(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47200, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; for (var it : new net.minecraft.world.item.Item[] {Items.STONE_SHOVEL, Items.STONE_PICKAXE}) c.getInventory().add(new ItemStack(it)); c.getInventory().add(new ItemStack(Items.DIRT, 16));
+            var f = hb.facing; var side = f.getClockWise(); BlockPos d = hb.doorCell(), a = d.relative(f, 5).relative(side, -2), b = d.relative(f, 5).relative(side, 2);
+            java.util.List<BlockPos> mound = new java.util.ArrayList<>(); for (int k = -3; k <= 3; k++) for (int y = 0; y < 2; y++) { BlockPos q = d.relative(f, 5 + k).above(y); level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2 | 16); mound.add(q); } // (across his way from a to b, its ends open)
+            var plan = com.claudemod.entity.nav.ActionPath.plan(c, level, a, b, 0.9, true, 6000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, null, c.tickCount);
+            check(plan != null, "no way at all from " + a.toShortString() + " to " + b.toShortString());
+            if (plan != null) check(plan.digs() == 0, "his walk across his yard from " + a.toShortString() + " to " + b.toShortString() + " digs " + plan.digs() + " block(s) of his yard (a way round it: " + plan.walks() + " walks in the plan): " + plan.acts().stream().filter(x -> x instanceof com.claudemod.entity.nav.ActionPath.Act.Dig).limit(3).toList());
+            ClaudeMod.LOGGER.info("[Claude test] stage 2175: the walk across his yard: {}", plan == null ? "none" : plan.digs() + " dig(s), " + plan.puts() + " put(s), " + plan.walks() + " walk(s)");
+            for (BlockPos q : mound) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            s2175Seen = false; s2175Dug = d.relative(f, 2).below(); c.tasks.add(new Task.Break(s2175Dug)); c.tasks.add(new Task.Pickup(40));
+            return true;
+        }
+        if (t[0] < 20 || c.house == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 20 != 0) return true;
+        boolean open = level.getBlockState(s2175Dug).getCollisionShape(level, s2175Dug).isEmpty();
+        if (open && !s2175Seen) { s2175Seen = true; check(com.claudemod.director.BaseYard.craters(c).containsKey(s2175Dug), "the ground he dug in his yard at " + s2175Dug.toShortString() + " isn't on his list to fill back"); }
+        if (s2175Seen && !open && idle) { pass(stage, t, "his walk round the mound in his yard, no digs; the block he dug two out of his door on his list and filled back by his upkeep (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 120) check(false, "2 min and the cell he dug two out of his door at " + s2175Dug.toShortString() + " is " + (open ? "open (" + (com.claudemod.director.BaseYard.craters(c).containsKey(s2175Dug) ? "on his list" : "not on his list") + ")" : "filled") + "; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    /** Stage 2176 (practice copy 14:34:23-26 12-15: his way out bent through his roof at 382,73,-252, and its put-back, the roof's spruce stair, "gave up ... where he stands: never a block under himself", dropped for good: a hole in his roof): his house stands, a stair of its back slope's second course gone, him on the stair below it with his body over its cell, its put-back queued, then his walk on along the roof. The stair goes back in after his next step. */
+    static boolean st2176(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47300, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            var plan = hb.plan(); BlockPos ctr = hb.centre(); s2176R = null; net.minecraft.core.Direction back = null; // (a stair on a slope's second course from its eave, whichever way his roof's slopes face)
+            for (var e : plan.entrySet()) { BlockPos r = e.getKey(); if (!(e.getValue().getBlock() instanceof net.minecraft.world.level.block.StairBlock) || hb.roleAt(r) != com.claudemod.entity.life.HouseBlueprint.Role.ROOF) continue;
+                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos n = r.relative(d); var below = plan.get(n.below());
+                    if (below == null || !(below.getBlock() instanceof net.minecraft.world.level.block.StairBlock) || plan.containsKey(n) || plan.containsKey(n.above()) || plan.get(r.relative(d, 2).below(2)) == null) continue; // (the stair under him, the eave's below that)
+                    boolean walk = true; for (int s0 : new int[] {2, -2}) { var qb = plan.get(n.relative(d.getClockWise(), s0).below()); if (qb == null || !(qb.getBlock() instanceof net.minecraft.world.level.block.StairBlock)) walk = false; } if (!walk) continue; // (his walk on along the roof: stairs under it)
+                    if (s2176R == null || Math.abs(r.getX() - ctr.getX()) + Math.abs(r.getZ() - ctr.getZ()) < Math.abs(s2176R.getX() - ctr.getX()) + Math.abs(s2176R.getZ() - ctr.getZ())) { s2176R = r.immutable(); back = d; } } }
+            check(s2176R != null, "setup: no stair on the second course of a slope of his roof"); if (s2176R == null) return true;
+            var side = back.getClockWise();
+            BlockPos r = s2176R, n = r.relative(back); var want = plan.get(r); var item = want.getBlock().asItem();
+            level.setBlock(r, Blocks.AIR.defaultBlockState(), 2 | 16); c.getInventory().add(new ItemStack(item, 4)); c.playerGoal = "";
+            c.teleportTo(level, n.getX() + 0.5 - back.getStepX() * 0.25, n.getY(), n.getZ() + 0.5 - back.getStepZ() * 0.25, back.toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c); // (his body over the edge of its cell, as live)
+            c.tasks.clear(); c.tasks.add(new Task.Place(r, item, null, want)); c.tasks.add(new Task.GoTo(n.relative(side, 2), 0.6));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2176: his roof's stair at {} gone, him at {} (box {}), its put-back then a walk to {}", r.toShortString(), c.position(), c.getBoundingBox(), n.relative(side, 2).toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2176R == null || t[0] % 10 != 0) return true;
+        boolean in = level.getBlockState(s2176R).getBlock() instanceof net.minecraft.world.level.block.StairBlock;
+        if (in) { pass(stage, t, "his roof's stair at " + s2176R.toShortString() + " back in after his step off its cell (" + t[0] + " ticks)"); c.tasks.clear(); return true; }
+        if (t[0] > 20 * 40) check(false, "40 s and the stair he stood over at " + s2176R.toShortString() + " isn't back in his roof: " + level.getBlockState(s2176R).getBlock().getName().getString() + "; tasks " + c.tasks + " now " + c.currentTask);
+        return true;
+    }
+    private static BlockPos s2176R;
+    /** Stage 2177 (practice copy 14:34:24-25 12-15: "cobblestone at 382, 70, -252 is in a cell of one of his builds ... not booked as temporary"; World 21's save has landings of his mine in his house's room over his chests, 383,70,-252 among them, and the cobble of his climb beside it read as a patch of his mine and stayed): his house stands with a landing of his mine recorded in its room over a chest, as World 21's save has; he puts cobble in the room's air beside it. It goes on his ledger as temporary. */
+    static boolean st2177(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47400, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] != 10) return true;
+        var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+        BlockPos land = null, put = null;
+        for (BlockPos ch : hb.chestCells()) { BlockPos a = ch.above(); if (hb.roleAt(a) != com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) continue;
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos q = a.relative(d); if (hb.roleAt(q) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && level.getBlockState(q).isAir() && level.getBlockState(q.below()).isAir()) { land = a; put = q; break; } }
+            if (put != null) break; }
+        check(put != null, "setup: no room air beside the air over a chest of his house"); if (put == null) return true;
+        c.landingCells.add(land);
+        level.setBlock(put, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, put, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState());
+        var e = com.claudemod.entity.life.TempLedger.entry(c, put);
+        check(e != null, "his cobble at " + put.toShortString() + " in his house's room, a landing of his mine recorded beside it at " + land.toShortString() + ", isn't on his ledger: it stays for good, as the practice copy's climb out to his roof did");
+        if (e != null) pass(stage, t, "his cobble in his house's room at " + put.toShortString() + " on his ledger as " + e.why + ", the mine's landing beside it at " + land.toShortString() + " or not");
+        c.landingCells.remove(land); level.setBlock(put, Blocks.AIR.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.book(c).remove(put);
+        return true;
+    }
+}

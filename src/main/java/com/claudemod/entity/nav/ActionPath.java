@@ -548,6 +548,7 @@ public final class ActionPath {
         final ClaudeEntity g; final ServerLevel level; final boolean canPlace; final Mode mode; final Map<BlockPos, Integer> failedAt; final int now;
         final net.minecraft.server.level.ServerPlayer owner;
         final boolean bp, house;
+        final int[] yardBox; final int yardY; // his house's footprint and floor level: digs in his yard's ground are dear (the user 12-15: what he digs there he must fill back)
         final java.util.Set<BlockPos> reserved = new java.util.HashSet<>(); // cells another job of his fills (a replant's stump, a patch): never a block of the walk's put down in one (05:26 a step went on the stump the sapling was for)
         List<net.minecraft.world.phys.Vec3> avoid = List.of();
         // the shooters and swordsmen he knows of, priced into every cell (D2D 11-09, the rods priority: walks through the fortress took 48 blaze
@@ -627,6 +628,7 @@ public final class ActionPath {
             this.owner = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
             this.bp = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
             this.house = com.claudemod.director.ClaudeLife.houseMode(g) && g.house != null;
+            { int[] yb = null; int yy = 0; if (this.house && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && level.isLoaded(g.house.centre())) { yb = g.house.box(); yy = g.house.design != null ? g.house.corner.getY() : g.house.origin.getY(); } this.yardBox = yb; this.yardY = yy; }
             for (Task t0 : g.tasks) { if (t0 instanceof Task.Place pl && pl.item().builtInRegistryHolder().is(net.minecraft.tags.ItemTags.SAPLINGS)) reserved.add(pl.pos()); else if (t0 instanceof Task.Replant rp) reserved.add(rp.pos()); } // (a replant's cell; a tree's base while it's being chopped is the chop's own, and a queued block's cell may be the very block the walk puts down: the chop's towers went short when those were refused)
             reserved.addAll(com.claudemod.director.ClaudeLife.replantDue());
         }
@@ -733,6 +735,7 @@ public final class ActionPath {
             boolean shellCut = mode == Mode.MAY_DIG && bp && g.blueprint.isShell(p);
             if (shellCut) sec += com.claudemod.entity.life.Weights.w("route.shell_cut_s", 1); // (its real cost: the block put back behind him and a little; priced at 9 + 4 beside his build, two cells read as 27 s and the search ran out of budget before it, stage 935) // a cut through his mine's wall, put back once he's past (tasks): dear, never banned (reviews 24, 107, 229 11-07: a 105-walk way round for one stone of his wall, a 3000-node search for a 1-block step, the bend pass doing it after)
             if (besideHisBuild(p) && !shellCut) sec += 4; // a one-wide cut along his mine or house: dear, not forbidden
+            if (yardBox != null && p.getY() >= yardY - 6 && p.getY() <= yardY + 1 && p.getX() >= yardBox[0] - 12 && p.getX() <= yardBox[2] + 12 && p.getZ() >= yardBox[1] - 12 && p.getZ() <= yardBox[3] + 12 && !com.claudemod.entity.life.TempLedger.has(g, p) && !hisBuild(p)) sec += com.claudemod.entity.life.Weights.w("route.yard_dig_s", 6); // his yard's ground: a hole by his house to fill back after (the user 12-15, World 21's holes by his door): dear, never banned
             if (s.is(net.minecraft.tags.BlockTags.GUARDED_BY_PIGLINS)) sec += 15 * com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(p).inflate(16), m -> m.isAlive()).size(); // gold ore, gilded blackstone, a chest with piglins about: they turn on him, a fight priced in (review-45; a cost, not a ban)
             if (bend != null) { bent.put(p.immutable(), bend); sec += 9; } // (a bent rule: the dearest dig, the plan that bends the fewest)
             if (mode == Mode.MAY_CUT_NOOK && com.claudemod.director.ClaudeLife.nookShell(g, p)) sec += 9; // (his nook's shell: the dearest dig, only where nothing else gets there)

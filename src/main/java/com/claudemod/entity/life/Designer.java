@@ -66,6 +66,18 @@ public final class Designer {
     static void op(JsonArray ops, String op, int x0, int y0, int z0, int x1, int y1, int z1, String block, String type, String facing) {
         JsonObject o = new JsonObject(); o.addProperty("op", op); o.add("from", xyz(x0, y0, z0)); o.add("to", xyz(x1, y1, z1)); o.addProperty("block", block); o.addProperty("type", type); o.addProperty("facing", facing); ops.add(o);
     }
+    /** A design from before the chimney cleared the roof: a 1x1 "base" column standing on the roof's eave course, 2 up (a stub at the roof's edge in a stair's place that reads as a pillar, World 21: the user 12-15, "a pillar of cobble ... coming out of his roof") becomes a chimney op (BuildSpec.chimney: up the slope, one over the ridge). Whether it changed. */
+    public static boolean upgrade(JsonObject spec) {
+        if (spec == null || !spec.has("ops") || !spec.get("ops").isJsonArray()) return false;
+        Integer roofY = null; for (var e : spec.getAsJsonArray("ops")) { JsonObject o = e.getAsJsonObject(); if (o.has("op") && "roof".equals(o.get("op").getAsString()) && o.has("from") && o.get("from").isJsonArray()) roofY = o.getAsJsonArray("from").get(1).getAsInt(); }
+        if (roofY == null) return false; boolean changed = false;
+        for (var e : spec.getAsJsonArray("ops")) { JsonObject o = e.getAsJsonObject();
+            if (!o.has("op") || !"fill".equals(o.get("op").getAsString()) || !o.has("block") || !"base".equals(o.get("block").getAsString()) || !o.has("from") || !o.has("to") || !o.get("from").isJsonArray() || !o.get("to").isJsonArray()) continue;
+            JsonArray a = o.getAsJsonArray("from"), b = o.getAsJsonArray("to");
+            if (a.size() < 3 || b.size() < 3 || a.get(0).getAsInt() != b.get(0).getAsInt() || a.get(2).getAsInt() != b.get(2).getAsInt() || a.get(1).getAsInt() != roofY || b.get(1).getAsInt() <= roofY) continue;
+            o.addProperty("op", "chimney"); o.add("to", a.deepCopy()); changed = true; }
+        return changed;
+    }
     static JsonArray palette(Map<String, String> p) { JsonArray a = new JsonArray(); for (var e : p.entrySet()) { JsonObject o = new JsonObject(); o.addProperty("role", e.getKey()); o.addProperty("block", e.getValue()); a.add(o); } return a; }
 
     /**
@@ -154,7 +166,7 @@ public final class Designer {
             op(ops, "set", w - 2, h - 1, rooms + 2, w - 2, h - 1, rooms + 2, "wall_torch[facing=west]", "light", ""); }
         op(ops, "roof", 0, h, 0, w - 1, h, back, "roof", form + (mine > 0 ? ":0" : ""), mine > 0 && !form.equals("flat") ? "z" : "");
         if (mine > 0 && ask.containsKey("mine_h") && Integer.parseInt(ask.get("mine_h")) > h) op(ops, "clear", mid - mine / 2, h, back, mid - mine / 2 + mine - 1, Integer.parseInt(ask.get("mine_h")) - 1, back, "", "", ""); // the opening as tall as his mine's walk: the gable over it would stand in the walk's own headroom (his mine's rounds asked to dig it, his house refused: a conflict every round, stage 2059) // (taking in the mine's door: no overhang, so nothing of it lies over the mine's arch; its ridge front to back)
-        if (chimney) op(ops, "fill", w - 1, h, living - 3, w - 1, h + (form.equals("flat") ? 1 : 2), living - 3, "base", "", ""); // over the furnace, up through the eave
+        if (chimney) op(ops, "chimney", w - 2, h, living - 3, w - 2, h, living - 3, "base", "", ""); // over the furnace, up the roof's slope to clear its ridge (BuildSpec.chimney)
         op(ops, "bed", 1, 0, living - 3, 1, 0, living - 3, "", "", "back");
         op(ops, "table", w - 2, 0, living - 2, w - 2, 0, living - 2, "", "", "");
         op(ops, "furnace", w - 2, 0, living - 3, w - 2, 0, living - 3, "", "", "left");
@@ -189,7 +201,7 @@ public final class Designer {
         else op(ops, "door", mid, 0, 0, mid, 0, 0, "door", "", "front");
         if (!"no".equals(ask.get("windows"))) { for (int[] wv : new int[][] {{0, 3}, {W - 1, 3}, {sx + sw / 2, 0}, {mid, back}}) op(ops, "window", wv[0], wy, wv[1], wv[0], wy, wv[1], "window", "", ""); }
         op(ops, "roof", 0, h, 0, W - 1, h, back, "roof", form, "");
-        if (chimney) op(ops, "fill", lw - 2, h, 0, lw - 2, h + (form.equals("flat") ? 1 : 2), 0, "base", "", ""); // over the furnace, up through the front eave
+        if (chimney) op(ops, "chimney", lw - 2, h, 1, lw - 2, h, 1, "base", "", ""); // over the furnace, up the roof's slope to clear its ridge (BuildSpec.chimney)
         op(ops, "chest", 1, 0, 1, 1, 0, 2, "", "gear", "right");
         op(ops, "bed", 1, 0, back - 2, 1, 0, back - 2, "", "", "back");
         op(ops, "furnace", lw - 2, 0, 1, lw - 2, 0, 1, "", "", "left");

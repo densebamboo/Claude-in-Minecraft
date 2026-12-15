@@ -101,6 +101,23 @@ public final class TempLedger {
     public static Entry entry(ClaudeEntity g, BlockPos p) { return book(g).get(p); }
     public static boolean has(ClaudeEntity g, BlockPos p) { return book(g).containsKey(p); }
 
+    /** His temporary blocks standing where {@code where} says (his block still in the cell, none of the cover he's in), stations aside (their jobs take them back). */
+    public static List<BlockPos> standing(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockPos> where) {
+        List<BlockPos> out = new ArrayList<>();
+        for (Entry e : book(g).values()) if (where.test(e.pos) && level.isLoaded(e.pos) && !e.why.equals("craft table") && !e.why.equals("furnace") && !level.getBlockState(e.pos).canBeReplaced() && his(level, e) && !g.coverCell(e.pos)) out.add(e.pos);
+        return out;
+    }
+    /** Those of them that hold back no water or lava, top down, at most max: their breaks queued, a pickup after. How many. */
+    public static int takeDown(ClaudeEntity g, ServerLevel level, List<BlockPos> cells, int max) {
+        List<BlockPos> l = new ArrayList<>(cells); l.sort(Comparator.comparingInt((BlockPos p) -> -p.getY())); int n = 0;
+        for (BlockPos p : l) { if (n >= max) break; Entry e = book(g).get(p);
+            boolean fluid = false; for (Direction d : Direction.values()) if (d != Direction.DOWN && !level.getFluidState(p.relative(d)).isEmpty()) fluid = true;
+            if (fluid || Watchdog.off(g, new Task.Break(p)) || g.attempts.skipped(Attempts.Kind.BREAK, p, g.tickCount, 20 * 60) || g.tasks.contains(new Task.Break(p))) continue;
+            int q0 = g.tasks.size(); g.tasks.add(new Task.Break(p)); if (g.tasks.size() == q0) continue; if (e != null) { e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); } n++; } // (one the queue's gate turned away isn't counted)
+        if (n > 0) g.tasks.add(new Task.Pickup(80));
+        return n;
+    }
+
     static String cap(String s) { if (s == null) return ""; s = s.replace('\n', ' '); return s.length() > 120 ? s.substring(0, 117) + "..." : s; }
     static String task(Object t) { if (t == null) return "none"; String s = t.toString(); return s.replace("BlockPos{x=", "").replace(", y=", ",").replace(", z=", ",").replace("}", ""); }
     static String stepOf(ClaudeEntity g) { var s = g.lastStep; return s == null ? "none" : s.skill() + (s.target() == null || s.target().isBlank() ? "" : " " + s.target()) + (s.count() > 1 ? " x" + s.count() : ""); }
@@ -126,6 +143,7 @@ public final class TempLedger {
 
     /** Part of one of his builds (or a station at his base): never temporary. */
     public static boolean hisBuild(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        if (g.house != null && g.house.roleAt(p) == HouseBlueprint.Role.INTERIOR && (g.house.design == null || g.house.plan().get(p) == null || g.house.plan().get(p).isAir())) return false; // his house's room air: a block he puts there is for now (his climb inside it), whatever else claims the cell (World 21's save had his mine's landings over his chests: the cobble of his climb out to his roof read as a mine patch and stayed, practice copy 14:34:24 12-15)
         if (WatchBuild.ownsCell(g, p)) return true; // a learned build going up (or done): its blocks stay
         boolean walkway = g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isWalk(p) || g.mineCells.contains(p) || g.landingCells.contains(p); // the mine's walkway is kept open: a block put in it (a pillar to a drop, live 03:18 11-10, D2D review 36) blocks his own tunnel, never a patch
         if (g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p) && !walkway) return true;
@@ -149,6 +167,7 @@ public final class TempLedger {
     /** What a block he just put down is for, or null if it's no temporary block of his. */
     static String classify(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState placed, BlockState replaced) {
         if (!replaced.getFluidState().isEmpty()) return null; // a plug (into water or lava): it stays
+        if (g.currentTask instanceof Task.Place pf && pf.pos().equals(p) && ClaudeEntity.originOf(pf).startsWith("BaseYard.fill")) return null; // his yard's hole filled: the ground made good, no temporary block (it was booked "step" and "bridge", for his ledger to dig back out)
         if (hisBuild(g, level, p)) { ClaudeMod.LOGGER.info("[Claude temp] {} at {} is in a cell of one of his builds (mine, house, nook, farm, a build's record): not booked as temporary (TempLedger.classify)", name(placed), p.toShortString()); return null; } // (said: this skip was silent, and a stale build record hid two blocks of litter)
         { String by0 = Consent.theirStepNames(g, p); if (by0 != null) { Consent.placedByWord(g, p, by0); return null; } } // their step named this cell (place_at x y z): theirs to keep, never temporary
         if (g.commandActive && g.lastStep != null && g.lastStep.skill().equals("place")) return null; // they asked for it there ("put a table here"): theirs to keep, no temporary block
@@ -156,7 +175,7 @@ public final class TempLedger {
         if (b instanceof CraftingTableBlock || b instanceof AbstractFurnaceBlock) {
             if ("no".equals(g.pref("pick_up_stations", "yes"))) return null;
             boolean another = g.myStations.stream().anyMatch(q -> !q.equals(p) && q.distSqr(p) <= 24 * 24 && level.isLoaded(q) && level.getBlockState(q).is(b));
-            if (ClaudeLife.baseArea(g, p) && !another) return null; // his base's station
+            if (ClaudeLife.baseArea(g, p) && !another && !(g.house != null && g.house.offBox(p) <= 12 && g.house.roleAt(p) == null && com.claudemod.director.BaseYard.houseHas(g, level, b))) return null; // his base's station (one set down by his house, which has its own of the kind, is for now: the user 12-15, World 21's table left in front of his door)
             return b instanceof CraftingTableBlock ? "craft table" : "furnace";
         }
         if (b instanceof TorchBlock || b == Blocks.LANTERN) return ClaudeLife.baseArea(g, p) || !level.canSeeSky(p) ? null : "light"; // (a torch down a cave is a way-mark: it stays)
@@ -282,7 +301,7 @@ public final class TempLedger {
                 break;
             default: break;
         }
-        if (g.house != null && g.house.centre().distSqr(p) <= 16 * 16 && !g.house.complete(level)) return false; // his house going up: its scaffold is the build's
+        if (g.house != null && g.house.centre().distSqr(p) <= 16 * 16 && level.isLoaded(g.house.centre()) && com.claudemod.director.BaseYard.building(g, level)) return false; // his house going up: its scaffold is the build's while the build is on (it was "while the house isn't complete": a house waiting on its bed held every block of his round it, World 21's dirt pillar by his door 15 h; Day to Day 12-15)
         if (g.currentTask instanceof Task.Pillar || g.currentTask instanceof Task.ChopTree || g.currentTask instanceof Task.FinishTree || g.tasks.stream().anyMatch(t -> t instanceof Task.ChopTree || t instanceof Task.FinishTree || t instanceof Task.Pillar)) return false; // the chop's tower is the chop's
         BlockPos f = g.blockPosition();
         if (!feetOk && p.getX() == f.getX() && p.getZ() == f.getZ() && p.getY() < f.getY()) return false; // under his feet: down it first (the tick's own rule), not a break from up there

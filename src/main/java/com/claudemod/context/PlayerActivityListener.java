@@ -44,6 +44,7 @@ public final class PlayerActivityListener {
             if (p instanceof ClaudeEntity gb) com.claudemod.entity.life.Watchdog.brokeOwn(gb, pos, e.getState()); // (the bug log: place-break, bare hands)
             try { PlayerTrace.block(p, "break", blockId, pos); } catch (NoClassDefFoundError ignored) {} // (the recorder class arrives with a relaunch; a hot-swapped listener must not blow up before it)
             if (!ClaudeEntity.isClaude(p) && p.level() instanceof ServerLevel slw) com.claudemod.entity.life.WatchBuild.userBroke(p, slw, pos, e.getState()); if (!ClaudeEntity.isClaude(p) && p.level() instanceof ServerLevel slc) com.claudemod.entity.life.CopyMode.userBroke(p, slc, pos, e.getState()); // (showing him: learned if he saw it) // (a build he's watching: learned if he saw it go)
+            if (p instanceof ClaudeEntity gy && p.level() instanceof ServerLevel sly) com.claudemod.director.BaseYard.dug(gy, sly, pos, e.getState()); // (his yard's ground he dug: on his list to fill back; before the ledger's own record goes)
             if (p.level() instanceof ServerLevel sl1) com.claudemod.entity.life.TempLedger.brokenBy(p, sl1, pos); // one of his temporary blocks back up (his after-record)
         }
     }

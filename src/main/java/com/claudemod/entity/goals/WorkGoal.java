@@ -3522,6 +3522,20 @@ public class WorkGoal extends Goal {
         return true;
     }
     private boolean exit(String why) { exitWhy = why; return true; }
+    private java.util.Map<BlockPos, Integer> keptPuts; // (fields added live start null)
+    /** A block of his own build (his house's, his mine's, or one with its planned state) he can't put in because he stands over its cell with no floor beside it to step out to: kept, behind his next step off it, once in 30 s (dropped, it left a hole in his roof: practice copy 14:34:26 12-15, his roof's stair, his way's patch-back, refused while he stood on the stairs by it). Whether it was kept. */
+    private boolean keptPut(Task.Place t, BlockPos pos) {
+        boolean his = t.want() != null || g.house != null && g.house.touches(pos) || g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(pos);
+        if (!his) return false;
+        if (keptPuts == null) keptPuts = new java.util.HashMap<>(); Integer last = keptPuts.get(pos); if (last != null && g.tickCount - last >= 0 && g.tickCount - last < 20 * 30) return false;
+        java.util.List<Task> head = new java.util.ArrayList<>(); Task mv = null;
+        while (!g.tasks.isEmpty()) { Task k = g.tasks.pollFirst(); if (k instanceof Task.GoTo || k instanceof Task.Leap || k instanceof Task.Pillar) { mv = k; break; } head.add(k); }
+        if (mv == null) { for (int i = head.size() - 1; i >= 0; i--) g.tasks.addFirst(head.get(i)); return false; } // (no step of his queued: nothing to put it behind)
+        g.tasks.addFirst(t); g.tasks.addFirst(mv); for (int i = head.size() - 1; i >= 0; i--) g.tasks.addFirst(head.get(i));
+        keptPuts.put(pos.immutable(), g.tickCount); while (keptPuts.size() > 256) keptPuts.remove(keptPuts.keySet().iterator().next());
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] placing {} at {}: he stands over its cell (at {}) with no floor beside it to step out to: kept, after his next step ({}) (WorkGoal.keptPut)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(t.item()).getPath(), pos.toShortString(), g.position(), mv);
+        return true;
+    }
     /** A failure of his with its cause, from where he stands (the user 11-04: fix causes, not counters; the skip holds while the cause does). */
     private void failed(com.claudemod.entity.life.Attempts.Kind k, BlockPos p, com.claudemod.entity.life.Attempts.Reason r, String detail) { g.attempts.fail(k, p, g.tickCount, g.blockPosition(), r, detail); }
     /** The nearest hostile within 16 of him, or null (a BLOCKED_MOB skip ends when it moves off). */
@@ -4778,7 +4792,9 @@ public class WorkGoal extends Goal {
                 return exit("the bottom of a hole: up a block first (doPlace)"); }
             stepOutSince().remove(pos); stepOutSince().remove(pos.below(30000)); stepOutSince().remove(pos.below(40000));
             if (out != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] standing in the hole at {}: 2 s of stepping out to {} didn't get him out, not placing it under himself (this round; the 2 s started {} ticks ago, this try at {}, his box {}) (WorkGoal.doPlace)", pos.toShortString(), out.toShortString(), g.tickCount - since, g.position(), g.getBoundingBox()); // (live 13:19 11-08 gave up half in the hole after the ore behind it and a pickup came between: was the window spent on other work? review 258)
-            for (var it = g.tasks.iterator(); it.hasNext(); ) if (it.next() instanceof Task.Place p2 && p2.pos().equals(pos)) it.remove(); return exit("where he stands: never a block under himself, out of the hole first (doPlace 2584)"); } // where he's standing: never a block there (feet and head "footings" fed each other, 76 drops in 3 minutes)
+            for (var it = g.tasks.iterator(); it.hasNext(); ) if (it.next() instanceof Task.Place p2 && p2.pos().equals(pos)) it.remove();
+            if (keptPut(t, pos)) return exit("first: his next step off its cell, then the block (WorkGoal.keptPut)");
+            return exit("where he stands: never a block under himself, out of the hole first (doPlace 2584)"); } // where he's standing: never a block there (feet and head "footings" fed each other, 76 drops in 3 minutes)
         if (ticks == 1 && !(stepOutSince != null && stepOutSince.containsKey(pos)) && placeRetries.merge(pos.below(20000).immutable(), 1, Integer::sum) > 20) { // (not while he's stepping out of the cell: that has its own 2 s) // ponytail: tries kept far below the world in placeRetries (no new fields live); a placement that keeps coming back and never takes is dropped, not a 4-minute loop (his tower roof re-queued itself every tick)
             placeRetries.remove(pos.below(20000));
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] placing at {} has failed 20 times: dropping it", pos.toShortString());

@@ -10867,6 +10867,7 @@ public final class ClaudeBodyTest {
             case 2168: return st2168(stage, t, c, h, level, mock);
             case 2169: return st2169(stage, t, c, h, level, mock);
             case 2170: return st2170(stage, t, c, h, level, mock);
+            case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
@@ -41718,7 +41719,7 @@ public final class ClaudeBodyTest {
         try { Class.forName("com.claudemod.entity.life.BaseChoice").getMethod("reset", ClaudeEntity.class).invoke(null, c); } catch (ReflectiveOperationException ignored) {} // (not there before the base choice)
     }
     /** A grass platform in the sky, 2r+1 square, its top at o.y-1: flat ground with nothing natural about. */
-    private static void basePlatform(ServerLevel level, BlockPos o, int r) {
+    static void basePlatform(ServerLevel level, BlockPos o, int r) {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, -3, -r), o.offset(r, -2, r))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, -1, -r), o.offset(r, -1, r))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-r, 0, -r), o.offset(r, 14, r))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
@@ -42393,7 +42394,7 @@ public final class ClaudeBodyTest {
     }
     private static int s215Off(int[] b, BlockPos p) { return Math.max(Math.max(Math.max(b[0] - p.getX(), p.getX() - b[2]), Math.max(b[1] - p.getZ(), p.getZ() - b[3])), 0); }
     /** The common tick: chunks held, day kept, the arena's mobs gone, the planner held off; false before the scene is set. */
-    private static void s215Tick(int[] t, ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
+    static void s215Tick(int[] t, ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
         if (t[0] == 1) { baseStageReset(c); c.farm = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
         if (t[0] % 3000 == 0) level.setDayTime(1000);
@@ -42401,7 +42402,7 @@ public final class ClaudeBodyTest {
         if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
     }
     /** Every block of his house still there (planks or logs where it had them). */
-    private static void s215Intact(ServerLevel level, ClaudeEntity c, String stageName) {
+    static void s215Intact(ServerLevel level, ClaudeEntity c, String stageName) {
         for (BlockPos q : s215Cells) if (level.getBlockState(q).isAir()) { check(false, stageName + ": his house's block at " + q.toShortString() + " is gone; last: " + c.lastSkillLine); return; }
     }
     /** The saplings on the platform, and the nearest one's distance off his house. */
@@ -42590,7 +42591,7 @@ public final class ClaudeBodyTest {
     private static final java.util.Set<net.minecraft.world.level.block.Block> PATHS = java.util.Set.of(Blocks.DIRT_PATH, Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.STONE_BRICKS);
     // ---- stages 2164, 2165, 2167: his house's bed and its build's peace (Day to Day, live World 21 16:11-20:13 12-14) ----
     /** His house on the flat platform, stamped whole: designed (as build_my_place designs it, ClaudeLife.hbDesigned) or the fixed plan (s215Setup); him at its door with food only. */
-    private static com.claudemod.entity.life.HouseBlueprint s216House(ClaudeEntity c, ServerLevel level, ServerPlayer player, BlockPos o, String model) {
+    static com.claudemod.entity.life.HouseBlueprint s216House(ClaudeEntity c, ServerLevel level, ServerPlayer player, BlockPos o, String model) {
         if (!model.equals("designed")) { c.prefs.put("house_model", model); return s215Setup(c, level, player, o, true); }
         basePlatform(level, o, 30);
         c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastSkillLine = null; c.failCount.clear(); c.prefs.put("stay_close", "no"); c.playerGoal = "";
@@ -43329,7 +43330,7 @@ public final class ClaudeBodyTest {
         if (t[0] > 20 * 180) check(false, "3 min and the crater not filled: " + open + " of " + s215Was.size() + " cell(s) open, on his list " + com.claudemod.director.BaseYard.craters(c).size() + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
         return true;
     }
-    private static int s215Count(ServerLevel level, java.util.Collection<BlockPos> chests, net.minecraft.world.item.Item it) { int n = 0; for (BlockPos q : chests) if (level.getBlockEntity(q) instanceof net.minecraft.world.Container box) for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(it)) n += box.getItem(i).getCount(); return n; }
+    static int s215Count(ServerLevel level, java.util.Collection<BlockPos> chests, net.minecraft.world.item.Item it) { int n = 0; for (BlockPos q : chests) if (level.getBlockEntity(q) instanceof net.minecraft.world.Container box) for (int i = 0; i < box.getContainerSize(); i++) if (box.getItem(i).is(it)) n += box.getItem(i).getCount(); return n; }
     /** Stage 2153 (the user 12-12: "once he builds his storage room he should start organizing all the important items from his other chests into it as well"): his house with its storage room stands; a chest of his 14 off it (past his yard) holds redstone, diamonds and string with dirt and andesite, another 18 off holds lapis and gold ingots with cobble; he has seen both. His grounds' upkeep carries the redstone, diamonds, lapis and gold into his valuables chests and the string into his odds-and-ends chest; the dirt, andesite and cobble stay where they were. */
     private static boolean st2153(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(44000, 140, 41000);

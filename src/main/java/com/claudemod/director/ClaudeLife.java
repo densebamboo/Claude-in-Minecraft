@@ -10507,6 +10507,7 @@ public final class ClaudeLife {
             if (utility && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isWayIn(p)) { if (!wayInSaid) { wayInSaid = true; ClaudeMod.LOGGER.info("[Claude life] not setting his {} down at {}: his mine's way in stays clear (ClaudeLife.placeNextTo)", Crafting.name(item), p.toShortString()); } continue; }
             if (p.equals(g.blockPosition()) || p.equals(g.blockPosition().above())) continue;
             if (utility && g.house != null && g.house.roleAt(p) != null) continue; // never in his house's own cells (a table for a pick made on the spot went into his roof)
+            if (utility && BaseYard.doorWalk(g, p)) continue; // nor in the way to his door, in or out (the user 12-15, World 21: "a crafting table blocking his door")
             if (utility && (inHisNook(g, p) || (g.farm != null && g.farm.touches(p)) || (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p)))) continue; // nor his base nook's plan, his farm, his mine's rows
             final BlockPos pp = p;
             if (g.tasks.stream().anyMatch(t -> t instanceof Task.Place pl && pl.pos().equals(pp))) continue; // a hole he's about to patch
@@ -13162,10 +13163,10 @@ public final class ClaudeLife {
         if (g.blockPosition().distSqr(h.centre()) > 10 * 10) { g.tasks.add(new Task.GoTo(h.outside(), 2.0)); g.skillQueue.addFirst(st); return "over to my house site at " + h.centre().toShortString(); }
         ServerPlayer owner = player; final HouseBlueprint hh = h;
         List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), 16);
-        if (ts.isEmpty() && h.missing.isEmpty()) { registerHouse(g, level, h); if (!h.built && h.complete(level)) { h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage{}) (ClaudeLife.hbBuild)", h, h.chestCells().size(), h.storeRoom ? ", sorted: gear by the door, then valuables, blocks, food, the rest" : ""); } return "done: my house stands (" + h.stage(level) + ")"; }
+        if (ts.isEmpty() && h.missing.isEmpty()) { { String sc0 = hbScaffold(g, level, h, st); if (sc0 != null) return sc0; } registerHouse(g, level, h); if (!h.built && h.complete(level)) { h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage{}) (ClaudeLife.hbBuild)", h, h.chestCells().size(), h.storeRoom ? ", sorted: gear by the door, then valuables, blocks, food, the rest" : ""); } return "done: my house stands (" + h.stage(level) + ")"; }
         if (ts.isEmpty()) { // the next stage needs something he hasn't got on him: out of his chests, crafted, or fetched; then back here
             java.util.Map.Entry<Item, Integer> e = null; for (var e0 : h.missing.entrySet()) { if (new ItemStack(e0.getKey()).is(ItemTags.BEDS) && bedToHand(g, level) == null) continue; e = e0; break; } // (a bed with none to hand waits for the next flock he passes: the rest of the house first, then done)
-            if (e == null) { registerHouse(g, level, h); h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house at {} is up, its bed waits: no bed or wool on him or in his chests, no sheep within 48 (or night out): the next flock he passes, not a search for wool (ClaudeLife.hbBuild)", h.centre().toShortString()); return "done: my house is up (its bed when I pass sheep: none about)"; }
+            if (e == null) { { String sc0 = hbScaffold(g, level, h, st); if (sc0 != null) return sc0; } registerHouse(g, level, h); h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house at {} is up, its bed waits: no bed or wool on him or in his chests, no sheep within 48 (or night out): the next flock he passes, not a search for wool (ClaudeLife.hbBuild)", h.centre().toShortString()); return "done: my house is up (its bed when I pass sheep: none about)"; }
             Item need = e.getKey(); int n = e.getValue();
             String got = hbGather(g, level, h, need, n, st);
             return "my house (" + h.stage(level) + "): " + got;
@@ -13316,6 +13317,15 @@ public final class ClaudeLife {
     }
     /** The stacks he keeps: his pack's and his chests' as his ledger has them (what his storage room is sized for). */
     static int hbStacks(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (!g.inventory.items.getItem(i).isEmpty()) n++; for (var e : com.claudemod.entity.life.ChestLedger.book(g).values()) for (int c : e.items().values()) n += (c + 63) / 64; return n; }
+    /** His house up: his temporary blocks on it and round it (the build's towers, perches, steps) come down before it counts as done (Day to Day 12-15: "a scaffold comes down before a build counts as done"); the step again after them. Null: none standing. */
+    static String hbScaffold(ClaudeEntity g, ServerLevel level, HouseBlueprint h, Skills.Step st) {
+        var sc = com.claudemod.entity.life.TempLedger.standing(g, level, q -> h.offBox(q) <= 3);
+        if (sc.isEmpty()) return null;
+        int n = com.claudemod.entity.life.TempLedger.takeDown(g, level, sc, 24); if (n == 0) return null;
+        g.skillQueue.addFirst(st);
+        ClaudeMod.LOGGER.info("[Claude life] his house at {} is up: its scaffold first, {} block(s) of his standing on it or by it ({} the first), then it's done (ClaudeLife.hbScaffold)", h.centre().toShortString(), n, sc.get(0).toShortString());
+        return "my house is up: taking its scaffold down first (" + n + " block(s))";
+    }
     static String hbDesigned(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st) {
         HouseBlueprint h = g.house;
         if (h == null) {
@@ -13364,6 +13374,7 @@ public final class ClaudeLife {
         if (r.startsWith("failed")) houseJobs.remove(g.getUUID());
         if (!r.startsWith("done")) return "my house: " + r;
         houseJobs.remove(g.getUUID()); registerHouse(g, level, h); h.invalidate();
+        { String sc = hbScaffold(g, level, h, st); if (sc != null) return sc; } // (its scaffold down before it counts as done)
         if (h.complete(level)) { if (!h.built) ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage, sorted: gear by the door, then valuables, blocks, food, the rest) (ClaudeLife.hbDesigned)", h, h.chestCells().size()); h.built = true; return "done: my house stands (" + h.stage(level) + ")"; }
         if (!level.getBlockState(h.bedFoot()).is(BlockTags.BEDS) && g.inventory.count(s0 -> s0.is(ItemTags.BEDS)) == 0 && g.skillQueue.stream().noneMatch(q -> q.skill().equals("obtain"))) {
             String src = bedToHand(g, level);

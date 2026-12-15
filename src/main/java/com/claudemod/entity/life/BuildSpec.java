@@ -137,6 +137,7 @@ public final class BuildSpec {
                         if (s.getBlock() instanceof StairBlock) s = s.setValue(StairBlock.FACING, d);
                         for (int k = 0; k <= b0.getY() - a.getY(); k++) { BlockPos p = a.relative(d, k).above(k); for (int up = 1; up <= 3; up++) m.remove(p.above(up)); put.accept(p, new Cell(p, s, "stairs")); } }
                     case "roof" -> roof(m, put, palette, blockName, type, str(o, "facing"), lo, hi, errors);
+                    case "chimney" -> { BlockState s = block(palette, blockName.isEmpty() ? "base" : blockName, errors); if (s == null) continue; chimney(m, put, s, a); }
                     default -> errors.add("op " + n + ": no op \"" + op + "\"");
                 }
             } catch (RuntimeException ex) { errors.add("op " + n + ": " + ex); }
@@ -144,6 +145,16 @@ public final class BuildSpec {
         List<Cell> cells = new ArrayList<>(m.values()); List<Cell> order = new ArrayList<>(cells);
         order.sort(java.util.Comparator.comparingInt((Cell c) -> c.at().getY()).thenComparingInt(c -> c.role().equals("door") || c.role().equals("window") ? 1 : 0).thenComparingInt(cells::indexOf)); // bottom up, each course in the order it was written; a course's door and panes after its walls
         return new Plan(str(spec, "name").isEmpty() ? "build" : str(spec, "name"), order, errors, spec);
+    }
+
+    /** A chimney through the roof laid so far: from (x, z) up the slope to the course under the ridge (a stack at the eave reads as a pillar stuck on the roof's edge, the user 12-15), a column of its block from the roof there to one over the ridge; on a flat roof two over it; with no roof at (x, z), 3 up from y. */
+    static void chimney(LinkedHashMap<BlockPos, Cell> m, java.util.function.BiConsumer<BlockPos, Cell> put, BlockState s, BlockPos a) {
+        Map<Long, Integer> roofAt = new java.util.HashMap<>(); int top = Integer.MIN_VALUE;
+        for (Cell c : m.values()) if (c.role().equals("roof")) { roofAt.merge(BlockPos.asLong(c.at().getX(), 0, c.at().getZ()), c.at().getY(), Math::max); top = Math.max(top, c.at().getY()); }
+        int x = a.getX(), z = a.getZ(); Integer here = roofAt.get(BlockPos.asLong(x, 0, z));
+        if (here == null) { for (int y = a.getY(); y < a.getY() + 3; y++) { BlockPos p = new BlockPos(x, y, z); put.accept(p, new Cell(p, s, "wall")); } return; }
+        for (boolean up = true; up; ) { up = false; for (Direction d : Direction.Plane.HORIZONTAL) { Integer n = roofAt.get(BlockPos.asLong(x + d.getStepX(), 0, z + d.getStepZ())); if (n != null && n > here && n < top) { x += d.getStepX(); z += d.getStepZ(); here = n; up = true; break; } } } // (up the slope while the next course is still under the ridge)
+        for (int y = here; y <= top + (here == top ? 2 : 1); y++) { BlockPos p = new BlockPos(x, y, z); put.accept(p, new Cell(p, s, "wall")); }
     }
 
     /** A roof over the wall rectangle lo..hi (y: the first level above the walls): flat, gable (stairs up to a ridge, the gable ends walled), hip (stairs up all four sides) or shed (one slope). */

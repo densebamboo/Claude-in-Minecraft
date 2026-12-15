@@ -357,7 +357,7 @@ public class HouseBlueprint {
     public static HouseBlueprint fromNbt(CompoundTag t) {
         Direction f = Direction.byName(t.getString("facing")); if (f == null || f.getAxis().isVertical()) f = Direction.NORTH;
         HouseBlueprint h = new HouseBlueprint(new BlockPos(t.getInt("x"), t.getInt("y"), t.getInt("z")), f);
-        if (t.contains("design")) { try { h.design = com.google.gson.JsonParser.parseString(t.getString("design")).getAsJsonObject(); h.corner = h.origin; } catch (RuntimeException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] his house's design doesn't read back ({}): the fixed plan at its spot", e.toString()); } }
+        if (t.contains("design")) { try { h.design = com.google.gson.JsonParser.parseString(t.getString("design")).getAsJsonObject(); h.corner = h.origin; if (Designer.upgrade(h.design)) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his house's design at {}: its chimney carried up the roof to clear the ridge, no stub at the eave (Designer.upgrade)", h.origin.toShortString()); } catch (RuntimeException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] his house's design doesn't read back ({}): the fixed plan at its spot", e.toString()); } }
         for (long l : t.getLongArray("skip")) h.skip.add(BlockPos.of(l));
         if (t.contains("sideDoor")) { Direction sf = Direction.byName(t.getString("sideFacing")); if (sf != null && sf.getAxis().isHorizontal()) { h.sideDoor = BlockPos.of(t.getLong("sideDoor")); h.sideFacing = sf; } }
         if (t.contains("wood")) h.wood = t.getString("wood"); h.stairsRoof = t.getBoolean("stairsRoof"); h.storeRoom = t.getBoolean("storeRoom"); h.built = t.getBoolean("built"); // (a house saved before the room: the starter house it was)

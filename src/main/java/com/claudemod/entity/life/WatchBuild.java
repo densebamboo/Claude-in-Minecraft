@@ -547,6 +547,8 @@ public final class WatchBuild {
     }
     /** Is a plan of his going up under this step? */
     public static boolean building(ClaudeEntity g, Skills.Step st) { Build b = BUILDS.get(g.getUUID()); return b != null && b.step == st; }
+    /** A plan of his going up now: its step queued or running (one whose step went off his queue is no build on). */
+    public static boolean anyBuild(ClaudeEntity g) { Build b = BUILDS.get(g.getUUID()); return b != null && (g.lastStep == b.step || g.skillQueue.contains(b.step)); }
     public static void forget(ClaudeEntity g) { BUILDS.remove(g.getUUID()); }
     /** The learned build he's on, for his save: its cells where they stand, so a restart goes on with it and never begins a second one beside him (a designed one is kept with its design, ClaudeLife.designJobs). Null: none. */
     public static net.minecraft.nbt.CompoundTag save(ClaudeEntity g) {

@@ -3188,6 +3188,7 @@ public final class ClaudeLife {
             case "ender_pearls": { // the pearl stage (the user, 19:40): endermen on sight, from a 2-deep hole; pearls picked up; in the Nether, a warped forest is where they are
                 int have = g.inventory.count(x -> x.is(Items.ENDER_PEARL) || x.is(Items.ENDER_EYE)), want = st.count() > 1 ? st.count() : pearlsWanted(g);
                 if (have >= want) return "done: " + have + " pearls/eyes on me (" + want + " wanted)";
+                if (level.dimension() == net.minecraft.world.level.Level.NETHER) { String sv = stashForTrip(g, level, st); if (sv != null) return sv; } // (the Nether's hunt: his spare gear by his portal first, as for the blazes)
                 // (no "not geared for endermen yet" gate: armor and health are in each fight's hpS, a weak sword makes it longer, all inside pearls.next; live 01:28 World 17: full HP, food 20, 3 meals and two endermen 2 off, refused for "under 4 meals", then a furnace hunt in circles)
                 var seenEm = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.EnderMan.class, g.getBoundingBox().inflate(32, 8, 32), m -> m.isAlive() && g.hasLineOfSight(m));
                 var em = seenEm.stream().filter(m -> !com.claudemod.entity.life.HuntPatrol.letBe(g, m.getUUID())).min(Comparator.comparingDouble(m -> m.distanceToSqr(g))).orElse(null);
@@ -3964,7 +3965,7 @@ public final class ClaudeLife {
                 return "stepping into the portal at " + portal.toShortString();
             }
             case "barter": return com.claudemod.entity.life.Barter.run(g, player, level, st); // gold to piglins for pearls (or what they give), tallied till the count; "cleric": an expert cleric's pearls
-            case "blaze_rods": if (level.dimension() != net.minecraft.world.level.Level.NETHER) return "failed: blazes are only in the Nether: enter_portal first (I'm in the " + level.dimension().location().getPath() + ")"; return com.claudemod.entity.life.FortressFight.blazeRods(g, player, level, st); // (live 10:28 World 15: run in the overworld after the portal hadn't taken him) // obtain blaze_rod N: blazes fought from cover, the rods counted to N
+            case "blaze_rods": if (level.dimension() != net.minecraft.world.level.Level.NETHER) return "failed: blazes are only in the Nether: enter_portal first (I'm in the " + level.dimension().location().getPath() + ")"; { String sv = stashForTrip(g, level, st); if (sv != null) return sv; } return com.claudemod.entity.life.FortressFight.blazeRods(g, player, level, st); // (live 10:28 World 15: run in the overworld after the portal hadn't taken him) // obtain blaze_rod N: blazes fought from cover, the rods counted to N
             case "loot": { // a structure's chests the way a player does it: walk in, open what's in view with a click, take what's worth taking, leave the traps alone
                 String what = lootKind(g, level, target);
                 int phase = 0; // "@n": where he is in a routine with steps (re-queued the way fish re-queues craft)
@@ -6515,7 +6516,7 @@ public final class ClaudeLife {
     /** Before a trip to the Nether or the End, the valuables he won't use there go into his storage while it is in reach (the user 11-05: 34 raw iron went into the Nether with him and burnt with him; "it should fire whenever he plans to enter the nether or end"). What the trip needs stays on him (WorkGoal.keeps: tools, armor, food, torches, wood, fuel, arrows, pearls, eyes). Null when nothing to do; else the line, with the store step queued first (and then, if given, the step that asked). */
     public static String stashForTripTest(ClaudeEntity g, ServerLevel level) { return stashForTrip(g, level, null); }
     static String stashForTrip(ClaudeEntity g, ServerLevel level, Skills.Step then) {
-        if (g.commandActive || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("store")) || (g.lastStep != null && g.lastStep.skill().equals("store"))) return null; // (once per departure: the store just ran)
+        if (g.commandActive || level.dimension() == net.minecraft.world.level.Level.END || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("store")) || (g.lastStep != null && g.lastStep.skill().equals("store"))) return null; // (once per departure: the store just ran) (the Nether too: off his piles, on to the blazes, stashFar)
         { Integer at = g.attempts.counters.get("tripStashAt"); if (at != null && g.tickCount >= at && g.tickCount - at < 20 * com.claudemod.entity.life.Weights.w("trip.stash_again_s", 120)) return null; } // (the store this stash queued has run: lastStep is the trip's step again by then, so the check above never held; what it left stays on him. D2D 173153-102, the store queued 3 times in 11 s; stage 1636)
         java.util.function.Predicate<ItemStack> val = x -> bankedOutput(g, x.getItem()) || !com.claudemod.entity.goals.WorkGoal.keeps(x) && !neededByPlan(g, x.getItem()) /* (what a queued step needs the Deposit keeps: counted here, store and enter_portal went round in circles, D2D 135245-16, stage 1631) */ && (x.is(Items.DIAMOND) || x.is(Items.EMERALD) || x.is(Items.GOLD_INGOT) || x.is(Items.RAW_GOLD) || x.is(Items.ANCIENT_DEBRIS) || x.is(Items.NETHERITE_SCRAP) || x.is(Items.IRON_INGOT) || x.is(Items.RAW_IRON) || x.is(Items.LAPIS_LAZULI) || x.is(Items.REDSTONE) || x.is(Items.RAW_COPPER) || x.is(Items.COPPER_INGOT));
         int n = g.inventory.count(val);
@@ -6524,13 +6525,56 @@ public final class ClaudeLife {
         int free = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).isEmpty()) free++;
         final boolean packFull = free <= com.claudemod.entity.life.Weights.w("junk.spare_gear_free_max", 3); // (his junk chest takes no ore, and gear only with his pack full, as the Deposit reads it: "stored 0" there, D2D 173153-102)
         BlockPos chest = null; for (BlockPos sc : byRoute(g, g.storageChests)) if (level.isLoaded(sc) && level.getBlockState(sc).is(Blocks.CHEST) && (packFull || !isJunkChest(g, sc)) && sc.distSqr(g.blockPosition()) <= 64 * 64 && !g.attempts.any.containsKey(sc)) { chest = sc; break; } // (the store skill's reach; one he just failed to walk to is not it)
-        if (chest == null) { Integer lg = g.attempts.counters.get("tripStashSaid"); if (lg != null && g.tickCount - lg < 20 * 300) return null; g.attempts.counters.put("tripStashSaid", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} valuables on him for the trip, and none of his storage in reach to leave them in: they go with him (ClaudeLife.stashForTrip)", n); return null; }
+        if (chest == null) { Integer lg = g.attempts.counters.get("tripStashSaid"); if (lg != null && g.tickCount - lg < 20 * 300) return null; String far = stashFar(g, level, then, val); if (far != null) return far; g.attempts.counters.put("tripStashSaid", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} valuables on him for the trip, and none of his storage in reach to leave them in: they go with him (ClaudeLife.stashForTrip)", n); return null; }
         if (then != null) g.skillQueue.addFirst(then);
         g.skillQueue.addFirst(new Skills.Step("store", "", 1)); g.attempts.counters.put("tripStashAt", g.tickCount);
         ClaudeMod.LOGGER.info("[Claude life] {} valuables on him he won't use on the trip: into his storage at {} first (ClaudeLife.stashForTrip)", n, chest.toShortString());
         return "first my valuables into my storage at " + chest.toShortString() + ", then the trip";
     }
 
+    /**
+     * No storage of his within 64: what he'd bank priced three ways (the user 12-14, two diamond sets off his piles: "He should stash
+     * the 2nd set somewhere when he's safe and it feels like a good time to so he doesn't lose more time later"). Carried: the chance
+     * the trip kills him times what he'd lose of it. His storage: the walk there and back. A chest of his set down here: a few
+     * seconds, in the Nether only by a portal of his (out of the fights, on his way back). His pick, said; null: carried.
+     */
+    static String stashFar(ClaudeEntity g, ServerLevel level, Skills.Step then, java.util.function.Predicate<ItemStack> val) {
+        double pts = 0; int k = 0; var inv = g.inventory.items;
+        for (int i = 0; i < inv.getContainerSize(); i++) { var s0 = inv.getItem(i); if (s0.isEmpty()) continue;
+            boolean gear = (s0.getItem() instanceof net.minecraft.world.item.ArmorItem || s0.isDamageableItem() || s0.is(Items.WATER_BUCKET)) && spareGear(g, s0, i) != null;
+            if (gear || val.test(s0)) { pts += worthEach(s0) * s0.getCount(); k++; } }
+        double worth = pts * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3);
+        if (worth < com.claudemod.entity.life.Weights.w("stash.far_min_s", 900)) return null; // (a few diamonds ride along: a spare set's worth (1440 s) is worth a stop)
+        boolean nether = level.dimension() == net.minecraft.world.level.Level.NETHER; String dim = com.claudemod.entity.life.PortalMap.dim(level);
+        java.util.List<com.claudemod.entity.life.Decide.Option> opts = new java.util.ArrayList<>();
+        double pDie = com.claudemod.entity.life.Weights.w(nether ? "stash.death_p_nether" : "stash.death_p_trip", nether ? 0.15 : 0.1), lose = com.claudemod.entity.life.Weights.w("stash.loss_on_death", 0.7);
+        opts.add(com.claudemod.entity.life.Decide.Option.of("carry it", worth * pDie * lose, (int) worth + " s of gear on him, a death on the trip (" + Math.round(pDie * 100) + "%) loses " + Math.round(lose * 100) + "% of it"));
+        BlockPos store = null; int sd = Integer.MAX_VALUE;
+        for (BlockPos sc : g.storageChests) { if (isJunkChest(g, sc) || g.attempts.any.containsKey(sc)) continue; if (level.isLoaded(sc) ? !level.getBlockState(sc).is(Blocks.CHEST) : !com.claudemod.entity.life.ChestLedger.onBooksIn(g, sc, level)) continue; int d = routeDist(g, g.blockPosition(), sc); if (d < sd) { sd = d; store = sc; } }
+        double bps = com.claudemod.entity.life.Weights.w("move.sprint_bps", 5.6), storeS = com.claudemod.entity.life.Weights.w("stash.store_s", 8);
+        if (store != null) opts.add(com.claudemod.entity.life.Decide.Option.of("his storage", 2 * sd / bps + storeS, "at " + store.toShortString() + ", " + sd + " off and back"));
+        else opts.add(com.claudemod.entity.life.Decide.Option.out("his storage", "none of his in the " + dim.replace("the_", "")));
+        BlockPos portal = null, farPortal = null; if (nether) for (var p : com.claudemod.entity.life.PortalMap.net(g).portals) { if (!dim.equals(p.dim) || p.at == null || "gone".equals(p.state)) continue; if (p.at.distSqr(g.blockPosition()) <= 16 * 16) portal = p.at; else if (farPortal == null || p.at.distSqr(g.blockPosition()) < farPortal.distSqr(g.blockPosition())) farPortal = p.at; }
+        boolean hasChest = g.inventory.count(s0 -> s0.is(Items.CHEST)) > 0, makings = g.inventory.count(s0 -> s0.is(ItemTags.PLANKS)) >= 8 || g.inventory.count(s0 -> s0.is(ItemTags.LOGS)) >= 2;
+        if (nether && portal == null) opts.add(com.claudemod.entity.life.Decide.Option.out("a chest here", "in the Nether only by a portal of his (none within 16): out of the fights, on his way home"));
+        else if (!hasChest && !makings) opts.add(com.claudemod.entity.life.Decide.Option.out("a chest here", "no chest or planks for one on him"));
+        else opts.add(com.claudemod.entity.life.Decide.Option.of("a chest here", com.claudemod.entity.life.Weights.w("stash.chest_here_s", hasChest ? 6 : 12), (hasChest ? "the chest on him" : "a chest from his planks") + (portal != null ? ", by his portal at " + portal.toShortString() : "")));
+        int pd = farPortal == null ? 0 : (int) Math.sqrt(farPortal.distSqr(g.blockPosition()));
+        if (nether && portal == null && farPortal != null && (hasChest || makings)) opts.add(com.claudemod.entity.life.Decide.Option.of("a chest by his portal", 2 * pd / bps + com.claudemod.entity.life.Weights.w("stash.chest_here_s", hasChest ? 6 : 12), "his portal at " + farPortal.toShortString() + ", " + pd + " off and back"));
+        var pick = com.claudemod.entity.life.Decide.choose(g, "stash.spare", k + " valuable stack(s), " + (int) worth + " s of them", true, opts);
+        if (pick == null || pick.name().equals("carry it")) return null;
+        if (pick.name().equals("a chest by his portal")) { if (then != null) g.skillQueue.addFirst(then); double ux = g.getX() - farPortal.getX(), uz = g.getZ() - farPortal.getZ(), ul = Math.max(1, Math.sqrt(ux * ux + uz * uz)); g.tasks.add(new Task.GoTo(farPortal.offset((int) Math.round(ux / ul * 3), 0, (int) Math.round(uz / ul * 3)), 1.5)); /* (3 short of it, his side: never into the portal, home with the set) */ ClaudeMod.LOGGER.info("[Claude life] {} s of valuables on him in the Nether: back to his portal at {} ({} off) to leave them in a chest there (ClaudeLife.stashFar)", (int) worth, farPortal.toShortString(), pd); return "back to my portal at " + farPortal.toShortString() + " to leave my spare gear in a chest there, then the trip"; }
+        g.attempts.counters.put("tripStashAt", g.tickCount);
+        if (pick.name().equals("his storage")) { if (then != null) g.skillQueue.addFirst(then); g.skillQueue.addFirst(new Skills.Step("store", "", 1)); g.tasks.add(new Task.GoTo(store, 3.0)); ClaudeMod.LOGGER.info("[Claude life] {} s of valuables on him: walked to his storage at {} first ({} off) (ClaudeLife.stashFar)", (int) worth, store.toShortString(), sd); return "first my valuables into my storage at " + store.toShortString() + " (" + sd + " off), then the trip"; }
+        if (!hasChest) { // its chest first (the craft skill sets his table): then this again, the chest in hand
+            g.attempts.counters.remove("tripStashAt"); if (then != null) g.skillQueue.addFirst(then); g.skillQueue.addFirst(new Skills.Step("craft", "chest", 1)); return "a chest for my spare gear first, then the trip"; }
+        BlockPos at = placeNextTo(g, level, Items.CHEST);
+        if (at == null || !level.getBlockState(at).is(Blocks.CHEST)) { ClaudeMod.LOGGER.info("[Claude life] no spot for his stash chest by him ({}): the valuables go with him (ClaudeLife.stashFar)", placeNoSpotWhy); return null; }
+        g.tempStations.remove(at); g.storageChests.add(at.immutable()); g.myStations.add(at.immutable()); com.claudemod.entity.life.ChestLedger.look(g, level, at);
+        if (then != null) g.skillQueue.addFirst(then); g.tasks.addFirst(new Task.Deposit(at.immutable()));
+        ClaudeMod.LOGGER.info("[Claude life] {} s of valuables on him, his storage {}: into a chest of his set down at {}{} (ClaudeLife.stashFar)", (int) worth, store == null ? "none here" : sd + " off", at.toShortString(), portal != null ? " by his portal" : "");
+        return "my spare gear into a chest of mine here at " + at.toShortString() + ", then the trip";
+    }
     public static List<BlockPos> byRoute(ClaudeEntity g, java.util.Collection<BlockPos> ps) {
         List<BlockPos> out = new ArrayList<>(ps); java.util.Map<BlockPos, Integer> d = new java.util.HashMap<>(); BlockPos me = g.blockPosition();
         for (BlockPos p : out) d.put(p, routeDist(g, me, p));

@@ -90,6 +90,8 @@ public final class ChestLedger {
     }
 
     /** A chest or furnace of his on his books at p, in another dimension than d. */
+    /** A chest of his on his books at p in this level's dimension (out of loaded range, as he last saw it). */
+    public static boolean onBooksIn(ClaudeEntity g, BlockPos p, ServerLevel level) { Entry e = book(g).get(p); return e != null && e.dim().equals(dim(level)); }
     static boolean elsewhere(ClaudeEntity g, BlockPos p, String d) { Entry e = book(g).get(p); if (e == null) e = furnaceBook(g).get(p); return e != null && !e.dim().equals(d); }
     public static void forget(ClaudeEntity g, BlockPos p, String why) {
         if (book(g).remove(p) != null) ClaudeMod.LOGGER.info("[Claude ledger] his chest at {} {}: off his ledger", p.toShortString(), why);

@@ -10865,6 +10865,8 @@ public final class ClaudeBodyTest {
             case 2164: return st2164(stage, t, c, h, level, mock, "designed");
             case 2167: return st2164(stage, t, c, h, level, mock, "blueprint");
             case 2168: return st2168(stage, t, c, h, level, mock);
+            case 2169: return st2169(stage, t, c, h, level, mock);
+            case 2170: return st2170(stage, t, c, h, level, mock);
             case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
@@ -42614,6 +42616,95 @@ public final class ClaudeBodyTest {
         com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
         for (var s0 : c.skillQueue) check(!(s0.skill().equals("obtain") && s0.target().endsWith("_bed") || s0.skill().equals("collect") && s0.target().endsWith("_wool")), "his diamond kit in a pile, and his house's upkeep went for a bed off the sheep by it: " + c.skillQueue);
         if (t[0] >= 200) { pass(stage, t, "his house's bed waits while his pile is pending, sheep by it or not (queue " + c.skillQueue + ")"); c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard(); }
+        return true;
+    }
+    /** His two diamond sets off his piles (the user 12-14: "He should stash the 2nd set somewhere when he's safe and it feels like a good time to so he doesn't lose more time later"): worn, and in his pack with a spare diamond sword; his best pick, shield and bow on him. */
+    private static void s2169Kit(ClaudeEntity c) {
+        var inv = c.getInventory(); inv.clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); inv.selected = 0;
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        inv.items.set(0, new ItemStack(Items.DIAMOND_SWORD)); inv.items.set(1, new ItemStack(Items.DIAMOND_PICKAXE)); inv.items.set(2, new ItemStack(Items.SHIELD)); inv.items.set(3, new ItemStack(Items.BOW)); inv.items.set(4, new ItemStack(Items.ARROW, 16)); inv.items.set(5, new ItemStack(Items.COOKED_BEEF, 16));
+        ItemStack worn = new ItemStack(Items.DIAMOND_SWORD); worn.setDamageValue(400); inv.items.set(6, worn);
+        inv.items.set(7, new ItemStack(Items.DIAMOND_HELMET)); inv.items.set(8, new ItemStack(Items.DIAMOND_CHESTPLATE)); inv.items.set(9, new ItemStack(Items.DIAMOND_LEGGINGS)); inv.items.set(10, new ItemStack(Items.DIAMOND_BOOTS));
+        inv.items.set(11, new ItemStack(Items.COBBLESTONE, 64)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+    }
+    /** The stash checked: the chest at `chest` holds the second set and the worn-down sword; he wears his set and keeps his pick, a sword, shield and bow. Null: right. */
+    private static String s2169Check(ClaudeEntity c, ServerLevel lv, BlockPos chest) {
+        if (!(lv.getBlockEntity(chest) instanceof net.minecraft.world.Container box)) return "no chest at " + chest.toShortString();
+        java.util.Map<String, Integer> in = new java.util.TreeMap<>(); for (int i = 0; i < box.getContainerSize(); i++) { var x = box.getItem(i); if (!x.isEmpty()) in.merge(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(x.getItem()).getPath(), x.getCount(), Integer::sum); }
+        for (String id : new String[] {"diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots", "diamond_sword"}) if (in.getOrDefault(id, 0) < 1) return "the chest lacks his spare " + id + ": " + in;
+        for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) if (!c.getItemBySlot(sl).getDescriptionId().contains("diamond")) return "he isn't wearing his " + sl.getName() + " set piece: " + c.getItemBySlot(sl);
+        for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.DIAMOND_SWORD, Items.SHIELD, Items.BOW}) if (c.inventory.count(x -> x.is(it)) < 1 && !c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(it)) return "his " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).getPath() + " went into the chest: " + in;
+        return null;
+    }
+    private static BlockPos s2169Chest; private static String s2169R;
+    /** Stage 2169 (Day to Day 12-14, World 21: his portal #7 at 537,-18,-213, his storage at 385,69,-252, ~175 apart; the trip stash only looked 64 round: "none of his storage in reach to leave them in: they go with him"): at his portal for the Nether with the second diamond set and a spare sword on him, planks and a table, his storage 175 off. The stash is priced (carried, walked home, a chest here) and a chest here wins: the spare set in it, his worn set and best tools on him. Then, his armor gone (a death), the chestplate for his kit is fetched from that chest, not mined again. */
+    private static boolean st2169(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(46600, 140, 41000), store = o.offset(175, 0, 0);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(store), 2, store);
+        if (t[0] == 10) {
+            basePlatform(level, o, 10); basePlatform(level, store, 3); c.house = null; c.blueprint = null; c.stairStart = null; c.mineFace = null; c.farm = null;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); c.attempts.clear(); s2169Chest = null; s2169R = null;
+            level.setBlock(store, Blocks.CHEST.defaultBlockState(), 3); c.storageChests.add(store); c.myStations.add(store); com.claudemod.entity.life.ChestLedger.look(c, level, store);
+            s2169Kit(c); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 16)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); c.playerGoal = "beat the ender dragon";
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("enter_portal", "nether", 1);
+            s2169R = com.claudemod.director.ClaudeLife.stashForTripTest(c, level);
+            check(s2169R != null, "at his portal with a second diamond set on him, his storage 175 off: no stash at all, the set goes into the Nether with him (" + s2169R + ")");
+            return true;
+        }
+        if (t[0] < 20) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && s2169Chest == null && t[0] % 20 == 0) {
+            if (c.inventory.count(x -> x.is(Items.CHEST)) > 0) { c.lastStep = new com.claudemod.entity.life.Skills.Step("enter_portal", "nether", 1); c.attempts.counters.remove("tripStashSaid"); String r = com.claudemod.director.ClaudeLife.stashForTripTest(c, level); ClaudeMod.LOGGER.info("[Claude test] 2169: the chest in hand, the stash again -> {}", r); }
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -6), o.offset(6, 2, 6))) if (level.getBlockState(q).is(Blocks.CHEST)) { s2169Chest = q.immutable(); break; }
+        }
+        idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (s2169Chest != null && idle && t[0] % 20 == 0) {
+            String bad = s2169Check(c, level, s2169Chest); check(bad == null, "his stash chest at " + s2169Chest.toShortString() + ": " + bad);
+            check(c.storageChests.contains(s2169Chest), "his stash chest at " + s2169Chest.toShortString() + " isn't one of his storage chests");
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, ItemStack.EMPTY);
+            var plan = com.claudemod.director.Procure.plan(c, level, Items.DIAMOND_CHESTPLATE, 1);
+            check(plan.fromChests().getOrDefault(Items.DIAMOND_CHESTPLATE, 0) >= 1, "his armor gone: the diamond chestplate for his kit isn't counted from his stash chest: " + com.claudemod.director.Procure.describe(plan.steps()) + " from chests " + plan.fromChests());
+            pass(stage, t, "his second diamond set into a chest set down by his portal (" + s2169R + "), worn set and best tools kept; after a death his kit takes the chestplate from it: " + com.claudemod.director.Procure.describe(plan.steps()));
+            c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); c.playerGoal = ""; c.lastStep = null; return true;
+        }
+        if (t[0] > 20 * 120) check(false, "2 min and no stash chest by his portal: first said \"" + s2169R + "\", tasks " + c.tasks + " now " + c.currentTask + " queue " + c.skillQueue + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    private static BlockPos s2170Chest; private static String s2170R;
+    /** Stage 2170 (the same, the user 12-14: straight on from his piles to the blazes, in the Nether): 30 off his Nether portal with the second diamond set, a chest on him. Carried (a Nether death loses most of it) against back to his portal for a chest there: the portal, the set in a chest by it. */
+    private static boolean st2170(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(14600, 70, 9600), portal = o.offset(0, 0, -30);
+        nsTick(nl, c, o, t);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); s2170Chest = null; s2170R = null; }
+        if (t[0] == 10) {
+            nsArena(nl, o, 8, 40, 4, 8); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); c.attempts.clear();
+            for (int dx = -1; dx <= 2; dx++) for (int dy = -1; dy <= 3; dy++) { boolean in = dx >= 0 && dx <= 1 && dy >= 0 && dy <= 2; nl.setBlock(portal.offset(dx, dy, 0), in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); } // (his portal: framed and lit, as PortalMap reads it)
+            com.claudemod.entity.life.PortalMap.net(c).portals.removeIf(p -> "s2170".equals(p.by)); var pp = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, portal, "s2170", "lit");
+            s2169Kit(c); c.getInventory().add(new ItemStack(Items.CHEST)); c.playerGoal = "beat the ender dragon"; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600;
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            return true;
+        }
+        if (t[0] == 40) { c.tasks.clear(); c.lastStep = new com.claudemod.entity.life.Skills.Step("blaze_rods", "", 6); /* (a tick after the move into the Nether: what's queued across it goes) */
+            s2170R = com.claudemod.director.ClaudeLife.stashForTripTest(c, nl);
+            check(s2170R != null, "in the Nether 30 off his portal with a second diamond set on him, on to the blazes: no stash priced, the set goes to the fortress with him (" + s2170R + ")"); }
+        if (t[0] < 41) return true;
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && s2170Chest == null && t[0] % 20 == 0) {
+            if (c.inventory.count(x -> x.is(Items.CHEST)) > 0 && c.blockPosition().distSqr(portal) <= 16 * 16) { c.lastStep = new com.claudemod.entity.life.Skills.Step("blaze_rods", "", 6); c.attempts.counters.remove("tripStashSaid"); String r = com.claudemod.director.ClaudeLife.stashForTripTest(c, nl); ClaudeMod.LOGGER.info("[Claude test] 2170: by his portal, the stash again -> {}", r); }
+            for (BlockPos q : BlockPos.betweenClosed(portal.offset(-16, -2, -16), portal.offset(16, 3, 16))) if (nl.getBlockState(q).is(Blocks.CHEST)) { s2170Chest = q.immutable(); break; }
+        }
+        idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (s2170Chest != null && idle && t[0] % 20 == 0) {
+            String bad = s2169Check(c, nl, s2170Chest); int off = (int) Math.sqrt(s2170Chest.distSqr(portal));
+            com.claudemod.entity.life.PortalMap.net(c).portals.removeIf(p -> "s2170".equals(p.by)); for (BlockPos q : BlockPos.betweenClosed(portal.offset(-1, -1, 0), portal.offset(2, 3, 0))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c); c.playerGoal = ""; c.lastStep = null; nsHome(c, h, level);
+            check(bad == null, "his Nether stash chest at " + s2170Chest.toShortString() + ": " + bad);
+            check(off <= 16, "his Nether stash chest " + off + " off his portal");
+            pass(stage, t, "30 off his Nether portal on to the blazes: back to it, his second diamond set in a chest " + off + " off it (" + s2170R + ")"); return true;
+        }
+        if (t[0] > 20 * 120) { com.claudemod.entity.life.PortalMap.net(c).portals.removeIf(p -> "s2170".equals(p.by)); c.playerGoal = ""; nsHome(c, h, level); check(false, "2 min and no stash chest by his Nether portal: first said \"" + s2170R + "\", at " + c.blockPosition().toShortString() + ", last: " + c.lastSkillLine); }
         return true;
     }
     private static boolean s2164Sheep; private static int s2164At;

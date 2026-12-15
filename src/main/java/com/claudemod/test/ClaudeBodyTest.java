@@ -11716,6 +11716,7 @@ public final class ClaudeBodyTest {
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
+            case 2409: return st2409(stage, t, c, h, level, mock);
             case 2190: return st2190(stage, t, c, h, level, mock);
             case 2191: return st2191(stage, t, c, h, level, mock);
             case 2192: return st2192(stage, t, c, h, level, mock);
@@ -51184,6 +51185,31 @@ public final class ClaudeBodyTest {
             check(rushed && bucket && fns, "a rushed grab (" + grab.why() + "): bucket " + bucket + ", flint and steel " + fns);
             check(spareLeft, "a spare iron helmet on a pack of his kit and logs: room made for it");
             pass(stage, t, "chestplate " + chest + " > boots " + boots + " > sword " + sword + " (half-worn " + chestWorn + "); room for the second set; the grab takes bucket and flint and steel");
+        }
+        return true;
+    }
+
+    /** Stage 2409 (World 21's relaunch state, 12-15: alive in the cave under his base, an iron chestplate on, a wooden sword, an iron pickaxe, 64 cobblestone, 23 logs, 5 cooked cod and 5 diamonds, his two Nether piles by the fortress. The run kit counted the wooden sword a sword and asked for none, while the fortress's price read "with no real sword"). Here, in the overworld: his Nether pile 47 off a fortress he knows of: the run kit is a shield and a diamond sword from 2 of his diamonds (a craft), never an iron sword's dig. */
+    private static boolean st2409(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos fort = new BlockPos(9717, 52, 9704), pile = fort.offset(2, -1, -47);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 10) {
+            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", fort);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.OAK_LOG, 23)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 5)); c.getInventory().add(new ItemStack(Items.DIAMOND, 5));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 12) {
+            com.claudemod.entity.life.DeathLog.Death d;
+            try { var k = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); k.setAccessible(true);
+                d = (com.claudemod.entity.life.DeathLog.Death) k.newInstance("the_nether", pile, nl.getGameTime() - 20 * 60, "diamond_boots, diamond_chestplate, diamond_helmet, diamond_leggings, diamond_pickaxe, bow, arrow 32", "pending", 0); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
+            var rk = com.claudemod.entity.life.Decide.runKit(c, level, d); var run = com.claudemod.director.Kit.runMissing(c, level);
+            com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            check(rk.first().stream().anyMatch(s -> s.skill().equals("gear_up") && s.target().equals("run")), "a wooden sword and an iron chestplate by a fortress: no run kit first (" + rk.first() + "): " + rk.why());
+            check(run.containsKey(Items.SHIELD) && run.containsKey(Items.DIAMOND_SWORD) && !run.containsKey(Items.IRON_SWORD), "the run kit with 5 diamonds and a wooden sword: " + run);
+            pass(stage, t, "run kit " + run + " | " + rk.why());
         }
         return true;
     }

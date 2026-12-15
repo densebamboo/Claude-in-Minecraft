@@ -131,11 +131,12 @@ public final class Kit {
     public static Map<Item, Integer> runMissing(ClaudeEntity g, ServerLevel level) {
         Map<Item, Integer> want = new LinkedHashMap<>();
         if (!shield(g)) want.put(Items.SHIELD, 1); // (first: a blocked fireball lights nothing)
-        if (!sword(g, false)) want.put(Items.IRON_SWORD, 1);
+        boolean realSword = g.inventory.count(s -> s.getItem() instanceof SwordItem sw && sw.getTier() != net.minecraft.world.item.Tiers.WOOD && sw.getTier() != net.minecraft.world.item.Tiers.GOLD) > 0; // (a wooden or gold sword is no sword by a fortress, as Decide.runKit prices it)
+        if (!realSword) { want.put(Items.DIAMOND_SWORD, 1); want.put(Items.IRON_SWORD, 1); } // (a diamond sword when his diamonds are to hand: a craft, no dig; World 21 relaunch 12-15: a wooden sword and 5 diamonds on him, the run kit asked no sword; stage 2409)
         for (Item a : new Item[] {Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_HELMET, Items.IRON_BOOTS}) if (!has(g, a)) want.put(a, 1);
-        if (!sword(g, false)) want.put(Items.STONE_SWORD, 1); // (the sword if no iron one comes: two cobblestone)
+        if (!realSword) want.put(Items.STONE_SWORD, 1); // (the sword if no diamond or iron one comes: two cobblestone)
         Map<Item, Integer> keep = new LinkedHashMap<>(); Map<String, Integer> dug = runDigs(Procure.planAll(g, level, totals(g, keep))); StringBuilder skipped = new StringBuilder();
-        for (var e : want.entrySet()) { if (e.getKey() == Items.STONE_SWORD && keep.containsKey(Items.IRON_SWORD)) continue;
+        for (var e : want.entrySet()) { if ((e.getKey() == Items.IRON_SWORD || e.getKey() == Items.STONE_SWORD) && (keep.containsKey(Items.DIAMOND_SWORD) || keep.containsKey(Items.IRON_SWORD))) continue;
             Map<Item, Integer> add = new LinkedHashMap<>(keep); add.put(e.getKey(), e.getValue());
             Procure.Plan p = Procure.planAll(g, level, totals(g, add)); Map<String, Integer> d = runDigs(p);
             boolean digs = e.getKey() == Items.SHIELD || e.getKey() == Items.IRON_SWORD || e.getKey() == Items.STONE_SWORD; // a short dig for the shield's and the sword's iron (and a stone sword's cobble); his armor only from his pack and chests

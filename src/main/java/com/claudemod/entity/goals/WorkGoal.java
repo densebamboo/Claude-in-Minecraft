@@ -8116,6 +8116,7 @@ public class WorkGoal extends Goal {
             com.claudemod.entity.life.Decide.Option.of("out of its sight", w("blaze.hide_s", 15), "a hide, then the job")));
         return pick == null || pick.name().equals("work on");
     }
+    double walkOnHpForTest = -1; // (the HP the last walk-on priced: its fireballs and the burn on him; stage 2401)
     private boolean blazeWalkOnPays(net.minecraft.world.entity.monster.Blaze hitter) {
         var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
         int n = Math.max(1, blz.size());
@@ -8127,9 +8128,11 @@ public class WorkGoal extends Goal {
         String onWhy = "the kills now over the same kills later, fed and at full health";
         boolean bow = g.inventory.count(x -> x.is(net.minecraft.world.item.Items.BOW)) > 0 && g.inventory.count(x -> x.is(net.minecraft.world.item.Items.ARROW)) > 0;
         if (!bow && !canGetTo(hitter)) { double standHp = walkHp * w("fight.unreachable_s", 120) / w("blaze.walk_on_sight_s", 6); on = com.claudemod.entity.life.Decide.hpS(g, 0, standHp, perB); onWhy = "no fight to be had: it's out of his reach (no way to it, no bow), ~" + Math.round(standHp) + " HP of its fireballs while he stands in its sight"; } // (the kills were priced as if he could make them: D2D death 16 of World 18, live 06:58:37 12-08, "fight back ~146 s" on a blaze 3 below behind the fortress's walls, "can hit false, walkable false", 2 min of fireballs, 20 -> 8 with no food; stage 1955)
-        double walk = com.claudemod.entity.life.Decide.hpS(g, 0, walkHp, perB);
+        double burn = g.isOnFire() && !g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? Math.ceil(g.getRemainingFireTicks() / 20.0) : 0; // the burn on him now, 1 a second through any armor, walk on or fight: World 21 live 15:08:33 12-14, "~3 HP of fireballs" at 3 HP with 100 burn ticks on him, already dead (stage 2401)
+        if (burn > 0 && !onWhy.startsWith("no fight")) on = com.claudemod.entity.life.FortressFight.fightS(g, g.getHealth() - burn, armor, tough, shield, fed, 0, n) - com.claudemod.entity.life.FortressFight.fightS(g, g.getMaxHealth(), armor, tough, shield, true, 0, n); else if (burn > 0) on = com.claudemod.entity.life.Decide.hpS(g, burn, w("fight.unreachable_s", 120) / w("blaze.walk_on_sight_s", 6) * walkHp, perB);
+        double walk = com.claudemod.entity.life.Decide.hpS(g, burn, walkHp, perB); walkOnHpForTest = walkHp + burn;
         var pick = com.claudemod.entity.life.Decide.choose(g, "blaze.walk_on", n + " blaze(s) on him on the way, health " + (int) g.getHealth() + ", armor " + (int) armor + (shield ? ", a shield" : ""), true, java.util.List.of(
-            com.claudemod.entity.life.Decide.Option.of("walk on", walk, "out of their sight, ~" + Math.round(walkHp) + " HP of fireballs"), com.claudemod.entity.life.Decide.Option.of("fight back", on, onWhy)));
+            com.claudemod.entity.life.Decide.Option.of("walk on", walk, "out of their sight, ~" + Math.round(walkHp) + " HP of fireballs" + (burn > 0 ? " and ~" + (int) burn + " HP of the burn on him" : "")), com.claudemod.entity.life.Decide.Option.of("fight back", on, onWhy)));
         return pick != null && pick.name().equals("walk on");
     }
     /** The nearest cell on foot no blaze sees (FortressFight.sees), 24 steps out, never through lava; steps in dist. Null: none. */

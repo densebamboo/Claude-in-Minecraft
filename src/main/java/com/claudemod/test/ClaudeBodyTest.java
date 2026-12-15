@@ -11695,6 +11695,9 @@ public final class ClaudeBodyTest {
             case 2097: return st2097(stage, t, c, h, level, mock);
             case 2098: return st2098(stage, t, c, h, level, mock);
             case 2099: return st2099(stage, t, c, h, level, mock);
+            case 2400: return st2400(stage, t, c, h, level, mock);
+            case 2401: return st2401(stage, t, c, h, level, mock);
+            case 2402: return st2402(stage, t, c, h, level, mock);
             case 2190: return st2190(stage, t, c, h, level, mock);
             case 2191: return st2191(stage, t, c, h, level, mock);
             case 2192: return st2192(stage, t, c, h, level, mock);
@@ -50417,6 +50420,85 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
+    /** Stage 2400 (World 21 live death 2, 15:08:37 12-14: at 4 HP, food 6, nothing to eat, home for food through his portal, his route's legs walked the open ground beside a fortress on his atlas (three spots of it on record) and bridged a lava crossing by its bricks; NetherRoute priced blazes only for ones he knew within 24 and spawners on his map, so the fortress read as blaze-free; a blaze 31 off, unseen till it shot, lit him: 4 -> 3 and the burn 3 -> 0). An open field, a fortress spot on his atlas 14 to the side of the straight way, a long wall shading a parallel lane: at 4 HP, nothing to eat, his route keeps out of the fortress's sight. */
+    private static boolean st2400(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15200, 64, 8400), to = o.offset(48, 0, 0), fort = o.offset(24, 3, 14);
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); com.claudemod.entity.life.Atlas.reset(c); }
+        nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) for (int mx = -16; mx <= 96; mx += 16) for (int mz = -48; mz <= 48; mz += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(mx, 0, mz)), 1, o.offset(mx, 0, mz));
+        if (t[0] == 12) {
+            for (int x = -8; x <= 56; x++) for (int z = -24; z <= 24; z++) { for (int y = -12; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 8; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 4; x <= 44; x++) for (int y = 0; y <= 6; y++) nl.setBlock(o.offset(x, y, -5), Blocks.NETHERRACK.defaultBlockState(), 2); /* (a wall: the lane south of it out of the fortress's sight) */
+            nl.setBlock(fort, Blocks.NETHER_BRICKS.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.note(c, nl, "fortress", fort);
+            var src = level.getServer().createCommandSourceStack().withSuppressedOutput().withPermission(4);
+            level.getServer().getCommands().performPrefixedCommand(src, "execute in minecraft:the_nether run fillbiome " + (o.getX() - 8) + " " + (o.getY() - 4) + " " + (o.getZ() - 24) + " " + (o.getX() + 56) + " " + (o.getY() + 8) + " " + (o.getZ() + 24) + " minecraft:nether_wastes");
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64));
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.GOLDEN_BOOTS));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 15) { com.claudemod.entity.nav.Route.forgetTrail(c); for (int x = -8; x <= 56; x++) for (int z = -24; z <= 24; z++) for (int y = -12; y <= 8; y++) com.claudemod.entity.life.FarSight.sawCell(c, o.getX() + x, o.getY() + y, o.getZ() + z); } /* (the field as his eyes took it in, the rock under it too: a tunnel is his to price) */
+        if (t[0] == 20) {
+            c.setHealth(4f); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0f);
+            var weak = com.claudemod.entity.nav.NetherRoute.plan(c, nl, c.blockPosition(), to);
+            net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atCenterOf(fort).add(0, 2, 0); int seen = 0, all = 0; StringBuilder wk = new StringBuilder();
+            if (weak != null) { BlockPos prev = c.blockPosition(); for (BlockPos l : weak.legs()) { wk.append(l.getX() - o.getX()).append(",").append(l.getZ() - o.getZ()).append(" "); for (int i = 1; i <= 8; i++) { net.minecraft.world.phys.Vec3 head = new net.minecraft.world.phys.Vec3(prev.getX() + (l.getX() - prev.getX()) * i / 8.0 + 0.5, l.getY() + 1.62, prev.getZ() + (l.getZ() - prev.getZ()) * i / 8.0 + 0.5); double dx0 = head.x - o.getX(); if (dx0 < 8 || dx0 > 40) continue; all++; /* (the middle stretch: his start and goal are both on the open side) */
+                if (head.distanceTo(eye) <= 48 && nl.clip(new net.minecraft.world.level.ClipContext(eye, head, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) seen++; } prev = l; } }
+            for (int x = -8; x <= 56; x++) for (int z = -24; z <= 24; z++) { for (int y = -12; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); if (z == -5) for (int y = 0; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            nl.setBlock(fort, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20f); c.getFoodData().setFoodLevel(20);
+            check(weak != null, "no route");
+            check(all >= 4 && seen <= 2, "at 4 HP, nothing to eat: " + seen + " of " + all + " middle samples of his route in the sight of the fortress on his atlas (legs " + wk + ", ~" + (int) weak.seconds() + " s)");
+            pass(stage, t, "out of the fortress's sight at 4 HP: " + seen + " of " + all + " samples seen (legs " + wk + ")");
+        }
+        return true;
+    }
+
+    /** Stage 2401 (World 21 live 15:08:33 12-14: "blaze.walk_on (1 blaze(s) on him on the way, health 3 ...): walk on (out of their sight, ~3 HP of fireballs)" with 100 burn ticks on him, already dead; the price never counted the burn). At 6 HP with 5 s of fire on him and a blaze in sight 20 off: walking on is priced with the burn. */
+    private static boolean st2401(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15400, 64, 8400);
+        if (t[0] == 1) { scenarioReset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 12) {
+            for (int x = -6; x <= 26; x++) for (int z = -6; z <= 6; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600;
+        }
+        if (t[0] == 20) {
+            var bz = EntityType.BLAZE.create(nl); bz.moveTo(o.getX() + 20.5, o.getY() + 1, o.getZ() + 0.5, 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz);
+            c.setHealth(6f); c.setRemainingFireTicks(100); double hp = -2; String err = "";
+            try { var m = c.work.getClass().getDeclaredMethod("blazeWalkOnPays", net.minecraft.world.entity.monster.Blaze.class); m.setAccessible(true); m.invoke(c.work, bz); var f = c.work.getClass().getDeclaredField("walkOnHpForTest"); f.setAccessible(true); hp = f.getDouble(c.work); } catch (ReflectiveOperationException ex) { err = ex.toString(); }
+            bz.discard(); c.clearFire(); c.setHealth(20f); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            check(hp >= 5, "6 HP with 5 s of fire on him: blaze.walk_on priced ~" + (hp < -1 ? "(no price kept: " + err + ")" : String.format("%.1f", hp) + " HP") + ", not the burn's 5 on top of its fireballs");
+            pass(stage, t, "walking on priced ~" + String.format("%.1f", hp) + " HP with the burn");
+        }
+        return true;
+    }
+
+    /** Stage 2402 (World 21 live 15:08:37 12-14: "fight #5 over ...: lost: died to onFire ... took 1.7 HP in 1 hits", the burn that killed him (2.3 more) in no tally of it). A blaze's hit opens his fight, then 3 s of fire on him: the fight's tally holds the burn. */
+    private static boolean st2402(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(15500, 64, 8400);
+        if (t[0] == 1) { scenarioReset(c); }
+        nsTick(nl, c, o, t);
+        if (t[0] == 12) {
+            for (int x = -6; x <= 12; x++) for (int z = -6; z <= 6; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; c.setHealth(20f);
+        }
+        if (t[0] == 20) { var bz = EntityType.BLAZE.create(nl); bz.moveTo(o.getX() + 8.5, o.getY() + 1, o.getZ() + 0.5, 0, 0); bz.setNoAi(true); bz.setNoGravity(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz); c.hurt(nl.damageSources().mobAttack(bz), 2f); c.setRemainingFireTicks(70); }
+        if (t[0] > 20 && t[0] < 120) { c.setHealth(Math.max(c.getHealth(), 8f)); c.tasks.clear(); c.currentTask = null; }
+        if (t[0] == 120) {
+            float burn = -1; String err = "";
+            try { var fo = com.claudemod.entity.life.CombatLog.class.getDeclaredField("OPEN"); fo.setAccessible(true); var open = (java.util.Map<?, ?>) fo.get(null); Object f = open.get(c.getUUID()); if (f == null) err = "no fight open"; else { var fb = f.getClass().getDeclaredField("burnHp"); fb.setAccessible(true); burn = fb.getFloat(f); } } catch (ReflectiveOperationException ex) { err = ex.toString(); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(20))) e.discard(); c.clearFire(); c.setHealth(20f);
+            check(burn >= 2, "3 s of fire on him in a fight a blaze opened: its tally holds " + (burn < 0 ? "no burn (" + err + ")" : String.format("%.1f", burn) + " HP of it"));
+            pass(stage, t, "the fight's burn tally: " + String.format("%.1f", burn) + " HP");
+        }
+        return true;
+    }
+
     private static int s1828Seen;
     /** Stage 1828 (live 12:09:36 12-02 World 17: the game frozen for good, two days): pickUpTempStations read a station he'd left thousands of blocks back with level.getBlockState, which loads its chunk on the server thread (8 lag traces before it, then a load that never came back); Kit.foodAsk0 read every station of his the same way (316 lag traces, median 1.6 s). Here: a temp station and a station of his in chunks that aren't loaded, raw beef on him: neither chunk gets loaded by his thinking, and the temp station stays on his list for when he's by it again. */
     private static boolean st1828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -48,7 +48,7 @@ public final class CombatLog {
         double dps, speed; // his full-charge damage per second with what he swung (the hand at the start till his first swing)
         final Map<UUID, Foe> foes = new LinkedHashMap<>(); final List<Dec> decs = new ArrayList<>(); final Map<String, Double> pending = new LinkedHashMap<>(); final Map<String, Integer> idleBy = new TreeMap<>(), moves = new TreeMap<>(), missWhy = new TreeMap<>(), foeHurtBy = new TreeMap<>(); final Map<String, Long> moveLast = new HashMap<>();
         int swings, landed, weakSwings, blocked, hitsOnHim, flips, readyIdle, runHits, shotThroughShield, attackTicks, fleeTicks, otherTicks, ticks;
-        float dealt, taken, blastHp, runHp; String lastPick; Vec3 lastPos; double moved; boolean readyLast;
+        float dealt, taken, blastHp, runHp, burnHp; String lastPick; Vec3 lastPos; double moved; boolean readyLast;
         Fight(ClaudeEntity g, int n) {
             this.n = n; start = last = g.tickCount; hp0 = hpMin = g.getHealth(); armor = g.getArmorValue();
             weapon = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); offhand = BuiltInRegistries.ITEM.getKey(g.getOffhandItem().getItem()).getPath();
@@ -82,6 +82,7 @@ public final class CombatLog {
 
     /** A hit on him (ClaudeEntity.hurt, after vanilla resolved it). */
     public static void hitHim(ClaudeEntity g, DamageSource src, float amount, float lost, boolean blocked) {
+        { Fight fb = OPEN.get(g.getUUID()); if (src.is(DamageTypeTags.IS_FIRE) && !(src.getEntity() instanceof LivingEntity) && fb != null && lost > 0 && g.isAlive()) { fb.burnHp += lost; fb.hpMin = Math.min(fb.hpMin, g.getHealth()); return; } } // (the burn a fireball left him in: his HP as surely as the hit; World 21 live 15:08:37 12-14, "took 1.7 HP in 1 hits" of a fight he died in to the burn; stage 2402)
         if (!(src.getEntity() instanceof LivingEntity m) || !(m instanceof Enemy) || !g.isAlive() || g.getHealth() <= 0) return; // (the lethal hit is counted at his death: died())
         Fight f = open(g); Foe o = f.foe(m, g);
         if (blocked) { f.blocked++; return; }
@@ -244,9 +245,9 @@ public final class CombatLog {
         List<String> decs = new ArrayList<>();
         for (int i = 0; i < f.decs.size(); i++) { Dec d = f.decs.get(i); decs.add(String.format("%.1fs %s~%d%s -> -%.1f/+%.1f HP", d.t / 20.0, d.key, d.s, d.n > 1 ? " x" + d.n : "", credit.get(i)[0], credit.get(i)[1])); }
         String armorSaid = f.armor + (g.getArmorValue() != f.armor ? "->" + g.getArmorValue() : ""), handNow = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(), weaponSaid = f.weapon + (handNow.equals(f.weapon) ? "" : "->" + handNow); // (the start's armor and first swing's hand, and the end's when they changed: "armor 4, diamond_axe" read as the whole fight, live 12:07:16 12-13 World 20, with armor 18 and the diamond sword on him from its 2nd second)
-        ClaudeMod.LOGGER.info("[Claude combat] fight #{} over after {} s: {}; him {}->{} HP (lowest {}), armor {}, {} | {}, {}{}{}; dealt {} HP in {} of {} swings ({} half-charged), took {} HP in {} hits, {} blocked; time attack {} s / run {} s / other {} s; moved {} blocks; decisions {} ({} flips): {}; foes: {} (CombatLog)",
+        ClaudeMod.LOGGER.info("[Claude combat] fight #{} over after {} s: {}; him {}->{} HP (lowest {}), armor {}, {} | {}, {}{}{}; dealt {} HP in {} of {} swings ({} half-charged), took {} HP in {} hits{}, {} blocked; time attack {} s / run {} s / other {} s; moved {} blocks; decisions {} ({} flips): {}; foes: {} (CombatLog)",
                 f.n, String.format("%.1f", secs), outcome, (int) f.hp0, (int) Math.max(0, g.getHealth()), (int) f.hpMin, armorSaid, weaponSaid, f.offhand, f.dim, f.underground ? ", underground" : "", f.night ? ", night" : "",
-                String.format("%.1f", f.dealt), f.landed, Math.max(f.swings, f.landed), f.weakSwings, String.format("%.1f", f.taken), f.hitsOnHim, f.blocked, f.attackTicks / 20, f.fleeTicks / 20, f.otherTicks / 20,
+                String.format("%.1f", f.dealt), f.landed, Math.max(f.swings, f.landed), f.weakSwings, String.format("%.1f", f.taken), f.hitsOnHim, f.burnHp > 0 ? String.format(" and %.1f HP burning", f.burnHp) : "", f.blocked, f.attackTicks / 20, f.fleeTicks / 20, f.otherTicks / 20,
                 Math.round(f.moved), f.decs.size(), f.flips, String.join(", ", decs), foes);
         if (!f.foeHurtBy.isEmpty()) rev.add("its other hurts: " + String.join(", ", f.foeHurtBy.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         if (!f.moves.isEmpty()) rev.add(0, "moves: " + String.join(", ", f.moves.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));

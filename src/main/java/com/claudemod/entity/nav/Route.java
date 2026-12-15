@@ -232,6 +232,7 @@ public final class Route {
         boolean meIn = mine && (b.isWalk(me) || b.isWalk(me.above()) || b.isWalk(me.below()) || meNook >= 0)
                 && !(me.distSqr(b.outside()) <= 9 || me.distSqr(b.entrance) <= 9); // at his mine's door he's out already: "up the rows and out" from there replanned to the same door, forever (starving at -20, 66, 76)
         boolean toIn = mine && (b.isWalk(to) || b.isWalk(to.above()) || b.isWalk(to.below()) || toNook >= 0 || under(level, to) && near(b, to, 16));
+        if (mine && !toIn && under(level, to) && me.distSqr(to) > FAR * FAR) toIn = ownWayIn(g, level, b, to, within);
         if (toIn && !meIn && !(b.isWalk(to) || b.isWalk(to.above()) || b.isWalk(to.below()) || toNook >= 0)) { // in his mine only by being under cover near it (a cave off it, or a spot by the lake under an overhang): his walker's when a plain walk gets there, not the way in by the door (World 17 17:22-18:22: his furnace 3 off by the lake, "26 legs, over the land to his mine, in, down its rows", the walker back up and out, 58 times)
             var plain = ActionPath.plan(g, level, me, to, Math.max(within, 1.0), false, 3000, ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, java.util.List.of(), ActionPath.lineWeight(level, me, to)); // (MAY_DIG: a block of sand in the way is a dig, not the way round by his door; greedy as his walker plans it: a way that is mostly digging ran the plain search out, "no way of his own from here", in by his door ~867 for a chest 84 off, D2D review 202949-93)
             double door = Math.sqrt(me.distSqr(b.entrance)) + Math.sqrt(b.entrance.distSqr(to)), own = plain == null ? -1 : plain.walks() + com.claudemod.entity.life.Weights.w("route.dig_in_steps", 3) * plain.digs(); // (the door's way at its shortest, against his own: a dug block ~3 steps)
@@ -428,6 +429,25 @@ public final class Route {
             for (BlockPos q : new BlockPos[] {c0, c0.above()}) { if (q.equals(c) || !seen.add(q)) continue; LevelChunk ch = level.getChunkSource().getChunkNow(q.getX() >> 4, q.getZ() >> 4);
                 if (ch == null || !ch.getBlockState(q).getCollisionShape(level, q).isEmpty()) digs++; } }
         return steps + com.claudemod.entity.life.Weights.w("route.dig_in_steps", 3) * digs;
+    }
+    /**
+     * A spot under the ground off his mine's rows that his own way (a walk, a dig, as his walker plans it) reaches from the row
+     * nearest it, sooner than down through the rock from the ground over it: a spot of his mine's, in by his door and down its rows.
+     * The ground over it was its only way in, and from his mine the door's way was priced by the straight line through the rock
+     * (World 21 16:26-18:10 12-14: portal #7 88 under the grass, ~90 off his rows, "his own way ~383 is longer: up his rows and out
+     * by his door ~367", then "16 legs, over the land" to the grass over it and "no way at all" down, 29 tries; stage 2392).
+     */
+    private static boolean ownWayIn(ClaudeEntity g, ServerLevel level, MineBlueprint b, BlockPos to, double within) {
+        BlockPos rc = null; for (var row : b.rows()) for (BlockPos f : row.feet()) if (rc == null || f.distSqr(to) < rc.distSqr(to)) rc = f;
+        if (rc == null || rc.distSqr(to) > 96 * 96) return false; // (past what one search walks: his mine is no way in)
+        BlockPos top = new BlockPos(to.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to.getX(), to.getZ()), to.getZ());
+        double down = lineOwn(level, top, to), across = Math.sqrt(rc.distSqr(to));
+        var own = down <= across ? null : ActionPath.plan(g, level, rc, to, Math.max(within, 1.0), false, 3000, ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, List.of(), ActionPath.lineWeight(level, rc, to));
+        double cost = own == null ? -1 : own.walks() + com.claudemod.entity.life.Weights.w("route.dig_in_steps", 3) * own.digs();
+        boolean in = own != null && cost < down;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {}: under cover {} off his mine's rows, {}, ~{} down through the rock from the ground over it at {}: {} (Route.expand)", to.toShortString(), (int) across,
+                down <= across ? "his row at " + rc.toShortString() + " no nearer" : own == null ? "no way of his own from his row at " + rc.toShortString() : "his own way from his row at " + rc.toShortString() + " ~" + (int) cost + " (" + own.walks() + " walks, " + own.digs() + " digs)", (int) down, top.toShortString(), in ? "in by his mine's door and down its rows" : "not by his mine");
+        return in;
     }
     private static boolean near(MineBlueprint b, BlockPos p, int r) { for (var row : b.rows()) for (BlockPos f : row.feet()) if (f.distSqr(p) <= r * r) return true; return false; }
     /** The row nearest p, branches and runs too (a spot at a branch's end is reached by that branch). */

@@ -11591,6 +11591,7 @@ public final class ClaudeBodyTest {
             case 2389: return st2389(stage, t, c, h, level, mock);
             case 2390: return st2390(stage, t, c, h, level, mock);
             case 2391: return st2391(stage, t, c, h, level, mock);
+            case 2392: return st2392(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
             case 2351: return st2351(stage, t, c, h, level, mock);
@@ -42711,6 +42712,49 @@ public final class ClaudeBodyTest {
         check(askN <= 8, "his diamond kit in a pile ~21 s from his portal, no food: the kit asks the whole trip's food, not the run's few meals: " + why);
         check(!house, "his pile waiting in the Nether: a house queued before it: " + why);
         pass(stage, t, why);
+        return true;
+    }
+    /** Stage 2392 (World 21 16:26-18:10 12-14: his portal #7 at 537, -18, -213, 88 under the grass and ~90 off his mine's rows, joined to them by the caves off its deep end; from his base "16 legs, over the land" to the grass over it, then "no way at all" down, "even with his own rules bent", "couldn't get to 537, -18, -213 ... skipping that spot", 29 tries, ~39 min). His mine's stairs 40 down from the grass and a row at their foot, a tunnel 30 on from the row's end to a room; him on the grass over the room, sent there as enter_portal sends him (a walk to within 2): over the land to his door, down his stairs and row, along the tunnel, at a player's pace. */
+    private static int s2392T, s2392Door; private static BlockPos s2392To;
+    private static boolean st2392(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 15500);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -48; k <= 128; k += 16) for (int kz = -112; kz <= 48; kz += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, kz)), 2, o.offset(k, 0, kz));
+        if (t[0] == 1) { lnReset(c); c.getInventory().clearContent(); c.tasks.clear(); s2392T = -1; s2392Door = 999; com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 5) {
+            for (int x = -40; x <= 120; x++) for (int z = -110; z <= 50; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // open grass 60+ round the room every way, as live: his search can't walk all of it
+            for (int x = -6; x <= 60; x++) for (int z = -40; z <= 6; z++) { for (int y = -48; y <= 0; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 2; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            var E = net.minecraft.core.Direction.EAST;
+            var b = new com.claudemod.entity.life.MineBlueprint(o.offset(0, 2, 0), E, 2, 3); b.segments.get(0).n = 40; b.invalidate();
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, b.nextStart(true), E, 8, null)); b.invalidate();
+            lnCarve(level, b); c.blueprint = b; c.prefs.put("mine_model", "blueprint"); c.prefs.put("torches_while_digging", "no"); com.claudemod.director.ClaudeLife.bpSync(c);
+            var rows = b.rows(); BlockPos end = rows.get(rows.size() - 1).feet()[0];
+            for (int k = 1; k <= 30; k++) for (int y = 0; y <= 1; y++) level.setBlock(end.offset(0, y, -k), Blocks.AIR.defaultBlockState(), 2); // the tunnel on from his row's end, no cell of his mine's
+            s2392To = end.offset(0, 0, -31).immutable();
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int y = 0; y <= 2; y++) level.setBlock(s2392To.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), 2); // the room at its end (his portal's, live), 31 off his rows
+            BlockPos me = new BlockPos(s2392To.getX(), o.getY() + 2, s2392To.getZ());
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(96))) m.discard();
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); level.setDayTime(6000);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() - 3.5, o.getY() + 30, o.getZ() - 3.5, 0f, 0f);
+        }
+        if (t[0] < 5) return true;
+        level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] == 30) { c.tasks.add(new Task.GoTo(s2392To, 2)); s2392T = t[0]; }
+        if (t[0] < 30) return true;
+        if (c.blueprint != null) s2392Door = Math.min(s2392Door, (int) Math.sqrt(c.blockPosition().distSqr(c.blueprint.entrance)));
+        int secs = (t[0] - s2392T) / 20; double off = Math.sqrt(c.blockPosition().distSqr(s2392To));
+        boolean idle = c.currentTask == null && c.tasks.isEmpty() && t[0] - s2392T > 40;
+        if (off <= 2.5 || idle || secs >= 90) {
+            String why = secs + " s, " + (int) off + " off it at " + c.blockPosition().toShortString() + ", nearest his door " + s2392Door + ", last route: " + com.claudemod.entity.nav.Route.lastWhy + ", last: " + c.lastSkillLine;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.blueprint = null; c.prefs.remove("mine_model"); c.prefs.remove("stay_close"); c.prefs.remove("torches_while_digging"); com.claudemod.entity.nav.Route.forgetTrail(c);
+            for (int x = -6; x <= 60; x++) for (int z = -40; z <= 6; z++) for (int y = -48; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            for (int x = -40; x <= 120; x++) for (int z = -110; z <= 50; z++) for (int y = 0; y <= 3; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+            check(off <= 2.5, "his portal room 40 under the grass, 30 on from his row's end: not there: " + why);
+            check(s2392Door <= 3, "there, but never by his mine's door (dug down from the grass?): " + why);
+            check(secs <= 50, "slower than a player's ~35 s over the land to his door, down 40 of stairs, along the row and the tunnel (main: never there, \"no way ... even with his own rules bent\"; fixed 37 s): " + why);
+            nsHome(c, h, level); pass(stage, t, why);
+        }
         return true;
     }
     private static double s2161Seg(BlockPos p, BlockPos a, BlockPos b) { double ax = a.getX(), az = a.getZ(), bx = b.getX() - ax, bz = b.getZ() - az, px = p.getX() - ax, pz = p.getZ() - az, l = bx * bx + bz * bz; double t = l < 1e-6 ? 0 : Math.max(0, Math.min(1, (px * bx + pz * bz) / l)); double dx = px - t * bx, dz = pz - t * bz; return Math.sqrt(dx * dx + dz * dz); }

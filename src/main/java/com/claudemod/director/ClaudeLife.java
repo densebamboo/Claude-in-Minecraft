@@ -15874,7 +15874,7 @@ public final class ClaudeLife {
     private static java.util.Map<java.util.UUID, Aside> asides() { if (asides == null) asides = new java.util.HashMap<>(); return asides; }
     private static final int ASIDE_TICKS = 20 * 60 * 20; // (kept 20 min: after that "what you were doing" is no longer that)
     /** Their "stop" / "come here" / "follow me" in the middle of a job of theirs: the job is set aside, not forgotten ("ok, go back to what you were doing" planned it anew: a second wall begun by them, the first left at 8 of 27; request bench 16). */
-    static void setAside(ClaudeEntity g, String words) {
+    public static void setAside(ClaudeEntity g, String words) {
         Order o = orders().get(g.getUUID()); String goal = o != null && !o.goal().isBlank() ? o.goal() : g.playerGoal; // (the job's own goal: the reply that stops him has set its new goal already, "come to them" was kept as the wall's)
         if (!g.commandActive || g.skillQueue.isEmpty() || goal.isBlank() || goal.startsWith("done")) return;
         asides().put(g.getUUID(), new Aside(goal, new ArrayList<>(g.skillQueue), g.tickCount, words == null ? "" : words.trim()));
@@ -15895,6 +15895,44 @@ public final class ClaudeLife {
         commandQueue(g, player, new ArrayList<>(a.steps()), a.goal(), "replace");
         return true;
     }
+    private static net.minecraft.nbt.CompoundTag savedJob(String goal, List<Skills.Step> steps) { var t = new net.minecraft.nbt.CompoundTag(); t.putString("goal", goal); t.put("steps", Skills.save(steps)); return t; }
+    /**
+     * What they told him, for his save (the user 12-15: "fix what he forgets on a restart"): their settings, the order he's on with
+     * the steps it has left, the job set aside, their standing rules, the build half up and what undo takes back. His own plans are
+     * not kept, nor an open-ended job's next steps: those he plans anew from what he finds, as he does every round.
+     */
+    public static net.minecraft.nbt.CompoundTag saveStanding(ClaudeEntity g) {
+        var t = new net.minecraft.nbt.CompoundTag(); var p = new net.minecraft.nbt.CompoundTag(); g.prefs.forEach((k, v) -> { if (v != null) p.putString(k, v); }); t.put("prefs", p);
+        Order o = orders().get(g.getUUID());
+        if (g.commandActive && o != null && o.goal().equals(g.playerGoal) && !o.goal().isBlank() && !o.goal().startsWith("done") && g.prefs.get("ongoing_job") == null) {
+            List<Skills.Step> left = new ArrayList<>(g.skillQueue);
+            if (g.lastStep != null && (g.currentTask != null || !g.tasks.isEmpty()) && !left.contains(g.lastStep)) left.add(0, g.lastStep); // (the step in hand is off the queue while its tasks run)
+            if (!left.isEmpty()) t.put("order", savedJob(o.goal(), left));
+        }
+        Aside a = asides().get(g.getUUID()); if (a != null) { var at = savedJob(a.goal(), a.steps()); at.putInt("age", g.tickCount - a.tick()); at.putString("words", a.words()); t.put("aside", at); }
+        Object[] d = designJobs.get(g.getUUID()); if (d != null) { @SuppressWarnings("unchecked") var world = (java.util.LinkedHashMap<BlockPos, BlockState>) d[2]; var dt = com.claudemod.director.Undo.cells(world); dt.put("step", Skills.save(List.of((Skills.Step) d[0]))); dt.putString("name", (String) d[1]); dt.putLong("origin", ((BlockPos) d[3]).asLong()); dt.putInt("front", ((Direction) d[4]).get3DDataValue()); t.put("design", dt); }
+        var b = com.claudemod.entity.life.WatchBuild.save(g); if (b != null) t.put("build", b);
+        t.put("when", When.save(g)); t.put("undo", Undo.save(g));
+        return t;
+    }
+    /** Back from his save, once, as he comes into the world: the order goes on with its steps as they stood (like resume). */
+    public static void loadStanding(ClaudeEntity g, ServerPlayer player, net.minecraft.nbt.CompoundTag t) {
+        var p = t.getCompound("prefs"); for (String k : p.getAllKeys()) g.prefs.put(k, p.getString(k));
+        When.load(g, t.getList("when", 10)); Undo.load(g, t.getList("undo", 10));
+        if (t.contains("design")) { var dt = t.getCompound("design"); designJobs.put(g.getUUID(), new Object[] {Skills.load(dt.getList("step", 10)).get(0), dt.getString("name"), Undo.cells(dt), BlockPos.of(dt.getLong("origin")), Direction.from3DDataValue(dt.getInt("front"))}); }
+        Skills.Step on = t.contains("build") ? com.claudemod.entity.life.WatchBuild.load(g, t.getCompound("build")) : null; // (the build knows its step by the very object)
+        java.util.function.Function<net.minecraft.nbt.CompoundTag, List<Skills.Step>> steps = j -> { List<Skills.Step> l = Skills.load(j.getList("steps", 10)); if (on != null) l.replaceAll(s -> s.equals(on) ? on : s); return l; };
+        if (t.contains("aside")) { var at = t.getCompound("aside"); asides().put(g.getUUID(), new Aside(at.getString("goal"), steps.apply(at), g.tickCount - at.getInt("age"), at.getString("words"))); }
+        if (!p.isEmpty()) ClaudeMod.LOGGER.info("[Claude command] kept over the restart: settings {}, {} standing rule(s), {} (ClaudeLife.loadStanding)", g.prefs, When.rules(g), t.contains("aside") ? "\"" + t.getCompound("aside").getString("goal") + "\" set aside" : "nothing set aside");
+        if (!t.contains("order")) return;
+        var o = t.getCompound("order"); List<Skills.Step> left = steps.apply(o);
+        if (!o.getString("goal").equals(g.playerGoal)) { ClaudeMod.LOGGER.info("[Claude command] the order \"{}\" on file is no longer what they want (\"{}\"): not taken up (ClaudeLife.loadStanding)", o.getString("goal"), g.playerGoal); return; }
+        if (left.stream().anyMatch(s -> s.skill().equals("errand"))) { ClaudeMod.LOGGER.info("[Claude command] the order \"{}\" was mid hand-over: planned anew from the goal (ClaudeLife.loadStanding)", g.playerGoal); return; } // shortcut: Errand's own list isn't saved; save it there when a hand-over cut by a restart goes wrong
+        ClaudeMod.LOGGER.info("[Claude command] back to their order after the restart (\"{}\"): its {} step(s) as they stood: {} (ClaudeLife.loadStanding)", g.playerGoal, left.size(), left);
+        commandQueue(g, player, left, g.playerGoal, "replace");
+    }
+    /** Tests: everything loadStanding brings back, gone from memory as a restart leaves it. */
+    public static void forgetStanding(ClaudeEntity g) { orders().remove(g.getUUID()); asides().remove(g.getUUID()); designJobs.remove(g.getUUID()); com.claudemod.entity.life.WatchBuild.forget(g); When.reset(g); Undo.reset(g); }
 
     public static void stopAll(ClaudeEntity g) {
         endStopHold(g, "a new stop or order");

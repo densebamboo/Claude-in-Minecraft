@@ -33,7 +33,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * no block event, note themselves). What he can't put back as it was is said in the step's result with the reason,
  * never passed over. Blocks only: what he handed over, crafted or moved between chests is not his to take back, and the
  * result says so when the job set and dug nothing. A second undo takes the job before it.
- * shortcut: kept in memory, a restart forgets the jobs (said as nothing to undo, never guessed); save it with his records when an undo is asked after a relaunch.
+ * Saved with his memory of their orders (ClaudeLife.saveStanding): an undo after a restart still finds the job.
  * shortcut: two orders in a row with the same words are one job; count the orders in ClaudeLife.command when that matters.
  * Every decision logs "[Claude undo] ... (Undo.method)".
  */
@@ -46,6 +46,25 @@ public final class Undo {
     private static S s(ClaudeEntity g) { return ALL.computeIfAbsent(g.getUUID(), k -> new S()); }
     /** Tests: a fresh scene. */
     public static void reset(ClaudeEntity g) { ALL.remove(g.getUUID()); }
+    /** Cells and their states to disk and back, in their order (each state once, the cells pointing at it). */
+    public static net.minecraft.nbt.CompoundTag cells(Map<BlockPos, BlockState> m) {
+        var t = new net.minecraft.nbt.CompoundTag(); var pal = new java.util.ArrayList<>(new java.util.LinkedHashSet<>(m.values())); var states = new net.minecraft.nbt.ListTag(); for (BlockState b : pal) states.add(net.minecraft.nbt.NbtUtils.writeBlockState(b));
+        t.put("states", states); t.putLongArray("at", m.keySet().stream().mapToLong(BlockPos::asLong).toArray()); t.putIntArray("is", m.values().stream().mapToInt(pal::indexOf).toArray()); return t;
+    }
+    public static LinkedHashMap<BlockPos, BlockState> cells(net.minecraft.nbt.CompoundTag t) {
+        var m = new LinkedHashMap<BlockPos, BlockState>(); var states = t.getList("states", 10); long[] at = t.getLongArray("at"); int[] is = t.getIntArray("is");
+        for (int i = 0; i < Math.min(at.length, is.length); i++) if (is[i] >= 0 && is[i] < states.size()) m.put(BlockPos.of(at[i]), net.minecraft.nbt.NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(), states.getCompound(is[i])));
+        return m;
+    }
+    public static net.minecraft.nbt.ListTag save(ClaudeEntity g) {
+        var l = new net.minecraft.nbt.ListTag(); S s = ALL.get(g.getUUID()); if (s != null) for (Job j : s.jobs) { var t = cells(j.was); t.putString("goal", j.goal); l.add(t); }
+        return l;
+    }
+    public static void load(ClaudeEntity g, net.minecraft.nbt.ListTag l) {
+        if (l.isEmpty()) return; S s = new S();
+        for (int i = 0; i < l.size(); i++) { Job j = new Job(l.getCompound(i).getString("goal")); j.was.putAll(cells(l.getCompound(i))); s.jobs.addLast(j); }
+        ALL.put(g.getUUID(), s);
+    }
 
     /** A cell he changed (the place and break events): what it held before, the first time on this job. */
     public static void note(ClaudeEntity g, BlockPos pos, BlockState before) {

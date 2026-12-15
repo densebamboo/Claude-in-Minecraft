@@ -27,14 +27,15 @@ import net.minecraft.world.entity.LivingEntity;
  * otherwise), morning and night, a mob of a kind in his sight within so many blocks of him or them, a player joining (the
  * join line every player gets), a raid (its bar). Never their hunger or health: no player sees another's bars.
  * Events fire on the change (a rule made in the rain waits for the next rain); a mob's rule fires on one there already.
- * shortcut: kept in memory, a restart forgets the rules (said in their result as till I restart); save them with his prefs when that bites.
+ * Saved with his memory of their orders (ClaudeLife.saveStanding): a restart keeps the rules.
  * Every decision logs "[Claude when] ... (When.method)". The request bench's waiting list 12-11, standing orders (scenario 27).
  */
 public final class When {
     private When() {}
 
     static final class Rule { final String cond, text, words; final List<Skills.Step> body; final UUID by; final ServerPlayer who; Boolean last; int fired;
-        Rule(String cond, String text, String words, List<Skills.Step> body, ServerPlayer who) { this.cond = cond; this.text = text; this.words = words; this.body = body; this.who = who; this.by = who == null ? null : who.getUUID(); } }
+        Rule(String cond, String text, String words, List<Skills.Step> body, ServerPlayer who) { this(cond, text, words, body, who, who == null ? null : who.getUUID()); }
+        Rule(String cond, String text, String words, List<Skills.Step> body, ServerPlayer who, UUID by) { this.cond = cond; this.text = text; this.words = words; this.body = body; this.who = who; this.by = by; } }
     private static final Map<UUID, List<Rule>> RULES = new HashMap<>();
     private static final Map<UUID, Boolean> RAIN_SEEN = new HashMap<>();
     private static final Pattern MOB = Pattern.compile("^(?:an? |any )?([a-z_:]+?)s? (?:comes |gets )?(?:within|near)(?: (\\d+))?(?: blocks?)?(?: of (me|you|them|us|-?\\d+ -?\\d+ -?\\d+))?$");
@@ -42,6 +43,18 @@ public final class When {
 
     /** Tests: a fresh scene. */
     public static void reset(ClaudeEntity g) { RULES.remove(g.getUUID()); RAIN_SEEN.remove(g.getUUID()); }
+    public static net.minecraft.nbt.ListTag save(ClaudeEntity g) {
+        var l = new net.minecraft.nbt.ListTag();
+        for (Rule r : RULES.getOrDefault(g.getUUID(), List.of())) { var t = new net.minecraft.nbt.CompoundTag(); t.putString("cond", r.cond); t.putString("text", r.text); t.putString("words", r.words); if (r.by != null) t.putUUID("by", r.by);
+            t.putBoolean("last", Boolean.TRUE.equals(r.last)); t.putInt("fired", r.fired); t.put("steps", Skills.save(r.body)); l.add(t); } // (last: a morning that came while the game was shut still fires, one he has acted on doesn't twice)
+        return l;
+    }
+    public static void load(ClaudeEntity g, net.minecraft.nbt.ListTag l) {
+        if (l.isEmpty()) return; List<Rule> rules = new ArrayList<>();
+        for (int i = 0; i < l.size(); i++) { var t = l.getCompound(i); Rule r = new Rule(t.getString("cond"), t.getString("text"), t.getString("words"), Skills.load(t.getList("steps", 10)), null, t.hasUUID("by") ? t.getUUID("by") : null); r.last = t.getBoolean("last"); r.fired = t.getInt("fired"); rules.add(r); }
+        RULES.put(g.getUUID(), rules);
+        ClaudeMod.LOGGER.info("[Claude when] {} standing rule(s) kept over the restart: {} (When.load)", rules.size(), rules.stream().map(r -> "when " + r.text).toList());
+    }
     public static int rules(ClaudeEntity g) { var l = RULES.get(g.getUUID()); return l == null ? 0 : l.size(); }
 
     /** The step: a rule set, or "when off" (every rule of theirs dropped). */
@@ -71,7 +84,7 @@ public final class When {
         r.last = MOB.matcher(cond).matches() || !recurring ? Boolean.FALSE : now; // (a mob's rule takes one there already; "every morning" set in the morning waits for the next; "if it gets dark" set at dusk acts now: request bench 35, the wall finished in the dark with no torch)
         List<Rule> l = RULES.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); l.removeIf(x -> x.text.equals(r.text)); l.add(r); if (l.size() > 8) l.remove(0);
         ClaudeMod.LOGGER.info("[Claude when] rule set: when {} -> {} ({} now; {} rule(s) standing) (When.step)", cond, body, now ? "true" : "false", l.size());
-        return "standing rule till you say stop (or I restart): when " + cond + ", " + String.join("; ", body.stream().map(s -> s.skill() + (s.target().isBlank() ? "" : " " + s.target()) + (s.count() > 1 ? " x" + s.count() : "")).toList()) + (now && r.last ? " (it's " + cond + " now: from the next time)" : now ? " (it's " + cond + " now: doing it now)" : "");
+        return "standing rule till you say stop: when " + cond + ", " + String.join("; ", body.stream().map(s -> s.skill() + (s.target().isBlank() ? "" : " " + s.target()) + (s.count() > 1 ? " x" + s.count() : "")).toList()) + (now && r.last ? " (it's " + cond + " now: from the next time)" : now ? " (it's " + cond + " now: doing it now)" : "");
     }
 
     /** Once a second (ClaudeLife.tick): each rule's condition read, its steps queued on the change to true. */

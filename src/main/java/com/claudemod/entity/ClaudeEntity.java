@@ -821,6 +821,8 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null) for (long p : mine.getLongArray("spine")) mineSpine.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("landings")) landingCells.add(BlockPos.of(p));
         if (mine != null) { if (mine.contains("temps")) com.claudemod.entity.life.TempLedger.load(this, mine.getCompound("temps")); else com.claudemod.entity.life.TempLedger.seedFrom(this, serverLevel()); } // his temporary blocks (a save from before the ledger: his old take-down lists)
+        if (mine != null && mine.contains("standing")) try { ClaudeLife.loadStanding(this, owner, mine.getCompound("standing")); } // (last: their order goes on from here, with all he knows back)
+        catch (Exception e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude command] couldn't read what they told him on file: {} (ClaudeEntity.loadMine)", e.toString()); }
     }
 
     /** His mine in progress (his inventory and position are saved by the game, like any player's). */
@@ -865,6 +867,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.put("temps", com.claudemod.entity.life.TempLedger.save(this)); // every block he put down for now, and the trees he owes
         mine.putIntArray("pastDirs", pastMineDirs.stream().mapToInt(Direction::get3DDataValue).toArray());
         mine.putString("goal", playerGoal == null ? "" : playerGoal);
+        mine.put("standing", ClaudeLife.saveStanding(this)); // their settings, order, rules and the rest they told him
         mine.putString("lesson", lessonOpen == null ? "" : lessonOpen);
         mine.putString("wornChoice", wornChoice == null ? "" : wornChoice);
         mine.putString("lessonLast", lessonLast == null ? "" : lessonLast); mine.putString("lessonPlaces", lessonPlaces == null ? "" : lessonPlaces);

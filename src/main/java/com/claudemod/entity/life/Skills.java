@@ -10,6 +10,17 @@ public final class Skills {
     public record Step(String skill, String target, int count, String where) {
         public Step(String skill, String target, int count) { this(skill, target, count, "near_you"); }
     }
+    /** Steps to disk and back: their order, the job set aside and their standing rules outlive a restart (ClaudeLife.saveStanding). */
+    public static net.minecraft.nbt.ListTag save(java.util.Collection<Step> steps) {
+        var l = new net.minecraft.nbt.ListTag();
+        for (Step s : steps) { var t = new net.minecraft.nbt.CompoundTag(); t.putString("skill", s.skill()); t.putString("target", s.target() == null ? "" : s.target()); t.putInt("count", s.count()); t.putString("where", s.where() == null ? "near_you" : s.where()); l.add(t); }
+        return l;
+    }
+    public static List<Step> load(net.minecraft.nbt.ListTag l) {
+        List<Step> out = new java.util.ArrayList<>();
+        for (int i = 0; i < l.size(); i++) { var t = l.getCompound(i); out.add(new Step(t.getString("skill"), t.getString("target"), t.getInt("count"), t.getString("where"))); }
+        return out;
+    }
 
     /** Ordinary player skills, always available. (A method, not a constant: a constant's value survives a live code push, a method body doesn't.) */
     public static List<String> player() {

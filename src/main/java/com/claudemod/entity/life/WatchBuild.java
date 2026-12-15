@@ -548,6 +548,18 @@ public final class WatchBuild {
     /** Is a plan of his going up under this step? */
     public static boolean building(ClaudeEntity g, Skills.Step st) { Build b = BUILDS.get(g.getUUID()); return b != null && b.step == st; }
     public static void forget(ClaudeEntity g) { BUILDS.remove(g.getUUID()); }
+    /** The learned build he's on, for his save: its cells where they stand, so a restart goes on with it and never begins a second one beside him (a designed one is kept with its design, ClaudeLife.designJobs). Null: none. */
+    public static net.minecraft.nbt.CompoundTag save(ClaudeEntity g) {
+        Build b = BUILDS.get(g.getUUID()); if (b == null || b.lifts) return null;
+        var t = com.claudemod.director.Undo.cells(b.cells); t.put("step", Skills.save(List.of(b.step))); t.putString("name", b.bp.name); t.putInt("front", b.front.get3DDataValue()); t.putLong("origin", b.origin.asLong()); if (b.user != null) t.putUUID("user", b.user); return t;
+    }
+    /** Back from the save: the step the build runs on (the queue's own must be this very one). */
+    public static Skills.Step load(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) {
+        Skills.Step st = Skills.load(t.getList("step", 10)).get(0); BlockPos origin = BlockPos.of(t.getLong("origin")); Direction front = Direction.from3DDataValue(t.getInt("front")); var cells = com.claudemod.director.Undo.cells(t);
+        List<LearnedBlueprint.Cell> cs = new ArrayList<>(); int i = 0; for (var e : cells.entrySet()) cs.add(new LearnedBlueprint.Cell(e.getKey().subtract(origin), e.getValue(), i++, "learned"));
+        Build b = new Build(st, new LearnedBlueprint(t.getString("name"), "learned", front, cs), Rotation.NONE, front, origin, t.hasUUID("user") ? t.getUUID("user") : null, g.tickCount); b.cells.putAll(cells); b.site = "begun before the restart";
+        BUILDS.put(g.getUUID(), b); LAST_BUILD.put(g.getUUID(), b); return st;
+    }
     private static final Map<java.util.UUID, Integer> GAVE_UP = new HashMap<>();
     /** Placements of his given up since he started his current plan build (stages hold a build to a count of them). */
     public static int gaveUp(ClaudeEntity g) { return GAVE_UP.getOrDefault(g.getUUID(), 0); }

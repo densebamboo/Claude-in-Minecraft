@@ -11711,6 +11711,7 @@ public final class ClaudeBodyTest {
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2411: return st2411(stage, t, c, h, level, mock);
             case 2412: return st2412(stage, t, c, h, level, mock);
+            case 2415: return st2415(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
@@ -50927,6 +50928,47 @@ public final class ClaudeBodyTest {
         pass(stage, t, "kept out of the cave: " + how);
         return true;
     }
+
+    /** Stage 2415 (the user 12-15: "fix what he forgets on a restart"): three blocks into a learned wall they ordered, with an earlier order set aside, a standing rule, two settings of theirs, the game is closed and opened again (saved, his memory of it wiped, loaded) with him 6 blocks off. He goes on with the same wall, never a second one; "go back to it" finds the job set aside; the rule still fires; the settings stand; undo takes the whole wall up, the blocks from before the restart too. */
+    private static int s2415At, s2415Cut; private static BlockPos s2415O; private static String s2415Bad;
+    private static boolean st2415(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(7, 2, 9)); var box = new net.minecraft.world.phys.AABB(me).inflate(12);
+        if (t[0] == 1) { scenarioReset(c); s2415At = 0; s2415Cut = 0; s2415O = null; s2415Bad = null; }
+        if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 4.5, me.getY(), me.getZ() + 3.5, 180f, 0f);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.COBBLESTONE, 20), new ItemStack(Items.OAK_PLANKS, 16), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.DIRT, 8)}) c.getInventory().add(x);
+            java.util.List<com.claudemod.entity.life.LearnedBlueprint.Cell> cs = new java.util.ArrayList<>(); int n = 0; for (int y = 0; y < 2; y++) for (int x = 0; x < 5; x++) cs.add(new com.claudemod.entity.life.LearnedBlueprint.Cell(new BlockPos(x, y, 0), Blocks.COBBLESTONE.defaultBlockState(), n++, "seen"));
+            com.claudemod.entity.life.WatchBuild.library(c).put("restart wall", new com.claudemod.entity.life.LearnedBlueprint("restart wall", "test", net.minecraft.core.Direction.SOUTH, cs)); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 50) return true;
+        int up = 0; for (BlockPos q : BlockPos.betweenClosed(me.offset(-12, 0, -12), me.offset(12, 3, 12))) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) up++;
+        if (t[0] == 50) {
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("craft", "stick", 8), "make 8 sticks"); com.claudemod.director.ClaudeLife.setAside(c, "stop"); com.claudemod.director.ClaudeLife.stopAll(c);
+            c.prefs.put("highway.width", "3"); c.prefs.put("night_work", "yes");
+            com.claudemod.director.When.step(c, mock[0], new com.claudemod.entity.life.Skills.Step("when", "pig within 10 of you: craft crafting_table", 1));
+            com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("build_blueprint", "restart wall", 1), "build the restart wall"); return true; }
+        if (s2415At == 0) { // the restart, three blocks in
+            if (up < 3 && t[0] < 50 + 20 * 40) return true;
+            s2415Cut = up; s2415O = com.claudemod.entity.life.WatchBuild.buildOrigin(c); c.saveMine(mock[0]);
+            com.claudemod.director.ClaudeLife.forgetStanding(c); c.prefs.remove("highway.width"); c.prefs.remove("night_work"); c.tasks.clear(); c.skillQueue.clear(); c.stashedTasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.commandActive = false; c.commandResults.clear(); c.playerGoal = ""; c.goal = "";
+            c.teleportTo(me.getX() - 5.5, me.getY(), me.getZ() + 4.5); com.claudemod.entity.life.Watchdog.teleported(c); c.loadMineTest(mock[0]); s2415At = t[0];
+            if (!"3".equals(c.pref("highway.width", "2")) || !"yes".equals(c.pref("night_work", "no"))) s2415Bad = "their settings are gone: highway.width " + c.pref("highway.width", "2") + ", night_work " + c.pref("night_work", "no");
+            else if (com.claudemod.director.When.rules(c) != 1) s2415Bad = com.claudemod.director.When.rules(c) + " standing rules after the restart, not 1";
+            else if (!com.claudemod.director.ClaudeLife.asideLine(c).contains("make 8 sticks")) s2415Bad = "the job set aside is gone: \"" + com.claudemod.director.ClaudeLife.asideLine(c) + "\"";
+            return true; }
+        int d = t[0] - s2415At; boolean whole = s2415O != null; if (whole) for (int y = 0; y < 2; y++) for (int x = 0; x < 5; x++) whole &= level.getBlockState(s2415O.offset(x, y, 0)).is(Blocks.COBBLESTONE);
+        var inv = c.getInventory(); String end = s2415Bad;
+        if (end == null && stage2415Phase == 0) { if (whole && hIdle(c)) { if (up != 10) end = up + " cobblestone standing, not the wall's 10"; else { stage2415Phase = 1; if (!com.claudemod.director.ClaudeLife.resume(c, mock[0])) end = "\"go back to it\" found nothing set aside"; } } else if (d > 20 * 40) end = "40 s after the restart the wall is not done (" + up + " of 10 blocks up, " + s2415Cut + " before it)"; }
+        else if (end == null && stage2415Phase == 1) { if (inv.countItem(Items.STICK) >= 8 && hIdle(c)) { stage2415Phase = 2; var pig = EntityType.PIG.create(level); pig.moveTo(c.getX() + 3, c.getY(), c.getZ(), 0, 0); pig.setNoAi(true); level.addFreshEntity(pig); } else if (d > 20 * 60) end = "the job set aside was not done: " + inv.countItem(Items.STICK) + " sticks"; }
+        else if (end == null && stage2415Phase == 2) { if (inv.countItem(Items.CRAFTING_TABLE) >= 1 && hIdle(c)) { stage2415Phase = 3; com.claudemod.director.When.reset(c); com.claudemod.director.ClaudeLife.command(c, mock[0], hSteps("undo", "", 1), "undo what you just did"); } else if (d > 20 * 80) end = "the rule did not fire on the pig: no crafting table"; }
+        else if (end == null) { if (up == 0 && hIdle(c)) end = ""; else if (d > 20 * 130) end = "undo left " + up + " of the wall's 10 blocks standing: \"" + c.lastSkillLine + "\""; }
+        if (end == null) return true;
+        stage2415Phase = 0; String last = c.lastSkillLine; c.prefs.remove("highway.width"); c.prefs.remove("night_work"); com.claudemod.entity.life.WatchBuild.library(c).remove("restart wall"); com.claudemod.director.ClaudeLife.forgetStanding(c);
+        hEnd(c, level, me); flatBox(h); c.saveMine(mock[0]); // (nothing of this left on file for the next stage's load)
+        check(end.isEmpty(), "a restart " + s2415Cut + " blocks into their wall: " + end + "; last \"" + last + "\"");
+        pass(stage, t, "closed and opened again " + s2415Cut + " blocks into their wall: the same wall finished, the job set aside done, the rule fired, their settings kept, the whole wall undone, " + d / 20 + " s");
+        return true;
+    }
+    private static int stage2415Phase;
 
     /** Stage 2412 (World 21 near-death, live 00:28:39-00:30:15 12-15 at 420-431, 14-16, -284..-292 under his base, wip/w21-0025-0031.log): respawned naked with a wooden sword, his head's plan "go_to 363 0 -245 (exact), pick_up, shelter" to his pile in a cave with its clock running; at night underground a skeleton had a line on him. "cover.dig_in ... cover", then "no cover: underground with 2 blocks" and the walk on: shot 20 -> 16; fight.flee "run" to hides at the shadow's edge, "sees him again" 8 times in 15 s; "the run's over (out of time, 720 ticks)" with the skeleton 8.6 off still lined on him, his walk again: shot 14 -> 10; a 3 s run's clock again, the walk again, fight.pile "run on" at 10 and 2: 10 -> 6 -> 2. Here: a cave he came down into, a rock pillar between him and two skeletons (their own AI) 10 and 12 off, one with its line on him, a passage round a corner out of its east wall 15 steps off, his pile 39 off past them with 200 s on its clock; that kit and that plan. Out of its line for 3 s (it loses him) within 6 s of its first look, 2 arrows at most, never on the walk in its line under 12 HP; alive at 60 s. */
     private static int s2412T = -1, s2412See, s2412Hit, s2412Hits, s2412Out, s2412Broke, s2412LowWalk, s2412Seen; private static float s2412Hp, s2412Low; private static net.minecraft.world.entity.monster.Skeleton s2412Sk, s2412Sk2; private static final int[] s2412Draw = new int[2], s2412Blind = new int[2], s2412Shot = new int[2]; private static java.util.Random s2412Rng;

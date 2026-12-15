@@ -3185,6 +3185,7 @@ public class WorkGoal extends Goal {
         if (!natural && !tree) com.claudemod.director.ClaudeLife.nookSay(g, "descendGround", "[Claude walk] no step cut down toward " + dest.toShortString() + " from " + feet.toShortString() + ": " + us.getBlock().getName().getString() + " under him is no natural ground (WorkGoal.descendStep)");
         // Ground under him and the way is down: never a hole straight down (no player does that: lava, a pit he can't climb out of).
         // A step forward and down toward it instead, cut like a staircase; the walk then carries on from the new step.
+        StringBuilder seen = new StringBuilder(); // what each way's next step had against it (the "no step on" line)
         if (natural && !tree && !theirs) {
             double hx = dest.getX() + 0.5 - g.getX(), hz = dest.getZ() + 0.5 - g.getZ();
             java.util.List<Direction> ways = new java.util.ArrayList<>();
@@ -3199,18 +3200,18 @@ public class WorkGoal extends Goal {
             for (Direction d : ways) {
                 BlockPos ahead = feet.relative(d), nf = ahead.below(); // the next step's feet: one on, one down
                 BlockPos[] cut = {ahead.above(), ahead, nf};
-                boolean ok = level.getFluidState(nf).isEmpty() && level.getFluidState(nf.below()).isEmpty() && dropAt(level, nf) <= 1
-                        && level.getBlockState(nf.below()).isFaceSturdy(level, nf.below(), Direction.UP);
+                String no = !level.getFluidState(nf).isEmpty() || !level.getFluidState(nf.below()).isEmpty() ? "water or lava at its floor" : dropAt(level, nf) > 1 ? "a drop of " + dropAt(level, nf) + " in it"
+                        : !level.getBlockState(nf.below()).isFaceSturdy(level, nf.below(), Direction.UP) ? level.getBlockState(nf.below()).getBlock().getName().getString() + " for its floor at " + nf.below().toShortString() : null;
                 for (BlockPos q : cut) {
                     BlockState qs = level.getBlockState(q);
-                    if (!qs.getFluidState().isEmpty() || qs.getDestroySpeed(level, q) < 0 || qs.hasBlockEntity()) ok = false;
-                    if (com.claudemod.director.ClaudeLife.isMineCell(g, q) || com.claudemod.director.ClaudeLife.touchesMine(g, q)) ok = false; // never a "step" cut through his own staircase
-                    if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o && com.claudemod.director.ClaudeLife.protectedBlock(g, o, q)) ok = false;
+                    if (!qs.getFluidState().isEmpty() || qs.getDestroySpeed(level, q) < 0 || qs.hasBlockEntity()) no = qs.getBlock().getName().getString() + " at " + q.toShortString();
+                    if (com.claudemod.director.ClaudeLife.isMineCell(g, q) || com.claudemod.director.ClaudeLife.touchesMine(g, q)) no = "his mine at " + q.toShortString(); // never a "step" cut through his own staircase
+                    if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o && com.claudemod.director.ClaudeLife.protectedBlock(g, o, q)) no = "theirs at " + q.toShortString();
                 }
-                if (!ok) continue;
+                if (no != null) { seen.append(seen.length() == 0 ? "" : "; ").append(d.getName()).append(": ").append(no); continue; }
                 java.util.List<Task> steps = new java.util.ArrayList<>();
                 for (BlockPos q : cut) if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) steps.add(new Task.Break(q.immutable()));
-                if (steps.isEmpty()) continue; // open already: that is just walking, not for here
+                if (steps.isEmpty()) { seen.append(seen.length() == 0 ? "" : "; ").append(d.getName()).append(": open already"); continue; } // open already: that is just walking, not for here
                 steps.add(new Task.GoTo(nf.immutable(), 0.6));
                 for (int i = steps.size() - 1; i >= 0; i--) g.tasks.addFirst(steps.get(i));
                 stepDownFor = dest.immutable(); stepDownAt = g.tickCount; stepDownDir = d;
@@ -3251,6 +3252,12 @@ public class WorkGoal extends Goal {
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: breaking through the leaves under him ({} block fall)", fall + 1);
                 return true;
             }
+        }
+        if (natural && !tree && !theirs && dest.equals(stepDownFor) && g.tickCount - stepDownAt < 100) { // the end of the stairs he is cutting for this walk and no step on: given up here, the walker's path took him back up a step and the cutter cut a new way from there by his facing (live W21 23:45:03-17 at 381, 26, -270: east, north, south, west, every next floor a cave's air under a roof one block thick)
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: no step on from {} toward {} ({}): his own way down from this step (WorkGoal.descendStep)", feet.toShortString(), dest.toShortString(), seen);
+            if (com.claudemod.director.ClaudeLife.escapeStuck(g, level, null)) return true;
+            failed(com.claudemod.entity.life.Attempts.Kind.WALK, dest, com.claudemod.entity.life.Attempts.Reason.NO_PATH, "no step on from the end of his stairs at " + feet.toShortString() + " (" + seen + ") and no way of his own from it");
+            return true;
         }
         return false;
     }

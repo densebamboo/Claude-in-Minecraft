@@ -11706,6 +11706,7 @@ public final class ClaudeBodyTest {
             case 2405: return st2405(stage, t, c, h, level, mock);
             case 2406: return st2406(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
+            case 2411: return st2411(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);
             case 2402: return st2402(stage, t, c, h, level, mock);
@@ -50856,6 +50857,56 @@ public final class ClaudeBodyTest {
             check(run.keySet().stream().allMatch(i -> i == Items.SHIELD || i == Items.IRON_SWORD || i == Items.STONE_SWORD || i == Items.IRON_CHESTPLATE || i == Items.IRON_LEGGINGS || i == Items.IRON_HELMET || i == Items.IRON_BOOTS) && run.containsKey(Items.SHIELD), "the run kit: " + run);
             pass(stage, t, rk.first() + " | run kit " + run + " | " + rk.why());
         }
+        return true;
+    }
+
+    /** Stage 2411 (World 21, live 23:45:03-17 12-14 at 381, 26, -270, wip/w21-2300-2346.log, incidents 20261214-234506-spin-159 and -234514-conflict-160): on strip_mine to a diamond 54 off (+32, -37, +23 of him), his step cutter carrying him down his own stairs east, the step it cut at 382, 25 stood on a cave's roof one block thick (the save: y 24 rock, 23 to 9 open, the floor at 8): from there every next step's floor (383, 23; 382, 23, -271; 382, 23, -269; 381, 23) was the cave's air, descendStep gave up without a word, the walker's path took him back up a step ("next 381, 26, -270 ... jumping"), and from 381, 26, its heading's step "open already", the cutter cut a new way by his facing: north, south, west (into his own stairs), then stepped off back and forth till the loop solver 13 s on. Here: his stairs down east to o, the roof of a cave 15 high one block under the next step, a pool on its floor under the heading, the ore far off east-south-east under the cave. Down past the roof at a player's pace, his steps down never off their heading more than once, and back the way he came at most once. */
+    private static int s2411T, s2411Down, s2411Rev, s2411Turns; private static BlockPos s2411Feet; private static net.minecraft.core.Direction s2411Head, s2411Move; private static String s2411Steps;
+    private static boolean st2411(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52411, 100, 52611), ore = o.offset(30, -19, 20); // o: his feet on the last step of his stairs; the cave under the next one
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(12, 0, 8)), 4, o.offset(12, 0, 8));
+        if (t[0] == 1) { scenarioReset(c); s2411T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m instanceof net.minecraft.world.entity.monster.Enemy)) m.discard(); // (the dark cave spawns them: not this stage's question)
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -22, -10), o.offset(36, 10, 25))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (int k = -6; k <= 0; k++) for (int y = 0; y <= 2; y++) level.setBlock(o.offset(k, -k + y, 0), Blocks.AIR.defaultBlockState(), 2 | 16); // his stairs down east, each step cut 3 high as his cutter cuts them
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -17, -7), o.offset(33, -3, 22))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the cave: its roof (y -2) one block under the next step's feet
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(2, -18, -2), o.offset(5, -18, 2))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); // a pool on its floor (live it lay 5 back west; the drop into it is stage 2410's)
+            level.setBlock(ore, Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2 | 16);
+            hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.prefs.put("torches_while_digging", "no");
+            c.getInventory().items.set(0, new ItemStack(Items.STONE_PICKAXE)); c.getInventory().items.set(1, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().selected = 0;
+            c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.TORCH, 14)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 6)); c.getInventory().add(new ItemStack(Items.WATER_BUCKET));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.removeAllEffects(); c.fallDistance = 0;
+            return true;
+        }
+        if (t[0] == 30) { c.tasks.add(new Task.GoTo(ore, 4.0)); c.tasks.add(new Task.Break(ore)); s2411T = t[0]; s2411Down = -1; s2411Rev = 0; s2411Turns = 0; s2411Feet = o; s2411Head = null; s2411Move = null; s2411Steps = ""; return true; }
+        if (s2411T < 0) return true;
+        BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ());
+        if (s2411Down < 0 && f.getY() <= o.getY() - 3) s2411Down = t[0];
+        if (s2411Down < 0 && c.onGround() && !f.equals(s2411Feet)) { // on his stairs, over the roof: each move he makes from footing to footing (a drop's own lean off the lip is no step)
+            int dx = f.getX() - s2411Feet.getX(), dz = f.getZ() - s2411Feet.getZ(), dy = f.getY() - s2411Feet.getY();
+            if (Math.abs(dx) + Math.abs(dz) == 1) {
+                var d = net.minecraft.core.Direction.getNearest(dx, 0, dz);
+                if (s2411Move != null && d == s2411Move.getOpposite()) s2411Rev++;
+                s2411Move = d;
+            }
+            if (dy == -1 && s2411Move != null) { if (s2411Head != null && s2411Move != s2411Head) s2411Turns++; s2411Head = s2411Move; s2411Steps += " " + s2411Move.getName() + "@" + f.subtract(o).toShortString(); } // a step down: over the edge, then down (his heading the move before)
+            s2411Feet = f;
+        }
+        boolean done = s2411Down > 0 && t[0] - s2411Down >= 40;
+        if (!done && c.isAlive() && t[0] - s2411T < 20 * 40) return true;
+        boolean alive = c.isAlive(); String at = c.blockPosition().subtract(o).toShortString(), doing = c.currentTask + " | " + c.tasks;
+        int off = 0; for (int x = -1; x <= 2; x++) for (int y = -1; y <= 2; y++) for (int z = -1; z <= 1; z += 2) if (level.getBlockState(o.offset(x, y, z)).isAir()) off++; // cells cut beside his stairs' line
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.removeAllEffects(); if (alive) c.setHealth(20); c.fallDistance = 0; c.prefs.remove("torches_while_digging");
+        hEnd(c, level, o);
+        String how = "down past the roof " + (s2411Down < 0 ? "never" : "at " + (s2411Down - s2411T) / 20.0 + " s") + ", steps down" + s2411Steps + " (" + s2411Turns + " turns), " + s2411Rev + " reversal(s), " + off + " cell(s) cut beside the stairs, at " + at + " of o, doing " + (doing.length() > 200 ? doing.substring(0, 200) : doing);
+        check(alive, "dead: " + how);
+        check(s2411Down > 0 && s2411Down - s2411T <= 20 * 15, "not down past the cave's roof in 15 s (a step, a look, his way down: a player's ~8 s): " + how);
+        check(s2411Turns <= 1, "his steps down changed heading " + s2411Turns + " times over the cave's roof (the live loop: east, north, south, west in 10 s): " + how);
+        check(s2411Rev <= 1, "back the way he came " + s2411Rev + " times on his stairs (a shuffle): " + how);
+        check(off == 0, off + " cell(s) cut beside his stairs' line (steps cut north or south of it): " + how);
+        pass(stage, t, how);
         return true;
     }
 

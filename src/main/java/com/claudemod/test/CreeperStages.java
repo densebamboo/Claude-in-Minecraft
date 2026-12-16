@@ -12,13 +12,14 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
-/** Stages 1545 and 2437 (a creeper 2.4 off after him; Day to Day 12-15): their own class, ClaudeBodyTest's constant pool is full. */
+/** Stages 1545, 2437 and 1147 (creepers after him; Day to Day 12-15): their own class, ClaudeBodyTest's constant pool is full. */
 final class CreeperStages {
     private CreeperStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 1545: return st1545(stage, t, c, h, level, mock);
             case 2437: return st2437(stage, t, c, h, level, mock);
+            case 1147: return st1147(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -95,6 +96,53 @@ final class CreeperStages {
             pass(stage, t, String.format("a creeper lit by his cover's cells: it %s, %.1f off him, %.1f nearest, his first step off it %d ticks after it lit", how, d, min, away));
         }
         return true;
+    }
+    /** Stage 1147 (death 02:06 11-09 and the creeper family: 95 blasts on him against 27 creepers killed since 11-05, 14 deaths; 26 of the blasts right after "escape run's end ... the fight with the Creeper is the better way again"): two creepers after him, a stone sword, no armor, 20 HP, his run on. Both count all the way (one dropped from the crowd past 6 was priced as a lone fight and he walked back into both): no Attack on either, and never in a blast (each goes off 6+ off him, or dies by his hand).
+     *  Restaged 12-15: its creepers had no AI and its ground was flatBox's 16 across, raised 2 over the world round it: his escape found no run end 6+ further from them, read the run as none (noWayOutTick) and turned to the fight, the same on every build back to 12-08 at least (3 of 3 on main 3c0ff243 and on 256e9df0). Now open ground 49 across, a 2-block ledge down to the west with a 3-deep ditch past it, a slope up to the north and a step up to the south, the creepers with their own AI: on main he ran north-west, got clear, ran again when they came to 5-6, both counted each time, 0 Attacks, never in a blast (8 of 8 runs). Invulnerable here: each blast judged by where he was when it went. */
+    private static net.minecraft.world.entity.monster.Creeper[] s6Cr; private static int s6T, s6Flee, s6Atk, s6End; private static double[] s6D = new double[2], s6Min = new double[2]; private static String[] s6How = new String[2]; private static Task s6Last;
+    private static boolean st1147(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s6Cr = null; s6T = -1; s6Flee = 0; s6Atk = 0; s6End = -1; s6D = new double[] {-1, -1}; s6Min = new double[] {99, 99}; s6How = new String[2]; s6Last = null; }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) if (s6Cr == null || !java.util.Arrays.asList(s6Cr).contains(e)) e.discard();
+        if (t[0] == 10) {
+            land(level, o, false);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_MUTTON, 4));
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f);
+            c.setInvulnerable(true); level.setDayTime(6000);
+            BlockPos[] at = {o.east(9), o.east(8).south(4)}; s6Cr = new net.minecraft.world.entity.monster.Creeper[2]; // (as 1147: 9 and 9 off)
+            for (int i = 0; i < 2; i++) { var cr = EntityType.CREEPER.create(level); cr.moveTo(at[i].getX() + 0.5, at[i].getY(), at[i].getZ() + 0.5, 90, 0); cr.setPersistenceRequired(); level.addFreshEntity(cr); cr.setTarget(c); s6Cr[i] = cr; }
+        }
+        if (t[0] == 12) { c.setYRot(-90f); c.setYHeadRot(-90f); c.yBodyRot = -90f; c.setXRot(0); com.claudemod.entity.life.Perception.lookNow(c); c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.Flee(600)); s6T = t[0]; } // (seen, both after him, his run on: as 1147)
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (s6T > 0 && t[0] > s6T && s6End < 0) {
+            Task cur = c.currentTask; if (cur != s6Last && cur instanceof Task.Attack a && java.util.Arrays.stream(s6Cr).anyMatch(cr -> cr.getUUID().equals(a.target()))) s6Atk++; s6Last = cur;
+            if (cur instanceof Task.Flee) s6Flee++;
+            boolean any = false;
+            for (int i = 0; i < 2; i++) { var cr = s6Cr[i]; if (s6How[i] != null) continue;
+                if (cr.isAlive()) { any = true; cr.setTarget(c); s6D[i] = c.distanceTo(cr); s6Min[i] = Math.min(s6Min[i], s6D[i]); }
+                else s6How[i] = cr.getHealth() > 0 ? "went off" : "killed"; }
+            if (!any || t[0] >= s6T + 600) s6End = t[0];
+        }
+        if (s6End > 0 && t[0] == s6End) {
+            String r = ""; boolean inBlast = false;
+            for (int i = 0; i < 2; i++) { String how = s6How[i] == null ? "still about" : s6How[i]; inBlast |= "went off".equals(how) && s6D[i] < 6; r += String.format("%s creeper %d %s %.1f off him (%.1f nearest)", i == 0 ? "" : ";", i + 1, how, s6D[i], s6Min[i]); }
+            int fl = s6Flee, atk = s6Atk, secs = (s6End - s6T) / 20;
+            for (var cr : s6Cr) cr.discard(); c.setInvulnerable(false);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.setHealth(20); c.attempts.clear(); try { var nw = c.work.getClass().getDeclaredField("noWayOutTick"); nw.setAccessible(true); nw.setInt(c.work, -100000); } catch (ReflectiveOperationException e) { }
+            land(level, o, true); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            check(atk == 0, "two creepers after him on open ground, a stone sword, no armor: " + atk + " Attack(s) on them (one dropped from the crowd, priced as a lone fight):" + r + "; " + fl + " ticks running, " + secs + " s");
+            check(!inBlast, "two creepers after him on open ground, a stone sword, no armor: in a blast:" + r + "; " + fl + " ticks running, " + atk + " Attack(s) on them, " + secs + " s");
+            pass(stage, t, "two creepers after him on open ground: no fight, never in a blast:" + r + "; " + fl + " ticks running, " + atk + " Attack(s) on them, " + secs + " s");
+        }
+        return true;
+    }
+    /** Open ground round o, 49 across: level, a 2-block ledge down to the west (x <= -6) with a 3-deep ditch in it at x -13/-12, a slope up to the north (z <= -6, a block each 2), a step up to the south (z >= 9); flat grass to clear it. */
+    private static void land(ServerLevel level, BlockPos o, boolean clear) {
+        for (int x = -24; x <= 24; x++) for (int z = -24; z <= 24; z++) {
+            int s = clear ? 0 : x <= -6 ? (x == -13 || x == -12 ? -5 : -2) : z <= -6 ? Math.min(4, 1 + (-6 - z) / 2) : z >= 9 ? 1 : 0;
+            for (int y = -7; y <= 10; y++) level.setBlock(o.offset(x, y, z), y < s - 1 ? Blocks.STONE.defaultBlockState() : y == s - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
     }
     /** His dig-in as live: its spot and its tasks, queued after what's already on; a null spot clears it. */
     private static void digIn(ClaudeEntity c, BlockPos at, Task... ts) {

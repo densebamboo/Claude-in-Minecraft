@@ -29,6 +29,8 @@ public final class CombatBrain {
      * within reach of his feet before its bite; an arrow, bolt, trident or fireball closing on him within combat.move.dodge.eta_ticks
      * when his shield can't take it. Returns the spot stepped to, or null (nothing to dodge, or nowhere to step).
      */
+    /** In flight: moved since last tick. An arrow stuck in a block is no Entity.onGround() (vanilla keeps its own inGround) and keeps the speed it hit with, pointing the way it flew: read as coming at him, it held his shield up the whole walk in on a skeleton, at a fifth of his pace (stage 2473). */
+    static boolean flying(net.minecraft.world.entity.Entity p) { return p.position().distanceToSqr(p.xo, p.yo, p.zo) > 1e-4; }
     static Vec3 dodge(ClaudeEntity g, boolean shieldReady) {
         if (!(g.level() instanceof net.minecraft.server.level.ServerLevel lv) || !g.onGround()) return null;
         Vec3 me = g.position(); Vec3 from = null; String what = null;
@@ -42,7 +44,7 @@ public final class CombatBrain {
         if (from == null && !shieldReady) {
             double eta = w("combat.move.dodge.eta_ticks", 10);
             for (Projectile p : lv.getEntitiesOfClass(Projectile.class, g.getBoundingBox().inflate(16))) {
-                if (p.getOwner() == g || p instanceof AbstractArrow a && a.onGround() || !(p instanceof AbstractArrow || p instanceof AbstractHurtingProjectile)) continue;
+                if (p.getOwner() == g || !flying(p) || !(p instanceof AbstractArrow || p instanceof AbstractHurtingProjectile)) continue;
                 Vec3 v = p.getDeltaMovement(); if (v.lengthSqr() < 0.01) continue;
                 Vec3 to = g.getBoundingBox().getCenter().subtract(p.position());
                 double t = to.dot(v) / v.lengthSqr(); if (t < 0 || t > eta) continue; // (going away, or not here soon)

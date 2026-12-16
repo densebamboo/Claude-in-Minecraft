@@ -27,6 +27,7 @@ final class HouseStages {
             case 2177: return st2177(stage, t, c, h, level, mock);
             case 2178: return st2178(stage, t, c, h, level, mock);
             case 2179: return st2179(stage, t, c, h, level, mock);
+            case 2189: return st2189(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -352,6 +353,34 @@ final class HouseStages {
         if (idle && !s2166In) { c.tasks.add(new Task.GoTo(s2166Chest, 0.6)); }
         if (idle && s2166In) { c.tasks.add(new Task.GoTo(s2166Out, 1.0)); }
         if (t[0] > 20 * 90) check(false, "90 s and he hasn't been " + (s2166In ? "out again" : "in to his chest") + ": at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    /** Stage 2189 (World 21, the user 12-16: "This is all because his portal is underground lol"; every rehearsal that failed after the start failed on the walk to portal #7 at 537,-18,-213, 150 over the land and 80 down a cave; Day to Day: a portal at his base priced at any moment, his piles' clocks stopped while he's away): as World 21 opens, him in the cave under his base (369,1,-245) with 5 diamonds, a water bucket, flint and no iron, lava he saw 28 off at about his depth, both his Nether piles pending, his house up top, #7 lit 170 off and 80 down under rock. His run sends him into the Nether (enter_portal): a portal at his base first, by his own price; never the walk to #7. */
+    static boolean st2189(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48000, 140, 41000), far = o.offset(170, -80, 30), cave = o.offset(-15, -60, 8); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {far, cave}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] != 20) return true;
+        var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+        for (BlockPos q : BlockPos.betweenClosed(far.offset(-5, -2, -4), far.offset(6, 80, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (#7 under 80 of rock, as World 21's down its cave)
+        s2179Frame(level, far); for (BlockPos q : BlockPos.betweenClosed(cave.offset(-3, -1, -3), cave.offset(3, 3, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); for (BlockPos q : BlockPos.betweenClosed(cave.offset(-2, 0, -2), cave.offset(2, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // (the cave he wakes in, under his base, the sky shut out)
+        var net = com.claudemod.entity.life.PortalMap.net(c); net.portals.clear(); net.edges.clear();
+        var p7 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, far, "him", "lit"); var p8 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, new BlockPos(Math.floorDiv(far.getX(), 8), 70, Math.floorDiv(far.getZ(), 8)), "him", "lit"); p7.link = p8.id; p7.linkWalked = true; p8.link = p7.id; p8.linkWalked = true;
+        com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(cave.offset(28, 10, 0)); com.claudemod.director.ClaudeLife.obsTestReset(c);
+        java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, 14500.5, 63, 9280.5, st0);
+        com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14500, 63, 9280), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS))));
+        com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14560, 63, 9300), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_HELMET)), at.apply(new ItemStack(Items.DIAMOND_BOOTS))));
+        c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.FLINT, 2), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE, 2), new ItemStack(Items.STICK, 5), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.COOKED_COD, 5), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.TORCH, 14), new ItemStack(Items.BOW), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COAL, 32)}) c.getInventory().add(it); // (his Nether kit made: the choice of portal comes after it)
+        c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.getFoodData().setFoodLevel(13);
+        c.teleportTo(level, cave.getX() + 0.5, cave.getY(), cave.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear();
+        String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "enter_portal", "", 1);
+        boolean toFar = c.tasks.stream().anyMatch(k -> k instanceof Task.GoTo go && go.pos().distSqr(far) <= 4 * 4) || r != null && r.contains("walking to portal #" + p7.id);
+        boolean base = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_portal") && "home".equals(s0.where())) && c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("enter_portal"));
+        check(!toFar, "his run sent him into the Nether and he set off for #" + p7.id + " 170 off and 80 down: \"" + r + "\"");
+        check(base, "no portal at his base first: \"" + r + "\"; queue " + c.skillQueue);
+        if (!toFar && base) pass(stage, t, "in the cave under his base with his piles pending: a portal at his base first by his own price, then into the Nether (\"" + r + "\"; queue " + c.skillQueue + ")");
+        c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent();
         return true;
     }
 }

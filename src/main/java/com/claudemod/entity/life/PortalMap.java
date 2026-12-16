@@ -463,6 +463,7 @@ public final class PortalMap {
         Portal p = resolve(g, t);
         if (p == null) { if (named) { ClaudeMod.LOGGER.info("[Claude portal] enter \"{}\": no portal he knows answers to it here (PortalMap.enterStep)", t); return "failed: no portal I know of here answers to \"" + t + "\" (portals I know: " + truthLine(g) + ")"; } return null; }
         if (!named && "lit".equals(p.state) && p.at.distSqr(g.blockPosition()) <= 24 * 24) return null; // (the nearest lit one in reach: enter_portal's own walk-in)
+        if (!named && OW.equals(dim(level)) && "lit".equals(p.state)) { String bf = com.claudemod.director.BaseYard.portalFirst(g, level, p, new Skills.Step(st.skill(), target, st.count(), st.where())); if (bf != null) return bf; } // (a far one: one at his base first when it pays over every trip to this one, priced; Day to Day 12-16, World 21's #7 down its cave)
         if (level.isLoaded(p.at) && p.at.distSqr(g.blockPosition()) <= 16 * 16) { String now = stateAt(level, p.at); if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} is {} now (was {}) (PortalMap.enterStep)", p.id, now, p.state); p.state = now; } }
         if ("gone".equals(p.state) || "broken".equals(p.state)) return "failed: my portal #" + p.id + " at " + p.where() + " is " + p.state + " (frame " + ("gone".equals(p.state) ? "gone" : "partly broken") + "): it needs rebuilding (build_portal there) before it goes anywhere";
         double d = Math.sqrt(p.at.distSqr(g.blockPosition()));

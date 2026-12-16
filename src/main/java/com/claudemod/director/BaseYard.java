@@ -134,29 +134,52 @@ public final class BaseYard {
      * climb. A calm moment at home after his piles, with a diamond pick and flint and steel. Whether he set off.
      */
     static boolean portalAtBase(ClaudeEntity g, ServerLevel level) {
-        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || g.skillQueue.stream().anyMatch(s -> s.skill().equals("build_portal") || s.skill().equals("make_obsidian"))) return false;
-        BlockPos home = h.outside(); double baseR = Weights.w("portal.base_r", 32); PortalMap.Portal far = null; double fd = Double.MAX_VALUE;
-        for (var p : PortalMap.net(g).portals) { if (!PortalMap.OW.equals(p.dim) || p.at == null || "gone".equals(p.state)) continue; double d = Math.sqrt(p.at.distSqr(home));
-            if (d <= baseR) return false; // (one at his base already)
-            if ("lit".equals(p.state) && ("him".equals(p.by) || p.linkWalked) && d < fd) { fd = d; far = p; } }
-        if (far == null) return false; // (no portal of his at all: the run's own build_portal)
-        boolean say = g.tickCount - portalBaseSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600 || g.tickCount < portalBaseSaid.getOrDefault(g.getUUID(), 0);
-        String no = com.claudemod.entity.life.DeathLog.next(g, PortalMap.NETHER) != null || com.claudemod.entity.life.DeathLog.next(g, PortalMap.OW) != null ? "his things in a pile first"
-                : g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) == 0 ? "no diamond pick for its obsidian" : g.inventory.count(s -> s.is(Items.FLINT_AND_STEEL)) == 0 ? "no flint and steel to light it" : null;
-        if (no != null) { if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house; one at his base waits: {} (BaseYard.portalAtBase)", far.id, far.at.toShortString(), Math.round(fd), no); } return false; }
-        int obs = g.inventory.count(s -> s.is(Items.OBSIDIAN)) + ChestLedger.count(g, level, Items.OBSIDIAN);
-        int surface = level.isLoaded(far.at) ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, far.at.getX(), far.at.getZ()) : far.at.getY();
-        double way = ClaudeLife.routeDist(g, home, far.at) / Decide.sprint() + Math.max(0, surface - far.at.getY()) * Weights.w("portal.climb_s", 0.5), trips = ClaudeLife.portalTripsLeft(g, level);
-        double make = obs >= 10 ? 0 : (10 - obs) * Weights.w("portal.obsidian_s", 15) + Weights.w("portal.lava_trip_s", 60), build = Weights.w("portal.build_s", 30);
-        var base = Decide.Option.of("a portal at his base", make + build, (obs >= 10 ? "its obsidian to hand" : (10 - obs) + " obsidian to make at lava") + ", the frame and its light");
-        var keep = Decide.Option.of("keep using #" + far.id, trips * 2 * way, "every trip still to come (~" + Math.round(trips) + ") from his house to #" + far.id + " and back, ~" + Math.round(way) + " s each way");
-        var opts = List.of(base, keep); var pick = Decide.choose(g, "portal.base", "his portal #" + far.id + " at " + far.at.toShortString() + ", " + Math.round(fd) + " off his house", false, opts);
-        if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); Decide.choose(g, "portal.base", "his portal #" + far.id + " at " + far.at.toShortString() + ", " + Math.round(fd) + " off his house", true, opts); }
-        if (pick != base) return false;
+        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD) return false;
+        BlockPos home = h.outside(); PortalMap.Portal far = null; double fd = Double.MAX_VALUE;
+        for (var p : PortalMap.net(g).portals) { if (!PortalMap.OW.equals(p.dim) || p.at == null || !"lit".equals(p.state) || !("him".equals(p.by) || p.linkWalked)) continue; double d = p.at.distSqr(home); if (d < fd) { fd = d; far = p; } }
+        return far != null && portalFirst(g, level, far, null) != null;
+    }
+    /**
+     * His lit portal far from his base, his way to it priced against one built at his base (World 21: #7 at 537,-18,-213, 150 over the land and
+     * 80 down a cave of skeletons, creepers and water; every rehearsal that failed after the start failed on that walk; the user 12-16: "This is
+     * all because his portal is underground lol"). At any moment, a calm one at home or the moment his run sends him to it (enter_portal): his
+     * piles in the Nether wait for him with their clocks stopped, so a portal first costs him time, never what lies in them. Its price: the
+     * obsidian (to hand, or made at the nearest lava he knows from where he is, his diamond pick (made from 3 diamonds), his water bucket), the
+     * means to light it, the build; against every trip his run still has (ClaudeLife.portalTripsLeft) from his house to the far one and back by
+     * its way (WaysOut.fromTopS: over the land, the night, down his own way or dug down, the cave's hits as his time). Null: not now; else the
+     * line he's on, its steps queued ahead of {@code then}.
+     */
+    public static String portalFirst(ClaudeEntity g, ServerLevel level, PortalMap.Portal far, com.claudemod.entity.life.Skills.Step then) {
+        var h = g.house; if (h == null || far == null || far.at == null || level.dimension() != Level.OVERWORLD || !PortalMap.OW.equals(far.dim)) return null;
+        if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("build_portal") || s.skill().equals("make_obsidian"))) return null;
+        BlockPos home = h.outside(); double baseR = Weights.w("portal.base_r", 32), fd = Math.sqrt(far.at.distSqr(home));
+        if (fd <= baseR) return null;
+        for (var p : PortalMap.net(g).portals) if (PortalMap.OW.equals(p.dim) && p.at != null && !"gone".equals(p.state) && Math.sqrt(p.at.distSqr(home)) <= baseR) return null; // (one at his base already)
+        java.util.function.ToIntFunction<Item> have = it -> g.inventory.count(s -> s.is(it)) + ChestLedger.count(g, level, it);
+        int obs = have.applyAsInt(Items.OBSIDIAN); boolean dpick = g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0, pick = dpick || have.applyAsInt(Items.DIAMOND) >= 3;
+        boolean water = g.inventory.count(s -> s.is(Items.WATER_BUCKET) || s.is(Items.BUCKET)) > 0, fs = have.applyAsInt(Items.FLINT_AND_STEEL) > 0, flint = have.applyAsInt(Items.FLINT) > 0, iron = have.applyAsInt(Items.IRON_INGOT) > 0;
+        BlockPos me = g.blockPosition(), lava = null; for (BlockPos q : ClaudeLife.lavaSeen(g)) if (Math.sqrt(q.distSqr(me)) <= Weights.w("portal.lava_known_r", 128) && (lava == null || q.distSqr(me) < lava.distSqr(me))) lava = q;
+        boolean say = then != null || g.tickCount - portalBaseSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600 || g.tickCount < portalBaseSaid.getOrDefault(g.getUUID(), 0);
+        String no = obs >= 10 ? null : !pick ? "no diamond pick for its obsidian, nor 3 diamonds for one" : !water ? "no water bucket for its obsidian" : lava == null ? "no lava he knows of for its obsidian" : null;
+        if (no == null && !fs && !flint) no = "nothing to light it with (no flint and steel, no flint)";
+        if (no != null) { if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house; one at his base can't be had yet: {} (BaseYard.portalFirst)", far.id, far.at.toShortString(), Math.round(fd), no); } return null; }
+        double sprint = Decide.sprint(), way = com.claudemod.entity.nav.WaysOut.fromTopS(g, level, home, far.at), trips = Math.max(1, ClaudeLife.portalTripsLeft(g, level));
+        double make = 0; String makeSaid = obs + " obsidian to hand";
+        if (obs < 10) { double d = Math.sqrt(lava.distSqr(me)), det = com.claudemod.entity.nav.Route.under(g, level, me) ? 2 * d / sprint : 2 * com.claudemod.entity.nav.WaysOut.fromTopS(g, level, me, lava); if (com.claudemod.entity.nav.Route.under(g, level, me)) det += com.claudemod.entity.nav.WaysOut.caveS(g, level, det);
+            make = (10 - obs) * Weights.w("portal.obsidian_s", 15) + det + (dpick ? 0 : Weights.w("portal.pick_make_s", 10)); makeSaid = (10 - obs) + " obsidian made at his lava at " + lava.toShortString() + " (" + Math.round(d) + " off, ~" + Math.round(det) + " s there and back" + (dpick ? "" : ", a diamond pick made first") + ")"; }
+        double light = fs ? 0 : iron ? Weights.w("portal.fs_make_s", 5) : Weights.w("portal.iron_s", 90), build = Weights.w("portal.build_s", 30) + light;
+        var base = Decide.Option.of("a portal at his base", make + build, makeSaid + ", the frame" + (fs ? "" : iron ? ", flint and steel made" : ", an iron ingot for flint and steel") + " and its light");
+        var keep = Decide.Option.of("go by #" + far.id, trips * 2 * way, "~" + Math.round(trips) + " trip(s) his run still has from his house to #" + far.id + " and back, ~" + Math.round(way) + " s each way (over the land and down its way, its hits as his time)");
+        var opts = List.of(base, keep); String ctx = "his portal #" + far.id + " at " + far.at.toShortString() + ", " + Math.round(fd) + " off his house" + (then != null ? ", his run sending him to it" : "");
+        var choice = Decide.choose(g, "portal.base", ctx, false, opts);
+        if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); Decide.choose(g, "portal.base", ctx, true, opts); }
+        if (choice != base) return null;
+        if (then != null) g.skillQueue.addFirst(then);
         g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home"));
+        if (obs < 10 && !dpick) g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("obtain", "diamond_pickaxe", 1));
         g.noteDoing("building my nether portal at my base");
-        ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house: a new one at his base, {} (BaseYard.portalAtBase)", far.id, far.at.toShortString(), Math.round(fd), obs >= 10 ? "its obsidian to hand" : "its obsidian made at lava first");
-        return true;
+        ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house: a new one at his base first, {} (BaseYard.portalFirst)", far.id, far.at.toShortString(), Math.round(fd), makeSaid);
+        return "a portal at my base first (" + makeSaid + "), not the walk to #" + far.id + " " + Math.round(fd) + " off its way, every trip";
     }
     /** His lit portal at his base with dark ground beside it: a torch on the ground at each end of its frame (what comes through it, and what spawns round it, by his house; the user 12-15: safe to live beside). */
     static boolean portalLight(ClaudeEntity g, ServerLevel level) {

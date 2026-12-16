@@ -299,7 +299,7 @@ public final class ClaudeLife {
         if (g.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) { // away from home (the Nether): his places (house, mine, farm, chests, beds) are overworld ones; no night rules (a bed set down here explodes), no following; the basics, then the work
             if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
             if (g.tickCount % 100 == 0) dumpJunk(g); // ponytail: live 13:20, 320 netherrack and 0 free slots in the Nether: this branch never dumped, pickups and crafts failed
-            if (g.tickCount % 20 == 10 && g.getFoodData().getFoodLevel() < 20 && !(g.currentTask instanceof Task.Eat) && !(g.tasks.peekFirst() instanceof Task.Eat) && !g.buildingCover()) { Item f0 = foodToEat(g, true); if (f0 != null) g.tasks.addFirst(new Task.Eat(f0)); } // ponytail: live 15:36 an Eat queued at the END of a 18-leg route (recover_drops) blocked this the whole walk: food 20 -> 6, 63 beef in the pack, killed by a magma cube // (no lava-edge hold: it kept him from eating at all while stuck by lava, live 12:23-12:49 11-05 health 4 food 13; eating is no riskier there than standing)
+            if (g.tickCount % 20 == 10 && g.getFoodData().getFoodLevel() < 20 && !(g.currentTask instanceof Task.Eat) && !g.buildingCover()) { if (g.tasks.peekFirst() instanceof Task.Eat mealE) { if (!g.isUsingItem()) mealFirst(g, mealE); } /* (first in his queue behind the walk in hand: before it, as at home) */ else { Item f0 = foodToEat(g, true); if (f0 != null) g.tasks.addFirst(new Task.Eat(f0)); } } // ponytail: live 15:36 an Eat queued at the END of a 18-leg route (recover_drops) blocked this the whole walk: food 20 -> 6, 63 beef in the pack, killed by a magma cube // (no lava-edge hold: it kept him from eating at all while stuck by lava, live 12:23-12:49 11-05 health 4 food 13; eating is no riskier there than standing)
             if (g.tickCount % 20 == 11 && foodToEat(g, true) == null) eatIfHungry(g, player); // ponytail: the user 16:50, nothing to eat in the Nether: hoglins in the crimson forest, cooked into porkchops (this branch never ran the hunt)
             if (g.tickCount % 200 == 77) netherFood(g, (ServerLevel) g.level()); // the food trip away from home too: eatIfHungry only takes an animal in sight with no monster within 16, never true here (live 04:00-04:23 11-07: 6 meals in, 45 min on the highway, starved to 0 and a magma cube finished him)
             mlg(g, (ServerLevel) g.level());
@@ -10725,7 +10725,7 @@ public final class ClaudeLife {
     private static List<Skills.Step> runRest(ClaudeEntity g, List<Skills.Step> first) { return runAsk(g, first.stream().filter(s0 -> s0.skill().equals("shelter") || runFoodStep(s0)).toList()); }
     /** The run's needs asked for: each once in 10 min, then the run on with what came of it, never held up by a lake with no fish or a pick with no wood. Its food with where and when it was asked (runFoodNo). */
     private static void runAsked(ClaudeEntity g, List<Skills.Step> first) { ServerLevel level = (ServerLevel) g.level();
-        for (var s : first) { g.attempts.counters.put(runAskKey(g, s), serverT(g)); if (runFoodStep(s)) { g.attempts.counters.put("runFoodAsk", serverT(g)); g.attempts.counters.put("runFoodAskUnder", (upTop(g, level) ? 0 : 1) + (dayHere(level) ? 0 : 2)); } } }
+        for (var s : first) { g.attempts.counters.put(runAskKey(g, s), serverT(g)); if (runFoodStep(s)) { g.attempts.counters.put("runFoodAsk", serverT(g)); g.attempts.counters.put("runFoodAskUnder", (upTop(g, level) ? 0 : 1) + (dayHere(level) ? 0 : 2)); g.attempts.counters.put("runFoodAskPick", java.util.Objects.hashCode(Kit.foodSig(g))); } } }
     /** The run's asks forgotten: thrown out of his queue before he got to them. */
     /** A step of his still ahead of the run's recover_drops in his queue (the run's prep, a store, his pillar coming down): no pile is walked to yet, the plan's turn is recover_drops' own when it starts. */
     public static boolean runPrepAhead(ClaudeEntity g) {
@@ -10737,7 +10737,9 @@ public final class ClaudeLife {
     /** Why the run's food isn't asked for again: asked for in the last 10 min, and nothing about it changed since (up on the land where the food is, or day). Null: ask. */
     public static String runFoodNo(ClaudeEntity g, ServerLevel level) {
         Integer at = g.attempts.counters.get("runFoodAsk"); int now = serverT(g), was = g.attempts.counters.getOrDefault("runFoodAskUnder", 0);
-        return at == null || now < at || now - at >= 20 * 600 || (was & 1) != 0 && upTop(g, level) || (was & 2) != 0 && dayHere(level) ? null : "asked for " + (now - at) / 20 + " s ago, this is what came of it";
+        if (at == null || now < at || now - at >= 20 * 600 || (was & 1) != 0 && upTop(g, level) || (was & 2) != 0 && dayHere(level)) return null;
+        Integer then = g.attempts.counters.get("runFoodAskPick"); String sig = Kit.foodSig(g); // (what came of that try prices that source: another bank, another water or another source is another ask at its own price, never food struck out for one bank his line stopped at; World 21 rehearsal 12-16 05:03:40, stage 2494)
+        return then != null && sig != null && sig.hashCode() != then ? null : "asked for " + (now - at) / 20 + " s ago, this is what came of it" + (sig == null ? "" : " (the same again: " + sig + ")");
     }
     /** On the land or in his house on it, where the food is: under the sky, or above the sea's level (a cave high in a hill counts too). */
     private static boolean upTop(ClaudeEntity g, ServerLevel level) { return level.canSeeSky(g.blockPosition().above()) || g.getBlockY() >= level.getSeaLevel(); }
@@ -15670,18 +15672,32 @@ public final class ClaudeLife {
      * Real hunger, so he eats like a player: when his food bar is getting low (or he's hurt and could use the
      * regen), cooked food first, cooking raw food first when he can, raw only if starving.
      */
+    private static int mealHeldTick = -100000; // (one Claude per server)
+    /**
+     * A meal in his queue comes before what he has in hand: one further back before anything but a fight or a run (as it was), and the
+     * one first in his queue before the walk in hand too. That one waited for the walk to end: 6 HP, hunger 14, 8 beef, "doing GoTo,
+     * next: [Eat]", the arrow half a second on (stage 488 in a batch, 12-16 07:13:31; stage 2499). In a fight: in its pauses, hurt, when
+     * nothing gets at him before it's down (WorkGoal.mealHeld; stage 2500); a run has its own meal as he goes (doFlee).
+     * shortcut: first in his queue it comes before a walk only (a tower or a leap put back whole would run again from its start); the other long tasks when one of them holds a meal up.
+     */
+    private static void mealFirst(ClaudeEntity g, Task meal) {
+        Task cur = g.currentTask; boolean first = g.tasks.peek() == meal, fight = cur instanceof Task.Attack;
+        if (cur instanceof Task.Eat || cur instanceof Task.Flee || first && !(cur instanceof Task.GoTo) && !fight) return;
+        if (fight) { String held = g.getHealth() >= g.getMaxHealth() ? "" : g.work.mealHeld(); if (held != null) {
+            if (!held.isEmpty() && g.tickCount - mealHeldTick >= 100) { mealHeldTick = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] hungry (food {}, health {}): the meal waits in the fight: {} (ClaudeLife.mealFirst)", g.getFoodData().getFoodLevel(), (int) g.getHealth(), held); }
+            return; } }
+        g.tasks.remove(meal);
+        if (cur != null) { g.tasks.addFirst(cur); dropCurrent(g); }
+        g.tasks.addFirst(meal);
+        ClaudeMod.LOGGER.info("[Claude life] hungry (food {}, health {}): eating now, before {}{}", g.getFoodData().getFoodLevel(), (int) g.getHealth(), cur == null ? "the rest" : cur.getClass().getSimpleName(), fight ? " (a pause in the fight: nothing on him in reach before it's down, no shooter with a line on him)" : "");
+    }
     private static void eatIfHungry(ClaudeEntity g, ServerPlayer player) {
         int food = g.getFoodData().getFoodLevel();
         boolean hungry = food < 20 || (g.getHealth() < g.getMaxHealth() * 0.6f && food < 20) || (g.getHealth() < g.getMaxHealth() && food < 18); // (hurt and under 18: no healing till he eats; 16 health and 4 meals sat on a tower all night unhealed)
         if (!hungry || g.isUsingItem() || g.currentTask instanceof Task.Eat || g.buildingCover()) return; // (his cover goes up whole first: 33 ticks eating on a bare tower top, a fireball knocked him off, D2D death 23; the cover eats in it once it's up)
         Task queuedEat = null; for (Task t : g.tasks) if (t instanceof Task.Eat) { queuedEat = t; break; }
         if (queuedEat != null) { // a meal's already queued: hurt or properly hungry, it goes first, like a player eating on the spot (it sat behind a long walk and a torch for two minutes at hunger 6, no regen; a creeper and a zombie finished him at 10 health with 27 meals on him)
-            if (g.tasks.peek() != queuedEat /* (the user: eat the moment he's below full; it waited behind a 134-leg climb at food 13, live 12:31) */ && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee)) {
-                g.tasks.remove(queuedEat);
-                if (g.currentTask != null) { g.tasks.addFirst(g.currentTask); dropCurrent(g); }
-                g.tasks.addFirst(queuedEat);
-                ClaudeMod.LOGGER.info("[Claude life] hungry (food {}, health {}): eating now, before {}", food, (int) g.getHealth(), g.currentTask == null ? "the rest" : g.currentTask.getClass().getSimpleName());
-            }
+            mealFirst(g, queuedEat); /* (the user: eat the moment he's below full; it waited behind a 134-leg climb at food 13, live 12:31) */
             return;
         }
         Item ready = foodToEat(g, food <= 6);
@@ -17028,13 +17044,14 @@ public final class ClaudeLife {
             if (fishWater(level, w)) cand.add(w);
         }
         cand.sort(Comparator.comparingDouble(w -> w.distSqr(me)));
-        BlockPos[] best = null; double bestD = Double.MAX_VALUE; int looked = 0;
+        BlockPos[] best = null; double bestD = Double.MAX_VALUE; int looked = 0, passed = 0; fishNo = "";
         for (BlockPos w : cand) {
             if (looked++ >= 60) break;
             if (best != null && Math.sqrt(w.distSqr(me)) - 5 > Math.sqrt(bestD)) break; // (nearer water was looked at first: past this none beats it)
             for (BlockPos s0 : BlockPos.betweenClosed(w.offset(-4, 0, -4), w.offset(4, 2, 4))) {
                 double hd = Math.sqrt(Math.pow(s0.getX() - w.getX(), 2) + Math.pow(s0.getZ() - w.getZ(), 2));
                 if (hd < 2.5 || hd > 4.5 || !standable(level, s0) || !level.getFluidState(s0).isEmpty()) continue; // dry bank, a cast's length off
+                if (castBlocked(g, s0) != null) { passed++; continue; } // (a bank his line stopped short at: another bank or another water, never that one again)
                 double d = s0.distSqr(me);
                 if (d < bestD) { bestD = d; best = new BlockPos[] {w, s0.immutable()}; }
             }
@@ -17042,8 +17059,17 @@ public final class ClaudeLife {
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { // the spot he last found, kept: with no water in sight a player walks back to the lake he knows, its walk in the price (live 20:17:04 12-05: his planner's own "fish x10" 180 blocks from the lake he had stood by 4 min before: "failed: no water to fish in within 48", and the kit's rod "out" the same way all evening; stage 1910). kept in his saved state with the animal spot
             if (best != null) fishSeen().put(g.getUUID(), best);
             else { BlockPos[] m = fishSeen().get(g.getUUID()); double r = com.claudemod.entity.life.Weights.w("kit.rod_memory_range", 256);
-                if (m != null && m[1].distSqr(me) <= r * r && (!level.isLoaded(m[0]) || fishWater(level, m[0]))) return m; } }
+                if (m != null && m[1].distSqr(me) <= r * r && (!level.isLoaded(m[0]) || fishWater(level, m[0])) && castBlocked(g, m[1]) == null) return m; } }
+        if (best == null && passed > 0) { BlockPos b = null; for (String k : g.attempts.counters.keySet()) if (k.startsWith("rodNo:")) b = BlockPos.of(Long.parseLong(k.substring(6))); fishNo = " clear of a bank his line stops short at (" + (b == null ? "?" : b.toShortString()) + ", " + passed + " spot(s) by it passed over)"; }
         return best;
+    }
+    /** Why the last look for a fishing spot found none with water there: the banks his line stops short at (Kit.foodAsk's rod says it). */
+    public static String fishNo = "";
+    /** A bank within kit.rod_blocked_bank of where his line stopped short every cast in the last 10 min (WorkGoal.doFish, "the line stops N blocks out every cast"): that stand; null: none. He fished 366, 61, -255 from 370, 63, -253, then from one cell over, the same end both times (World 21 rehearsal 12-16 05:03:08, 05:03:25; stage 2494). */
+    private static BlockPos castBlocked(ClaudeEntity g, BlockPos stand) {
+        double bank = com.claudemod.entity.life.Weights.w("kit.rod_blocked_bank", 4);
+        for (var e : g.attempts.counters.entrySet()) { if (!e.getKey().startsWith("rodNo:") || g.tickCount < e.getValue() || g.tickCount - e.getValue() >= 20 * 600) continue; BlockPos s = BlockPos.of(Long.parseLong(e.getKey().substring(6))); if (s.distSqr(stand) <= bank * bank) return s; }
+        return null;
     }
     /** His search for animals on his own record (Kit.foodAsk prices a herd by it): the ticks since his last leg go on it (he was on that leg; a minute at most, anything longer was something else), and past kit.search_memory_min of searching the record halves, finds and all, so new ground can change it. */
     private static void searched(ClaudeEntity g) {

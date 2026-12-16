@@ -54,7 +54,7 @@ public final class WaysOut {
     public static int land(ServerLevel level, BlockPos me) { var type = Heightmap.Types.MOTION_BLOCKING_NO_LEAVES; int low = Integer.MAX_VALUE; for (Direction d : Direction.Plane.HORIZONTAL) low = Math.min(low, level.getHeight(type, me.getX() + d.getStepX(), me.getZ() + d.getStepZ())); return Math.max(low, level.getHeight(type, me.getX(), me.getZ())); }
     private static boolean open(ServerLevel level, BlockPos p) { return loaded(level, p) ? p.getY() >= land(level, p) - 1 : p.getY() >= level.getSeaLevel(); } // (not loaded: the land he remembers is at sea level or over it)
     /** Seconds over a way of his: a cell at his pace on broken ground, a long drop and its landing. */
-    static double wayS(List<BlockPos> way) { double s = 0; for (int i = 1; i < way.size(); i++) s += way.get(i - 1).getY() - way.get(i).getY() > 3 ? w("ways.drop_s", 3) : Math.sqrt(way.get(i - 1).distSqr(way.get(i))) * w("ways.trail_cell_s", 0.25); return s; }
+    public static double wayS(List<BlockPos> way) { double s = 0; for (int i = 1; i < way.size(); i++) s += way.get(i - 1).getY() - way.get(i).getY() > 3 ? w("ways.drop_s", 3) : Math.sqrt(way.get(i - 1).distSqr(way.get(i))) * w("ways.trail_cell_s", 0.25); return s; }
     /** His own way down to that spot under the ground, from a cell of it under the open sky; null: he knows none. */
     public static List<BlockPos> downTo(ClaudeEntity g, ServerLevel level, BlockPos to) {
         List<BlockPos> t = Route.trailIn(g, level.dimension().location().toString()); BlockPos by = nearest(t, to, w("ways.trail_near", 4)); if (by == null) return null;
@@ -72,7 +72,7 @@ public final class WaysOut {
         double sprint = Decide.sprint(); if (!Route.under(g, level, to) && to.getY() > level.getSeaLevel() - 8) { double land = Math.sqrt(top.distSqr(to)) / sprint; return new double[] {land + com.claudemod.director.ClaudeLife.nightOutS(g, level, top, land), 0, land}; }
         List<BlockPos> down = downTo(g, level, to); BlockPos mouth = down == null ? to.atY(landY(g, level, to)) : down.get(0);
         double land = Math.hypot(mouth.getX() - top.getX(), mouth.getZ() - top.getZ()) / sprint, dig = digDownS(g, level, to);
-        double under = down == null ? dig : Math.min(dig, wayS(down)); return new double[] {land + com.claudemod.director.ClaudeLife.nightOutS(g, level, top, land) + under, down != null && wayS(down) <= dig ? 1 : 0, land + under};
+        double[] pr = downPrices(g, level, down, dig); boolean own = down != null && pr[0] < pr[1]; double under = own ? wayS(down) : dig; return new double[] {land + com.claudemod.director.ClaudeLife.nightOutS(g, level, top, land) + (own ? pr[0] : pr[1]), own ? 1 : 0, land + under};
     }
     /** Seconds of rock over him on the way to that spot: from where he stands when he's under there with it, else from the land over it. 0: it's up in the open. */
     public static double underS(ClaudeEntity g, ServerLevel level, BlockPos to) {
@@ -129,7 +129,7 @@ public final class WaysOut {
      * knows of as dry rock, or a go begun from this cell in the last minute that came to nothing.
      */
     public static List<Task> boreOn(ClaudeEntity g, ServerLevel level, BlockPos to, boolean shut) {
-        BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); int dx = to.getX() - me.getX(), dz = to.getZ() - me.getZ(), n = Math.min(16, Math.abs(dx) + Math.abs(dz) - 2); if (n < 4 || !level.getFluidState(me).isEmpty()) return null;
+        BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); int dx = to.getX() - me.getX(), dz = to.getZ() - me.getZ(), n = Math.min(16, Math.abs(dx) + Math.abs(dz) - 2); boolean stairs = steep(me, to); if (n < 4 && !stairs || !level.getFluidState(me).isEmpty()) return null;
         Integer last = g.attempts.counters.get("boreOnT"); if (last != null && g.attempts.counters.getOrDefault("boreOnAt", 0) == me.hashCode() && g.tickCount - last < 20 * 60 && g.tickCount >= last) { ClaudeMod.LOGGER.info("[Claude route] the dug way to {} begun here {} s ago and he's still at {}: his walker's (WaysOut.boreOn)", to.toShortString(), (g.tickCount - last) / 20, me.toShortString()); return null; }
         boolean x = Math.abs(dx) >= Math.abs(dz); Direction d = x ? (dx > 0 ? Direction.EAST : Direction.WEST) : dz > 0 ? Direction.SOUTH : Direction.NORTH, c = d.getClockWise(); List<Task> out = new ArrayList<>(); BlockPos base = me;
         boolean in = !shut && solid(level, me.above(2)); for (BlockPos q : new BlockPos[] {me.relative(d), me.relative(c), me.relative(c.getOpposite())}) in &= solid(level, q) && solid(level, q.above()) && !TempLedger.built(g, q);
@@ -138,14 +138,27 @@ public final class WaysOut {
             base = me.below(3); for (int k = 1; k <= 3; k++) { out.add(new Task.Break(me.below(k).immutable())); if (!shut) out.add(new Task.GoTo(me.below(k).immutable(), 0.3)); } // (into the hole each time: on the edge of it he stayed up, the block went back on top and the bore ran along the cave's floor)
             var lid = shut ? net.minecraft.world.item.ItemStack.EMPTY : g.inventory.find(com.claudemod.entity.life.ClaudeInventory::isBuildingBlock); if (!lid.isEmpty()) { TempLedger.planBuild(g, me.below(), "Highway.skill"); out.add(new Task.Place(me.below().immutable(), lid.getItem())); } // (down there it stays: nobody sees it, and the cave is over it)
         }
+        g.attempts.counters.keySet().removeIf(k0 -> k0.startsWith("boreOn:")); g.attempts.counters.put("boreOnStairs", stairs ? 1 : 0);
+        if (stairs) { // more under him than off to the side: the line to it is too short to step down along, so the steps go there and back on the one line, 8 at most a leg, a block down each. The bore stops a cell short of its end: each leg's end lies a cell past where its steps do (the L's 5 cells ended 28 over portal #7 and no search of his walker's digs that deep, stage 2495)
+            Direction across = x ? (dz >= 0 ? Direction.SOUTH : Direction.NORTH) : dx >= 0 ? Direction.EAST : Direction.WEST, sd = d; // the way they set off: toward it, else across, else away, the first where he knows of no cave and no water or lava by its first cells (none: toward it, and what a dig opens is plugged)
+            for (Direction alt : new Direction[] {d, across, d.getOpposite(), across.getOpposite()}) { boolean clear = true;
+                for (int i = 1; i <= 4 && clear; i++) for (int yy = 0; yy <= 2 && clear; yy++) { BlockPos q = base.relative(alt, i).below(i).above(yy); for (BlockPos q1 : new BlockPos[] {q, q.relative(alt.getClockWise()), q.relative(alt.getCounterClockWise())}) if (!unseenRock(g, q1) || wetKnown(g, level, q1)) clear = false; }
+                if (clear) { sd = alt; break; } }
+            int H = base.getY() - to.getY(), run = dx * sd.getStepX() + dz * sd.getStepZ(), F = (H + run) / 2, B = H - F, k = (Math.max(F, B) + 7) / 8, s = 0, y = base.getY(), legs = 0;
+            for (int i = 0; i < k; i++) for (int dir = 1; dir >= -1; dir -= 2) { int len = dir > 0 ? F / k + (i < F % k ? 1 : 0) : B / k + (i < B % k ? 1 : 0); if (len < 2) continue;
+                s += dir * len; y -= len; BlockPos end = new BlockPos(base.getX() + sd.getStepX() * (s + dir), y, base.getZ() + sd.getStepZ() * (s + dir)); out.add(new Task.Bore(end, y)); g.attempts.counters.put("boreOn:" + end.asLong(), base.getY() + (in ? 1 : 0)); legs++; }
+            g.attempts.counters.put("boreOnT", g.tickCount); g.attempts.counters.put("boreOnAt", me.hashCode());
+            ClaudeMod.LOGGER.info("[Claude route] down to {} through the rock from {}: {}steps cut {} and back along the one line, {} leg(s), {} down in all (WaysOut.boreOn)", to.toShortString(), me.toShortString(), in ? "" : "3 down under the floor" + (out.stream().anyMatch(q -> q instanceof Task.Place) ? ", a block over him" : "") + ", ", sd.getName(), legs, base.getY() - y); return out; }
         int ty = in ? to.getY() : Math.min(to.getY(), base.getY()), a = Math.min(n, Math.abs(x ? dx : dz)), b = n - a, sx = Integer.signum(dx), sz = Integer.signum(dz); // (the L as the bore walks it, the longer way first; never back up into the cave he went under)
         BlockPos end = new BlockPos(base.getX() + sx * (x ? a : b), base.getY() + Integer.signum(ty - base.getY()) * Math.min(n, Math.abs(ty - base.getY())), base.getZ() + sz * (x ? b : a));
-        out.add(new Task.Bore(end, end.getY())); g.attempts.counters.put("boreOnT", g.tickCount); g.attempts.counters.put("boreOnAt", me.hashCode()); g.attempts.counters.put("boreOnEnd", end.hashCode()); g.attempts.counters.put("boreOnY", Math.max(base.getY(), end.getY()) + (in ? 1 : 0));
+        out.add(new Task.Bore(end, end.getY())); g.attempts.counters.put("boreOnT", g.tickCount); g.attempts.counters.put("boreOnAt", me.hashCode()); g.attempts.counters.put("boreOn:" + end.asLong(), Math.max(base.getY(), end.getY()) + (in ? 1 : 0));
         ClaudeMod.LOGGER.info("[Claude route] on toward {} through the rock from {}: {}{} of the line dug, to {} (WaysOut.boreOn)", to.toShortString(), me.toShortString(), in ? "" : "3 down under the floor" + (out.stream().anyMatch(q -> q instanceof Task.Place) ? ", a block over him" : "") + ", ", n, end.toShortString()); return out;
     }
+    /** More under him than off to the side, 6 and more under the 3 he goes down first: steps cut down to it (boreOn), no line along to it. */
+    public static boolean steep(BlockPos me, BlockPos to) { int drop = me.getY() - 3 - to.getY(); return drop >= 6 && drop > Math.abs(to.getX() - me.getX()) + Math.abs(to.getZ() - me.getZ()); }
     private static boolean rockUnder(ClaudeEntity g, ServerLevel level, BlockPos me) { return rock(g, level, me.below()) && unseenRock(g, me.below(2)) && unseenRock(g, me.below(3)); }
     /** Shut in here, the dug way on to there is one he can begin: rock under him, and the spot under the ground itself. */
-    public static boolean canGoUnder(ClaudeEntity g, ServerLevel level, BlockPos to) { BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); return !level.dimensionType().hasCeiling() && g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0 && level.getFluidState(me).isEmpty() && rockUnder(g, level, me) && Route.under(g, level, to) && Math.abs(to.getX() - me.getX()) + Math.abs(to.getZ() - me.getZ()) >= 6; }
+    public static boolean canGoUnder(ClaudeEntity g, ServerLevel level, BlockPos to) { BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); return !level.dimensionType().hasCeiling() && g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0 && level.getFluidState(me).isEmpty() && rockUnder(g, level, me) && Route.under(g, level, to) && (Math.abs(to.getX() - me.getX()) + Math.abs(to.getZ() - me.getZ()) >= 6 || steep(me, to)); }
     /** A way out as Route would pick it, and the time it takes (its price has the wear, the night and the mobs in it too). */
     public record Way(Decide.Option opt, double timeS) {}
     /** The one he'd take: the one estimate of a trip from under the ground (TripPlan's first leg is this one). Null where Route doesn't ask for the ways out (not under cover, a short way, the Nether). */
@@ -175,11 +188,35 @@ public final class WaysOut {
     }
 
     /** His own way down to it from a mouth under the sky, when it beats the ground over it dug down; null: none, or it doesn't. */
-    static List<BlockPos> downPays(ClaudeEntity g, ServerLevel level, BlockPos me, BlockPos to) {
-        List<BlockPos> down = downTo(g, level, to); if (down == null) return null; BlockPos m = down.get(0); double sprint = Decide.sprint();
-        double own = Math.hypot(m.getX() - me.getX(), m.getZ() - me.getZ()) / sprint + wayS(down), dig = Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ()) / sprint + digDownS(g, level, to);
-        ClaudeMod.LOGGER.info("[Claude route] to {} under the ground: his own way down from {} ~{} s ({} cells), down through the rock from the ground over it ~{} s: {} (WaysOut.downPays)", to.toShortString(), m.toShortString(), Math.round(own), down.size(), Math.round(dig), own < dig ? "his own way" : "the rock");
+    public static List<BlockPos> downPays(ClaudeEntity g, ServerLevel level, BlockPos me, BlockPos to) {
+        List<BlockPos> down = downTo(g, level, to); if (down == null) return null; BlockPos m = down.get(0); double sprint = Decide.sprint(); double[] pr = downPrices(g, level, down, digDownS(g, level, to)), ho = hitsUnder(g, level, down), hd = hitsUnder(g, level, null);
+        double own = Math.hypot(m.getX() - me.getX(), m.getZ() - me.getZ()) / sprint + pr[0], dig = Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ()) / sprint + pr[1];
+        ClaudeMod.LOGGER.info("[Claude route] to {} under the ground: his own way down from {} ~{} s ({} cells, ~{} s in its caves; ~{} HP of hits there, the dark's and {} hostile(s) he knows of by it, ~{} s of his time as he is: health {}, hunger {}, {} food points on him), down through the rock from the ground over it ~{} s (~{} HP for what the rock hides, ~{} s): {} (WaysOut.downPays)", to.toShortString(), m.toShortString(), Math.round(own), down.size(), Math.round(wayS(down)), String.format("%.1f", ho[1]), (int) ho[3], Math.round(ho[2]), (int) g.getHealth(), g.getFoodData().getFoodLevel(), Math.round(com.claudemod.director.Kit.carried(g)), Math.round(dig), String.format("%.1f", hd[1]), Math.round(hd[2]), own < dig ? "his own way" : "the rock");
         return own < dig ? down : null;
+    }
+    /** {his own way down priced, the rock dug down priced}: each its time and its hits as his time (hitsUnder); no way of his own: infinite. His own way's hits are the run's food's too (underHits, Decide.runTrip). */
+    private static double[] downPrices(ClaudeEntity g, ServerLevel level, List<BlockPos> down, double dig) { return new double[] {down == null ? Double.POSITIVE_INFINITY : wayS(down) + hitsUnder(g, level, down)[2], dig + hitsUnder(g, level, null)[2]}; }
+    /**
+     * The hits a way under the ground costs him: {hits, their HP, that HP as seconds of his time, hostiles he knows of by it}. A way of his own through the caves: the dark's rate
+     * (danger.hits_per_s_dark_cave) over all its seconds, no cap, and each hostile he knows of within ways.hostile_near of it at danger.hits_per_s_per_hostile for the seconds he is that near.
+     * Rock of his own digging ({@code way} null): what the rock hides (cover.tunnel_unseen_hits, the tunnel's own number in cover.leave). The seconds by Decide.hpS: each HP at what it takes to
+     * win back as he is (60 s with nothing to eat under hunger 18) and the chance they put him low. By time alone the 77 cells to portal #7 won at hunger 13, 17 HP of arrows on them
+     * (World 21 rehearsal 12-16 05:04:19-05:05:34; stage 2493). shortcut: no record of the fights he had there on other runs (his combat log keeps no place); add them when it does.
+     */
+    public static double[] hitsUnder(ClaudeEntity g, ServerLevel level, List<BlockPos> way) {
+        double per = Decide.throughArmor(g, Decide.hitHp());
+        if (way == null) { double h = w("cover.tunnel_unseen_hits", 0.5); return new double[] {h, h * per, Decide.hpS(g, 0, h * per, per), 0}; }
+        double cell = w("ways.trail_cell_s", 0.25), near = w("ways.hostile_near", 16), hits = wayS(way) * w("danger.hits_per_s_dark_cave", 0.05), hp = hits * per; int known = 0;
+        net.minecraft.world.phys.AABB box = null; for (BlockPos p : way) box = box == null ? new net.minecraft.world.phys.AABB(p) : box.minmax(new net.minecraft.world.phys.AABB(p));
+        if (box != null) for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, box.inflate(near), x -> x.isAlive())) { int n = 0; for (BlockPos p : way) if (p.distSqr(m.blockPosition()) <= near * near) n++; if (n == 0) continue;
+            double h = n * cell * w("danger.hits_per_s_per_hostile", 0.15); hits += h; hp += h * Decide.throughArmor(g, Decide.rawHit(m)); known++; }
+        return new double[] {hits, hp, hits <= 0 ? 0 : Decide.hpS(g, 0, hp, hp / hits), known};
+    }
+    /** The hits on his way to that spot under the ground as the run's food counts them, {hits, their HP}: his own way down where he has one, the whole of it with the hostiles he knows of by it (hitsUnder); none of his own, or the rock between them the quicker from under here: its time at the dark's rate, 60 s of it at most, as it was. Zeros: it is up in the open. shortcut: with nothing to eat he may dig down instead (downPays) and take fewer; exact when recovery.run_food's options each carry their own way down. */
+    public static double[] underHits(ClaudeEntity g, ServerLevel level, BlockPos to) {
+        if (to.getY() >= landY(g, level, to) - 8) return new double[] {0, 0}; List<BlockPos> down = downTo(g, level, to);
+        if (down != null && !(Route.under(g, level, g.blockPosition()) && tunnel(g, g.blockPosition(), to)[3] <= wayS(down))) return hitsUnder(g, level, down);
+        double n = Math.min(60, underS(g, level, to)) * w("danger.hits_per_s_dark_cave", 0.05); return new double[] {n, n * Decide.throughArmor(g, Decide.hitHp())};
     }
 
     // ---- rock ----

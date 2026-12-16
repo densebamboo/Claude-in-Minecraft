@@ -229,10 +229,12 @@ public final class HuntPatrol {
             acts.put("patrol this forest", new Next("patrol", null, null, "this forest, ~" + (int) area + " square blocks")); }
         var spots = Atlas.spots(g, level, "warped_forest");
         java.util.List<BlockPos> far = new ArrayList<>(); for (BlockPos q : spots) if (q.distSqr(g.blockPosition()) > 48 * 48) { boolean dup = false; for (BlockPos f0 : far) if (f0.distSqr(q) <= 96 * 96) dup = true; if (!dup) far.add(q); }
+        double onHere = nether ? TripPlan.onwardS(g, level, g.blockPosition(), "ender_pearls") : 0; String onWhat = TripPlan.onwardWhat(g, "ender_pearls"); String dimHere = PortalMap.dim(level); // (where he goes after the pearls, from here: each forest priced with its own way on, Day to Day 12-15)
         for (BlockPos q : far) { double d = Math.sqrt(q.distSqr(g.blockPosition())), area = knownArea(spots, q); int f = fails(g).getOrDefault(q.asLong(), 0); boolean quiet = Atlas.quietAt(g, level, q);
-            double s = d * road / sprint + f * w("pearls.trip_fail_s", 120) + waitS(area) * (quiet ? w("pearls.quiet_factor", 3) : 1) + fight;
+            double way = nether ? TripPlan.leg(g, dimHere, g.blockPosition(), dimHere, q).s() : d * road / sprint, on = nether ? TripPlan.onwardS(g, level, q, "ender_pearls") - onHere : 0; // (his own legs there, not the straight line x the dig estimate; and the way on from it against the way on from here)
+            double s = way + on + f * w("pearls.trip_fail_s", 120) + waitS(area) * (quiet ? w("pearls.quiet_factor", 3) : 1) + fight;
             String n = "the forest at " + q.toShortString();
-            opts.add(Decide.Option.of(n, s, (int) d + " off, ~" + (int) area + " square blocks" + (f > 0 ? ", " + f + " failed trip(s)" : "") + (quiet ? ", judged quiet" : "")));
+            opts.add(Decide.Option.of(n, s, (int) d + " off, ~" + Math.round(way) + " s there by his legs" + (nether ? String.format(", then on to %s %+.0f s against from here", onWhat, on) : "") + ", ~" + (int) area + " square blocks" + (f > 0 ? ", " + f + " failed trip(s)" : "") + (quiet ? ", judged quiet" : "")));
             acts.put(n, new Next("go", null, q, n)); }
         // 3. explore for a new one, last
         opts.add(Decide.Option.of("explore for a new forest", w("pearls.search_s", SEARCH_S) + waitS(TYPICAL) + fight, "a search, then a typical forest"));

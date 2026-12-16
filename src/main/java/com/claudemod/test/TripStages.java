@@ -23,6 +23,8 @@ final class TripStages {
             case 2463: return st2463(stage, t, c, h, level, mock);
             case 2464: return st2464(stage, t, c, h, level, mock);
             case 2465: return st2465(stage, t, c, h, level, mock);
+            case 2466: return st2466(stage, t, c, h, level, mock);
+            case 2467: return st2467(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -302,7 +304,69 @@ final class TripStages {
         return true;
     }
     private static int s65T0 = -1, s65Both = -1, s65Stash = -1, s65Blaze = -1; private static String s65Plan = ""; private static BlockPos s65Box;
-    private static int s63T0 = -1, s63A = -1; private static String s63Sword = "";
+    /** Stage 2466 (Day to Day 12-15, rods and pearls: which forest, the way back to his portal counted, by his own legs): in a Nether hall, his portal 80 west, a warped forest 55 east and another 65 west, the pearls his last errand before home. The west forest, by his way there and the way home from it; the straight line x the dig estimate, the nearest, took the east one. */
+    private static boolean st2466(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { s66O = null; for (BlockPos q : new BlockPos[] {new BlockPos(4200, 100, 4200), new BlockPos(-4300, 100, 4300), new BlockPos(4300, 100, -4300), new BlockPos(-4300, 100, -4300), new BlockPos(7000, 100, 0), new BlockPos(0, 100, 7000)}) if (s66O == null && !nl.getBiome(q).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) s66O = q; if (s66O == null) s66O = new BlockPos(4200, 100, 4200); } // (out of any warped forest: the forest he'd be in is a patrol of its own)
+        BlockPos o = s66O, east = o.offset(55, 0, 0), west = o.offset(-65, 0, 0), po = o.offset(-80, 0, 2);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -6; cx <= 4; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { for (int x = -85; x <= 61; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 6; y++) nl.setBlock(o.offset(x, y, z), x == -85 || x == 61 || Math.abs(z) == 5 || y < 0 || y == 6 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int dx = -1; dx <= 2; dx++) for (int dy = -1; dy <= 3; dy++) { boolean in = dx >= 0 && dx <= 1 && dy >= 0 && dy <= 2; nl.setBlock(po.offset(dx, dy, 0), in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_BEEF, 8)}) c.getInventory().add(x);
+            for (var a0 : new net.minecraft.world.item.Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS}) c.setItemSlot(((net.minecraft.world.item.ArmorItem) a0).getEquipmentSlot(), new ItemStack(a0)); // (his iron on: the hunt's fight as he'd go into it)
+            com.claudemod.entity.life.PortalMap.note(c, "the_nether", po, "him", "lit");
+            for (BlockPos f : new BlockPos[] {east, west}) for (int dz = -3; dz <= 3; dz += 3) com.claudemod.entity.life.Atlas.note(c, nl, "warped_forest", f.offset(0, 0, dz)); // (each forest a few spots of his atlas)
+            for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(100))) m.discard(); }
+        if (t[0] < 40) return true;
+        c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+        if (t[0] < 60) return true;
+        if (t[0] == 60) { c.setYRot(90f); com.claudemod.entity.life.FarSight.lookAllRound(c, nl); }
+        if (t[0] < 70) return true;
+        String biome = nl.getBiome(o).unwrapKey().map(k -> k.location().getPath()).orElse("");
+        var nx = com.claudemod.entity.life.HuntPatrol.decide(c, nl, true);
+        String why = "biome here " + biome + "; next " + (nx == null ? "none" : nx.kind() + " " + (nx.to() == null ? "" : nx.to().toShortString()) + " (" + nx.why() + ")") + " (east " + east.toShortString() + ", west " + west.toShortString() + ", his portal " + po.toShortString() + "); last decision " + c.lastSkillLine;
+        boolean inNether = c.level() == nl; home(c, h, level); com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+        check(inNether && !biome.equals("warped_forest"), "setup: not in the Nether hall, or the hall stands in a warped forest (its own patrol): " + why);
+        check(nx != null && "go".equals(nx.kind()) && nx.to() != null && nx.to().distSqr(west) <= 4 * 4, "the pearls not taken at the forest by his portal (his legs there, the way home from it): " + why);
+        pass(stage, t, why);
+        return true;
+    }
+    /** Stage 2467 (Day to Day 12-15, rods and pearls: which fortress, by his own legs and the way on): in a Nether hall, two blaze spawners he knows, 40 east and 44 west, his warped forest 64 west and his portal 74 west, the pearls after the rods. The rods at the west spawner, on his way to the forest; the nearest by the straight line was the east one. */
+    private static boolean st2467(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { s66O = null; for (BlockPos q : new BlockPos[] {new BlockPos(-4300, 100, 4300), new BlockPos(4300, 100, -4300), new BlockPos(-4300, 100, -4300), new BlockPos(7000, 100, 0), new BlockPos(0, 100, 7000), new BlockPos(4200, 100, 4200)}) if (s66O == null && !nl.getBiome(q).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) s66O = q; if (s66O == null) s66O = new BlockPos(-4300, 100, 4300); }
+        BlockPos o = s66O.offset(0, 0, 40), s1 = o.offset(40, 0, 0), s2 = o.offset(-44, 0, 0), forest = o.offset(-64, 0, 0), po = o.offset(-74, 0, 2); // (both within the 48 his spawner pocket looks)
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s67Line = ""; s67Go = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -6; cx <= 4; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { for (int x = -85; x <= 46; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 6; y++) nl.setBlock(o.offset(x, y, z), x == -85 || x == 46 || Math.abs(z) == 5 || y < 0 || y == 6 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            for (int dx = -1; dx <= 2; dx++) for (int dy = -1; dy <= 3; dy++) { boolean in = dx >= 0 && dx <= 1 && dy >= 0 && dy <= 2; nl.setBlock(po.offset(dx, dy, 0), in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+            for (BlockPos s : new BlockPos[] {s1, s2}) nl.setBlock(s.above(4), Blocks.SPAWNER.defaultBlockState(), 2); // (up by the hall's roof: a spawner of no mob, his to find)
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (var a0 : new net.minecraft.world.item.Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS}) c.setItemSlot(((net.minecraft.world.item.ArmorItem) a0).getEquipmentSlot(), new ItemStack(a0)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.BOW), new ItemStack(Items.ARROW, 64)}) c.getInventory().add(x);
+            com.claudemod.entity.life.PortalMap.note(c, "the_nether", po, "him", "lit");
+            for (BlockPos s : new BlockPos[] {s1, s2}) com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", s.above(4));
+            for (int dz = -3; dz <= 3; dz += 3) com.claudemod.entity.life.Atlas.note(c, nl, "warped_forest", forest.offset(0, 0, dz));
+            for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(100))) m.discard(); }
+        if (t[0] < 40) return true;
+        if (t[0] < 70) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); if (t[0] == 60) com.claudemod.entity.life.FarSight.lookAllRound(c, nl); return true; }
+        if (t[0] == 70) { c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("ender_pearls", "", 12));
+            s67Line = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "blaze_rods", "", 6);
+            for (var q : c.tasks) if (q instanceof com.claudemod.entity.life.Task.GoTo go) { s67Go = go.pos(); break; } }
+        if (t[0] < 72) return true;
+        String why = "\"" + s67Line + "\"; its first walk to " + (s67Go == null ? "none" : s67Go.toShortString()) + " (east spawner " + s1.above(4).toShortString() + ", west " + s2.above(4).toShortString() + ", his forest " + forest.toShortString() + ", his portal " + po.toShortString() + ")";
+        boolean inNether = c.level() == nl; home(c, h, level); com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+        check(inNether && s67Line != null && s67Line.contains("spawner at"), "setup: the rods' step didn't go for a spawner he knows: " + why);
+        check(s67Line.contains(s2.above(4).toShortString()), "the rods not at the spawner on his way to the forest (his legs there, the way on from it): " + why);
+        pass(stage, t, why);
+        return true;
+    }
+    private static String s67Line = ""; private static BlockPos s67Go;
+    private static BlockPos s66O; private static int s63T0 = -1, s63A = -1; private static String s63Sword = "";
     private static BlockPos s61Go; private static double s61S, s61Lo, s61Hi; private static int s61T0 = -1, s61At = -1; private static String s61Est = "";
     private static String s60First = "", s60Table = ""; private static double s60Chance; private static int s60T0 = -1, s60A = -1, s60B = -1;
 }

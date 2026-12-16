@@ -77,6 +77,18 @@ public final class TripPlan {
     }
     private static final Map<String, double[]> seenMemo = new HashMap<>();
     private static long searchEndNs = Long.MAX_VALUE, searchNs; private static int searches; private static String groundHow = "";
+    /** Seconds from {@code from} on to what his Nether errands do after {@code doing} (blaze_rods or ender_pearls): the other of the two if it's in his queue, at the place of it nearest by his own legs (a blaze spawner, a warped forest on his atlas), else his portal home (Day to Day 12-15: which forest and which fortress, the way back to his portal counted). 0: none known. */
+    public static double onwardS(ClaudeEntity g, ServerLevel level, BlockPos from, String doing) {
+        String other = "blaze_rods".equals(doing) ? "ender_pearls" : "blaze_rods"; boolean then = g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals(other)); String dim = PortalMap.dim(level);
+        List<BlockPos> to = new ArrayList<>();
+        if (then) for (BlockPos q : Atlas.spots(g, level, other.equals("blaze_rods") ? "blaze_spawner" : "warped_forest")) to.add(q);
+        if (to.isEmpty()) for (var p : PortalMap.net(g).portals) if (dim.equals(p.dim) && p.at != null && "lit".equals(p.state)) to.add(p.at);
+        if (searchEndNs < System.nanoTime()) searchEndNs = System.nanoTime() + (long) (w("trip.route_total_ms", 60) * 1e6);
+        double best = Double.MAX_VALUE; for (BlockPos q : to) best = Math.min(best, leg(g, dim, from, dim, q).s());
+        return best == Double.MAX_VALUE ? 0 : best;
+    }
+    /** What onwardS goes on to, for his lines. */
+    public static String onwardWhat(ClaudeEntity g, String doing) { String other = "blaze_rods".equals(doing) ? "ender_pearls" : "blaze_rods"; return g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals(other)) ? (other.equals("blaze_rods") ? "the blazes" : "the endermen") : "his portal"; }
     /** The end of a run at a stop: what he'd bank there priced the ways stash.spare prices it (ClaudeLife.stashOptions: carried, his storage there and back, a chest here or by his portal), the cheapest; null: none open. */
     static Decide.Option endAt(ClaudeEntity g, ServerLevel level, Stop s, double spare) {
         ServerLevel at = level.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(full(s.dim())))); if (at == null) return null;

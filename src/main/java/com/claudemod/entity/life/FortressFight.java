@@ -220,14 +220,14 @@ public final class FortressFight {
         return null;
     }
     /** How far a blaze shoots: its follow range (vanilla 48), any it sees within that it fires on. Cover is out of sight of all of them (24 left the ones 27 off out: "healing in cover" under their fireballs, World 17 16:12 death 7; stage 1135). */
-    static final int SHOT_RANGE = 48;
+    public static final int SHOT_RANGE = 48;
     /** A blaze he knows of with sight of the cell, or null. */
     /** How many blazes in shot range see the cell. */
     public static int blazesSeeing(ClaudeEntity g, ServerLevel level, BlockPos cell) { int n = 0; for (Blaze b : blazesNear(g, level, cell, SHOT_RANGE)) if (sees(level, b, cell)) n++; return n; }
     static Blaze blazeSees(ClaudeEntity g, ServerLevel level, BlockPos cell) { for (Blaze b : blazesNear(g, level, cell, SHOT_RANGE)) if (sees(level, b, cell)) return b; return null; }
 
-    /** The blazes about that he knows of: in his line of sight, or within 16 (their breathing and crackle carry), or already on his senses' record. */
-    static List<Blaze> blazesNear(ClaudeEntity g, ServerLevel level, BlockPos at, int r) {
+    /** The blazes about that he knows of: in his line of sight, or within 16 (their breathing and crackle carry), or already on his senses' record. The one list of the blazes that count: the cover scan here, and the fight's hold and its price (WorkGoal.knownBlazes). */
+    public static List<Blaze> blazesNear(ClaudeEntity g, ServerLevel level, BlockPos at, int r) {
         java.util.Set<Blaze> known = new java.util.HashSet<>(Perception.known(g, Blaze.class, new AABB(at).inflate(r), Entity::isAlive));
         return level.getEntitiesOfClass(Blaze.class, new AABB(at).inflate(r), b -> b.isAlive() && (known.contains(b) || b.distanceTo(g) <= 16 || g.hasLineOfSight(b)));
     }
@@ -406,8 +406,11 @@ public final class FortressFight {
         Vec3 anchor = spawner != null ? Vec3.atCenterOf(spawner.above()) : foe.getEyePosition();
         BlockPos me = feet(g); List<Vec3> melee = meleeSpots(g, level, me); int byMelee = 0;
         record Cand(BlockPos c, BlockPos peek, double score, int walls, double da) {}
-        List<Cand> cands = new ArrayList<>();
-        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = -3; dy <= 3; dy++) {
+        List<Cand> cands = new ArrayList<>(); int reach = 10, far = (int) Weights.w("blaze.cover_reach_far", 16);
+        for (int ring = 0; ring < 2; ring++) { // (within 10, then, none there and nothing to build with, on out to 16: the corner past a wall's far end 13 off, "no cover from the blazes within 10" and a fight priced in the open, stage 2575)
+        if (ring == 1) { Cover built = buildBlaze(g, level, eyes, anchor, bl.size(), spawner, foe); if (built != null) return built; cands.clear(); reach = far; }
+        for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) for (int dy = -3; dy <= 3; dy++) {
+            if (ring == 1 && (Math.max(Math.abs(dx), Math.abs(dz)) <= 10 || dx * dx + dz * dz >= reach * reach)) continue; // (the near ring was looked at; past 16 coverFor drops a cover as too far)
             BlockPos c = me.offset(dx, dy, dz);
             if (!stand(level, c) || burntCell(g, c)) continue;
             double da = Math.sqrt(c.distToCenterSqr(anchor));
@@ -429,10 +432,10 @@ public final class FortressFight {
             builds().remove(g.getUUID()); buildFor().remove(g.getUUID());
             String shape = k.walls() >= 3 ? "a nook" : k.walls() == 2 ? "a doorway's side" : "a corner";
             return new Cover(k.c(), k.peek(), spawner != null ? spawner : foe.blockPosition(), "blaze",
-                    shape + " at " + k.c().toShortString() + " out of sight of " + bl.size() + " blaze(s)" + (spawner != null ? " and the spawner at " + spawner.toShortString() : "") + ", stepping out to " + k.peek().toShortString() + " (" + (int) k.da() + " off, " + cands.size() + " spots looked at)", g.tickCount);
+                    shape + " at " + k.c().toShortString() + " out of sight of " + bl.size() + " blaze(s)" + (spawner != null ? " and the spawner at " + spawner.toShortString() : "") + ", stepping out to " + k.peek().toShortString() + " (" + (int) k.da() + " off, " + cands.size() + " spots looked at" + (ring == 1 ? ", " + (int) Math.sqrt(k.c().distSqr(me)) + " from him: none within 10" : "") + ")", g.tickCount);
         }
-        { Cover built = buildBlaze(g, level, eyes, anchor, bl.size(), spawner, foe); if (built != null) return built; }
-        com.claudemod.director.ClaudeLife.nookSay(g, "blazeNoCover", "[Claude fight] no cover from the blazes within 10 of " + g.blockPosition().toShortString() + " (" + cands.size() + " spots out of sight, none walkable or with a step that sees them" + (byMelee > 0 ? ", " + byMelee + " more by a melee mob he knows of" : "") + buildWhy + ") (FortressFight.pickBlaze)"); /* once per spot (the backlog: every few seconds at the fortress, 03:54) */ // ponytail: once per 5 s, one shared clock (it is asked every tick, 20 lines a second live)
+        }
+        com.claudemod.director.ClaudeLife.nookSay(g, "blazeNoCover", "[Claude fight] no cover from the blazes within " + far + " of " + g.blockPosition().toShortString() + " (" + cands.size() + " spots out of sight, none walkable or with a step that sees them" + (byMelee > 0 ? ", " + byMelee + " more by a melee mob he knows of" : "") + buildWhy + ") (FortressFight.pickBlaze)"); /* once per spot (the backlog: every few seconds at the fortress, 03:54) */ // ponytail: once per 5 s, one shared clock (it is asked every tick, 20 lines a second live)
         return null;
     }
 
@@ -563,6 +566,7 @@ public final class FortressFight {
         double dmg = Weights.w("blaze.fireball_hp", 5), perHit = dmg * (1 - Math.min(20, Math.max(armor / 5, armor - dmg / (2 + tough / 4))) / 25) + (g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? 0 : Weights.w("blaze.fire_hp", 3));
         // fireballs at him a kill, and the shield's share of them through: his own fights 11-10 (217 at him in 9 kills, 60 through the shield, 157 blocked; was 1.5 x 0.4, a tenth of it: "fight now ~38 s" with 3 meals and 6 rods on him, the meals gone in 3 min, dead at 00:45, the rods lost; stage 1458)
         double hits = Weights.w("blaze.hits_per_blaze", 24) * (shield ? Weights.w("blaze.shield_factor", 0.28) : 1) * Math.max(1, together), blazes = blazesN >= 0 ? blazesN : Math.ceil(Math.max(0, rodsLeft) / Weights.w("blaze.rods_per_kill", 0.5));
+        if (blazes <= 1 && together <= 1) hits *= Weights.w("blaze.lone_hits_share", 0.33); // one blaze, nobody else shooting: the live record (555 blaze fights to 12-15), one blaze with a shield 2.2 fireballs landed a kill in 114 fights (38 kills, no death in them), two or more 6.1 a kill, the 24 x 0.28 above; one quiet blaze at full health with a shield read "fight ~3839 s" (stage 2576)
         var fd = g.getFoodData(); double food = fed ? 20 : fd.getFoodLevel(), sat = fed ? Weights.w("food.fed_saturation", 5) : fd.getSaturationLevel();
         double burst = hits * Weights.w("blaze.burst_share", 0.33); // the run of them that lands before he can eat between volleys: what kills (deaths 70-75: 15-17 HP in 10-20 s)
         double heal = Food.regenS(g, blazes * hits * perHit, food, sat); // (the meals on him, plus a caller's what-if: blazeRods' "ready" sets gear_up's own top-up, never an assumed 16: in-fight callers got 16 meals they didn't have) // the meals on him win back the whole fight's HP once (each blaze was healed from the same meals again)

@@ -11114,7 +11114,7 @@ public final class ClaudeBodyTest {
             case 1243: return st1243(stage, t, c, h, level, mock);
             case 1241: return st1241(stage, t, c, h, level, mock);
             case 1240: return st1240(stage, t, c, h, level, mock);
-            case 1238: return st1238(stage, t, c, h, level, mock);
+            case 1238: case 2575: case 2576: return BlazeStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 1237: return st1237(stage, t, c, h, level, mock);
             case 1236: return st1236(stage, t, c, h, level, mock);
             case 1199: return st1199(stage, t, c, h, level, mock);
@@ -17712,45 +17712,6 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 1238 (D2D death 115, live 05:44 11-09 at the fortress by 200,58,514: fighting a blaze from a corner, "closing in: the blaze is quiet, 13 off" out into the open with 3 more blazes about; they were between volleys, so "one at a time" (lit ones only) let him go, they lit up and hit him there, 20 -> 14 -> 8, and the fight never got back to cover; dead at 05:45:29): the blaze he fights past a wall's end, a second one quiet in plain view of where he'd stand to hit it. He waits in cover till no other blaze sees that spot, then closes in. */
-    private static net.minecraft.world.entity.monster.Blaze s1238A, s1238B; private static int s1238Near, s1238T;
-    private static boolean st1238(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
-        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1238A = s1238B = null; s1238Near = 0; }
-        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (e != s1238A && e != s1238B) e.discard();
-        if (t[0] == 10) {
-            for (int x = -30; x <= 34; x++) for (int z = -26; z <= 26; z++) { level.setBlock(o.offset(x, -1, z), Blocks.NETHER_BRICKS.defaultBlockState(), 2); for (int y = 0; y <= 20; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // (wide and high: the terrain round the arena moves with the stage list, and a hill in the blazes' sight lines took his cover away)
-            for (int z = -10; z <= 1; z++) for (int y = 0; y <= 5; y++) level.setBlock(o.offset(4, y, z), Blocks.NETHER_BRICKS.defaultBlockState(), 2); // the wall, its end a corner to peek round
-            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() - 3 + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5);
-            level.setDayTime(6000);
-        }
-        if (t[0] == 20) {
-            s1238A = EntityType.BLAZE.create(level); s1238A.moveTo(o.getX() + 9.5, o.getY(), o.getZ() - 3 + 0.5, 90, 0); s1238A.setPersistenceRequired(); s1238A.setNoAi(true); level.addFreshEntity(s1238A);
-            s1238B = EntityType.BLAZE.create(level); s1238B.moveTo(o.getX() + 13.5, o.getY() + 1, o.getZ() + 12.5, 180, 0); s1238B.setPersistenceRequired(); s1238B.setNoAi(true); level.addFreshEntity(s1238B);
-            c.tasks.add(new Task.Attack(s1238A.getUUID(), 20 * 30)); s1238T = t[0];
-        }
-        if (t[0] > 20 && s1238A != null) {
-            double d = s1238A.distanceTo(c);
-            if (s1238B != null && t[0] <= s1238T + 160) { if (d < 4.5) s1238Near++; }
-            if (s1238B != null && t[0] == s1238T + 160) {
-                boolean bSees = com.claudemod.entity.life.FortressFight.sees(level, s1238B, BlockPos.containing(s1238A.getX() - 2.7, o.getY(), s1238A.getZ()));
-                check(bSees, "setup: the second blaze has no sight of where he'd stand to hit the first");
-                check(s1238Near == 0, "closed in on the blaze in plain view of a second (quiet) one: " + s1238Near + " ticks within 4.5 of it, at " + c.blockPosition().toShortString());
-                s1238B.discard(); s1238B = null; s1238T = t[0]; s1238Near = 0;
-            }
-            if (s1238B == null) {
-                if (d < 4.5) s1238Near++;
-                if (s1238Near > 0 || !s1238A.isAlive() || t[0] > s1238T + 200) {
-                    boolean went = s1238Near > 0 || !s1238A.isAlive();
-                    s1238A.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); c.getInventory().clearContent();
-                    check(went, "the second blaze gone, still never closed in on the first in 10 s (at " + c.blockPosition().toShortString() + ")");
-                    pass(stage, t, "held in cover while a second blaze saw the spot; in on the first once it was gone");
-                }
-            }
-        }
-        return true;
-    }
     /** Stage 1240 (D2D review 110, live 06:14:04-06:14:22 11-09 at -83,16,-261: after a zombie fight in a 1-wide tunnel bend his walk's next node was the one past the bend, -84,16,-260, the bend's own node -84,16,-261 marked passed while he was knocked about; pushed back to his cell's far corner, the line to it clipped the bend's stone; "back to his cell's middle", "on though its line clips", the same node 3 plans running, 18 s): a 1-wide bend, him in his cell's far corner, the next node past the bend. He walks round it in a couple of seconds. */
     private static int s1240T; private static BlockPos s1240To;
     private static boolean st1240(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -19971,11 +19932,11 @@ public final class ClaudeBodyTest {
         return true;
     }
     /** Stage 1471 (D2D death 24, live 17:56:40-18:08:56 11-10 World 17: on "enter_portal home" for food at 5 meals, his way across the fortress deck, a blaze 26 off at his level hit him; "fighting back: Blaze" armed a fight (he had a bow, so the walk-on of stage 1325 didn't hold), every fireball re-armed it: 14 min of cover fights, 0 dealt, the meals gone, dead): him walking a leg home, a blaze 20 off at his own level hits him; sword, shield, a bow and arrows, 5 meals. He walks on, no fight armed with it. */
-    private static net.minecraft.world.entity.monster.Blaze s1471B; private static double s1471X;
+    private static net.minecraft.world.entity.monster.Blaze s1471B; private static double s1471X; private static int s1471F;
     private static boolean st1471(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(15400, 64, 10600);
-        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.FortressFight.reset(c); s1471B = null; }
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.FortressFight.reset(c); s1471B = null; s1471F = -1; }
         if (t[0] < 29) nsTick(nl, c, o, t);
         if (t[0] % 10 == 0 || t[0] < 10) for (int cx = 0; cx <= 2; cx++) { BlockPos q = o.offset(cx * 16, 0, 0); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
         if (t[0] > 30 && t[0] % 10 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) if (e != s1471B) e.discard();
@@ -19993,13 +19954,15 @@ public final class ClaudeBodyTest {
         if (t[0] == 40) { com.claudemod.entity.life.FortressFight.observe(c, nl); c.urgentAttacker = s1471B.getUUID(); s1471X = c.getX(); } // (a fireball from it landed: the hurt handler names it so)
         if (t[0] > 40) {
             boolean fighting = c.currentTask instanceof Task.Attack a && a.target().equals(s1471B.getUUID()) || c.tasks.stream().anyMatch(x -> x instanceof Task.Attack a2 && a2.target().equals(s1471B.getUUID()));
-            if (fighting || t[0] >= 100) {
+            if (fighting && s1471F < 0) s1471F = t[0];
+            if (s1471F > 0 ? !s1471B.isAlive() || t[0] >= s1471F + 600 : t[0] >= 100) {
+                boolean won = !s1471B.isAlive(); fighting = s1471F > 0;
                 double moved = c.getX() - s1471X; s1471B.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; c.lastStep = null;
                 for (int x = -4; x <= 30; x++) for (int z = -4; z <= 24; z++) for (int y = -2; y <= 16; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
                 for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); com.claudemod.entity.life.FortressFight.reset(c);
-                check(!fighting, "on his way home for food, hit by a blaze 20 off at his level: a fight armed with it instead of the walk on");
-                check(moved > 3, "hit by a blaze on the way home: not walking on (" + String.format("%.1f", moved) + " blocks in 3 s)");
-                nsHome(c, h, level); pass(stage, t, "walked on " + String.format("%.1f", moved) + " blocks, no fight with the blaze off the job");
+                check(!fighting || won, "on his way home for food, hit by a blaze 20 off at his level: fought (one blaze, a shield, a bow, 5 meals: the lone-blaze price since 12-15) and not killed in 30 s, the live death's 14 min of cover fights with nothing dealt");
+                check(fighting || moved > 3, "hit by a blaze on the way home: not walking on (" + String.format("%.1f", moved) + " blocks in 3 s)");
+                nsHome(c, h, level); pass(stage, t, fighting ? "fought the one blaze and killed it" : "walked on " + String.format("%.1f", moved) + " blocks, no fight with the blaze off the job");
             }
         }
         return true;
@@ -23298,8 +23261,8 @@ public final class ClaudeBodyTest {
             for (int x = -16; x <= 20; x++) for (int z = -16; z <= 16; z++) for (int y = -1; y <= 8; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             flatBox(h);
             check(onJob.startsWith("false"), "on blaze_rods at full health, armor 14, a shield, 8 salmon, one blaze 12 off: shouldFlee ran = " + onJob);
-            check(offJob.startsWith("true"), "off the rods job the same blaze: shouldFlee ran = " + offJob + " (the avoid stays his)");
-            pass(stage, t, "rods job: fights (" + onJob + "); off it: runs (" + offJob + ")");
+            check(offJob.startsWith("false"), "off the rods job the same blaze: shouldFlee ran = " + offJob + " (one blaze, armor 14, a shield, 8 salmon, full health: priced from the lone-blaze record since 12-15, fought off the job too, the run meeting it again later)");
+            pass(stage, t, "rods job: fights (" + onJob + "); off it too (" + offJob + ")");
         }
         return true;
     }
@@ -40331,11 +40294,11 @@ public final class ClaudeBodyTest {
     }
 
     /** Stage 1970 (live 10:47-10:50 12-08 World 18, by the blaze spawner at -57, 70, 40: a 3-high skytower walled in on top at -61, 69, 36, health 6, food 15, nothing to eat (no regen), blazes heard round it, "staying in his cover" 3+ min; the priced tunnel-out (leaveCover) never ran, its gate took a walled box or a hole, never his tower; the planner then walked him out at 6 HP into 13 blazes, death 18). Here: the Nether, his hut-topped 3-high tower on a netherrack floor, a blaze spawner 5 off (on his map), three blazes about, health 6, food 15, no food; his portal 28 off down in the rock: out of the hold, down his tower and under the rock, home alive. */
-    private static int s1970Hold, s1970Out; private static float s1970Low;
+    private static int s1970Hold, s1970Out, s1970Under, s1970Seen; private static float s1970Low; private static String s1970SeenAt; // (Under: the first tick he stood under the rock; Seen: ticks a blaze saw him after it)
     private static boolean st1970(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(17000, 64, 13000), portal = o.offset(1, -6, -28), cage = o.offset(4, 0, 4);
-        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1970Hold = -1; s1970Out = -1; s1970Low = 20; com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1970Hold = -1; s1970Out = -1; s1970Low = 20; s1970Under = -1; s1970Seen = 0; s1970SeenAt = ""; com.claudemod.entity.life.FortressFight.reset(c); }
         if (t[0] > 4 && t[0] % 10 == 0) for (int cx = -3; cx <= 3; cx++) for (int cz = -3; cz <= 3; cz++) { BlockPos q = o.offset(cx * 16, 0, cz * 16); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); }
         if (t[0] > 4 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(70))) if (!(e instanceof net.minecraft.world.entity.monster.Blaze) || t[0] <= 20) e.discard(); /* (the spawner's blazes stay: they're the stage) */
         if (t[0] > 4 && t[0] <= 22) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(70))) e.discard();
@@ -40366,14 +40329,17 @@ public final class ClaudeBodyTest {
             for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(70))) if (b.getTarget() != c && c.level() == nl) b.setTarget(c);
             if (s1970Out < 0 && t[0] > s1970Hold + 40 && !c.work.holdingCover()) { s1970Out = t[0]; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 1970: out of the hold after {} s at {}", (t[0] - s1970Hold) / 20, c.blockPosition().toShortString()); }
             s1970Low = Math.min(s1970Low, c.getHealth());
+            if (s1970Out > 0 && s1970Under < 0 && c.level() == nl && c.getBlockY() <= o.getY() - 3) s1970Under = t[0];
+            if (s1970Under > 0 && c.level() == nl && c.getBlockY() >= o.getY() - 1) for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(70), net.minecraft.world.entity.Entity::isAlive)) if (b.hasLineOfSight(c)) { if (s1970Seen++ == 0) s1970SeenAt = c.blockPosition().toShortString() + " by the blaze at " + b.blockPosition().toShortString(); break; } // (under the rock on his way to the portal: back up at the rock's top in their sight is the open top at 6 HP, his tunnel's own mouth not counted; D2D 12-15, a blaze 21 off there took him 6 -> 0.75)
             boolean home = c.level() != nl || c.blockPosition().closerThan(portal, 3.5);
             check(c.isAlive(), "dead at 6 HP with nothing to eat by the blaze spawner (out of the hold " + (s1970Out < 0 ? "never" : (s1970Out - s1970Hold) / 20 + " s in") + ")");
             if (home || !c.isAlive() || t[0] - s1970Hold >= 20 * 120) {
-                String where = c.blockPosition().toShortString(), doing = String.valueOf(c.currentTask); boolean ok = home && c.isAlive(); int out = s1970Out; float low = s1970Low;
+                String where = c.blockPosition().toShortString(), doing = String.valueOf(c.currentTask); boolean ok = home && c.isAlive(); int out = s1970Out, seen = s1970Seen; float low = s1970Low; String seenAt = s1970SeenAt;
                 for (var b : nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(80))) b.discard();
                 nl.setBlock(cage, Blocks.AIR.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.reset(c);
                 nsHome(c, h, level); c.setHealth(20);
                 check(ok, "2 min at 6 HP with nothing to eat and no regen, up his tower by a blaze spawner: not home to his portal 28 off (at " + where + ", out of the hold " + (out < 0 ? "never" : (out - s1970Hold) / 20 + " s in") + ", doing " + doing + ")");
+                check(seen == 0, "under the rock on his way to the portal, then " + seen + " ticks back up in the blazes' sight at 6 HP, the first at " + seenAt + " (low " + low + ")");
                 pass(stage, t, "home by his portal: out of the hold " + (out - s1970Hold) / 20 + " s in, " + (t[0] - s1970Hold) / 20 + " s all told, low " + low);
             }
         }
@@ -53200,6 +53166,7 @@ public final class ClaudeBodyTest {
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
             BlockPos me = h.absolutePos(new BlockPos(2, 2, 3)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20);
+            for (int x = -18; x <= 18; x++) for (int z = -18; z <= 18; z++) { level.setBlock(me.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(me.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // (open ground out past the cover scan's 16: a corner of the land round the box 12 off was cover in a batch, stage 2470's far ring)
             var b = EntityType.BLAZE.create(level); BlockPos bp = h.absolutePos(new BlockPos(9, 2, 3));
             b.moveTo(bp.getX() + 0.5, bp.getY(), bp.getZ() + 0.5, 90, 0); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b);
         }

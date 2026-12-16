@@ -68,6 +68,7 @@ public final class Watchdog {
         final java.util.Set<String> told = new java.util.HashSet<>();
         int airRouteTick = -100000; float airRouteDig;                          // when drowningOut queued a dug way to air (the swim-up reflex stands aside for 10 s)
         BlockPos airRouteTo; double airRouteD, airRouteBest; int airRouteBestTick; // its air cell, his eyes' distance to it then, the nearest since and when
+        boolean airRouteShort; // the way can't finish before his air and health run out: getting nearer buys it no time from the reflex
         final java.util.Map<BlockPos, Integer> airFailed = new java.util.HashMap<>(); // air cells a dug way to got him no nearer (or was priced past his air), and when: back in the choice as tried (stage 1806)
         final Map<String, int[]> means = new HashMap<>();    // action key -> {ends excused as "something in front of it first", first tick}
         Task started; int startTick, startBroken, startItems; double startDist; // the action now running, as it began
@@ -847,7 +848,7 @@ public final class Watchdog {
         St s = ST.get(g.getUUID()); if (s == null || now(g) - s.airRouteTick >= 20 * 10) return false;
         if (s.airRouteTo == null) return true;
         double d = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(s.airRouteTo));
-        if (d < s.airRouteBest - 0.3) { s.airRouteBest = d; s.airRouteBestTick = now(g); }
+        if (d < s.airRouteBest - 0.3) { s.airRouteBest = d; if (!s.airRouteShort) s.airRouteBestTick = now(g); } // (one that can't finish: a creep 0.4 nearer kept the reflex off 13 ticks more, 44 against main's 31, stage 1261)
         { float dig = g.digProgressNow(), rate = dig - s.airRouteDig; if (rate > 0.001f && (1 - dig) / rate <= Math.max(Weights.w("drown.air_route_stall_ticks", 30), g.getAirSupply())) s.airRouteBestTick = now(g); s.airRouteDig = dig; } // a block of the way coming out before his air does is progress: under water a dig runs 5x slow and outlasted the 30 ticks, the way dropped mid-dig (stage 1655); one that outlasts his air is not (stage 1011: 140 ticks floating at air 0, the swim 3 cells)
         boolean further = d > s.airRouteD + 1.5, stalled = now(g) - s.airRouteBestTick > Weights.w("drown.air_route_stall_ticks", 30);
         if (!further && !stalled) return true;
@@ -879,7 +880,7 @@ public final class Watchdog {
             for (int k = 0; k < 6 && c != null; k++) { double need = airWayS(g, lv, c); said.append(k == 0 ? "" : ", ").append(c.toShortString()).append(Double.isNaN(need) ? " a swim (the reflex's)" : " ~" + (need > 1e6 ? "no way" : String.format("%.1f s", need))); if (Double.isNaN(need)) { seen.add(c.immutable()); c = airNear(g, lv, seen); continue; } if (need > 1e6) st(g).airFailed.put(c.immutable(), now(g)); /* (no way to it at all: tried, not searched again each tick for 30 s: 500 ms a search, stage 2480) */ if (need < pickS) { pickS = need; pick = c; } if (need <= have / 2) break; seen.add(c.immutable()); c = airNear(g, lv, seen); }
             ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {}: dug ways to air priced {} against ~{} s of air and health: {} (Watchdog.dugWayToAir)", me.toShortString(), said, String.format("%.1f", have), pick == null || pickS > 1e6 ? "none" : pick.toShortString() + (pickS > have ? ", the quickest, though it can't finish in time" : ""));
             if (pick == null || pickS > 1e6) return false;
-            best = pick;
+            best = pick; st(g).airRouteShort = pickS > have;
         }
         boolean planned = com.claudemod.director.ClaudeLife.escapeStuck(g, lv, new Task.GoTo(best, 0.5));
         if (planned) { St s0 = st(g); s0.airRouteTick = now(g); s0.airRouteTo = best; s0.airRouteD = s0.airRouteBest = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(best)); s0.airRouteBestTick = now(g); }

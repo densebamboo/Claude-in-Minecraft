@@ -26,6 +26,7 @@ final class SkeletonStages {
             case 2489: return st2489(stage, t, c, h, level, mock);
             case 2490: return st2490(stage, t, c, h, level, mock);
             case 2498: return st2498(stage, t, c, h, level, mock);
+            case 2501: return st2501(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -238,6 +239,37 @@ final class SkeletonStages {
                 String at = c.blockPosition().subtract(o).toShortString(), doing = String.valueOf(c.currentTask), q = c.tasks.toString(); int took = (t[0] - s98T) / 20; s98T = -1; com.claudemod.entity.nav.ActionPath.testCapMs = -1; endSk(c, level, o);
                 ClaudeBodyTest.check(there, "his walk's search out of time for 5 s, then the machine free: not there in 40 s, at " + at + " doing " + doing + ", queue " + (q.length() > 200 ? q.substring(0, 200) : q));
                 ClaudeBodyTest.pass(stage, t, "searched again, there in " + took + " s");
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Stage 2501 (D2D 12-16, stage 488 after 2482: a walk in hand, the skeleton on him standing in its way, "walk.blocked ... wait ~90 s
+     * (for them to move off his way, the walk again after it)": he stood waiting in its line, an arrow 6 -> 2 within a second, dead):
+     * a 1-wide corridor, a skeleton in it after him with its line on him, him at 6 HP, no armor, an iron sword and beef, his walk
+     * through it. No wait for it to move off: it doesn't, it shoots. None of its arrows on him while he waits.
+     */
+    private static Skeleton s01; private static int s01T, s01Wait, s01WaitAt;
+    private static boolean st2501(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), to = o.offset(24, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s01 = null; s01T = -1; s01Wait = 0; }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(50))) if (e != s01) e.discard();
+        if (t[0] == 10) {
+            for (int x = -3; x <= 28; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), (z == 0 && x >= 0 && x <= 25 && y >= 0 && y <= 2 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
+            for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(6); c.getFoodData().setFoodLevel(14); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5); level.setDayTime(6000);
+        }
+        if (t[0] == 20) { s01WaitAt = -100; s01 = skel(level, o, 6.5, 0.5, true); s01.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, s01); c.tasks.add(new Task.GoTo(to, 1.0)); s01T = t[0]; }
+        if (s01T > 0 && t[0] > s01T) {
+            if (s01.isAlive() && s01.getTarget() != c) s01.setTarget(c);
+            if (c.currentTask instanceof Task.Wait || c.tasks.peekFirst() instanceof Task.Wait) s01WaitAt = t[0]; // (a wait in hand or next: the arrow that lands a tick after it's queued is the wait's)
+            if (c.hurtTime == 9 && t[0] - s01WaitAt <= 20 && c.getLastDamageSource() != null && c.getLastDamageSource().is(net.minecraft.world.damagesource.DamageTypes.ARROW)) s01Wait++;
+            if (t[0] >= s01T + 20 * 15 || !c.isAlive()) {
+                int waited = s01Wait; String at = c.blockPosition().subtract(o).toShortString(); s01T = -1; endSk(c, level, o); s01 = null;
+                ClaudeBodyTest.check(waited == 0, "a skeleton after him in the corridor on his way, its line on him: " + waited + " of its arrow(s) on him while he stood waiting for it to move off (at " + at + ")");
+                ClaudeBodyTest.pass(stage, t, "no arrow on him waiting in its line");
             }
         }
         return true;

@@ -10157,7 +10157,7 @@ public final class ClaudeBodyTest {
                                 case 486 -> { c.getInventory().add(new ItemStack(Items.IRON_SWORD)); var gh = EntityType.GHAST.create(level); if (gh != null) { BlockPos gp = me.offset(0, 6, 14); gh.moveTo(gp.getX() + 0.5, gp.getY(), gp.getZ() + 0.5, 180, 0); gh.setNoAi(true); level.addFreshEntity(gh); hzMob = gh;
                                     net.minecraft.world.phys.Vec3 dir = c.getEyePosition().subtract(gh.getEyePosition()).normalize(); var fb = new net.minecraft.world.entity.projectile.LargeFireball(level, gh, dir, 1); fb.setPos(gh.getX() + dir.x * 2, gh.getEyeY() + dir.y * 2, gh.getZ() + dir.z * 2); level.addFreshEntity(fb); } }
                                 case 487 -> { var cr = EntityType.CREEPER.create(level); if (cr != null) { BlockPos cp = me.offset(2, 0, 0); cr.moveTo(cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, 90, 0); level.addFreshEntity(cr); cr.ignite(); hzMob = cr; } }
-                                case 488 -> { c.setHealth(6f); c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
+                                case 488 -> { c.prefs.put("stay_close", "no"); /* (no follow walk left over from the stage before it: 2482's mock player, "keeping up with them", walked him into walk.blocked, D2D 12-16) */ c.setHealth(6f); c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
                                     for (int y = 2; y <= 4; y++) for (int x = 3; x <= 5; x++) level.setBlock(h.absolutePos(new BlockPos(x, y, 9)), Blocks.STONE.defaultBlockState(), 2);
                                     var sk = EntityType.SKELETON.create(level); if (sk != null) { BlockPos sp = me.offset(0, 0, -6); sk.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 0, 0); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); sk.setPersistenceRequired(); level.addFreshEntity(sk); sk.setTarget(c); hzMob = sk; } }
                             }
@@ -11442,7 +11442,7 @@ public final class ClaudeBodyTest {
             case 1542: return st1542(stage, t, c, h, level, mock);
             case 1543: return st1543(stage, t, c, h, level, mock);
             case 1545: case 2437: return CreeperStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
-            case 2473: case 2487: case 2488: case 2489: case 2490: case 2498: return SkeletonStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
+            case 2473: case 2487: case 2488: case 2489: case 2490: case 2498: case 2501: return SkeletonStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 1546: return st1546(stage, t, c, h, level, mock);
             case 1547: return st1547(stage, t, c, h, level, mock);
@@ -25440,6 +25440,7 @@ public final class ClaudeBodyTest {
     private static boolean st1733(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s1733W = null; s1733Hits = 0; s1733Swings = 0; s1733First = null; }
+        if (t[0] < 30 && t[0] % 5 == 1) for (int k = 0; k <= 2; k++) { BlockPos q = o.offset(k * 14, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); } // (the corridor's chunks ticking: one with the wither skeleton in it that wasn't froze it at its spawn, its hurt frames stuck at 20 after his first hit, never a swing, "FIGHT NO EFFECT", D2D 12-16 1 run in 12 on main)
         if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) if (e != s1733W) e.discard();
         if (t[0] == 10) {
             for (int x = -20; x <= 34; x++) for (int z = -6; z <= 6; z++) for (int y = -3; y <= 7; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);

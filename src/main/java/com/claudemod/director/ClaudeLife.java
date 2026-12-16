@@ -11394,6 +11394,9 @@ public final class ClaudeLife {
      * warned once. Otherwise: the trip is off, he steps out and gets golden boots first.
      */
     public static void onTravel(net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent e) { // (the user, 2026-10-31 12:20: "1 gold piece is optional but not required and he could get that in the nether later": never turned back for gold; worn when he has it)
+        if (e.getEntity() instanceof net.minecraft.world.entity.monster.Monster m && m.level() instanceof ServerLevel ml) { // a hostile through a portal by him, said: who, where, how near, after him or not. World 21's copy 12:19:40 12-16: a Creeper through his portal with him, beside him the tick he came out, 15 s of fight and flight there; when it went in and whether it was after him was in no line (the log first)
+            for (ClaudeEntity c : ml.getEntitiesOfClass(ClaudeEntity.class, m.getBoundingBox().inflate(16))) ClaudeMod.LOGGER.info("[Claude portal] a {} went through the portal at {} into {}, {} off him, {} (ClaudeLife.onTravel)", m.getType().getDescription().getString(), m.blockPosition().toShortString(), e.getDimension().location().getPath(), String.format("%.1f", m.distanceTo(c)), m.getTarget() == c ? "after him" : "not after him");
+            return; }
         if (!(e.getEntity() instanceof ClaudeEntity g) || e.getDimension() != net.minecraft.world.level.Level.NETHER || g.level().dimension() != net.minecraft.world.level.Level.OVERWORLD || hasGoldPiece(g)) return;
         if (g.tickCount - goldGateSaid.getOrDefault(g.getUUID(), -100000) > 20 * 60) { goldGateSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] into the Nether with no gold piece: going (optional, the user's rule); piglins will turn on him, so they're kept clear of (ClaudeLife.onTravel)"); }
     }

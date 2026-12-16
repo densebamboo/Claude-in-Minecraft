@@ -40,6 +40,7 @@ public final class PortalMap {
         public int link = -1;            // the other side's id
         public boolean linkWalked;       // learned by walking through (else none / predicted at read time)
         public String name = "";         // their words for it, if any
+        public final List<double[]> trips = new ArrayList<>(); // his walks into it, timed: {s, HP lost, s of it in cover, from x, y, z}, the last 6 (World 21 12-16: #7 down its cave priced ~74 s a way, walked in 857 s)
         Portal() {}
         public String where() { return at.getX() + ", " + at.getY() + ", " + at.getZ(); }
     }
@@ -99,13 +100,25 @@ public final class PortalMap {
     }
 
     /** Each tick from ClaudeEntity.tick: the portal cell he stands in (the side he left from); every 2 s the portals he sees. */
+    private static final Map<java.util.UUID, double[]> walkClock = new HashMap<>(); // the walk he's on to a portal of his: {its id, server tick set off, from x, y, z, HP lost, ticks in cover, health last}
+    /** His walk to a portal begun (enter_portal sets off for it): timed from here, in server ticks (his own restart at 0 in each dimension), till he steps into it. The same portal again: the same walk, its clock running on. */
+    static void clockWalk(ClaudeEntity g, Portal p) { double[] c = walkClock.get(g.getUUID()); if (g.getServer() == null || c != null && (int) c[0] == p.id) return; BlockPos f = g.blockPosition(); walkClock.put(g.getUUID(), new double[] {p.id, g.getServer().getTickCount(), f.getX(), f.getY(), f.getZ(), 0, 0, g.getHealth()}); }
+    /** In the portal his clock runs to: the walk's time, the HP it cost him and the time in cover kept with it, his own price of that way from now on (BaseYard.portalWayS). */
+    static void timedIn(ClaudeEntity g, BlockPos cell) {
+        double[] wc = walkClock.get(g.getUUID()); if (wc == null || g.getServer() == null) return; Portal p = null; for (Portal q : net(g).portals) if (q.id == (int) wc[0]) p = q;
+        if (p == null || !p.dim.equals(dim(g.level())) || p.at.distSqr(cell) > 4 * 4) return; walkClock.remove(g.getUUID());
+        double s = (g.getServer().getTickCount() - wc[1]) / 20.0; p.trips.add(new double[] {s, wc[5], wc[6] / 20.0, wc[2], wc[3], wc[4]}); while (p.trips.size() > 6) p.trips.remove(0);
+        ClaudeMod.LOGGER.info("[Claude portal] his walk into #{} from {}: {} s, {} HP lost, {} s of it in cover: that way's own time from now on ({} walk(s) of it timed) (PortalMap.timedIn)", p.id, BlockPos.containing(wc[2], wc[3], wc[4]).toShortString(), Math.round(s), Math.round(wc[5]), Math.round(wc[6] / 20.0), p.trips.size());
+    }
     public static void tick(ClaudeEntity g) {
         Level lv = g.level(); BlockPos f = g.blockPosition();
         if (entering != null && entering.containsKey(g.getUUID()) && g.lastStep != null && !"enter_portal".equals(g.lastStep.skill())) { Object[] en0 = entering.remove(g.getUUID()); ClaudeMod.LOGGER.info("[Claude portal] the step into portal #{} given up for {}: its hold on his walks ends with it (PortalMap.tick)", en0[2], g.lastStep.skill()); } // (another step put ahead of it, his pile's run on its clock: left on, the mark took every walk of that run off his queue while he stood in the portal, 14 plans in 47 s on World 21's copy 12-16 08:48:41; stage 2504)
         if (entering != null && entering.containsKey(g.getUUID()) && dim(lv).equals(entering.get(g.getUUID())[0]) && (lv.getBlockState(f).is(Blocks.NETHER_PORTAL) || lv.getBlockState(f.above()).is(Blocks.NETHER_PORTAL))) { // stepped in to go through: still in it till it takes him, like a player (World 15 22:02: his own walk took him back out before the 4 s)
             g.getNavigation().stop(); g.tasks.removeIf(t0 -> t0 instanceof Task.GoTo); var v = g.getDeltaMovement(); g.setDeltaMovement(v.x * 0.2, v.y, v.z * 0.2); g.setSprinting(false);
         }
-        if (lv.getBlockState(f).is(Blocks.NETHER_PORTAL) || lv.getBlockState(f.above()).is(Blocks.NETHER_PORTAL)) { Net n = net(g); n.lastInDim = dim(lv); n.lastIn = (lv.getBlockState(f).is(Blocks.NETHER_PORTAL) ? f : f.above()).immutable(); }
+        { double[] wc = walkClock.get(g.getUUID()); if (wc != null && g.getServer() != null) { float hp = g.getHealth(); if (hp < wc[7]) wc[5] += wc[7] - hp; wc[7] = hp; if (g.holdingCover() || g.buildingCover()) wc[6]++;
+            int now = g.getServer().getTickCount(); if (hp <= 0 || now < wc[1] || now - wc[1] > 20 * Weights.w("portal.walk_clock_max_s", 2400)) walkClock.remove(g.getUUID()); } } // (died, or past 40 min: not a walk there)
+        if (lv.getBlockState(f).is(Blocks.NETHER_PORTAL) || lv.getBlockState(f.above()).is(Blocks.NETHER_PORTAL)) { Net n = net(g); n.lastInDim = dim(lv); n.lastIn = (lv.getBlockState(f).is(Blocks.NETHER_PORTAL) ? f : f.above()).immutable(); timedIn(g, n.lastIn); }
         if (g.tickCount % 100 == 3) walkSample(g);
         if (g.tickCount % 40 != 7 || !(lv instanceof ServerLevel level)) return;
         for (Perception.Sighting s : Perception.landmarks(g)) // far sight: what he saw by line of sight
@@ -472,7 +485,7 @@ public final class PortalMap {
             if (walkedFrom == null) walkedFrom = new HashMap<>(); // ponytail: live 17:4x, a walk 96 -> 18 off read as "couldn't get there" and the step tripped: only a try that got him no nearer counts
             Integer last = walkedTo.get(p.id); Double from = walkedFrom.get(p.id); if (last != null && g.getServer().getTickCount() - last < 20 * 120 && d > 6 && (from == null || d > from - 4)) return "failed: couldn't get to portal #" + p.id + " at " + p.where() + " (" + (int) d + " off) on the last try";
             walkedFrom.put(p.id, d); walkedTo.put(p.id, g.getServer().getTickCount()); // ponytail: server ticks, his own tickCount restarts at 0 on every dimension change
-            g.tasks.add(new Task.GoTo(p.at, 2)); g.skillQueue.addFirst(new Skills.Step(st.skill(), target, st.count(), st.where()));
+            g.tasks.add(new Task.GoTo(p.at, 2)); g.skillQueue.addFirst(new Skills.Step(st.skill(), target, st.count(), st.where())); clockWalk(g, p);
             ClaudeMod.LOGGER.info("[Claude portal] enter \"{}\" -> #{} at {} ({}, {} off from him at {}): walking there (PortalMap.enterStep)", t, p.id, p.where(), p.state, (int) d, g.blockPosition().toShortString()); // (his spot on the line: the reviewer judged this choice from a [Claude where] 90 s old, review 165856-21)
             return "walking to portal #" + p.id + " at " + p.where() + " (" + linkTalk(g, p) + ")";
         }
@@ -504,7 +517,7 @@ public final class PortalMap {
     // ---- saved per world (his mine tag)
     public static CompoundTag save(ClaudeEntity g) {
         Net n = net(g); CompoundTag t = new CompoundTag(); ListTag ps = new ListTag(), es = new ListTag();
-        for (Portal p : n.portals) { CompoundTag c = new CompoundTag(); c.putInt("id", p.id); c.putString("dim", p.dim); c.putLong("at", p.at.asLong()); c.putString("state", p.state); c.putString("by", p.by); c.putLong("seen", p.seen); c.putInt("link", p.link); c.putBoolean("walked", p.linkWalked); c.putString("name", p.name); ps.add(c); }
+        for (Portal p : n.portals) { CompoundTag c = new CompoundTag(); c.putInt("id", p.id); c.putString("dim", p.dim); c.putLong("at", p.at.asLong()); c.putString("state", p.state); c.putString("by", p.by); c.putLong("seen", p.seen); c.putInt("link", p.link); c.putBoolean("walked", p.linkWalked); c.putString("name", p.name); { ListTag tr = new ListTag(); for (double[] d : p.trips) { CompoundTag q = new CompoundTag(); q.putDouble("s", d[0]); q.putDouble("hp", d[1]); q.putDouble("shut", d[2]); q.putLong("from", BlockPos.containing(d[3], d[4], d[5]).asLong()); tr.add(q); } c.put("trips", tr); } ps.add(c); }
         for (Edge e : n.edges) { CompoundTag c = new CompoundTag(); c.putInt("a", e.a); c.putInt("b", e.b); c.putString("kind", e.kind); c.putInt("y", e.y); c.putInt("len", e.length); c.putBoolean("cov", e.covered); c.putBoolean("lit", e.lit); es.add(c); }
         ListTag ss = new ListTag(); for (Segment s : n.segments) { CompoundTag c = new CompoundTag(); c.putString("dim", s.dim); c.putLong("a", s.a.asLong()); c.putLong("b", s.b.asLong()); c.putString("axis", s.axis.getName()); c.putInt("w", s.width); ss.add(c); } t.put("segments", ss); ListTag st = new ListTag(); for (BlockPos[] p : n.stairs) { CompoundTag c = new CompoundTag(); c.putLong("a", p[0].asLong()); c.putLong("b", p[1].asLong()); st.add(c); } t.put("stairs", st);
         { var hw = Highway.save(g); if (hw != null) t.put("highway", hw); } t.put("portals", ps); t.put("edges", es); t.putInt("next", n.next); t.putInt("arrival", n.lastArrival); if (n.endPortal != null) t.putLong("endPortal", n.endPortal.asLong()); if (n.endWayIn != null) t.putLong("endWayIn", n.endWayIn.asLong()); if (!n.endTrail.isEmpty()) t.putLongArray("endTrail", n.endTrail.stream().mapToLong(BlockPos::asLong).toArray()); return t;
@@ -512,7 +525,7 @@ public final class PortalMap {
     public static void load(ClaudeEntity g, CompoundTag t) {
         Net n = net(g); n.portals.clear(); n.edges.clear(); n.segments.clear(); n.stairs.clear(); for (Tag x : t.getList("stairs", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; n.stairs.add(new BlockPos[] {BlockPos.of(c.getLong("a")), BlockPos.of(c.getLong("b"))}); }
         for (Tag x : t.getList("segments", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Segment s = new Segment(); s.dim = c.getString("dim"); s.a = BlockPos.of(c.getLong("a")); s.b = BlockPos.of(c.getLong("b")); s.axis = Direction.Axis.byName(c.getString("axis")); s.width = c.getInt("w"); if (s.axis != null) n.segments.add(s); }
-        for (Tag x : t.getList("portals", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Portal p = new Portal(); p.id = c.getInt("id"); p.dim = c.getString("dim"); p.at = BlockPos.of(c.getLong("at")); p.state = c.getString("state"); p.by = c.getString("by"); p.seen = c.getLong("seen"); p.link = c.getInt("link"); p.linkWalked = c.getBoolean("walked"); p.name = c.getString("name"); n.portals.add(p); }
+        for (Tag x : t.getList("portals", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Portal p = new Portal(); p.id = c.getInt("id"); p.dim = c.getString("dim"); p.at = BlockPos.of(c.getLong("at")); p.state = c.getString("state"); p.by = c.getString("by"); p.seen = c.getLong("seen"); p.link = c.getInt("link"); p.linkWalked = c.getBoolean("walked"); p.name = c.getString("name"); for (Tag y : c.getList("trips", Tag.TAG_COMPOUND)) { CompoundTag q = (CompoundTag) y; BlockPos fr = BlockPos.of(q.getLong("from")); p.trips.add(new double[] {q.getDouble("s"), q.getDouble("hp"), q.getDouble("shut"), fr.getX(), fr.getY(), fr.getZ()}); } n.portals.add(p); }
         for (Tag x : t.getList("edges", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Edge e = new Edge(); e.a = c.getInt("a"); e.b = c.getInt("b"); e.kind = c.getString("kind"); e.y = c.getInt("y"); e.length = c.getInt("len"); e.covered = c.getBoolean("cov"); e.lit = c.getBoolean("lit"); n.edges.add(e); }
         if (t.contains("highway")) Highway.load(g, t.getCompound("highway"));
         n.next = Math.max(1, t.getInt("next")); n.lastArrival = t.contains("arrival") ? t.getInt("arrival") : -1;

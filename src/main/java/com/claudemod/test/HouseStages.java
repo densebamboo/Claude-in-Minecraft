@@ -28,6 +28,7 @@ final class HouseStages {
             case 2178: return st2178(stage, t, c, h, level, mock);
             case 2179: return st2179(stage, t, c, h, level, mock);
             case 2189: return st2189(stage, t, c, h, level, mock);
+            case 2193: return st2193(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -383,4 +384,49 @@ final class HouseStages {
         c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent();
         return true;
     }
+    /** Stage 2193 (World 21 12-16, Day to Day: "~74 s each way is far too low"; 19d0b501 priced the way to #7 by the estimate over his own way down and chose it, ~444 s against ~663; that rehearsal's walk from his house took 857 s, 12:05:23 to 12:19:40, 20 HP to 8 on the land and 223 s in cover, another 170 s, 03:49:04 to 03:51:54): a far portal's way he has walked is priced by his own timed walks of it. His record as saved, #7's two walks from his house: a portal at his base first. Then the clock itself: a walk set off for #7 and stepped into is kept with #7, its HP lost with it. */
+    static boolean st2193(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48600, 140, 41600), far = o.offset(170, 0, 30); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(far), 3, far);
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 20) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            s2179Frame(level, far); BlockPos ho = c.house.outside();
+            com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(o.offset(40, 0, -20)); com.claudemod.director.ClaudeLife.obsTestReset(c);
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, 14500.5, 63, 9280.5, st0);
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14500, 63, 9280), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS))));
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14560, 63, 9300), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_HELMET)), at.apply(new ItemStack(Items.DIAMOND_BOOTS))));
+            c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.FLINT, 2), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE, 2), new ItemStack(Items.STICK, 5), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.COOKED_COD, 5), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.TORCH, 14), new ItemStack(Items.BOW), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COAL, 32)}) c.getInventory().add(it);
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.getFoodData().setFoodLevel(20); c.setHealth(20f);
+            c.teleportTo(level, ho.getX() + 0.5, ho.getY(), ho.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear();
+            var pn = com.claudemod.entity.life.PortalMap.net(c); pn.portals.clear(); pn.edges.clear();
+            var p7 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, far, "him", "lit"); var p8 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, new BlockPos(Math.floorDiv(far.getX(), 8), 70, Math.floorDiv(far.getZ(), 8)), "him", "lit"); p7.link = p8.id; p7.linkWalked = true; p8.link = p7.id; p8.linkWalked = true; s2193Id = p7.id;
+            net.minecraft.nbt.CompoundTag sv = com.claudemod.entity.life.PortalMap.save(c); // (his record as saved: #7 with the two walks from his house the rehearsal timed)
+            for (net.minecraft.nbt.Tag x : sv.getList("portals", net.minecraft.nbt.Tag.TAG_COMPOUND)) { var pc = (net.minecraft.nbt.CompoundTag) x; if (pc.getInt("id") != p7.id) continue; var tr = new net.minecraft.nbt.ListTag();
+                for (double[] d : new double[][] {{857, 12, 223}, {170, 0, 0}}) { var q = new net.minecraft.nbt.CompoundTag(); q.putDouble("s", d[0]); q.putDouble("hp", d[1]); q.putDouble("shut", d[2]); q.putLong("from", ho.asLong()); tr.add(q); } pc.put("trips", tr); }
+            com.claudemod.entity.life.PortalMap.load(c, sv);
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "enter_portal", "", 1);
+            boolean toFar = c.tasks.stream().anyMatch(k -> k instanceof Task.GoTo go && go.pos().distSqr(far) <= 4 * 4) || r != null && r.contains("walking to portal #");
+            boolean base = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_portal") && "home".equals(s0.where()));
+            check(!toFar && base, "his two walks to #" + s2193Id + " on record (857 s and 170 s from his house) and he set off for it again, or no portal at his base first: \"" + r + "\"; queue " + c.skillQueue);
+            // the clock: the same portal, no walk of it on record; set off for it by the estimate, stepped in with 12 HP lost on the way
+            c.tasks.clear(); c.skillQueue.clear(); pn = com.claudemod.entity.life.PortalMap.net(c); pn.portals.clear(); pn.edges.clear();
+            p7 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, far, "him", "lit"); p8 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, new BlockPos(Math.floorDiv(far.getX(), 8), 70, Math.floorDiv(far.getZ(), 8)), "him", "lit"); p7.link = p8.id; p7.linkWalked = true; p8.link = p7.id; p8.linkWalked = true; s2193Id = p7.id;
+            c.attempts.counters.put("tripStashAt", c.tickCount); // (his valuables just went into storage for this trip)
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "enter_portal", "", 1);
+            check(r2 != null && r2.contains("walking to portal #" + p7.id), "setup: with no walk of #" + p7.id + " on record its estimate (open ground, ~31 s a way) should send him to it: \"" + r2 + "\"");
+            c.tasks.clear(); c.skillQueue.clear(); c.setHealth(8f);
+            return true;
+        }
+        if (t[0] != 60) return true;
+        BlockPos ho = c.house.outside(); c.teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.PortalMap.tick(c); c.teleportTo(level, ho.getX() + 0.5, ho.getY(), ho.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        net.minecraft.nbt.ListTag tr = null; for (net.minecraft.nbt.Tag x : com.claudemod.entity.life.PortalMap.save(c).getList("portals", net.minecraft.nbt.Tag.TAG_COMPOUND)) { var pc = (net.minecraft.nbt.CompoundTag) x; if (pc.getInt("id") == s2193Id) tr = pc.getList("trips", net.minecraft.nbt.Tag.TAG_COMPOUND); }
+        boolean kept = tr != null && tr.size() == 1 && tr.getCompound(0).getDouble("hp") >= 11 && tr.getCompound(0).getDouble("s") >= 1.5;
+        check(kept, "his walk to #" + s2193Id + " stepped into, 12 HP lost on the way: not kept with it (" + tr + ")");
+        if (kept) pass(stage, t, "his timed walks of #" + s2193Id + "'s way priced it: a portal at his base first; and his walk into it kept, " + tr.getCompound(0));
+        c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); c.setHealth(20f);
+        return true;
+    }
+    private static int s2193Id;
 }

@@ -149,6 +149,18 @@ public final class BaseYard {
      * its way (WaysOut.fromTopS: over the land, the night, down his own way or dug down, the cave's hits as his time). Null: not now; else the
      * line he's on, its steps queued ahead of {@code then}.
      */
+    /**
+     * His way from his house to that portal, each way, from his own record first: the walks into it he's timed from near his house (PortalMap.timedIn: the
+     * time, his time in cover in it, the HP lost as time); a way on his trail never timed, its leg as his run's plans price it (TripPlan, calibrated by his
+     * own legs); only a way he's never walked gets the estimate (WaysOut.fromTopS). World 21 12-16: #7 down its cave read ~74 s a way by the estimate over
+     * his own way down; walked from his house in 857 s (14 HP to 8 on the land, 223 s in cover) and in 170 s. {s, 2 timed / 1 trail / 0 estimate, walks timed}.
+     */
+    static double[] portalWayS(ClaudeEntity g, ServerLevel level, PortalMap.Portal far, BlockPos home) {
+        double sum = 0; int n = 0; for (double[] t : far.trips) if (Math.hypot(t[3] - home.getX(), t[5] - home.getZ()) <= Weights.w("portal.timed_from_r", 48)) { sum += t[0] + Decide.hpS(g, 20, t[1], 0, 1, Integer.MAX_VALUE); n++; }
+        if (n > 0) return new double[] {sum / n, 2, n};
+        var leg = com.claudemod.entity.life.TripPlan.leg(g, PortalMap.OW, home, PortalMap.OW, far.at); if (leg.trailRaw() > 0 && leg.trailRaw() >= leg.groundRaw()) return new double[] {leg.s(), 1, 0}; // shortcut: an untimed trail's leg has no hits in it, the first timed walk adds them
+        return new double[] {com.claudemod.entity.nav.WaysOut.fromTopS(g, level, home, far.at), 0, 0};
+    }
     public static String portalFirst(ClaudeEntity g, ServerLevel level, PortalMap.Portal far, com.claudemod.entity.life.Skills.Step then) {
         var h = g.house; if (h == null || far == null || far.at == null || level.dimension() != Level.OVERWORLD || !PortalMap.OW.equals(far.dim)) return null;
         if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("build_portal") || s.skill().equals("make_obsidian"))) return null;
@@ -159,17 +171,17 @@ public final class BaseYard {
         int obs = have.applyAsInt(Items.OBSIDIAN); boolean dpick = g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0, pick = dpick || have.applyAsInt(Items.DIAMOND) >= 3;
         boolean water = g.inventory.count(s -> s.is(Items.WATER_BUCKET) || s.is(Items.BUCKET)) > 0, fs = have.applyAsInt(Items.FLINT_AND_STEEL) > 0, flint = have.applyAsInt(Items.FLINT) > 0, iron = have.applyAsInt(Items.IRON_INGOT) > 0;
         BlockPos me = g.blockPosition(), lava = null; for (BlockPos q : ClaudeLife.lavaSeen(g)) if (Math.sqrt(q.distSqr(me)) <= Weights.w("portal.lava_known_r", 128) && (lava == null || q.distSqr(me) < lava.distSqr(me))) lava = q;
-        boolean say = then != null || g.tickCount - portalBaseSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600 || g.tickCount < portalBaseSaid.getOrDefault(g.getUUID(), 0);
+        int saidAt = portalBaseSaid.getOrDefault(g.getUUID(), -100000); boolean say = g.tickCount < saidAt || g.tickCount - saidAt > 20 * (then != null ? 60 : 600); // (his run's step asks it again as it re-runs: once a minute, the conflict watch read 3 in 9 s as a loop, 12-16 12:05:23)
         String no = obs >= 10 ? null : !pick ? "no diamond pick for its obsidian, nor 3 diamonds for one" : !water ? "no water bucket for its obsidian" : lava == null ? "no lava he knows of for its obsidian" : null;
         if (no == null && !fs && !flint) no = "nothing to light it with (no flint and steel, no flint)";
         if (no != null) { if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house; one at his base can't be had yet: {} (BaseYard.portalFirst)", far.id, far.at.toShortString(), Math.round(fd), no); } return null; }
-        double sprint = Decide.sprint(), way = com.claudemod.entity.nav.WaysOut.fromTopS(g, level, home, far.at), trips = Math.max(1, ClaudeLife.portalTripsLeft(g, level));
+        double sprint = Decide.sprint(), trips = Math.max(1, ClaudeLife.portalTripsLeft(g, level)); double[] wy = portalWayS(g, level, far, home); double way = wy[0];
         double make = 0; String makeSaid = obs + " obsidian to hand";
         if (obs < 10) { double d = Math.sqrt(lava.distSqr(me)), det = com.claudemod.entity.nav.Route.under(g, level, me) ? 2 * d / sprint : 2 * com.claudemod.entity.nav.WaysOut.fromTopS(g, level, me, lava); if (com.claudemod.entity.nav.Route.under(g, level, me)) det += com.claudemod.entity.nav.WaysOut.caveS(g, level, det);
             make = (10 - obs) * Weights.w("portal.obsidian_s", 15) + det + (dpick ? 0 : Weights.w("portal.pick_make_s", 10)); makeSaid = (10 - obs) + " obsidian made at his lava at " + lava.toShortString() + " (" + Math.round(d) + " off, ~" + Math.round(det) + " s there and back" + (dpick ? "" : ", a diamond pick made first") + ")"; }
         double light = fs ? 0 : iron ? Weights.w("portal.fs_make_s", 5) : Weights.w("portal.iron_s", 90), build = Weights.w("portal.build_s", 30) + light;
         var base = Decide.Option.of("a portal at his base", make + build, makeSaid + ", the frame" + (fs ? "" : iron ? ", flint and steel made" : ", an iron ingot for flint and steel") + " and its light");
-        var keep = Decide.Option.of("go by #" + far.id, trips * 2 * way, "~" + Math.round(trips) + " trip(s) his run still has from his house to #" + far.id + " and back, ~" + Math.round(way) + " s each way (over the land and down its way, its hits as his time)");
+        var keep = Decide.Option.of("go by #" + far.id, trips * 2 * way, "~" + Math.round(trips) + " trip(s) his run still has from his house to #" + far.id + " and back, ~" + Math.round(way) + " s each way (" + (wy[1] == 2 ? "as his " + (int) wy[2] + " timed walk(s) of it took him, time in cover and the HP they cost him in it" : wy[1] == 1 ? "his trail there, as his run's plans price it, calibrated by his own legs; never timed" : "never walked: over the land and down to it, its hits as his time") + ")");
         var opts = List.of(base, keep); String ctx = "his portal #" + far.id + " at " + far.at.toShortString() + ", " + Math.round(fd) + " off his house" + (then != null ? ", his run sending him to it" : "");
         var choice = Decide.choose(g, "portal.base", ctx, false, opts);
         if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); Decide.choose(g, "portal.base", ctx, true, opts); }

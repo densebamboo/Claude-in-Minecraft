@@ -12529,10 +12529,10 @@ public final class ClaudeLife {
             return "over to " + what + " at " + h.toShortString() + ", one above its top (y " + st0.getY() + "), by a planned way";
         }
         obsSkip.add(h.immutable());
-        boolean ran = com.claudemod.entity.nav.ActionPath.lastRanOut; String why = (ran ? "the search ran out of time" : "no way plans") + (wants(g, level).contains(Want.LAVA) ? ", cutting his mine's shell where it must included" : ", his mine's shell kept whole (nothing he's doing needs this lava)"); // (it said "not cutting his mine's shell" for every refusal, r6f-1 13:50:39 a search out of time)
+        boolean ran = com.claudemod.entity.nav.ActionPath.lastRanOut; String why = (ran ? "the search spent its budget with ways still open" : "no way plans") + (wants(g, level).contains(Want.LAVA) ? ", cutting his mine's shell where it must included" : ", his mine's shell kept whole (nothing he's doing needs this lava)"); // (it said "not cutting his mine's shell" for every refusal, r6f-1 13:50:39 a search out of time)
         obsUnworkable(g, h, h, "no way to a spot one above its top (" + tried + " tried): " + why); // (on his attempts: obsSkip lives one round, the same lava refused again 5 min on, r6f-1 13:55:10; his portal's price reads them too)
         ClaudeMod.LOGGER.info("[Claude life] obsidian: no way to the top of the lava at {} from {} ({} spot(s) beside it tried): {} (ClaudeLife.obsApproachQ)", h.toShortString(), me.toShortString(), tried, why);
-        return "no way to the top of the lava at " + h.toShortString() + " from here (" + (ran ? "my search ran out of time" : "none plans") + "): leaving it";
+        return "no way to the top of the lava at " + h.toShortString() + " from here (" + (ran ? "my search ran out of ways to try in its budget" : "none plans") + "): leaving it";
     }
     /**
      * The seconds of his hands' way to a spot one above the top of the lava at h, as obsApproachQ plans it for a portal's obsidian (his mine's shell

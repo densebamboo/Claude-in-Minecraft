@@ -217,13 +217,13 @@ final class SkeletonStages {
      * Stage 2498 (D2D 12-16, 2452 with four servers on one machine: "plan ... stopped at 500 ms ... no way found in time", the greedy
      * pass "none either", then "no way to ... skipping it" / "couldn't get to ..., skipping that spot": the walk dropped with nothing
      * to bring it back, no planner in the rehearsals): a 3-thick stone wall across a closed room, his walk to the far side (a dig
-     * through it, nothing vanilla's path finds), his search's time cut to almost nothing for the first 5 s. He searches again, then
-     * waits and walks again: through and there in 40 s.
+     * through it, nothing vanilla's path finds), the machine busy for the first 5 s (each node of his search 1 ms). His search keeps
+     * its node budget, spread over more ticks: through and there in 40 s (it was the 500 ms clock: no way found in time).
      */
     private static int s98T;
     private static boolean st2498(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), to = o.offset(20, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s98T = -1; com.claudemod.entity.nav.ActionPath.testCapMs = -1; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s98T = -1; com.claudemod.entity.nav.ActionPath.testSlowNs = 0; }
         if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(50))) e.discard();
         if (t[0] == 10) {
             hall(level, o, -2, 24, -8, 8); for (int x = 10; x <= 12; x++) for (int z = -8; z <= 8; z++) for (int y = 0; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
@@ -231,14 +231,14 @@ final class SkeletonStages {
             c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
             mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5); level.setDayTime(6000);
         }
-        if (t[0] == 20) { com.claudemod.entity.nav.ActionPath.testCapMs = 0.001; c.tasks.add(new Task.GoTo(to, 1.0)); s98T = t[0]; } // (his search out of time at its first 16 nodes)
-        if (s98T > 0 && t[0] == s98T + 100) com.claudemod.entity.nav.ActionPath.testCapMs = -1; // (the machine free again)
+        if (t[0] == 20) { com.claudemod.entity.nav.ActionPath.testSlowNs = 1_000_000; c.tasks.add(new Task.GoTo(to, 1.0)); s98T = t[0]; } // (a busy machine: each node of his search 1 ms, 15 a tick; on the 500 ms clock it stopped at ~500, no way found in time)
+        if (s98T > 0 && t[0] == s98T + 100) com.claudemod.entity.nav.ActionPath.testSlowNs = 0; // (the machine free again)
         if (s98T > 0 && t[0] > s98T) {
             boolean there = c.blockPosition().distSqr(to) <= 4;
             if (there || t[0] >= s98T + 20 * 40) {
-                String at = c.blockPosition().subtract(o).toShortString(), doing = String.valueOf(c.currentTask), q = c.tasks.toString(); int took = (t[0] - s98T) / 20; s98T = -1; com.claudemod.entity.nav.ActionPath.testCapMs = -1; endSk(c, level, o);
-                ClaudeBodyTest.check(there, "his walk's search out of time for 5 s, then the machine free: not there in 40 s, at " + at + " doing " + doing + ", queue " + (q.length() > 200 ? q.substring(0, 200) : q));
-                ClaudeBodyTest.pass(stage, t, "searched again, there in " + took + " s");
+                String at = c.blockPosition().subtract(o).toShortString(), doing = String.valueOf(c.currentTask), q = c.tasks.toString(); int took = (t[0] - s98T) / 20; s98T = -1; com.claudemod.entity.nav.ActionPath.testSlowNs = 0; endSk(c, level, o);
+                ClaudeBodyTest.check(there, "his walk's search on a busy machine for 5 s, then the machine free: not there in 40 s, at " + at + " doing " + doing + ", queue " + (q.length() > 200 ? q.substring(0, 200) : q));
+                ClaudeBodyTest.pass(stage, t, "his search's budget kept on a busy machine, there in " + took + " s");
             }
         }
         return true;

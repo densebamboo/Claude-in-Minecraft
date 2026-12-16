@@ -111,6 +111,14 @@ public final class BaseYard {
                 for (int k = 1; k <= 2; k++) { BlockPos q = d.relative(s, k); if (q.getX() == p.getX() && q.getZ() == p.getZ()) return true; } } }
         return false;
     }
+    /** The cells in the way to his house's doors at their floor, in front and behind, two deep (doorWalk's, as a set for the route planner). */
+    public static Set<BlockPos> doorWalkCells(ClaudeEntity g) {
+        Set<BlockPos> out = new HashSet<>(); var h = g.house; if (h == null) return out;
+        for (var e : h.cells().entrySet()) { BlockPos d = e.getKey(); if (e.getValue() != HouseBlueprint.Role.DOOR || h.roleAt(d.below()) == HouseBlueprint.Role.DOOR) continue;
+            for (net.minecraft.core.Direction s : net.minecraft.core.Direction.Plane.HORIZONTAL) { var r = h.roleAt(d.relative(s)); if (r != null && r != HouseBlueprint.Role.INTERIOR && r != HouseBlueprint.Role.FLOOR && r != HouseBlueprint.Role.STEP) continue;
+                for (int k = 1; k <= 2; k++) out.add(d.relative(s, k).immutable()); } }
+        return out;
+    }
     /** His house has its own of this station (a table, a furnace) standing in its cell. */
     public static boolean houseHas(ClaudeEntity g, ServerLevel level, Block b) {
         var h = g.house; if (h == null) return false;
@@ -138,7 +146,7 @@ public final class BaseYard {
         if (no != null) { if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house; one at his base waits: {} (BaseYard.portalAtBase)", far.id, far.at.toShortString(), Math.round(fd), no); } return false; }
         int obs = g.inventory.count(s -> s.is(Items.OBSIDIAN)) + ChestLedger.count(g, level, Items.OBSIDIAN);
         int surface = level.isLoaded(far.at) ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, far.at.getX(), far.at.getZ()) : far.at.getY();
-        double way = ClaudeLife.routeDist(g, home, far.at) / Decide.sprint() + Math.max(0, surface - far.at.getY()) * Weights.w("portal.climb_s", 0.5), trips = Weights.w("portal.later_trips", 2);
+        double way = ClaudeLife.routeDist(g, home, far.at) / Decide.sprint() + Math.max(0, surface - far.at.getY()) * Weights.w("portal.climb_s", 0.5), trips = ClaudeLife.portalTripsLeft(g, level);
         double make = obs >= 10 ? 0 : (10 - obs) * Weights.w("portal.obsidian_s", 15) + Weights.w("portal.lava_trip_s", 60), build = Weights.w("portal.build_s", 30);
         var base = Decide.Option.of("a portal at his base", make + build, (obs >= 10 ? "its obsidian to hand" : (10 - obs) + " obsidian to make at lava") + ", the frame and its light");
         var keep = Decide.Option.of("keep using #" + far.id, trips * 2 * way, "every trip still to come (~" + Math.round(trips) + ") from his house to #" + far.id + " and back, ~" + Math.round(way) + " s each way");
@@ -297,7 +305,7 @@ public final class BaseYard {
         return true;
     }
     /** Off his junk chests, that cell. */
-    static void unJunk(ClaudeEntity g, BlockPos p) {
+    public static void unJunk(ClaudeEntity g, BlockPos p) {
         List<BlockPos> l = ClaudeLife.junkChests(g); if (!l.remove(p)) return;
         StringBuilder sb = new StringBuilder(); for (BlockPos q : l) sb.append(sb.length() == 0 ? "" : ";").append(q.getX()).append(' ').append(q.getY()).append(' ').append(q.getZ());
         g.prefs.put("junk_chests", sb.toString());

@@ -12638,12 +12638,19 @@ public final class ClaudeLife {
      * house and a portal here, there and back with the climb. Null: here (no base, at it already, or here is cheaper); else the line
      * he's on, the walk home queued and this step after it.
      */
+    /** The Nether trips still to come, each there and back: on a dragon run counted from his own plan (his things in a pile there, blaze powder short of 12 eyes, pearls short of 12, his chests counted; Day to Day 12-15), else portal.later_trips. */
+    static double portalTripsLeft(ClaudeEntity g, ServerLevel level) {
+        if (g.playerGoal == null || !g.playerGoal.toLowerCase().contains("dragon")) return com.claudemod.entity.life.Weights.w("portal.later_trips", 2);
+        java.util.function.ToIntFunction<Item> have = it -> g.inventory.count(s -> s.is(it)) + com.claudemod.entity.life.ChestLedger.count(g, level, it);
+        int eyes = have.applyAsInt(Items.ENDER_EYE), powder = have.applyAsInt(Items.BLAZE_POWDER) + 2 * have.applyAsInt(Items.BLAZE_ROD) + eyes, pearls = have.applyAsInt(Items.ENDER_PEARL) + eyes;
+        return (com.claudemod.entity.life.DeathLog.next(g, com.claudemod.entity.life.PortalMap.NETHER) != null ? 1 : 0) + (powder < 12 ? 1 : 0) + (pearls < 12 ? 1 : 0);
+    }
     static String portalHome(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         var h = g.house; if (h == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !(h.built || level.isLoaded(h.centre()) && h.shellStands(level)) || g.commandActive && !"home".equals(st.where())) return null; // (their order for a portal "here": theirs)
         BlockPos home = h.outside(); if (Math.sqrt(home.distSqr(g.blockPosition())) <= com.claudemod.entity.life.Weights.w("portal.base_r", 32)) return null; // (at his base: its place is round him)
         int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, g.getBlockX(), g.getBlockZ());
         double climb = Math.max(0, surface - g.getBlockY()) * com.claudemod.entity.life.Weights.w("portal.climb_s", 0.5), walk = routeDist(g, g.blockPosition(), home) / com.claudemod.entity.life.Decide.sprint() + climb;
-        double trips = com.claudemod.entity.life.Weights.w("portal.later_trips", 2), clock = 0; String pileSaid = "";
+        double trips = portalTripsLeft(g, level), clock = 0; String pileSaid = "";
         var tk = com.claudemod.entity.life.DeathLog.ticking(g, level); if (tk != null) { double left = Math.max(1, (6000 - tk.loadedTicks) / 20.0); clock = com.claudemod.entity.life.DeathLog.worthS(tk.what) * Math.min(1, walk / left); pileSaid = ", his things at " + tk.at.toShortString() + " with " + Math.round(left) + " s left on their clock"; }
         var here = com.claudemod.entity.life.Decide.Option.of("set it here", trips * 2 * walk, "every trip still to come (~" + Math.round(trips) + ") from his house to a portal here and back, ~" + Math.round(walk) + " s each way" + (climb > 0 ? " with the climb" : ""));
         var homeO = com.claudemod.entity.life.Decide.Option.of("carry it home", walk + clock, "the walk home now, ~" + Math.round(walk) + " s" + pileSaid);

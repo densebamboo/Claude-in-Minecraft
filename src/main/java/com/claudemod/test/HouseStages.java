@@ -17,6 +17,7 @@ final class HouseStages {
     private HouseStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
+            case 2166: return st2166(stage, t, c, h, level, mock);
             case 2171: return st2171(stage, t, c, h, level, mock);
             case 2172: return st2172(stage, t, c, h, level, mock);
             case 2173: return st2173(stage, t, c, h, level, mock);
@@ -310,5 +311,47 @@ final class HouseStages {
         check(back.isPresent() && back.get().distSqr(at) <= 6 * 6, "from his Nether portal at " + s2179Np.toShortString() + " the game finds " + back.map(BlockPos::toShortString).orElse("no portal") + " in the overworld, not the one at his base at " + at.toShortString() + " (the far one at " + s2179Old.toShortString() + ")");
         if (door >= 4 && toN.isPresent() && toN.get().distSqr(s2179Np) <= 4 * 4 && back.isPresent() && back.get().distSqr(at) <= 6 * 6) pass(stage, t, "his portal built at his base at " + at.toShortString() + ", " + door + " from his door, lit; in, the game finds his Nether portal at " + toN.get().toShortString() + "; back, the one at his base, not the far one (" + t[0] + " ticks)");
         c.playerGoal = ""; return true;
+    }
+    private static final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> s2166Was = new java.util.HashMap<>(); private static BlockPos s2166Chest, s2166Out; private static final java.util.List<BlockPos> s2166Tables = new java.util.ArrayList<>(); private static final java.util.Set<BlockPos> s2166Used = new java.util.HashSet<>(); private static boolean s2166In;
+    /** Stage 2166 (Day to Day 12-15, before World 21 opens: his table at 389,69,-258 seals his only door under the eave; the practice run 14:29 went to his storage at 381,69,-252 first, cut in through his own wall and left through his roof; the yard's tidy waits for his piles): his house stands on a timed run, his table on the cell in front of its door, both of his Nether piles pending; him 8 out of the door, sent to a chest of his house and out again. A player picks his own station up the moment it's in his way and uses the door both ways: in and out by the door, the table back in his pack, no wall, roof or floor cell of his house changed. */
+    static boolean st2166(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47700, 140, 41000); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 20) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            c.prefs.remove("house_size"); c.playerGoal = "beat the ender dragon"; c.projectOrigin = hb.centre();
+            var f = hb.facing; BlockPos d = hb.doorCell(); s2166Out = d.relative(f, 8); s2166In = false; s2166Was.clear(); s2166Tables.clear(); s2166Used.clear();
+            for (var e : hb.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.DOOR && hb.roleAt(e.getKey().below()) != com.claudemod.entity.life.HouseBlueprint.Role.DOOR) { BlockPos q = e.getKey().relative(f); check(!hb.touches(q), "setup: the cell in front of his door is his house's"); level.setBlock(q, Blocks.CRAFTING_TABLE.defaultBlockState(), 2 | 16); c.myStations.add(q.immutable()); s2166Tables.add(q.immutable()); } // (a table of his in front of each of his doors: his only way in sealed, as World 21's single door was)
+            for (var e : hb.plan().entrySet()) if (!e.getValue().isAir()) s2166Was.put(e.getKey(), e.getValue().getBlock());
+            s2166Chest = null; for (BlockPos q : hb.chestCells()) if (s2166Chest == null || q.distSqr(d) < s2166Chest.distSqr(d)) s2166Chest = q;
+            { var cs = level.getBlockState(s2166Chest); s2166Chest = s2166Chest.relative(cs.hasProperty(net.minecraft.world.level.block.ChestBlock.FACING) ? cs.getValue(net.minecraft.world.level.block.ChestBlock.FACING) : f.getOpposite()); } // (the floor in front of it, in his room: where he stands to use it)
+            check(hb.roleAt(s2166Chest) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && level.getBlockState(s2166Chest).isAir(), "setup: the cell in front of his chest, " + s2166Chest.toShortString() + ", isn't his room's air");
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, 14400.5, 63, 9280.5, st0);
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14400, 63, 9280), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS))));
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14460, 63, 9300), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_HELMET)), at.apply(new ItemStack(Items.DIAMOND_BOOTS))));
+            c.getInventory().add(new ItemStack(Items.STONE_AXE)); c.getInventory().add(new ItemStack(Items.DIRT, 16));
+            c.teleportTo(level, s2166Out.getX() + 0.5, s2166Out.getY(), s2166Out.getZ() + 0.5, f.getOpposite().toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(s2166Chest, 0.6));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2166: {} facing {}, door {}, his table(s) in front of its door(s) at {}, chest {}, him at {}", hb, f.getName(), d.toShortString(), s2166Tables, s2166Chest.toShortString(), s2166Out.toShortString());
+            return true;
+        }
+        if (t[0] >= 22 && s2166Chest != null) for (BlockPos q : s2166Tables) if (c.blockPosition().equals(q.relative(c.house.facing.getOpposite()))) s2166Used.add(q); // (a door he walks through: the table in front of it was in his way)
+        if (t[0] < 22 || s2166Chest == null || t[0] % 5 != 0) return true;
+        check(com.claudemod.entity.life.DeathLog.next(c, com.claudemod.entity.life.PortalMap.NETHER) != null, "setup: his Nether piles aren't pending");
+        for (var e : s2166Was.entrySet()) if (level.getBlockState(e.getKey()).getBlock() != e.getValue()) { check(false, "his house's " + e.getValue().getName().getString() + " at " + e.getKey().toShortString() + " is " + level.getBlockState(e.getKey()).getBlock().getName().getString() + " now: his way in or out went through his house, not his door (tasks " + c.tasks + ")"); return true; }
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null;
+        if (!s2166In && c.blockPosition().equals(s2166Chest)) { s2166In = true; c.tasks.clear(); c.tasks.add(new Task.GoTo(s2166Out, 1.0)); ClaudeMod.LOGGER.info("[Claude test] stage 2166: at his chest at tick {}, out again", t[0]); return true; }
+        if (s2166In && idle && c.blockPosition().distSqr(s2166Out) <= 2 * 2) {
+            check(!s2166Used.isEmpty(), "in and out with no door of his walked through: " + s2166Tables);
+            boolean table = s2166Used.stream().anyMatch(q -> level.getBlockState(q).is(Blocks.CRAFTING_TABLE)), inPack = c.inventory.count(s0 -> s0.is(Items.CRAFTING_TABLE)) > 0;
+            check(!table, "his table still stands in front of a door he walked through: " + s2166Used);
+            if (!table && !s2166Used.isEmpty()) pass(stage, t, "in to his chest and out again by his door, his table out of its way and " + (inPack ? "in his pack" : "up") + ", his house as it was, both his piles pending (" + t[0] + " ticks)");
+            c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); return true;
+        }
+        if (idle && !s2166In) { c.tasks.add(new Task.GoTo(s2166Chest, 0.6)); }
+        if (idle && s2166In) { c.tasks.add(new Task.GoTo(s2166Out, 1.0)); }
+        if (t[0] > 20 * 90) check(false, "90 s and he hasn't been " + (s2166In ? "out again" : "in to his chest") + ": at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
     }
 }

@@ -2722,6 +2722,10 @@ public class WorkGoal extends Goal {
                 com.claudemod.director.ClaudeLife.takeUpStation(pos); g.myStations.remove(pos); g.notches.remove(pos); g.tempStations.remove(pos);
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his own {} at {} stands in none of his builds, empty (WorkGoal.doBreak): taking it up, back in his pack", name(state), pos.toShortString());
                 g.tasks.addFirst(new Task.Pickup(40));
+            } else if ((his0 || g.storageChests.contains(pos)) && com.claudemod.director.BaseYard.doorWalk(g, pos) && stationEmpty((ServerLevel) g.level(), pos)) { // his own empty station in the way to his house's door: up, back in his pack, his house has its own (Day to Day 12-15: World 21's table sealed his only door, every way in and out went through his wall or roof)
+                com.claudemod.director.ClaudeLife.takeUpStation(pos); g.myStations.remove(pos); g.notches.remove(pos); g.tempStations.remove(pos); g.storageChests.remove(pos); com.claudemod.director.BaseYard.unJunk(g, pos);
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his own {} at {} stands in the way to his door, empty (WorkGoal.doBreak): taking it up, back in his pack", name(state), pos.toShortString());
+                g.tasks.addFirst(new Task.Pickup(40));
             } else { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not breaking the {} at {} (WorkGoal.doBreak): stations and storage stay put (his own: {}, in his walkway: {}, in his nook: {})", name(state), pos.toShortString(), his0, bpS != null && bpS.isWalk(pos), com.claudemod.director.ClaudeLife.inHisNook(g, pos)); keptAsBuild(pos); return exit((his0 ? "his own " : "not his: ") + name(state) + ", kept: stations and storage stay put"); } // (whose it is in the refusal: the conflict the planner got named nobody, and it asked the user about "your crafting table", D2D 11-09, stage 1195)
         } // stations and storage stay put (except his own temporary ones, and his own taken up on purpose)
         if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer owner

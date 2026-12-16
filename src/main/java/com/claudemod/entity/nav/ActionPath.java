@@ -549,6 +549,7 @@ public final class ActionPath {
         final net.minecraft.server.level.ServerPlayer owner;
         final boolean bp, house;
         final int[] yardBox; final int yardY; // his house's footprint and floor level: digs in his yard's ground are dear (the user 12-15: what he digs there he must fill back)
+        final java.util.Set<BlockPos> doorStations; // his own empty stations in the way to his house's door: picked up as he goes (Day to Day 12-15)
         final java.util.Set<BlockPos> reserved = new java.util.HashSet<>(); // cells another job of his fills (a replant's stump, a patch): never a block of the walk's put down in one (05:26 a step went on the stump the sapling was for)
         List<net.minecraft.world.phys.Vec3> avoid = List.of();
         // the shooters and swordsmen he knows of, priced into every cell (D2D 11-09, the rods priority: walks through the fortress took 48 blaze
@@ -596,7 +597,7 @@ public final class ActionPath {
         /** A player's own block: one they're recorded placing, or a made block (planks, glass, bricks, a door ...) that is no build or temporary block of his. Priced as a structure's block and put back behind him if a way must go through it (Day to Day 12-12, bench 29: a pickup walk dug a plank of their floor to drop into the cellar, 4 runs of 4). */
         boolean theirs(BlockPos p) {
             if (placed == null) { placed = new java.util.HashSet<>(); for (var pl : level.players()) if (!(pl instanceof ClaudeEntity)) placed.addAll(com.claudemod.context.PlayerProfile.placedBy(pl)); }
-            BlockState s = bs(p); if (s.isAir() || s.getCollisionShape(level, p).isEmpty() || com.claudemod.entity.life.TempLedger.has(g, p) || hisBuild(p)) return false;
+            BlockState s = bs(p); if (s.isAir() || s.getCollisionShape(level, p).isEmpty() || com.claudemod.entity.life.TempLedger.has(g, p) || hisBuild(p) || doorStations.contains(p)) return false; // (his own station in the way to his door is his to take up, never theirs to put back)
             boolean t = placed.contains(p) || madeBlock(s); if (t) THEIRS.put(p.immutable(), level.getGameTime()); return t;
         } // (bricks he put down himself aside)
         final java.util.Map<Long, Boolean> sight = new java.util.HashMap<>();
@@ -628,6 +629,13 @@ public final class ActionPath {
             this.owner = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
             this.bp = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
             this.house = com.claudemod.director.ClaudeLife.houseMode(g) && g.house != null;
+            { java.util.Set<BlockPos> ds = new java.util.HashSet<>(); // his own empty station in the way to his door (World 21: his table at 389,69,-258 sealed his only door under the eave, and every way in and out went through his wall or his roof; Day to Day 12-15): a pickup on his way, as a player takes his table up from his doorway, never a way round through his house
+              if (g.house != null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) for (BlockPos q : com.claudemod.director.BaseYard.doorWalkCells(g)) { if (!level.isLoaded(q)) continue; BlockState s0 = level.getBlockState(q);
+                boolean kind = s0.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) || s0.getBlock() instanceof net.minecraft.world.level.block.AbstractFurnaceBlock || s0.getBlock() instanceof net.minecraft.world.level.block.ChestBlock;
+                boolean his = g.myStations.contains(q) || g.tempStations.contains(q) || g.storageChests.contains(q) || com.claudemod.entity.life.TempLedger.has(g, q) || com.claudemod.director.ClaudeLife.isJunkChest(g, q);
+                boolean empty = !(level.getBlockEntity(q) instanceof net.minecraft.world.Container box) || box.isEmpty();
+                if (kind && his && empty && !(owner != null && com.claudemod.director.ClaudeLife.protectedBlock(g, owner, q))) ds.add(q.immutable()); }
+              this.doorStations = ds; }
             { int[] yb = null; int yy = 0; if (this.house && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && level.isLoaded(g.house.centre())) { yb = g.house.box(); yy = g.house.design != null ? g.house.corner.getY() : g.house.origin.getY(); } this.yardBox = yb; this.yardY = yy; }
             for (Task t0 : g.tasks) { if (t0 instanceof Task.Place pl && pl.item().builtInRegistryHolder().is(net.minecraft.tags.ItemTags.SAPLINGS)) reserved.add(pl.pos()); else if (t0 instanceof Task.Replant rp) reserved.add(rp.pos()); } // (a replant's cell; a tree's base while it's being chopped is the chop's own, and a queued block's cell may be the very block the walk puts down: the chop's towers went short when those were refused)
             reserved.addAll(com.claudemod.director.ClaudeLife.replantDue());
@@ -706,6 +714,7 @@ public final class ActionPath {
             if (fs(p).is(net.minecraft.tags.FluidTags.LAVA)) return -1; // lava has no collision: it read as a free 0 s "dig" for the cell he steps into, his head's cell and the cells he drops through (the Nether shore deaths)
             if (s.getCollisionShape(level, p).isEmpty()) return 0;
             if (g.coverCell(p)) { coverLeft++; return -1; } // the cover he's making or in: never a way through it (live 04:42 a route back into his box dug out its west wall)
+            if (doorStations.contains(p)) return com.claudemod.entity.life.Weights.w("route.door_station_s", 2); // his own empty station in the way to his door: picked up on his way, in any mode (its break takes it up, WorkGoal.doBreak)
             if (mode == Mode.NO_DIG && !(s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return -1; // (a tree's own leaves are no dig: a player swats one out of his way on any walk; a hedge someone put there stays; review 37, stage 1171)
             for (var f : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(p).inflate(2), m -> m.isAlive() && m.getTarget() == g)) { if (g.blockPosition().distManhattan(p) <= 1 && g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] not digging {}: it opens onto a {} after him at {} (ActionPath.digSeconds)", p.toShortString(), f.getType().getDescription().getString(), f.blockPosition().toShortString()); return -1; } // ponytail: live 2026-11-01, his explore route dug out the plug he'd just put in against 6 hoglins; a player never opens a wall onto a mob after him
             if (s.getDestroySpeed(level, p) < 0 || s.hasBlockEntity()) return -1;

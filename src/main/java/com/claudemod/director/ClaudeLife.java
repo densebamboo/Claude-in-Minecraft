@@ -12629,8 +12629,30 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] lava at {}: noted (for a portal)", p.toShortString());
     }
     /** The frame's obsidian in his chests is his too (the user: storage is inventory): short of a frame on him with his chests covering it, out of his chests first, then the frame; null when lava is right here and making the rest beats the walk to the chest. Live 00:36 12-06: the 19 he made stashed with a full pack ("his chest at 25, 16, 70: ... 19 obsidian"), then "build_portal -> no lava in sight and none I've seen: branching at my diamond level", the frame 70 blocks off in his own chest; stage 1921. */
+    /**
+     * The frame's obsidian on him, away from his base: where it goes up (the user 12-15: "yeah it should be part of his base"; World 21
+     * 12-14 09:00:13, a whole frame in his bag at the lava lake by 552,-21,-210, set at 537,-18,-213, 160 off his house and 86 down, and
+     * enter_portal took 39 min that afternoon to find the way down to it). Carried home and set in his base's place for it, or set here,
+     * priced: the walk home now (and his things in a pile whose clock runs, if one does) against every trip still to come between his
+     * house and a portal here, there and back with the climb. Null: here (no base, at it already, or here is cheaper); else the line
+     * he's on, the walk home queued and this step after it.
+     */
+    static String portalHome(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        var h = g.house; if (h == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !(h.built || level.isLoaded(h.centre()) && h.shellStands(level)) || g.commandActive && !"home".equals(st.where())) return null; // (their order for a portal "here": theirs)
+        BlockPos home = h.outside(); if (Math.sqrt(home.distSqr(g.blockPosition())) <= com.claudemod.entity.life.Weights.w("portal.base_r", 32)) return null; // (at his base: its place is round him)
+        int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, g.getBlockX(), g.getBlockZ());
+        double climb = Math.max(0, surface - g.getBlockY()) * com.claudemod.entity.life.Weights.w("portal.climb_s", 0.5), walk = routeDist(g, g.blockPosition(), home) / com.claudemod.entity.life.Decide.sprint() + climb;
+        double trips = com.claudemod.entity.life.Weights.w("portal.later_trips", 2), clock = 0; String pileSaid = "";
+        var tk = com.claudemod.entity.life.DeathLog.ticking(g, level); if (tk != null) { double left = Math.max(1, (6000 - tk.loadedTicks) / 20.0); clock = com.claudemod.entity.life.DeathLog.worthS(tk.what) * Math.min(1, walk / left); pileSaid = ", his things at " + tk.at.toShortString() + " with " + Math.round(left) + " s left on their clock"; }
+        var here = com.claudemod.entity.life.Decide.Option.of("set it here", trips * 2 * walk, "every trip still to come (~" + Math.round(trips) + ") from his house to a portal here and back, ~" + Math.round(walk) + " s each way" + (climb > 0 ? " with the climb" : ""));
+        var homeO = com.claudemod.entity.life.Decide.Option.of("carry it home", walk + clock, "the walk home now, ~" + Math.round(walk) + " s" + pileSaid);
+        if (com.claudemod.entity.life.Decide.choose(g, "portal.where", "the frame's obsidian on him " + (int) Math.sqrt(home.distSqr(g.blockPosition())) + " off his house", true, List.of(here, homeO)) != homeO) return null;
+        g.skillQueue.addFirst(st); g.tasks.add(new Task.GoTo(home, 2.0));
+        ClaudeMod.LOGGER.info("[Claude life] portal: the frame's obsidian on him at {}: home with it, his portal goes up at his base by {} (ClaudeLife.portalHome)", g.blockPosition().toShortString(), home.toShortString());
+        return "the frame's obsidian on me: home with it, my portal goes up at my base";
+    }
     static String portalObsFetch(ClaudeEntity g, ServerLevel level, Skills.Step st) {
-        { String bad = portalSize(g, st.target()); if (bad != null) return bad; } int on = g.inventory.count(s -> s.is(Items.OBSIDIAN)), frame = buildOrder.length; if (on >= frame) return null;
+        { String bad = portalSize(g, st.target()); if (bad != null) return bad; } int on = g.inventory.count(s -> s.is(Items.OBSIDIAN)), frame = buildOrder.length; if (on >= frame) return portalHome(g, level, st); // (the frame on him: where it goes up)
         if (portalW > 5 || portalH > 4) { int inCh = com.claudemod.entity.life.ChestLedger.count(g, level, Items.OBSIDIAN); // a big frame: the rest made at lava first (the cast is for vanilla's), priced and told
             if (on + inCh < frame) { boolean can = diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET));
                 String say = "a " + portalW + " by " + portalH + " portal needs " + frame + " obsidian and I have " + on + (inCh > 0 ? " (" + inCh + " in my chests)" : "") + (can ? ": about " + Math.max(1, Math.round((frame - on - inCh) * com.claudemod.entity.life.Weights.w("portal.obsidian_s", 15) / 60.0)) + " min to make the rest at lava, then the frame" : ": I need a diamond pick and a bucket to make the rest");
@@ -12755,13 +12777,13 @@ public final class ClaudeLife {
                 if (!ok) continue;
                 BlockPos far = o.relative(along, portalW + 1).relative(front, 2); // (the frame's row, the front wall's and the pillars': the ground the cast takes)
                 double crowd = layoutCrowd(keep, Math.min(o.getX(), far.getX()), Math.min(o.getZ(), far.getZ()), Math.max(o.getX(), far.getX()), Math.max(o.getZ(), far.getZ()), o.getY());
-                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) + (g.house != null ? Math.sqrt(o.distSqr(g.house.outside())) * com.claudemod.entity.life.Weights.w("layout.portal_house_w", 1) : 0) + BasePlan.portal(g, o.relative(front, 2), new StringBuilder()); // (and the walk from his house's door, off the walk to his mine: the base one layout, the user 12-13) // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
+                double walk = Math.sqrt(o.distSqr(g.blockPosition())), dh = walk + crowd * com.claudemod.entity.life.Weights.w("layout.crowd_per_block", 8) + (g.house != null ? Math.sqrt(o.distSqr(g.house.outside())) * com.claudemod.entity.life.Weights.w("layout.portal_house_w", 1) : 0) + BasePlan.portal(g, o.relative(front, 2), new StringBuilder()) + BasePlan.portalDoorWay(g, o, along, portalW + 2, new StringBuilder()); // (and the walk from his house's door, off the walk to his mine: the base one layout, the user 12-13) // the nearest, priced by the room it leaves round his mine's door, his house and anyone's things (it was the nearest, bare: World 19's frame against his mine's arch)
                 if (walk < nearest) { nearest = walk; nearestO = o; }
                 if (dh < bd) { bd = dh; best = o; bestAlong = along; bestCrowd = crowd; }
             }
         }
         if (best == null) return false;
-        { StringBuilder pw = new StringBuilder(); BasePlan.portal(g, best.relative(bestAlong.getCounterClockWise(), 2), pw); BasePlan.say(g, level, "portal", best, bestAlong.getCounterClockWise(), "flat ground 5-14 off the lava, the room his builds need; " + pw); }
+        { StringBuilder pw = new StringBuilder(); BasePlan.portal(g, best.relative(bestAlong.getCounterClockWise(), 2), pw); BasePlan.portalDoorWay(g, best, bestAlong, portalW + 2, pw); BasePlan.say(g, level, "portal", best, bestAlong.getCounterClockWise(), "flat ground 5-14 off the lava, the room his builds need; " + pw); }
         if (!keep.isEmpty() && !best.equals(portalOrigin)) ClaudeMod.LOGGER.info("[Claude decide] portal site: {} along {} ({} blocks off, {} short of clear room){}: of the flat spots 5-14 off, the nearest that leaves his mine's door, his house and anyone's things their room (ClaudeLife.portalSite)", best.toShortString(), bestAlong.getName(), (int) Math.sqrt(best.distSqr(g.blockPosition())), (int) bestCrowd, nearestO != null && !nearestO.equals(best) ? "; the nearest flat spot, " + nearestO.toShortString() + ", " + (int) nearest + " off, crowds them" : "");
         portalOrigin = best.immutable(); portalAlong = bestAlong;
         return true;

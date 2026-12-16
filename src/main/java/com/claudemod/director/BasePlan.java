@@ -67,7 +67,21 @@ final class BasePlan {
     }
     /** The portal's place: off the walk between his house and mine (on it, it's in the way; far from it, a trek), its opening toward it. */
     static double portal(ClaudeEntity g, BlockPos front, StringBuilder why) {
-        if (g.house == null || anchor(g) == null) return 0;
+        if (g.house == null) return 0;
+        double s = 0, dd = Math.sqrt(front.distSqr(g.house.outside())); if (dd < 6) { s += (6 - dd) * w("base.portal_door_s", 20); why.append("by his door; "); } // (clear of his door and his mine's mouth: what comes through it isn't at his door, the user 12-15)
+        BlockPos a = anchor(g); if (a == null) return s;
+        double dm = Math.sqrt(front.distSqr(a)); if (dm < 6) { s += (6 - dm) * w("base.portal_mine_s", 20); why.append("by his mine's mouth; "); }
+        return s + walkLine(g, front, why);
+    }
+    /** The portal's frame (its bottom row from o along `along`, `width` with the frame) in the walk straight out of his door, 10 out: his way out goes round it and what comes through it stands at his door (the user 12-15: clear of his door). In seconds. */
+    static double portalDoorWay(ClaudeEntity g, BlockPos o, Direction along, int width, StringBuilder why) {
+        if (g.house == null) return 0; BlockPos d = g.house.outside(), far = d.relative(g.house.facing, 10); double min = Double.MAX_VALUE;
+        for (int i = 0; i < width; i++) min = Math.min(min, segDist(o.relative(along, i), d, far));
+        if (min >= 3) return 0;
+        why.append("in the way out of his door; "); return (3 - min) * w("base.portal_doorway_s", 40);
+    }
+    /** Off the walk between his house and mine: on it, it's in the way; far from it, a trek. */
+    private static double walkLine(ClaudeEntity g, BlockPos front, StringBuilder why) {
         double d = segDist(front, g.house.outside(), anchor(g));
         if (d < 3) { why.append("on the walk between his house and mine; "); return (3 - d) * w("base.portal_onwalk_s", 15); }
         if (d > 12) { why.append("far off the walk; "); return (d - 12) * w("base.portal_far_s", 2); }

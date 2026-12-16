@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
-/** Stages 2171-2177 (his house's yard, roof and stations, the user 12-15): their own class, ClaudeBodyTest's constant pool is full. Its helpers by name. */
+/** Stages 2171-2179 (his house's yard, roof and stations, his portal at his base; the user 12-15): their own class, ClaudeBodyTest's constant pool is full. Its helpers by name. */
 final class HouseStages {
     private HouseStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -24,6 +24,8 @@ final class HouseStages {
             case 2175: return st2175(stage, t, c, h, level, mock);
             case 2176: return st2176(stage, t, c, h, level, mock);
             case 2177: return st2177(stage, t, c, h, level, mock);
+            case 2178: return st2178(stage, t, c, h, level, mock);
+            case 2179: return st2179(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -246,5 +248,67 @@ final class HouseStages {
         if (e != null) pass(stage, t, "his cobble in his house's room at " + put.toShortString() + " on his ledger as " + e.why + ", the mine's landing beside it at " + land.toShortString() + " or not");
         c.landingCells.remove(land); level.setBlock(put, Blocks.AIR.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.book(c).remove(put);
         return true;
+    }
+    /** Stage 2178 (World 21 12-14 09:00:13: "done: 15 obsidian on me", then at once "build_portal here -> the frame from my obsidian, 14 to set at 537, -18, -213", 160 off his house and 86 down, and enter_portal took 39 min that afternoon to find the way down to it; the user 12-15: "yeah it should be part of his base"): his house stands; him 170 off it on a dragon run with the frame's obsidian, flint and steel and a diamond pick, no pile of his anywhere. build_portal: home with the obsidian, priced; no frame set where he stands. */
+    static boolean st2178(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47500, 140, 41000), far = o.offset(170, 0, 0);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(far), 3, far);
+        if (t[0] != 20) return true;
+        var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+        basePlatform(level, far, 14); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.director.ClaudeLife.obsTestReset(c); c.playerGoal = "beat the ender dragon";
+        c.teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+        c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
+        String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "build_portal", "", 1);
+        boolean here = c.tasks.stream().anyMatch(k -> k instanceof Task.Place pl && pl.item() == Items.OBSIDIAN && pl.pos().distSqr(far) < 20 * 20);
+        boolean home = c.tasks.stream().anyMatch(k -> k instanceof Task.GoTo go && go.pos().distSqr(hb.outside()) <= 4 * 4) && c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_portal"));
+        check(!here, "his frame set where he stands, 170 off his house: " + r);
+        check(home, "no walk home with the frame's obsidian, 170 off his house: \"" + r + "\"; tasks " + c.tasks + ", queue " + c.skillQueue);
+        if (!here && home) pass(stage, t, "the frame's obsidian on him 170 off his house: home with it, priced (\"" + r + "\")");
+        c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; c.getInventory().clearContent(); com.claudemod.director.ClaudeLife.obsTestReset(c);
+        return true;
+    }
+    /** A lit portal of 2 by 3 at `at` (its lowest west cell), along x, in its obsidian frame, on a floor of stone with room round it. */
+    static void s2179Frame(ServerLevel lv, BlockPos at) {
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-4, -2, -3), at.offset(5, -2, 3))) lv.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(at.offset(-4, -1, -3), at.offset(5, 5, 3))) lv.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (int x = -1; x <= 2; x++) for (int y = -1; y <= 3; y++) { boolean edge = x == -1 || x == 2 || y == -1 || y == 3;
+            lv.setBlock(at.offset(x, y, 0), edge ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X), 2 | 16); }
+    }
+    private static BlockPos s2179Np, s2179Old;
+    /** Stage 2179 (World 21: his portal #7 at 537,-18,-213, 175 off his house at 385,69,-252, linked to #8 at 58,35,-34 in the Nether; the user 12-15: "yeah it should be part of his base", one at his base "once he has a diamond pickaxe and flint and steel again", after his piles, if the trips still to come pay for it; Day to Day: "check in a stage that it links to the Nether portal he already has, and that he comes out at home on the way back"): his house stands; his lit portal 179 off it, its Nether portal 10 from where his base maps to, both on his map and walked; him at home with a diamond pick, flint and steel and the frame's obsidian, no pile. His upkeep builds a portal at his base, clear of his door, and lights it; the game's own search from it finds his Nether portal, and from that one it finds the one at his base, not the far one. */
+    static boolean st2179(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47600, 140, 41000), old = o.offset(175, 0, 40); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos np = new BlockPos(Math.floorDiv(o.getX(), 8) + 10, 70, Math.floorDiv(o.getZ(), 8) - 3);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(old), 3, old); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(np), 3, np); }
+        if (t[0] == 20) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            basePlatform(level, old, 8); s2179Frame(level, old); s2179Frame(nl, np); s2179Np = np; s2179Old = old;
+            var net = com.claudemod.entity.life.PortalMap.net(c); net.portals.clear(); net.edges.clear();
+            var po = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, old, "him", "lit"); var pn = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, np, "him", "lit");
+            po.link = pn.id; po.linkWalked = true; pn.link = po.id; pn.linkWalked = true;
+            com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.director.ClaudeLife.obsTestReset(c); c.playerGoal = "beat the ender dragon";
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.FLINT_AND_STEEL, Items.STONE_SHOVEL}) c.getInventory().add(new ItemStack(it));
+            c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.TORCH, 16));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2179: {}; his far portal #{} at {}, its Nether one #{} at {} (his base maps to {}, {})", hb, po.id, old.toShortString(), pn.id, np.toShortString(), Math.floorDiv(o.getX(), 8), Math.floorDiv(o.getZ(), 8));
+            return true;
+        }
+        if (t[0] < 30 || c.house == null || s2179Np == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 20 != 0) return true;
+        BlockPos home = c.house.outside(); com.claudemod.entity.life.PortalMap.Portal bp = null;
+        for (var p : com.claudemod.entity.life.PortalMap.net(c).portals) if (com.claudemod.entity.life.PortalMap.OW.equals(p.dim) && "lit".equals(p.state) && p.at != null && p.at.distSqr(home) <= 32 * 32 && level.getBlockState(p.at).is(Blocks.NETHER_PORTAL)) bp = p;
+        if (bp == null) { if (t[0] > 20 * 300) check(false, "5 min and no portal lit at his base: queue " + c.skillQueue + ", tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine); return true; }
+        BlockPos at = bp.at; int door = (int) Math.sqrt(at.distSqr(home)); var f = c.house.facing; BlockPos dc = c.house.doorCell(); var ax = level.getBlockState(at).getValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS); var al = ax == net.minecraft.core.Direction.Axis.X ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.SOUTH;
+        for (int i = -1; i <= 2; i++) { BlockPos q = at.relative(al, i); int side = f.getAxis() == net.minecraft.core.Direction.Axis.Z ? Math.abs(q.getX() - dc.getX()) : Math.abs(q.getZ() - dc.getZ()), ahead = (q.getX() - dc.getX()) * f.getStepX() + (q.getZ() - dc.getZ()) * f.getStepZ(); check(!(ahead > 0 && side < 2), "his base's portal frame at " + q.toShortString() + " stands in the walk straight out of his door at " + dc.toShortString()); }
+        check(door >= 4, "his base's portal at " + at.toShortString() + " is " + door + " from his door");
+        var toN = nl.getPortalForcer().findClosestPortalPosition(new BlockPos(Math.floorDiv(at.getX(), 8), at.getY(), Math.floorDiv(at.getZ(), 8)), true, nl.getWorldBorder());
+        var back = level.getPortalForcer().findClosestPortalPosition(new BlockPos(s2179Np.getX() * 8, s2179Np.getY(), s2179Np.getZ() * 8), false, level.getWorldBorder());
+        check(toN.isPresent() && toN.get().distSqr(s2179Np) <= 4 * 4, "from his base's portal at " + at.toShortString() + " the game finds " + toN.map(BlockPos::toShortString).orElse("no portal") + " in the Nether, not his at " + s2179Np.toShortString());
+        check(back.isPresent() && back.get().distSqr(at) <= 6 * 6, "from his Nether portal at " + s2179Np.toShortString() + " the game finds " + back.map(BlockPos::toShortString).orElse("no portal") + " in the overworld, not the one at his base at " + at.toShortString() + " (the far one at " + s2179Old.toShortString() + ")");
+        if (door >= 4 && toN.isPresent() && toN.get().distSqr(s2179Np) <= 4 * 4 && back.isPresent() && back.get().distSqr(at) <= 6 * 6) pass(stage, t, "his portal built at his base at " + at.toShortString() + ", " + door + " from his door, lit; in, the game finds his Nether portal at " + toN.get().toShortString() + "; back, the one at his base, not the far one (" + t[0] + " ticks)");
+        c.playerGoal = ""; return true;
     }
 }

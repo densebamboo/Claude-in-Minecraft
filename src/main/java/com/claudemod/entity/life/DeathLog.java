@@ -36,6 +36,8 @@ public final class DeathLog {
         public boolean pending() { return status.equals("pending"); }
         /** What fell worth a run of its own from where he stands (worthS against tripS); a pile of planks and a wooden pick is picked up only on his way. */
         public boolean worth(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at); }
+        /** This pile's worth to him for a run, the one figure every abandon and re-adopt reads (reprice, recover_drops' run, pileNotWorth; never next or worth, which the carry's plan reading calls back into: Kit.foodAsk asks next): what fell (as his record holds it, trimmed to what lies there once he's by it: tick) as he can carry it (ClaudeLife.carryWorth), in seconds. Rehearsal r6f-1 14:16 on 6f03e3ff: ~615 s by recover_drops (what lay there, as he could carry it) against ~4074 s by the record (a diamond set long gone from it), the pile abandoned and pending again four times in 2 min; stage 2474. */
+        public double runWorthS(ClaudeEntity g) { return com.claudemod.director.ClaudeLife.carryWorthStacks(g, stacksOf(what)) * Weights.w("recovery.trip_s_per_point", 3); }
         /** A frozen pile in the other world (its clock stopped while he's away): worth its run when what fell beats the walk there and back; the hits waiting at it are the run's prep (Decide.runKit), not priced through the armor he respawned in. Live 02:19:57 12-06: naked at the world spawn, his diamond pick, diamond leggings and iron kit 25 off his Nether portal read "~5923 s there and back", and the run's prep was never asked; stage 1925. */
         public boolean worthWalk(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at) - pileS(g, dim, at) + spawnerBlazesS(g, dim, at); } /* (the spawner's blazes stay in: from the overworld pile 18 by the blaze spawner read "~10 s from his portal", he crossed into the fortress exit and only there priced it "~28901 s" and left it; rehearsal 12:57 12-08, stage 1961) */
         String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit + "\t" + dayGone + "\t" + (checked ? 1 : 0); }
@@ -68,9 +70,7 @@ public final class DeathLog {
     public static void died(ClaudeEntity g, ServerLevel level, BlockPos at, List<ItemEntity> fell) {
         if (fell.isEmpty()) return;
         com.claudemod.director.ClaudeLife.ownAgain(g, fell); // (what a death is filed with is his: live markOwnDrops has it already, a stage files one directly; onLeave tells only his own)
-        Map<String, Integer> what = new TreeMap<>();
-        for (ItemEntity i : fell) what.merge(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath(), i.getItem().getCount(), Integer::sum);
-        StringBuilder sb = new StringBuilder(); what.forEach((k, v) -> sb.append(sb.length() == 0 ? "" : ", ").append(k).append(v > 1 ? " " + v : ""));
+        StringBuilder sb = new StringBuilder(whatOf(fell));
         List<Death> l = of(g);
         boolean burnt = level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(at.above()).is(net.minecraft.tags.FluidTags.LAVA); // items in lava burn at once (Day to Day 11-05: after his 13:28 death in a lava sea he planned a trip back for a pile that was ash)
         Death nd = new Death(level.dimension().location().getPath(), at.immutable(), level.getGameTime(), sb.toString(), burnt ? "gone (burnt: he died in lava)" : "pending", 0);
@@ -93,6 +93,7 @@ public final class DeathLog {
             int again = com.claudemod.director.ClaudeLife.ownAgain(g, lost);
             if (again > 0) { Clocks.Pile p = Clocks.read(g, level, lost); ClaudeMod.LOGGER.info("[Claude deaths] {} stack(s) lying where he died at {} are what he lost there: his own again, {} left on their clock, his to read (which things were his wasn't kept over a restart; DeathLog.tick)", again, d.at.toShortString(), Clocks.fmt(p.left())); }
             boolean near = g.blockPosition().distSqr(d.at) <= 10 * 10;
+            if (!lost.isEmpty() && g.blockPosition().distSqr(d.at) <= 24 * 24) { String there = whatOf(lost); if (!there.equals(d.what) && worthS(there) < worthS(d.what)) { ClaudeMod.LOGGER.info("[Claude deaths] his pile at {}: what lies there now is {}, his record had {}: the record is what lies there (DeathLog.tick)", d.at.toShortString(), there, d.what); d.what = there; save(g); } } // (by it, he sees what's left: a record that still lists what's gone priced the pile ~4074 s against ~615 s of what lay there, rehearsal r6f-1 14:16, stage 2474)
             int left = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).size();
             if (left == 0) d.status = near || d.wasNear ? "collected" : d.loadedTicks >= 6000 ? "gone (despawned)" : "gone (nothing left there)";
             else if (d.loadedTicks >= 6000 + 200) d.status = "gone (despawned)";
@@ -176,7 +177,7 @@ public final class DeathLog {
         String key = priceKey(g, d);
         if (key.equals(d.repriceKey)) return; // (the same inputs it was left at: no flip back and forth)
         d.repriceKey = key;
-        double worth = worthS(d.what), trip = tripS(g, d.dim, d.at);
+        double worth = d.runWorthS(g), trip = tripS(g, d.dim, d.at);
         var m = java.util.regex.Pattern.compile("worth ~(\\d+) s, the run ~(\\d+) s").matcher(d.status); String was = m.find() ? "~" + m.group(1) + " s vs ~" + m.group(2) + " s" : d.status;
         if (worth <= trip) { ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: re-priced, still left: worth ~{} s, the run ~{} s ({}) (DeathLog.reprice)", d.at.toShortString(), d.dim, (int) worth, (int) trip, lastTripSaid); return; }
         d.status = "pending"; save(g);
@@ -189,6 +190,14 @@ public final class DeathLog {
     }
 
     /** What fell ("id n, id n"), as the seconds to get it again: ClaudeLife.dropsWorth's points at recovery.trip_s_per_point. */
+    /** A record's list of what lies there: each item and its count, as died() files it. */
+    static String whatOf(List<ItemEntity> items) { Map<String, Integer> what = new TreeMap<>(); for (ItemEntity i : items) what.merge(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath(), i.getItem().getCount(), Integer::sum);
+        StringBuilder sb = new StringBuilder(); what.forEach((k, v) -> sb.append(sb.length() == 0 ? "" : ", ").append(k).append(v > 1 ? " " + v : "")); return sb.toString(); }
+    /** A record's list as stacks (a count past a stack split into full ones). */
+    static List<net.minecraft.world.item.ItemStack> stacksOf(String what) { List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
+        for (String part : what.split(", ")) { String[] p = part.split(" "); if (p[0].isBlank()) continue; var item = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(p[0])); int n = 1; try { if (p.length > 1) n = Integer.parseInt(p[1]); } catch (NumberFormatException e) { }
+            int max = Math.max(1, item.getDefaultMaxStackSize()); while (n > 0) { int k = Math.min(n, max); out.add(new net.minecraft.world.item.ItemStack(item, k)); n -= k; } }
+        return out; }
     public static double worthS(String what) {
         double pts = 0;
         for (String part : what.split(", ")) { String[] p = part.split(" "); if (p[0].isBlank()) continue;

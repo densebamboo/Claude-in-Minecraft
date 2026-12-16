@@ -54,13 +54,14 @@ public final class NetherRoute {
         boolean q0 = quiet; quiet = sliced && pendingFrom(g, from); // (a sliced plan asked again next tick: the look and its lines once)
         try {
         if (!quiet) { com.claudemod.entity.life.FarSight.lookAllRound(g, level); com.claudemod.entity.life.PortalMap.seeRoads(g, level); } // (a look round, and the roads in it on record: his own and anyone's; stage 928)
-        Plan tp = road(g, level, from, to); if (tp == PENDING) return PENDING;
+        Plan tp = road(g, level, from, to); boolean roadWait = tp == PENDING; if (roadWait) tp = trail(g, from, to); // (his highway's search not answered yet: his trail meanwhile, weighed as below. Rehearsal r6f-1 14:14:23 on 6f03e3ff: a search onto the crossing he laid at his set, a slice a tick, and the road waited on it and dropped his trail, ~52 s; the straight line through the rock instead, the set lost 22 off; stage 2471)
         if (tp != null && tp.partial() && !tp.legs().isEmpty()) { BlockPos e = tp.legs().get(tp.legs().size() - 1); double eh = Math.hypot(e.getX() - to.getX(), e.getZ() - to.getZ()), fh = Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ());
             if (eh >= fh - 12) { if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his own way stops part way at {}, {} off the goal against his {}: no headway, not a way (NetherRoute.plan)", from.toShortString(), to.toShortString(), e.toShortString(), (int) eh, (int) fh); tp = null; } } // (the search's own rule for a part-way end: 12 nearer. Its end beside where he stood was "planned again from there", the same plan every 4 s, 380 times, D2D 181625-14 live 18:12 11-12; stage 1640)
+        if (roadWait) { if (!pileClockAt(g, level, to)) return PENDING; if (tp != null) return ownNow(from, to, tp); return search(g, level, from, to, false); } // (no clock: he waits for his roads' answer, as before. On a clock with no headway on his trail: the search to the goal runs too, both a slice a tick, the first answer his; stage 2471)
         double straight = h(from.getX(), from.getY(), from.getZ(), to);
         if (tp != null && tp.seconds() <= straight * com.claudemod.entity.life.Weights.w("nether.trail_ok_ratio", 1.5)) return tp;
         Plan sp = search(g, level, from, to, false);
-        if (sp == PENDING) { if (tp != null) { var pile = com.claudemod.entity.life.DeathLog.ticking(g, level); if (pile != null && pile.at.closerThan(to, 8)) { if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his pile's clock running: his own way, ~{} s, now, not a wait for the search (NetherRoute.plan)", from.toShortString(), to.toShortString(), (int) tp.seconds()); return tp; } } return PENDING; } // (the cheapest way he knows: Day to Day 12-16, rehearsal r9e-1; stage 2470)
+        if (sp == PENDING) return tp != null && pileClockAt(g, level, to) ? ownNow(from, to, tp) : PENDING; // (the cheapest way he knows: Day to Day 12-16, rehearsal r9e-1; stage 2470)
         if (tp == null) return sp;
         double est = sp == null ? Double.MAX_VALUE : sp.partial() && !sp.legs().isEmpty() ? sp.seconds() + h(sp.legs().get(sp.legs().size() - 1).getX(), sp.legs().get(sp.legs().size() - 1).getY(), sp.legs().get(sp.legs().size() - 1).getZ(), to) * offRoad(g) : sp.seconds(); // (the rest past what it read, priced as the highway's way off is: ground with no way of his yet)
         if (tp.seconds() < est) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his own way, ~{} s, over the search's ~{} s{} (NetherRoute.plan)", from.toShortString(), to.toShortString(), (int) tp.seconds(), sp == null ? "-" : String.valueOf((int) est), sp != null && sp.partial() ? " (part way, the rest at a sprint)" : ""); return tp; }
@@ -68,6 +69,9 @@ public final class NetherRoute {
         } finally { quiet = q0; }
     }
 
+    /** His pile's clock runs and this walk is to it: no standing while a search runs. */
+    static boolean pileClockAt(ClaudeEntity g, ServerLevel level, BlockPos to) { var pile = com.claudemod.entity.life.DeathLog.ticking(g, level); return pile != null && pile.at.closerThan(to, 8); }
+    private static Plan ownNow(BlockPos from, BlockPos to, Plan tp) { if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his pile's clock running: his own way, ~{} s, now, not a wait for the search (NetherRoute.plan)", from.toShortString(), to.toShortString(), (int) tp.seconds()); return tp; }
     /** A leg's seconds as his own search walks the land he has seen (cells he hasn't seen read as netherrack, dug), the rest past where it stops (unloaded land, or its time cap) at h x offRoad: {seconds, 1 if some of it is that rest}; null when it finds no way. Quiet, capped at trip.route_ms, none of his walk's own state touched: TripPlan's legs (Day to Day 12-15: 18 s priced, 4.0 s walked, down an open corridor he'd seen; stage 2461). */
     public static double[] priceSeen(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to) {
         boolean p0 = pricing; pricing = true;
@@ -236,7 +240,7 @@ public final class NetherRoute {
     }
     static final double ON_WAY = 16; // (a run goes on, and its plan is his, within this of where it began)
     /** WorkGoal.routeOut: his walk's search for this goal goes on a slice a tick while he takes the straight line toward it (his pile's clock running), not only when the walk asks. */
-    public static void onTheWay(ClaudeEntity g, BlockPos to) { var runs = RUNS.get(g); if (runs != null) for (var e : runs.entrySet()) if (e.getKey().startsWith(to.asLong() + "|")) e.getValue().onWay = true; }
+    public static void onTheWay(ClaudeEntity g, BlockPos to) { var runs = RUNS.get(g); if (runs != null) for (var e : runs.entrySet()) if (e.getKey().startsWith(to.asLong() + "|") || e.getValue().lastTick == g.tickCount) e.getValue().onWay = true; } // (and any asked for this walk this tick: the road's search onto his highway too, which crawled 15 ms an ask while he stepped; stage 2471)
     /** Each tick of his work (WorkGoal): a slice of any search on the way (onTheWay) not asked this tick; done, its plan waits in memory for the walk's next ask (searchSliced). */
     public static void tickPending(ClaudeEntity g) {
         var runs = RUNS.get(g); if (runs == null || runs.isEmpty()) return; int tick = g.tickCount;

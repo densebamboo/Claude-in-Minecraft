@@ -4474,7 +4474,7 @@ public final class ClaudeLife {
                 if (drops.isEmpty()) return com.claudemod.entity.life.DeathLog.nothingLeft(g, dimHere, death.isPresent()); // ponytail: live 15:06 the planner read the bare line as "my 40 stacks are already back in my pack"
                 // the run there priced (recovery.trip; was "nothing iron or better and over 12 off: abandoned"): what lies there, as the time to get it again, against the walk there and back and the hits on it (a stone-age pile 40 blocks down a cave once had him circling the cave mouth for ten minutes, then dead in it)
                 if (g.blockPosition().distSqr(spot) > 12 * 12) { // (one in reach is a pickup, not a run)
-                    double worthS = carryWorth(g, drops) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3), tripS = com.claudemod.entity.life.DeathLog.tripS(g, dimHere, spot); // (what he can carry of it: a full pack walked 173 blocks to a pile and refused most of it, D2D review 130223-73 11-12; stage 1624)
+                    double worthS = dn != null && spot.equals(dn.at) ? dn.runWorthS(g) : carryWorth(g, drops) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3), tripS = com.claudemod.entity.life.DeathLog.tripS(g, dimHere, spot); // (his pile on record: its one worth, as DeathLog re-prices it; stage 2474) // (what he can carry of it: a full pack walked 173 blocks to a pile and refused most of it, D2D review 130223-73 11-12; stage 1624)
                     var pick = com.claudemod.entity.life.Decide.choose(g, "recovery.trip", drops.size() + " stack(s) of his at " + spot.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(spot)) + " off", true, java.util.List.of(
                         com.claudemod.entity.life.Decide.Option.of("go for them", tripS, "the walk there and back, the hits on it (" + com.claudemod.entity.life.DeathLog.threatNote(g, dimHere, spot) + ")"), com.claudemod.entity.life.Decide.Option.of("leave them", worthS, "the time to get them again")));
                     if (pick.name().equals("leave them")) {
@@ -7384,7 +7384,7 @@ public final class ClaudeLife {
         String dim = level.dimension().location().getPath(); if (com.claudemod.entity.life.DeathLog.next(g, dim) != null) return null;
         for (var d : com.claudemod.entity.life.DeathLog.of(g)) {
             if (!d.pending() || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at) || g.blockPosition().distSqr(d.at) <= 12 * 12) continue;
-            double worth = com.claudemod.entity.life.DeathLog.worthS(d.what), trip = com.claudemod.entity.life.DeathLog.tripS(g, dim, d.at);
+            double worth = d.runWorthS(g), trip = com.claudemod.entity.life.DeathLog.tripS(g, dim, d.at);
             var pick = com.claudemod.entity.life.Decide.choose(g, "recovery.trip", "his pile at " + d.at.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(d.at)) + " off", true, List.of(
                 com.claudemod.entity.life.Decide.Option.of("go for them", trip, "the walk there and back, the hits on it (" + com.claudemod.entity.life.DeathLog.threatNote(g, dim, d.at) + ")"), com.claudemod.entity.life.Decide.Option.of("leave them", worth, "the time to get them again")));
             if (pick == null || !pick.name().equals("leave them")) continue;
@@ -7829,11 +7829,13 @@ public final class ClaudeLife {
      * A pile's worth as he can carry it: stacks that merge onto his own, then the best of the rest into his free slots past the 2 he keeps for a craft,
      * then any that beats the least of what he carries, for the difference (that stack left or stashed for it). Points, as dropsWorth.
      */
-    public static int carryWorth(ClaudeEntity g, java.util.List<net.minecraft.world.entity.item.ItemEntity> drops) {
+    public static int carryWorth(ClaudeEntity g, java.util.List<net.minecraft.world.entity.item.ItemEntity> drops) { var ds = new java.util.ArrayList<ItemStack>(); for (var d : drops) ds.add(d.getItem()); return carryWorthStacks(g, ds); }
+    /** The same for stacks (a pile's record: DeathLog.Death.runWorthS). */
+    public static int carryWorthStacks(ClaudeEntity g, java.util.List<ItemStack> drops) {
         var inv = g.inventory.items; int free = 0; java.util.List<Integer> his = new java.util.ArrayList<>();
         for (int i = 0; i < inv.getContainerSize(); i++) { var s0 = inv.getItem(i); if (s0.isEmpty()) free++; else if (!neededByPlan(g, s0.getItem())) his.add(worthEach(s0) * (s0.getMaxStackSize() == 1 ? 1 : s0.getCount())); }
         java.util.Collections.sort(his); int room = Math.max(0, free - 2), w = 0;
-        var ds = new java.util.ArrayList<ItemStack>(); for (var d : drops) ds.add(d.getItem());
+        var ds = new java.util.ArrayList<ItemStack>(drops);
         ds.sort(java.util.Comparator.comparingInt((ItemStack s0) -> -worthEach(s0) * (s0.getMaxStackSize() == 1 ? 1 : s0.getCount())));
         for (var s0 : ds) { int v = worthEach(s0) * (s0.getMaxStackSize() == 1 ? 1 : s0.getCount());
             boolean merges = false; for (int i = 0; i < inv.getContainerSize() && !merges; i++) { var o = inv.getItem(i); merges = !o.isEmpty() && ItemStack.isSameItemSameComponents(o, s0) && o.getCount() + s0.getCount() <= o.getMaxStackSize(); }

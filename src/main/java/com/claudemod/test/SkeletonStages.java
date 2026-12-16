@@ -24,6 +24,7 @@ final class SkeletonStages {
             case 2487: return st2487(stage, t, c, h, level, mock);
             case 2488: return st2488(stage, t, c, h, level, mock);
             case 2489: return st2489(stage, t, c, h, level, mock);
+            case 2490: return st2490(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -174,6 +175,37 @@ final class SkeletonStages {
                 ClaudeBodyTest.check(hp > 0, "dead in the cave among three skeletons and a creeper (" + out + " arrow(s) on him out of a fight: " + saw + "; " + in + " in one)");
                 ClaudeBodyTest.check(out == 0 || blk > out, "through the cave past three skeletons: " + out + " arrow(s) on him while he wasn't fighting (" + saw + ") and " + blk + " on his shield, " + in + " in a fight, lowest " + low + ", at " + at + " after " + took + " s");
                 ClaudeBodyTest.pass(stage, t, out + " arrow(s) on him out of a fight and " + blk + " on his shield, " + in + " in one, lowest " + low + ", " + (there ? "through in " + took + " s" : "at " + at + " after " + took + " s"));
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Stage 2490 (D2D 12-16, 2452 once in 4 on e443d9b8: "walk.blocked ... clear them ~151 s; wait ~90 s (for them to move off his way;
+     * the walk written off till then)": wait, and the walk was gone, nothing to bring it back with no planner; dropping his portal step
+     * that way stranded him in a run that day): a 1-wide corridor, no pick, three skeletons standing in it, him on the way through with
+     * a sword and nothing else. They move off after 6 s: he waits, then walks on and is through in 40 s.
+     */
+    private static Skeleton[] s90; private static int s90T;
+    private static boolean st2490(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), to = o.offset(28, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s90 = null; s90T = -1; }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(50))) if (s90 == null || !java.util.Arrays.asList(s90).contains(e)) e.discard();
+        if (t[0] == 10) {
+            for (int x = -3; x <= 32; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (z == 0 && x >= 0 && x <= 29 && (y == 0 || y == 1) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
+            for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0;
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5); level.setDayTime(6000);
+        }
+        if (t[0] == 20) { s90 = new Skeleton[] {skel(level, o, 8.5, 0.5, false), skel(level, o, 10.5, 0.5, false), skel(level, o, 12.5, 0.5, false)}; for (var s : s90) com.claudemod.entity.life.Perception.noteSeenTest(c, s); }
+        if (t[0] == 24) { c.tasks.add(new Task.GoTo(to, 1.0)); s90T = t[0]; }
+        if (s90T > 0 && t[0] == s90T + 120 && s90 != null) { for (var s : s90) s.discard(); s90 = null; } // (they move off his way)
+        if (s90T > 0 && t[0] > s90T) {
+            boolean there = c.blockPosition().distSqr(to) <= 4;
+            if (there || t[0] >= s90T + 20 * 40) {
+                String at = c.blockPosition().subtract(o).toShortString(), doing = String.valueOf(c.currentTask), q = c.tasks.toString(); int took = (t[0] - s90T) / 20; s90T = -1; endSk(c, level, o);
+                ClaudeBodyTest.check(there, "three skeletons standing in his way gone after 6 s: not through in 40 s, at " + at + " doing " + doing + ", queue " + (q.length() > 200 ? q.substring(0, 200) : q));
+                ClaudeBodyTest.pass(stage, t, "waited them out and through in " + took + " s");
             }
         }
         return true;

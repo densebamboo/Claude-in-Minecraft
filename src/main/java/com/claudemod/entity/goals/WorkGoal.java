@@ -1414,12 +1414,18 @@ public class WorkGoal extends Goal {
                             var pick = com.claudemod.entity.life.Decide.choose(g, "walk.blocked", onRoute + " hostile(s) on the way to " + pos.toShortString() + " and no way round them, health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(
                                 com.claudemod.entity.life.Decide.Option.of("clear them", fightS, "the fight as fight.flee prices it" + (fightOdds == null ? "" : " (" + fightOdds + ")") + ", then on"),
                                 chaser != null ? com.claudemod.entity.life.Decide.Option.out("wait", "the " + chaser.getType().getDescription().getString() + " " + (int) chaser.distanceTo(g) + " off is after him: it comes to him, it doesn't move off his way") // (D2D 114522-51, death 76: "wait" for 2 cave spiders on him, 6 legs refused in half a second, never fought; stage 1460)
-                                    : com.claudemod.entity.life.Decide.Option.of("wait", w("walk.blocked_wait_s", 90) + com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), w("walk.blocked_wait_s", 90)), "for them to move off his way; the walk written off till then"), // (the pile race: a wait its clock can't spare costs the pile)
+                                    : com.claudemod.entity.life.Decide.Option.of("wait", w("walk.blocked_wait_s", 90) + com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level(), w("walk.blocked_wait_s", 90)), "for them to move off his way, the walk again after it"), // (the pile race: a wait its clock can't spare costs the pile)
                                 com.claudemod.entity.life.Decide.Option.of("turn back", Double.isNaN(pricedRunS) ? w("flee.run_s", 20) : pricedRunS, "the run as fight.flee prices it, the walk written off; what is after him is fight.flee's next call"))); /* (with one after him "wait" is out and "clear them" was all there was, whatever it cost: D2D death 22:46:06 11-12, three wither skeletons in a fortress, 20 -> 7 in two seconds; stage 1702) */
                             if (pick != null && pick.name().equals("clear them")) {
                                 g.tasks.addFirst(new Task.GoTo(pos.immutable(), within));
                                 for (int i = blockers.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Attack(blockers.get(i).getUUID(), 20 * 30));
                                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} hostile(s) between him and {}, no way round: clearing them, then on (WorkGoal.walkTo)", onRoute, pos.toShortString());
+                                return true;
+                            }
+                            if (pick != null && pick.name().equals("wait")) { // a wait ends in the walk again, priced again from where things stand then (round, clear, wait on or turn back): written off, nothing brought it back with no planner, D2D 12-16 (a dropped portal step stranded him in a run that day; 2452 once in 4; stage 2490)
+                                int slice = (int) w("walk.blocked_recheck_s", 10);
+                                g.tasks.addFirst(new Task.GoTo(pos.immutable(), within)); g.tasks.addFirst(new Task.Wait(20 * slice, false));
+                                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} hostile(s) between him and {}, no way round: waiting {} s for them to move off, then the walk again (WorkGoal.walkTo)", onRoute, pos.toShortString(), slice);
                                 return true;
                             }
                         }

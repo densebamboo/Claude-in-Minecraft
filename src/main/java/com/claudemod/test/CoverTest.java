@@ -304,6 +304,55 @@ final class CoverTest {
         ClaudeBodyTest.check(s2432Cut == 0, "through his own roof or wall: " + how); ClaudeBodyTest.check(s2432Up == 0, "up on his own roof for a way in that's shut: " + s2432Up + " ticks, " + how); ClaudeBodyTest.check(in, "not inside in 40 s: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
     }
 
+    private static BlockPos s2476To; private static int s2476Cut;
+    /** Stage 2476 (World 21 rehearsed 12-16 01:20:19-01:21:19, wip/reh-trace-1.log: in his house, his pile's portal 179 off under the ground. "his own way down from 579, 73, -242 ~70 s (77 cells)", then "land plan 385, 69, -254 -> 579, 73, -242: 56 columns looked at, 0 ms (no way through found: as near as it gets)" and "Route gave no legs, the walker's alone": over to the grass above the portal, down another cave, 6 off it with no way on, and his run's first leg at 923 s. From the grass outside his door the same plan looked at 12817 columns and had its legs). The land plan's columns took a door for a wall: no plan left his house. In his house with its door shut, his own way down 26 off across the grass: the route has legs from in there, and he is out by his door and down it within 40 s, his house whole. */
+    static boolean st2476(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48300, 140, 41400); ClaudeBodyTest.s215Tick(t, c, level, mock, o);
+        if (t[0] == 20) {
+            var hb = ClaudeBodyTest.s216House(c, level, mock[0], o, "designed"); ClaudeBodyTest.check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            c.projectOrigin = hb.centre(); s2476Cut = 0; s2476To = null; s2432Was.clear(); for (var e : hb.plan().entrySet()) if (!e.getValue().isAir()) s2432Was.put(e.getKey(), level.getBlockState(e.getKey()));
+            BlockPos in0 = null; for (BlockPos q : hb.cells().keySet()) if (hb.roleAt(q) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && q.getY() == hb.doorCell().getY() && level.getBlockState(q).isAir() && level.getBlockState(q.above()).isAir() && (in0 == null || q.distSqr(hb.doorCell()) > in0.distSqr(hb.doorCell()))) in0 = q.immutable(); // (his room's floor, furthest from his door)
+            ClaudeBodyTest.check(in0 != null, "setup: no open floor cell in his room"); if (in0 == null) return true;
+            net.minecraft.core.Direction side = net.minecraft.core.Direction.EAST; for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) if ((in0.getX() - o.getX()) * d.getStepX() + (in0.getZ() - o.getZ()) * d.getStepZ() < (in0.getX() - o.getX()) * side.getStepX() + (in0.getZ() - o.getZ()) * side.getStepZ()) side = d; // (away from his cell: its mouth more than Route's 24 from him)
+            BlockPos m = o.relative(side, 26), lip = m.relative(side.getOpposite()), foot = m.below(5), to = foot.relative(side); // rock under the grass there, a hole 5 down it and a cell off its foot: that one is under the ground, the hole his way down
+            for (BlockPos q : BlockPos.betweenClosed(m.offset(-3, -8, -3), m.offset(3, -2, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); for (int y = 1; y <= 5; y++) level.setBlock(m.below(y), Blocks.AIR.defaultBlockState(), 2); level.setBlock(to, Blocks.AIR.defaultBlockState(), 2); level.setBlock(to.above(), Blocks.AIR.defaultBlockState(), 2);
+            com.claudemod.entity.nav.Route.trailForTest(c, new int[][] {{-23999, lip.getX(), lip.getY(), lip.getZ()}, {-23990, foot.getX(), foot.getY(), foot.getZ()}, {-23980, to.getX(), to.getY(), to.getZ()}}); var down = com.claudemod.entity.nav.WaysOut.downTo(c, level, to);
+            ClaudeBodyTest.check(com.claudemod.entity.nav.Route.under(c, level, to) && down != null && down.get(0).equals(lip), "setup: a cell 5 under the grass, his hole down to it: under the ground " + com.claudemod.entity.nav.Route.under(c, level, to) + ", his way down " + down);
+            c.teleportTo(level, in0.getX() + 0.5, in0.getY(), in0.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.currentTask = null;
+            var legs = com.claudemod.entity.nav.Route.expand(c, level, to, 1.0); ClaudeMod.LOGGER.info("[Claude test] stage 2476: {} door {}, him at {} in it, to {} by his way down at {} ({} off): the route's legs {}", hb, hb.doorCell().toShortString(), in0.toShortString(), to.toShortString(), lip.toShortString(), (int) Math.sqrt(in0.distSqr(lip)), legs);
+            ClaudeBodyTest.check(legs != null && !legs.isEmpty(), "in his house, his own way down " + (int) Math.sqrt(in0.distSqr(lip)) + " off across the grass: the route gave no legs (the land plan took his door for a wall)");
+            s2476To = to; c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        if (t[0] < 22 || s2476To == null) return true;
+        for (var e : s2432Was.entrySet()) if (!level.getBlockState(e.getKey()).is(e.getValue().getBlock())) { s2476Cut++; break; }
+        boolean there = c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(s2476To)) < 1.6; if (!there && s2476Cut < 3 && c.isAlive() && t[0] < 20 + 20 * 40) return true;
+        String how = (t[0] - 20) / 20.0 + " s, at " + c.blockPosition().subtract(s2476To).toShortString() + " off it, health " + c.getHealth() + ", " + (s2476Cut > 0 ? "a block of his house gone" : "his house whole") + ", doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.nav.Route.forgetTrail(c); s2476To = null; c.house = null; c.setHealth(20);
+        ClaudeBodyTest.check(s2476Cut == 0, "through his own wall or roof: " + how); ClaudeBodyTest.check(there, "not down his own way in 40 s: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static com.claudemod.entity.nav.WaysOut.Shaft s2479Mid;
+    /** Stage 2479 (World 21 rehearsed 12-16 01:11-01:18, wip/reh-trace-1.log: his trip's first leg was "a shaft straight up" ~191-237 s by the cave's wall and "on toward it through the rock" ~566-661 s from its middle, the plan turned over with it every 5-10 s. The shaft search went 8 steps from his cell: no rock in that from the middle of a wide cave; speed-splits' 2468 shows the plan). Here: a cave 29 across and 4 high, 20 under the land, a pick on him, a look round: the search from its middle, 14 from every wall, and from 2 off its east wall: a column both times, the middle's time no more than the wall's and the walk to it. */
+    static boolean st2479(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48300, 100, 41800); int top = o.getY() + 20;
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -4, -20), o.offset(20, 20, 20))) level.setBlock(q, (q.getY() == top ? Blocks.GRASS_BLOCK : q.getY() >= top - 3 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, 0, -14), o.offset(14, 3, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); s2479Mid = null; return true; }
+        BlockPos at = t[0] <= 60 ? o : o.offset(12, 0, 0);
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(at.getX() + 0.5, at.getY(), at.getZ() + 0.5) > 0.25) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } // (held where he stands)
+        if (t[0] == 50 || t[0] == 90) com.claudemod.entity.life.CaveMap.lookRound(c, level);
+        if (t[0] == 60) s2479Mid = com.claudemod.entity.nav.WaysOut.shaft(c, level);
+        if (t[0] < 100) return true;
+        var wall = com.claudemod.entity.nav.WaysOut.shaft(c, level); var mid = s2479Mid; s2479Mid = null;
+        java.util.function.Function<com.claudemod.entity.nav.WaysOut.Shaft, String> say = s -> s == null ? "none" : "from " + s.stand().subtract(o).toShortString() + " into " + s.foot().subtract(o).toShortString() + " ~" + Math.round(s.s()) + " s (time ~" + Math.round(s.time()) + " s, " + s.digs() + " digs, " + s.seen() + " open)";
+        String how = "from the middle " + say.apply(mid) + "; 2 off the wall " + say.apply(wall);
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -4, -20), o.offset(20, 20, 20))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); com.claudemod.entity.life.CaveMap.reset(c);
+        ClaudeBodyTest.check(wall != null, "setup: no shaft priced 2 off the cave's wall: " + how); ClaudeBodyTest.check(mid != null, "no column found from the middle of the cave, 14 from every wall: " + how);
+        ClaudeBodyTest.check(mid == null || wall == null || mid.seen() == 0 && mid.time() <= wall.time() + 14 * 0.25 + 10, "the middle's shaft dearer than the wall's and the walk to it, or up through the open cave: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
     /** Stage 2445: held at a lip with a safe next step he sneaks on, but not where a hit would put him over it to his death (Day to Day 12-15): asked at a deep edge with nothing about, with a skeleton in sight of him, with it behind a wall and just hit, and over a fall he walks away from. */
     static boolean st2445(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(57612, 130, 53812); if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

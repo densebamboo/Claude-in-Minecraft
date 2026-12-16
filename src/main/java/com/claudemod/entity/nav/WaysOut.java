@@ -206,18 +206,20 @@ public final class WaysOut {
     // ---- the shaft ----
     /** Straight up from {@code foot} (rock round it, dug into from {@code stand}, on its line; the same cell: he's in it) to the land at {@code top}; {@code seen}: cells of the column he has seen open, a cave it comes up through; {@code s} its price, {@code time} the time alone. */
     public record Shaft(BlockPos foot, BlockPos stand, int top, int digs, int seen, double s, double time) {}
-    /** A shaft from where he stands or a cell or two into the rock by him: the block over his head dug, a jump, a block under his feet, up to the land. The column picked: not under his house, his mine or anything built, not under water he knows of. Null: no pick, or no such cell within 8 steps. */
+    /** A shaft from where he stands or a cell or two into the rock by him: the block over his head dug, a jump, a block under his feet, up to the land. The column picked: not under his house, his mine or anything built, not under water he knows of. Null: no pick, or no such cell within his sight's 24 steps (past 8 of them only over cells he has seen open). */
     public static Shaft shaft(ClaudeEntity g, ServerLevel level) {
         if (level.dimensionType().hasCeiling() || g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0) return null;
         BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Shaft best = null; List<BlockPos> dry = dryCells(g, level);
         if (walled(level, me)) best = priced(g, level, me, me, 0, java.util.Set.of(me), dry);
-        Map<BlockPos, Integer> dist = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); dist.put(me, 0); q.add(me);
-        while (!q.isEmpty() && dist.size() < 250) { BlockPos c = q.poll(); int d = dist.get(c);
+        Map<BlockPos, Integer> dist = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); dist.put(me, 0); q.add(me); int reach = (int) w("ways.shaft_reach", 24); double[] among = new double[reach + 1]; java.util.Arrays.fill(among, Double.NaN);
+        while (!q.isEmpty() && dist.size() < w("ways.shaft_cells", 2500)) { BlockPos c = q.poll(); int d = dist.get(c);
             if (stands(level, c)) for (Direction dir : Direction.Plane.HORIZONTAL) for (int k = 1; k <= (c.equals(me) ? 16 : 4); k++) { BlockPos r = c.relative(dir, k); if (k == 1 ? !rock(g, level, r) || !rock(g, level, r.above()) || TempLedger.has(g, r) || TempLedger.has(g, r.above()) /* (his own wall, the cave behind it) */ : !unseenRock(g, r) || !unseenRock(g, r.above())) break; // (up to 4 in: past where the cave's roof runs over him; from where he stands, on through the rock to a better column. The face he sees is read; what's behind it is rock as far as he knows)
                 boolean shut = true; for (Direction e : new Direction[] {dir, dir.getClockWise(), dir.getCounterClockWise()}) for (int h = 0; h <= 1; h++) { BlockPos b = r.relative(e).above(h); if (CaveMap.seenOpen(g, b) || dist.containsKey(b) || dist.containsKey(b.below())) shut = false; } if (!shut) break;
-                Shaft s = priced(g, level, r, c, d * w("ways.trail_cell_s", 0.25) + k * (2 * rockS(g, r.getY()) + w("ways.trail_cell_s", 0.25)) + w("ways.plug_s", 0.6), dist.keySet(), dry); if (s != null && (best == null || s.s() < best.s())) best = s; }
-            if (d >= 8) continue;
-            for (Direction dd : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(dd).above(dy); if (!dist.containsKey(n) && stands(level, n)) { dist.put(n, d + 1); q.add(n); } } }
+                Shaft s = priced(g, level, r, c, d * w("ways.trail_cell_s", 0.25) + k * (2 * rockS(g, r.getY()) + w("ways.trail_cell_s", 0.25)) + w("ways.plug_s", 0.6), dist.keySet(), dry);
+                if (s != null && d > 8) { if (Double.isNaN(among[d])) among[d] = caveS(g, level, (d - 8) * w("ways.trail_cell_s", 0.25)); s = new Shaft(s.foot(), s.stand(), s.top(), s.digs(), s.seen(), s.s() + among[d], s.time()); } // (the walk past the cells by him is time in the cave, priced as the caves are)
+                if (s != null && (best == null || s.s() < best.s())) best = s; }
+            if (d >= reach) continue; // (as far as he sees, CaveMap.REACH: at 8 steps the middle of a wide cave had no column, its trip's first leg the rock at three times the shaft's time, the plan turning over as he moved; rehearsed 12-16 01:11-01:18, stage 2479)
+            for (Direction dd : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(dd).above(dy); if (!dist.containsKey(n) && stands(level, n) && (d < 8 || CaveMap.seenOpen(g, n))) { dist.put(n, d + 1); q.add(n); } } }
         return best;
     }
     /** Where he has stood on dry ground under the open sky, off his trail. Ice is a lake's lid, no land to come up under (rehearsed 12-15 20:13:36: "to under the land he walked at 366, 63, -250", 10 of water under it, five goes in 95 s; stage 2441). */

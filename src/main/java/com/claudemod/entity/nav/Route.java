@@ -513,7 +513,7 @@ public final class Route {
         return c;
     }
     /** He can be in it: nothing to bump into (air, grass, flowers, water). */
-    private static boolean open(ServerLevel level, BlockPos p, BlockState s) { return s.getCollisionShape(level, p).isEmpty() && !s.is(Blocks.POWDER_SNOW); }
+    private static boolean open(ServerLevel level, BlockPos p, BlockState s) { return (s.getCollisionShape(level, p).isEmpty() || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && !s.is(Blocks.IRON_DOOR) || s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) && !s.is(Blocks.POWDER_SNOW); } // (a door or a gate he opens as he goes, the walker's own rule (ActionPath door): read as a wall, no land plan left his house, 56 columns looked at and "no legs" to his portal 179 off, rehearsed 12-16 01:20:19; stage 2476)
     public static long colKey(int x, int z, int ref) { return node(x, z, ref); } // (key(x, z) * 31 + ref: (x, z, y) and (x, z - 1, y + 31) shared one entry)
     private static long key(int x, int z) { return ((long) x << 32) | (z & 0xffffffffL); }
 

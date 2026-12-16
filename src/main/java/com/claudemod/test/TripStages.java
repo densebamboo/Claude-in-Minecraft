@@ -25,6 +25,7 @@ final class TripStages {
             case 2465: return st2465(stage, t, c, h, level, mock);
             case 2468: return st2468(stage, t, c, h, level, mock);
             case 2469: return st2469(stage, t, c, h, level, mock);
+            case 2470: return st2470(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -377,4 +378,44 @@ final class TripStages {
         return true;
     }
     private static int s69T0 = -1, s69On = -1; private static long s69Max; private static String s69At = "";
+    /** Stage 2470 (Day to Day 12-16, rehearsal wip/reh-r9e-1.log 12:19:46-12:21:39; World 21 live 12-14 21:22 the same): World 21's own Nether, the save's blocks round portal #8 (x 30..130, z -45..100), and his own Nether trail from the save. Out of the portal at 58, 35, -35 with his diamond set on its clock at 110, 37, 73, 110 s left. His trail ends on his bridge at 85, 35, 52, 29 off it across a lava sea: every search there stopped part way, each in a new direction (512 nodes in 211 ms), none crossed the lava (6 blocks counted a lava block, 52 on him), and the set was gone. Here: the set in his hands before its clock ends, at a player's pace (under 90 s), never by falls over the lava (14+ HP). */
+    private static boolean st2470(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos out = new BlockPos(58, 35, -35), pile = new BlockPos(110, 37, 73); var box = new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); com.claudemod.entity.life.TempLedger.reset(c); s70T0 = -1; s70Built = -1; s70Near = 1e9; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 64, cz * 16));
+        if (t[0] < 20) return true;
+        if (s70Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s70Built = t[0]; return true; } // (a slice a tick, as the World 15 stages build theirs)
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box)) m.discard(); // (the way, not a fight: the rehearsal's creeper and hoglins kept out)
+        if (t[0] == s70Built + 20) {
+            c.teleportTo(nl, out.getX() + 0.5, out.getY(), out.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(15);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); // (his pack at 12:19:46, armor 6)
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_AXE), new ItemStack(Items.COBBLESTONE, 31), new ItemStack(Items.COBBLED_DEEPSLATE, 21), new ItemStack(Items.DIRT, 13), new ItemStack(Items.GRANITE, 10), new ItemStack(Items.ANDESITE, 6), new ItemStack(Items.DIORITE, 5), new ItemStack(Items.GRAVEL, 6),
+                    new ItemStack(Items.SPRUCE_LOG, 25), new ItemStack(Items.SPRUCE_PLANKS, 3), new ItemStack(Items.TORCH, 14), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.BOW), new ItemStack(Items.ARROW, 1), new ItemStack(Items.FLINT, 2), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.ROTTEN_FLESH, 12), new ItemStack(Items.PUFFERFISH, 2), new ItemStack(Items.STICK)}) c.getInventory().add(x);
+            c.playerGoal = "beat the ender dragon"; c.ironSetMade = true; c.lastStep = null;
+            java.util.List<int[]> rows = new java.util.ArrayList<>(); // his Nether trail as the save holds it: walk 1 in from the south-east to 110, 37, 73 (his death), walk 2 out of this portal over his bridge to 85, 35, 52 and up to 89, 51, 47
+            try (var in = new java.io.BufferedReader(new java.io.InputStreamReader(new java.util.zip.GZIPInputStream(TripStages.class.getResourceAsStream("/claude_testterrain/w21_trail.gz"))))) { String ln; while ((ln = in.readLine()) != null) { String[] p = ln.trim().split(" "); rows.add(new int[] {0, Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])}); } } catch (java.io.IOException e) { check(false, "setup: his trail " + e); }
+            for (int i = 0; i < rows.size(); i++) rows.get(i)[0] = -1000000 - (rows.size() - i); // (stamped as a saved trail is: Route.restamped)
+            com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][]));
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (var it0 : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.SHIELD}) { var e = new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(it0)); e.setDeltaMovement(0, 0, 0); e.lifespan = 110 * 20; nl.addFreshEntity(e); fell.add(e); }
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, fell); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 110 * 20;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s70T0 = t[0]; return true; }
+        if (s70T0 < 0) return true;
+        double d = Math.sqrt(c.blockPosition().distSqr(pile)); if (c.level() == nl && d < s70Near) { s70Near = d; s70NearAt = (t[0] - s70T0) / 20.0; }
+        boolean got = c.getInventory().contains(new ItemStack(Items.DIAMOND_CHESTPLATE)) || c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE);
+        if (got || !c.isAlive() || t[0] > s70T0 + 20 * 115) {
+            String why = String.format("%s at %.1f s; nearest the pile %d at %.1f s; at %s, health %.0f; last %s", got ? "his set in hand" : !c.isAlive() ? "dead" : "the clock out", (t[0] - s70T0) / 20.0, (int) s70Near, s70NearAt, c.blockPosition().toShortString(), c.getHealth(), c.lastSkillLine);
+            home(c, h, level); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c);
+            for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) it.discard();
+            check(got, "his diamond set across the lava, 110 s on its clock, not in his hands: " + why);
+            check(t[0] - s70T0 <= 20 * 90, "his set slower than a player: his trail to the end of his bridge and ~30 blocks of bridge over the lava, under 90 s: " + why);
+            check(c.getHealth() >= 14, "his set by falls over the lava sea (main: pillared to the crimson top at y 65 and dropped 11, 8, then 4 and 2 HP more): " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s70T0 = -1, s70Built = -1; private static double s70Near, s70NearAt;
 }

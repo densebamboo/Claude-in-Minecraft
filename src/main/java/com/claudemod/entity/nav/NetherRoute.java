@@ -41,7 +41,7 @@ public final class NetherRoute {
     public static boolean capped;      // (his own walks, WorkGoal.routeOut: the search stops at nether.route_ms once it has a part-way end, the rest planned from there; LagWatch live 12:58-13:09 11-10, a 12001-node search held the whole server 4-7 s every ~30 s; stage 1430)
     public static int testBudget = 0;  // (a stage cuts it to make the budget run out on a small map)
     static boolean pricing;            // (TripPlan's legs: the search's own seconds read off it, quiet, capped at trip.route_ms, none of his walk's state touched: priceSeen)
-    static final double WALK = 1 / 5.6, CLIMB = 0.9, DESCEND = 0.35, PUT = 0.6, LAVA_RISK = 2.5, SHORE_RISK = 0.8;
+    static final double WALK = 1 / 5.6, CLIMB = 0.9, DESCEND = 0.35, PUT = 0.6, SHORE_RISK = 0.8;
 
     /** The plan: leg ends (feet cells), whether it stops short of the goal (the land past it not loaded), its cost in seconds, and what it does. */
     public record Plan(List<BlockPos> legs, boolean partial, double seconds, int digs, int puts, int climb, int nodes, long ms) {}
@@ -59,7 +59,8 @@ public final class NetherRoute {
             if (eh >= fh - 12) { if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his own way stops part way at {}, {} off the goal against his {}: no headway, not a way (NetherRoute.plan)", from.toShortString(), to.toShortString(), e.toShortString(), (int) eh, (int) fh); tp = null; } } // (the search's own rule for a part-way end: 12 nearer. Its end beside where he stood was "planned again from there", the same plan every 4 s, 380 times, D2D 181625-14 live 18:12 11-12; stage 1640)
         double straight = h(from.getX(), from.getY(), from.getZ(), to);
         if (tp != null && tp.seconds() <= straight * com.claudemod.entity.life.Weights.w("nether.trail_ok_ratio", 1.5)) return tp;
-        Plan sp = search(g, level, from, to, false); if (sp == PENDING) return PENDING;
+        Plan sp = search(g, level, from, to, false);
+        if (sp == PENDING) { if (tp != null) { var pile = com.claudemod.entity.life.DeathLog.ticking(g, level); if (pile != null && pile.at.closerThan(to, 8)) { if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his pile's clock running: his own way, ~{} s, now, not a wait for the search (NetherRoute.plan)", from.toShortString(), to.toShortString(), (int) tp.seconds()); return tp; } } return PENDING; } // (the cheapest way he knows: Day to Day 12-16, rehearsal r9e-1; stage 2470)
         if (tp == null) return sp;
         double est = sp == null ? Double.MAX_VALUE : sp.partial() && !sp.legs().isEmpty() ? sp.seconds() + h(sp.legs().get(sp.legs().size() - 1).getX(), sp.legs().get(sp.legs().size() - 1).getY(), sp.legs().get(sp.legs().size() - 1).getZ(), to) * offRoad(g) : sp.seconds(); // (the rest past what it read, priced as the highway's way off is: ground with no way of his yet)
         if (tp.seconds() < est) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his own way, ~{} s, over the search's ~{} s{} (NetherRoute.plan)", from.toShortString(), to.toShortString(), (int) tp.seconds(), sp == null ? "-" : String.valueOf((int) est), sp != null && sp.partial() ? " (part way, the rest at a sprint)" : ""); return tp; }
@@ -89,15 +90,17 @@ public final class NetherRoute {
     /** Along his trail by his own steps only, read as the trip plan reads it (TripPlan.trailReach, the one trail reader: his steps either way and the cuts between two of his passes, never across the seam of a death or a portal), from the cell of it nearest him (within 6): all the way where his steps come within 8 of the goal, else as far as the cell that leaves him the least to it, part way, the rest priced as ground off his roads. Leg ends every 8 cells and at each height change of 2; null when it takes him no nearer. It was read by index, nearest cell to nearest cell: World 21's trail is two walks, the cell by the portal (3803) and the cell by pile B (3797) had his death's 118-block jump between them, "a gap", null with no line, and the walk was a search through rock, ~103 s against the plan's ~57 s (rehearsed 12-16 03:51:58; stage 2484). */
     private static int seamSaid = -100000;
     static Plan trail(ClaudeEntity g, BlockPos from, BlockPos to) {
-        long t0 = System.nanoTime(); List<BlockPos> tr = Route.wayBack(g, Integer.MAX_VALUE); if (tr.size() < 2) return null;
+        long t0 = System.nanoTime(); List<BlockPos> tr = Route.wayBack(g, Integer.MAX_VALUE); if (tr.size() < 2) return null; java.util.Collections.reverse(tr); // (oldest first, the order he walked it, as trailReach reads it: newest first every drop he took read as a climb of 2+, no step, and his trail broke at each one; 48, 40, 11 -> 48, 37, 12 off his bridge, rehearsal 12-16 12:19:56, stage 2470)
         int ia = -1, ib = -1; double da = Double.MAX_VALUE, db = Double.MAX_VALUE;
         for (int i = 0; i < tr.size(); i++) { BlockPos q = tr.get(i); double a = q.distSqr(from), b = q.distSqr(to); if (a < da) { da = a; ia = i; } if (b < db) { db = b; ib = i; } }
         if (da > 36 || ia == ib) return null;
         Map<BlockPos, Double> dist = new HashMap<>(); Map<BlockPos, BlockPos> prev = new HashMap<>(); com.claudemod.entity.life.TripPlan.trailReach(g, com.claudemod.entity.life.PortalMap.dim(g.level()), tr, ia, dist, prev);
         boolean whole = dist.keySet().stream().anyMatch(q -> q.distSqr(to) <= 64); double off = offRoad(g), ev = Double.MAX_VALUE; BlockPos end = null; // (his steps come to the goal: all the way on them, as the plan's leg, never off them through ground nobody has seen)
         for (var e : dist.entrySet()) { BlockPos q = e.getKey(); if (whole && q.distSqr(to) > 64) continue; double v = e.getValue() + h(q.getX(), q.getY(), q.getZ(), to) * off; if (v < ev) { ev = v; end = q; } } // (where he leaves his trail: the cell his steps and the ground off them make quickest)
-        if (db <= 64 && !whole && (g.tickCount - seamSaid > 600 || g.tickCount < seamSaid)) { seamSaid = g.tickCount; int st = ia < ib ? 1 : -1, k = ia; while (k != ib && tr.get(k).distSqr(tr.get(k + st)) <= 16) k += st; // (said once in 30 s: every plan of the walk reads it)
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his trail comes within {} of the goal at {}, not by his own steps from here: {}; along it as far as {} (NetherRoute.trail)", from.toShortString(), to.toShortString(), (int) Math.sqrt(db), tr.get(ib).toShortString(), k == ib ? "no step of his joins the two walks" : "a seam at " + tr.get(k).toShortString() + " -> " + tr.get(k + st).toShortString() + ", " + (int) Math.sqrt(tr.get(k).distSqr(tr.get(k + st))) + " apart (his death or a portal between two walks)", end == null || end.equals(tr.get(ia)) ? "nowhere: no nearer by it" : end.toShortString() + ", " + (int) Math.sqrt(end.distSqr(to)) + " off the goal"); }
+        if (db <= 64 && !whole && (g.tickCount - seamSaid > 600 || g.tickCount < seamSaid)) { seamSaid = g.tickCount; // (said once in 30 s: every plan of the walk reads it)
+            BlockPos e0 = end == null ? tr.get(ia) : end, q = null; double qd = Double.MAX_VALUE; Map<BlockPos, Double> distB = new HashMap<>(); com.claudemod.entity.life.TripPlan.trailReach(g, com.claudemod.entity.life.PortalMap.dim(g.level()), tr, ib, distB, new HashMap<>());
+            for (BlockPos c : distB.keySet()) { double dd = c.distSqr(e0); if (dd < qd) { qd = dd; q = c; } } // (where the walk at the goal comes nearest the end of his steps from here: the real break. The first gap by index was a cell walked back over, its old place in the order left empty: "a seam at 84,35,51 -> 84,35,44, 7 apart", rehearsal 12-16 12:20:55, one bridge walked out and back, joined by its cells side by side)
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his trail comes within {} of the goal at {}, not by his own steps from here: {}; along it as far as {} (NetherRoute.trail)", from.toShortString(), to.toShortString(), (int) Math.sqrt(db), tr.get(ib).toShortString(), q == null ? "no step of his joins the two walks" : "the walk that reaches it comes nearest at " + q.toShortString() + ", " + (int) Math.sqrt(qd) + " from " + e0.toShortString() + " (a death, a portal or ground he never walked between them)", end == null || end.equals(tr.get(ia)) ? "nowhere: no nearer by it" : end.toShortString() + ", " + (int) Math.sqrt(end.distSqr(to)) + " off the goal"); }
         if (end == null || end.equals(tr.get(ia))) return null;
         List<BlockPos> path = new ArrayList<>(); for (BlockPos q = end; ; q = prev.get(q)) { path.add(q); if (q.equals(tr.get(ia))) break; } java.util.Collections.reverse(path);
         int climb = 0, since = 0; double s = Math.sqrt(da) * WALK + dist.get(end) + (whole ? 0 : h(end.getX(), end.getY(), end.getZ(), to) * off); List<BlockPos> legs = new ArrayList<>(); BlockPos at = path.get(0), lastEnd = at;
@@ -212,30 +215,45 @@ public final class NetherRoute {
     static boolean pendingFrom(ClaudeEntity g, BlockPos from) { var runs = RUNS.get(g); if (runs == null) return false; for (Run r0 : runs.values()) if (r0.from.equals(from) && g.tickCount - r0.lastTick <= 1 && g.tickCount >= r0.lastTick) return true; return false; }
     private static Plan searchSliced(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, boolean entering) {
         var wf = g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK); int lastFail = 0; if (wf != null) for (int v : wf.values()) lastFail = Math.max(lastFail, v);
-        String key = from.asLong() + ">" + to.asLong() + "|" + entering + "|" + capped + "|" + (wf == null ? 0 : wf.size()) + "@" + lastFail; int tick = g.tickCount; // (a walk of his failed since: searched again, round it)
+        String key = to.asLong() + "|" + entering + "|" + capped + "|" + (wf == null ? 0 : wf.size()) + "@" + lastFail; int tick = g.tickCount; // (a walk of his failed since: searched again, round it) // (by its goal: a run goes on from where it began while he takes the straight line toward it, WorkGoal.routeOut)
         var ran = RAN.computeIfAbsent(g, k -> new java.util.ArrayDeque<>());
-        fromMemory = false; for (Object[] f0 : ran) if (f0[0].equals(key) && tick >= (int) f0[2] && tick - (int) f0[2] <= 20 * com.claudemod.entity.life.Weights.w("nether.reuse_s", 30)) { fromMemory = true; return (Plan) f0[1]; }
-        var runs = RUNS.computeIfAbsent(g, k -> new HashMap<>()); runs.values().removeIf(r0 -> tick - r0.lastTick > 20 || tick < r0.lastTick);
+        fromMemory = false; for (Object[] f0 : ran) { BlockPos at = BlockPos.of((long) f0[3]); if (f0[0].equals(key) && (at.equals(from) || !(boolean) f0[4] && at.closerThan(from, ON_WAY)) && tick >= (int) f0[2] && tick - (int) f0[2] <= 20 * com.claudemod.entity.life.Weights.w("nether.reuse_s", 30)) { fromMemory = true; f0[3] = from.asLong(); f0[4] = Boolean.TRUE; return (Plan) f0[1]; } } // (asked again from here; or found while he walked toward it, not handed out yet)
+        var runs = RUNS.computeIfAbsent(g, k -> new HashMap<>()); runs.values().removeIf(r0 -> tick - r0.lastTick > 20 * 10 || tick < r0.lastTick);
         long[] u = SLICE_USED.computeIfAbsent(g, k -> new long[] {-1, 0}); if (u[0] != tick) { u[0] = tick; u[1] = 0; }
         while (true) {
             long left = (long) (com.claudemod.entity.life.Weights.w("nether.slice_ms", 15) * 1e6) - u[1]; if (left <= 0) return PENDING;
-            long t0 = System.nanoTime(); Run run = runs.get(key);
+            long t0 = System.nanoTime(); Run run = runs.get(key); if (run != null && !run.from.closerThan(from, ON_WAY)) { runs.remove(key); run = null; } // (he's come further than its start: searched again from here)
             if (run == null) { run = new Run(g, level, from, to, entering); run.firstTick = tick; runs.put(key, run); }
             run.lastTick = tick; Plan p = run.step(t0 + left);
             if (p == RETRY && run.tries < 3) { Run nr = new Run(g, level, from, to, entering); nr.tries = run.tries + 1; nr.firstTick = run.firstTick; nr.lastTick = tick; nr.spentNs += run.spentNs; runs.put(key, nr); u[1] += System.nanoTime() - t0; continue; } // (a look first, then the search again: as search() does)
             u[1] += System.nanoTime() - t0;
             if (p == PENDING) return PENDING;
             runs.remove(key); Plan out = p == RETRY ? null : p;
-            ran.addFirst(new Object[] {key, out, tick}); while (ran.size() > 8) ran.removeLast();
+            ran.addFirst(new Object[] {key, out, tick, from.asLong(), Boolean.TRUE}); while (ran.size() > 8) ran.removeLast();
             if (tick > run.firstTick) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: searched over {} ticks, {} ms of search, {} ms a tick at most (NetherRoute.searchSliced)", from.toShortString(), to.toShortString(), tick - run.firstTick + 1, run.spentNs / 1_000_000, (int) com.claudemod.entity.life.Weights.w("nether.slice_ms", 15));
             return out;
         }
     }
+    static final double ON_WAY = 16; // (a run goes on, and its plan is his, within this of where it began)
+    /** WorkGoal.routeOut: his walk's search for this goal goes on a slice a tick while he takes the straight line toward it (his pile's clock running), not only when the walk asks. */
+    public static void onTheWay(ClaudeEntity g, BlockPos to) { var runs = RUNS.get(g); if (runs != null) for (var e : runs.entrySet()) if (e.getKey().startsWith(to.asLong() + "|")) e.getValue().onWay = true; }
+    /** Each tick of his work (WorkGoal): a slice of any search on the way (onTheWay) not asked this tick; done, its plan waits in memory for the walk's next ask (searchSliced). */
+    public static void tickPending(ClaudeEntity g) {
+        var runs = RUNS.get(g); if (runs == null || runs.isEmpty()) return; int tick = g.tickCount;
+        long[] u = SLICE_USED.computeIfAbsent(g, k -> new long[] {-1, 0}); if (u[0] != tick) { u[0] = tick; u[1] = 0; }
+        for (var it = runs.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); Run run = e.getValue(); if (!run.onWay || run.lastTick == tick) continue;
+            long left = (long) (com.claudemod.entity.life.Weights.w("nether.slice_ms", 15) * 1e6) - u[1]; if (left <= 0) return;
+            long t0 = System.nanoTime(); Plan p = run.step(t0 + left); u[1] += System.nanoTime() - t0;
+            if (p == PENDING) continue;
+            it.remove(); if (p == RETRY) continue; // (a look first: the walk's next ask searches again from where he is)
+            var ran = RAN.computeIfAbsent(g, k -> new java.util.ArrayDeque<>()); ran.addFirst(new Object[] {e.getKey(), p, tick, run.from.asLong(), Boolean.FALSE}); while (ran.size() > 8) ran.removeLast();
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: searched over {} ticks while he took the straight line, {} ms of search (NetherRoute.tickPending)", run.from.toShortString(), run.to.toShortString(), tick - run.firstTick + 1, run.spentNs / 1_000_000); }
+    }
     /** One search, its state kept between slices. */
     private static final class Run {
         final ClaudeEntity g; final BlockPos from, to; final boolean pricing; final Reader r; final double hf; final Node start; final long capNs; final int budget;
-        final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f)); final Map<Long, Double> best = new HashMap<>();
-        Node near; double nearH; int expanded = 0, tries, firstTick, lastTick; boolean edge = false, outOfTime = false; long spentNs, sliceT0; final boolean restPriced = NetherRoute.pricingMs > 0;
+        final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f)); final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap best = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap(); { best.defaultReturnValue(Double.NaN); } // (primitive keys: boxed Longs in HashMaps were 62% of the search, stage 2470)
+        Node near; double nearH; int expanded = 0, tries, firstTick, lastTick; boolean edge = false, outOfTime = false, onWay; long spentNs, sliceT0; final boolean restPriced = NetherRoute.pricingMs > 0;
         Run(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, boolean entering) {
             long t0 = System.nanoTime(); this.g = g; this.from = from; this.to = to; this.pricing = NetherRoute.pricing;
             if (!pricing) com.claudemod.entity.life.FarSight.lookAllRound(g, level); // (a look all round first: the way is planned over what he sees)
@@ -245,7 +263,7 @@ public final class NetherRoute {
             open.add(start); best.put(key(start.x, start.y, start.z), 0.0);
             near = start; nearH = start.f + Math.abs(start.y - to.getY()) * WALK;
             budget = testBudget > 0 ? testBudget : (int) com.claudemod.entity.life.Weights.w("nether.route_budget", BUDGET);
-            capNs = pricing ? (long) ((pricingMs > 0 ? pricingMs : com.claudemod.entity.life.Weights.w("trip.route_ms", 20)) * 1e6) : capped ? (long) (com.claudemod.entity.life.Weights.w("nether.route_ms", 200) * 1e6) : Long.MAX_VALUE;
+            capNs = pricing ? (long) ((pricingMs > 0 ? pricingMs : com.claudemod.entity.life.Weights.w("trip.route_ms", 20)) * 1e6) : capped && !NetherRoute.sliced ? (long) (com.claudemod.entity.life.Weights.w("nether.route_ms", 200) * 1e6) : Long.MAX_VALUE; // (sliced: the whole budget, 15 ms a tick; capped at 200 ms it stopped at 512 nodes and each part way pointed somewhere new, rehearsal 12-16 12:20:44-12:21:15, stage 2470)
             spentNs = System.nanoTime() - t0;
         }
         long searchNs() { return spentNs + System.nanoTime() - sliceT0; }
@@ -268,7 +286,7 @@ public final class NetherRoute {
                 if (!(expanded++ < budget)) break;
                 if ((expanded & (pricing ? 7 : 63)) == 0 && searchNs() > capNs && (pricing || stepNearer(near, start, from, to))) { outOfTime = true; break; } // (pricing: the clock looked at every 8 nodes, each one's cells read by a ray from his eye: at 64 one search ran 182 ms past its 20) // (a part-way end a step nearer, across or in height, in hand: no more thinking in this tick; waiting for one 12 nearer held it 2.4 s in stage 1430. With none, on to the budget as before: a "no way" there sent him boring)
                 Node n = open.poll();
-                Double was = best.get(key(n.x, n.y, n.z)); if (was != null && was < n.g - 1e-9) continue;
+                double was = best.get(key(n.x, n.y, n.z)); if (!Double.isNaN(was) && was < n.g - 1e-9) continue;
                 double hz = Math.hypot(n.x - to.getX(), n.z - to.getZ());
                 if (hz <= 8 && Math.abs(n.y - to.getY()) <= 6 && (r.stand(n.x, n.y, n.z) || r.standNear(n.x, n.y, n.z))) return pricing ? new Plan(List.of(new BlockPos(n.x, n.y, n.z)), false, n.g, n.digs, n.puts, 0, expanded, searchNs() / 1000000) : done(r, n, false, expanded, t0e(), from, to);
                 double hn = h(n.x, n.y, n.z, to) + Math.abs(n.y - to.getY()) * WALK; if (hn < nearH) { nearH = hn; near = n; } // (any node the moves reach: a tunnel's end is stood on once dug; counting only cells standable as they are, a way through rock never made headway and "no way in the loaded land" came back every few seconds, D2D live 14:00, stage 910) // ponytail: the part-way end counts height off the goal as a full walk each way (live 16:38: h's 0.15 a block down made the column 42 over the goal "nearest", 23 pillared up to then come 42 down)
@@ -281,9 +299,9 @@ public final class NetherRoute {
                         if (c == null) continue;
                         if (n.puts + c[2] > r.blocks) continue; // (blocks he hasn't got: no bridge, no pillar)
                         double ng = n.g + c[0];
-                        long k = key(cx, ny, cz); Double b0 = best.get(k);
+                        long k = key(cx, ny, cz); double b0 = best.get(k);
                         if (!r.known(cx, ny - 1, cz) && unseenFloorOut(g, cx, ny, cz)) continue; // (its floor unseen from the edge he looked from)
-                        if (b0 != null && b0 <= ng) continue;
+                        if (!Double.isNaN(b0) && b0 <= ng) continue;
                         best.put(k, ng);
                         open.add(new Node(cx, ny, cz, ng, ng + 1.3 * h(cx, ny, cz, to) * hf, n, n.digs + (int) c[1], n.puts + (int) c[2]));
                     }
@@ -368,7 +386,7 @@ public final class NetherRoute {
         return p;
     }
 
-    static long key(int x, int y, int z) { return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | ((y + 2048) & 0xFFF); }
+    static long key(int x, int y, int z) { return (((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | ((y + 2048) & 0xFFF)) * 0x9E3779B97F4A7C15L; } // (times an odd constant: still one key a cell. Unmixed, a few thousand cells near each other shared buckets 8 and 10 deep and the maps' tree lookups were 65% of the search, ~400 us a node; rehearsal 12-16 12:20, stage 2470)
     /** At least the time a sprint straight there takes, the climb counted too. */
     /** Nether ground with no way of his yet, against a sprint: what the search reads it as (netherrack, tunnelled 2 high with the pickaxe on him), never under PortalMap.NETHER_OFF_ROAD.
      * (The user 15:08 11-10, "why is he digging there when he has a perfectly good highway": the rest past a part-way search was priced at 1.6x a sprint, ~0.3 s a block, while the
@@ -386,7 +404,7 @@ public final class NetherRoute {
         final ClaudeEntity g; final ServerLevel level; final int minY, maxY;
         final int blocks; // what he carries to put down: a way needing more isn't his
         final Map<Long, LevelChunk> chunks = new HashMap<>();
-        final Map<Long, int[]> standCache = new HashMap<>();
+        final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<int[]> standCache = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
         final Map<BlockState, Double> digCache = new HashMap<>();
         java.util.List<BlockPos> failedLegs; // (his walk failures of the last 2 min: Attempts WALK)
         boolean failedNear(int x, int y, int z) {
@@ -397,16 +415,22 @@ public final class NetherRoute {
         /** A walk that failed (last 2 min) within 8 across of this column, ending 4+ below where this move starts: the walker searched that drop and found no way down. */
         boolean failedDrop(int cx, int fromY, int cz) { failedNear(cx, fromY, cz); for (BlockPos f : failedLegs) if (Math.abs(f.getX() - cx) <= 8 && Math.abs(f.getZ() - cz) <= 8 && f.getY() <= fromY - 4) return true; return false; }
         Reader(ClaudeEntity g, ServerLevel level) { this.g = g; this.level = level; this.eye = g.getEyePosition(); this.sight = com.claudemod.entity.life.FarSight.reach(level); this.minY = level.getMinBuildHeight() + 1; this.blocks = com.claudemod.director.Kit.buildingBlocks(g); this.maxY = Math.min(118, Math.min(level.getMaxBuildHeight(), level.getMinBuildHeight() + level.getLogicalHeight()) - 3); } // (never up by the bedrock roof)
-        LevelChunk chunk(int x, int z) { long k = ((long) (x >> 4) << 32) ^ ((z >> 4) & 0xffffffffL); return chunks.computeIfAbsent(k, kk -> level.getChunkSource().getChunkNow(x >> 4, z >> 4)); }
+        private int lastCx = Integer.MIN_VALUE, lastCz; private LevelChunk lastC;
+        LevelChunk chunk(int x, int z) { int cx = x >> 4, cz = z >> 4; if (cx == lastCx && cz == lastCz) return lastC; long k = (((long) cx << 32) ^ (cz & 0xffffffffL)) * 0x9E3779B97F4A7C15L; LevelChunk c = chunks.computeIfAbsent(k, kk -> level.getChunkSource().getChunkNow(cx, cz)); lastCx = cx; lastCz = cz; lastC = c; return c; } // (the one before kept: most reads are in the chunk the last was; cx ^ cz alone put (a, b) and (b, a) in one bucket)
         boolean loaded(int x, int z) { return chunk(x, z) != null; }
         boolean entering; // the goal is in his highway: its shell by the goal is a way in (a block out, then put back), not a shortcut through it
         BlockPos to; // the goal: he knows where he's headed (a sighting, his atlas), so its cells within 8 are read as they are
-        final Map<Long, Boolean> knownMemo = new HashMap<>();
+        private final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<byte[]> knownSecs = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>(); private long lastSec = Long.MIN_VALUE; private byte[] lastArr; // (a 16-cube a byte a cell, 0 not asked yet, 1 unseen, 2 seen: a node reads ~5000 cells, a hash map lookup each was most of its ~250 us; stage 2470)
         /** A cell he hasn't seen, walked or stood by reads as netherrack: rock at its dig price till he sees it (never a cave he never saw). */
         final net.minecraft.world.phys.Vec3 eye; final double sight; // where he looks from as he plans, and how far he sees (the Nether's fog)
         boolean known(int x, int y, int z) { if (to != null && Math.abs(x - to.getX()) <= 8 && Math.abs(y - to.getY()) <= 8 && Math.abs(z - to.getZ()) <= 8) return true;
-            return knownMemo.computeIfAbsent(key(x, y, z), k -> com.claudemod.entity.life.FarSight.known(g, x, y, z) || com.claudemod.entity.life.PortalMap.nearHighway(g, com.claudemod.entity.life.PortalMap.NETHER, x, y, z, 32, 8, 4) // (his own highway: read as it is, never as unseen rock; the user 11-06 21:07 "he's not using the highway for pathing")
-                || (x + 0.5 - eye.x) * (x + 0.5 - eye.x) + (y + 0.5 - eye.y) * (y + 0.5 - eye.y) + (z + 0.5 - eye.z) * (z + 0.5 - eye.z) <= sight * sight && clearPastHis(eye, new net.minecraft.world.phys.Vec3(x + 0.5, y + 0.5, z + 0.5)) && seen(x, y, z)); }
+            long sk = ((long) (x >> 4) << 42) ^ ((long) (z >> 4) & 0x3FFFFFL) << 20 ^ ((y >> 4) & 0xFFFFF); byte[] a = sk == lastSec ? lastArr : null; if (a == null) { a = knownSecs.get(sk); if (a == null) { a = new byte[4096]; knownSecs.put(sk, a); } lastSec = sk; lastArr = a; }
+            int i = (y & 15) << 8 | (z & 15) << 4 | (x & 15); byte m = a[i]; if (m != 0) return m == 2;
+            boolean v = com.claudemod.entity.life.FarSight.known(g, x, y, z) || com.claudemod.entity.life.PortalMap.nearHighway(g, com.claudemod.entity.life.PortalMap.NETHER, x, y, z, 32, 8, 4) // (his own highway: read as it is, never as unseen rock; the user 11-06 21:07 "he's not using the highway for pathing")
+                || (x + 0.5 - eye.x) * (x + 0.5 - eye.x) + (y + 0.5 - eye.y) * (y + 0.5 - eye.y) + (z + 0.5 - eye.z) * (z + 0.5 - eye.z) <= sight * sight && clearPastHis(eye, new net.minecraft.world.phys.Vec3(x + 0.5, y + (openTop(x, y, z) ? 0.95 : 0.5), z + 0.5)) && seen(x, y, z);
+            a[i] = v ? (byte) 2 : (byte) 1; return v; }
+        /** A block or lava with open air over it, his eye above it: he sees its top, as a player sees a floor or a lava sea. Aimed at its middle the ray ran through the floor or the lava beside it: a lava sea past a few blocks read as unseen netherrack, legs were planned over it and each look failed ("the floor under 76,32,57 still unseen", the search again elsewhere; rehearsal 12-16 12:20:44-12:21:23, stage 2470); a flat floor 12 off read as unseen ("into ground he hasn't seen at 12707,64,8122 (its floor unseen)", a look and the plan again, stage 1329). */
+        private boolean openTop(int x, int y, int z) { LevelChunk c = chunk(x, z); if (c == null || eye.y <= y + 1) return false; BlockPos p = new BlockPos(x, y, z); return !c.getBlockState(p).isAir() && c.getBlockState(p.above()).isAir(); }
         /** Perception.clear, his own blocks seen past: the bridge or floor he put down over the void hid the cavern under it from the middle of it, so the cavern read as rock and legs were planned standing in mid-air (live 11-08: reviews 55, 127, 128, 165, 167; stage 1047). He put them there over open air; he knows what's behind them. */
         boolean clearPastHis(net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to) {
             BlockPos fromCell = BlockPos.containing(from), toCell = BlockPos.containing(to); int[] leaves = {0};
@@ -501,6 +525,7 @@ public final class NetherRoute {
         }
         double minRate() { return Math.min(com.claudemod.entity.life.Weights.w("netherroute.hits_s_warped", 0.001), com.claudemod.entity.life.Weights.w("netherroute.hits_s_wastes", 0.003)); }
         /** One expected hit (a hoglin's, through his armor) at his health and food now, the rods and pearls on him in its death price: a few seconds fed and whole, most of an hour at 5 HP with nothing to eat. */
+        double lavaDeath = -1; double lavaDeathS() { if (lavaDeath < 0) lavaDeath = com.claudemod.entity.life.Decide.lavaDeathS(g); return lavaDeath; } // (his death in lava with all he has, once a search)
         double hitS() { if (hitS < 0) hitS = com.claudemod.entity.life.Decide.hpS(g, 0, 1, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Weights.w("netherroute.hit_hp", 6))); return hitS; }
         /** Seconds to dig it with the best tool on him, -1 never (bedrock, lava, a block entity, nothing that takes it). */
         double dig(int x, int y, int z) {
@@ -538,7 +563,7 @@ public final class NetherRoute {
             boolean flat = Math.abs(dy) <= 3;
             int prevPy = y; double hits = 0, blazeS = 0, stepS = len * WALK / Math.max(1, steps);
             for (int i = 1; i <= steps; i++) {
-                boolean dugHere = false;
+                boolean dugHere = false, crossed = false;
                 double f = (double) i / steps;
                 int px = (int) Math.floor(x + 0.5 + (cx - x) * f), pz = (int) Math.floor(z + 0.5 + (cz - z) * f);
                 int py = dy > 0 ? Math.min(ny, y + (int) Math.ceil(dy * Math.min(1.0, f * 1.5))) : dy < 0 ? (int) Math.round(y + dy * f) : y; // (going up: the climb early, at the wall; going down: an even slope)
@@ -554,11 +579,11 @@ public final class NetherRoute {
                     if (!solid(px, py - 1, pz)) {
                         int k = 1; boolean lavaUnder = false;
                         while (k <= 6 && !solid(px, py - k, pz)) { if (lava(bs(px, py - k, pz))) { lavaUnder = true; break; } k++; }
-                        if (lavaUnder) { sec += 6 * PUT + LAVA_RISK; puts += 6; } // (over lava: a piece of highway, 4 wide and its 2 rails (ActionPath.crossingTasks), and a knock off it is death)
+                        if (lavaUnder) { sec += 2 * com.claudemod.entity.life.Weights.w("netherroute.cross_put_s", 0.5) + com.claudemod.entity.life.Weights.w("netherroute.cross_fall_per_block", 0.0002) * lavaDeathS(); puts += 2; crossed = true; } // (over lava: the 2-wide line the walker lays (ActionPath.tasks; a highway piece only with its blocks and 32 more on him), kept, never taken back up: a row a second, live 12-14 21:22:45-49; a knock off it his death in lava with all he has, at a tenth of the 1-wide loose block's chance Highway prices (highway.gap_fall_per_cell): a knock sideways lands on the bridge. It was 6 blocks at 5.4 s each and 2.5 s, the highway piece at a litter put's price: a 25-block crossing past the 52 on him, never planned at any budget, and his diamond set lost across 29 blocks of lava, rehearsal 12-16 12:20:39-12:21:39; stage 2470)
                         else if (k > 6) { sec += PUT + 1.0; puts++; } // (nothing under it for 6+: in the Nether a fall that far is lava or death, a careful bridge)
                         else if (k > 3 || i == steps) { sec += PUT; puts++; } // (a drop of 3 or less is walked down)
                     }
-                    for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) if (lava(bs(px + d.getStepX(), py, pz + d.getStepZ())) || lava(bs(px + d.getStepX(), py - 1, pz + d.getStepZ()))) { sec += SHORE_RISK; break; } // (lava beside the way: slower, careful steps)
+                    if (!crossed) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) if (lava(bs(px + d.getStepX(), py, pz + d.getStepZ())) || lava(bs(px + d.getStepX(), py - 1, pz + d.getStepZ()))) { sec += SHORE_RISK; break; } // (lava beside the way: slower, careful steps; a crossing's are in its own price)
                 }
             }
             if (dy > 1 && digs == 0) puts += dy - 1; // (nothing cut for the climb: a pillar, one block a step up)

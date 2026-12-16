@@ -718,6 +718,7 @@ public class WorkGoal extends Goal {
             if (current == null) return;
         }
         com.claudemod.entity.nav.Route.step(g); // (his trail: the legs he walks through)
+        com.claudemod.entity.nav.NetherRoute.tickPending(g); // (his pile walk's search on as he takes the straight line: routeOut)
         ticks++;
         maybeStandUp();
         if (landCover > 0 && (g.onGround() || g.isInWater())) { int since = g.tickCount - landCover; landCover = 0;
@@ -1158,7 +1159,12 @@ public class WorkGoal extends Goal {
         java.util.List<Task> legs; com.claudemod.entity.nav.NetherRoute.capped = true; com.claudemod.entity.nav.NetherRoute.sliced = true; try { legs = com.claudemod.entity.nav.Route.expand(g, level(), t.pos(), t.within()); } finally { com.claudemod.entity.nav.NetherRoute.capped = false; com.claudemod.entity.nav.NetherRoute.sliced = false; }
         if (legs == com.claudemod.entity.nav.Route.PENDING) { // (its Nether search a slice a tick, ~15 ms: he stands and thinks; the whole search in one tick froze the server 2.3-3.7 s, rehearsal 12-16 08:48, stage 2469)
             if (!t.pos().equals(routeWait)) { routeWait = t.pos().immutable(); routeWaitTick = g.tickCount; }
-            if (g.tickCount - routeWaitTick <= 20 * 10 && g.tickCount >= routeWaitTick) { g.getNavigation().stop(); return false; }
+            if (g.tickCount - routeWaitTick <= 20 * 10 && g.tickCount >= routeWaitTick) {
+                var pile = com.claudemod.entity.life.DeathLog.ticking(g, (ServerLevel) g.level()); BlockPos s = pile != null && pile.at.closerThan(t.pos(), 8) ? straightStep(t.pos()) : null;
+                if (s != null) { // his pile's clock running: the straight line meanwhile, digging and bridging as he goes, the search on a slice a tick, its plan his at the walk's next ask (Day to Day 12-16, rehearsal r9e-1 12:20-12:21: he stood in plans while his diamond set's clock ran out; stage 2470)
+                    com.claudemod.entity.nav.NetherRoute.onTheWay(g, t.pos()); digTo(s); g.tasks.addFirst(new Task.GoTo(t.pos(), t.within())); g.tasks.addFirst(new Task.GoTo(s, 1.5)); routeWait = null;
+                    exitWhy = "its route still searched, his pile's clock running: the straight line meanwhile, to " + s.toShortString() + " (WorkGoal.routeOut)"; return true; }
+                g.getNavigation().stop(); return false; }
             com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {}: its route still searched after {} s: the walker's alone (WorkGoal.routeOut)", t.pos().toShortString(), (g.tickCount - routeWaitTick) / 20); routeWait = null; return false; }
         routeWait = null; // (a time cap on his walks' Nether searches, stage 1430)
         if (legs == null || com.claudemod.entity.nav.Route.walkerTakes(legs)) { if (legs == null && Math.sqrt(t.pos().distSqr(g.blockPosition())) > 28) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ({} off): Route gave no legs, the walker's alone (WorkGoal.routeOut)", t.pos().toShortString(), (int) Math.sqrt(t.pos().distSqr(g.blockPosition()))); return false; } // (live 06:04 11-12 a cod trip 46 off and 45 up from his mine went to the walker's straight cuts into the rock with no route line: which return, logged first)
@@ -1168,6 +1174,9 @@ public class WorkGoal extends Goal {
         exitWhy = "split into " + legs.size() + " legs of his route, walked next, queued by " + com.claudemod.entity.ClaudeEntity.originOf(t) + " (WorkGoal.routeOut)"; // (who sent him: a mine-door walk pushed in front of a salmon search at dusk came from nowhere in the log, live 09:37:40 11-08, review 295) (the walk line said "ended at once ... why null": the reviewer read every long walk as refused, 05:53-06:17 11-05, REVIEW-103/203)
         return true;
     }
+
+    /** A step of the straight line toward a walk's goal: 6 across toward it (less near it) at his own height; null within 8 of it. His walker makes it, digging and bridging as it goes. */
+    private BlockPos straightStep(BlockPos goal) { BlockPos me = g.blockPosition(); double dx = goal.getX() - me.getX(), dz = goal.getZ() - me.getZ(), d = Math.hypot(dx, dz); if (d < 8) return null; double k = Math.min(6, d - 4) / d; return new BlockPos(me.getX() + (int) Math.round(dx * k), me.getY(), me.getZ() + (int) Math.round(dz * k)); }
 
     /** The search's budget for a walk: 3000, and 400 more a block of climb past 4 (a 23-up climb out of a lava-sea ledge ran out at 3000 on the cheaper ways round: "no way at all", World 15 22:38). */
     private static int climbBudget(BlockPos from, BlockPos to) { return 3000 + 400 * Math.max(0, to.getY() - from.getY() - 4); }

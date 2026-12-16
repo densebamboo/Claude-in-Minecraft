@@ -11608,7 +11608,7 @@ public final class ClaudeBodyTest {
             case 2395: return st2395(stage, t, c, h, level, mock);
             case 2396: return st2396(stage, t, c, h, level, mock);
             case 2397: return st2397(stage, t, c, h, level, mock);
-            case 2398: case 2399: case 2460: case 2461: case 2462: case 2463: case 2464: case 2465: case 2468: case 2469: return TripStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2398: case 2399: case 2460: case 2461: case 2462: case 2463: case 2464: case 2465: case 2468: case 2469: case 2470: return TripStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2392: return st2392(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);
@@ -12332,12 +12332,12 @@ public final class ClaudeBodyTest {
         return true;
     }
     // ---- World 15's real Nether (testdata from the live save, 2026-11-01 00:55; tools/mca_extract.py cut the boxes): the fortress-reach stages 536-538 ----
-    private record W15(int x0, int y0, int z0, int x1, int y1, int z1, net.minecraft.world.level.block.state.BlockState[] pal, short[] arr) {
+    record W15(int x0, int y0, int z0, int x1, int y1, int z1, net.minecraft.world.level.block.state.BlockState[] pal, short[] arr) {
         net.minecraft.world.level.block.state.BlockState at(int x, int y, int z) { return pal[arr[((x - x0) * (z1 - z0 + 1) + (z - z0)) * (y1 - y0 + 1) + (y - y0)] & 0xffff]; }
     }
     private static final java.util.Map<String, W15> W15S = new java.util.HashMap<>();
     /** A box of World 15's Nether: its bounds, its block states, the cells (x, z, y order). */
-    private static W15 w15(ServerLevel level, String name) {
+    static W15 w15(ServerLevel level, String name) {
         return W15S.computeIfAbsent(name, k -> {
             try (var in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(ClaudeBodyTest.class.getResourceAsStream("/claude_testterrain/" + k + ".gz"))))) {
                 String[] b = w15Line(in).trim().split(" "); int n = Integer.parseInt(w15Line(in).trim());
@@ -12353,7 +12353,7 @@ public final class ClaudeBodyTest {
     }
     private static String w15Line(java.io.DataInputStream in) throws java.io.IOException { StringBuilder sb = new StringBuilder(); int ch; while ((ch = in.read()) != '\n' && ch >= 0) sb.append((char) ch); return sb.toString(); }
     /** One x slice of the box into the test Nether at its real coordinates, walled and roofed with bedrock (the save's land past its edges plays no part). True once it's all in. */
-    private static boolean w15Slice(ServerLevel nether, W15 w, int i) {
+    static boolean w15Slice(ServerLevel nether, W15 w, int i) {
         int x = w.x0() - 1 + i; if (x > w.x1() + 1) return true;
         for (int z = w.z0() - 1; z <= w.z1() + 1; z++) for (int y = w.y0(); y <= w.y1() + 1; y++) {
             boolean wall = x < w.x0() || x > w.x1() || z < w.z0() || z > w.z1() || y > w.y1();

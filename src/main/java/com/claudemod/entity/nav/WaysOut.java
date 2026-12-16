@@ -132,7 +132,7 @@ public final class WaysOut {
 
     // ---- rock ----
     /** Seconds for a dig of the rock at that height with the pick he digs rock with (a stone one before a better: equipBestTool), his aim with it. He can't see it: stone, deepslate under 0. */
-    static double rockS(ClaudeEntity g, int y) {
+    public static double rockS(ClaudeEntity g, int y) {
         boolean stone = g.inventory.count(x -> x.is(Items.STONE_PICKAXE)) > 0; double speed = 1;
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i); if (it.getItem() instanceof net.minecraft.world.item.PickaxeItem && (!stone || it.is(Items.STONE_PICKAXE))) speed = Math.max(speed, it.getDestroySpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())); }
         return Math.ceil((y < 0 ? 3.0 : 1.5) * (speed > 1 ? 30 : 100) / speed) / 20.0 + w("ways.dig_aim_s", 0.15);
@@ -168,8 +168,8 @@ public final class WaysOut {
             for (Direction dd : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(dd).above(dy); if (!dist.containsKey(n) && stands(level, n)) { dist.put(n, d + 1); q.add(n); } } }
         return best;
     }
-    /** Where he has stood on dry ground under the open sky, off his trail. */
-    private static List<BlockPos> dryCells(ClaudeEntity g, ServerLevel level) { List<BlockPos> out = new ArrayList<>(); for (BlockPos p : Route.trailIn(g, level.dimension().location().toString())) if (p.getY() >= level.getSeaLevel() && open(level, p)) out.add(p); return out; }
+    /** Where he has stood on dry ground under the open sky, off his trail. Ice is a lake's lid, no land to come up under (rehearsed 12-15 20:13:36: "to under the land he walked at 366, 63, -250", 10 of water under it, five goes in 95 s; stage 2441). */
+    private static List<BlockPos> dryCells(ClaudeEntity g, ServerLevel level) { List<BlockPos> out = new ArrayList<>(); for (BlockPos p : Route.trailIn(g, level.dimension().location().toString())) if (p.getY() >= level.getSeaLevel() && open(level, p) && !(loaded(level, p) && level.getBlockState(p.below()).is(net.minecraft.tags.BlockTags.ICE))) out.add(p); return out; }
     private static boolean known(ClaudeEntity g, ServerLevel level, int x, int z, List<BlockPos> dry) { for (BlockPos p : dry) if (Math.abs(p.getX() - x) <= 1 && Math.abs(p.getZ() - z) <= 1) return true; return false; }
     /** The nearest of them, across; null: none within that. */
     public static BlockPos dryLand(ClaudeEntity g, ServerLevel level, BlockPos at, double within) {

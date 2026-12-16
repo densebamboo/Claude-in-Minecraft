@@ -9964,6 +9964,18 @@ public final class ClaudeLife {
                 : allNooks(g).stream().anyMatch(n -> n.tableCell().equals(q)))); // (his nook's table far off in an unloaded chunk still stands: remembered by its role, the one cell whose kind he knows unseen; live 13:00:50 11-11 the nook table 274 off was skipped and the branch got a table for good, stage 868)
     }
 
+    /** A table or an empty furnace of his left down a cave: the way back to it against making it again. On the land, at his base and in his mine it comes back up whatever the way (the user: nothing of his left standing about). Rehearsed 12-15 20:11:05: off his shaft's foot for a table 18 off, no way to it, 33 s; he had 23 logs on him (stage 2443). */
+    private static boolean backForStation(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        boolean table = level.getBlockState(p).is(Blocks.CRAFTING_TABLE); var be = level.getBlockEntity(p);
+        if (!table && !(be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f && f.isEmpty()) || java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(d -> level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p.relative(d)) > 0) || baseArea(g, p) || inHisMine(g, p) || touchesMine(g, p)) return true;
+        var way = g.getNavigation().createPath(p, 2); int r = way != null && way.canReach() ? way.getNodeCount() : Integer.MAX_VALUE; double back = 2.0 * r / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("station.take_up_s", 1);
+        boolean stuff = table ? g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) * 4 + g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) >= 4 : g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.STONE_CRAFTING_MATERIALS)) >= 8;
+        double again = (stuff ? com.claudemod.entity.life.Weights.w("station.table_make_s", 5) : com.claudemod.entity.life.Weights.w("station.make_bare_s", 30)) + com.claudemod.entity.life.Weights.w("station.left_cave_s", 3);
+        var pick = com.claudemod.entity.life.Decide.choose(g, "station.back", "his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + ", down a cave", true, List.of(
+                r == Integer.MAX_VALUE ? com.claudemod.entity.life.Decide.Option.out("back for it", "no way to it on foot") : com.claudemod.entity.life.Decide.Option.of("back for it", back, r + " blocks there and back"),
+                com.claudemod.entity.life.Decide.Option.of("left there", again, stuff ? "another made from what's on him" : "nothing on him to make another")));
+        return pick == null || pick.name().equals("back for it");
+    }
     /** Moving on (his next walk takes him away): pick up the temporary workstations he's leaving behind. */
     private static void pickUpTempStations(ClaudeEntity g, ServerLevel level) {
         g.tempStations.removeIf(p -> {
@@ -10020,6 +10032,7 @@ public final class ClaudeLife {
                 boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry())) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
                 if (mobsBy) continue;
                 g.attempts.any.put(p, g.tickCount); // one go at it every 5 minutes (it may be somewhere he can't get to)
+                if (!backForStation(g, level, p)) continue;
                 refillNotch(g, p, true); // after the pickup: the fill first went in over the station's drop and the sweep skipped it inside the block (live 11:58 11-09, review 41: stage 1263)
                 g.tasks.addFirst(new Task.Pickup(60));
                 g.tasks.addFirst(new Task.Break(p)); // Break walks over to it

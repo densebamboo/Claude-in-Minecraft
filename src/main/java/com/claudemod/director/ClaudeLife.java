@@ -515,7 +515,7 @@ public final class ClaudeLife {
             g.recoverPending = false;
             g.justRespawned = false;
             clearTasks(g);
-            g.skillQueue.clear();
+            g.skillQueue.clear(); runAsksDropped(g); // (the run's food went out with it: "asked 38 s ago, this is what came of it", rehearsed 12-15 21:14:39; stage 2449)
             g.skillQueue.add(new Skills.Step("recover_drops", "", 1));
             if (!com.claudemod.director.ClaudeLife.dayHere(((ServerLevel) g.level()))) g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); // the night respawn's shelter goes back in ahead of the pile: the clear above took it out, and he went for logs in the dark with nothing (live 01:12-01:18 11-08, dead twice)
             { BlockPos sb = g.getRespawnPosition(); ServerLevel lv0 = ((ServerLevel) g.level()); // back at his bed: it's made safe before he goes (lit, walled from the dark), the drops after
@@ -2209,9 +2209,7 @@ public final class ClaudeLife {
                 String animal = "pig".equals(animal0) && level.dimensionType().ultraWarm() ? "hoglin" : animal0; // the Nether's pork
                 if (animal != null) {
                     { String nh = netherAnimal(g, level, st, animal, target); if (nh != null) return nh; }
-                    if (g.getHealth() > 6) { String no = null; boolean upTop0 = level.canSeeSky(g.blockPosition()) || g.getBlockY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8;
-                        if (no == null && !com.claudemod.director.ClaudeLife.dayHere(level) && g.getArmorValue() < 10 && !upTop0) no = "failed: it's night and I'm down my mine with no armor; the hunt waits for first light (out the top in the dark is where the skeletons are)"; if (no == null && !upTop0) no = searchNightNo(g, level); /* (armored too: the search up there priced before the climb, stage 1899) */
-                        if (no != null) return no; } // (any hunt, fish too: up his stairs at night for salmon, a skeleton at the top shot him dead; starving at 6 or under still goes)
+                    { String no = huntNightNo(g, level); if (no != null) return no; } // (any hunt, fish too: up his stairs at night for salmon, a skeleton at the top shot him dead; starving at 6 or under still goes)
                     { int before0 = g.tasks.size(); BlockPos mouth0 = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : !g.mineSpine.isEmpty() ? g.mineSpine.get(0) : g.stairStart; if ((mouth0 == null || mouth0.distSqr(g.blockPosition()) > 4 * 4) && level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) > g.getBlockY() + 3 && g.mineFace != null && (inHisMine(g, g.blockPosition()) || g.mineSpine.stream().anyMatch(sp -> sp.distSqr(g.blockPosition()) <= 48 * 48)) && routeOutOfMine(g, level) && g.tasks.size() > before0) { g.skillQueue.addFirst(st); return "heading up my stairs and out of the mine for " + animal; } } // (only when the route out added steps: at his entrance under the arch it added none and this ran six times a second) // (only down his mine: 270 blocks off in his night hole this sent him for the mine's entrance) // (down his mine, the animals are up top: out by his own stairs, not 15 new steps cut up through the rock)
                     var area = new net.minecraft.world.phys.AABB(g.blockPosition()).minmax(new net.minecraft.world.phys.AABB(theirOr(g, player))).inflate(48);
                     { String fishT = target.replace("raw_", "").replace("cooked_", ""); // the kit's pick is a rod at the water: the fish skill, not a hunt for fish in view (D2D food major 11-10: no rod option, 47 min after cows)
@@ -3310,6 +3308,7 @@ public final class ClaudeLife {
                 return "walking off to explore";
             }
             case "shelter": { // cover, now: a tower out of reach with a lid, or two down and a block over his head; he waits it out in there
+                if (st.target().equals("heal")) return healHere(g, st);
                 { String mine = shelterInMine(g, level); if (mine != null) { // his own mine close by: in there, never a hole beside it
                     long tod = level.getDayTime() % 24000;
                     boolean duskHold = tod >= 11600 && tod < 12500 && com.claudemod.entity.life.Decide.roamsOut(g) && nightGearNo(g, level, g.blueprint.outside(), false) != null;
@@ -4415,18 +4414,7 @@ public final class ClaudeLife {
                 com.claudemod.entity.life.TripPlan.aim(g, dn);
                 { String wj = dn == null || dn.dim.equals(dimHere) ? null : pileWithJob(g, dn); if (wj != null) return wj; } // (a frozen pile his job's trip goes to anyway: with that trip, before a run of its own; stage 1691)
                 if (dn != null && !(dn.dim.equals(dimHere) && level.isPositionEntityTicking(dn.at))) { // the pile's chunk not loaded (the other dimension, or far off): its 5-min despawn clock is stopped, so no going back unready to the place that killed him (World 15 12:40: back into the fortress with 0 meals, no pick, 0 blocks, fireballed)
-                    var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)
-                    ClaudeMod.LOGGER.info("[Claude decide] {} (Decide.runKit)", kit.why());
-                    Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
-                    if (!kit.first().isEmpty() && tried != null && nowT - tried <= 20 * 600 && nowT >= tried && recoverGearFor(g, dn)) { // (its needs queued in the last 10 min and still not met: a refusal with its cause for the planner, never the run without them; the cooldown sent him ungeared into piglins at 20:49, World 17)
-                        java.util.List<String> names = stepNames(kit.first());
-                        return "failed: the run to my things at " + dn.at.toShortString() + " still needs " + String.join(" and ", names) + " first, tried " + (nowT - tried) / 20 + " s ago and not got (" + kit.why() + ")"; }
-                    if (!kit.first().isEmpty()) {
-                        runFoodAsked(g, kit.first()); g.attempts.counters.put("recoverGear", nowT); g.attempts.counters.put("recoverGearAt", dn.at.hashCode()); // (one go at it every 10 min: a step he can't finish never holds the pile up for good)
-                        g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); for (int i = kit.first().size() - 1; i >= 0; i--) g.skillQueue.addFirst(kit.first().get(i));
-                        java.util.List<String> names = stepNames(kit.first());
-                        return "my things at " + dn.at.toShortString() + " keep while nobody's near them; first " + String.join(", then ", names) + ", then straight back for them (" + kit.why() + ")";
-                    }
+                    { String prep = runPrep(g, level, dn); if (prep != null) return prep; }
                     if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && dn.dim.equals(dimHere)) { String dark = nightOutsideNo(g, level, dn.at, -1, false); if (dark != null) return dark; } // its clock stopped, the run out over open ground waits on the night, priced (live 11:02 11-28: respawned in his lit nook at night, naked, off at once on the 3786-block run; stage 1801)
                 }
                 if (dn != null && !dn.dim.equals(dimHere)) {
@@ -7291,6 +7279,11 @@ public final class ClaudeLife {
 
     /** The night rule for a search for animals, priced go now against first light (nightOutsideNo): asked up top over him, where the search is, the rock or torchlight where he stands passing nothing, and with the user's rule whole (iron or better chestplate and sword, and food). Live 14:59 12-05: asked at his feet down his mine it read "under ground", and past the early game a chestplate with a stone sword read "geared": up his stairs on a cow search with 4 meals, 14 arrows, 20 -> 6 HP, no cow, starving by 15:12 (stage 1899). The kit's food, collect and the kit check all ask this one. */
     public static String searchNightNo(ClaudeEntity g, ServerLevel level) { return nightOutsideNo(g, level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition()), com.claudemod.entity.life.Weights.w("kit.search_s", 120), false, true); }
+    /** A hunt up on the land from under the ground in the dark: why not now, as collect answers it and the kit prices it; null: go. (Armored too: the search up there priced before the climb, stage 1899.) */
+    public static String huntNightNo(ClaudeEntity g, ServerLevel level) {
+        if (g.getHealth() <= 6 || level.canSeeSky(g.blockPosition()) || g.getBlockY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8) return null;
+        return !dayHere(level) && g.getArmorValue() < 10 ? "failed: it's night and I'm under the ground in " + (g.getArmorValue() == 0 ? "no armor" : "armor " + g.getArmorValue()) + "; the hunt waits for first light (out the top in the dark is where the skeletons are)" : searchNightNo(g, level);
+    }
     /** The night rule for wood: where he stands, then up top over him, where the trees are (collect's own check; packing asks it too). */
     /** nightOutsideNo for a trip out for wood, with the user's rule whole (iron or better chestplate and sword, and food, or a lit place): "past the early game" is about holes and passes no trip. Live 15:42 12-05: a chestplate and a stone sword, 95 blocks out for logs at night, four stray arrows in 18 s (stage 1900). */
     static String nightJobNo(ClaudeEntity g, ServerLevel level, BlockPos at) { return nightOutsideNo(g, level, at, -1, true, true); }
@@ -9659,7 +9652,7 @@ public final class ClaudeLife {
     static boolean runPrepPending(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
         Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
         if (tried == null || nowT < tried || nowT - tried > 20 * 600 || dn.dim.equals(level.dimension().location().getPath()) && level.isPositionEntityTicking(dn.at)) return false;
-        var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); if (kit.first().isEmpty()) return false;
+        var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); if (kit.first().isEmpty() || !runRest(g, kit.first()).isEmpty() || com.claudemod.entity.life.Decide.runWithout(g, kit, false)) return false;
         nookSay(g, "runPrepPending", "[Claude plan] his things at " + dn.at.toShortString() + ": the run's prep asked " + (nowT - tried) / 20 + " s ago and not got (" + kit.first().size() + " step(s)): the plan's to make, not the pile-first rule's (ClaudeLife.runPrepPending)");
         return true;
     }
@@ -10684,8 +10677,53 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] {} meal(s) left partway through {} {}: the dig waits ({} task(s) set aside), the food first: {} (ClaudeLife.tripFoodCheck)", Kit.food(g), g.lastStep.skill(), g.lastStep.target(), n, r);
     }
 
-    /** The run's food asked for: once in 10 min, then the run on with what came of it (Decide.runKit), never held up by a lake with no fish. */
-    private static void runFoodAsked(ClaudeEntity g, List<Skills.Step> first) { if (first.stream().anyMatch(s -> s.skill().equals("obtain") && !s.target().contains("pickaxe"))) { g.attempts.counters.put("runFoodAsk", g.getServer() == null ? g.tickCount : g.getServer().getTickCount()); g.attempts.counters.put("runFoodAskUnder", upTop(g, (ServerLevel) g.level()) ? 0 : 1); } }
+    private static int serverT(ClaudeEntity g) { return g.getServer() == null ? g.tickCount : g.getServer().getTickCount(); }
+    /** The needs of the run back to that pile, asked for before it (the step's answer, the needs and the run in his queue), or null: on with it. (Its own method: runSkill0 is at Java's 64 KB a method.) */
+    private static String runPrep(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
+        g.attempts.counters.remove("runAsk:queued"); // (recover_drops in hand: its prep is over, got or not)
+        var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)
+        ClaudeMod.LOGGER.info("[Claude decide] {} (Decide.runKit)", kit.why());
+        Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
+        boolean asked = !kit.first().isEmpty() && tried != null && nowT - tried <= 20 * 600 && nowT >= tried && recoverGearFor(g, dn);
+        var ask = asked ? runRest(g, kit.first()) : kit.first();
+        if (asked && ask.isEmpty() && !com.claudemod.entity.life.Decide.runWithout(g, kit, true)) { // (its needs queued in the last 10 min and still not met: on without them where that's cheaper than the wait (Decide.runWithout), else a refusal with its cause for the planner; the cooldown sent him ungeared into piglins at 20:49, World 17)
+            java.util.List<String> names = stepNames(kit.first());
+            return "failed: the run to my things at " + dn.at.toShortString() + " still needs " + String.join(" and ", names) + " first, tried " + (nowT - tried) / 20 + " s ago and not got (" + kit.why() + ")"; }
+        if (!ask.isEmpty()) {
+            runAsked(g, ask); g.attempts.counters.put("recoverGear", nowT); g.attempts.counters.put("recoverGearAt", dn.at.hashCode()); g.attempts.counters.put("runAsk:queued", nowT); // (one go at it every 10 min: a step he can't finish never holds the pile up for good)
+            g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); for (int i = ask.size() - 1; i >= 0; i--) g.skillQueue.addFirst(ask.get(i));
+            java.util.List<String> names = stepNames(ask);
+            return "my things at " + dn.at.toShortString() + " keep while nobody's near them; first " + String.join(", then ", names) + ", then straight back for them (" + kit.why() + ")";
+        }
+        return null;
+    }
+    /** shelter heal, the run to his pile's own step (Decide.runKit): shut in where he stands till what's in him and on him has healed him, day or night. */
+    private static String healHere(ClaudeEntity g, Skills.Step st) {
+        if (g.getHealth() >= com.claudemod.entity.life.Weights.w("cover.heal_to_hp", 18) || g.getFoodData().getFoodLevel() < 18 && foodToEat(g, true) == null) return "done: health " + (int) g.getHealth();
+        g.lastStep = st; return g.shelter() ? "shutting myself in here to heal first" : "done: no cover here (" + g.noCoverWhyNow() + "): healing on the way";
+    }
+    private static String runAskKey(ClaudeEntity g, Skills.Step s) { return "runAsk:" + s.skill() + " " + s.target() + (s.target().equals("heal") ? " at " + (int) g.getHealth() : ""); } // (healing broken off higher than it began got somewhere: asked again)
+    private static boolean runFoodStep(Skills.Step s) { return s.skill().equals("obtain") && !s.target().contains("pickaxe"); }
+    /** The run's needs not asked for in the last 10 min; its food by the food's own memory, the one its price reads (runFoodNo): asked for at night under the ground, it's asked again by day or up top. The step's own 10 min answered the price's "food first" with "tried 61 s ago and not got", and the pile waited (stage 2454 in a batch, 12-15 23:09:39). */
+    private static List<Skills.Step> runAsk(ClaudeEntity g, List<Skills.Step> first) { return first.stream().filter(s0 -> { if (runFoodStep(s0)) return runFoodNo(g, (ServerLevel) g.level()) == null; Integer a = g.attempts.counters.get(runAskKey(g, s0)); return a == null || serverT(g) < a || serverT(g) - a >= 20 * 600; }).toList(); }
+    /** Of them, shutting himself in, and its food once that can be asked again: never held back by another need asked for and not got (5 HP and nothing to eat, "still needs obtain cooked_cod first, tried 40 s ago" led nowhere; stages 2453, 2454). */
+    private static List<Skills.Step> runRest(ClaudeEntity g, List<Skills.Step> first) { return runAsk(g, first.stream().filter(s0 -> s0.skill().equals("shelter") || runFoodStep(s0)).toList()); }
+    /** The run's needs asked for: each once in 10 min, then the run on with what came of it, never held up by a lake with no fish or a pick with no wood. Its food with where and when it was asked (runFoodNo). */
+    private static void runAsked(ClaudeEntity g, List<Skills.Step> first) { ServerLevel level = (ServerLevel) g.level();
+        for (var s : first) { g.attempts.counters.put(runAskKey(g, s), serverT(g)); if (runFoodStep(s)) { g.attempts.counters.put("runFoodAsk", serverT(g)); g.attempts.counters.put("runFoodAskUnder", (upTop(g, level) ? 0 : 1) + (dayHere(level) ? 0 : 2)); } } }
+    /** The run's asks forgotten: thrown out of his queue before he got to them. */
+    /** The run's own prep (runPrep's asks, queued in the last 10 min) still ahead of its recover_drops in his queue: no pile is walked to yet. shortcut: the mark comes off in runPrep only, so a recover_drops begun with its pile's chunk loaded leaves it up its 10 min (queued again behind another step in that time, the re-aim waits); off at recover_drops' own start once runSkill0 has the room. */
+    public static boolean runPrepAhead(ClaudeEntity g) {
+        Integer a = g.attempts.counters.get("runAsk:queued"); boolean ahead = a != null && serverT(g) >= a && serverT(g) - a < 20 * 600 && (g.lastStep == null || !g.lastStep.skill().equals("recover_drops")) && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"));
+        if (ahead && g.tickCount % 600 == 3) ClaudeMod.LOGGER.info("[Claude trip] the run's plan not made again now: its prep is in hand ({}), its recover_drops behind it (ClaudeLife.runPrepAhead)", g.lastStep == null ? "nothing yet" : g.lastStep.skill() + " " + g.lastStep.target());
+        return ahead;
+    }
+    private static void runAsksDropped(ClaudeEntity g) { g.attempts.counters.keySet().removeIf(k -> k.startsWith("runAsk:") || k.equals("runFoodAsk") || k.equals("recoverGear")); }
+    /** Why the run's food isn't asked for again: asked for in the last 10 min, and nothing about it changed since (up on the land where the food is, or day). Null: ask. */
+    public static String runFoodNo(ClaudeEntity g, ServerLevel level) {
+        Integer at = g.attempts.counters.get("runFoodAsk"); int now = serverT(g), was = g.attempts.counters.getOrDefault("runFoodAskUnder", 0);
+        return at == null || now < at || now - at >= 20 * 600 || (was & 1) != 0 && upTop(g, level) || (was & 2) != 0 && dayHere(level) ? null : "asked for " + (now - at) / 20 + " s ago, this is what came of it";
+    }
     /** On the land or in his house on it, where the food is: under the sky, or above the sea's level (a cave high in a hill counts too). */
     private static boolean upTop(ClaudeEntity g, ServerLevel level) { return level.canSeeSky(g.blockPosition().above()) || g.getBlockY() >= level.getSeaLevel(); }
     /** Up out of the ground on the run back to his pile: its needs asked again up here, where the food and his chests are, not at the portal down a cave. */
@@ -10694,7 +10732,6 @@ public final class ClaudeLife {
         if (!upTop(g, level)) { g.attempts.counters.put("runUnder", g.tickCount); return; }
         if (g.tickCount - g.attempts.counters.getOrDefault("runUnder", -100000) > 40) return; // (just up out of it)
         if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Shaft) { g.attempts.counters.put("runUnder", g.tickCount); return; }
-        if (g.attempts.counters.getOrDefault("runFoodAskUnder", 0) == 1) { g.attempts.counters.remove("runFoodAsk"); g.attempts.counters.remove("runFoodAskUnder"); } // (asked down there, where nothing came of it: up here is another answer. Rehearsed 12-15 14:33: in his house at his chest with 0 meals, "asked 2 min ago", off to the portal without)
         String r = gearFirst(g, level, g.lastStep, false); if (r == null) return;
         int n = g.tasks.size(); clearTasks(g); g.dropCurrent = true;
         ClaudeMod.LOGGER.info("[Claude life] up out of the ground at {} on the run to his pile: {} ({} task(s) set aside) (ClaudeLife.runNeedsUpTop)", g.blockPosition().toShortString(), r, n);
@@ -10702,9 +10739,11 @@ public final class ClaudeLife {
     private static String gearFirst(ClaudeEntity g, ServerLevel level, Skills.Step st, boolean full) {
         boolean hurt = g.getHealth() <= 8 && g.getFoodData().getFoodLevel() < 18 && foodToEat(g, true) == null && Kit.food(g) == 0
                 && g.skillQueue.stream().noneMatch(s -> s.skill().equals("obtain") && s.target().startsWith("cooked")); // health only comes back with food: that trip comes first, whatever was planned
-        if (!hurt && st.skill().equals("enter_portal") && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) { var dn0 = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // the run's needs again, as he is now at the portal: planned 10 min before at full health, he went in at 12 with no meal (live 03:36-03:46 12-06; stage 1928)
+        if (st.skill().equals("enter_portal") && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) { var dn0 = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // the run's needs again, as he is now at the portal: planned 10 min before at full health, he went in at 12 with no meal (live 03:36-03:46 12-06; stage 1928)
             var rk0 = dn0 == null || dn0.dim.equals(level.dimension().location().getPath()) ? null : com.claudemod.entity.life.Decide.runKit(g, level, dn0);
-            if (rk0 != null && !rk0.first().isEmpty()) { runFoodAsked(g, rk0.first()); g.skillQueue.addFirst(st); for (int i = rk0.first().size() - 1; i >= 0; i--) g.skillQueue.addFirst(rk0.first().get(i)); java.util.List<String> nm = new java.util.ArrayList<>(); for (var s0 : rk0.first()) nm.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target())); ClaudeMod.LOGGER.info("[Claude life] the portal on the run back to his pile: the run's needs first, as he is now: {} ({}) (ClaudeLife.gearFirst)", String.join(", ", nm), rk0.why()); return "the run back to my things needs " + String.join(" and ", nm) + " first, then the portal (" + rk0.why() + ")"; }
+            var ask = rk0 == null ? List.<Skills.Step>of() : runAsk(g, rk0.first()); // (asked for in the last 10 min and still not got: on without it. "obtain cooked_beef", "failed: it's night", the portal, "obtain cooked_beef", till the loop guard took the portal's step out, rehearsed 12-15 21:31:00; stages 2447, 2448)
+            if (ask.isEmpty() && rk0 != null && !rk0.first().isEmpty()) ClaudeMod.LOGGER.info("[Claude life] the portal on the run back to his pile: {} asked for and not got: on without (~{} s of risk as he is) (ClaudeLife.gearFirst)", String.join(", ", stepNames(rk0.first())), Math.round(rk0.goS()));
+            if (!ask.isEmpty()) { runAsked(g, ask); g.skillQueue.addFirst(st); for (int i = ask.size() - 1; i >= 0; i--) g.skillQueue.addFirst(ask.get(i)); java.util.List<String> nm = stepNames(ask); ClaudeMod.LOGGER.info("[Claude life] the portal on the run back to his pile: the run's needs first, as he is now: {} ({}) (ClaudeLife.gearFirst)", String.join(", ", nm), rk0.why()); return "the run back to my things needs " + String.join(" and ", nm) + " first, then the portal (" + rk0.why() + ")"; }
             nookSay(g, "pileRunKit", "[Claude life] the portal on the run back to his pile: its needs are the run's (Decide.runKit), not the trip kit's (ClaudeLife.gearFirst)"); return null; } // (the rehearsal of live 02:19 12-06's pile: the run kit made, "through my portal for them", then "kit first (missing 22 cooked_cod)", 8 min fishing for a 25-block run whose pile held 17 cooked cod; stage 1927)
         if (!hurt && g.currentTask instanceof Task.FurnaceTake) return null; // a side job while his batch cooks: no new trip, and the food the kit wants is that batch (the side job's strip mine went "kit first: missing 12 cooked_beef", stage 876)
         boolean upTop = g.getBlockY() >= level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 4;
@@ -11883,7 +11922,8 @@ public final class ClaudeLife {
         if (!underground(g, level)) return 0;
         BlockPos at = g.blockPosition(); MineBlueprint b = g.blueprint;
         BlockPos up = b != null && !b.isEmpty() && bpMode(g) && nookAttach(g, b, at) != null ? b.entrance : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
-        return 2 * routeDist(g, at, up) / com.claudemod.entity.life.Decide.sprint() + Math.max(0, up.getY() - at.getY()) * com.claudemod.entity.life.Weights.w("walk.stair_up_s", 0.45);
+        double s = 2 * routeDist(g, at, up) / com.claudemod.entity.life.Decide.sprint() + Math.max(0, up.getY() - at.getY()) * com.claudemod.entity.life.Weights.w("walk.stair_up_s", 0.45);
+        return b != null && up.equals(b.entrance) ? s : Math.max(s, com.claudemod.entity.nav.WaysOut.upAndBackS(g, level)); // (no stairs of his here: his trail or a shaft up, and down again; 60 up and back was "~48 s", it took 7 min with the fish, rehearsed 12-15 21:20)
     }
     private static boolean lavaSrc(ServerLevel level, BlockPos p) { var f = level.getFluidState(p); return f.is(net.minecraft.tags.FluidTags.LAVA) && f.isSource(); }
     private static boolean lavaAt(ServerLevel level, BlockPos p) { return level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA); }
@@ -14524,7 +14564,7 @@ public final class ClaudeLife {
     /** The run kit's 10-minute guard is the pile's whose prep was asked: another pile's ask is no refusal of this one (stage 2407). */
     static boolean recoverGearFor(ClaudeEntity g, com.claudemod.entity.life.DeathLog.Death dn) { Integer at = g.attempts.counters.get("recoverGearAt"); return at == null || at == dn.at.hashCode(); }
     /** "obtain stone_pickaxe", "gear_up run": a run's prep by name. */
-    static java.util.List<String> stepNames(java.util.List<Skills.Step> steps) { java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : steps) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target())); return names; }
+    public static java.util.List<String> stepNames(java.util.List<Skills.Step> steps) { java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : steps) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target())); return names; }
     /** A pending pile his plan goes to anyway (DeathLog.withJob): the three ways priced, and when the job's trip wins, recover_drops' answer; else null. Live 19:38:43 11-12: dead at the blaze spawner, the pile priced as a run of its own, naked, now, and written off while the rods trip went back to that spawner (stage 1691). */
     private static String pileWithJob(ClaudeEntity g, com.claudemod.entity.life.DeathLog.Death d0) {
         var job = com.claudemod.entity.life.DeathLog.withJob(g, d0); BlockPos site = job == null ? null : com.claudemod.entity.life.DeathLog.jobSite(g, d0);

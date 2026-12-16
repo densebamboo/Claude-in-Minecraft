@@ -473,7 +473,7 @@ public final class TempLedger {
             return true; }
         return eye.distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(e.pos)) <= com.claudemod.entity.goals.WorkGoal.BREAK_REACH && e.pos.equals(first);
     }
-    private static int handySaid = -100000;
+    private static int handySaid = -100000, underSaid = -100000;
 
     /**
      * He's setting off (a walk under way, or next in his queue) for somewhere 24+ past blocks of his he's done with, within 16 of
@@ -500,6 +500,9 @@ public final class TempLedger {
         Entry first = null;
         for (Entry e : book(g).values()) if (due.test(e) && (first == null || e.pos.distSqr(me) < first.pos.distSqr(me))) first = e;
         if (first == null) return false;
+        { double d = Math.sqrt(first.pos.distSqr(me)), back = 2 * d * Weights.w("ways.cave_cell_s", 0.8); // back through a cave for it and here again, priced: 16 back among the zombies for one cobblestone of his box, 19 -> 14 HP on the way to the portal (rehearsed 12-15 21:29:23; stage 2455)
+          if (com.claudemod.entity.nav.Route.under(g, level, first.pos) && !ClaudeLife.inHisMine(g, first.pos) && back + com.claudemod.entity.nav.WaysOut.caveS(g, level, back) > Weights.w("temp.back_under_s", 12)) {
+              if (g.tickCount - underSaid > 200 || g.tickCount < underSaid) { underSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude temp] setting off for {}: {} {} back through the caves, ~{} s there and here again: left (TempLedger.leaving)", to.toShortString(), first, (int) d, Math.round(back)); } return false; } }
         final BlockPos at = first.pos; List<Entry> batch = new ArrayList<>();
         for (Entry e : book(g).values()) if (e.pos.distSqr(at) <= 6 * 6 && due.test(e)) batch.add(e);
         batch.sort(Comparator.comparingInt((Entry e) -> -e.pos.getY())); // top down

@@ -1,0 +1,311 @@
+package com.claudemod.test;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.DeathLog;
+import com.claudemod.entity.life.PortalMap;
+import com.claudemod.entity.life.Skills.Step;
+import com.claudemod.entity.life.Task;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+
+/** Stages on what the run back to a pile in another world needs, and when it's asked (see CoverTest for how a class of stages is hooked up). */
+final class RunStages {
+    private RunStages() {}
+
+    private static final String[] RUN = {"recoverGear", "recoverGearAt", "runFoodAsk", "runFoodAskUnder", "runUnder"};
+    private static int refused; private static boolean food, wentOn; private static String saw = "";
+    private static boolean isFood(Step s) { return s != null && java.util.Set.of("obtain", "collect", "smelt", "fish", "gear_up").contains(s.skill()) && (s.skill().equals("fish") || s.skill().equals("gear_up") && s.target().equals("basic") || s.target().matches("(raw_|cooked_)?(beef|cod|salmon|porkchop|mutton|chicken|rabbit)")); }
+    private static String cut(Object o) { String s = String.valueOf(o); return s.length() > 260 ? s.substring(0, 260) : s; }
+
+    /** World 21's moment: his diamond kit in a pile ~21 s from his Nether portal, by the fortress he knows; him in iron with a gold piece, a diamond sword and a shield; his overworld portal at {@code ow}. */
+    private static void world21(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, BlockPos at, BlockPos ow) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos in = new BlockPos(14100, 60, 10400), pile = in.offset(95, 3, 0);
+        ClaudeBodyTest.hStart(c, h, level, mock, at); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getFoodData().setSaturation(2); for (String k : RUN) c.attempts.counters.remove(k); c.attempts.counters.keySet().removeIf(k -> k.startsWith("runAsk:"));
+        c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 64)}) c.getInventory().add(x);
+        c.playerGoal = "beat the ender dragon"; c.ironSetMade = true; c.lastStep = null; com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(12, 0, 62));
+        PortalMap.net(c).portals.clear(); PortalMap.note(c, PortalMap.OW, ow, "him", "lit"); PortalMap.note(c, PortalMap.NETHER, in, "him", "lit");
+        var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+        for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.DIAMOND_SWORD, Items.SHIELD, Items.BOW}) fell.add(new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(it)));
+        DeathLog.reset(c); DeathLog.died(c, nl, pile, fell); var dl = DeathLog.of(c); var d = dl.get(dl.size() - 1); d.threat = 3; d.hit = 8; com.claudemod.director.Kit.forgetFoodAsk(c);
+    }
+    private static void done(ClaudeEntity c, ServerLevel level, BlockPos at) {
+        PortalMap.net(c).portals.clear(); DeathLog.reset(c); c.ironSetMade = false; for (String k : RUN) c.attempts.counters.remove(k); c.attempts.counters.keySet().removeIf(k -> k.startsWith("runAsk:")); c.setLastDeathLocation(java.util.Optional.empty()); c.justRespawned = false; c.recoverPending = false;
+        ClaudeBodyTest.hEnd(c, level, at); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.TripPlan.aim(c, null); com.claudemod.entity.life.TripPlan.firstPile(c, level); // (world21's fortress off his book, his run's aim off; no pile on file now: his run's plan ends with them. Left on, the next stage's run was "re-aimed" from this one's pile in the middle of its prep; stage 1872 in a batch, 12-16 00:15:25)
+    }
+
+    /**
+     * World 21 rehearsed 12-15 21:18-21:31 (wip/reh-run1-0e98.log), his pile in the Nether, portal #7 170 off and 80 under the ground.
+     * 2446: up on the land at 20 HP, food 20, one cooked cod on him, a rod and a pond by him: "on as he is", and at the portal's level "needs obtain cooked_cod first
+     * (hunger 17, no meal)", 60 back up, fishing, 60 down, 7.5 min. Here: the food before he goes down, for the whole trip; with enough on him, straight on.
+     * 2447: at the portal's level by night, 20 HP, hunger 16, no meal, cows he knows of 60 over him: "needs obtain cooked_beef first", "failed: it's night and I'm down my mine",
+     * the portal again, the same need, in one second till the loop guard dropped the portal's step. Here: no food trip, on to the portal within 5 s, its step kept.
+     * 2448: the same shape in another need: no pickaxe, and no wood for one: asked for once at the portal, not got, and on without it.
+     * 2449: the food asked for, then thrown out of his queue by the late "respawned: going back for his things first" (21:14:19), and "asked 38 s ago, this is what came of it" (21:14:39). Here: asked for again.
+     */
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int n = stage[0]; BlockPos o = n == 2447 ? new BlockPos(57612, 24, 53812) : h.absolutePos(new BlockPos(8, 2, 8)), ow = n == 2447 ? o.offset(30, -10, 10) : o.offset(170, -80, 0);
+        if (n == 2447 && (t[0] == 1 || t[0] % 10 == 0)) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); refused = 0; food = wentOn = false; saw = ""; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            if (n == 2447) for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -14, -16), o.offset(38, 60, 18))) level.setBlock(q, (q.getY() > o.getY() + 50 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            if (n == 2447) for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -2), o.offset(6, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            world21(c, h, level, mock, o, ow);
+            if (n == 2446 || n == 2449) { for (int x = 3; x <= 9; x++) for (int z = 3; z <= 6; z++) for (int y = 0; y <= 1; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.WATER.defaultBlockState(), 2); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.attempts.counters.put("searchT", 20 * 1210); c.attempts.counters.put("searchF", 80); } // (his search's record there: a herd priced at 810 s)
+            return true; }
+        if (n == 2448) { // (asked at the portal, and again with nothing come of it)
+            if (t[0] != 20) return true; c.getInventory().clearContent(); for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 8)}) c.getInventory().add(x);
+            String[] r = new String[2]; for (int k = 0; k < 2; k++) { c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new Step("recover_drops", "", 1)); r[k] = cut(com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new Step("enter_portal", "", 1), true)); }
+            done(c, level, o); ClaudeBodyTest.check(r[0].contains("pickaxe"), "no pickaxe on him at the portal: none asked for (" + r[0] + ")");
+            ClaudeBodyTest.check(r[1].equals("null"), "the pickaxe asked for and not got: the portal held up for it again: " + r[1]); ClaudeBodyTest.pass(stage, t, r[0] + "; then on without it"); return true; }
+        if (n == 2446) { // (the question itself, twice: short of the trip's food, and not)
+            if (t[0] != 20) return true;
+            String[] r = new String[2], q = new String[2]; boolean[] ate = new boolean[2];
+            for (int k = 0; k < 2; k++) { c.skillQueue.clear(); c.tasks.clear(); c.getInventory().add(new ItemStack(Items.COOKED_COD, k == 0 ? 1 : 12)); c.skillQueue.add(new Step("recover_drops", "", 1)); com.claudemod.director.Kit.forgetFoodAsk(c); for (String key : RUN) c.attempts.counters.remove(key);
+                c.getFoodData().setSaturation(2.4f); r[k] = com.claudemod.director.ClaudeLife.gearFirstNow(c, level, new Step("enter_portal", "", 1), true); q[k] = cut(c.skillQueue); ate[k] = c.skillQueue.stream().anyMatch(RunStages::isFood); }
+            done(c, level, o);
+            ClaudeBodyTest.check(ate[0], "20 HP, food 20, one cod on him, 170 and 80 down to the portal, a rod and a pond by him: on without the trip's food (" + cut(r[0]) + "; queue " + q[0] + ")");
+            ClaudeBodyTest.check(!ate[1], "13 cod on him: held up for food (" + cut(r[1]) + "; queue " + q[1] + ")"); ClaudeBodyTest.pass(stage, t, "food here first: " + cut(r[0])); return true; }
+        if (t[0] == 20) {
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null;
+            if (n == 2447) { level.setDayTime(14000); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0);
+                try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("animalsSeen"); m.setAccessible(true); @SuppressWarnings("unchecked") var seen = (java.util.Map<java.util.UUID, BlockPos>) m.invoke(null); seen.put(c.getUUID(), o.offset(20, 51, 0)); } catch (ReflectiveOperationException ex) { throw new RuntimeException(ex); } }
+            if (n == 2449) { c.getFoodData().setFoodLevel(14); c.getFoodData().setSaturation(0); c.skillQueue.add(new Step("obtain", "cooked_cod", 5)); int now = level.getServer().getTickCount(); for (String k : new String[] {"runFoodAsk", "recoverGear"}) c.attempts.counters.put(k, now); c.attempts.counters.put("runFoodAskUnder", 0);
+                c.setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, o.offset(40, 0, 40)))); c.justRespawned = true; c.tasks.add(new Task.Wait(60, false)); }
+            else { c.skillQueue.add(new Step("enter_portal", "", 1)); c.skillQueue.add(new Step("recover_drops", "", 1)); }
+            return true; }
+        if (t[0] < 22) return true;
+        String now = "last " + c.lastStep + ", queue " + cut(c.skillQueue) + ", doing " + c.currentTask; if (saw.length() < 600 && !saw.contains(String.valueOf(c.lastStep))) saw += c.lastStep + "; ";
+        if (n != 2449 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        boolean portal = c.lastStep != null && c.lastStep.skill().equals("enter_portal") || c.skillQueue.stream().anyMatch(s -> s.skill().equals("enter_portal"));
+        if (isFood(c.lastStep) || c.skillQueue.stream().anyMatch(RunStages::isFood)) food = true; if (!portal) refused++; String line = String.valueOf(c.lastSkillLine);
+        if (portal && c.lastStep != null && c.lastStep.skill().equals("enter_portal") && line.contains("walking to portal")) wentOn = true;
+        if (n == 2449 ? t[0] < 60 : !wentOn && t[0] < 20 + 20 * 5 || wentOn && t[0] < 60) return true;
+        boolean ate = food, on = wentOn; int lost = refused; String how = (t[0] - 20) / 20.0 + " s: steps " + saw + now; done(c, level, o); if (n == 2447) com.claudemod.director.Kit.forgetFoodAsk(c);
+        if (n == 2449) { ClaudeBodyTest.check(ate, "the run's food thrown out of his queue by the respawn, and never asked again: " + how); ClaudeBodyTest.pass(stage, t, "asked again: " + how); return true; }
+        ClaudeBodyTest.check(!ate, "20 HP, hunger 16, the portal 30 off, by night under 50 of rock: off for food, " + how);
+        ClaudeBodyTest.check(on && lost == 0, "20 HP at the portal's level, the portal's step " + (lost > 0 ? "gone from his queue" : "never begun") + ": " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static int hurtT, hurtAt, hurtShelters, hurtPortal; private static float hurtWent; private static Step hurtWas; private static String hurtNight = ""; private static boolean hurtKept;
+    /**
+     * The coordinator 12-15: "At 5 HP with nothing to eat, make sure a refusal leads somewhere (shut in and heal, or food), not to a portal step that asks again."
+     * At the portal's level by night, 5 HP. 2453: hunger 18 and 3 cooked cod: "as he is" counted the healing and nothing had him sit for it; here shut in till he's
+     * 14 HP at least, then on to the portal within 90 s. 2454: hunger 14 and nothing to eat, none to be had in the dark: shut in till first light, the 60 s of it watched:
+     * the portal's step and recover_drops wait in his queue, never walked at, two goes at a cover at most; then it's day: out, and the food asked for within 30 s, the run behind it.
+     */
+    static boolean hurt(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean meal = stage[0] == 2453; BlockPos o = new BlockPos(57612, 24, 54612), ow = o.offset(30, -10, 10);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); hurtT = -1; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -14, -16), o.offset(38, 60, 18))) level.setBlock(q, (q.getY() > o.getY() + 50 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -2), o.offset(6, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            world21(c, h, level, mock, o, ow); return true; }
+        if (t[0] == 20) { level.setDayTime(14000); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null; c.setHealth(5); c.getFoodData().setFoodLevel(meal ? 18 : 14); c.getFoodData().setSaturation(0); if (meal) c.getInventory().add(new ItemStack(Items.COOKED_COD, 3));
+            c.skillQueue.add(new Step("enter_portal", "", 1)); c.skillQueue.add(new Step("recover_drops", "", 1)); hurtT = t[0]; hurtAt = -1; hurtShelters = hurtPortal = 0; hurtWas = null; return true; }
+        if (hurtT < 0) return true; int s = t[0] - hurtT; if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (c.lastStep != hurtWas) { hurtWas = c.lastStep; if (hurtWas != null && hurtWas.skill().equals("shelter")) hurtShelters++; }
+        boolean kept = c.lastStep != null && c.lastStep.skill().equals("enter_portal") || c.skillQueue.stream().anyMatch(x -> x.skill().equals("enter_portal") || x.skill().equals("recover_drops"));
+        if (hurtAt < 0 && c.lastStep != null && c.lastStep.skill().equals("enter_portal") && String.valueOf(c.lastSkillLine).contains("walking to portal")) { hurtAt = s; hurtWent = c.getHealth(); }
+        if (!meal && s == 20 * 60 && hurtAt < 0) { hurtNight = "by night " + hurtShelters + " shelter step(s), doing " + c.currentTask + ", run kept " + kept; hurtKept = kept && c.currentTask instanceof Task.Wait; level.setDayTime(1000); }
+        boolean fed = !meal && s > 20 * 60 && (isFood(c.lastStep) || c.skillQueue.stream().anyMatch(RunStages::isFood));
+        if (hurtAt < 0 && !fed && s < 20 * 90) return true;
+        String how = s / 20.0 + " s: health " + c.getHealth() + ", off to the portal " + (hurtAt < 0 ? "never" : "at " + hurtAt / 20.0 + " s with " + hurtWent) + ", " + hurtShelters + " shelter step(s), last " + c.lastStep + " \"" + cut(c.lastSkillLine) + "\", queue " + cut(c.skillQueue) + ", doing " + c.currentTask; float went = hurtAt < 0 ? -1 : hurtWent; int covers = hurtShelters; hurtT = -1;
+        if (meal) { done(c, level, o); ClaudeBodyTest.check(went >= 14, "5 HP with 3 cod on him: not healed first and on: " + how); ClaudeBodyTest.pass(stage, t, how); return true; }
+        done(c, level, o); com.claudemod.director.Kit.forgetFoodAsk(c); how = hurtNight + "; " + how;
+        ClaudeBodyTest.check(went < 0, "5 HP and nothing to eat: off to the portal: " + how); ClaudeBodyTest.check(covers >= 1 && covers <= 2 && hurtKept, "5 HP and nothing to eat: not shut in once for the night with the run kept: " + how); ClaudeBodyTest.check(fed && kept, "it's day: no food asked for, or the run gone from his queue: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    /**
+     * Stage 2458: 5 HP, hunger 14, nothing to eat, the run's food asked for a minute ago in the night under the ground and not got; now it's day.
+     * Its price says food first again (the day changed it), the step's own ten minutes said "tried 61 s ago and not got", and recover_drops
+     * failed with the pile waiting (stage 2454 in a batch, 12-15 23:09:39). Here: the food asked for again, the run behind it.
+     */
+    static boolean again(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57612, 24, 54612), ow = o.offset(30, -10, 10);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -14, -16), o.offset(38, 60, 18))) level.setBlock(q, (q.getY() > o.getY() + 50 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -2), o.offset(6, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            world21(c, h, level, mock, o, ow); return true; }
+        if (t[0] == 20) { level.setDayTime(1000); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null; c.setHealth(5); c.getFoodData().setFoodLevel(14); c.getFoodData().setSaturation(0);
+            var dn = DeathLog.next(c, "overworld"); ClaudeBodyTest.check(dn != null, "setup: no pile of his pending"); int was = level.getServer().getTickCount() - 20 * 60;
+            c.attempts.counters.put("recoverGear", was); c.attempts.counters.put("recoverGearAt", dn.at.hashCode()); c.attempts.counters.put("runFoodAsk", was); c.attempts.counters.put("runFoodAskUnder", 3);
+            for (String f : new String[] {"beef", "cod", "salmon", "chicken", "porkchop", "mutton"}) c.attempts.counters.put("runAsk:obtain cooked_" + f, was);
+            c.skillQueue.add(new Step("recover_drops", "", 1)); return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        boolean fed = isFood(c.lastStep) || c.skillQueue.stream().anyMatch(RunStages::isFood), kept = c.skillQueue.stream().anyMatch(x -> x.skill().equals("recover_drops")), no = String.valueOf(c.lastSkillLine).contains("still needs");
+        if (!(fed && kept) && !no && t[0] < 20 + 20 * 15) return true;
+        String how = (t[0] - 20) / 20.0 + " s: \"" + cut(c.lastSkillLine) + "\", queue " + cut(c.skillQueue); done(c, level, o); com.claudemod.director.Kit.forgetFoodAsk(c);
+        ClaudeBodyTest.check(fed && kept && !no, "its food asked for in the night and not got, now it's day: not asked for again with the run behind it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    /** Stage 2456: no armor on, his pile waiting, recover_drops queued, a zombie and a skeleton by him under the ground: the fight's price looked at the pile, the pile at its run, the run at the ways out, they at the caves, and the caves at the fight's price, till the stack ran out and the game with it (stage 2439 in a batch, 12-15 22:41:41). Here: a price. */
+    static boolean odds(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57612, 24, 54612);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -14, -16), o.offset(38, 60, 18))) level.setBlock(q, (q.getY() > o.getY() + 50 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -2), o.offset(10, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            world21(c, h, level, mock, o, o.offset(30, -10, 10)); c.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY); c.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY); level.setDayTime(14000); DeathLog.reset(c);
+            for (int k = 0; k < 2; k++) { var m = (net.minecraft.world.entity.Mob) (k == 0 ? net.minecraft.world.entity.EntityType.ZOMBIE : net.minecraft.world.entity.EntityType.SKELETON).create(level); m.setNoAi(true); m.moveTo(o.getX() + 5.5 + 2 * k, o.getY(), o.getZ() + 0.5, 90, 0); if (k == 1) m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); level.addFreshEntity(m); }
+            return true; }
+        if (t[0] < 20) return true;
+        var them = com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(32), m -> m.isAlive());
+        if (them.size() < 2) { c.tasks.clear(); c.currentTask = null; c.getLookControl().setLookAt(o.getX() + 6.5, o.getY() + 1.5, o.getZ() + 0.5); ClaudeBodyTest.check(t[0] < 120, "setup: he knows of " + them.size() + " of the 2 by him after 5 s"); return true; } // (his senses take a moment after the move: none known at tick 20 in a batch)
+        BlockPos at = o.offset(34, -8, 12); var ov = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); // (his pile now, the mobs known already: its way is priced once and kept 30 s)
+        for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.ENDER_EYE}) ov.add(new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, new ItemStack(it)));
+        DeathLog.died(c, level, at, ov); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.skillQueue.add(new Step("recover_drops", "", 1));
+        String r = c.work.fleeOddsForTest(them.get(0)); done(c, level, o); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        ClaudeBodyTest.pass(stage, t, r); return true;
+    }
+
+    /** Stage 2457: his shaft's wait two under the grass (a block over him, the night's hold) has the shape of his covered pit from before a restart, and was taken for one: a 20 s wait, the lid dug, a pillar of whatever he had, a spruce log left showing at the shaft's top (stage 2433 in a batch, 12-15 23:11:47). Here: the shaft stays a shaft, and he's out on the grass. */
+    static boolean pit(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57900, 90, 54900);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -4, -6), o.offset(6, 12, 6))) level.setBlock(q, (q.getY() > o.getY() + 2 ? Blocks.AIR : q.getY() == o.getY() + 2 ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 2 | 16);
+            level.setBlock(o, Blocks.AIR.defaultBlockState(), 2); level.setBlock(o.above(), Blocks.AIR.defaultBlockState(), 2); level.setDayTime(6000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 13)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 20.5, 0f, 0f);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.tasks.add(new Task.Wait(60, false)); c.tasks.add(new Task.Shaft(o, o.getY() + 3)); return true; }
+        if (t[0] < 12) return true;
+        boolean pit = c.currentTask instanceof Task.Wait w0 && w0.ticks() == 400 || c.tasks.stream().anyMatch(x -> x instanceof Task.Wait w1 && w1.ticks() == 400);
+        if (pit || t[0] >= 10 + 20 * 20 || c.getY() >= o.getY() + 3) { String at = c.blockPosition().toShortString() + ", " + (t[0] - 10) / 20.0 + " s, doing " + c.currentTask + ", then " + c.tasks; done(c, level, o);
+            ClaudeBodyTest.check(!pit, "his shaft's wait two under the grass taken for a covered pit: " + at); ClaudeBodyTest.check(c.getY() >= o.getY() + 3, "not out of his shaft in 20 s: " + at);
+            ClaudeBodyTest.pass(stage, t, "the shaft's wait under the grass no covered pit: out at " + at); }
+        return true;
+    }
+
+    /** Stage 2459: shut in his cell on a cave's floor at 20 HP, a skeleton he knows of in the cave: the way up from in here is his lid dug and a pole through the cave's air, in its line. Its price was the fight's (caveS: "passed or fought, the cheaper"), "up to the surface ~153 s" with a wooden sword against hold's 300, and he was shot off the pole (stage 2439 in a batch, 12-15 23:53:15). Here: that way up costs the same whatever sword he has. */
+    static boolean pole(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57900, 30, 55300);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -4, -8), o.offset(10, 36, 8))) level.setBlock(q, (q.getY() > o.getY() + 30 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -3), o.offset(6, 4, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); level.setDayTime(15000); DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear();
+            var m = net.minecraft.world.entity.EntityType.SKELETON.create(level); m.setNoAi(true); m.moveTo(o.getX() + 2.5, o.getY(), o.getZ() + 1.5, 90, 0); /* (2 off his cell, as 2439's stood: in his sword's reach by the count, his own wall between them) */ m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.setPersistenceRequired(); level.addFreshEntity(m); return true; }
+        if (t[0] < 20) return true;
+        var them = com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(32), m -> m.isAlive());
+        if (them.isEmpty()) { c.tasks.clear(); c.currentTask = null; c.getLookControl().setLookAt(o.getX() + 2.5, o.getY() + 1.5, o.getZ() + 1.5); ClaudeBodyTest.check(t[0] < 120, "setup: he knows of none in the cave after 5 s"); return true; }
+        var cob = Blocks.COBBLESTONE.defaultBlockState(); java.util.List<BlockPos> cell = new java.util.ArrayList<>(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { cell.add(o.relative(d)); cell.add(o.relative(d).above()); } cell.add(o.above(2));
+        for (BlockPos p : cell) { level.setBlock(p, cob, 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, cob, Blocks.AIR.defaultBlockState()); } // (his cell and its lid, the cave's air over it)
+        c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); // (back in it: at the sight of the skeleton he may be a step toward it before these walls stand, one of them in his own cell; run after 2472, 12-16 00:31:43)
+        var a = com.claudemod.entity.nav.WaysOut.shaft(c, level);
+        c.getInventory().clearOrCountMatchingItems(x -> x.is(Items.WOODEN_SWORD), -1, c.inventoryMenu.getCraftSlots()); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        var b = com.claudemod.entity.nav.WaysOut.shaft(c, level); String how = a == null || b == null ? "no way up priced (" + a + ", " + b + ")" : a.seen() + " cell(s) of it open cave, from " + a.foot().subtract(o).toShortString() + " of his cell: ~" + Math.round(a.s()) + " s with a wooden sword, ~" + Math.round(b.s()) + " s with a diamond sword and a shield (the time alone ~" + Math.round(a.time()) + " s)";
+        com.claudemod.entity.life.TempLedger.reset(c); done(c, level, o); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(32))) m.discard();
+        ClaudeBodyTest.check(a != null && b != null && a.seen() > 0 && a.foot().equals(o), "setup: the way up from in his cell through the cave over it: " + how);
+        ClaudeBodyTest.check(Math.abs(a.s() - b.s()) < 1, "a pole through the cave's air in a skeleton's line priced as a fight with it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static int turnT;
+    /**
+     * Stage 2472: the run's prep in hand (a diamond pick from his chest's diamonds, its recover_drops behind it) as his plan's first stop turns,
+     * the pile it was made for no longer on file. The 5 s re-aim cleared his tasks, dropped the chest fetch and put recover_drops first, which
+     * read its own prep as "tried 0 s ago and not got" and failed (stage 1872 in a batch, 12-16 00:15:25). Here: stage 1872's ground, a plan
+     * for a pile that's gone, the run queued 13 ticks before the re-aim's tick: the pick made, never "still needs".
+     */
+    static boolean turned(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57900, 140, 55700), chest = o.offset(4, 0, 3), table = o.offset(5, 0, 3), pile = o.offset(-1000, -104, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); turnT = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(1000); for (String k : RUN) c.attempts.counters.remove(k); c.attempts.counters.keySet().removeIf(k -> k.startsWith("runAsk:")); DeathLog.reset(c);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -2, -6), o.offset(8, 4, 6))) level.setBlock(q, (q.getY() == o.getY() - 2 ? Blocks.STONE : q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ce) ce.setItem(0, new ItemStack(Items.DIAMOND, 9));
+            c.myStations.add(chest); c.myStations.add(table); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.look(c, level, chest); c.gatherForCraftTick = -100000; c.expandTicks.clear();
+            c.getInventory().add(new ItemStack(Items.OAK_LOG, 5)); return true; }
+        if (t[0] < 30) return true;
+        if (turnT < 0) { if (c.tickCount % 100 != 90) return true; /* (the re-aim's tick is 3 in 100: 13 ticks into the prep) */
+            ClaudeBodyTest.check(!level.isPositionEntityTicking(pile), "setup: the pile's chunk is entity-ticking");
+            for (BlockPos p : new BlockPos[] {pile.offset(0, 0, 300), pile}) { var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.ENDER_EYE, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_PICKAXE}) fell.add(new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(it)));
+                if (p == pile) DeathLog.reset(c); /* (the first: planned for, then gone from his file) */ DeathLog.died(c, level, p, fell); if (p != pile) ClaudeBodyTest.check(com.claudemod.entity.life.TripPlan.firstPile(c, level) != null, "setup: no plan for the first pile"); }
+            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new Step("recover_drops", "", 1)); turnT = t[0]; return true; }
+        boolean got = c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0, no = String.valueOf(c.lastSkillLine).contains("still needs");
+        if (!got && !no && t[0] - turnT < 20 * 60) return true;
+        String how = (t[0] - turnT) / 20.0 + " s: \"" + cut(c.lastSkillLine) + "\", queue " + cut(c.skillQueue);
+        c.myStations.clear(); c.storageChests.clear(); com.claudemod.entity.life.ChestLedger.reset(c); for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -2, -6), o.offset(8, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); done(c, level, o);
+        ClaudeBodyTest.check(got && !no, "his plan's first stop turned while the run's prep was in hand, and the prep went with it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static int backT; private static double backMin;
+    /** Stage 2455 (World 21 rehearsed 12-15 21:29:23-21:29:30): off to the portal, 16 cells back down the cave he'd come along for one cobblestone of his box, past the zombies there. Here: that tunnel, the block 14 behind him; he goes on, the block stays. */
+    static boolean back(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57612, 30, 55012), to = o.offset(44, 0, 0), his = o.offset(-14, 0, 1);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); backT = -1; com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-18, -4, -6), o.offset(48, 40, 6))) level.setBlock(q, (q.getY() > o.getY() + 36 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, 0, -1), to.offset(0, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 32)}) c.getInventory().add(x); return true; }
+        if (t[0] == 30) { c.teleportTo(level, his.getX() + 1.5, o.getY(), o.getZ() + 0.5, 90f, 0f); level.setBlock(his, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, his, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f);
+            ClaudeBodyTest.check(com.claudemod.entity.life.TempLedger.has(c, his), "setup: his block not booked"); c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.GoTo(to, 1.5)); backT = t[0]; backMin = 0; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+        if (backT < 0 || t[0] <= backT) return true;
+        backMin = Math.min(backMin, c.getX() - o.getX()); boolean there = c.blockPosition().distSqr(to) <= 5; if (!there && t[0] - backT < 20 * 30) return true;
+        String how = (t[0] - backT) / 20.0 + " s, " + String.format("%.1f", -backMin) + " back at most, at " + c.blockPosition().subtract(o).toShortString(); double back = backMin; backT = -1; com.claudemod.entity.life.TempLedger.reset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); ClaudeBodyTest.hEnd(c, level, o);
+        ClaudeBodyTest.check(back > -3, "back through the caves for one cobblestone: " + how); ClaudeBodyTest.check(there, "never there: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static int caveT, caveHits, caveFight; private static float caveLow, caveWas;
+    /**
+     * Stage 2450 (World 21 rehearsed 12-15 21:29:30-21:29:56, wip/reh-run1-0e98.log): in the portal's cave, the portal 44 off and 30 down, "on toward it through the rock ~138 s (86 digs"
+     * chosen, and his walker went along the open cave on the same line: two zombies and a skeleton, 20 -> 12 HP in 26 s, a box again. Here: that cave, eight of them 15-22 off on the line ("8 about", 21:19:37), his walk to a cell in
+     * the rock 44 off and 16 down: down under the floor and shut behind him, there with 4 HP lost at most. 2451: nothing in it and well fed: on through it, there in 45 s.
+     * 2452: three of them in it, 20 HP and well fed, a diamond sword and a shield: a fight he wins on the way, not "~2646 s" and a tunnel: there in 45 s over 12 HP. Known red, out of the gate: the skeleton approach (the last skeleton 6-10 off, he closes on it at ~0.15 blocks a second behind his shield: the fight 21-120 s in 9 games of 21 on main and here alike, 12-16 00:36-01:05).
+     */
+    static boolean cave(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57612, 30, 54212), to = o.offset(40, -16, 10);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); caveT = -1; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -20, -14), o.offset(48, 40, 18))) level.setBlock(q, (q.getY() > o.getY() + 36 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -8), o.offset(30, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); for (int y = 0; y <= 1; y++) level.setBlock(to.above(y), Blocks.AIR.defaultBlockState(), 2);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(18000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 64)}) c.getInventory().add(x);
+            return true; }
+        if (t[0] == 40) {
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+            boolean none = stage[0] != 2450; c.setHealth(20); c.getFoodData().setFoodLevel(none ? 20 : 16); c.getFoodData().setSaturation(none ? 10 : 0); c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.GoTo(to, 1.2));
+            var kinds = new net.minecraft.world.entity.EntityType<?>[] {net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.SKELETON}; int[][] at = {{15, -5}, {20, 3}, {16, 5}, {20, -3}, {18, -2}, {22, 0}, {19, 2}, {17, 6}};
+            for (int k = 0; k < (none ? stage[0] == 2452 ? 3 : 0 : 8); k++) { var m = (net.minecraft.world.entity.Mob) kinds[k == 1 || k == 3 || k == 5 ? 1 : 0].create(level); m.moveTo(o.getX() + at[k][0] + 0.5, o.getY(), o.getZ() + at[k][1] + 0.5, 90, 0); if (k == 1 || k == 3 || k == 5) m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.setPersistenceRequired(); level.addFreshEntity(m); }
+            caveT = t[0]; caveHits = caveFight = 0; caveLow = caveWas = 20; return true; }
+        if (caveT < 0 || t[0] <= caveT) return true;
+        float hp = c.isAlive() ? c.getHealth() : 0; if (hp < caveWas - 0.1f) caveHits++; if (c.currentTask instanceof Task.Attack) caveFight++; caveWas = hp; caveLow = Math.min(caveLow, hp); boolean there = c.blockPosition().distSqr(to) <= 4;
+        if (hp > 0 && !there && t[0] - caveT < 20 * 120) return true;
+        String how = (t[0] - caveT) / 20.0 + " s, at " + c.blockPosition().subtract(o).toShortString() + " of " + to.subtract(o).toShortString() + ", " + caveHits + " hit(s), " + caveFight / 20.0 + " s of it fighting, lowest " + caveLow + ", doing " + c.currentTask;
+        int was = caveT; caveT = -1; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); ClaudeBodyTest.hEnd(c, level, o); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        ClaudeBodyTest.check(hp > 0 && there, "never there: " + how); ClaudeBodyTest.check(caveLow >= (stage[0] == 2452 ? 12 : 16), "through the cave among them: " + how); ClaudeBodyTest.check(stage[0] == 2450 || t[0] - was <= 20 * 45, "little or nothing in the cave and slow through it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+}

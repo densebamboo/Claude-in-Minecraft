@@ -312,54 +312,92 @@ public final class Decide {
     private static java.util.Map<String, Object[]> walks; // his id|spot -> {his feet, tick, walk?} (static: fields added live start null)
 
     /** What a run back to a pile in an unloaded chunk needs first (empty: go now), and the reasons, priced. */
-    public record RunKit(java.util.List<Skills.Step> first, String why) {}
+    /** The steps the run wants first, why, and the run's price as he is now, without them. */
+    public record RunKit(java.util.List<Skills.Step> first, String why, double goS) {}
+    /** His lit portal in that world nearest that spot; null: none he knows of. */
+    private static PortalMap.Portal portalBy(ClaudeEntity g, String dim, BlockPos at) { PortalMap.Portal b = null; for (var p : PortalMap.net(g).portals) if (dim.equals(p.dim) && "lit".equals(p.state) && (b == null || p.at.distSqr(at) < b.at.distSqr(at))) b = p; return b; }
+    private static boolean goldOn(ClaudeEntity g) { java.util.function.Predicate<net.minecraft.world.item.ItemStack> gold = x -> x.getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getMaterial().equals(net.minecraft.world.item.ArmorMaterials.GOLD); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (gold.test(g.getItemBySlot(sl))) return true; return g.inventory.count(gold) > 0; } // (in his pack too: his wear puts it on)
+    /** The fortress by a Nether pile, and what its mobs do to him there and back as he stands: so many hits, HP each. */
+    private record Fort(BlockPos at, double hits, double per, boolean sword, boolean shield) {}
+    private static Fort fortBy(ClaudeEntity g, ServerLevel level, DeathLog.Death dn) {
+        ServerLevel nl = !dn.dim.contains("nether") || level.getServer() == null ? null : level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos fort = nl == null ? null : Atlas.find(g, nl, "fortress"); // shortcut: the fortress nearest him, fine with one or two on record; a per-pile lookup if he knows many
+        double fr = w("recovery.fortress_r", 192); // (a fortress runs ~200 across and his atlas holds one sighting of it: both live piles were ~120 off it, on its own bridges)
+        if (fort == null || fort.distSqr(dn.at) > fr * fr) return null;
+        boolean sword = g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.SwordItem sw && sw.getTier() != net.minecraft.world.item.Tiers.WOOD && sw.getTier() != net.minecraft.world.item.Tiers.GOLD) > 0, shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || g.inventory.count(x -> x.is(net.minecraft.world.item.Items.SHIELD)) > 0;
+        return new Fort(fort, w("recovery.fortress_hits", 4) * (sword ? 1 : w("recovery.fortress_no_sword_x", 1.5)), throughArmor(g, w("recovery.fortress_hit_hp", 6)) + (g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || shield ? 0 : w("recovery.fortress_burn_hp", 3)), sword, shield); /* (and the fire a fireball lights, through any armor, when he has no shield to block it (a blocked fireball lights nothing: the game puts his fire ticks back): World 21 death 3, live 21:19 12-14, armor 20 and no sword, "~6 HP of its mobs' hits ... he can take it"; the fight there took 7.5 HP in 6 hits and 17.0 HP burning; stage 2404) */ // (fireballs and wither swords round a fortress pile: a few hits there and back, more with nothing to kill them fast)
+    }
+    /** A hit in the armor that lies in that pile (or what he wears, where that's better), as a share of the same hit in what he wears now: the way back from it. */
+    private static double pileArmorX(ClaudeEntity g, DeathLog.Death dn, double hit) {
+        double def = 0, tough = 0; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { if (!sl.isArmor()) continue; var best = g.getItemBySlot(sl).getItem() instanceof net.minecraft.world.item.ArmorItem a ? a : null;
+            for (String n : dn.what.split(", ")) { var id = net.minecraft.resources.ResourceLocation.tryParse(n.trim().split(" ")[0]); if (id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.get(id) instanceof net.minecraft.world.item.ArmorItem a && a.getEquipmentSlot() == sl && (best == null || a.getDefense() > best.getDefense())) best = a; }
+            if (best != null) { def += best.getDefense(); tough += best.getToughness(); } }
+        double now = throughArmor(g, hit); return now <= 0 ? 1 : Math.min(1, net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(g, (float) hit, g.damageSources().generic(), (float) def, (float) tough) / now);
+    }
+    /**
+     * The run back to a pile from where he stands to the end of it: the food points its walking burns, the HP of hits he can expect on it
+     * and one of them, its seconds on foot. The way to his portal and the caves down there, then that world there (in what he wears)
+     * and back (in what lies in the pile). World 21 rehearsed 12-15 21:18-21:31: his food weighed where he stood, up on the land, "on as
+     * he is"; spent by the portal's level, 60 back up for it; stages 2446, 2447.
+     */
+    public record RunTrip(double pts, double hp, double per, double walkS, String said) {
+        /** The food points he wants at its start: what it burns and every hit healed, over the hunger of 18 where health comes back. */
+        public double need() { return 18 + pts + healPts(hp); }
+    }
+    private static double healPts(double hp) { return Food.points(Food.Stretch.of(0, 0, 0, hp)); }
+    public static RunTrip runTrip(ClaudeEntity g, ServerLevel level, DeathLog.Death dn) {
+        String here = PortalMap.dim(level); boolean same = dn.dim.equals(here), nether = dn.dim.contains("nether"); BlockPos me = g.blockPosition(); var p = same ? null : portalBy(g, here, me); var in = portalBy(g, dn.dim, dn.at); BlockPos to = same ? dn.at : p == null ? me : p.at;
+        double x = w("food.way_x", 1.3) / sprint(), way = Math.sqrt(me.distSqr(to)) * x, leg = !nether && same ? 0 : in == null ? w("recovery.nether_run_s_unknown", 60) : Math.sqrt(in.at.distSqr(dn.at)) * x, walkS = way + leg * (same ? 1 : 2);
+        double under = level.dimensionType().hasCeiling() ? 0 : Math.min(60, com.claudemod.entity.nav.WaysOut.underS(g, level, to)), nc = under * w("danger.hits_per_s_dark_cave", 0.05), hc = nc * throughArmor(g, hitHp());
+        Fort f = fortBy(g, level, dn); double np = !nether || goldOn(g) ? 0 : leg * 2 * w("recovery.piglin_hits_per_s_no_gold", 0.05), nf = f == null ? 0 : f.hits() * (f.shield() ? w("recovery.fortress_shield_x", 0.5) : 1), raw = np * throughArmor(g, w("recovery.piglin_hit_hp", 7)) + (f == null ? 0 : nf * f.per()), hn = raw / 2, hb = raw / 2 * pileArmorX(g, dn, w("recovery.fortress_hit_hp", 6));
+        double n = nc + np + nf, hp = hc + hn + hb, pts = Food.points(Food.Stretch.of(walkS, 0, 0, 0));
+        return new RunTrip(pts, hp, n <= 0 ? throughArmor(g, hitHp()) : hp / n, walkS, String.format("~%.0f s on foot; ~%.0f HP of hits: ~%.0f under the ground on the way to %s, ~%.0f there as he is, ~%.0f back in what's in the pile", walkS, hp, hc, to.toShortString(), hn, hb));
+    }
+    /** That run on so many food points (hunger, saturation and what he carries), as seconds of his time: the chance its hits put him low or kill him, with the health those points give back on the way; no sprint, then starving, where they run out. sit: shut in first till they've healed him; not: only what comes back while he walks. */
+    static double runS(ClaudeEntity g, RunTrip r, double on, boolean sit) {
+        double left = on - r.pts(), heals = Math.max(0, left - 18) / healPts(1), hurt = g.getMaxHealth() - g.getHealth(), first = Math.min(heals, sit ? hurt : Math.min(hurt, r.walkS() / 8)), then = Math.min(heals - first, r.hp()), hp = g.getHealth() + first + then, b = Math.max(0.1, r.pts()); // (it comes back an HP each 4 s; on the way he has had half of it when a hit lands)
+        double wait = sit ? w("recovery.shut_in_s", 8) + first * 4 + Math.max(0, then * 4 - r.walkS()) : Math.max(0, (first + then) * 4 - r.walkS()); // (what the run is too short for is sat out)
+        hp -= Math.min(Math.max(0, hp - 1), Math.min(1, Math.max(0, -left) / b) * r.walkS() / 4); // (an HP each 4 s at hunger 0, the last one left him)
+        return wait + Math.min(1, Math.max(0, 6 - left) / b) * r.walkS() * 0.3 + Math.max(riskS(g, hp, r.hp(), r.per(), Integer.MAX_VALUE), riskS(g, g.getHealth() + (sit ? first : 0), r.hp() * w("recovery.one_fight_share", 0.5), r.per(), Integer.MAX_VALUE)); // (or half its hits in one fight, before any of it comes back: at 5 HP two of them, whatever he carries to eat; stage 2453)
+    }
+    /** What the run needs asked for and not got: on without it, or the pile waits (nobody near it, its clock stopped) while the plan's other work goes first: priced again, never the same ask in a circle and never the run given up for it. */
+    public static boolean runWithout(ClaudeEntity g, RunKit kit, boolean say) {
+        var o = choose(g, "recovery.without", "health " + (int) g.getHealth() + ", " + String.join(" and ", com.claudemod.director.ClaudeLife.stepNames(kit.first())) + " asked for and not got", say, java.util.List.of(Option.of("on without", kit.goS(), "as he is"), Option.of("the pile keeps", w("recovery.keeps_s", 150), "other work first")));
+        return o != null && o.name().equals("on without");
+    }
     /**
      * The run back to his pile, its needs from the run itself (the user 11-05: "all you need to run to get your stuff back is a pick
      * and some blocks, and maybe some food, sometimes not even any of those. It all depends on the context"; "most times I'll run
      * in there without gearing up again"). A pick, any pick, only if the way digs (the Nether, or a pile under the ground): the rock
-     * gives the blocks for a bridge or cover. Food only when he can't sprint (food 6 or under) with nothing on him to eat. No sword,
+     * gives the blocks for a bridge or cover. Food priced for the whole run (runTrip) against going as he is. No sword,
      * armor or full kit: what fell is what he's going for (a pile with his iron kit in it is the kit). Was: a sword, a non-wooden
      * pick, 4 meals and 32 blocks in the Nether, else gear_up's full iron kit first (World 17 20:41: all his iron was in the pile).
      */
-    /** The run's food step: recovery.run_meals of the kit's priced food (Kit.runFood), not the trip's whole ask; gear_up basic when the kit names none. Stage 1929. */
-    static Skills.Step runFoodStep(ClaudeEntity g) {
-        var rf = com.claudemod.director.Kit.runFood(g, (int) w("recovery.run_meals", 3));
-        return rf == null ? new Skills.Step("gear_up", "basic", 1) : new Skills.Step("obtain", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(rf.item()).getPath(), rf.count() + g.inventory.count(x -> x.is(rf.item())));
-    }
     public static RunKit runKit(ClaudeEntity g, ServerLevel level, DeathLog.Death dn) {
         boolean nether = dn.dim.contains("nether"), digs = nether || dn.at.getY() < w("recovery.digs_below_y", 50);
         boolean pick = g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
         int meals = com.claudemod.director.Kit.food(g), food = g.getFoodData().getFoodLevel(), cobble = g.inventory.count(x -> x.is(net.minecraft.world.item.Items.COBBLESTONE) || x.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || x.is(net.minecraft.world.item.Items.BLACKSTONE));
         BlockPos from = g.blockPosition(); String fromName = "here";
-        if (!dn.dim.equals(level.dimension().location().getPath())) { double bd = Double.MAX_VALUE; for (var p : PortalMap.net(g).portals) if (dn.dim.equals(p.dim) && "lit".equals(p.state) && p.at.distSqr(dn.at) < bd) { bd = p.at.distSqr(dn.at); from = p.at; fromName = "his portal at " + p.where(); } }
+        if (!dn.dim.equals(level.dimension().location().getPath())) { var p = portalBy(g, dn.dim, dn.at); if (p != null) { from = p.at; fromName = "his portal at " + p.where(); } }
         int runS = fromName.equals("here") && !dn.dim.equals(level.dimension().location().getPath()) ? -1 : (int) (Math.sqrt(from.distSqr(dn.at)) / sprint());
         java.util.List<Skills.Step> first = new java.util.ArrayList<>(); java.util.List<String> said = new java.util.ArrayList<>();
         String pk = com.claudemod.director.ClaudeLife.pilePick(g, level); boolean stock = !pk.equals("stone_pickaxe") || com.claudemod.director.ClaudeLife.haveFor(g, level, net.minecraft.world.item.Items.STONE_PICKAXE) > 0; // (the pick his stock makes, as the running clock's branch picks it: 9 diamonds in his chest and "a pick first" was a wooden one for a 33-block dig, stage 1872)
         if (digs && !pick) { first.add(stock ? new Skills.Step("obtain", pk, 1) : new Skills.Step("craft", cobble >= 3 ? "stone_pickaxe" : "wooden_pickaxe", 1)); said.add("a pick first" + (stock ? ", the " + pk.replace('_', ' ') + " his stock makes" : "") + " (the way digs: " + (nether ? "the Nether" : "under the ground") + "; the rock gives the blocks)"); }
         else said.add(digs ? "his pick does (the rock gives the blocks)" : "no pick needed (an open way)");
-        if (food <= 6 && meals == 0) { first.add(runFoodStep(g)); said.add("food first (food " + food + ": no sprinting, nothing to eat)"); }
-        else if (meals == 0 && (g.getHealth() < g.getMaxHealth() - w("recovery.fortress_hp_keep", 6) || food < 18)) { /* (hunger under 18 with no meal: no hit on the run heals, at full health too; live 13:46-13:52 12-06, World 18, death 7: in at 20 health, hunger 12, "food 12 does", four fireballs and their fire 20 -> 0 in 90 s; stage 1940) */ first.add(runFoodStep(g)); said.add("food first (health " + (int) g.getHealth() + ", hunger " + food + ", no meal on him: under hunger 18 nothing heals him, every hit on the run stays)"); } // (live 03:46:41 12-06: into the Nether for his pile at 12 health, hunger 16, no meal; "healing in cover" at 2 health for 13 s, healing nothing, a blaze's fireball; stage 1928)
-        else said.add("food " + food + (meals > 0 ? ", " + meals + " meal(s)" : "") + " does");
-        double runHp = 0, runPer = throughArmor(g, hitHp()); // what the run is expected to cost him in hits, and one of them
         if (nether) { // piglins: a gold piece or the hits (the gold-piece rule: going without is a cost priced by the job; World 17 20:51, no gold, no armor, dead to piglins 20 -> 4 in 2 s on the run back)
-            boolean gold = false; for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) if (g.getItemBySlot(sl).getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getMaterial().equals(net.minecraft.world.item.ArmorMaterials.GOLD)) gold = true;
-            if (!gold && g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getMaterial().equals(net.minecraft.world.item.ArmorMaterials.GOLD)) > 0) gold = true; // (on him: his wear puts it on)
+            boolean gold = goldOn(g);
             if (!gold) {
-                double there = (runS < 0 ? w("recovery.nether_run_s_unknown", 60) : runS) * 2, dmg = there * w("recovery.piglin_hits_per_s_no_gold", 0.05) * throughArmor(g, w("recovery.piglin_hit_hp", 7)); runHp = dmg; // (~a piglin hit every 20 s in the open Nether without gold, 7 HP: a player's rough odds; shortcut: the route's own biomes and the piglins Perception knows of, once travel() prices them)
+                double there = (runS < 0 ? w("recovery.nether_run_s_unknown", 60) : runS) * 2, dmg = there * w("recovery.piglin_hits_per_s_no_gold", 0.05) * throughArmor(g, w("recovery.piglin_hit_hp", 7)); // (~a piglin hit every 20 s in the open Nether without gold, 7 HP: a player's rough odds; shortcut: the route's own biomes and the piglins Perception knows of, once travel() prices them)
                 int goldHere = com.claudemod.director.ClaudeLife.haveFor(g, level, net.minecraft.world.item.Items.GOLD_INGOT); // (his pack and his chests)
                 var gp = goldHere < 4 ? null : choose(g, "recovery.gold_piece", "", false, java.util.List.of(Option.of("golden boots first", w("recovery.gold_boots_craft_s", 15), ""), Option.of("straight there", hpS(g, 0, dmg, throughArmor(g, w("recovery.piglin_hit_hp", 7))), ""))); // (the boots' craft against the piglin hits priced as his time, hpS)
                 if (gp != null && gp.name().equals("golden boots first")) { first.add(new Skills.Step("craft", "golden_boots", 1)); said.add("golden boots first (" + goldHere + " gold to hand: a craft): no gold piece, ~" + (int) dmg + " HP of piglin hits on the ~" + (int) there + " s there and back, ~" + (int) hpS(g, 0, dmg, throughArmor(g, w("recovery.piglin_hit_hp", 7))) + " s of his time at " + (int) g.getHealth() + " health (armor " + g.getArmorValue() + "), against the boots' ~" + (int) w("recovery.gold_boots_craft_s", 15) + " s"); }
                 else said.add("no gold piece" + (goldHere >= 4 ? "" : " and none to hand") + ": ~" + (int) dmg + " HP of piglin hits on the ~" + (int) there + " s if he fights; straight there, no fights till he's in what fell (the user 11-05: \"avoiding combat altogether until you get suited with your pickups\")");
             } else said.add("a gold piece on him: the piglins let him be");
         }
-        if (nether && level.getServer() != null) { // the fortress that killed him: its blazes and wither skeletons round the pile are priced too, never the piglins alone (live 00:39 11-08: in gold boots and a wooden sword, fireballed dead 85 short of it)
-            ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-            BlockPos fort = nl == null ? null : Atlas.find(g, nl, "fortress"); // shortcut: the fortress nearest him, fine with one or two on record; a per-pile lookup if he knows many
-            double fr = w("recovery.fortress_r", 192); // (a fortress runs ~200 across and his atlas holds one sighting of it: both live piles were ~120 off it, on its own bridges)
-            if (fort != null && fort.distSqr(dn.at) <= fr * fr) {
-                boolean sword = g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.SwordItem sw && sw.getTier() != net.minecraft.world.item.Tiers.WOOD && sw.getTier() != net.minecraft.world.item.Tiers.GOLD) > 0;
-                double hits = w("recovery.fortress_hits", 4) * (sword ? 1 : w("recovery.fortress_no_sword_x", 1.5)), perHit = throughArmor(g, w("recovery.fortress_hit_hp", 6)) + (g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || g.inventory.count(x -> x.is(net.minecraft.world.item.Items.SHIELD)) > 0 ? 0 : w("recovery.fortress_burn_hp", 3)); /* (and the fire a fireball lights, through any armor, when he has no shield to block it (a blocked fireball lights nothing: the game puts his fire ticks back): World 21 death 3, live 21:19 12-14, armor 20 and no sword, "~6 HP of its mobs' hits ... he can take it"; the fight there took 7.5 HP in 6 hits and 17.0 HP burning; stage 2404) */ // (fireballs and wither swords round a fortress pile: a few hits there and back, more with nothing to kill them fast)
-                boolean shOn = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || g.inventory.count(x -> x.is(net.minecraft.world.item.Items.SHIELD)) > 0; runHp += hits * perHit * (shOn ? w("recovery.fortress_shield_x", 0.5) : 1); runPer = perHit;
+        { // the fortress that killed him: its blazes and wither skeletons round the pile are priced too, never the piglins alone (live 00:39 11-08: in gold boots and a wooden sword, fireballed dead 85 short of it)
+            Fort f = fortBy(g, level, dn);
+            if (f != null) {
+                BlockPos fort = f.at(); boolean sword = f.sword(); double hits = f.hits(), perHit = f.per();
                 double expect = hits * perHit, keep = w("recovery.fortress_hp_keep", 6); // (what he'd take against what he has, keeping a margin to get out: 36 HP at 20 health read "he can take it" priced in seconds)
                 if (expect > g.getHealth() - keep) { var rk = com.claudemod.director.Kit.runMissing(g, level); // (a run kit from his stores: a sword, a shield, iron on the bare slots; the whole Nether kit only when his stores make none of it and he has no armor at all. Live 02:19:57 12-06: "gear_up" was diamond pieces, hours, his kit in the pile; stage 1925)
                     if (!rk.isEmpty()) { // the run kit (a shield, a sword, the armor his chests make), priced against going as he is; never the whole cave kit, which is in the pile (World 21 death 4, live 23:01:48 12-14: "gear up first (his cave kit: his stores make no run kit ...)", gear_up strip-mined for 14 diamonds at night and he died in a cave at 23:45:55; stage 2406)
@@ -375,20 +413,26 @@ public final class Decide {
                 else said.add("the fortress at " + fort.toShortString() + " by the pile: ~" + (int) (hits * perHit) + " HP of its mobs' hits and their fire in armor " + g.getArmorValue() + ", he can take it");
             }
         }
-        int wantMeals = (int) w("recovery.run_meals", 3); boolean foodIn = first.stream().anyMatch(s -> s.skill().equals("obtain") && !s.target().contains("pickaxe") || s.skill().equals("gear_up") && s.target().equals("basic"));
-        if (runHp > 0 && meals < wantMeals && !foodIn) { // what heals the hits on the way: got here, or gone without (rehearsed 12-15 13:27-13:38: "food 17, 2 meal(s) does" in the cave, the last of them eaten 43 short of the portal, in at 17 hunger with none, food looked for on the far side)
-            Integer ask = g.attempts.counters.get("runFoodAsk"); int nt = g.getServer() == null ? g.tickCount : g.getServer().getTickCount(); boolean asked = ask != null && nt >= ask && nt - ask < 20 * 600;
-            BlockPos up = level.dimensionType().hasCeiling() ? g.blockPosition() : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition());
-            String no = asked ? "asked " + (nt - ask) / 20 + " s ago, this is what came of it" : com.claudemod.director.ClaudeLife.nightOutsideNo(g, level, up, w("recovery.food_out_s", 60));
-            var rf = no != null ? null : com.claudemod.director.Kit.runFood(g, wantMeals - meals); Double fs = rf == null ? null : com.claudemod.director.Kit.foodPickS.get(g.getUUID());
-            if (fs == null || fs.isNaN()) said.add("no more food for it now (" + (no != null ? no : "nothing to get it from") + ")");
-            else { double fed = hpS(g, g.getHealth(), 0, runHp, runPer, Integer.MAX_VALUE, 20, 20 + wantMeals * w("food.meal_points", 20.8));
-                var fp = choose(g, "recovery.run_food", meals + " meal(s), hunger " + food + ", ~" + (int) runHp + " HP of hits on the run", false, java.util.List.of(
-                    Option.of("food first", fs + fed, rf.count() + " " + rf.item() + " ~" + Math.round(fs) + " s, then the hits heal"), Option.of("on as he is", hpS(g, 0, runHp, runPer), "the hits heal on what he has")));
-                if (fp != null && fp.name().equals("food first")) { first.add(new Skills.Step("obtain", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(rf.item()).getPath(), rf.count() + g.inventory.count(x -> x.is(rf.item())))); said.add("food first (" + meals + " meal(s) on him for ~" + (int) runHp + " HP of hits, ~" + Math.round(fs) + " s to get " + rf.count() + " more)"); } }
+        RunTrip trip = runTrip(g, level, dn); double on = food + g.getFoodData().getSaturationLevel() + com.claudemod.director.Kit.carried(g), goS = runS(g, trip, on, false), sitS = runS(g, trip, on, true); // what the whole run takes out of him, against what's in him and on him: got here, where he's asked, or gone without
+        String needs = String.format("%.0f food points on him (hunger %d, %d meal(s)), the run takes %.0f (%s)", on, food, meals, trip.need(), trip.said());
+        { boolean enough = on >= trip.need(), heals = on - trip.pts() > 18 + healPts(1) && g.getHealth() <= g.getMaxHealth() - 1; long tod = level.getDayTime() % 24000; String no = null; Skills.Step get = null; double fs = Double.NaN, getS = 0;
+            if (!enough) {
+                BlockPos up = level.dimensionType().hasCeiling() ? g.blockPosition() : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition());
+                no = com.claudemod.director.ClaudeLife.runFoodNo(g, level); if (no == null) no = com.claudemod.director.ClaudeLife.nightOutsideNo(g, level, up, w("recovery.food_out_s", 60));
+                var rf = no != null ? null : com.claudemod.director.Kit.foodAsk(g); Double f0 = rf == null ? null : com.claudemod.director.Kit.foodPickS.get(g.getUUID());
+                if (f0 != null && !f0.isNaN()) { fs = f0; double fed = on + rf.count() * com.claudemod.director.Kit.pts(rf.item()); getS = fs + Math.min(runS(g, trip, fed, false), runS(g, trip, fed, true)); get = new Skills.Step("obtain", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(rf.item()).getPath(), rf.count()); } }
+            boolean light = !enough && get == null && !com.claudemod.director.ClaudeLife.dayHere(level) && tod < 23460 && !fitForNight(g); // (hurt, nothing on him and none to be had in the dark: he's shut in till it is; fit, the shelter step itself turns him away)
+            var fp = choose(g, "recovery.run_food", needs + ", health " + (int) g.getHealth(), !enough || sitS < goS, java.util.List.of(
+                get != null ? Option.of("food first", getS, get.count() + " " + get.target() + " ~" + Math.round(fs) + " s, then the hits heal") : Option.out("food first", enough ? "what's on him does" : no != null ? no : "nothing to get it from now"), Option.of("on as he is", goS, "what heals on that"),
+                heals ? Option.of("shut in and heal first", sitS, "health back on what's in him and on him, then the run") : Option.out("shut in and heal first", g.getHealth() > g.getMaxHealth() - 1 ? "nothing to heal" : "nothing to heal on"),
+                light ? Option.of("shut in till first light", (23460 - tod) / 20.0 + w("recovery.food_light_s", 120) + runS(g, trip, trip.need(), true), "then food, then the run") : Option.out("shut in till first light", enough || get != null ? "food's no matter of the light" : fitForNight(g) ? "fit enough for the dark" : "it's day")));
+            String pick1 = fp == null ? "on as he is" : fp.name();
+            if (pick1.equals("food first")) { final String raw = get.target(); first.add(new Skills.Step("obtain", raw, get.count() + g.inventory.count(x -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(x.getItem()).getPath().equals(raw)))); said.add("food first (" + needs + "; ~" + Math.round(fs) + " s to get " + get.count() + " more)"); }
+            else if (pick1.startsWith("shut in")) { first.add(new Skills.Step("shelter", pick1.endsWith("heal first") ? "heal" : "light", 1)); said.add(pick1 + " (health " + (int) g.getHealth() + ", " + needs + (no != null ? "; no food now: " + no : "") + ")"); }
+            else said.add(enough ? "food does: " + needs : "on without more food (" + needs + (get == null ? "; none to be had now: " + (no != null ? no : "nothing to get it from") : "; ~" + Math.round(fs) + " s for more is dearer than what it heals") + ")");
         }
         said.add("no sword, armor or kit: they're in what fell (" + (dn.what.length() > 80 ? dn.what.substring(0, 80) + "..." : dn.what) + ")");
-        return new RunKit(first, "the run to his pile in " + dn.dim + " at " + dn.at.toShortString() + (runS >= 0 ? " (~" + runS + " s straight from " + fromName + "; the way itself is priced there)" : "") + ": " + String.join("; ", said));
+        return new RunKit(first, "the run to his pile in " + dn.dim + " at " + dn.at.toShortString() + (runS >= 0 ? " (~" + runS + " s straight from " + fromName + "; the way itself is priced there)" : "") + ": " + String.join("; ", said), goS + (digs && !pick ? w("recovery.no_pick_s", 120) : 0));
     }
 
     /** His drops to fetch and, when he grabs and runs, where to run to (null: a plain pickup, then he carries on). */

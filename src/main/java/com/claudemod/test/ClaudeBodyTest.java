@@ -11730,6 +11730,15 @@ public final class ClaudeBodyTest {
             case 2445: return CoverTest.st2445(stage, t, c, h, level, mock);
             case 2441: case 2442: return CoverTest.st2441(stage, t, c, h, level, mock);
             case 2443: return CoverTest.st2443(stage, t, c, h, level, mock);
+            case 2450: case 2451: case 2452: return RunStages.cave(stage, t, c, h, level, mock);
+            case 2453: case 2454: return RunStages.hurt(stage, t, c, h, level, mock);
+            case 2455: return RunStages.back(stage, t, c, h, level, mock);
+            case 2456: return RunStages.odds(stage, t, c, h, level, mock);
+            case 2457: return RunStages.pit(stage, t, c, h, level, mock);
+            case 2458: return RunStages.again(stage, t, c, h, level, mock);
+            case 2459: return RunStages.pole(stage, t, c, h, level, mock);
+            case 2472: return RunStages.turned(stage, t, c, h, level, mock);
+            case 2446: case 2447: case 2448: case 2449: return RunStages.run(stage, t, c, h, level, mock);
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
             case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: return CoverTest.st2413(stage, t, c, h, level, mock);
             case 2434: case 2435: return CoverTest.st2434(stage, t, c, h, level, mock);
@@ -37601,7 +37610,7 @@ public final class ClaudeBodyTest {
             level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
             if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ce) ce.setItem(0, new ItemStack(Items.DIAMOND, 9));
             c.myStations.add(chest); c.myStations.add(table); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.look(c, level, chest);
-            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); c.gatherForCraftTick = -100000; c.expandTicks.clear(); c.failCount.clear(); c.attempts.counters.remove("recoverGear");
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); c.gatherForCraftTick = -100000; c.expandTicks.clear(); c.failCount.clear(); c.attempts.counters.remove("recoverGear"); c.dropCurrent = true; /* (a task in hand from the stage before went on past this setup: a Break 53,000 blocks off, a wooden pick made for it from these logs, the server held 41 s; in a batch, 12-15 23:48:08) */
             c.getInventory().add(new ItemStack(Items.OAK_LOG, 5));
             mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000);
             c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
@@ -39535,6 +39544,7 @@ public final class ClaudeBodyTest {
             java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
             com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.IRON_CHESTPLATE)), at.apply(new ItemStack(Items.SHIELD))));
             c.attempts.counters.put("recoverGear", level.getServer().getTickCount() - 20 * 200); // (its prep asked 200 s ago, not got)
+            c.attempts.counters.put("runFoodAsk", level.getServer().getTickCount() - 20 * 200); c.attempts.counters.put("runFoodAskUnder", 0); // (its food with it, as the ask leaves it: up on the land by day, nothing about it to change)
         }
         if (t[0] > 10 && t[0] < 60) c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 20) c.nextPlanTick = c.tickCount;
@@ -54712,7 +54722,9 @@ public final class ClaudeBodyTest {
             String r4 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); var q4 = c.skillQueue.peekFirst();
             check(q4 != null && q4.skill().equals("craft") && q4.target().equals("golden_boots"), "recovery into the Nether, no gold piece but 5 gold on him: not golden boots first (\"" + r4 + "\", queue " + c.skillQueue + ")");
             c.skillQueue.clear(); c.tasks.clear(); String r5 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
-            check(r5.startsWith("failed") && r5.contains("golden_boots"), "recovery again within the 10 min, boots not made: not a refusal naming them (\"" + r5 + "\")");
+            check(r5.contains("portal") && c.skillQueue.stream().noneMatch(st0 -> st0.skill().equals("craft")), "recovery again within the 10 min, boots not made, 20 HP and 5 meals: not straight on without them, as with no gold to hand (\"" + r5 + "\", queue " + c.skillQueue + ")"); // (a refusal till they were made, then the same need asked in a circle at the portal, rehearsed 12-15 21:31: going without is always one of the ways, priced)
+            c.skillQueue.clear(); c.tasks.clear(); c.setHealth(5); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.GOLD_INGOT, 5)); String r6 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); c.setHealth(20);
+            check(!r6.contains("through my portal"), "the same at 5 HP: straight into the Nether (\"" + r6 + "\")");
             c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true; com.claudemod.entity.life.DeathLog.reset(c); c.getFoodData().setFoodLevel(20); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.attempts.counters.remove("recoverGear");
             pass(stage, t, "the Nether pile with his kit in it: a wooden pick and cobble go straight (\"" + r1 + "\"); empty-handed and hungry, a pick and food first (\"" + r2 + "\"); no gold and none to hand, straight (\"" + r3 + "\"); gold to hand, boots first, then a refusal till made");
         }

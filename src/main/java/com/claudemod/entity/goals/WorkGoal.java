@@ -1865,6 +1865,7 @@ public class WorkGoal extends Goal {
      */
     private void adoptPitCover() {
         if (current instanceof Task.Pillar || current instanceof Task.Break || g.tasks.peek() instanceof Task.Pillar) return;
+        if (current instanceof Task.Shaft || g.tasks.stream().anyMatch(x -> x instanceof Task.Shaft)) return; // (his shaft's last blocks under the grass have a pit's shape: its wait there got a 20 s wait and a pillar of whatever he had on top; stage 2457)
         ServerLevel level = (ServerLevel) g.level();
         BlockPos f = g.blockPosition(), lid = f.above(2);
         java.util.function.Predicate<BlockPos> solid = q -> !level.getBlockState(q).getCollisionShape(level, q).isEmpty();
@@ -1900,7 +1901,7 @@ public class WorkGoal extends Goal {
     }
 
     /** His step is shelter and it's dusk or night: the cover is for the night, not for a mob, so nothing about is no reason out (health 5 at dusk: in, "nothing about: out after 2 s", the plan said shelter again, in and out, review 119, stage 1228). */
-    private boolean nightShelter() { long tod = g.level().getDayTime() % 24000; return g.lastStep != null && g.lastStep.skill().equals("shelter") && tod >= 11500 && tod < 23500; }
+    private boolean nightShelter() { long tod = g.level().getDayTime() % 24000; return g.lastStep != null && g.lastStep.skill().equals("shelter") && !g.lastStep.target().equals("heal") && tod >= 11500 && tod < 23500; }
 
     public boolean shelter() {
         if (diggingIn()) return true;
@@ -4234,6 +4235,8 @@ public class WorkGoal extends Goal {
                 if (!past || g.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(c)) || c.distToCenterSqr(g.getEyePosition()) > 4.5 * 4.5) continue;
                 com.claudemod.entity.life.TempLedger.planBuild(g, c, "Highway.skill"); g.tasks.addFirst(t); g.tasks.addFirst(new Task.Place(c, e.getValue().getBlock().asItem(), null, e.getValue())); it.remove();
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] his build's {} at {} dug on the way: back as he's past it, from {} (WorkGoal.doBore)", name(e.getValue()), c.toShortString(), me.toShortString()); return true; } }
+        if (g.attempts.counters.getOrDefault("boreOnEnd", 0) == goal.hashCode() && me.getY() > g.attempts.counters.getOrDefault("boreOnY", 0)) { // (WaysOut.boreOn's line lies under the floor: fought or pulled out of it, that line from up here is a walk among them)
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] at {}, up out of the way he was digging to {}: dropped, the way on asked again from here (WorkGoal.doBore)", me.toShortString(), goal.toShortString()); boreRun = null; return true; }
         int dx = goal.getX() - me.getX(), dz = goal.getZ() - me.getZ();
         if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) { double s0 = Math.max(1, g.tickCount - boreStart) / 20.0; com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] there: {} -> {} ({} blocks in {} s, {} blocks/s) (WorkGoal.doBore)", boreFrom.toShortString(), me.toShortString(), boreSteps, String.format("%.0f", s0), String.format("%.1f", boreSteps / s0)); boreRun = null;
             if (!boreBuilt.isEmpty()) { int n0 = 0; for (var e : boreBuilt.entrySet()) { BlockPos c = e.getKey(); if (!level.getBlockState(c).isAir()) continue; com.claudemod.entity.life.TempLedger.planBuild(g, c, "Highway.skill"); g.tasks.addFirst(new Task.Place(c, e.getValue().getBlock().asItem(), null, e.getValue())); n0++; }
@@ -5712,6 +5715,7 @@ public class WorkGoal extends Goal {
                 return false;
             }
             if (shooter != null) { if (shooterHeld != digInTick) { shooterHeld = digInTick; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] holding his cover at {} while a {} is about (seen, heard or sensed lately): past its wait's own clock, till it's gone (WorkGoal.doWait)", digInAt == null ? "?" : digInAt.toShortString(), shooter); } return false; }
+            if (g.lastStep != null && g.lastStep.skill().equals("shelter") && g.lastStep.target().equals("light") && !com.claudemod.director.ClaudeLife.dayHere(g.level())) return false; // (the run to his pile's own hold: 5 HP, nothing to eat and none to be had in the dark (Decide.runKit). Under the rock the night's hold doesn't read, and the wait's 20 s let him out to the portal as he was; stage 2454)
             if (ticks >= t.ticks()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his cover's wait is up ({} s, {} hostile(s) within 8, no shooter about): out (WorkGoal.doWait)", ticks / 20, hostilesNear(8).size()); return true; }
         }
         if (t.atPlayer() && g.getTarget() instanceof net.minecraft.world.entity.player.Player tp && com.claudemod.entity.life.Whereabouts.believed(g, tp) != null) g.getLookControl().setLookAt(com.claudemod.entity.life.Whereabouts.believed(g, tp).add(0, 1.6, 0)); // (where he believes they are: not through a hill at them)
@@ -5758,6 +5762,8 @@ public class WorkGoal extends Goal {
             double hits = seen * w("cover.seen_cell_hits", 0.5);
             opts.add(com.claudemod.entity.life.Decide.Option.of(name, dig + n * w("cover.tunnel_walk_s", 0.3) + rest + (hits > 0 ? com.claudemod.entity.life.Decide.hpS(g, hp, 0, hits * perHit, perHit, Integer.MAX_VALUE) : 0), n + " blocks, ~" + Math.round(dig) + " s digging, " + seen + " cell(s) in their sight" + (dest == null ? "" : ", " + (int) Math.sqrt(end.distSqr(dest)) + " left to " + dest.toShortString())));
         }
+        boolean onward = dest != null && shutIn() && !leaveAway && (way == null || way.opt().name().startsWith("on toward")) && com.claudemod.entity.nav.WaysOut.canGoUnder(g, lv, dest); // (campHold's own "tunnel on from in here", at its price: it said so four times at ~212-236 s while the tunnels here, level or 3 down along one axis, were "hold ~498 s", and he sat 45 s and opened his box, rehearsed 12-15 21:19:41)
+        if (onward) opts.add(com.claudemod.entity.life.Decide.Option.of("tunnel on from in here", (way == null ? com.claudemod.entity.nav.WaysOut.tunnel(g, feet, dest)[0] : on) + digS(lv, feet.below()) + com.claudemod.entity.life.Decide.riskS(g, hp, w("cover.tunnel_unseen_hits", 0.5) * perHit, perHit, Integer.MAX_VALUE), "down under the floor and the line to " + dest.toShortString() + " dug, his walls never opened"));
         var shaft = leaveAway ? null : com.claudemod.entity.nav.WaysOut.shaft(g, lv); // (up out of the rock from in here, and over the land: never without a way out of the ground)
         if (shaft != null && shaft.stand().equals(feet)) opts.add(com.claudemod.entity.life.Decide.Option.of("up to the surface", shaft.s() + (dest == null ? 0 : com.claudemod.entity.nav.WaysOut.fromTopS(g, lv, shaft.foot().atY(shaft.top()), dest)), (shaft.top() - shaft.foot().getY()) + " up from " + (shaft.foot().equals(feet) ? "in here" : shaft.foot().distManhattan(feet) + " into the rock") + " ~" + Math.round(shaft.s()) + " s, " + shaft.seen() + " cell(s) of it open cave" + (dest == null ? "" : ", then over the land")));
         var pick = com.claudemod.entity.life.Decide.choose(g, "cover.leave", "health " + (int) hp + ", " + near.size() + " about" + (dest == null ? "" : ", on his way to " + dest.toShortString()), false, opts);
@@ -5766,6 +5772,7 @@ public class WorkGoal extends Goal {
         if (pick == null || "hold".equals(pick.name())) return false;
         if (pick.name().startsWith("up to")) { upFromCover(shaft);
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] in his cover with {} about: {} (WorkGoal.leaveCover)", near.size(), pick.name()); return true; }
+        if (pick.name().startsWith("tunnel on")) { var in = com.claudemod.entity.nav.WaysOut.boreOn(g, lv, dest, true); if (in == null) return false; leaveBore = in.get(in.size() - 1); if (digInAt != null) { tunnelOut().add(digInAt.immutable()); dropCover(); } for (int i = in.size() - 1; i >= 0; i--) g.tasks.addFirst(in.get(i)); return true; }
         int depth = pick.name().startsWith("down ") ? Integer.parseInt(pick.name().substring(5, pick.name().indexOf(','))) : 0; Direction d = Direction.byName(pick.name().substring(pick.name().lastIndexOf(' ') + 1)); int n = lens.get(pick.name());
         BlockPos end = feet.below(depth).relative(d, n);
         leaveBore = new Task.Bore(end.immutable(), end.getY());
@@ -6322,7 +6329,7 @@ public class WorkGoal extends Goal {
         double stay = w("cover.camp_wait_s", 60) * ticks / (20 * 60.0) + Math.min(on, up);
         var opts = new java.util.ArrayList<>(java.util.List.of(com.claudemod.entity.life.Decide.Option.of("stay up", stay, ticks / 20 + " s sat out so far" + then), com.claudemod.entity.life.Decide.Option.of("out to them", out + on, crs + " creeper(s) and " + (about.size() - crs) + " other(s) to meet" + then)));
         if (shaft != null) opts.add(com.claudemod.entity.life.Decide.Option.of("up to the surface", up, (shaft.top() - shaft.foot().getY()) + " up from in here ~" + Math.round(shaft.s()) + " s, his walls never opened, then over the land to " + to.toShortString()));
-        if (way != null && way.opt().name().startsWith("on toward") && !tunnelOut().contains(digInAt)) opts.add(com.claudemod.entity.life.Decide.Option.of("tunnel on from in here", on, "his walls never opened to them, " + way.opt().name() + " to " + to.toShortString())); // (leaveCover digs it)
+        if (way != null && way.opt().name().startsWith("on toward") && !tunnelOut().contains(digInAt) && com.claudemod.entity.nav.WaysOut.canGoUnder(g, (ServerLevel) g.level(), to)) opts.add(com.claudemod.entity.life.Decide.Option.of("tunnel on from in here", on + digS((ServerLevel) g.level(), g.blockPosition().below()), "his walls never opened to them, " + way.opt().name() + " to " + to.toShortString())); // (leaveCover digs it)
         net.minecraft.world.entity.Mob foe = null; for (var m : about) if (foe == null || m.distanceTo(g) < foe.distanceTo(g)) foe = m;
         if (foe != null && armed()) { pricedFightS = Double.NaN; shouldFlee(foe, false); int others = about.size() - pricedFightN; double rest = others < 1 ? 0 : backAmongS(others); if (!Double.isNaN(pricedFightS)) opts.add(com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS + rest + on, fightOdds + (rest > 0 ? ", then among the other " + others + " ~" + Math.round(rest) + " s" : "") + then)); } // (the fight itself, as coverPays prices it: a blaze he can take is met, stage 1238)
         var pick = com.claudemod.entity.life.Decide.choose(g, "cover.leave", about.size() + " hostile(s) about (" + crs + " creeper(s)), health " + (int) g.getHealth() + ", armor " + g.getArmorValue() + ", " + ticks / 20 + " s in", ticks % 200 == 0, opts);
@@ -6505,7 +6512,7 @@ public class WorkGoal extends Goal {
         if (underground && !g.level().dimensionType().hasCeiling()) runHits += w("flee.dark_hits", 1.0) * perHit; // (the Nether is "underground" by its roof, but lit to the eye: no dark surcharge there)
         { double dot = w("fight.poison_hp_per_s", 0.8) * w("fight.cave_spider_poison_s", 7); hp += dot * (1 - Math.exp(-poisonF)); runHits += dot * (1 - Math.exp(-poisonR)); } // a cave spider's bite poisons (Normal: 7 s, 1 HP each 1.25 s), priced as the Wither is (D2D/Loops death 76, live 11:39-11:44 11-10: "~1 HP of hits" priced, 6.9 HP of bites plus the poison taken, 18 -> 0 in 65 s)
         { double dot = w("fight.wither_hp_per_s", 0.5) * w("fight.wither_s", 10); hp += dot * (1 - Math.exp(-witherF)); runHits += dot * (1 - Math.exp(-witherR)); } // (the Wither rides on a hit: its 10 s only with the chance one of its hits lands, in the fight as on the run; was the fight's whole time + 10 s with no hit, and the run's scaled by its HP, not its hits: 18:39 11-08 both priced ~50% death) // (after perHit: the Wither is no hit. Each hit puts the Wither on him, armor no help: on all through the fight and its 10 s after; a run that takes a hit gets its 10 s too)
-        boolean pile = g.getArmorValue() == 0 && (g.lastStep != null && g.lastStep.skill().equals("recover_drops") || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")))
+        boolean pile = !aloneNow && g.getArmorValue() == 0 && (g.lastStep != null && g.lastStep.skill().equals("recover_drops") || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")))
                 && com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath()) != null && !anyPace; // (one that keeps pace with him gets its hits either way: running avoids no fight, review 1292)
         double perHitNB = perHit, blastFS = blastPF > 0 ? com.claudemod.entity.life.Decide.blastS(g, -Math.log(1 - Math.min(0.99, blastPF))) : 0, blastRS = blastPR > 0 ? com.claudemod.entity.life.Decide.blastS(g, -Math.log(1 - Math.min(0.99, blastPR))) : 0;
         double fightNow = t + com.claudemod.entity.life.Decide.hpS(g, g.getHealth(), 0, hp - blastHF, perHitNB, most) + blastFS, fightFull = t + com.claudemod.entity.life.Decide.hpS(g, g.getMaxHealth(), 0, hp - blastHF, perHitNB, most) + blastFS;
@@ -6526,6 +6533,13 @@ public class WorkGoal extends Goal {
         return pick != null && !pick.name().equals("fight"); // (shut in starts as a run: to its cell, digInFromArrows)
     }
 
+    private boolean aloneNow; // (a what-if fight being priced)
+    /** fight.flee's price of the fight with these, as a what-if: its log and its last prices left as they were, his pile left out of it (the pile's run prices the caves, and they ask here: a stack overflow with his armor off and a pile waiting, stage 2456). Asked again from inside itself: no price. */
+    public double fightAloneS(java.util.List<net.minecraft.world.entity.Mob> them) {
+        if (them.isEmpty()) return 0; if (aloneNow) return Double.MAX_VALUE; aloneNow = true; String o = fightOdds; int n = pricedFightN, left = noWayLeft; double f = pricedFightS, r = pricedRunS, t = pricedFightT, l = pricedLaterS;
+        double s; try { fleePriced(them.get(0), them, true, false); s = pricedFightS; } finally { aloneNow = false; }
+        fightOdds = o; pricedFightN = n; noWayLeft = left; pricedFightS = f; pricedRunS = r; pricedFightT = t; pricedLaterS = l; return s;
+    }
     private int pileOnTick = -100000; private boolean pileOnNow;
     /** On the run to his pile with its clock running, something on him or on his way: the fight and the run away from it are waits (the fight its own time; the run out and the way back, flee.run_s each), and where the clock can't spare one the pile's worth rides on it (ClaudeLife.pileLostToWaitS), against running on for the pile under their hits (cover.pile's price). One choice (fight.pile), held a second. A skeleton's arrow in the lake, 34 s left on 11 eyes 41 off: fight.flee's "run ~426 s", 30 s held out of its sight, the eyes gone (stage 1875 with the skeleton's chunk ticking). */
     private boolean pileRunsOn(net.minecraft.world.entity.Entity foe) {

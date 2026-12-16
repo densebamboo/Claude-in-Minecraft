@@ -36,9 +36,13 @@ public final class Kit {
      * and "6+ meals down the mine: food waits" let him work on with nothing (audit "the food targets disagree", stage 843).
      */
     public static int food(ClaudeEntity g) {
+        return (int) Math.round(carried(g) / w("food.meal_points", 20.8));
+    }
+    /** The same in food points. */
+    public static double carried(ClaudeEntity g) {
         ServerLevel level = (ServerLevel) g.level(); double p = 0;
         for (int k = 0; k < g.inventory.items.getContainerSize(); k++) { ItemStack st = g.inventory.items.getItem(k); if (st.has(DataComponents.FOOD) && !ClaudeLife.rawOrBad(level, st)) p += pts(st.getItem()) * st.getCount(); }
-        return (int) Math.round(p / w("food.meal_points", 20.8));
+        return p;
     }
     /** Meals in his own furnaces within r here: done in the output, or cooking (the input's smelt result). Storage is inventory: the porkchop cooking beside him is food he has. */
     public static int furnaceFood(ClaudeEntity g, ServerLevel level, double r) {
@@ -283,7 +287,7 @@ public final class Kit {
     public static void forgetFoodAsk(ClaudeEntity g) { foodAskMemo.remove(g.getUUID()); foodPick.remove(g.getUUID()); }
     private static double w(String name, double def) { return com.claudemod.entity.life.Weights.w(name, def); }
     /** Food points (nutrition + saturation) in one of the item. */
-    static double pts(Item i) { var f = new ItemStack(i).get(DataComponents.FOOD); return f == null ? 0 : f.nutrition() + f.saturation(); }
+    public static double pts(Item i) { var f = new ItemStack(i).get(DataComponents.FOOD); return f == null ? 0 : f.nutrition() + f.saturation(); }
     /**
      * The kit's food (the user 11-05: every fixed rule a weighed decision; review 105 / 384: salmon chased 6+ deep as a fixed
      * 16-item target, a furnace of cooked salmon left for more). How much: the trip's food points (Food: a stretch on kit.trip_*,
@@ -357,9 +361,9 @@ public final class Kit {
             if (!ClaudeLife.rawOrBad(level, st)) carried += pts(st.getItem()) * st.getCount();
             else for (Item[] rc : rawToCooked) if (st.is(rc[0])) rawBy.merge(rc[1], st.getCount(), Integer::sum); }
         for (var e : rawBy.entrySet()) if (rawCooked == null || e.getValue() * pts(e.getKey()) > rawN * pts(rawCooked)) { rawCooked = e.getKey(); rawN = e.getValue(); } // the raw kind he has most food in, its own count (1 raw pork and 4 beef asked "4 cooked_porkchop": a pork errand from nothing, D2D live 14:16; stage 912)
-        var pileNext = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // (his things in a pile worth the run: the run back is his next trip, a few meals, not the whole kit's; World 21 16:11-20:15 12-14 "263 short of the trip's 263" read as the Nether run's need, 22 cod fished for an hour with his diamond kit ~21 s from his portal; stage 2391)
-        double need = pileNext != null ? w("recovery.run_meals", 3) * w("food.meal_points", 20.8) - inHim : com.claudemod.entity.life.Food.points(trip) + w("kit.reserve_points", 42) - inHim, shortP = need - carried;
-        String tripName = pileNext != null ? "the run to his pile at " + pileNext.at.toShortString() + " in " + pileNext.dim + ", " + (int) w("recovery.run_meals", 3) + " meals" : "the trip";
+        var pileNext = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // (his things in a pile worth the run: the run back is his next trip, what that run takes (Decide.runTrip), not the whole kit's; World 21 16:11-20:15 12-14 "263 short of the trip's 263" read as the Nether run's need, 22 cod fished for an hour with his diamond kit ~21 s from his portal; stage 2391)
+        double need = pileNext != null ? com.claudemod.entity.life.Decide.runTrip(g, level, pileNext).need() - fd.getFoodLevel() - fd.getSaturationLevel() : com.claudemod.entity.life.Food.points(trip) + w("kit.reserve_points", 42) - inHim, shortP = need - carried;
+        String tripName = pileNext != null ? "the run to his pile at " + pileNext.at.toShortString() + " in " + pileNext.dim : "the trip";
         foodShortP.put(g.getUUID(), Math.max(0, shortP));
         if (shortP <= 0) return null;
         double meal = w("food.meal_points", 20.8), shortS = w("kit.short_meal_s", 90), sprint = com.claudemod.entity.life.Decide.sprint(), cook = w("kit.cook_s", 5), kill = w("kit.kill_s", 6);
@@ -401,20 +405,20 @@ public final class Kit {
             for (var sp : com.claudemod.entity.life.ChestLedger.furnacesWith(g, level, x -> x.is(bi))) far = Math.min(far, sp.dist()); // (his furnaces from anywhere, as he last saw them)
             if (far < Double.MAX_VALUE) { int n = (int) Math.min(have, Math.ceil(shortP / pts(bi))); double left = Math.max(0, shortP - n * pts(bi));
               String nm = "his stores (" + Crafting.name(bi) + ")"; opts.add(com.claudemod.entity.life.Decide.Option.of(nm, far / sprint + w("kit.take_s", 3) + rest.applyAsDouble(left), have + " there, " + (int) far + " off")); asks.put(nm, new FoodAsk(bi, n)); } } }
-        Object[][] herds = HERDS;
+        Object[][] herds = HERDS; String nightNo = nether ? null : ClaudeLife.huntNightNo(g, level); if (nightNo != null) nightNo = nightNo.replace("failed: ", ""); // (what collect would say to it now: priced as to be had, it was asked for, refused, and asked for again, rehearsed 12-15 21:31)
         var box = g.getBoundingBox().inflate(w("kit.prey_range", 48));
         for (Object[] hd : herds) { @SuppressWarnings("unchecked") var cls = (Class<? extends net.minecraft.world.entity.animal.Animal>) hd[0]; Item item = (Item) hd[1]; double yield = (double) hd[2];
             var near = new java.util.ArrayList<>(level.getEntitiesOfClass(cls, box, a -> a.isAlive() && !a.isBaby())); if (near.isEmpty()) continue;
             String name = "hunt " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(near.get(0).getType()).getPath();
             near.sort(java.util.Comparator.comparingDouble(g::distanceToSqr)); double walk = ClaudeLife.preyWalk(g, level, near.get(0));
-            if (walk < 0) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, near.size() + " about, no walk to the nearest")); continue; }
+            if (walk < 0 || nightNo != null) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, near.size() + " about, " + (walk < 0 ? "no walk to the nearest" : nightNo))); continue; }
             int raw0 = rawBy.getOrDefault(item, 0); // the same meat raw on him: one furnace round cooks it with the catch (cooked on its own first, then the catch in a second round: live 16:45-17:14 11-10, a furnace set down per fish; stage 1394)
             int k = (int) Math.min(near.size(), Math.ceil(Math.max(0, shortP - raw0 * pts(item)) / (yield * pts(item)))); double got = k * yield * pts(item) + raw0 * pts(item), left = Math.max(0, shortP - got);
             opts.add(com.claudemod.entity.life.Decide.Option.of(name, walk / sprint + off.applyAsDouble(near.get(0).blockPosition()) + k * (kill + yield * cook) + raw0 * cook + rest.applyAsDouble(left) + ClaudeLife.nightOutS(g, level, near.get(0).blockPosition(), -1), k + " of " + near.size() + ", nearest " + (int) walk + " walk" + offSaid.apply(near.get(0).blockPosition())));
             asks.put(name, new FoodAsk(item, (int) Math.ceil(Math.min(got, shortP) / pts(item)))); }
         { BlockPos ka = nether ? null : ClaudeLife.knownAnimals(g); double far0 = ka == null ? 0 : Math.sqrt(ka.distSqr(g.blockPosition())); // animals he saw and left, out of sight now: the walk back to them (collect goes there first, within its 128)
           if (ka != null && far0 > w("kit.prey_range", 48) && far0 <= w("kit.known_animals_max", 128)) { int k = (int) Math.max(1, Math.min(w("kit.known_herd", 3), Math.ceil(shortP / (2 * pts(Items.COOKED_BEEF))))); double got = k * 2 * pts(Items.COOKED_BEEF), left = Math.max(0, shortP - got);
-            String nm = "the animals I saw at " + ka.toShortString(); opts.add(com.claudemod.entity.life.Decide.Option.of(nm, far0 / sprint + off.applyAsDouble(ka) + upS + k * (kill + 2 * cook) + rest.applyAsDouble(left) + ClaudeLife.nightOutS(g, level, ka, -1), k + " of the herd seen there, " + (int) far0 + " off" + offSaid.apply(ka)));
+            String nm = "the animals I saw at " + ka.toShortString(); opts.add(nightNo != null ? com.claudemod.entity.life.Decide.Option.out(nm, nightNo) : com.claudemod.entity.life.Decide.Option.of(nm, far0 / sprint + off.applyAsDouble(ka) + upS + k * (kill + 2 * cook) + rest.applyAsDouble(left) + ClaudeLife.nightOutS(g, level, ka, -1), k + " of the herd seen there, " + (int) far0 + " off" + offSaid.apply(ka)));
             asks.put(nm, new FoodAsk(Items.COOKED_BEEF, (int) Math.ceil(Math.min(got, shortP) / pts(Items.COOKED_BEEF)))); } }
         double[] fishP = {1}; // the chance the fish he'd go for is still in reach when he gets there (D2D 220312-68)
         { var fishBox = g.getBoundingBox().inflate(w("kit.prey_range", 48)); // (the herds' range, and the collect step's: fish 27 off were out of the kit's 24 but the hunt's pick, so "search" came back and he swapped salmon for beef 11 s after the reverse, D2D review 53, stage 1235)
@@ -426,6 +430,7 @@ public final class Kit {
           int school = lead == null ? 0 : ClaudeLife.school(shallow, lead).size(); // one school a trip, as the hunt takes it: the rest of the lake priced as what it leaves (every fish in 48 at the nearest's walk beat the rod, and he swam 43 after one, D2D 094354-73)
           if (!fish.isEmpty() && shallow.isEmpty()) opts.add(com.claudemod.entity.life.Decide.Option.out("fish", fish.size() + " about, all too deep to reach"));
           else if (!shallow.isEmpty() && walk1 < 0) opts.add(com.claudemod.entity.life.Decide.Option.out("fish", shallow.size() + " near the top, no short way to them on foot (the nearest " + (int) Math.sqrt(g.distanceToSqr(shallow.get(0))) + " across)"));
+          else if (!shallow.isEmpty() && nightNo != null) opts.add(com.claudemod.entity.life.Decide.Option.out("fish", nightNo));
           else if (!shallow.isEmpty()) { long sal = shallow.stream().filter(f -> f instanceof net.minecraft.world.entity.animal.Salmon).count(); Item item = sal * 2 >= shallow.size() ? Items.COOKED_SALMON : Items.COOKED_COD;
             int raw0 = rawBy.getOrDefault(item, 0); // the same fish raw on him: cooked with this catch in one furnace round, not a round of its own first (stage 1394)
             int k = (int) Math.min(school, Math.ceil(Math.max(0, shortP - raw0 * pts(item)) / pts(item))); double left = Math.max(0, shortP - (k + raw0) * pts(item));
@@ -437,6 +442,7 @@ public final class Kit {
             var strSpots = rod || string >= 2 ? java.util.List.<com.claudemod.entity.life.ChestLedger.Spot>of() : com.claudemod.entity.life.ChestLedger.where(g, level, x -> x.is(Items.STRING));
             int chestStr = strSpots.stream().mapToInt(com.claudemod.entity.life.ChestLedger.Spot::count).sum(); double fetch = rod || string >= 2 ? 0 : strSpots.isEmpty() ? -1 : 2.0 * strSpots.get(0).dist() / sprint;
             if (!rod && string + chestStr < 2) opts.add(com.claudemod.entity.life.Decide.Option.out("fish with a rod", "no rod, and " + (string + chestStr) + " string on me and in my chests (a rod takes 2)"));
+            else if (nightNo != null) opts.add(com.claudemod.entity.life.Decide.Option.out("fish with a rod", nightNo));
             else { BlockPos[] spot = ClaudeLife.fishSpot(g, level, (int) w("kit.rod_water_range", 48));
                 if (spot == null) opts.add(com.claudemod.entity.life.Decide.Option.out("fish with a rod", "no water to fish in within " + (int) w("kit.rod_water_range", 48)));
                 else { boolean sky = level.canSeeSky(spot[0].above()); double share = w("kit.rod_food_share", 0.72), perPt = (60 * pts(Items.COOKED_COD) + 25 * pts(Items.COOKED_SALMON)) / 85; // (a fish caught, cooked, in the kit's own points, hunger and saturation as the need is counted: cod 11, salmon 15.6, 60:25. Was 5.3, their hunger alone: 24 fish asked where 13 feed him, the rod at twice its time, never the pick. Live 19:21 12-05 "157 food points short ... fish with a rod ~830 s (24 fish"; stage 1908)
@@ -473,6 +479,7 @@ public final class Kit {
               opts.add(com.claudemod.entity.life.Decide.Option.of("village bread", 2 * far / sprint + bread / 3.0 * w("kit.bale_s", 4) + rest.applyAsDouble(left) + ClaudeLife.nightOutS(g, level, vc, -1), "the village at " + vc.toShortString() + ", " + (int) far + " off, hay seen there (" + known + " bale(s) counted)")); asks.put("village bread", new FoodAsk(Items.BREAD, bread)); } } }
         boolean inView = opts.stream().anyMatch(o -> o.no() == null && (o.name().startsWith("hunt ") || o.name().equals("fish") && fishP[0] >= w("kit.fish_in_view_p", 0.5) && fishS(g) <= w("kit.fish_s", 15) * w("kit.fish_view_x", 2))); // (fish only while his own hunts bear the first guess out: at ~90 s a fish, 10 of 22 hunts empty, the search stayed out and 1-2 cod a hunt ran 29 min before World 20's portal, live 19:46-21:44 12-12; past that the search is priced against them, stage 2343) // (fish mostly out of reach rule nothing out: their price holds the chance they've swum off) // food he can walk to in view: a search walks past it, so a search first is never cheaper than that hunt with the search for what it leaves (rest()), which its price already holds (D2D reviews 082343-15, 083848-112: "search ~336 s" over a cow 53 off, then 380 blocks to an old spot; chickens at 41 and pigs at 54 passed for beef)
         if (inView) opts.add(com.claudemod.entity.life.Decide.Option.out("search for animals", "food in view to hunt first: the search is only for what that leaves, in its price"));
+        else if (nightNo != null) opts.add(com.claudemod.entity.life.Decide.Option.out("search for animals", nightNo));
         else if (!nether && ClaudeLife.searchNightNo(g, level) != null) opts.add(com.claudemod.entity.life.Decide.Option.out("search for animals", "night: the collect's own night rule holds the search till first light")); // (the kit priced it bare, the collect refused it, strip_mine asked again each tick: live 07:43 11-09, reviews 54/56, stage 1255)
         else { int k = (int) Math.ceil(shortP / (2 * pts(Items.COOKED_BEEF)));
           opts.add(com.claudemod.entity.life.Decide.Option.of("search for animals", searchS.applyAsDouble(shortP), k + " cows' worth" + (srchT > 0 || srchP > 0 ? ", a herd priced at " + (int) perHerd + " s by his search so far (" + srchT / 20 + " s of legs, " + srchP + " food points found" + (perHerd > perHerdAvg ? "; " + srchD / 20 + " s of them since its last herd" : "") + ")" : "") + (nether ? ", through the portal and back ~" + Math.round(home) + " s" : "") + (upS > 0 ? ", up from under ground and back ~" + Math.round(upS) + " s" : ""))); asks.put("search for animals", new FoodAsk(Items.COOKED_BEEF, 2 * k)); }
@@ -489,12 +496,6 @@ public final class Kit {
      * hurt with nothing to eat (eaten as it drops, no furnace wait first; raw chicken stays cooked: it can sicken him). Null when
      * the pricing says go as he is.
      */
-    /** The run back to his pile's food (Decide.runKit): the kit's priced pick, as many as make that many meals, never the trip's whole ask. Null: the kit asks none. The rehearsal of live 03:49 12-06: "gear_up basic -> missing 22 cooked_cod", 31 casts for a one-minute run; stage 1929. */
-    public static FoodAsk runFood(ClaudeEntity g, int meals) {
-        FoodAsk fa = foodAsk(g); if (fa == null) return null;
-        int n = (int) Math.ceil(meals * w("food.meal_points", 20.8) / Math.max(1, pts(fa.item())));
-        return new FoodAsk(fa.item(), Math.max(1, Math.min(fa.count(), n)));
-    }
     public static FoodAsk foodNow(ClaudeEntity g) {
         FoodAsk fa = foodAsk(g); if (fa == null || !(g.getHealth() <= 8 && food(g) == 0)) return fa;
         for (Item[] rc : RAW_COOKED) if (rc[1] == fa.item() && rc[0] != Items.CHICKEN) return new FoodAsk(rc[0], fa.count());

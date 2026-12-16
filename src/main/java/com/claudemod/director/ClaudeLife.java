@@ -6531,6 +6531,8 @@ public final class ClaudeLife {
         var tp = com.claudemod.entity.life.TripPlan.current(g); if (tp == null) return; int i = -1;
         for (int k = 0; k < tp.order().size(); k++) if (tp.order().get(k).dim().equals(dimHere) && tp.order().get(k).at().distSqr(spot) <= 8 * 8) i = k;
         if (i < 0 || i >= tp.order().size() - 1 || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) return;
+        Integer was = g.attempts.counters.get("nextPile" + spot.asLong()); if (was != null && g.tickCount >= was && g.tickCount - was < 20) { ClaudeMod.LOGGER.info("[Claude trip] recover_drops for {} again inside a second (its walk taken off his queue as it was set): not put back in front again, his queue goes on (ClaudeLife.nextPileNext)", spot.toShortString()); return; } // (a walk cleared every tick round put it back every tick: INSTANT REPEAT, recover_drops skipped and the run's stash never came, stage 2465 in a batch)
+        g.attempts.counters.put("nextPile" + spot.asLong(), g.tickCount);
         g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
         ClaudeMod.LOGGER.info("[Claude trip] stop {} of his run's {}: recover_drops again once this pile is in hand, for {} next (ClaudeLife.nextPileNext)", i + 1, tp.order().size(), tp.order().get(i + 1).at().toShortString());
     }

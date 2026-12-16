@@ -135,7 +135,7 @@ final class TripStages {
             for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(10); it.lifespan = p.equals(a) ? 20 + 80 : 6000; level.addFreshEntity(it); } // (A: 4 s left at the plan, 20 ticks from now)
             deaths(c, "overworld", a, b); }
         if (t[0] < 40) return true;
-        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; } // (held till the plan)
+        if (t[0] < 60) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; } // (held till the plan)
         if (t[0] == 60) { var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, level); var p = com.claudemod.entity.life.TripPlan.current(c);
             s60First = d0 == null ? "none" : d0.at.toShortString(); s60Chance = p == null || p.chance().length == 0 ? 0 : p.chance()[0]; s60Table = p == null ? "no plan" : p.table().replace('\n', '|');
             c.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s60T0 = t[0]; }
@@ -165,7 +165,7 @@ final class TripStages {
             for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(nl, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it); }
             deaths(c, "the_nether", a, b); }
         if (t[0] < 40) return true;
-        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); if (t[0] == 55) { c.setYRot(-90f); com.claudemod.entity.life.FarSight.lookAllRound(c, nl); } return true; } // (held; a look round down the corridor as he arrives)
+        if (t[0] < 60) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); if (t[0] == 55) { c.setYRot(-90f); com.claudemod.entity.life.FarSight.lookAllRound(c, nl); } return true; } // (held; a look round down the corridor as he arrives)
         if (t[0] == 60) { com.claudemod.entity.life.TripPlan.firstPile(c, nl); var p = com.claudemod.entity.life.TripPlan.current(c);
             if (p != null && !p.order().isEmpty()) { var l = p.legs().get(0); s61Go = p.order().get(0).at(); s61S = l.s(); s61Lo = l.lo(); s61Hi = l.hi(); s61Est = p.table().replace('\n', '|'); }
             c.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s61T0 = t[0]; }
@@ -194,7 +194,7 @@ final class TripStages {
             for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(10); it.lifespan = p.equals(a) ? 6000 : 20 + 220; level.addFreshEntity(it); } // (B: 11 s left at the plan)
             deaths(c, "overworld", a, b); }
         if (t[0] < 40) return true;
-        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] < 60) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
         if (t[0] == 60) { var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, level); s62First = d0 == null ? "none" : d0.at.toShortString(); var p = com.claudemod.entity.life.TripPlan.current(c); s62Table = p == null ? "no plan" : p.table().replace('\n', '|');
             com.claudemod.director.ClaudeLife.ownAgain(c, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(30))); // (his own, as DeathLog.tick marks them a few seconds in)
             try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("fetchOwnDrops", ClaudeEntity.class, ServerLevel.class); m.setAccessible(true); m.invoke(null, c, level); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
@@ -229,7 +229,7 @@ final class TripStages {
             var it = new net.minecraft.world.entity.item.ItemEntity(nl, a.getX() + 0.5, a.getY(), a.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it);
             deaths(c, "the_nether", a); }
         if (t[0] < 40) return true;
-        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] < 60) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
         if (t[0] == 60) { c.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s63T0 = t[0]; }
         if (s63A < 0 && has(c, Items.DIAMOND_CHESTPLATE)) s63A = t[0];
         if (s63T0 > 0 && s63Sword.isEmpty()) { var q = c.skillQueue.stream().filter(s -> s.target().equals("stone_sword") || s.target().equals("logs")).findFirst().orElse(null); if (q != null) s63Sword = q.skill() + " " + q.target() + " queued at " + (t[0] - s63T0) / 20 + " s"; else if (c.lastSkillLine != null && c.lastSkillLine.contains("stone sword")) s63Sword = "\"" + c.lastSkillLine + "\""; }
@@ -283,7 +283,7 @@ final class TripStages {
             for (BlockPos p : new BlockPos[] {a, b}) for (var it0 : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}) { var it = new net.minecraft.world.entity.item.ItemEntity(nl, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(it0)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it); }
             deaths(c, "the_nether", a, b); }
         if (t[0] < 40) return true;
-        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] < 60) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
         if (t[0] == 60) { com.claudemod.entity.life.TripPlan.firstPile(c, nl); var p = com.claudemod.entity.life.TripPlan.current(c); s65Plan = p == null ? "no plan" : p.table().replace('\n', '|');
             c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("blaze_rods", "", 6)); s65T0 = t[0]; }
         int helmets = c.getInventory().countItem(Items.DIAMOND_HELMET) + (c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) ? 1 : 0);

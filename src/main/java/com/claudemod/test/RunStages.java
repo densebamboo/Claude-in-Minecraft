@@ -434,7 +434,7 @@ final class RunStages {
     }
     private static java.util.List<Task> upFirst = java.util.List.of(); private static int upT, notchT; private static String upRan = "", notchBad = ""; private static net.minecraft.core.Direction notchDir;
     /** Stages 2491-2492, run 1 of the three on 670c8228 (wip/reh-run-1.log, 12-16 04:51-04:58): the way up out of the cave. */
-    static boolean out(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) { return stage[0] == 2491 ? oneShaft(stage, t, c, h, level, mock) : stage[0] == 2492 ? notch(stage, t, c, h, level, mock) : stage[0] == 2493 ? wayDown(stage, t, c, h, level, mock) : stage[0] == 2494 ? bank(stage, t, c, h, level, mock) : stage[0] == 2496 ? onAfter(stage, t, c, h, level, mock) : stage[0] == 2497 ? rockDown(stage, t, c, h, level, mock) : stage[0] == 2499 || stage[0] == 2500 ? meal(stage, t, c, h, level, mock) : stage[0] == 2502 ? hitStamp(stage, t, c, h, level, mock) : stage[0] == 2503 ? pileGate(stage, t, c, h, level, mock) : stage[0] == 2504 ? portalMark(stage, t, c, h, level, mock) : stage[0] == 2505 || stage[0] == 2506 ? kitAgain(stage, t, c, h, level, mock) : stage[0] == 2507 || stage[0] == 2508 ? aside(stage, t, c, h, level, mock) : stage[0] == 2509 ? leftBehind(stage, t, c, h, level, mock) : stage[0] >= 2510 && stage[0] <= 2516 ? lake(stage, t, c, h, level, mock) : holdDown(stage, t, c, h, level, mock); }
+    static boolean out(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) { return stage[0] == 2491 ? oneShaft(stage, t, c, h, level, mock) : stage[0] == 2492 ? notch(stage, t, c, h, level, mock) : stage[0] == 2493 ? wayDown(stage, t, c, h, level, mock) : stage[0] == 2494 ? bank(stage, t, c, h, level, mock) : stage[0] == 2496 ? onAfter(stage, t, c, h, level, mock) : stage[0] == 2497 ? rockDown(stage, t, c, h, level, mock) : stage[0] == 2499 || stage[0] == 2500 ? meal(stage, t, c, h, level, mock) : stage[0] == 2502 ? hitStamp(stage, t, c, h, level, mock) : stage[0] == 2503 ? pileGate(stage, t, c, h, level, mock) : stage[0] == 2504 ? portalMark(stage, t, c, h, level, mock) : stage[0] == 2505 || stage[0] == 2506 ? kitAgain(stage, t, c, h, level, mock) : stage[0] == 2507 || stage[0] == 2508 ? aside(stage, t, c, h, level, mock) : stage[0] == 2509 ? leftBehind(stage, t, c, h, level, mock) : stage[0] >= 2510 && stage[0] <= 2516 ? lake(stage, t, c, h, level, mock) : stage[0] == 2517 || stage[0] == 2518 ? ledge(stage, t, c, h, level, mock) : holdDown(stage, t, c, h, level, mock); }
     /** Stage 2491: the walk's way up queued (10 cells along to its shaft's foot, the shaft, the walk's end), he shuts in half way and "cover.leave ... up to the surface" puts the shaft from in his cover in front of it. Both stayed queued: the second ended in a lake at 412, 17, -241 and the first one's "Break 373, 1, -244" ran next, 42 blocks back down the cave, 6 arrows, the shaft dug twice (04:54:36-04:58:32). Here: the walk's way up 6 cells off, the cover's shaft from his cell, 8 of rock over him: up once, then on to the walk's end. */
     private static boolean oneShaft(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(58300, 30, 55300), end = o.offset(10, 9, 0);
@@ -757,6 +757,62 @@ final class RunStages {
         if (k == 3) ClaudeBodyTest.check(!lkWay.equals("null"), "no way up through the water priced from the lake's floor (10 of it, the ice, a full breath, an iron pickaxe): " + how);
         ClaudeBodyTest.check(!off, "the ice over him written off as past one breath, his way to it begun on air 170: " + how);
         ClaudeBodyTest.check(left == 0, left + " block(s) of his left standing on the lake: " + how);
+        ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static int ldT, ldDownT, ldBackT; private static float ldHp; private static double ldLow; private static boolean ldArmed, ldSet, ldOff; private static String ldWord = "", ldOn = "", ldBy = ""; private static net.minecraft.world.entity.Mob ldM;
+    /** Stages 2517, 2518 (World 21's copy 12-16 12:16:26-12:16:31, wip/reh-r9e-1.log: "drop off 554, 0, -214 onto 555, -15, -214 (15 down, 0 HP; he's at 20, keeps 10), cost 20.6", onto the corner of a floor, open west and south with 19 more beside it; a Spider came for him as he fell, "standing behind his shield for it", "falling (13 blocks so far): water bucket under his feet on 555, -16, -214", and his fight and his raised shield kept the water out of his bucket: it ran off the corner with him, "16.0 damage from fall at 554, -34, -213 ...: health 20 -> 4", the bucket empty; 56 s on "drop ...: MISSED, came down at 557, -38, -211, took 1.7 HP (planned 0), at 18.3, 1111 ticks in the air"). A shelf 15 over a floor, the floor's corner under its lip open west and south over a pit 19 deeper, a second lip 8 along over the floor's middle. 2517: off the lip onto the corner, a zombie coming for him as he falls: his water back in his bucket within half a second of his landing, never off the corner, the leap's word said then with the landing's own numbers. 2518: a walk to the floor from by the first lip: down onto a landing with no fall beside it (by the other lip, or by his own cut through the shelf's rock), never onto the corner, in a player's time. */
+    private static boolean ledge(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int k = stage[0] - 2517; BlockPos o = new BlockPos(58300, 70, 59400 + 300 * k), land = o.offset(1, -15, 0), goal = o.offset(5, -15, 3), lo = o.offset(-6, -38, -6), hi = o.offset(13, 5, 12), at = k == 0 ? o : o.offset(-1, 0, 1);
+        if (t[0] == 1 || t[0] % 10 == 0) { ticket(level, o); ticket(level, o.offset(8, 0, 0)); } // (the hall's far half is the next chunk: its zombie stood frozen there)
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Leaps.reset(c); ldT = ldDownT = ldBackT = -1; ldArmed = ldSet = ldOff = false; ldWord = ldOn = ldBy = ""; if (ldM != null) ldM.discard(); ldM = null; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60), m -> m != ldM)) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, 0), o.offset(0, 2, 9))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the shelf, rock along its edge
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, -15, 0), o.offset(10, -1, 9))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the hall under it, its floor 15 down
+            for (int z : new int[] {0, 8}) for (int y = 0; y <= 2; y++) level.setBlock(o.offset(1, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); // the two lips
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -34, -3), o.offset(0, -2, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the pit: under the first lip
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -34, -3), o.offset(4, -13, -1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // and south of the floor's corner
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(3000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_COD, 8)}) c.getInventory().add(x);
+            return true; }
+        if (t[0] == 40) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            c.tasks.add(k == 0 ? new Task.Leap(o, land, com.claudemod.entity.nav.Leaps.DROP, 15, 0f) : new Task.GoTo(goal, 1)); ldT = t[0]; ldHp = 20; ldLow = at.getY(); return true; }
+        if (ldT < 0) return true;
+        int s = t[0] - ldT; float hp = c.isAlive() ? c.getHealth() : 0; ldHp = Math.min(ldHp, hp); ldLow = Math.min(ldLow, c.getY()); BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()); boolean full = c.getInventory().countItem(Items.WATER_BUCKET) > 0, there = f.distSqr(goal) <= 2 * 2;
+        if (k == 0 && ldM == null && c.getY() <= o.getY() - 6) { // (as he falls: one walking in on him over the floor, 7.6 off his landing, in its reach some 2 s after it)
+            var m = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); BlockPos zp = land.offset(7, 0, 3); m.moveTo(zp.getX() + 0.5, zp.getY(), zp.getZ() + 0.5, 90, 0); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); ldM = m; }
+        if (k == 0 && ldM != null && !ldSet && c.getY() <= land.getY() + 3.5) { ldSet = true; c.urgentAttacker = ldM.getUUID(); } // (squared up to as the run's Spider was, a tick before his water: under 4 over it, so no "4 below with no way down on foot")
+        if (ldDownT < 0 && c.getY() < o.getY() - 3 && (c.onGround() || c.isInWater())) { ldDownT = s; ldOn = f.subtract(o).toShortString(); ldBy = String.valueOf(c.currentTask) + (c.isUsingItem() ? ", shield up" : ""); }
+        if (ldDownT >= 0 && s <= ldDownT + 10 && (c.currentTask instanceof Task.Attack || c.currentTask instanceof Task.Flee || c.isUsingItem())) ldArmed = true;
+        if (ldDownT >= 0 && ldBackT < 0 && full) ldBackT = s;
+        if (ldDownT >= 0 && (f.getX() <= o.getX() || f.getZ() < o.getZ())) ldOff = true; // (west or south of the floor: over the pit)
+        if (ldWord.isEmpty()) for (String w : new String[] {": landed", ": MISSED"}) { String l = com.claudemod.entity.life.MindLog.lastAbout("to " + land.toShortString() + w); if (!l.startsWith("(no line")) ldWord = l; }
+        if (s % 20 == 0 || ldDownT >= 0 && s <= ldDownT + 70 && s % 5 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {} tick {}: at {} ({}), health {}, bucket {}, doing {}{}", stage[0], s, f.subtract(o).toShortString(), String.format("%.2f %.2f %.2f", c.getX(), c.getY(), c.getZ()), hp, full ? "full" : "empty", c.currentTask, (c.isUsingItem() ? ", using " + c.getUseItem().getItem() : "") + (ldM == null ? "" : String.format("; the zombie %.1f off at %.2f %.2f %.2f, v %.3f %.3f", ldM.distanceTo(c), ldM.getX(), ldM.getY(), ldM.getZ(), ldM.getDeltaMovement().x, ldM.getDeltaMovement().z)));
+        if (c.isAlive() && (k == 0 ? (ldDownT < 0 ? s < 20 * 20 : s < ldDownT + 70) : !there && s < 20 * 25)) return true;
+        int wet = 0, left = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -34, -3), o.offset(10, -1, 9))) { var b = level.getBlockState(q); if (!level.getFluidState(q).isEmpty()) wet++; else if (!b.isAir() && q.getX() > o.getX() && q.getY() >= o.getY() - 15 && q.getZ() >= o.getZ()) left++; }
+        String corner = land.subtract(o).toShortString(), how = s / 20.0 + " s, at " + f.subtract(o).toShortString() + " of the lip, down at " + (ldDownT < 0 ? "never" : ldDownT / 20.0 + " s onto " + ldOn + " (doing " + ldBy + ")") + ", his water back in his bucket " + (ldBackT < 0 ? "never" : (ldBackT - ldDownT) + " tick(s) on") + ", " + String.format("%.1f", land.getY() - ldLow) + " under the floor at the lowest" + (ldOff ? ", over the pit" : "") + ", health " + (int) hp + " (lowest " + (int) ldHp + "), " + wet + " cell(s) of water left, the leap's word: " + (ldWord.isEmpty() ? "not said" : ldWord);
+        boolean alive = c.isAlive(); if (ldM != null) ldM.discard(); ldM = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.work.forgetFight(); c.urgentAttacker = null; c.tasks.clear(); if (alive) c.setHealth(20);
+        done(c, level, o); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.nav.Leaps.reset(c);
+        for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); TripStages.home(c, h, level);
+        ClaudeBodyTest.check(alive && ldHp > 19, "hurt on the way down: " + how);
+        ClaudeBodyTest.check(ldDownT >= 0, "never down off the shelf: " + how);
+        if (k == 0) {
+            ClaudeBodyTest.check(ldOn.equals(corner), "not down on the floor's corner he was sent onto: " + how);
+            ClaudeBodyTest.check(ldArmed, "no fight in hand as he landed (the stage's own premise): " + how);
+            ClaudeBodyTest.check(ldBackT >= 0 && ldBackT - ldDownT <= 10, "his clutch's water not back in his bucket half a second after he landed in it, a fight in hand: " + how);
+            ClaudeBodyTest.check(!ldOff && ldLow >= land.getY() - 1.5, "carried off the floor's corner, over the pit 19 deeper: " + how);
+            ClaudeBodyTest.check(ldWord.contains(": landed, took 0 HP"), "the leap's word not said at his landing with the landing's own numbers: " + how);
+        } else {
+            ClaudeBodyTest.check(!ldOn.equals(corner), "down onto the floor's corner (open west and south, 19 more beside it), the floor's middle under the other lip 8 along: " + how);
+            ClaudeBodyTest.check(there, "not at his walk's end on the floor in 25 s: " + how);
+            ClaudeBodyTest.check(full, "his water not back in his bucket: " + how);
+            ClaudeBodyTest.check(left == 0, left + " block(s) of his left standing in the hall: " + how);
+        }
+        ClaudeBodyTest.check(wet == 0, wet + " cell(s) of his water left running: " + how);
         ClaudeBodyTest.pass(stage, t, how); return true;
     }
 

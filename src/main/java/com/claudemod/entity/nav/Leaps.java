@@ -250,8 +250,22 @@ public final class Leaps {
     public static Ctl control(Player p) { Ctl c = CTL.get(p.getUUID()); return c != null && c.tick == p.tickCount ? c : null; }
     static void hands(ClaudeEntity g, Vec3 walk, double scale, boolean sprint, boolean jump) { CTL.put(g.getUUID(), new Ctl(walk, scale, sprint, jump, g.tickCount)); }
 
-    private static final class St { Task.Leap task; int phase, t0, ground, takeoff = -1; float hp0; String plan = ""; boolean looked; }
+    private static final class St { Task.Leap task; int phase, t0, ground, takeoff = -1; float hp0; String plan = "", word; boolean looked; }
     private static final Map<UUID, St> RUN = new HashMap<>();
+    /** Each tick, whatever task has his hands (ClaudeLife.mlg), and from the leap's own tick: a leap in the air that has come down gets its word then, on the landing's own numbers. Live 12:16:28 12-16, World 21's copy: a fight took his hands in the air and the word came when the leap's task next ran, 56 s and another fall on: "MISSED, came down at 557, -38, -211, took 1.7 HP (planned 0), at 18.3, 1111 ticks in the air", for a landing on its spot at 20; stage 2517. */
+    public static void landing(ClaudeEntity g) {
+        St s = RUN.get(g.getUUID());
+        if (s == null || s.phase != 2 || g.tickCount - s.takeoff <= 1 || !(g.onGround() || g.onClimbable() || g.isInWater())) return;
+        Task.Leap t = s.task; s.phase = 3; s.t0 = g.tickCount;
+        BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
+        boolean onIt = Math.abs(feet.getX() - t.land().getX()) + Math.abs(feet.getZ() - t.land().getZ()) <= 1 && Math.abs(feet.getY() - t.land().getY()) <= 1;
+        float took = Math.max(0, s.hp0 - health(g));
+        String how = kindName(t.kind()) + " from " + t.from().toShortString() + " to " + t.land().toShortString() + ": " + (onIt ? "landed" : "MISSED, came down at " + feet.toShortString()) + ", took " + fmt(took) + " HP (planned " + fmt(t.hp()) + "), at " + fmt(health(g)) + ", " + (g.tickCount - s.takeoff) + " ticks in the air";
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude leap] {} (Leaps.landing)", how);
+        if (onIt && took > 0 && took <= t.hp() + 0.5f) com.claudemod.entity.life.Watchdog.plannedHurt(g, took);
+        if (!onIt) { g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, t.land(), g.tickCount); com.claudemod.entity.life.MindLog.refused(g, t.land(), kindName(t.kind()) + " [missed]"); }
+        s.word = onIt ? "landed" : "missed";
+    }
     public static boolean running(ClaudeEntity g, Task.Leap t) { St s = RUN.get(g.getUUID()); return s != null && s.task == t && s.phase >= 1; }
 
     /** The last drop or jump he turned down, and when (the chat says it with the number). */
@@ -363,9 +377,8 @@ public final class Leaps {
             }
         }
         if (s.phase == 2) { // in the air: steer for the landing's middle
-            boolean down = g.onGround() || g.onClimbable() || g.isInWater();
-            if (down && g.tickCount - s.takeoff > 1) { s.phase = 3; s.t0 = g.tickCount; }
-            else {
+            landing(g);
+            if (s.phase == 2) {
                 double target = Math.abs((t.land().getX() - t.from().getX()) * dir.x + (t.land().getZ() - t.from().getZ()) * dir.z);
                 double v = g.getDeltaMovement().x * dir.x + g.getDeltaMovement().z * dir.z;
                 double best = Double.MAX_VALUE; int bu = 0;
@@ -385,12 +398,7 @@ public final class Leaps {
         if (onIt && off.length() > 0.2 && g.tickCount - s.t0 < 10 && g.onGround()) { hands(g, off.normalize(), 0.3, false, false); return null; }
         hands(g, null, 0, false, false);
         RUN.remove(g.getUUID());
-        float took = Math.max(0, s.hp0 - health(g));
-        String how = kindName(t.kind()) + " from " + t.from().toShortString() + " to " + t.land().toShortString() + ": " + (onIt ? "landed" : "MISSED, came down at " + feet.toShortString()) + ", took " + fmt(took) + " HP (planned " + fmt(t.hp()) + "), at " + fmt(health(g)) + ", " + (g.tickCount - s.takeoff) + " ticks in the air";
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude leap] {} (Leaps.tick)", how);
-        if (onIt && took > 0 && took <= t.hp() + 0.5f) com.claudemod.entity.life.Watchdog.plannedHurt(g, took);
-        if (!onIt) { g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, t.land(), g.tickCount); com.claudemod.entity.life.MindLog.refused(g, t.land(), kindName(t.kind()) + " [missed]"); }
-        return onIt ? "landed" : "missed";
+        return s.word; // (said at his landing: Leaps.landing)
     }
 
     private static java.lang.reflect.Field noJumpDelay; private static boolean noJumpDelayLooked;

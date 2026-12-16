@@ -132,6 +132,7 @@ public class ClaudeEntity extends ServerPlayer {
     public int nextPlanTick = 100;
     public int farTicks = 0;
     public UUID urgentAttacker = null;   // a mob to fight before anything else
+    public BlockPos clutchAt; public int clutchTick; // the water his fall reflex put under him (ClaudeLife.mlg): back in his bucket at once, whatever is in hand (ClaudeLife.fillBucket)
     public int foodHuntTick = -100000;
     public int tidyTick = -100000;
     public BlockPos progressPos = null;  // where he was when he last got anywhere (moved, or got something)

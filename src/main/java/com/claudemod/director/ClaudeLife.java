@@ -302,7 +302,7 @@ public final class ClaudeLife {
             if (g.tickCount % 20 == 10 && g.getFoodData().getFoodLevel() < 20 && !(g.currentTask instanceof Task.Eat) && !g.buildingCover()) { if (g.tasks.peekFirst() instanceof Task.Eat mealE) { if (!g.isUsingItem()) mealFirst(g, mealE); } /* (first in his queue behind the walk in hand: before it, as at home) */ else { Item f0 = foodToEat(g, true); if (f0 != null) g.tasks.addFirst(new Task.Eat(f0)); } } // ponytail: live 15:36 an Eat queued at the END of a 18-leg route (recover_drops) blocked this the whole walk: food 20 -> 6, 63 beef in the pack, killed by a magma cube // (no lava-edge hold: it kept him from eating at all while stuck by lava, live 12:23-12:49 11-05 health 4 food 13; eating is no riskier there than standing)
             if (g.tickCount % 20 == 11 && foodToEat(g, true) == null) eatIfHungry(g, player); // ponytail: the user 16:50, nothing to eat in the Nether: hoglins in the crimson forest, cooked into porkchops (this branch never ran the hunt)
             if (g.tickCount % 200 == 77) netherFood(g, (ServerLevel) g.level()); // the food trip away from home too: eatIfHungry only takes an animal in sight with no monster within 16, never true here (live 04:00-04:23 11-07: 6 meals in, 45 min on the highway, starved to 0 and a magma cube finished him)
-            mlg(g, (ServerLevel) g.level());
+            mlg(g, (ServerLevel) g.level()); if (g.clutchAt != null) fillBucket(g, (ServerLevel) g.level()); // (his clutch's water in the End: back in his bucket too)
             if (g.planning && g.tickCount - g.planStartTick > planWait(g)) g.planning = false;
             if (g.tickCount % 200 == 3) logWhere(g, player, g.level() == player.level() ? g.distanceTo(player) : -1);
             if (g.tickCount % 1200 == 9) ClaudeMod.LOGGER.info("[Claude life] away in {} at {} (health {}, food {})", g.level().dimension().location(), g.blockPosition().toShortString(), (int) g.getHealth(), g.getFoodData().getFoodLevel());
@@ -352,7 +352,7 @@ public final class ClaudeLife {
         mlg(g, ((ServerLevel) g.level())); // a bad fall with a water bucket on him: water under his feet before he lands
         // (a ghast's fireball: hit back in WorkGoal.reflexes, the hazard layer, which runs in every state)
         com.claudemod.entity.life.PitGuard.tick(g, ((ServerLevel) g.level())); // a fall into a hole by his door: he closes its mouth
-        if (g.tickCount % 40 == 7 || g.isInWater() && g.tickCount % 5 == 0) fillBucket(g, ((ServerLevel) g.level())); // (standing in the water he just threw under himself: scooped at once, before he walks off and leaves it flooding his stairs) // an empty bucket and water in reach: fill it (and take back the water he threw)
+        if (g.tickCount % 40 == 7 || g.isInWater() && g.tickCount % 5 == 0 || g.clutchAt != null) fillBucket(g, ((ServerLevel) g.level())); // (standing in the water he just threw under himself: scooped at once, before he walks off and leaves it flooding his stairs) // an empty bucket and water in reach: fill it (and take back the water he threw)
         if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
         if (g.tickCount % 100 == 50) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
@@ -11093,6 +11093,7 @@ public final class ClaudeLife {
 
     /** Falling with a water bucket: once the ground is within reach, water under his feet, the way a player MLGs a fall (and the fall does nothing). */
     static void mlg(ClaudeEntity g, ServerLevel level) {
+        com.claudemod.entity.nav.Leaps.landing(g); // (a leap that has come down gets its word this tick, whatever task has his hands)
         if (g.onGround() || g.isInWater() || g.fallDistance < 2.5f || g.getDeltaMovement().y > -0.3) return;
         if (level.dimensionType().ultraWarm()) return; // ponytail: live 13:51, an MLG in the Nether: the water boils away, the 21-block fall took 19
         if (g.inventory.count(s -> s.is(Items.WATER_BUCKET)) == 0) return;
@@ -11106,17 +11107,19 @@ public final class ClaudeLife {
         if (!g.hold(s -> s.is(Items.WATER_BUCKET))) return;
         Vec3 hit = Vec3.atCenterOf(ground).add(0, 0.5, 0);
         g.getLookControl().faceNow(hit);
-        if (g.useHeld()) ClaudeMod.LOGGER.info("[Claude life] falling ({} blocks so far): water bucket under his feet on {}", (int) g.fallDistance, ground.toShortString());
+        if (g.useHeld()) { g.clutchAt = level.getFluidState(ground).isEmpty() ? ground.above() : ground; g.clutchTick = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] falling ({} blocks so far): water bucket under his feet on {}", (int) g.fallDistance, ground.toShortString()); }
     }
 
     /** An empty bucket and a water source within reach: fill it (a right-click on the water), like a player topping up before the mine; also takes back the water he threw under himself. */
     public static void fillBucket(ClaudeEntity g, ServerLevel level) {
         if (portalSlots != null && !portalSlots.isEmpty()) return; // mid-cast the bucket's state is the cast's business
-        if (g.inventory.count(s -> s.is(Items.BUCKET)) == 0 || g.isUsingItem() /* (a full one on him too is no reason to leave it: two buckets, the clutch's water stayed at -82,64,65 with his empty one in his pack, the user: "grab your water lol", live 00:02) */ || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;
+        boolean own = g.clutchAt != null && g.tickCount - g.clutchTick < 20 * 10 && level.getFluidState(g.clutchAt).isSource() && level.getFluidState(g.clutchAt).is(net.minecraft.tags.FluidTags.WATER); if (!own) g.clutchAt = null;
+        own = own && Vec3.atCenterOf(g.clutchAt).distanceToSqr(g.getEyePosition()) < 4.0 * 4.0; // his clutch's own water, in his reach: his at once, whatever is in hand. Live 12:16:28-31 12-16, World 21's copy: a Spider came for him as he fell, his fight and his raised shield kept the water out of his bucket, and it ran off the floor's corner with him, 19 more down, 20 -> 4; stage 2517
+        if (g.inventory.count(s -> s.is(Items.BUCKET)) == 0 || !own && (g.isUsingItem() /* (a full one on him too is no reason to leave it: two buckets, the clutch's water stayed at -82,64,65 with his empty one in his pack, the user: "grab your water lol", live 00:02) */ || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee)) return;
         if (level.getBlockState(BlockPos.containing(g.getEyePosition())).is(Blocks.BUBBLE_COLUMN)) return; // (his eyes in a bubble column: the bucket takes the first source on its ray, the cell his eyes are in, and the column ends at the cut: the bubbles he is breathing. Live 20:19:50 12-04 the refill took them in the magma shaft at -288,37,49, air 300 -> 0 in 15 s, drowned; stage 1866)
         if (g.fallDistance > 0.5f || !g.onGround() && !g.isInWater()) return; // (in the air: the water under him is his clutch; scooped back mid-fall, he died of the 28-block fall with it in his bucket)
-        BlockPos best = null; double bd = 4.0 * 4.0;
-        for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-3, -2, -3), g.blockPosition().offset(3, 1, 3))) {
+        BlockPos best = own ? g.clutchAt : null; double bd = 4.0 * 4.0;
+        if (best == null) for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-3, -2, -3), g.blockPosition().offset(3, 1, 3))) {
             var f = level.getFluidState(q);
             if (!f.is(net.minecraft.tags.FluidTags.WATER) || !f.isSource()) continue;
             if (g.farm != null && g.farm.waterCells().contains(q)) continue; // his farm's water: there on purpose
@@ -11126,10 +11129,12 @@ public final class ClaudeLife {
             double d = Vec3.atCenterOf(q).distanceToSqr(g.getEyePosition());
             if (d < bd) { bd = d; best = q.immutable(); }
         }
-        if (best == null || !g.hold(s -> s.is(Items.BUCKET))) return;
+        if (best == null) return;
+        boolean shield = own && g.isUsingItem(); if (shield) g.stopUsingItem(); // (his shield down for the one click, as a player lets go of it)
+        if (!g.hold(s -> s.is(Items.BUCKET))) return;
         g.getLookControl().faceNow(Vec3.atCenterOf(best));
         g.useHeld(); // (the bucket's own ray from his eyes: a block in the way and nothing happens, like for anyone)
-        if (g.inventory.count(s -> s.is(Items.WATER_BUCKET)) > 0) ClaudeMod.LOGGER.info("[Claude life] filled his bucket at {}", best.toShortString());
+        if (g.inventory.count(s -> s.is(Items.WATER_BUCKET)) > 0) ClaudeMod.LOGGER.info("[Claude life] filled his bucket at {}{}", best.toShortString(), own ? ": his clutch's water, taken back at once" + (shield ? ", his shield down for the click" : "") + " (doing " + (g.currentTask == null ? "nothing" : g.currentTask.getClass().getSimpleName()) + ")" : "");
     }
 
     // ---- batch 1 (2026-10-28): loot and villages ----

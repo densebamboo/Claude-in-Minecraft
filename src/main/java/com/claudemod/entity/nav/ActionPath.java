@@ -222,7 +222,7 @@ public final class ActionPath {
     private static void leapNote(Costs c, BlockPos from, BlockPos to, Node n) {
         int sd = 0; StringBuilder sdAt = new StringBuilder();
         for (Node k = n; k != null; k = k.from) for (Act a : k.acts) {
-            if (a instanceof Act.Leap l) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} off {} onto {} ({}{} HP; he's at {}, keeps {}), cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), Leaps.kindName(l.kind()), l.from().toShortString(), l.land().toShortString(), l.kind() == Leaps.DROP ? l.down() + " down, " : "", Leaps.fmt(l.hp()), Leaps.fmt(c.hp), (int) c.margin, String.format("%.1f", l.cost()));
+            if (a instanceof Act.Leap l) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} off {} onto {} ({}{} HP; he's at {}, keeps {}){}, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), Leaps.kindName(l.kind()), l.from().toShortString(), l.land().toShortString(), l.kind() == Leaps.DROP ? l.down() + " down, " : "", Leaps.fmt(l.hp()), Leaps.fmt(c.hp), (int) c.margin, c.ledgeSaid.getOrDefault(l.land(), ""), String.format("%.1f", l.cost()));
             else if (a instanceof Act.Dig dg && c.structure(dg.pos())) { sd++; sdAt.append(' ').append(c.level.getBlockState(dg.pos()).getBlock().getName().getString()).append(" at ").append(dg.pos().toShortString()); }
         }
         if (sd > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: through {} structure block(s) ({}): no way round in the search; each goes back once he's past (ActionPath.plan)", from.toShortString(), to.toShortString(), sd, sdAt.toString().trim());
@@ -598,6 +598,24 @@ public final class ActionPath {
         /** The crowd he knows of at a drop's landing (Leaps.crowdAt, as the lip's look judges it): null none. */
         String crowd(BlockPos land) { String s = crowdMemo.computeIfAbsent(land.immutable(), k -> { String w = g == null ? null : Leaps.crowdAt(g, k); return w == null ? "" : w; }); return s.isEmpty() ? null : s; }
         Leaps.Fall fallAt(BlockPos col) { return falls.computeIfAbsent(col.immutable(), k -> Leaps.fall(g, level, k, k.getY(), 0)); }
+        final java.util.Map<BlockPos, String> ledgeSaid = new java.util.HashMap<>();
+        /** A landing with a fall beside it: the chance he goes on over its open sides (a hit, a mob, his clutch's water running off with him), at what that further fall takes. Live 12:16:26-31 12-16, World 21's copy: "drop off 554, 0, -214 onto 555, -15, -214 (15 down, 0 HP; he's at 20, keeps 10), cost 20.6", a floor's corner open west and south with 19 more beside it: his water ran off it with him, 20 -> 4; stage 2518. Every number on Weights. */
+        double ledgeRisk(BlockPos land, boolean wet) {
+            int open = 0, deep = 0; float worst = 0;
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                BlockPos n = land.relative(d);
+                if (!passable(n) || floor(n) || water(n)) continue; // (a wall, floor or water that side: nowhere to go over)
+                Leaps.Fall f = fallAt(n);
+                if (f.ok() && f.down() <= 3) continue; // (a step down)
+                float h = !f.ok() ? hp : wet || !clutch || f.down() < 6 ? f.hp() : 0; // (lava, fire or no bottom under it: all he has; off a dry landing his bucket is still full for it)
+                if (h <= 0) continue;
+                open++; if (h > worst) { worst = h; deep = f.down(); }
+            }
+            if (open == 0) return 0;
+            double cost = Math.min(1, open * com.claudemod.entity.life.Weights.w("path.ledge_risk", 0.05) * (wet ? com.claudemod.entity.life.Weights.w("path.ledge_wet", 2) : 1)) * hpCost(Math.min(worst, hp));
+            ledgeSaid.put(land.immutable(), ", its landing open on " + open + " side(s) with " + deep + " more down beside it (" + Leaps.fmt(worst) + " HP): +" + String.format("%.1f", cost));
+            return cost;
+        }
         final java.util.Map<BlockPos, Boolean> structMemo = new java.util.HashMap<>();
         boolean structure(BlockPos p) { return structMemo.computeIfAbsent(p.immutable(), k -> structureBlock(level, k) && !com.claudemod.entity.life.TempLedger.built(g, k) || theirs(k)); }
         java.util.Set<BlockPos> placed; // (their recorded placements, every player on: PlayerProfile)
@@ -857,7 +875,7 @@ public final class ActionPath {
                 if (why == null && left < margin) why = (hurtNow > 0 ? Leaps.fmt(hp - hurtNow) + " HP by then" : "he's at " + Leaps.fmt(hp)) + ": " + (int) Math.max(0, left) + " after, under the " + (int) margin + " he keeps";
                 if (why != null) { refuse(what, Leaps.cost(f) + ": " + why); continue; }
                 double cost = 1.2 + f.down() * 0.05 + hpCost(fhp0) + (clutched ? com.claudemod.entity.life.Weights.w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? com.claudemod.entity.life.Weights.w("path.trample", 40) : 0);
-                double av = avoidCost(f.land()); if (av < 0) continue; cost += av;
+                double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutched);
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, f.down(), fhp0, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
             }
@@ -875,7 +893,7 @@ public final class ActionPath {
                 if (crowd(f.land()) != null) { refuse(what, crowd(f.land())); continue; }
                 if (hp - hurtNow - fhp < margin) { refuse(what, down + " down is " + Leaps.fmt(fhp) + " HP: he's at " + Leaps.fmt(hp - hurtNow) + ", under the " + (int) margin + " he keeps"); continue; }
                 double cost = (sec + com.claudemod.entity.life.Weights.w("path.dig_overhead_s", 0.05)) * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + failPenalty(f.land());
-                double av = avoidCost(f.land()); if (av < 0) continue; cost += av;
+                double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutch && down >= 6 && !water(f.land()));
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Dig(fl.immutable())); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, down, fhp, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
             }

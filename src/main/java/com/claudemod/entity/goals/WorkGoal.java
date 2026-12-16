@@ -5511,8 +5511,8 @@ public class WorkGoal extends Goal {
             // In this order, the one owner of his cover's state: is he in it, are its walls in, then the wait. (The walls asked first, each tick from outside it, the look at where he stands never came: 316 asks for one block, shot dead 2 off his box, rehearsed 12-15 14:53; stages 2427, 2428.)
             if (!covered) { if (ticks > 5) { coverLost(g.isInWater() ? "in water" : tower ? "off the tower" : "out of it", null); return true; } }
             else if (shutIn() && ticks % 5 == 1) for (Task x : shutTasks) if (x instanceof Task.Place p && g.level().getBlockState(p.pos()).canBeReplaced() && g.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p.pos())).isEmpty()) { var have = wallItems();
-                if (have.isEmpty() || !wallAsked.add(p.pos())) { coverLost("its wall at " + p.pos().toShortString() + (have.isEmpty() ? " is open and no block on him" : " is open, a block for it asked and not in"), p.pos()); return true; } // (the same ask again gets the same answer)
-                g.attempts.forget(com.claudemod.entity.life.Attempts.Kind.PLACE, p.pos()); Task.Place in = new Task.Place(p.pos(), have.get(0)); com.claudemod.entity.life.Gate.shelter(g, in); g.tasks.addFirst(t); g.tasks.addFirst(in); // (a mob stood in its cell as he built, or something took it out since: in now, before any waiting; stage 2418, a zombie's hit through it at 2 HP)
+                if (have.isEmpty()) { coverLost("its wall at " + p.pos().toShortString() + " is open and no block on him", p.pos()); return true; }
+                g.attempts.forget(com.claudemod.entity.life.Attempts.Kind.PLACE, p.pos()); Task.Place in = new Task.Place(p.pos(), have.get(0)); com.claudemod.entity.life.Gate.shelter(g, in); g.tasks.addFirst(t); g.tasks.addFirst(in); // (a mob stood in its cell as he built, or something took it out since: in now, before any waiting; stage 2418, a zombie's hit through it at 2 HP; not in after that: coverFirst)
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the wall of his cover at {} is open: a block in it first (WorkGoal.doWait)", p.pos().toShortString()); return true; }
             for (var m : hostilesNear(4)) // up on his pillar: whatever's in reach below can't hit back, so he hits it; one in the gap of his walls hitting him: he hits back (he stood in his half-built hut and took seven zombie hits at full health, never swinging)
                 if ((g.getY() - m.getY() >= 1.9 || m.distanceTo(g) < 2.5) && g.getAttackStrengthScale(0.5f) >= 0.9f && m.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9 && g.hasLineOfSight(m)) {
@@ -7190,10 +7190,10 @@ public class WorkGoal extends Goal {
     private static java.util.Set<BlockPos> tunnelOut() { if (tunnelOut == null) tunnelOut = new java.util.HashSet<>(); return tunnelOut; }
     private java.util.List<Task> digInTasks = java.util.List.of(); private int coverLeftSaid = -1000; private BlockPos coverLeftFor;
     private boolean queued(Task t) { return t == current || g.tasks.stream().anyMatch(y -> y == t); } // (by identity: a record task equals any other at the same spot; the walk's Break through a cover wall read as the teardown's, and "his cover stays up" cancelled it 13 times, 4 min stuck in his box, stage 1714)
-    private final java.util.Set<BlockPos> wallAsked = new java.util.HashSet<>(); private final java.util.Map<BlockPos, Integer> wallNo = new java.util.HashMap<>(); // (this cover's walls asked for again in its wait; the cells no block went into, and when)
+    private final java.util.Map<BlockPos, Integer> wallNo = new java.util.HashMap<>(); // (the cells no block went into, and when)
     /** A cover's steps onto his queue, the first on top. */
     private void queueCover(java.util.List<Task> steps) {
-        wallAsked.clear(); for (Task x : steps) if (x instanceof Task.Place || x instanceof Task.Break) com.claudemod.entity.life.Gate.shelter(g, x);
+        for (Task x : steps) if (x instanceof Task.Place || x instanceof Task.Break) com.claudemod.entity.life.Gate.shelter(g, x);
         for (int i = steps.size() - 1; i >= 0; i--) g.tasks.addFirst(steps.get(i));
     }
     /** This cover is none: he's out of it, or a wall of it won't go in. Its steps go, and what to do is priced again from where he stands: another cell (never by that wall for a while), the fight or the run. */
@@ -7206,7 +7206,12 @@ public class WorkGoal extends Goal {
         if (!again && g.urgentAttacker == null) enemiesNear(12).stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).ifPresent(m -> g.urgentAttacker = m.getUUID()); // (no cell: the nearest after him, fight against run as any other time)
     }
     /** His cover going up, or held with them about, and another job's turn comes (a drop, ore, a walk, a chest, a patch): after the cover, at the end of his queue. Nothing of that is worth the open box (rehearsed 12-15 14:53:04: "Raw Iron in the hole ... into the hole for it" with three after him, half a box behind him; stage 2426). */
-    private Task coverFirst(Task t) {
+    private Task coverFirst(Task polled) {
+        if (shutIn() && polled != null && digInTasks.stream().anyMatch(x -> x instanceof Task.Wait && (x == polled || queued(x)))) for (Task x : shutTasks) if (x instanceof Task.Place p && !(polled instanceof Task.Place now && now.pos().equals(p.pos())) && g.level().getBlockState(p.pos()).canBeReplaced()
+            && g.tasks.stream().noneMatch(y -> y instanceof Task.Place later && later.pos().equals(p.pos())) && g.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p.pos())).isEmpty()) { // (asked for and not in, whoever refused it: known now, not once the rest is up; a mob in the cell: the wait asks again when it has gone)
+            if (digInTasks.stream().noneMatch(y -> y == polled)) g.tasks.addFirst(polled);
+            coverLost("its wall at " + p.pos().toShortString() + " was asked for and isn't in", p.pos()); return g.tasks.poll(); }
+        Task t = polled;
         for (int n = 0; n < 64 && t != null && errand(t); n++) {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} waits: his cover at {} first, {} hostile(s) about (queued by {}) (WorkGoal.coverFirst)", t, digInAt.toShortString(), hostilesNear(12).size(), com.claudemod.entity.ClaudeEntity.originOf(t));
             g.tasks.addLast(t); t = g.tasks.poll(); }
@@ -7231,6 +7236,8 @@ public class WorkGoal extends Goal {
     /** In the middle of digging in (its steps still queued or running, not long ago). */
     /** His cover queued or going up, not yet held (walls, lid, the climb): a top-up meal waits for it (D2D death 23, stage 1392). */
     public boolean buildingCover() { return diggingIn() && !holdingCover(); }
+    /** In his cover, it going up, or on his way out of it through the rock: nobody clears his queue for a new aim now. */
+    public boolean underCover() { return diggingIn() || leavingByRock(); }
     private boolean diggingIn() {
         if (digInAt == null || digInTasks == null) return false;
         if (Math.hypot(g.getX() - digInAt.getX() - 0.5, g.getZ() - digInAt.getZ() - 0.5) > w("cover.at_blocks", 4)) { if (!digInAt.equals(coverLeftFor)) { coverLeftFor = digInAt.immutable(); /* (said once a cover: every 10 s for as long as he stayed away it read as cover activity, and no calm stretch was ever found for a restart, 55 min live 12-11) */ com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his cover at {} is {} off: he left it another way, not building it now (its leftover tasks run as plain jobs) (WorkGoal.diggingIn)", digInAt.toShortString(), (int) Math.hypot(g.getX() - digInAt.getX(), g.getZ() - digInAt.getZ())); } return false; } /* (D2D death 09:37:20 11-12: walked off his skytower at 298,71,505 by escapeStuck's legs, its tasks still deep in a 64-task queue; buildingCover() stayed true 20+ blocks off and the Nether eat rule skipped every meal, Wither 13 -> 0 with 9 salmon on him; stage 1650) */
@@ -7341,6 +7348,7 @@ public class WorkGoal extends Goal {
             if (standable(lv, c)) for (Direction dir : new Direction[] {null, Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
                 ShutIn s = shutSteps(lv, c, dir == null ? c : c.relative(dir), have, from, digTimes); if (s == null || s.steps().stream().anyMatch(x -> x instanceof Task.Place p && wallNo.containsKey(p.pos()) && g.tickCount - wallNo.get(p.pos()) < 20 * w("cover.wall_no_s", 30))) continue; looked++;
                 found.add(timed(s, d == 0 ? 0 : lead + d * 0.85 / bps, chasers, java.util.List.of(), null, false)); } // (its steps go round corners; the way itself, and the archers' lines, are looked up for the nearest only: a search and a ray each)
+            if (d == 0 && g.onGround() && wallNo.values().stream().anyMatch(at -> g.tickCount - at < 20)) for (int k = 1; k <= 2; k++) { ShutIn s = shutSteps(lv, c, c.below(k), have, from, digTimes); if (s != null && s.steps().stream().noneMatch(x -> x instanceof Task.Place p && wallNo.containsKey(p.pos()))) { looked++; found.add(timed(s, 0, chasers, java.util.List.of(), null, false)); } } // (a wall that won't go in, the rest of his box up round him: down out of that gap, the lid a block or two lower. Stage 2427, six walls left for one lid with a zombie 2 off, every other cell too late, dead. shortcut: only then; as a first choice, a hole before a box, once rehearsed)
             if (d >= walk) continue;
             for (Direction dd : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(dd).above(dy); if (dist.containsKey(n)) continue;
                 boolean wade = lv.getFluidState(n).is(net.minecraft.tags.FluidTags.WATER) && !solidAt(lv, n) && !solidAt(lv, n.above()); if (!wade && !standable(lv, n) || dy == 1 && solidAt(lv, c.above(2)) || dy == -1 && solidAt(lv, n.above(2))) continue;
@@ -7380,8 +7388,10 @@ public class WorkGoal extends Goal {
     /** Its seconds and arrows with that walk: each chaser straight at it, and (way looked up: one of the picked) by the way it has to it where that is longer; each archer's line to where he works and to each step of his way. */
     private ShutIn timed(ShutIn s, double walkS, java.util.List<net.minecraft.world.entity.Mob> chasers, java.util.List<net.minecraft.world.entity.Mob> archers, net.minecraft.world.level.pathfinder.Path way, boolean look) {
         ServerLevel lv = (ServerLevel) g.level(); Vec3 at = Vec3.atBottomCenterOf(s.stand()); double first = 999, hp = 0; String who = "nothing"; boolean picked = way != null || walkS == 0 && look;
-        for (var m : chasers) { double reach = m instanceof net.minecraft.world.entity.monster.Creeper ? w("creeper.fuse_blocks", 3) : w("fight.mob_reach_blocks", 2.0), pace = Math.max(0.5, mobPace(m, 1.0)), sec = Math.max(0, m.position().distanceTo(at) - reach) / pace;
+        boolean low = walkS == 0, round = low; for (Direction d : Direction.Plane.HORIZONTAL) { low &= solidAt(lv, s.stand().relative(d)); round &= solidAt(lv, s.stand().relative(d).above()); } // (walls or rock round his feet: no walker gets in there; a gap at his head: it hits him through it till he is shut in, priced as the arrows are. Ruled out as too late for that, he ran 14 blocks from a zombie past two archers, 6 HP to 0.5, stage 2430)
+        for (var m : chasers) { boolean over = low && !(m instanceof net.minecraft.world.entity.monster.Spider) && !(m instanceof net.minecraft.world.entity.monster.Creeper); if (over && round) continue; double reach = m instanceof net.minecraft.world.entity.monster.Creeper ? w("creeper.fuse_blocks", 3) : w("fight.mob_reach_blocks", 2.0), pace = Math.max(0.5, mobPace(m, 1.0)), sec = Math.max(0, m.position().distanceTo(at) - reach) / pace;
             if (picked && sec < first && sec < walkS + s.workS() + w("cover.spare_s", 0.3)) { var its = m.getNavigation().createPath(s.stand(), 0); if (its != null && its.canReach()) sec = Math.max(sec, (wayLen(its, m.position()) - reach) / pace); } // (round the pillar, through the water: its own way)
+            if (over) { hp += Math.max(0, s.workS() - sec) * w("fight.mob_hits_per_s", 0.8) * mobHit(m); continue; }
             if (sec < first) { first = sec; who = String.format("%s %.1f off", m.getType().getDescription().getString(), m.distanceTo(g)); } }
         for (var m : archers) { double seen = com.claudemod.entity.life.Perception.clear(lv, m.getEyePosition(), at.add(0, 1.6, 0)) ? s.workS() : 0;
             if (way != null) { int n = way.getNodeCount(), in = 0; for (int i = 0; i < n; i++) if (com.claudemod.entity.life.Perception.clear(lv, m.getEyePosition(), Vec3.atBottomCenterOf(way.getNode(i).asBlockPos()).add(0, 1.6, 0))) in++; seen += walkS * in / Math.max(1, n); } else if (walkS > 0 && m.hasLineOfSight(g)) seen += walkS;

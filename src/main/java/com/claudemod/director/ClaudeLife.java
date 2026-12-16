@@ -4409,6 +4409,7 @@ public final class ClaudeLife {
                 String dimHere = level.dimension().location().getPath();
                 var dn = com.claudemod.entity.life.DeathLog.next(g, dimHere);
                 { Object ra = recoverNamed(g, level, target, dimHere); if (ra instanceof String s0) return s0; if (ra instanceof com.claudemod.entity.life.DeathLog.Death d0) dn = d0; } // (the pile he was asked for by its spot: stage 2407)
+                com.claudemod.entity.life.TripPlan.aim(g, dn);
                 { String wj = dn == null || dn.dim.equals(dimHere) ? null : pileWithJob(g, dn); if (wj != null) return wj; } // (a frozen pile his job's trip goes to anyway: with that trip, before a run of its own; stage 1691)
                 if (dn != null && !(dn.dim.equals(dimHere) && level.isPositionEntityTicking(dn.at))) { // the pile's chunk not loaded (the other dimension, or far off): its 5-min despawn clock is stopped, so no going back unready to the place that killed him (World 15 12:40: back into the fortress with 0 meals, no pick, 0 blocks, fireballed)
                     var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)

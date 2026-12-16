@@ -239,13 +239,18 @@ public final class TripPlan {
     /** The plan he's walking now: each stop reached closes its leg, the time it took against the estimate, the factor of each kind it went over corrected. */
     public static void begin(ClaudeEntity g, Plan p) { if (p.order().isEmpty()) { active.remove(g.getUUID()); return; } Active a = new Active(); a.plan = p; a.leg = 0; a.legTick = g.tickCount; a.dim = PortalMap.dim(g.level()); active.put(g.getUUID(), a); }
     public static Plan current(ClaudeEntity g) { Active a = active.get(g.getUUID()); return a == null ? null : a.plan; }
+    private static final Map<UUID, DeathLog.Death> aim = new HashMap<>();
+    /** The pile recover_drops set off for: the plan's first stop turns with whoever asks the planner next, and the run then read as sent there already. */
+    public static void aim(ClaudeEntity g, DeathLog.Death d) { aim.put(g.getUUID(), d); }
     /** Every second: the next stop reached? Every 5 s on a pile run (no fight on): the plan made again from where he is, and if its first stop isn't the one he's walking to (that one lost now, slowed or fought on the way; or another order far better), the run re-aimed: recover_drops asks DeathLog.next again. Day to Day 12-15: slowed on the way to the urgent pile, does he turn for the safe one while it's still safe? stage 2397 */
     public static void tick(ClaudeEntity g) {
         Active a = active.get(g.getUUID()); if (a == null || !(g.level() instanceof ServerLevel level)) return;
         if (g.tickCount % 100 == 3 && a.leg < a.plan.order().size() && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee)
                 && (g.lastStep != null && g.lastStep.skill().equals("recover_drops") || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")))) {
-            Stop was = a.plan.order().get(a.leg); DeathLog.Death now = firstPile(g, level);
-            if (now != null && now != was.key()) { Plan p = current(g); ClaudeMod.LOGGER.info("[Claude trip] re-aimed: from {} {} to {} (the plan made again from {}: {}) (TripPlan.tick)", was.name(), was.at().toShortString(), now.at.toShortString(), g.blockPosition().toShortString(), p == null ? "" : p.table().replace('\n', '|'));
+            if (g.work != null && g.work.underCover()) return; // (his box half built, or his way out of it: the turn is for after it; g.tasks.clear() took its walls off his queue, stage 2431)
+            DeathLog.Death sent = g.lastStep != null && g.lastStep.skill().equals("recover_drops") ? aim.get(g.getUUID()) : null; if (sent != null && sent.status.equals("collected")) sent = null;
+            Object was = sent != null ? sent : a.plan.order().get(a.leg).key(); DeathLog.Death now = firstPile(g, level);
+            if (now != null && now != was) { Plan p = current(g); ClaudeMod.LOGGER.info("[Claude trip] re-aimed: from {} to {} (the plan made again from {}: {}) (TripPlan.tick)", was instanceof DeathLog.Death d0 ? d0.at.toShortString() : was, now.at.toShortString(), g.blockPosition().toShortString(), p == null ? "" : p.table().replace('\n', '|'));
                 g.tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(g); g.skillQueue.removeIf(s0 -> s0.skill().equals("recover_drops")); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); return; }
             a = active.get(g.getUUID()); if (a == null) return; }
         if (a.leg >= a.plan.order().size()) { active.remove(g.getUUID()); return; }

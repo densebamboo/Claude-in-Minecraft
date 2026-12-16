@@ -1,0 +1,77 @@
+package com.claudemod.test;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Task;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+
+/** Stage 1545 (a creeper 2.4 off after him; Day to Day 12-15): its own class, ClaudeBodyTest's constant pool is full. */
+final class CreeperStages {
+    private CreeperStages() {}
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        switch (stage[0]) {
+            case 1545: return st1545(stage, t, c, h, level, mock);
+            default: return false;
+        }
+    }
+
+    /** Stage 1545 (D2D death 55, live 02:57:42 11-12: 20 HP, armor 0, a stone axe, a creeper 2.4 off after him on his walk, a zombie 3 and a skeleton 5 off; walk.blocked queued the Attack, doAttack broke off, and the walk again: 9 rounds in 0.7 s, never a step away, blown up). The creeper on his way: one Attack queued at most, then never in its blast (it goes off 6+ off him, or it's dead by his hand).
+     *  Restaged 12-15: the creeper has its own AI. It had none, so it never lit (vanilla's SwellGoal lights one under 3 blocks of the one it's after, with a line on him) and he fought a creeper that stood unlit beside him; the getaway check failed alone on every build back to 256e9df0 (5 of 5 each on 256e9df0, 238ae339, a6ec8dfe, 175b7f18) and passed in a batch only when earlier stages' fight records tipped walk.blocked to the run. With its AI on main: one swing, the break-off on its hiss, a sprint north-west, it went off 6.3-6.9 off him (9 of 9 runs). He takes no damage here (invulnerable): its blast is judged by where he was when it went (vanilla: none past 6 for a creeper's). */
+    private static net.minecraft.world.entity.Mob[] sM; private static int sT, sFlee, sAtk, sEnd; private static double sLastD, sMinD; private static String sHow; private static Task sLast;
+    private static boolean st1545(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); sM = null; sT = -1; sFlee = 0; sAtk = 0; sEnd = -1; sLastD = -1; sMinD = 99; sHow = null; sLast = null; }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) if (sM == null || !java.util.Arrays.asList(sM).contains(e)) e.discard();
+        if (t[0] == 10) {
+            arena(level, o, Blocks.STONE);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.STONE_AXE)); c.getInventory().items.set(1, new ItemStack(Items.COBBLESTONE, 8)); c.getInventory().selected = 0;
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f);
+            c.setInvulnerable(true); level.setDayTime(6000);
+        }
+        if (t[0] == 20) { // (the zombie, the skeleton and the far creeper still, as before: the creeper on his way is the test)
+            sM = new net.minecraft.world.entity.Mob[] {EntityType.CREEPER.create(level), EntityType.ZOMBIE.create(level), EntityType.SKELETON.create(level), EntityType.CREEPER.create(level)}; double[][] at = {{2.9, 0.5}, {0.5, 3.5}, {-4.5, 0.5}, {0.5, -11.5}};
+            for (int k = 0; k < sM.length; k++) { var m = sM[k]; m.moveTo(o.getX() + at[k][0], o.getY(), o.getZ() + at[k][1], 90, 0); m.setPersistenceRequired(); m.setNoAi(k > 0); level.addFreshEntity(m); m.setTarget(c); com.claudemod.entity.life.Perception.felt(c, m); }
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.tasks.add(new Task.GoTo(o.offset(4, 0, 0), 1.0)); sT = t[0]; digIn(c, o.above(2), new Task.Pickup(100)); // (as live: the walk is his cover's teardown pickup, a step of his dig-in, and he stands in its hole's cells)
+        }
+        if (t[0] > 10) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (sT > 0 && t[0] > sT && sEnd < 0) {
+            for (int k = 1; k < sM.length; k++) if (sM[k].isAlive()) sM[k].setTarget(c);
+            var cr = sM[0]; Task cur = c.currentTask;
+            if (cur != sLast && cur instanceof Task.Attack a && a.target().equals(cr.getUUID())) sAtk++; sLast = cur;
+            if (cur instanceof Task.Flee) sFlee++;
+            if (cr.isAlive()) { sLastD = c.distanceTo(cr); sMinD = Math.min(sMinD, sLastD); }
+            else { sHow = cr.getHealth() > 0 ? "went off" : "killed"; sEnd = t[0]; }
+            if (t[0] >= sT + 200) { sHow = "still about"; sEnd = t[0]; }
+        }
+        if (sEnd > 0 && t[0] == sEnd) {
+            String how = sHow; double lastD = sLastD, minD = sMinD; int fl = sFlee, atk = sAtk;
+            for (var m : sM) m.discard(); c.setInvulnerable(false); digIn(c, null, null);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.setHealth(20); c.attempts.clear(); try { var nw = c.work.getClass().getDeclaredField("noWayOutTick"); nw.setAccessible(true); nw.setInt(c.work, -100000); } catch (ReflectiveOperationException e) { }
+            arena(level, o, Blocks.GRASS_BLOCK); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            check(atk <= 1, "a creeper 2.4 off after him on his walk: the Attack on it queued " + atk + " times (walk.blocked vs doAttack's break-off), " + fl + " ticks running");
+            check(!"went off".equals(how) || lastD >= 6, String.format("a creeper 2.4 off after him on his walk, 20 HP, armor 0, a stone axe: it went off %.1f off him (in its blast: under 6), %d ticks running, %.1f nearest", lastD, fl, minD));
+            check(!"still about".equals(how) || lastD > 5, String.format("the creeper still beside him after 9 s: %.1f off, %d ticks running", lastD, fl));
+            pass(stage, t, String.format("one Attack on the creeper, then out of its blast: it %s, %.1f off at the end, %.1f nearest, %d ticks running", how, lastD, minD, fl));
+        }
+        return true;
+    }
+    /** His dig-in as live: its spot and its one task, the pickup queued after the walk; null clears it. */
+    private static void digIn(ClaudeEntity c, BlockPos at, Task pk) {
+        if (pk != null) c.tasks.add(pk);
+        try { var wc = c.work.getClass(); var da = wc.getDeclaredField("digInAt"); da.setAccessible(true); da.set(c.work, at); var dt = wc.getDeclaredField("digInTasks"); dt.setAccessible(true); dt.set(c.work, pk == null ? java.util.List.of() : new java.util.ArrayList<Task>(java.util.List.of(pk))); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+    /** The 1545 ground: open air over a flat floor, and rock under it for any crater. */
+    private static void arena(ServerLevel level, BlockPos o, net.minecraft.world.level.block.Block floor) {
+        for (int x = -16; x <= 26; x++) for (int z = -10; z <= 10; z++) { for (int y = 0; y <= 5; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); level.setBlock(o.offset(x, -1, z), floor.defaultBlockState(), 2); for (int y = -4; y <= -2; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2); }
+    }
+    static void check(boolean ok, String what) { ClaudeBodyTest.check(ok, what); }
+    static void pass(int[] stage, int[] t, String what) { ClaudeBodyTest.pass(stage, t, what); }
+}

@@ -88,7 +88,7 @@ public class WorkGoal extends Goal {
     /** Nearest spot to breathe: straight up through the water first, else any open air pocket close by. */
     private boolean noOpenAir; // breathingSpot's last answer was its own roof dig: nothing open in reach
     private boolean footing() { BlockPos b = g.blockPosition().below(); return g.onGround() || !g.level().getBlockState(b).getCollisionShape(g.level(), b).isEmpty(); } // standing, or in a cell with rock under it
-    static boolean dragDown(net.minecraft.world.level.BlockGetter l, BlockPos p) { BlockState s = l.getBlockState(p); return s.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN); }
+    public static boolean dragDown(net.minecraft.world.level.BlockGetter l, BlockPos p) { BlockState s = l.getBlockState(p); return s.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN); }
     /** Bubbles he can breathe: his eyes have to be in them. A magma column drags him to its floor, so his eyes come to rest in its second cell up: a column one cell tall is bubbles at his feet and plain water at his eyes (the death at -288,36,49, live 20:20 12-04: "breathing: toward" his own cell for 26 s; stage 1867). */
     static boolean bubbleAir(net.minecraft.world.level.BlockGetter l, BlockPos q) {
         if (!l.getBlockState(q).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) return false;
@@ -98,7 +98,9 @@ public class WorkGoal extends Goal {
     }
     private int dragWayTick = -100000; // the dug way out of a magma column the breathing reflex last asked for
     /** Seconds to dig from the roof up to the first open cell, with his best tool, under water (5x) and floating (5x) as he is now. shortcut: no aqua affinity or efficiency, add them once he wears or uses them. */
-    private double roofDigS(BlockPos roof) {
+    private double roofDigS(BlockPos roof) { return roofDigS(g, roof, g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER), g.onGround()); }
+    /** The same as he'd be at it: {@code wet} his eyes under water, {@code ground} standing. The ice on a lake from under it, afloat, with an iron pickaxe: ~3.4 s (a flat 5 s for it had him leave it 13 ticks into the dig for air 24 cells back: rehearsed 12-16 10:45:17, stage 2511). */
+    public static double roofDigS(ClaudeEntity g, BlockPos roof, boolean wet, boolean ground) {
         var l = g.level(); double t = 0;
         for (int k = 0; k < 8; k++) {
             BlockPos q = roof.above(k); BlockState s = l.getBlockState(q);
@@ -106,11 +108,15 @@ public class WorkGoal extends Goal {
             float hard = s.getDestroySpeed(l, q); if (hard < 0 || s.hasBlockEntity()) return Double.MAX_VALUE;
             float best = 1f; boolean right = !s.requiresCorrectToolForDrops();
             for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack it = g.getInventory().getItem(i); best = Math.max(best, it.getDestroySpeed(s)); right |= it.isCorrectToolForDrops(s); }
-            double perTick = best * (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 0.2 : 1) * (g.onGround() ? 1 : 0.2) / Math.max(hard, 0.01) / (right ? 30 : 100);
+            double perTick = best * (wet ? 0.2 : 1) * (ground ? 1 : 0.2) / Math.max(hard, 0.01) / (right ? 30 : 100);
             t += 1 / perTick / 20 + 0.3;
         }
         return Double.MAX_VALUE;
     }
+    /** The ice on the water from under it, afloat: his best tool's time for it, less what he has dug of it. */
+    private double iceS(BlockPos ice) { return roofDigS(g, ice, true, false) * (ice.equals(g.diggingAt()) ? Math.max(0, 1 - g.digProgressNow()) : 1); }
+    /** His dig for air the first thing in his queue, wherever a job had put it: left behind his walk's steps it never ran, and he hung under the ice he was to dig from air 70 down to 4 HP (stage 2512). True: put there now. */
+    private boolean airDig(BlockPos p) { Task.Break b = new Task.Break(p.immutable()); if (b.equals(current) || b.equals(g.tasks.peek())) return false; g.tasks.remove(b); g.tasks.addFirst(b); return true; }
     private boolean canSwim() { return g.isSwimming() || g.getFoodData().getFoodLevel() > 6; } // the swim pose comes with a sprint under water, and a sprint needs food over 6 (as in Controls)
     private static boolean swimCell(net.minecraft.world.level.Level l, BlockPos p) { return l.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER) && l.getBlockState(p).getCollisionShape(l, p).isEmpty(); } // open water he can swim through
     private boolean rockOver() { for (int dy = 1; dy <= 16; dy++) { BlockPos q = g.blockPosition().above(dy); if (!g.level().getFluidState(q).isEmpty()) continue; return !g.level().getBlockState(q).getCollisionShape(g.level(), q).isEmpty(); } return false; } // rock over the water he is in: no surface up there
@@ -155,7 +161,7 @@ public class WorkGoal extends Goal {
         for (int dy = 0; dy <= 16; dy++) {
             BlockPos q = eye.above(dy);
             if (!level.getFluidState(q).isEmpty()) continue;
-            if (dy > 0 && level.getBlockState(q).is(net.minecraft.tags.BlockTags.ICE) && dy / w("swim.up_blocks_per_s", 3) + w("swim.ice_s", 5) < g.getAirSupply() / 20.0) lid = q;
+            if (dy > 0 && level.getBlockState(q).is(net.minecraft.tags.BlockTags.ICE) && dy / w("swim.up_blocks_per_s", 3) + iceS(q) < (g.getAirSupply() + (q.equals(g.diggingAt()) ? 20 : 0)) / 20.0) lid = q; // (begun, he finishes it while his air does the rest of it: the first hurt comes a second after his air is out)
             if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) { spotWhy = "air straight up"; return q.below(); } // feet one below the air: head out of the water
             break; // a ceiling over the water: look around instead
         }
@@ -176,7 +182,7 @@ public class WorkGoal extends Goal {
         }
         // a flooded tunnel: the air is back along it (his stairs up out of the water), not above him; an open cell with its head out of the water, within 8 (he dug up through the roof underwater, 5x slow, and drowned three blocks from air)
         for (BlockPos q : BlockPos.betweenClosed(eye.offset(-8, -6, -8), eye.offset(8, 8, 8))) { // (down too: his mine's dry walkway under the flooded spot is the way out; he floated at the top and drowned with it below him)
-            if (bubbleAir(level, q)) { cands.add(q.immutable()); dists.add(q.distSqr(eye)); continue; } /* bubbles: his air comes back in them, either way they flow (where his eyes get into them) */
+            if (bubbleAir(level, q)) { if (lid == null || !dragDown(level, q)) { cands.add(q.immutable()); dists.add(q.distSqr(eye)); } continue; } // (a magma column drags him to the lake's floor: a breath there, never his way up. With the ice over him in his air's reach, the ice: his shaft's swim up, priced to the ice, went to the column 3 off and ended on its floor, rehearsed 12-16 10:42:17, stage 2510) /* bubbles: his air comes back in them, either way they flow (where his eyes get into them) */
             if (!level.getFluidState(q).isEmpty() || !level.getBlockState(q).getCollisionShape(level, q).isEmpty()) continue;
             BlockPos under = q.below();
             if (level.getFluidState(under).isEmpty() && level.getBlockState(under).getCollisionShape(level, under).isEmpty()) continue; // midair: not somewhere to stand
@@ -191,7 +197,7 @@ public class WorkGoal extends Goal {
             if (line.getType() == net.minecraft.world.phys.HitResult.Type.MISS) { spotWhy = "a straight swim"; return c; } // a straight swim
             if (routes++ < 4) { var p = g.getNavigation().createPath(c, 0); if (p != null && p.canReach()) { spotWhy = "a route of " + p.getNodeCount() + " nodes"; return c; } } // round a corner (a few tries a tick at most)
         }
-        if (lid != null && lid.equals(eye.above())) { noOpenAir = true; spotWhy = "the ice over him, dug"; if (!g.tasks.contains(new Task.Break(lid.immutable())) && !new Task.Break(lid.immutable()).equals(current)) g.tasks.addFirst(new Task.Break(lid.immutable())); return eye.above(2); }
+        if (lid != null && lid.getY() - eye.getY() <= 2) { noOpenAir = true; /* (in his reach from two under it: swimming, his eyes are a block lower than standing, and "the ice on the water straight up" held him level two under it, never "over him", air 118 -> 81, then 22 cells back: stage 2511) */ spotWhy = "the ice over him, dug"; airDig(lid); return eye.above(2); }
         if (lid != null) { spotWhy = "the ice on the water straight up"; return lid.below(2); } // (no hole in it close by; the rest of the search shut the water out of his cell instead, stage 2441)
         { // the way he came: he swam in along it, so it's water he can swim back through (the user, 11-04: "he opens a water pocket and swims into it and doesnt swim back through it"; 00:50 he aimed at air 5 blocks back through a wall and drowned)
             java.util.List<BlockPos> back = com.claudemod.entity.nav.Route.wayBack(g, 20 * 300); /* (the last 5 min: live 03:25 11-12 his last air was 62 s back and the dig for it couldn't finish) */
@@ -238,8 +244,7 @@ public class WorkGoal extends Goal {
         BlockPos roof = eye.above();
         BlockState rs = level.getBlockState(roof);
         if (level.getFluidState(roof.above()).is(net.minecraft.tags.FluidTags.WATER) && !cands.isEmpty()) { int i = 0; for (int j = 1; j < cands.size(); j++) if (dists.get(j) < dists.get(i)) i = j; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] water over the roof at {}: back toward the air at {} instead of digging up into it", g.blockPosition().toShortString(), cands.get(i).toShortString()); if (level instanceof ServerLevel slv && !com.claudemod.entity.life.Watchdog.airRoute(g)) { BlockPos an = com.claudemod.entity.life.Watchdog.airNear(g, slv); if (an != null) com.claudemod.entity.life.Watchdog.dugWayToAir(g, slv, an, "with no air in swimming reach (water over his roof)"); } return cands.get(i); } /* (none of the air is a swim or a path away: the dug way now, not at air 0) */ // (digging up into more water drowned him at 50, 18, 82: the air was back along his tunnel)
-        if (!rs.getCollisionShape(level, roof).isEmpty() && rs.getDestroySpeed(level, roof) >= 0 && !rs.hasBlockEntity() && !g.tasks.contains(new Task.Break(roof)) && !new Task.Break(roof.immutable()).equals(current)) {
-            g.tasks.addFirst(new Task.Break(roof.immutable()));
+        if (!rs.getCollisionShape(level, roof).isEmpty() && rs.getDestroySpeed(level, roof) >= 0 && !rs.hasBlockEntity() && airDig(roof)) {
             double digS = roofDigS(roof), haveS = g.getAirSupply() / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0;
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] under a roof in the water at {}: digging up for air (~{} s of rock, {} s of air and health{})", g.blockPosition().toShortString(), digS > 1e6 ? "unbreakable" : String.format("%.1f", digS), String.format("%.1f", haveS), digS > haveS ? "; it can't finish in time, nothing better in reach" : "");
         }
@@ -287,7 +292,6 @@ public class WorkGoal extends Goal {
         // Air first, like a player watching his bubbles: underwater and getting low, everything waits while he comes up to
         // breathe (and he stays up till he's got his breath back).
         boolean underwater = g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
-        if (underwater && !eyesUnder) diveAir = g.getAirSupply(); eyesUnder = underwater; // (the air he went under with: a full breath that didn't get him there is the answer for that block)
         if (shaftSwim > 0 && (g.tickCount - shaftSwim > 20 * 15 || g.tickCount < shaftSwim || !underwater && g.tickCount - shaftSwim > 40)) shaftSwim = 0; // (his head out, or it took too long)
         if (((underwater && (g.getAirSupply() < 120 || shaftSwim > 0)) || (surfacing && g.getAirSupply() < 280 && g.isInWater())) && !com.claudemod.entity.life.Watchdog.airRoute(g)) { // (the watchdog's dug way to air, once the swim-up failed: its tasks run, not this)
             { BlockPos fc = g.blockPosition(); if (g.level() instanceof ServerLevel slv && g.tickCount - dragWayTick > 100 && (dragDown(slv, fc) || dragDown(slv, fc.above())) && !slv.getBlockState(BlockPos.containing(g.getEyePosition())).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) { // in a magma column with no bubbles at his eyes: it drags him down harder than a held jump lifts, so no swim up out of it: the dug way to air at once, its magma out first (the death at -288,36,49, live 20:20 12-04; stage 1867)
@@ -296,14 +300,14 @@ public class WorkGoal extends Goal {
             BlockPos spot = breathingSpot();
             if (g.tickCount % 20 == 0 || spotSaid == null || spot.distSqr(spotSaid) > 16) { spotSaid = spot.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] breathing: toward {} ({}), air {}, at {} (WorkGoal.reflexes)", spot.toShortString(), spotWhy, g.getAirSupply(), String.format("%.2f %.2f %.2f", g.getX(), g.getY(), g.getZ())); } // (and whenever the aim jumps: a flip between two ways drowned him, death 581)
             boolean diggingRoof = roofDig(current) && noOpenAir; // Keep the same overhead dig when he sinks toward the floor. (only a dig for air: with air open in reach, a dig over his head is a step of his way on and waits; live 10:51 11-09 he mined one floating, sank out of reach and drowned with the air one cell over: stage 1258)
-            if (!surfacing) {
-                surfacing = true;
+            boolean began = !surfacing; surfacing = true;
+            { // (every tick, not only as the breath begins: a roof dig in hand for the cell he has drifted out from under is no dig for air, and with it in hand the one over him waited in his queue; stage 2512)
                 if (current != null && !diggingRoof) { clearCrack(); if (com.claudemod.entity.life.Watchdog.airRoute(g)) g.tasks.add(current); /* (the dug way to the air breathingSpot just queued goes first: the job back in front of it ran 31 ticks, the way was written off, queued again, the job in front again, 20 s, death 121 live 14:33 11-19, stage 1783) */ else { Task air = noOpenAir && roofDig(g.tasks.peek()) ? g.tasks.poll() : null; g.tasks.addFirst(current); if (air != null) g.tasks.addFirst(air); } current = null; g.currentTask = null; } // (breathingSpot's own dig for air stays first)
-                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} ({}) at {}: coming up to breathe", shaftSwim > 0 ? "the rest of his shaft swum, on his air" : "low on air", g.getAirSupply(), g.blockPosition().toShortString());
+                if (began) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} ({}) at {}: coming up to breathe", shaftSwim > 0 ? "the rest of his shaft swum, on his air" : "low on air", g.getAirSupply(), g.blockPosition().toShortString());
                 BlockPos for0 = approachAt; // the block his way under water was for: a full breath and still standing, it's past one breath from there, the dig told so (D2D urgent, live 05:35-06:02 11-12: copper in a water pocket, the job put back after every breath, 90+ dives; stage 1602)
-                if (for0 != null && diveAir >= 280 && g.tickCount - approachAtTick < 20 * 60 && !g.level().getBlockState(for0).getCollisionShape(g.level(), for0).isEmpty() && java.util.stream.Stream.concat(java.util.stream.Stream.of(current), g.tasks.stream()).anyMatch(t0 -> t0 instanceof Task.Break b0 && b0.pos().equals(for0))) {
-                    g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, for0, g.tickCount, null, com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID, "under water past one breath (went under on air " + diveAir + ")");
-                    com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: went under on a full breath ({}) and it still stands: past one breath from there, left (WorkGoal.reflexes)", name(g.level().getBlockState(for0)), for0.toShortString(), diveAir); approachAt = null; } // (no standing kept: where he stands above the water changes nothing under it; the water round it or his kit does)
+                if (began && for0 != null && approachAir >= 280 && g.tickCount - approachAtTick < 20 * 60 && !g.level().getBlockState(for0).getCollisionShape(g.level(), for0).isEmpty() && java.util.stream.Stream.concat(java.util.stream.Stream.of(current), g.tasks.stream()).anyMatch(t0 -> t0 instanceof Task.Break b0 && b0.pos().equals(for0))) {
+                    g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, for0, g.tickCount, null, com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID, "under water past one breath (his way to it begun on air " + approachAir + ")");
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: his way to it begun on a full breath ({}) and it still stands: past one breath from there, left (WorkGoal.reflexes)", name(g.level().getBlockState(for0)), for0.toShortString(), approachAir); approachAt = null; } // (no standing kept: where he stands above the water changes nothing under it; the water round it or his kit does)
             }
             if (diggingRoof || (roofDig(g.tasks.peek()) && current == null && noOpenAir)) { // the roof: dug through below, this tick (returning here every tick left the dig queued and him drowning under it)
                 BlockPos roofOverEyes = ((Task.Break) (diggingRoof ? current : g.tasks.peek())).pos();
@@ -2308,10 +2312,10 @@ public class WorkGoal extends Goal {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} pillar from {} ({} block(s), its top {} up): a tower of {} beside it at {}, every block of it from the top as it comes in reach, his tower under his feet on the way down (WorkGoal.takeColumnDown)", name(level.getBlockState(pos)), bot.toShortString(), stack.size(), top.getY() - feet.getY(), k, s.toShortString());
         return true;
     }
-    private int diveAir = 300, approachAtTick; private boolean eyesUnder; private BlockPos approachAt; // (the dive's air and the block the way was for: the breath rule's word back to the dig)
+    private int approachAir = 300, approachAtTick; private BlockPos approachAt; // (the block his way was for and the air that way began on: the breath rule's word back to the dig. The air he went under on said "a full breath (299)" of ice he had come to on air 119, 19 cells of swimming later, and wrote it off a tick after he got there: rehearsed 12-16 10:45:17, stage 2512)
     private boolean approach(BlockPos pos) {
         if (ticks == 1) approachTries = 0;
-        approachAt = pos.immutable(); approachAtTick = g.tickCount;
+        if (ticks == 1 || !pos.equals(approachAt)) approachAir = g.getAirSupply(); approachAt = pos.immutable(); approachAtTick = g.tickCount;
         boolean bodyRefused = com.claudemod.entity.body.Controls.refusedLately(g, 10); // his body refused the vanilla path's step (2+ up, lava): it doesn't really reach, the planned way takes it (09:16 in a 2-deep hole at -9,75,9 he stood 10 s per block under a step he can't jump)
         if (bodyRefused && !g.getNavigation().isDone()) g.getNavigation().stop();
         if (!g.getNavigation().isDone()) {
@@ -4186,6 +4190,7 @@ public class WorkGoal extends Goal {
         ServerLevel level = level(); BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         if (!t.equals(shaftRun)) { shaftRun = t; shaftStart = g.tickCount; shaftFrom = me.getY(); shaftTries = shaftGo = shaftHits = shaftSwim = 0; shaftHitY = -1000; shaftLoose = false; shaftLast = null; shaftDir = null;
             com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] straight up from {} to the land at y {}: the block over him dug, one under his feet (WorkGoal.doShaft)", me.toShortString(), t.top()); oneShaft(t); }
+        if (shaftSwim == 0 && g.tickCount - shaftStart < 60 && dragDown(level, me) && Math.abs(me.getX() - t.foot().getX()) + Math.abs(me.getZ() - t.foot().getZ()) == 1) { g.getMoveControl().setWantedPosition(t.foot().getX() + 0.5, g.getY(), t.foot().getZ() + 0.5, 1.0); return false; } // (in a magma column, the water he swims up the cell beside it: out of its drag sideways first, the shaft's own move. As a step of his walk it ended "beside it: ... 11 ticks standing with no headway: that is there", in the column, and the shaft ended at its first look up: stage 2513)
         if (!g.onGround() && !g.isInWater()) return false;
         int land = com.claudemod.entity.nav.WaysOut.land(level, me);
         if (shaftOut(level, t, me)) { double s = Math.max(1, g.tickCount - shaftStart) / 20.0; shaftRun = null;
@@ -4240,9 +4245,10 @@ public class WorkGoal extends Goal {
         if (n == 0) return false; // (it comes in from a side: rock straight up)
         var top = level.getBlockState(q); boolean ice = top.is(net.minecraft.tags.BlockTags.ICE), air = top.getCollisionShape(level, q).isEmpty() && level.getFluidState(q).isEmpty();
         int x = Math.min(3, shaftHits), low = Math.min(8, 2 << x); double rock = com.claudemod.entity.nav.WaysOut.rockS(g, head.getY()), airS = g.getAirSupply() / 20.0 - w("swim.air_kept_s", 4);
-        double up = (n + 2) / w("swim.up_blocks_per_s", 3) + (ice ? w("swim.ice_s", 5) : 0), aside = ((1 << x) * 2 + low + n + 2) * rock + (low + n + 2) * w("ways.pillar_s", 0.5);
+        boolean lift = !drag && level.getBlockState(head.above()).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN); // (a soul-sand column: it carries him up and his air comes back in it)
+        double up = (n + 2) / w("swim.up_blocks_per_s", 3) + (ice ? roofDigS(g, q, true, false) : 0), aside = ((1 << x) * 2 + low + n + 2) * rock + (low + n + 2) * w("ways.pillar_s", 0.5);
         var pick = com.claudemod.entity.life.Decide.choose(g, "shaft.water", "water in over his head at " + head.toShortString() + ", " + n + " of it up to " + (air ? "the air" : name(top)), true, java.util.List.of(
-            drag ? com.claudemod.entity.life.Decide.Option.out("swim up", "a magma column in it drags him down") : !air && !ice ? com.claudemod.entity.life.Decide.Option.out("swim up", "no air seen over it") : up > airS ? com.claudemod.entity.life.Decide.Option.out("swim up", "~" + Math.round(up) + " s under water, his air does " + Math.round(airS)) : com.claudemod.entity.life.Decide.Option.of("swim up", up, "his air does " + Math.round(airS) + " s" + (ice ? ", the ice dug from under it" : "")),
+            drag ? com.claudemod.entity.life.Decide.Option.out("swim up", "a magma column in it drags him down") : !air && !ice ? com.claudemod.entity.life.Decide.Option.out("swim up", "no air seen over it") : up > airS && !lift ? com.claudemod.entity.life.Decide.Option.out("swim up", "~" + Math.round(up) + " s under water, his air does " + Math.round(airS)) : com.claudemod.entity.life.Decide.Option.of("swim up", up, "his air does " + Math.round(airS) + " s" + (ice ? ", the ice dug from under it" : "")),
             com.claudemod.entity.life.Decide.Option.of("aside in the rock", aside, (1 << x) + " cell(s) over, " + low + " lower, then up past it")));
         return pick != null && pick.name().equals("swim up");
     }
@@ -4259,7 +4265,7 @@ public class WorkGoal extends Goal {
     /** The cell beside him, feet and head: rock he sees, to step into. */
     private boolean sideRock(ServerLevel level, BlockPos r) { BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); return com.claudemod.entity.nav.WaysOut.rock(g, level, r, me) && com.claudemod.entity.nav.WaysOut.rock(g, level, r.above(), me) && !com.claudemod.entity.life.CaveMap.seenOpen(g, r.below()); }
     /** What the shaft is for: him out of the ground. On the land, or under the open sky or a roof on the land with a side he can walk off by: however he got there. */
-    private boolean shaftOut(ServerLevel level, Task.Shaft t, BlockPos me) { return me.getY() >= com.claudemod.entity.nav.WaysOut.land(level, me) || (level.canSeeSky(me.above()) || me.getY() >= t.top() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, me) > 0 /* (his house on the land, a tree: never a cell dug aside under a hill) */) && !com.claudemod.entity.nav.WaysOut.walled(level, me) && (me.getY() != com.claudemod.entity.nav.WaysOut.land(level, me) - 1 || shaftTries >= 2) /* (one short: the last block under him first, no hole left in the grass) */; }
+    private boolean shaftOut(ServerLevel level, Task.Shaft t, BlockPos me) { return g.isInWater() && !g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && level.canSeeSky(BlockPos.containing(g.getEyePosition()).above()) /* (his head out of a lake at its top: the shaft's end, his walk climbs out of it. On up from there it put a cobblestone in the hole in the ice: stage 2513) */ || me.getY() >= com.claudemod.entity.nav.WaysOut.land(level, me) || (level.canSeeSky(me.above()) || me.getY() >= t.top() && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, me) > 0 /* (his house on the land, a tree: never a cell dug aside under a hill) */) && !com.claudemod.entity.nav.WaysOut.walled(level, me) && (me.getY() != com.claudemod.entity.nav.WaysOut.land(level, me) - 1 || shaftTries >= 2) /* (one short: the last block under him first, no hole left in the grass) */; }
     /** Out by another way while the shaft is still queued (a job between its steps, the way to its next column): done, and what it queued goes with it. Its walk aside and two digs were left under a trip to his storage, and took him back down from the land (rehearsed 12-15 14:33:29-14:34:32; stage 2424). */
     private void shaftOutCheck() {
         ServerLevel level = level(); BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); if (current == shaftRun || !g.onGround() || !shaftOut(level, shaftRun, me)) return;
@@ -10019,7 +10025,7 @@ public class WorkGoal extends Goal {
         // Pickaxe work: the cheapest pickaxe that still gets the drop (stone for stone, coal, iron; iron only for diamonds,
         // gold, redstone; diamond only for obsidian), so the good one isn't worn down on plain rock. Wooden only if it's all he has.
         if (state.is(net.minecraft.tags.BlockTags.MINEABLE_WITH_PICKAXE)) {
-            ItemStack pick = ItemStack.EMPTY; float pickSpeed = Float.MAX_VALUE; boolean pickWooden = true, shut = shutIn() && digInTasks.stream().anyMatch(x -> x == current), race = shut || pileRace(); // (race: on the run to his pile with its clock running the seconds are the price, not the wear: his fastest pick, none made; stage 1876)
+            ItemStack pick = ItemStack.EMPTY; float pickSpeed = Float.MAX_VALUE; boolean pickWooden = true, shut = shutIn() && digInTasks.stream().anyMatch(x -> x == current), race = shut || pileRace() || surfacing || com.claudemod.entity.life.Watchdog.airRoute(g); // (a dig for air: his breath is the price, not the wear. The ice over him took 4.7 s with the stone pick in hand, the iron one in his pack, priced ~3.4 s: stages 2510, 2512) (race: on the run to his pile with its clock running the seconds are the price, not the wear: his fastest pick, none made; stage 1876)
             for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
                 ItemStack s = g.inventory.items.getItem(i);
                 if (!(s.getItem() instanceof net.minecraft.world.item.PickaxeItem) || !s.isCorrectToolForDrops(state)) continue;

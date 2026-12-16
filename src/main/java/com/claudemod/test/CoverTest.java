@@ -97,4 +97,40 @@ final class CoverTest {
         ClaudeBodyTest.pass(stage, t, how);
         return true;
     }
+
+    private static int s2434T, s2434Dry; private static float s2434Low;
+    /** Stages 2434, 2435 (World 21's way out of the cave rehearsed 12-15, wip/reh-far-2.log and reh-far-4.log, drowned both times with a full pack of blocks on him).
+     *  2434 (far-2, 13:19:13-13:19:28 at 373,52,-242): a cell of his own in the rock, the sand over him come down round his legs and the lake after it by the opening at his head, no air in sight; his trail's nearest open cell 44 under him, and "back the way he came, toward 381, 8, -247" stood him still in it 15 s. The opening shut, the water in his cell runs dry.
+     *  2435 (far-4, 14:14:13-14:14:31 at 369,47,-238): a flooded way he dug, the air 6 cells back along it, rock over the next cell: he swam against that rock, his body half a block too high for the gap, 17 s.
+     *  Both from air 119: his head in air with at most 2 HP lost, and full of breath, within 15 s. */
+    static boolean st2434(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean cell = stage[0] == 2434; BlockPos o = new BlockPos(cell ? 61012 : 61212, 60, 52412);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, cell ? -50 : -8, -8), o.offset(14, 10, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            if (cell) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 4, -4), o.offset(6, 8, 4))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); // the lake
+                for (BlockPos q : BlockPos.betweenClosed(o.offset(8, -44, -6), o.offset(10, -42, -4))) level.setBlock(q, (q.getY() == o.getY() - 44 ? Blocks.WATER : Blocks.AIR).defaultBlockState(), 2 | 16); // the cave he came from, a pool in it
+                level.setBlock(o.below(), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); for (BlockPos q : new BlockPos[] {o, o.above(), o.offset(1, 1, 0)}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); }
+            else for (int[] q : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}, {1, -1}, {2, 0}, {2, -1}, {3, -1}, {4, -1}, {5, 0}, {5, -1}, {6, 0}, {6, -1}, {7, 0}}) level.setBlock(o.offset(q[0], q[1], 0), (q[1] == 1 ? Blocks.AIR : Blocks.WATER).defaultBlockState(), 2 | 16); // his way, west to the air
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            var in = c.getInventory(); for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 21), new ItemStack(Items.COBBLED_DEEPSLATE, 14), new ItemStack(Items.TORCH, 14)}) in.add(x);
+            return true; }
+        if (t[0] == 30) { c.teleportTo(o.getX() + (cell ? 0.5 : 5.3), o.getY() - (cell ? 0 : 0.42), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(16); c.getFoodData().setFoodLevel(17); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            int[][] way = new int[cell ? 4 : 8][]; int n = 0; if (cell) for (int x = 8; x <= 10; x++) way[n++] = new int[] {-200 + n, o.getX() + x, o.getY() - 44, o.getZ() - 5}; else for (int[] q : new int[][] {{0, 0}, {1, 0}, {1, -1}, {2, -1}, {3, -1}, {4, -1}, {5, -1}}) way[n++] = new int[] {-200 + n, o.getX() + q[0], o.getY() + q[1], o.getZ()}; // the way he came (2434: all of it his own blocks since, but for the cave)
+            way[n] = new int[] {-100, c.blockPosition().getX(), c.blockPosition().getY(), c.blockPosition().getZ()}; com.claudemod.entity.nav.Route.trailForTest(c, way);
+            if (cell) level.setBlock(o, Blocks.SAND.defaultBlockState(), 3); if (cell) level.setBlock(o.offset(1, 2, 0), Blocks.AIR.defaultBlockState(), 3); if (cell) level.setBlock(o.offset(1, 3, 0), Blocks.AIR.defaultBlockState(), 3); // the lake comes in
+            s2434T = -1; s2434Low = 16; s2434Dry = 0; return true; }
+        if (t[0] < 30) return true;
+        if (s2434T < 0) { if (!c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) { if (t[0] > 30 + 20 * 10) ClaudeBodyTest.check(false, "setup: the water never came over his head (at " + c.position().subtract(o.getX(), o.getY(), o.getZ()) + ")"); c.setAirSupply(300); return true; } s2434T = t[0]; c.setAirSupply(119); }
+        float hp = c.isAlive() ? c.getHealth() : 0; s2434Low = Math.min(s2434Low, hp); s2434Dry = c.getAirSupply() >= 280 ? s2434Dry + 1 : 0;
+        if ((t[0] - s2434T) % 20 == 0) ClaudeMod.LOGGER.info("[Claude test] {} {} s: at {} air {} health {} pose {} doing {}", stage[0], (t[0] - s2434T) / 20, c.position().subtract(o.getX(), o.getY(), o.getZ()), c.getAirSupply(), hp, c.getPose(), c.currentTask);
+        if (c.isAlive() && s2434Dry < 5 && t[0] - s2434T < 20 * 25) return true;
+        boolean alive = c.isAlive(); int took = t[0] - s2434T; String how = took / 20.0 + " s, at " + c.position().subtract(o.getX(), o.getY(), o.getZ()) + ", air " + c.getAirSupply() + ", lowest health " + s2434Low + " of 16, doing " + c.currentTask; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, cell ? -50 : -8, -8), o.offset(14, 10, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); if (alive) c.setHealth(20); c.setAirSupply(300); c.getFoodData().setFoodLevel(20); com.claudemod.entity.nav.Route.forgetTrail(c);
+        ClaudeBodyTest.check(alive, "drowned with blocks on him: " + how); ClaudeBodyTest.check(s2434Dry >= 5 && took <= 20 * 15 && s2434Low >= 14, "not back to air in 15 s at 2 HP at most: " + how);
+        ClaudeBodyTest.pass(stage, t, how); return true;
+    }
 }

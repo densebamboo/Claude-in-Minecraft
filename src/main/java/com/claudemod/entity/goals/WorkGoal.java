@@ -128,6 +128,22 @@ public class WorkGoal extends Goal {
     }
     private String spotWhy = ""; // which way breathingSpot found its spot (the reflex's log)
     private BlockPos spotSaid; // the last spot the reflex logged
+    private int floodTick = -1000;
+    /** No air in reach and the water only runs into the cell his head is in: a block in at each place it comes in, and the cell runs dry (far-2's drowning, stage 2434: one opening beside his head, 35 blocks on him). False when that can't work or the dig up is quicker. */
+    private boolean shutFlood(ServerLevel lv) {
+        BlockPos eye = BlockPos.containing(g.getEyePosition()); if (lv.getFluidState(eye).isSource()) return false; // (a source stays, shut in or not)
+        java.util.List<BlockPos> in = new java.util.ArrayList<>(); for (Direction d : Direction.values()) if (d != Direction.DOWN && swimCell(lv, eye.relative(d))) in.add(eye.relative(d));
+        if (in.isEmpty()) return g.tickCount - floodTick < 40; // (running dry)
+        ItemStack b = solidScaffold(); double shutS = 0.25 * in.size() + 1, digS = swimCell(lv, eye.above()) ? Double.MAX_VALUE : roofDigS(eye.above());
+        if (b.isEmpty() || b.getCount() < in.size() || shutS >= digS) return false;
+        if (g.tickCount - floodTick < 4) return true; // (a right click every 4 ticks)
+        for (BlockPos n : in) { Object[] click = plugThrough(lv, eye, n); if (click == null || !g.hold(x -> x.is(b.getItem()))) continue;
+            g.useOnAt((BlockPos) click[0], (Direction) click[1], true, (Vec3) click[2]); if (swimCell(lv, n)) continue;
+            floodTick = g.tickCount; int off = g.tasks.size(); g.tasks.removeIf(t -> t instanceof Task.Break k && k.pos().equals(n)); // (or he digs it open again with his first breath)
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] water in on him at {} and no air in reach: a {} in at {} where it comes in ({} opening(s), ~{} s, the dig up {} s){} (WorkGoal.shutFlood)", eye.toShortString(), itemName(b), n.toShortString(), in.size(), String.format("%.1f", shutS), digS > 1e6 ? "-" : String.format("%.1f", digS), off > g.tasks.size() ? ", his dig there dropped" : ""); return true; }
+        if (g.tickCount % 20 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] water in on him at {}: none of its {} opening(s) takes a block from here (WorkGoal.shutFlood)", eye.toShortString(), in.size());
+        return false;
+    }
     private BlockPos breathingSpot() {
         var level = g.level(); noOpenAir = false; spotWhy = "";
         BlockPos eye = BlockPos.containing(g.getEyePosition());
@@ -177,7 +193,8 @@ public class WorkGoal extends Goal {
             // the shortest way through the cells he swam, to the nearest with air over it (by recency, a cell he'd poked into after coming down read as "on the way back": live 22:14 11-04 his aim flipped between the shaft and a dead end below as he bobbed a cell up and down, and he drowned 19 cells from air)
             java.util.Set<BlockPos> cells = new java.util.HashSet<>(); // his trail and any open cell beside it (a corner he cut leaves no trail cell between two of its own)
             BlockPos prev = null; for (BlockPos q : back) { if (prev != null && Math.abs(q.getX() - prev.getX()) <= 1 && Math.abs(q.getY() - prev.getY()) <= 1 && Math.abs(q.getZ() - prev.getZ()) <= 1) for (BlockPos m : BlockPos.betweenClosed(prev, q)) if (level.getBlockState(m).getCollisionShape(level, m).isEmpty()) cells.add(m.immutable()); prev = q; /* (the cells between two of his steps: a swim stroke moves him a cell on two or three axes at once, and his trail had only corners between them, so the search went round by open water and ran out, death 41 live 17:52 11-17, stage 1767) */ if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) continue; /* (filled in since) */ cells.add(q); for (Direction d : Direction.values()) { BlockPos n = q.relative(d); if (level.getBlockState(n).getCollisionShape(level, n).isEmpty()) cells.add(n.immutable()); } }
-            BlockPos start = cells.contains(g.blockPosition()) || swimCell(level, g.blockPosition()) ? g.blockPosition().immutable() : null; double sd = Double.MAX_VALUE; // (from his own cell through any open water too: floated off his trail behind rock, the nearest trail cell was past a shelf, no line, no path, and with nothing to steer at the swim held space, y22 -> y38, deaths 37/38 live 11-17, stage 1765)
+            BlockPos start = null; for (BlockPos q : new BlockPos[] {g.blockPosition(), BlockPos.containing(g.getEyePosition())}) if (start == null && (cells.contains(q) || swimCell(level, q))) start = q.immutable(); // (his head's cell when sand has come down round his legs)
+            double sd = 9; // (3 off at most: the nearest cell of his trail was 44 under him through rock, "back the way he came" stood him still till he drowned, rehearsed World 21 12-15 13:19, stage 2434) // (from his own cell through any open water too: floated off his trail behind rock, the nearest trail cell was past a shelf, no line, no path, and with nothing to steer at the swim held space, y22 -> y38, deaths 37/38 live 11-17, stage 1765)
             if (start == null) for (BlockPos q : cells) { double d0 = q.distToCenterSqr(g.position()); if (d0 < sd) { sd = d0; start = q; } } // (the nearest cell of the way, beside-trail cells too: the nearest trail cell alone was one behind him when he bobbed up off a cut corner, so the aim turned west then east with every bob, 16 s pinned, death 35 live 09:29 11-17, stage 1764)
             java.util.Map<BlockPos, BlockPos> came = new java.util.HashMap<>(); java.util.ArrayDeque<BlockPos> frontier = new java.util.ArrayDeque<>(); BlockPos goal = null;
             if (wayMemo != null && g.tickCount - wayMemoTick < 200 && g.getAirSupply() <= wayMemoAir && g.position().distanceTo(wayMemoAt) <= 2 + 0.3 * (g.tickCount - wayMemoTick)) { BlockPos v = straightSwim(wayMemo); if (v != null) { spotWhy = "his way back, swum straight, air over " + wayMemo.get(wayMemo.size() - 1).toShortString(); return v; } } // (the way found a moment ago, off which the straight swim takes him: searched again from up under the roof, 17 cells from his trail, it ran out, stage 1767)
@@ -198,6 +215,7 @@ public class WorkGoal extends Goal {
                 spotWhy = "back the way he came, " + (way.size() - 1) + " cells, air over " + goal.toShortString(); return aim;
             }
         }
+        if (level instanceof ServerLevel sl && shutFlood(sl)) { spotWhy = "the water shut out of his cell"; return g.blockPosition(); }
         // nothing open within reach: a player digs the roof out over his head (he has a few seconds of air for it)
         if (!footing()) { // floating, no floor under him: a ledge under the roof close by first, to dig from standing (5x slow under water, 25x floating; with no floor near he sank away from the dig and drowned: stage 1259)
             BlockPos ledge = null; double ld = Double.MAX_VALUE;

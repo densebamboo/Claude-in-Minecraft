@@ -454,6 +454,7 @@ public class WorkGoal extends Goal {
         boolean underLid = g.pillarBlocks.contains(g.blockPosition().above(2)) || g.pillarBlocks.contains(g.blockPosition().above(1)) || g.pillarBlocks.contains(g.blockPosition().above(3)); // down his own hole with the lid on
         if (!underLid && defuseCreeper(diggingIn() && inDigInHole())) return; // a creeper hissing on them: hits that carry it off them, on its fuse clock (stage 2271)
         if (pocketTripMargin()) return; // out of his pocket on a rod trip under the margin he keeps out of cover: back into it first (stage 2099)
+        if (arrowGuard()) return; // a skeleton drawing on him out of a fight: the shield up in time, his hands' work after the shot (stage 2489)
         if (g.tickCount % 5 == 0 && !(current instanceof Task.Flee) && !(diggingIn() && inDigInHole()) && !underLid) {
             var creepers = g.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, g.getBoundingBox().inflate(7),
                     c -> c.isAlive() && c.distanceTo(g) < 7 && (g.hasLineOfSight(c) || creeperWay(c) != null)); // (one out of sight he heard, with an open way to him round a corner: on him as surely as one he sees; heard at 10, 4, 1 off, no decision till 1 off, death 28 18:18 11-13, stage 1721) (any creeper that close, whoever it's after: one on the player's trail blew up next to him; one walled off behind a block is no threat, that kept him running back and forth in his stairs 22 times)
@@ -679,7 +680,7 @@ public class WorkGoal extends Goal {
             g.urgentAttacker = null;
             ticks = 0; stuck = 0; lastDist = Double.MAX_VALUE;
         }
-        if (!(current instanceof Task.Attack) && !(current instanceof Task.Flee) && !(current instanceof Task.Pocket)) shieldDown(); /* (the pocket holds its own shield: lowered here each tick, it never stayed up the 5 ticks a block needs, stage 1714) */ // the shield is for fights: down again for mining, walking, eating (a run keeps its own: a lit creeper on it, 06:31)
+        if (!(current instanceof Task.Attack) && !(current instanceof Task.Flee) && !(current instanceof Task.Pocket) && !guardUp) shieldDown(); /* (arrowGuard's own, up for a shot coming, it lowers itself once the shot is past) */ /* (the pocket holds its own shield: lowered here each tick, it never stayed up the 5 ticks a block needs, stage 1714) */ // the shield is for fights: down again for mining, walking, eating (a run keeps its own: a lit creeper on it, 06:31)
         if (shaftRun != null && g.tickCount % 5 == 2) shaftOutCheck();
         if (g.dropCurrent) { // something was put in front of what he's doing (it was re-queued if it still matters)
             g.dropCurrent = false;
@@ -6476,6 +6477,7 @@ public class WorkGoal extends Goal {
     public String fleeOddsForTest(net.minecraft.world.entity.Entity foe) { boolean r = shouldFlee(foe, true); return (r ? "run" : "fight") + " | " + fightOdds + " | fight " + Math.round(pricedFightS) + " run " + Math.round(pricedRunS); } // (tests: the fight-or-run price on this foe)
     private boolean fleePriced(net.minecraft.world.entity.Entity foe, java.util.List<net.minecraft.world.entity.Mob> crowd, boolean underground, boolean say) {
         java.util.List<net.minecraft.world.entity.LivingEntity> them = new java.util.ArrayList<>(crowd);
+        for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.AbstractSkeleton && shoots(m) && !them.contains(m) && m.hasLineOfSight(g))) them.add(m); // (every skeleton that sees him, on him or not yet; a crossbow piglin is his only when it's after him, gold on him keeps it off, stage 1678: "shooters with a line on him not priced: Skeleton 7 off (on Skeleton)", three in the cave priced as two, rehearsal run 1 12-16; stage 2488)
         if (pocketBound() && !(foe instanceof net.minecraft.world.entity.monster.Blaze)) them.removeIf(m -> m instanceof net.minecraft.world.entity.monster.Blaze); /* bound for his spawner pocket: a melee mob in the way is fought as itself, the blazes are the pocket's (he broke off a wither skeleton on the bridge counting 2 blazes 11 off and ran, stage 1714) */
         if (foe instanceof net.minecraft.world.entity.LivingEntity lf && lf.isAlive() && !them.contains(lf)) them.add(lf);
         if (them.isEmpty()) { fightOdds = "nothing on him"; return false; }
@@ -6497,11 +6499,11 @@ public class WorkGoal extends Goal {
             int k = bowDuel ? (int) Math.ceil(m.getHealth() / w("fight.bow_arrow_hp", 6)) : hitsToKill(m); swings += k; t += k * (bowDuel ? w("fight.bow_draw_s", 1.1) : ranged ? Math.max(w("fight.swing_s", 0.6), 1 / weaponSpeed(bestWeapon(g))) : swing); // (a shooter or a witch: its shots come over his walk in, priced apart below, and his swings once in its reach, at his weapon's own charge (vanilla attack speed). His record's pace is the attack's whole time a swing over every fight, its walks in and foes out of reach with it (phantoms' dives 3-6 s a swing): the walk in counted twice and a phantom's pace pricing a witch's throws. Live 20:23:31-53 12-12 World 20, pace 2.75: one witch "fight ~1973 s (5 swings, ~25 HP of hits)" from health 20 down, he ran 28 s under her throws, 20 -> 1; stage 2315)
             boolean walkIn = ranged && !bowDuel && m.distanceTo(g) > w("fight.reach_blocks", 3.5); if (walkIn && !canGetTo(m)) { t += w("fight.unreachable_s", 120); unreachable = m.getType().getDescription().getString(); walkIn = false; } // a shooter he can't walk up to: no sword fight to be had, it shoots the while (live 11:19-11:21 11-07 death 109: a crossbow piglin 5 up on a ledge, "fight ~73 s (3 swings)" every hit, 20 -> 0; stage 1002)
             double start = !ranged && !witch && meleeDeaths.size() >= atOnce ? meleeDeaths.get(meleeDeaths.size() - atOnce) : 0; // (waits its turn for a cell on him)
-            double h = bowDuel ? t * w("fight.shooter_shots_per_s", 0.5) * w("fight.shooter_hit_chance", 0.7) : witch ? (t + Math.max(0, m.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint()) * w("fight.witch_throws_per_s", 0.33) : (t - start) * rate + (ranged ? m.distanceTo(g) / w("fight.close_blocks_per_shot", 6) : 0); // (a witch: one throw each 3 s while he closes at a sprint and swings; the skeleton's shot-per-6-blocks priced it ~2 throws before a swing) // (Normal: a skeleton draws every 2 s)
+            double h = bowDuel ? t * w("fight.shooter_shots_per_s", 0.5) * w("fight.shooter_hit_chance", 0.7) : witch ? (t + Math.max(0, m.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint()) * w("fight.witch_throws_per_s", 0.33) : shoots(m) ? (t - start + (walkIn ? (m.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint() : 0)) * w("fight.arrow_shots_per_s", 0.33) * w("fight.arrow_landed_per_shot", 0.59) : (t - start) * rate + (ranged ? m.distanceTo(g) / w("fight.close_blocks_per_shot", 6) : 0); /* (its walk in at its own rate too, as the rest of the fight: a shot each 6 blocks closed, all landing, is six times a skeleton's; with the shield's real share it priced three 9-21 off at ~18 HP and he ran from them under their arrows, stage 2489) */ /* (a shooter at its own rate: a skeleton looses every 60 ticks on Normal while it sees him (20 drawn, 40 between); the live record to 12-16, 1,424 skeleton fights, 0.26-0.29 a second over whole fights, its line on him or not, 0.59 of them landing with no shield; the melee rate cut for knockback, 0.8 x 0.35, is no arrow's, stage 2488) */ // (a witch: one throw each 3 s while he closes at a sprint and swings; the skeleton's shot-per-6-blocks priced it ~2 throws before a swing) // (Normal: a skeleton draws every 2 s)
             if (witch && h > 0) { double pz = g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) || g.getHealth() < 8 ? 0 : Math.min(1, h); dmg = (pz * w("fight.witch_poison_hp", 4) + (h - pz) * w("fight.witch_hit_hp", 6)) / h; } // vanilla's pick (Witch.performRangedAttack): poison first while he's 8+ and clean (it can't kill: priced by what it takes before he's eaten), harming after. All priced as harming, one witch at 20 HP in iron read "~16 HP of hits", he ran in circles in its range 31 s and died, D2D death 03:29:07 11-14; stage 1727
             double rec = ranged || witch ? Double.NaN : com.claudemod.entity.life.CombatLog.hitsPerSwing(g, net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath(), shield); if (!Double.isNaN(rec)) h = k * rec; /* (its hits per hit of his on its kind, as his fights have gone, shield in hand or not: the one weight over the fight at his pace priced a wither skeleton at full health, armor 17, shield in hand at ~13 HP, his record ~1.2; live 11:49:22 12-06 he ran and it caught him; stage 1943) */
             if (walkIn) t += (m.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint(); // (the walk in, at a sprint between its shots: the fight's time too, its arrows on it priced above, a shot each fight.close_blocks_per_shot; D2D 12-16, stage 2473)
-            if (shoots(m) && shield && !bowDuel) h *= w("fight.shield_arrow_factor", 0.25); // (a shield up toward it while he closes in takes its arrows; stage 38 ran from one skeleton with a shield on him after 924759d) // (each hits him till it's down: the first for its own time, the next for both; a shooter ~a shot each 6 blocks he closes)
+            if (shoots(m) && shield && !bowDuel) h *= w("fight.shield_arrow_factor", 0.53); /* (the live record: 0.31 of the shots landing with a shield up against 0.59 with none, every shooter the shield watches since stage 2487; 0.25 read three skeletons as ~2 HP, rehearsal run 1 took 12 in those 3 s) */ // (a shield up toward it while he closes in takes its arrows; stage 38 ran from one skeleton with a shield on him after 924759d) // (each hits him till it's down: the first for its own time, the next for both; a shooter ~a shot each 6 blocks he closes)
             if (!ranged && !witch) meleeDeaths.add(t);
             hits += h; hp += h * dmg; most += witch ? (int) Math.floor(h) + 1 : (int) Math.ceil(t / cool) + (ranged ? 2 : 0); /* (a witch throws once in 3 s, vanilla RangedAttackGoal 60 ticks: the most that can land is her throws in the time, not a hit a second + 2. At 20 HP, 4 swings at his 1.6 s, that read as a 19% chance of 4+ throws in 6.9 s, x a death with 13 eyes on him = "fight ~1099 s", and he ran from one witch in full diamond, death 7 World 19 live 05:21:57 12-12; stage 2125) */ if (m instanceof net.minecraft.world.entity.monster.WitherSkeleton) witherF += h; if (m instanceof net.minecraft.world.entity.monster.CaveSpider) poisonF += h;
             if (m instanceof net.minecraft.world.entity.monster.Slime sl && sl.getSize() >= 2) { // what it splits into: 2-4 of half its size each, down to the smallest, all in the same queue for a cell on him (live 08:13:38 11-12: a big magma cube priced "kill in 3", 16 cubes on him in 12 s, 15 -> 0; stage 1615)
@@ -6654,7 +6656,7 @@ public class WorkGoal extends Goal {
             n++;
             int k = hitsToKill(m); double tm = k * swing, h = tm * rate, dmg = mobHit(m); t += tm; hits += h; hp += h * dmg; most += (int) Math.ceil(tm / cool);
             if (m.distanceTo(g) < 4) offHp += w("flee.hits_breaking_off", 0.7) * dmg; }
-        { double stand = Math.max(t, w("escape.gap_hold_min_s", 5)), sf = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) ? w("fight.shield_arrow_factor", 0.25) : 1; // (a gap stops what walks through it, not an arrow: shooters with a line on him shoot for as long as he stands there; running on, a shot each on the way out of their sight. Death 16:46 12-04: held under a skeleton and a bogged with a creeper walking up, 18 -> 0; stage 1852)
+        { double stand = Math.max(t, w("escape.gap_hold_min_s", 5)), sf = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) ? w("fight.shield_arrow_factor", 0.53) /* (the live record, as fleePriced) */ : 1; // (a gap stops what walks through it, not an arrow: shooters with a line on him shoot for as long as he stands there; running on, a shot each on the way out of their sight. Death 16:46 12-04: held under a skeleton and a bogged with a creeper walking up, 18 -> 0; stage 1852)
           for (var m : shooters) { if (!m.hasLineOfSight(g)) continue; ns++; double dmg = mobHit(m), h = stand * w("fight.shooter_shots_per_s", 0.5) * w("fight.shooter_hit_chance", 0.7) * sf; hits += h; hp += h * dmg; most += (int) Math.ceil(h); offHp += w("fight.shooter_hit_chance", 0.7) * sf * dmg; } }
         if (n == 0 && ns == 0) return null;
         double perHit = hits > 0 ? hp / hits : 3;
@@ -7123,7 +7125,7 @@ public class WorkGoal extends Goal {
         if (d > 3.5) { escapeHeld = false; escapeBest = d; escapeBestTick = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] knocked {} off his spot by the gap: back to it (WorkGoal.atEscape)", String.format("%.1f", d)); return 0; }
         net.minecraft.world.entity.Mob near = null; for (var m : mobs) if (near == null || m.distanceTo(g) < near.distanceTo(g)) near = m;
         var nearDue = swingDue(); // (a swing of his now lowers the shield into one of theirs: held, the shield on it)
-        if (near != null) { if (nearDue != null) shieldUp(nearDue); else if (incoming(near)) shieldUp(near); else shieldDown(); }
+        if (near != null) { var shotG = nearDue == null ? shotAt() : null; if (nearDue != null) shieldUp(nearDue); else if (shotG != null) shieldUp(shotG); else if (incoming(near)) shieldUp(near); else shieldDown(); }
         if (near != null && nearDue == null && canHitNow(near)) {
             equipWeapon(); shieldDown(); g.getLookControl().faceNow(near.getBoundingBox().getCenter()); g.attack(near); g.swing(InteractionHand.MAIN_HAND); escapeSwings++;
         }
@@ -8017,7 +8019,8 @@ public class WorkGoal extends Goal {
         var swingDue = swingDue(); // (one that can swing before his shield blocks again: the shield on it, his swing waits)
         boolean letCome = mob instanceof net.minecraft.world.entity.Mob lm && lm.isAlive() && lm.getTarget() == g && lm instanceof net.minecraft.world.entity.monster.Enemy && !shoots(lm) && !(lm instanceof net.minecraft.world.entity.monster.Creeper) && !(lm instanceof net.minecraft.world.entity.monster.Blaze) && !(lm instanceof net.minecraft.world.entity.monster.Ghast) && !(lm instanceof net.minecraft.world.entity.monster.Phantom) && g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD) && lm.distanceTo(g) < w("fight.let_come_blocks", 8) && Math.abs(lm.getY() - g.getY()) < 1.5 && lm.getDeltaMovement().multiply(1, 0, 1).dot(g.position().subtract(lm.position()).multiply(1, 0, 1).normalize()) > 0.03; // a melee mob walking in on him, shield in hand: he stands behind it and lets it come, its first swing on the shield (a sprint at it met its swing with the shield down: D2D death-284 12:31:27 and :33, stage 1733)
         boolean aloft = aloft(mob), shielded = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD); // (in the air out of his reach: he holds his ground for it, below)
-        if (swingDue != null) shieldUp(swingDue); else if (incoming(mob) || letCome || aloft && shielded) shieldUp(mob); else shieldDown();
+        var shotIn = swingDue == null ? shotAt() : null; // (a draw or an arrow from any of them, the one he fights or not: rehearsal run 1 12-16, a second skeleton's arrow caught only in flight, the shield up 1-2 ticks and not warm; stage 2487)
+        if (swingDue != null) shieldUp(swingDue); else if (shotIn != null) shieldUp(shotIn); else if (incoming(mob) || letCome || aloft && shielded) shieldUp(mob); else shieldDown();
         // In reach like a player (3 blocks from his eyes to its hitbox, clear line): hit it, even up a ledge;
         // the knockback can knock it off the edge to him.
         boolean inReach = mob.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && canHit(mob);
@@ -8045,7 +8048,7 @@ public class WorkGoal extends Goal {
             // Swing once the attack is charged, like a player who doesn't spam-click (the game's own cooldown: ~0.6s sword, ~1s axe).
             if (swingDue != null && g.getAttackStrengthScale(0.5f) >= 0.95f && g.tickCount - swingHeldSaid > 20) { swingHeldSaid = g.tickCount; Integer at = swungAt.get(swingDue.getUUID());
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the swing waits behind his shield: the {} {} off {} (WorkGoal.doAttack)", swingDue.getType().getDescription().getString(), String.format("%.1f", swingDue.distanceTo(g)), at == null ? "hasn't swung yet, its first goes on the shield" : "swung " + (g.tickCount - at) + " ticks ago, its next can land before the shield's warm again"); }
-            if (swingDue == null && g.getAttackStrengthScale(0.5f) >= 0.95f && (mob.invulnerableTime <= w("combat.move.strike.iframes_max", 10) || !com.claudemod.entity.life.CombatLog.hitWithin(mob, 10)) && mob.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0) { // (3 to the nearest point of it, like a player's reach: to its middle, a golem from his tower top read as out of reach)
+            if (swingDue == null && !(shotIn != null && shotIn != mob && !(shotIn instanceof net.minecraft.world.entity.projectile.AbstractArrow sa && sa.getOwner() == mob)) /* (another one's shot due: on the shield first, the swing after it) */ && g.getAttackStrengthScale(0.5f) >= 0.95f && (mob.invulnerableTime <= w("combat.move.strike.iframes_max", 10) || !com.claudemod.entity.life.CombatLog.hitWithin(mob, 10)) && mob.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0) { // (3 to the nearest point of it, like a player's reach: to its middle, a golem from his tower top read as out of reach)
                 if (rodHold(mob)) return false; // the killing hit over lava: held till its rod lands on ground
                 reachWaitStart = -1;
                 int cj = critJump().getOrDefault(g.getUUID(), -100);
@@ -9197,7 +9200,43 @@ public class WorkGoal extends Goal {
     static double shotRange(net.minecraft.world.entity.LivingEntity m) { return m.getMainHandItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem pw ? pw.getDefaultProjectileRange() : 10; }
 
     /** Right click held on the shield in his off hand, facing the threat (a shield only stops what's in front of him). */
-    private void shieldUp(net.minecraft.world.entity.LivingEntity threat) {
+    /**
+     * A shot he can see coming, from any of them: a skeleton he knows of, after him, with a line on him and drawn 10+ ticks
+     * (it looses at 20, the shield takes 5 to come up), or an arrow in flight his way. What to face, or null. The fight's
+     * shield watched only the one he fought: a second one's draw went unseen, its arrow caught in flight too late (rehearsal
+     * run 1 12-16 by portal #7, "shield up 1t, not facing it or not warm"; stage 2487).
+     */
+    private net.minecraft.world.entity.Entity shotAt() {
+        if (!g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD)) return null;
+        net.minecraft.world.entity.Entity best = null; double bd = Double.MAX_VALUE;
+        for (var sk : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.AbstractSkeleton.class, g.getBoundingBox().inflate(24), x -> x.isAlive() && shoots(x) && x.getTarget() == g && x.isUsingItem() && x.getTicksUsingItem() >= w("shield.draw_ticks", 10) && g.hasLineOfSight(x))) { double d = sk.distanceTo(g); if (d < bd) { bd = d; best = sk; } }
+        if (best != null) return best;
+        for (var a : level().getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, g.getBoundingBox().inflate(12), a -> a.getOwner() != g && CombatBrain.flying(a)))
+            if (a.getDeltaMovement().dot(g.getEyePosition().subtract(a.position())) > 0) return a.getOwner() instanceof net.minecraft.world.entity.LivingEntity o && o.isAlive() ? o : a;
+        return null;
+    }
+    private boolean guardUp; // the shield up by arrowGuard, its to lower
+    private int guardSaid = -100;
+    /**
+     * Out of a fight (walking past them, a route, his shut-in's blocks, a tower): a skeleton drawing on him gets the shield, just
+     * in time (shotAt: from its 10th tick, about a second's warning), turned to face it; down again once the shot is past, and on
+     * with what he was doing. He stands for those few ticks: a shield up walks at a fifth anyway, and walking his body turns with
+     * the way he goes, the shield up 12-19 ticks "not facing it" from a skeleton beside him (stage 2489, first try); a block put
+     * down waits for the shot, the shield can't be up while placing. True: what he's doing held this tick. Rehearsal run 1 12-16
+     * by portal #7: three skeletons, every arrow on him "shield down" while he walked past them, put up his shut-in and towered,
+     * 20 -> 7 (stage 2489).
+     */
+    private boolean arrowGuard() {
+        if (current instanceof Task.Attack || current instanceof Task.Flee) { guardUp = false; return false; } // (the fight's own shield work, or the run)
+        var shot = shotAt();
+        if (shot == null || g.isInWater() || g.isUsingItem() && g.getUsedItemHand() != InteractionHand.OFF_HAND || g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD)) { if (guardUp) { shieldDown(); guardUp = false; } return false; }
+        if (!g.onGround() && (current instanceof Task.Place || current instanceof Task.Pillar)) return false; // (mid-jump on a tower step: it finishes)
+        shieldUp(shot); guardUp = true; g.getNavigation().stop(); g.getLookControl().faceNow(shot instanceof net.minecraft.world.entity.LivingEntity le ? le.getEyePosition() : shot.position());
+        boolean hands = current instanceof Task.Place || current instanceof Task.Pillar;
+        if (g.tickCount - guardSaid > 40) { guardSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a shot coming from {} {} off: shield up toward it{} (WorkGoal.arrowGuard)", shot instanceof net.minecraft.world.entity.projectile.AbstractArrow ? "an arrow" : "the " + shot.getType().getDescription().getString(), String.format("%.1f", shot.distanceTo(g)), current == null ? "" : hands ? ", the " + current.getClass().getSimpleName() + " after it" : ", on with the " + current.getClass().getSimpleName() + " behind it"); }
+        return true;
+    }
+    private void shieldUp(net.minecraft.world.entity.Entity threat) {
         if (!g.isUsingItem() && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD)) g.startUsingItem(InteractionHand.OFF_HAND); // (an axe hit disables it for 5 s, for him as for anyone)
         g.getLookControl().setLookAt(threat);
     }

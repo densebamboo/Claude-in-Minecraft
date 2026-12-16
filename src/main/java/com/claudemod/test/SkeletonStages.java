@@ -15,12 +15,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
-/** Stages 2473-2474 (a skeleton fight's approach; Day to Day 12-16): their own class, ClaudeBodyTest's constant pool is full. */
+/** Stages 2473, 2487-2489 (skeleton fights: the approach, the shield, the price; Day to Day 12-16): their own class, ClaudeBodyTest's constant pool is full. */
 final class SkeletonStages {
     private SkeletonStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 2473: return st2473(stage, t, c, h, level, mock);
+            case 2487: return st2487(stage, t, c, h, level, mock);
+            case 2488: return st2488(stage, t, c, h, level, mock);
+            case 2489: return st2489(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -64,6 +67,113 @@ final class SkeletonStages {
                 ClaudeBodyTest.check(up <= 5, "a skeleton 10 off that never drew, arrows stuck in the floor: his shield up " + up + " of " + took + " ticks on the way in (" + at + " off at the end)");
                 ClaudeBodyTest.check(hit && took <= 60, "a skeleton 10 off on open floor: " + (hit ? "first hit after " + took + " ticks" : "no hit in " + took + " ticks, " + at + " off") + " (a player: a sprint and a swing, 2 s)");
                 ClaudeBodyTest.pass(stage, t, "in and a hit in " + took + " ticks, shield up " + up);
+            }
+        }
+        return true;
+    }
+
+    /** A roofed stone hall: floor at y -1, air y 0..4, a stone roof at y 5 (no sun: skeletons don't burn, no night rules). */
+    static void hall(ServerLevel level, BlockPos o, int x0, int x1, int z0, int z1) {
+        for (int x = x0 - 1; x <= x1 + 1; x++) for (int z = z0 - 1; z <= z1 + 1; z++) for (int y = -1; y <= 5; y++) {
+            boolean in = x >= x0 && x <= x1 && z >= z0 && z <= z1 && y >= 0 && y <= 4;
+            level.setBlock(o.offset(x, y, z), in ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2); }
+    }
+    static void kitSk(ClaudeEntity c, float hp) {
+        c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 46)); // (his run-1 kit: a diamond sword and pick, a shield, iron chest and boots, no food)
+        for (var sl : EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        c.setHealth(hp); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+    }
+    static Skeleton skel(ServerLevel level, BlockPos o, double x, double z, boolean ai) {
+        Skeleton s = EntityType.SKELETON.create(level); s.moveTo(o.getX() + x, o.getY(), o.getZ() + z, 0, 0); s.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); s.setNoAi(!ai); s.setPersistenceRequired(); level.addFreshEntity(s); return s;
+    }
+    static void endSk(ClaudeEntity c, ServerLevel level, BlockPos o) {
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(50), e -> e instanceof net.minecraft.world.entity.Mob || e instanceof Arrow)) e.discard();
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.stopUsingItem(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent(); c.setHealth(20);
+    }
+
+    /**
+     * Stage 2487 (rehearsal run 1 12-16, the cave by portal #7: in a fight with skeletons the arrows of the ones he wasn't fighting
+     * met his shield up 1-2 ticks, "not facing it or not warm": the fight's shield watched only its own target's draw, the others'
+     * shots seen only in flight, too late for a shield's 5 ticks): fighting a skeleton in his reach that never draws, a second
+     * one behind him shooting, seen. Its arrows go on the shield: none of them on him in 10 s (main: 1-2 in each of 4 runs).
+     */
+    private static Skeleton s87A, s87B; private static int s87T, s87Hits;
+    private static boolean st2487(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s87A = s87B = null; s87Hits = 0; }
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(50))) if (e != s87A && e != s87B) e.discard();
+        if (t[0] == 10) { hall(level, o, -14, 12, -8, 8); kitSk(c, 20); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5); level.setDayTime(6000); }
+        if (t[0] == 20) { s87A = skel(level, o, 2.6, 0.5, false); s87A.setInvulnerable(true); s87B = skel(level, o, -7.5, 4.5, true); s87B.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, s87B); /* (one he knows of: a bow drawn makes no sound, one behind him he never saw gets its first shot in, whatever he does) */ c.tasks.add(new Task.Attack(s87A.getUUID(), 20 * 30)); s87T = t[0]; }
+        if (t[0] > 20 && s87A != null) {
+            if (s87B.getTarget() != c) s87B.setTarget(c);
+            if (c.getHealth() < 20) { if (c.getLastDamageSource() != null && c.getLastDamageSource().is(net.minecraft.world.damagesource.DamageTypes.ARROW)) s87Hits++; c.setHealth(20); } // (kept at full health: the fight, not a flight, is the test)
+            if (t[0] >= s87T + 200) {
+                int hits = s87Hits; endSk(c, level, o);
+                ClaudeBodyTest.check(hits == 0, "fighting one skeleton, a second behind him shooting: " + hits + " of its arrows on him in 10 s, his shield never on its draw");
+                ClaudeBodyTest.pass(stage, t, hits + " arrow(s) on him in 10 s from the one behind him");
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Stage 2488 (rehearsal run 1 12-16: "fight ~126 s (6 swings, ~2 HP of hits)" at 10 HP with three skeletons on him in the
+     * cave, 12 HP taken in the next 3 s; the price ran each shooter at the melee rate cut for knockback, took a quarter of their
+     * arrows through his shield, and left out one that saw him with its bow on another skeleton): three skeletons that see him
+     * 3, 8 and 9 off, one of them on the other. All three priced, at least 4 HP of arrows (main: two of them, ~3 HP).
+     */
+    private static boolean st2488(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); }
+        if (t[0] == 10) { hall(level, o, -4, 14, -8, 8); kitSk(c, 10); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); level.setDayTime(6000);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(50))) e.discard(); }
+        if (t[0] == 20) {
+            Skeleton a = skel(level, o, 3.5, 0.5, false), b = skel(level, o, 8.5, 3.5, false), d = skel(level, o, 9.5, -3.5, false); a.setTarget(c); b.setTarget(c); d.setTarget(a);
+            for (var s : new Skeleton[] {a, b, d}) com.claudemod.entity.life.Perception.noteSeenTest(c, s);
+            String odds;
+            try { var sf = com.claudemod.entity.goals.WorkGoal.class.getDeclaredMethod("shouldFlee", net.minecraft.world.entity.Entity.class, boolean.class); sf.setAccessible(true); sf.invoke(c.work, a, false);
+                var f = com.claudemod.entity.goals.WorkGoal.class.getDeclaredField("fightOdds"); f.setAccessible(true); odds = String.valueOf(f.get(c.work)); } catch (ReflectiveOperationException e) { odds = "threw " + e; }
+            endSk(c, level, o);
+            var m = java.util.regex.Pattern.compile("~(\\d+) HP of hits").matcher(odds); int hp = m.find() ? Integer.parseInt(m.group(1)) : -1;
+            int counted = odds.contains("counted ") ? odds.substring(odds.indexOf("counted ")).split("Skeleton", -1).length - 1 : 0;
+            ClaudeBodyTest.check(counted >= 3, "three skeletons that see him, one with its bow on another: " + counted + " priced (" + odds + ")");
+            ClaudeBodyTest.check(hp >= 4, "three skeletons 3, 8 and 9 off at 10 HP, armor 8, a shield: ~" + hp + " HP of arrows priced (" + odds + ")");
+            ClaudeBodyTest.pass(stage, t, odds);
+        }
+        return true;
+    }
+
+    /**
+     * Stage 2489 (rehearsal run 1 12-16, 05:05:06-34, the cave by portal #7: three skeletons and a creeper, him on his way past them
+     * with a shield, a diamond sword, armor 8 and no food; every arrow on him "shield down": walking past, putting up his shut-in,
+     * walking his way down, towering; 20 -> 7): the cave, the three and the creeper, his walk through it. Their arrows met on the
+     * shield whatever he's doing out of a fight: of the shots that reach him while he isn't fighting, more on the shield than on him (main: none on it, the shield never up out of a fight), and alive.
+     */
+    private static int s89T, s89Out, s89In, s89Blk, s89Dv; private static float s89Low; private static String s89Saw; private static final String[] s89Was = new String[4];
+    private static boolean st2489(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), to = o.offset(34, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s89T = -1; }
+        if (t[0] > 4 && t[0] < 20 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) e.discard();
+        if (t[0] == 10) { hall(level, o, -2, 36, -6, 6); kitSk(c, 20); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); mock[0].teleportTo(o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5); level.setDayTime(6000); }
+        if (t[0] == 20) {
+            for (double[] p : new double[][] {{12.5, 4.5}, {17.5, -4.5}, {21.5, 3.5}}) skel(level, o, p[0], p[1], true).setTarget(c);
+            var cr = EntityType.CREEPER.create(level); cr.moveTo(o.getX() + 27.5, o.getY(), o.getZ() - 3.5, 0, 0); cr.setPersistenceRequired(); level.addFreshEntity(cr);
+            c.tasks.add(new Task.GoTo(to, 1.0)); s89T = t[0]; s89Out = 0; s89In = 0; s89Blk = 0; s89Dv = 0; s89Low = 20; s89Saw = "";
+        }
+        if (s89T > 0 && t[0] > s89T) {
+            float hp = c.isAlive() ? c.getHealth() : 0;
+            String was = s89Was[t[0] % 4]; // (what he was doing 4 ticks ago: the fight a hit arms in the same tick is not what it caught him at)
+            if (c.hurtTime == 9 && c.getLastDamageSource() != null && c.getLastDamageSource().is(net.minecraft.world.damagesource.DamageTypes.ARROW)) { if ("Attack".equals(was)) s89In++; else { s89Out++; s89Saw += (s89Saw.isEmpty() ? "" : ", ") + was; } }
+            int dv = c.getOffhandItem().is(Items.SHIELD) ? c.getOffhandItem().getDamageValue() : s89Dv; if (dv > s89Dv && !"Attack".equals(was)) s89Blk++; s89Dv = dv; // (a blocked shot wears his shield)
+            s89Was[t[0] % 4] = c.currentTask == null ? "-" : c.currentTask.getClass().getSimpleName();
+            s89Low = Math.min(s89Low, hp);
+            boolean there = c.blockPosition().distSqr(to) <= 4;
+            if (hp <= 0 || there || t[0] >= s89T + 20 * 40) {
+                int out = s89Out, in = s89In, blk = s89Blk; float low = s89Low; String saw = s89Saw, at = c.blockPosition().subtract(o).toShortString(); int took = (t[0] - s89T) / 20; s89T = -1; endSk(c, level, o);
+                ClaudeBodyTest.check(hp > 0, "dead in the cave among three skeletons and a creeper (" + out + " arrow(s) on him out of a fight: " + saw + "; " + in + " in one)");
+                ClaudeBodyTest.check(out == 0 || blk > out, "through the cave past three skeletons: " + out + " arrow(s) on him while he wasn't fighting (" + saw + ") and " + blk + " on his shield, " + in + " in a fight, lowest " + low + ", at " + at + " after " + took + " s");
+                ClaudeBodyTest.pass(stage, t, out + " arrow(s) on him out of a fight and " + blk + " on his shield, " + in + " in one, lowest " + low + ", " + (there ? "through in " + took + " s" : "at " + at + " after " + took + " s"));
             }
         }
         return true;

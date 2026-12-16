@@ -2242,6 +2242,7 @@ public final class ClaudeBodyTest {
         com.claudemod.entity.life.CaveMap.reset(c); // (the last stage's caves are not this one's)
         com.claudemod.entity.life.TempLedger.reset(c);
         com.claudemod.director.Errand.reset(c);
+        com.claudemod.entity.life.ExactSpot.reset(c); // (the last stage's exact-spot job: 2412's, 36 short of its cell, re-queued its walk 63,000 off into 1975 and 2240, and he swam 2240 diagonally at the lake's wall)
         com.claudemod.entity.life.PortalMap.enterReset(c);
         com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); // (stage 500's pool on record held stage 501's dig: "part of the pool he knows")
         com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.FortressScout.deckReset(c); com.claudemod.entity.life.HuntPatrol.reset(c);

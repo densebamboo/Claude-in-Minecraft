@@ -77,6 +77,12 @@ public final class TripPlan {
     }
     private static final Map<String, double[]> seenMemo = new HashMap<>();
     private static long searchEndNs = Long.MAX_VALUE, searchNs; private static int searches; private static String groundHow = "";
+    /** The end of a run at a stop: what he'd bank there priced the ways stash.spare prices it (ClaudeLife.stashOptions: carried, his storage there and back, a chest here or by his portal), the cheapest; null: none open. */
+    static Decide.Option endAt(ClaudeEntity g, ServerLevel level, Stop s, double spare) {
+        ServerLevel at = level.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(full(s.dim())))); if (at == null) return null;
+        Decide.Option best = null; for (var o : com.claudemod.director.ClaudeLife.stashOptions(g, at, s.at(), spare).opts()) if (o.no() == null && (best == null || o.s() < best.s())) best = o;
+        return best;
+    }
     /** His trail, raw s step by step: a sprint step on the level (the diagonal its length), a step up and a drop their own; a drop he took, walked back up (2+ up in one step: no walk does that), a climb: a pillar of what he carries, or a staircase dug when he hasn't the blocks. climbs[0] gets the blocks climbed so. World 21 12-15: into the cave under his base by two drops, 8 and 9; "his trail 258 cells to his portal" priced it as a walk, and Route found no legs out. */
     static double trailS(ClaudeEntity g, List<BlockPos> path, int[] climbs) {
         int blocks = com.claudemod.entity.nav.ActionPath.moveBlocks(g); double s = 0;
@@ -176,21 +182,21 @@ public final class TripPlan {
         int n = stops.size(), sim = simChunks(level); Leg[][] legs = new Leg[n + 1][n];
         for (int j = 0; j < n; j++) legs[n][j] = leg(g, startDim, start, stops.get(j).dim(), stops.get(j).at());
         for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) legs[i][j] = leg(g, stops.get(i).dim(), stops.get(i).at(), stops.get(j).dim(), stops.get(j).at());
-        BlockPos homeAt = g.storageChests.isEmpty() ? null : g.storageChests.get(0); Leg[] home = new Leg[n]; // (the run ends at his storage, not at the last pile: the leg home priced into the order, Day to Day 12-15)
-        if (homeAt != null) for (int j = 0; j < n; j++) home[j] = leg(g, stops.get(j).dim(), stops.get(j).at(), "overworld", homeAt);
+        double spare = 0, top = 0; for (Stop s : stops) { spare += s.worthS(); top = Math.max(top, s.worthS()); } spare -= top; // (what he'd bank after the run: all of it but the set he wears)
+        Decide.Option[] bank = new Decide.Option[n]; if (spare >= w("stash.far_min_s", 900)) for (int j = 0; j < n; j++) bank[j] = endAt(g, level, stops.get(j), spare); // (the run ends with the spare set banked as stash.spare will bank it there, not at the last pile: Day to Day 12-15)
         double timeCost = w("trip.time_cost", 1.0), margin = 0; int[] tried = {0}; // (no flat margin: each leg's own range is its uncertainty, and a loaded pile's clock is read exactly, its spread off it (piles); a flat 5 s left a pile 2 off with 4 s on it out as no chance, stage 2460)
         Object[] bestOut = {null, Double.NEGATIVE_INFINITY}; // {int[] order, gain}
         int[] seq = new int[n]; boolean[] used = new boolean[n];
         java.util.function.IntConsumer[] dfs = new java.util.function.IntConsumer[1];
         List<Stop> fs = stops;
         dfs[0] = depth -> { // the sequence seq[0..depth) is a plan: priced
-            tried[0]++; double gain = depth == 0 ? 0 : price(g, sim, fs, legs, home, seq, depth, timeCost, margin, null);
+            tried[0]++; double gain = depth == 0 ? 0 : price(g, sim, fs, legs, bank, seq, depth, timeCost, margin, null);
             if (gain > (double) bestOut[1] + 1e-6 || gain > (double) bestOut[1] - 1e-6 && bestOut[0] != null && depth < ((int[]) bestOut[0]).length) { bestOut[0] = java.util.Arrays.copyOf(seq, depth); bestOut[1] = gain; }
             for (int k = 0; k < fs.size(); k++) { if (used[k] || depth == 0 && first != null && fs.get(k).key() != first) continue; int prev = depth == 0 ? fs.size() : seq[depth - 1]; if (legs[prev][k] == null) continue; used[k] = true; seq[depth] = k; dfs[0].accept(depth + 1); used[k] = false; } };
         dfs[0].accept(0);
         int[] ord = (int[]) bestOut[0]; if (ord == null || first != null && ord.length == 0) ord = new int[0];
         double[] arrive = new double[ord.length], end = new double[ord.length], chance = new double[ord.length];
-        price(g, sim, stops, legs, home, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance});
+        price(g, sim, stops, legs, bank, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance});
         List<Stop> order = new ArrayList<>(); List<Leg> legOut = new ArrayList<>(); for (int i = 0; i < ord.length; i++) { order.add(stops.get(ord[i])); legOut.add(legs[i == 0 ? n : ord[i - 1]][ord[i]]); }
         Map<Stop, String> left = new java.util.LinkedHashMap<>();
         for (int k = 0; k < n; k++) { boolean in = false; for (int o : ord) in |= o == k; if (in) continue; Stop s = stops.get(k); Leg l = legs[n][k];
@@ -204,11 +210,11 @@ public final class TripPlan {
         for (int i = 0; i < order.size(); i++) { Stop s = order.get(i); Leg l = legOut.get(i);
             tb.append(String.format("\n  leg %d -> %s %s (%s): %.0f s [%.0f-%.0f] over %s; there at %.0f s", i + 1, s.name(), s.at().toShortString(), s.dim(), l.s(), l.lo(), l.hi(), l.how(), arrive[i]));
             if (s.ticksLeft() >= 0) tb.append(String.format("; its clock %s, %d s on it, ends at %.0f s: %.0f s to spare, a %.0f%% chance he's there in time", s.runningNow() ? "running now" : String.format("starts at %.0f s", end[i] - s.ticksLeft() / 20.0), s.ticksLeft() / 20, end[i], end[i] - arrive[i], 100 * chance[i])); }
-        if (ord.length > 0 && home[ord[ord.length - 1]] != null) { Leg l = home[ord[ord.length - 1]]; tb.append(String.format("\n  then home -> his chest at %s: %.0f s [%.0f-%.0f] over %s; back at %.0f s", homeAt.toShortString(), l.s(), l.lo(), l.hi(), l.how(), total + l.s())); }
+        if (ord.length > 0 && bank[ord[ord.length - 1]] != null) { var e = bank[ord[ord.length - 1]]; tb.append(String.format("\n  then the spare set (~%.0f s of it): %s, ~%.0f s (%s; stash.spare's ways, the cheapest)", spare, e.name(), e.s(), e.detail())); }
         return new Plan(order, left, legOut, arrive, end, chance, (double) bestOut[1], total, tried[0], tb.toString());
     }
     /** One order's worth: each stop's worth by the chance he's there before its clock ends (less the margin), his arrival anywhere in its range alike; less the time. Out: the arrivals, clock ends and chances. */
-    static double price(ClaudeEntity g, int sim, List<Stop> stops, Leg[][] legs, Leg[] home, int[] seq, int depth, double timeCost, double margin, double[][] out) {
+    static double price(ClaudeEntity g, int sim, List<Stop> stops, Leg[][] legs, Decide.Option[] bank, int[] seq, int depth, double timeCost, double margin, double[][] out) {
         List<Point> way = new ArrayList<>(); double t = 0, tLo = 0, tHi = 0, gain = 0; double[] arr = new double[depth], arrLo = new double[depth], arrHi = new double[depth];
         for (int i = 0; i < depth; i++) { Leg l = legs[i == 0 ? stops.size() : seq[i - 1]][seq[i]]; for (Point p : l.pts()) way.add(new Point(p.dim(), p.at(), p.t() + t)); t += l.s(); tLo += l.lo(); tHi += l.hi(); arr[i] = t; arrLo[i] = tLo; arrHi[i] = tHi; double wk = stops.get(seq[i]).workS(); t += wk; tLo += wk; tHi += wk; }
         for (int i = 0; i < depth; i++) { Stop s = stops.get(seq[i]); double end = Double.POSITIVE_INFINITY;
@@ -216,8 +222,8 @@ public final class TripPlan {
             double lim = end - margin, p = arrHi[i] <= lim ? 1 : arrLo[i] >= lim ? 0 : (lim - arrLo[i]) / Math.max(1e-6, arrHi[i] - arrLo[i]); // (the chance he's there in time: a stop at its clock's edge is a gamble priced as one, never all or nothing at one end of the range)
             if (out != null) { out[0][i] = arr[i]; out[1][i] = end; out[2][i] = p; }
             gain += p * s.worthS(); }
-        if (depth > 0 && home != null && home[seq[depth - 1]] != null) t += home[seq[depth - 1]].s(); // (and from the last pile home)
-        return gain - t * timeCost;
+        double banked = depth > 0 && bank != null && bank[seq[depth - 1]] != null ? bank[seq[depth - 1]].s() : 0; // (and the spare set banked from the last pile)
+        return gain - t * timeCost - banked;
     }
 
     // ---------------------------------------------------------------- his piles

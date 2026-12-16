@@ -22,6 +22,7 @@ final class TripStages {
             case 2462: return st2462(stage, t, c, h, level, mock);
             case 2463: return st2463(stage, t, c, h, level, mock);
             case 2464: return st2464(stage, t, c, h, level, mock);
+            case 2465: return st2465(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -119,9 +120,9 @@ final class TripStages {
     }
     static boolean has(ClaudeEntity c, net.minecraft.world.item.Item it) { if (c.getInventory().countItem(it) > 0) return true; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (c.getItemBySlot(sl).is(it)) return true; return false; }
 
-    /** Stage 2460 (Day to Day 12-15: a flat 5 s margin left a pile 2 off with 4 s on it out as "no chance": he could turn his back on diamond armor at his feet): his diamond chestplate 2 off with 4 s on its clock, his leggings 20 off the other way with 300 s. The plan takes the chestplate first, a sure thing, and he has both. */
+    /** Stage 2460 (Day to Day 12-15: a flat 5 s margin left a pile 2 off with 4 s on it out as "no chance": he could turn his back on diamond armor at his feet): his diamond chestplate 3 off with 4 s on its clock, his leggings 20 off the other way with 300 s. The plan takes the chestplate first, a sure thing, and he has both. */
     private static boolean st2460(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(2, 0, 0), b = o.offset(-20, 0, 0);
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(3, 0, 0), b = o.offset(-20, 0, 0); // (3 off: at 2 his pickup reach could take it in the hold, before the plan)
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s60First = ""; s60T0 = -1; s60A = -1; s60B = -1; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
@@ -260,10 +261,47 @@ final class TripStages {
         c.storageChests.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setBlock(chest, Blocks.AIR.defaultBlockState(), 2);
         for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) it.discard();
         check(d0 != null && d0.at.equals(b), "the run doesn't end with the pile nearer his chest (west first, then east): " + why);
-        check(table.contains("then home"), "no leg home in the plan: " + why);
+        check(table.contains("then the spare set") && table.contains("his storage"), "the plan's end isn't the spare set banked in his storage: " + why);
         pass(stage, t, why);
         return true;
     }
+    /** Stage 2465 (Day to Day 12-15: the plan's end and stash.spare (8b51d48a) must agree: in the Nether stash.spare banks the second set in a chest by his portal, so the plan mustn't price a walk home for it): two full diamond sets of his 20 and 40 off down a Nether corridor, his portal 40 off the other way, a chest on him, blaze_rods next. The plan ends with the set in a chest by his portal; he takes both piles, leaves the second set in a chest by his portal, and goes on to the blazes. */
+    private static boolean st2465(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(3800, 100, 3800), a = o.offset(20, 0, 0), b = o.offset(40, 0, 0), po = o.offset(-40, 0, 2);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s65T0 = -1; s65Plan = ""; s65Both = -1; s65Stash = -1; s65Blaze = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -4; cx <= 4; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { for (int x = -47; x <= 47; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Math.abs(x) == 47 || Math.abs(z) == 5 || y < 0 || y == 6 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); // (a netherrack hall 9 wide, 6 high, as Nether ground is: his stash chest goes in its wall, as at 2170)
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_BEEF, 8), new ItemStack(Items.CHEST)}) c.getInventory().add(x);
+            for (int dx = -1; dx <= 2; dx++) for (int dy = -1; dy <= 3; dy++) { boolean in = dx >= 0 && dx <= 1 && dy >= 0 && dy <= 2; nl.setBlock(po.offset(dx, dy, 0), in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+            com.claudemod.entity.life.PortalMap.note(c, "the_nether", po, "him", "lit"); // (his portal's Nether side, framed and lit, 40 off the other way by the wall)
+            for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) m.discard();
+            for (BlockPos p : new BlockPos[] {a, b}) for (var it0 : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}) { var it = new net.minecraft.world.entity.item.ItemEntity(nl, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(it0)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it); }
+            deaths(c, "the_nether", a, b); }
+        if (t[0] < 40) return true;
+        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] == 60) { com.claudemod.entity.life.TripPlan.firstPile(c, nl); var p = com.claudemod.entity.life.TripPlan.current(c); s65Plan = p == null ? "no plan" : p.table().replace('\n', '|');
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("blaze_rods", "", 6)); s65T0 = t[0]; }
+        int helmets = c.getInventory().countItem(Items.DIAMOND_HELMET) + (c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) ? 1 : 0);
+        if (s65Both < 0 && helmets >= 2) s65Both = t[0];
+        BlockPos box = null; for (BlockPos q : BlockPos.betweenClosed(po.offset(-8, -1, -8), po.offset(8, 4, 4))) if (nl.getBlockState(q).is(Blocks.CHEST) && nl.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity ch) { for (int i = 0; i < ch.getContainerSize(); i++) if (ch.getItem(i).is(Items.DIAMOND_HELMET) || ch.getItem(i).is(Items.DIAMOND_CHESTPLATE)) { box = q.immutable(); break; } }
+        if (s65Stash < 0 && box != null) { s65Stash = t[0]; s65Box = box; }
+        if (s65Blaze < 0 && s65Stash > 0 && c.lastStep != null && c.lastStep.skill().equals("blaze_rods") && c.skillQueue.stream().noneMatch(q -> q.skill().equals("store"))) s65Blaze = t[0];
+        if (s65Blaze > 0 || t[0] > s65T0 + 20 * 120) {
+            String why = String.format("plan %s; both sets on him %s; the second set in a chest by his portal %s; on to the blazes %s; last %s", s65Plan, s65Both > 0 ? String.format("at %.1f s", (s65Both - s65T0) / 20.0) : "never", s65Stash > 0 ? String.format("at %s, %.1f s", s65Box.toShortString(), (s65Stash - s65T0) / 20.0) : "never", s65Blaze > 0 ? String.format("at %.1f s", (s65Blaze - s65T0) / 20.0) : "never", c.lastSkillLine);
+            boolean inNether = c.level() == nl; home(c, h, level); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.storageChests.removeIf(q -> q.distSqr(po) <= 10 * 10); c.myStations.removeIf(q -> q.distSqr(po) <= 10 * 10);
+            for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80))) it.discard();
+            check(s65Plan.contains("then the spare set") && s65Plan.contains("a chest by his portal"), "the plan's end isn't the second set into a chest by his portal (what stash.spare does in the Nether): " + why);
+            check(inNether && s65Both > 0, "both sets not on him: " + why);
+            check(s65Stash > 0, "the second set not left in a chest by his portal: " + why);
+            check(s65Blaze > 0, "not on to the blazes after the stash: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s65T0 = -1, s65Both = -1, s65Stash = -1, s65Blaze = -1; private static String s65Plan = ""; private static BlockPos s65Box;
     private static int s63T0 = -1, s63A = -1; private static String s63Sword = "";
     private static BlockPos s61Go; private static double s61S, s61Lo, s61Hi; private static int s61T0 = -1, s61At = -1; private static String s61Est = "";
     private static String s60First = "", s60Table = ""; private static double s60Chance; private static int s60T0 = -1, s60A = -1, s60B = -1;

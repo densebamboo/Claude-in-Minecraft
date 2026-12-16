@@ -428,7 +428,7 @@ public class WorkGoal extends Goal {
         } else stayCell.remove(g.getUUID());
         // A creeper closing in (it never hits you, it just walks up and blows): get away before it does, like a player
         boolean underLid = g.pillarBlocks.contains(g.blockPosition().above(2)) || g.pillarBlocks.contains(g.blockPosition().above(1)) || g.pillarBlocks.contains(g.blockPosition().above(3)); // down his own hole with the lid on
-        if (!(diggingIn() && inDigInHole()) && !underLid && defuseCreeper()) return; // a creeper hissing on them: hits that carry it off them, on its fuse clock (stage 2271)
+        if (!underLid && defuseCreeper(diggingIn() && inDigInHole())) return; // a creeper hissing on them: hits that carry it off them, on its fuse clock (stage 2271)
         if (pocketTripMargin()) return; // out of his pocket on a rod trip under the margin he keeps out of cover: back into it first (stage 2099)
         if (g.tickCount % 5 == 0 && !(current instanceof Task.Flee) && !(diggingIn() && inDigInHole()) && !underLid) {
             var creepers = g.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, g.getBoundingBox().inflate(7),
@@ -6064,12 +6064,13 @@ public class WorkGoal extends Goal {
     private final java.util.Map<java.util.UUID, java.util.UUID> litFor = new java.util.HashMap<>(); // a lit creeper -> the one its swell follows (its target when it lit)
     /** A lit creeper by him (heard: the hiss) or seen by them: his move priced on its fuse clock (CreeperDefuse): sprint-hits that carry it off, a sprint away past 7 (its fuse runs down when it lit for him), or the shield; never a walk backwards.
      *  Every tick: the guard's look is once a second, the fuse 1.5 s (Day to Day 12-12: it blew 2 off them, him 3 off in iron, not a swing; 12-13 World 20 01:34 and 02:12, a hit then a walk backwards, it blew on him; stages 2271-2273). */
-    private boolean defuseCreeper() {
+    private boolean defuseCreeper(boolean inCover) {
         if (!litFor.isEmpty()) litFor.keySet().removeIf(k -> !(((ServerLevel) g.level()).getEntity(k) instanceof net.minecraft.world.entity.monster.Creeper cr) || !cr.isAlive() || cr.getSwellDir() <= 0);
         if (g.isInWater() || g.isInLava()) return false;
         var lit = g.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Creeper.class, g.getBoundingBox().inflate(12), c -> c.isAlive() && c.getSwellDir() > 0
                 && !(g.onGround() && g.getY() - c.getY() >= w("creeper.fuse_blocks", 3)) // (3+ below his feet it never gets to him: his tower, stage 767)
-                && (c.distanceTo(g) <= 7.5 || themBy(c) != null && g.hasLineOfSight(c)));
+                && (c.distanceTo(g) <= 7.5 || themBy(c) != null && g.hasLineOfSight(c))
+                && !(inCover && !c.getSensing().hasLineOfSight(g))); // (in his cover's cells, the cover holds only from one that can't see him: a lit one swells only while it sees him (vanilla SwellGoal), so one that does has no cover between them. Skipped there whatever it saw, the 9-13 ticks he stood in his torn-down cover's cells on open ground, 1545 after 2418: out at 4 ticks to the bang, 4.6 off; stage 2437)
         if (lit.isEmpty()) return false;
         lit.sort(java.util.Comparator.comparingInt(CreeperDefuse::fuseLeft));
         var c = lit.get(0); var v = themBy(c); int left = CreeperDefuse.fuseLeft(c);

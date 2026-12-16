@@ -5738,18 +5738,20 @@ public class WorkGoal extends Goal {
             double dig = 0; int seen = 0, n = 0; String no = null;
             for (int k = 1; k <= depth && no == null; k++) { BlockPos c = feet.below(k); BlockState st = lv.getBlockState(c); float pr = st.getDestroyProgress(g, lv, c); if (!lv.getFluidState(c).isEmpty() || pr <= 0 || st.hasBlockEntity()) no = "the way down " + k + " under him won't dig"; else dig += digS(lv, c); }
             boolean stop = false; int least = (int) w("cover.tunnel_min_blocks", 4);
-            for (int i = 1; i <= len && no == null && !stop; i++) {
+            int lenD = dest == null ? len : Math.max(len, Math.min((int) w("cover.tunnel_max_blocks", 48), d.getAxis() == Direction.Axis.X ? (dest.getX() - feet.getX()) * d.getStepX() : (dest.getZ() - feet.getZ()) * d.getStepZ())); // (on toward where he's going while the rock lasts, not 16 and the rest left to the walker: it went up on the open top in the spawner's blazes' sight, 6 -> 0.75; stage 1970)
+            for (int i = 1; i <= lenD && no == null && !stop; i++) {
                 if (dest != null && base.relative(d, i - 1).distSqr(dest) <= 4) break; // (there already)
-                n = i; String block = null;
+                String block = null; double digI = 0; int seenI = 0; // (this step's, counted only if the tunnel takes it: the step it stopped short of, a cave's open cell with no floor, priced "2 cells in their sight" on the way straight to his portal, stage 1970)
                 for (BlockPos c : new BlockPos[] {base.relative(d, i), base.relative(d, i).above()}) {
                     BlockState st = lv.getBlockState(c);
                     if (!lv.getFluidState(c).isEmpty() || st.is(net.minecraft.world.level.block.Blocks.BEDROCK) || st.hasBlockEntity()) { block = "fluid or unbreakable " + i + " in"; break; }
                     float pr = st.getDestroyProgress(g, lv, c);
-                    if (!st.getCollisionShape(lv, c).isEmpty()) { if (pr <= 0 || st.requiresCorrectToolForDrops() && g.inventory.find(x -> x.isCorrectToolForDrops(st)).isEmpty()) { block = st.getBlock().getName().getString() + " " + i + " in, past his tools"; break; } dig += digS(lv, c); } // (with his pick, not what's in his hand: 16 blocks were "~331 s digging" with the sword in it, rehearsed 12-15 13:12:15)
-                    if (opensToThem(lv, c, base, d, depth, feet, near, dig)) seen++;
+                    if (!st.getCollisionShape(lv, c).isEmpty()) { if (pr <= 0 || st.requiresCorrectToolForDrops() && g.inventory.find(x -> x.isCorrectToolForDrops(st)).isEmpty()) { block = st.getBlock().getName().getString() + " " + i + " in, past his tools"; break; } digI += digS(lv, c); } // (with his pick, not what's in his hand: 16 blocks were "~331 s digging" with the sword in it, rehearsed 12-15 13:12:15)
+                    if (opensToThem(lv, c, base, d, depth, feet, near, dig + digI)) seenI++;
                 }
                 if (block == null && lv.getBlockState(base.relative(d, i).below()).getCollisionShape(lv, base.relative(d, i).below()).isEmpty()) { block = "no floor " + i + " in (" + base.relative(d, i).below().toShortString() + ")"; }
-                if (block != null) { if (i - 1 >= least) { n = i - 1; stop = true; } else no = block; } // (short of what stops it: still out of their reach and sight, if it's long enough to be)
+                if (block != null) { if (i - 1 >= least) stop = true; else no = block; } // (short of what stops it: still out of their reach and sight, if it's long enough to be)
+                else { n = i; dig += digI; seen += seenI; }
             }
             if (no != null || n == 0) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, no == null ? "goes nowhere nearer" : no)); continue; }
             BlockPos end = base.relative(d, n); lens.put(name, n);
@@ -6399,12 +6401,12 @@ public class WorkGoal extends Goal {
         if (foe instanceof net.minecraft.world.entity.LivingEntity l0 && outOfItsReach(l0)) return false; // it can't get him up there: no reason to run (an iron golem under his 3-high tower read as a lost fight)
         if (com.claudemod.entity.life.FortressFight.coverMob(foe) && g.getHealth() > 6 && foe instanceof net.minecraft.world.entity.LivingEntity lf && com.claudemod.entity.life.FortressFight.coverFor(g, (ServerLevel) g.level(), lf) != null) { fightOdds = "from cover"; return false; } // a blaze or wither skeleton with cover at hand: the cover fight backs into it itself (running in the open from fireballs is how it goes wrong)
         if (foe instanceof net.minecraft.world.entity.monster.Blaze) { // blazes: fight or run, priced; the fight by Big Picture's FortressFight.fightS (kill time, the fireballs that land, a shield's share), the run by their fireballs on his back while they keep pace (they fly). Was "never flee: fought", audit WG shouldFlee
-            int nb = Math.max(1, com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere).size());
+            int nb = Math.max(1, knownBlazes().size());
             boolean shieldB = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD), fedB = com.claudemod.director.ClaudeLife.foodToEat(g, true) != null;
             double tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
             double fightB = com.claudemod.entity.life.FortressFight.fightS(g, g.getHealth(), g.getArmorValue(), tough, shieldB, fedB, 0, nb);
             double fb = w("blaze.fireball_hp", 5), perB = fb * (1 - Math.min(20, Math.max(g.getArmorValue() / 5.0, g.getArmorValue() - fb / (2 + tough / 4))) / 25) + w("blaze.fire_hp", 3);
-            var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
+            var blz = knownBlazes();
             BlockPos hideB = hideSpot((ServerLevel) g.level(), g.blockPosition(), blz); // (out of their sight on foot: they lose him there; none, and they fly after him and keep firing)
             double exposedB = hideB != null ? Math.sqrt(hideB.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() : w("blaze.open_run_s", 15);
             boolean rodsJob = g.lastStep != null && "blaze_rods".equals(g.lastStep.skill()); /* on the rods job the blazes are the job: the run comes back to the same fight at full health, never "kept away from" (D2D 11-12: 56 blaze fights broken off, 49 at 18+ HP, each "fight ~N s, run ~200 s", the run's later fight capped at flee.avoid_s; stage 1668) */
@@ -8444,6 +8446,8 @@ public class WorkGoal extends Goal {
     /** Hurt in a blaze fight with no cover (blaze.retreat): fight on in the open (FortressFight.fightS for the blazes he knows of, at his health less the fire still on him), or out of their sight (hideSpot), the fireballs on the way, healed to full (Food.regenS) and the fight then at full health. True: retreat. Logged when it wins. */
     /** A blaze in range to shoot him: out to its own follow range (48), not 24 (live 00:46 11-08: one 29 off hit him 4 times while coverFight said "no blaze sees it", stage 983). */
     private boolean shootsHere(net.minecraft.world.entity.Entity b) { return b.isAlive() && b instanceof net.minecraft.world.entity.LivingEntity l && l.distanceTo(g) <= l.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE); }
+    /** The blazes that count, one list for the cover scan, the fight's hold and its price: the ones he knows of (FortressFight.blazesNear: seen, heard, on record, within 16, or in his line of sight) within their follow range of him. The hold counted every blaze within 24 and the scan only these: a quiet one 19.8 off past a wall's end held him for a cover picked without it (stage 1238, D2D 12-15). */
+    private java.util.List<net.minecraft.world.entity.monster.Blaze> knownBlazes() { return com.claudemod.entity.life.FortressFight.blazesNear(g, (ServerLevel) g.level(), g.blockPosition(), com.claudemod.entity.life.FortressFight.SHOT_RANGE).stream().filter(this::shootsHere).toList(); }
     private int blazeHeldSaid = -1;
     /** How many cells over his feet cell the wall-in's walls go: to his head's own cell (1 standing on a full block, 2 on a fence or wall top, his head then a cell higher). */
     private int boxUp(BlockPos feet) { return Math.max(1, net.minecraft.util.Mth.floor(g.getBoundingBox().maxY - 0.01) - feet.getY()); }
@@ -8457,13 +8461,13 @@ public class WorkGoal extends Goal {
     }
     private boolean blazeRetreatPays() {
         ServerLevel lv = (ServerLevel) g.level();
-        var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
+        var blz = knownBlazes();
         int n = Math.max(1, blz.size());
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD), fed = com.claudemod.director.ClaudeLife.foodToEat(g, true) != null;
         double armor = g.getArmorValue(), tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
         double fire = g.isOnFire() ? g.getRemainingFireTicks() / 20.0 * w("blaze.burn_hp_per_s", 1) : 0; // (sure: the fire burns on either way)
         double on; /* (priced below, once the ones in his reach are known) */
-        var all = lv.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere); // (the ones blazeRetreat goes out of the sight of)
+        var all = knownBlazes(); // (the ones blazeRetreat goes out of the sight of)
         if (all.isEmpty()) return false; // (none within its 24: blazeRetreat has nothing to go out of the sight of; an empty list made every cell "hidden", 763's blaze 27 off)
         var close = all.stream().filter(b -> b.distanceTo(g) <= w("fight.on_him_blocks", 3)).toList(); /* blazes in his sword's reach: the fight on them is their own swings, no walk to them; they touch him every second wherever he goes, out of the others' sight or not (D2D death 06:13:38 11-13: a blaze at 6 HP 0 off, "fight on ~917 s" priced as a fresh one far off, out of their sight ~526 s "~0 HP of fireballs", six 6.0 touches 16 -> 0, no swing; stage 1710) */
         int nearK = 0; double touch = 0; for (var b : close) { nearK += hitsToKill(b); touch = Math.max(touch, mobHit(b)); }
@@ -8501,7 +8505,7 @@ public class WorkGoal extends Goal {
     private boolean blazeHighWorkOnPays() {
         int work = current instanceof Task.Break || current instanceof Task.Place || current instanceof Task.Pillar ? 1 : 0;
         for (Task x : g.tasks) { if (x instanceof Task.Break || x instanceof Task.Place || x instanceof Task.Pillar) work++; else if (!(x instanceof Task.GoTo) && !(x instanceof Task.Leap)) break; if (work >= 20) break; }
-        var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
+        var blz = knownBlazes();
         int n = Math.max(1, blz.size());
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD);
         double armor = g.getArmorValue(), tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
@@ -8515,7 +8519,7 @@ public class WorkGoal extends Goal {
     }
     double walkOnHpForTest = -1; // (the HP the last walk-on priced: its fireballs and the burn on him; stage 2401)
     private boolean blazeWalkOnPays(net.minecraft.world.entity.monster.Blaze hitter) {
-        var blz = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
+        var blz = knownBlazes();
         int n = Math.max(1, blz.size());
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD), fed = com.claudemod.director.ClaudeLife.foodToEat(g, true) != null;
         double armor = g.getArmorValue(), tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
@@ -8560,7 +8564,7 @@ public class WorkGoal extends Goal {
     public void forgetFight() { cfBoxAt = null; blazeCoverSaid = -1; } // (the cover-over-the-run line once per 5 s)
     private Boolean blazeRetreat(Task.Attack t, net.minecraft.world.entity.LivingEntity mob, com.claudemod.entity.life.FortressFight.Cover cv) {
         ServerLevel level = (ServerLevel) g.level();
-        var blazes = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(48), this::shootsHere);
+        var blazes = knownBlazes();
         if (blazes.isEmpty()) return null;
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         java.util.function.Predicate<BlockPos> hidden = c -> { if (com.claudemod.entity.life.FortressFight.burntCell(g, c)) return false; for (var b : blazes) if (com.claudemod.entity.life.FortressFight.sees(level, b, c)) return false; return true; }; // (a cell a fireball just got him in hides him from nothing, whatever the sight lines say: stage 1376)
@@ -8938,7 +8942,7 @@ public class WorkGoal extends Goal {
         }
         // a blaze: its glow is the clock (lit 60 ticks, then 3 shots 6 apart, only while it sees him; then 100 quiet)
         var bz = (net.minecraft.world.entity.monster.Blaze) mob;
-        int pending = -1; for (var b2 : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(32), net.minecraft.world.entity.Entity::isAlive)) pending = Math.max(pending, com.claudemod.entity.life.FortressFight.chargeAge(g, b2));
+        var bk = knownBlazes(); int pending = -1; for (var b2 : bk) pending = Math.max(pending, com.claudemod.entity.life.FortressFight.chargeAge(g, b2));
         if (due != null && shield) { g.getNavigation().stop(); g.setSprinting(false); shieldUp(due); cfSay("shield up", "a volley due from the blaze " + (int) due.distanceTo(g) + " off: on the shield, then in"); return false; }
         if (g.hurtTime > 0 || due != null) cfEmptyPeeks = 0; // (a shot came: the peeks draw them)
         if (cfEmptyPeeks >= 3 && g.tickCount - cfPeekTick > 20 * 10) cfEmptyPeeks = 0;
@@ -8955,7 +8959,7 @@ public class WorkGoal extends Goal {
         int age = com.claudemod.entity.life.FortressFight.chargeAge(g, bz);
         boolean low = mob.getBoundingBox().minY <= g.getY() + 3.2; // a swing from the floor reaches it
         boolean time = shield || age < 0 || age < 24; // quiet, or lit just now: time to get there and back before the shots
-        net.minecraft.world.entity.monster.Blaze other = null; for (var b2 : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(24), net.minecraft.world.entity.Entity::isAlive)) if (b2 != mob && com.claudemod.entity.life.FortressFight.chargeAge(g, b2) >= 16 && b2.hasLineOfSight(g)) other = b2;
+        net.minecraft.world.entity.monster.Blaze other = null; for (var b2 : bk) if (b2 != mob && com.claudemod.entity.life.FortressFight.chargeAge(g, b2) >= 16 && b2.hasLineOfSight(g)) other = b2;
         if (other != null && low && time) { if (shield) { g.getNavigation().stop(); shieldUp(other); } cfSay("one at a time", "another blaze " + (int) other.distanceTo(g) + " off is lit and sees him: no walking out under its volley"); if (!shield && !inCover) cfMove(cv.cover(), 1.3); return false; }
         // a bow and arrows on him: a blaze out of sword reach is shot from cover's edge at any height, never walked out to (D2D review 093355-37, live 09:32 11-10: a blaze 2 below him, "closing in" to a stand across lava he couldn't reach, 15 s held, a bow and 16 arrows never drawn; stage 1450). Closing in stays the way without one.
         boolean bowOn = g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.BOW)) > 0 && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.ARROW)) > 0;
@@ -8965,10 +8969,10 @@ public class WorkGoal extends Goal {
             BlockPos under = BlockPos.containing(spot.x, mob.getY(), spot.z);
             for (int k = 0; k < 6 && !com.claudemod.entity.life.FortressFight.stand(level, under) && under.getY() > g.getBlockY() - 3; k++) under = under.below();
             if (!com.claudemod.entity.life.FortressFight.stand(level, under)) { under = BlockPos.containing(mob.getX(), mob.getY(), mob.getZ()); for (int k = 0; k < 6 && !com.claudemod.entity.life.FortressFight.stand(level, under) && under.getY() > g.getBlockY() - 3; k++) under = under.below(); }
-            net.minecraft.world.entity.monster.Blaze watcher = null; for (var b2 : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(24), net.minecraft.world.entity.Entity::isAlive)) if (b2 != mob && com.claudemod.entity.life.FortressFight.sees(level, b2, under)) watcher = b2;
+            net.minecraft.world.entity.monster.Blaze watcher = null; for (var b2 : bk) if (b2 != mob && com.claudemod.entity.life.FortressFight.sees(level, b2, under)) watcher = b2;
             if (watcher != null) { // one at a time: another blaze sees where he'd stand to hit this one; lit or not, its volley comes once he's out there (live 05:44 11-09, death 115: "closing in: the blaze is quiet, 13 off" with 3 more about, between volleys; they lit up and hit him out there, 20 -> 8; stage 1238)
                 if (!inCover) { g.setSprinting(true); cfMove(cv.cover(), 1.3); } else g.getNavigation().stop();
-                if (shield && watcher.hasLineOfSight(g)) shieldUp(watcher);
+                if (shield && inCover && watcher.hasLineOfSight(g)) shieldUp(watcher); // (on his way there, a sprint: a shield up walks at a fifth of it, 15 blocks to a far cover took 17 s in the quiet one's sight; a volley due has the shield up above, stage 2470)
                 cfSay("one at a time", "another blaze " + (int) watcher.distanceTo(g) + " off sees " + under.toShortString() + ", where he'd hit this one: in cover till it doesn't");
                 return false;
             }

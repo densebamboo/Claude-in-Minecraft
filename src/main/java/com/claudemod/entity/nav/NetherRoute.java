@@ -255,9 +255,9 @@ public final class NetherRoute {
     }
     /** One search, its state kept between slices. */
     private static final class Run {
-        final ClaudeEntity g; final BlockPos from, to; final boolean pricing; final Reader r; final double hf; final Node start; final long capNs; final int budget;
+        final ClaudeEntity g; final BlockPos from, to; final boolean pricing; final Reader r; final double hf; final Node start; final long capNs; final int budget, edgeNodes;
         final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f)); final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap best = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap(); { best.defaultReturnValue(Double.NaN); } // (primitive keys: boxed Longs in HashMaps were 62% of the search, stage 2470)
-        Node near; double nearH; int expanded = 0, tries, firstTick, lastTick; boolean edge = false, outOfTime = false, onWay; long spentNs, sliceT0; final boolean restPriced = NetherRoute.pricingMs > 0;
+        Node near; double nearH; int expanded = 0, tries, firstTick, lastTick; boolean edge = false, outOfTime = false, edgeStop = false, onWay; long spentNs, sliceT0; final boolean restPriced = NetherRoute.pricingMs > 0;
         Run(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, boolean entering) {
             long t0 = System.nanoTime(); this.g = g; this.from = from; this.to = to; this.pricing = NetherRoute.pricing;
             if (!pricing) com.claudemod.entity.life.FarSight.lookAllRound(g, level); // (a look all round first: the way is planned over what he sees)
@@ -268,6 +268,7 @@ public final class NetherRoute {
             near = start; nearH = start.f + Math.abs(start.y - to.getY()) * WALK;
             budget = testBudget > 0 ? testBudget : (int) com.claudemod.entity.life.Weights.w("nether.route_budget", BUDGET);
             capNs = pricing ? (long) ((pricingMs > 0 ? pricingMs : com.claudemod.entity.life.Weights.w("trip.route_ms", 20)) * 1e6) : capped && !NetherRoute.sliced ? (long) (com.claudemod.entity.life.Weights.w("nether.route_ms", 200) * 1e6) : Long.MAX_VALUE; // (sliced: the whole budget, 15 ms a tick; capped at 200 ms it stopped at 512 nodes and each part way pointed somewhere new, rehearsal 12-16 12:20:44-12:21:15, stage 2470)
+            edgeNodes = NetherRoute.sliced && !pricing ? (int) com.claudemod.entity.life.Weights.w("nether.edge_nodes", 2000) : Integer.MAX_VALUE; // (his walk's search once its land runs out short of the goal: no whole way to find, the part way is all it gives, and the whole budget there was 12001 nodes, ~100 ticks a search; three fortress ends in a row past routeOut's 10 s, stage 538. Nodes, not the clock: a busy server shrinks a clock, Day to Day 12-16)
             spentNs = System.nanoTime() - t0;
         }
         long searchNs() { return spentNs + System.nanoTime() - sliceT0; }
@@ -288,7 +289,8 @@ public final class NetherRoute {
             while (!open.isEmpty()) {
                 if (until != Long.MAX_VALUE && (expanded & 7) == 0 && System.nanoTime() > until) return PENDING;
                 if (!(expanded++ < budget)) break;
-                if ((expanded & (pricing ? 7 : 63)) == 0 && searchNs() > capNs && (pricing || stepNearer(near, start, from, to))) { outOfTime = true; break; } // (pricing: the clock looked at every 8 nodes, each one's cells read by a ray from his eye: at 64 one search ran 182 ms past its 20) // (a part-way end a step nearer, across or in height, in hand: no more thinking in this tick; waiting for one 12 nearer held it 2.4 s in stage 1430. With none, on to the budget as before: a "no way" there sent him boring)
+                if ((expanded & (pricing ? 7 : 63)) == 0 && searchNs() > capNs && (pricing || stepNearer(near, start, from, to))) { outOfTime = true; break; }
+                if (edge && expanded >= edgeNodes && stepNearer(near, start, from, to)) { edgeStop = true; break; } // (its land ran out: the part way it has, once a step nearer) // (pricing: the clock looked at every 8 nodes, each one's cells read by a ray from his eye: at 64 one search ran 182 ms past its 20) // (a part-way end a step nearer, across or in height, in hand: no more thinking in this tick; waiting for one 12 nearer held it 2.4 s in stage 1430. With none, on to the budget as before: a "no way" there sent him boring)
                 Node n = open.poll();
                 double was = best.get(key(n.x, n.y, n.z)); if (!Double.isNaN(was) && was < n.g - 1e-9) continue;
                 double hz = Math.hypot(n.x - to.getX(), n.z - to.getZ());
@@ -311,7 +313,7 @@ public final class NetherRoute {
                     }
                 }
             }
-            if (near != start && (edge || open.isEmpty() || expanded >= budget || outOfTime) && (outOfTime || Math.hypot(near.x - to.getX(), near.z - to.getZ()) < Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ()) - 12)) {
+            if (near != start && (edge || open.isEmpty() || expanded >= budget || outOfTime) && (outOfTime || edgeStop || Math.hypot(near.x - to.getX(), near.z - to.getZ()) < Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ()) - 12)) {
                 if (pricing) { boolean whole = restPriced && outOfTime; return new Plan(List.of(new BlockPos(near.x, near.y, near.z)), !whole, near.g + (whole ? restS(near) : 0), near.digs, near.puts, 0, expanded, searchNs() / 1000000); } // (travel's price: the rest as the search prices it, not as open ground)
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: {} (searched {} nodes): as far as {} for now, planned again from there (NetherRoute.plan)", from.toShortString(), to.toShortString(), outOfTime ? "out of time (" + searchNs() / 1000000 + " ms)" : edge ? "the land past it isn't loaded" : "no whole way in the budget", expanded, new BlockPos(near.x, near.y, near.z).toShortString());
                 return done(r, near, true, expanded, t0e(), from, to);

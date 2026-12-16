@@ -80,6 +80,12 @@ public final class ActionPath {
     public static BlockPos lastNear;
     /** The cells the last failed search reached (1: he can't take a step; Stuck's picture of a seal), -1 none yet. */
     public static int lastReached = -1;
+    /** The last "no way" stopped on its time cap with ways still open: no way found in time, no proof there's none (WorkGoal.walkTo searches again, bigger). Its node budget spent is a search done: not this. */
+    public static boolean lastRanOut;
+    /** A new search's time is path.plan_ms (his search time, spread over ticks by planSliced) times this: a walk's search again after one ran out gets more (WorkGoal.walkTo). */
+    public static double capScale = 1;
+    /** Tests: a new search's time in ms, path.plan_ms's stand-in (> 0), to make one run out (stage 2498). */
+    public static double testCapMs = -1;
     private static java.util.Set<BlockPos> CLOSED = java.util.Set.of(); // (planClosed: cells taken as solid rock for one plan)
     /** MAY_DIG with {@code closed} taken as solid rock, never dug (is there a way round a gap with the gap shut). */
     public static Plan planClosed(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double within, int budget, java.util.Set<BlockPos> closed) {
@@ -133,6 +139,7 @@ public final class ActionPath {
         final Costs c; final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f));
         final Map<BlockPos, Node> best = new HashMap<>(); // (by cost alone, the cheap arrival that had used his blocks pruned the dearer one that hadn't, and the way on needed one)
         final boolean scarce; int expanded; long spent; int slices, lastTick, firstTick; String key = "";
+        boolean timedOut; final long capNs = (long) ((testCapMs > 0 ? testCapMs : com.claudemod.entity.life.Weights.w("path.plan_ms", 500)) * Math.max(1, capScale) * 1_000_000L); // (his search time, its ticks aside)
         final int swimCap; // the most cells in a row under water a way may swim
         Search(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double within, boolean canPlace, int budget, Mode mode, Map<BlockPos, Integer> failedAt, int now, List<net.minecraft.world.phys.Vec3> avoid, double w) {
             this.g = g; this.level = level; this.from = from; this.to = to; this.within = within; this.w = w; this.budget = budget; this.mode = mode; firstTick = g.tickCount;
@@ -161,7 +168,7 @@ public final class ActionPath {
         Plan run(long sliceNs) {
             long t0 = System.nanoTime(); slices++;
             while (!open.isEmpty() && expanded++ < budget) {
-                if ((expanded & 15) == 0 && spent + System.nanoTime() - t0 > 500_000_000L) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] plan {} -> {} stopped at 500 ms ({} nodes of {}): no way found in time (ActionPath.plan)", from.toShortString(), to.toShortString(), expanded, budget); spent += System.nanoTime() - t0; break; } // (no budget in time: 3.8 s freezes, "Can't keep up" 172x on 11-04)
+                if ((expanded & 15) == 0 && spent + System.nanoTime() - t0 > capNs) { timedOut = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude route] plan {} -> {} stopped at {} ms ({} nodes of {}): no way found in time (ActionPath.plan)", from.toShortString(), to.toShortString(), capNs / 1_000_000, expanded, budget); spent += System.nanoTime() - t0; break; } // (no budget in time: 3.8 s freezes, "Can't keep up" 172x on 11-04)
                 if ((expanded & 15) == 0 && System.nanoTime() - t0 > sliceNs) { expanded--; spent += System.nanoTime() - t0; return PENDING; } // (this tick's slice is spent: on next tick)
                 Node n = open.poll();
                 { Node b0 = best.get(n.feet); if (b0 != n && b0.g() <= n.g() && (!scarce || b0.puts() <= n.puts()) && b0.fire() <= n.fire() && b0.wet() <= n.wet() && b0.hurt() <= n.hurt()) { expanded--; continue; } } // (a stale entry: a way here no worse was expanded already)
@@ -188,7 +195,7 @@ public final class ActionPath {
             if (!open.isEmpty()) { Node got = null; for (Node k : best.values()) if (arrived(k) && !airShort(k) && (got == null || k.g() < got.g())) got = k; // the budget ran out with a way to the goal already found, only not yet the cheapest: that way, never "no way" (live 02:13 11-11 mid-fight: "nearest 242, 79, 506, 0.0 off", no way, 6 times in 5 s; stage 1483)
               if (got != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: the search budget ran out ({} nodes) with the goal reached: that way, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), expanded, String.format("%.1f", got.g())); return arrivedAt(got); } }
             coverNote(c, from, to); leapNote(c, from, to, null);
-            { Node near = null; for (Node k : best.values()) if (near == null || h(k.feet, to) < h(near.feet, to)) near = k; lastNear = near == null ? null : near.feet.immutable(); lastReached = best.size();
+            { Node near = null; for (Node k : best.values()) if (near == null || h(k.feet, to) < h(near.feet, to)) near = k; lastNear = near == null ? null : near.feet.immutable(); lastReached = best.size(); lastRanOut = timedOut && !open.isEmpty();
               com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: no way: {} ({} of {} nodes, {} cells reached, {} blocks to put; nearest {}, {} off) (ActionPath.plan)", from.toShortString(), to.toShortString(), open.isEmpty() ? "every cell reachable tried" : "the search budget ran out", expanded, budget, best.size(), c.maxPuts, near == null ? "-" : near.feet.toShortString(), near == null ? "-" : String.format("%.1f", Math.sqrt(near.feet.distSqr(to)))); }
             if (!open.isEmpty()) { StringBuilder ln = new StringBuilder(); int n0 = Math.max(Math.abs(to.getX() - from.getX()), Math.max(Math.abs(to.getY() - from.getY()), Math.abs(to.getZ() - from.getZ()))); // the budget ran out: the straight line's solid cells and what each is to him (review 306, 22:52 11-06: 6 along his own tunnel "no way"; the cause never said)
               for (int k = 1; k <= Math.min(n0, 24) && ln.length() < 600; k++) { BlockPos q0 = new BlockPos(from.getX() + Math.round((float) (to.getX() - from.getX()) * k / n0), from.getY() + Math.round((float) (to.getY() - from.getY()) * k / n0), from.getZ() + Math.round((float) (to.getZ() - from.getZ()) * k / n0));

@@ -29,6 +29,8 @@ final class HouseStages {
             case 2179: return st2179(stage, t, c, h, level, mock);
             case 2189: return st2189(stage, t, c, h, level, mock);
             case 2193: return st2193(stage, t, c, h, level, mock);
+            case 2196: return st2196(stage, t, c, h, level, mock);
+            case 2197: return st2197(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -368,7 +370,8 @@ final class HouseStages {
         s2179Frame(level, far); for (BlockPos q : BlockPos.betweenClosed(cave.offset(-3, -1, -3), cave.offset(3, 3, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); for (BlockPos q : BlockPos.betweenClosed(cave.offset(-2, 0, -2), cave.offset(2, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // (the cave he wakes in, under his base, the sky shut out)
         var net = com.claudemod.entity.life.PortalMap.net(c); net.portals.clear(); net.edges.clear();
         var p7 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, far, "him", "lit"); var p8 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, new BlockPos(Math.floorDiv(far.getX(), 8), 70, Math.floorDiv(far.getZ(), 8)), "him", "lit"); p7.link = p8.id; p7.linkWalked = true; p8.link = p7.id; p8.linkWalked = true;
-        com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(cave.offset(28, 10, 0)); com.claudemod.director.ClaudeLife.obsTestReset(c);
+        for (BlockPos q : BlockPos.betweenClosed(cave.offset(3, -2, -6), cave.offset(14, 6, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(cave.offset(8, 0, 0), Blocks.LAVA.defaultBlockState(), 2 | 16); // (the lava he saw, in the rock under his base 8 off: his hands' way to it priced; World 21's 397, 11, -245, 20 off and 8 up, is past what his way's search plans in its 500 ms, r6f-1 13:50:37)
+        com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(cave.offset(8, 0, 0)); com.claudemod.director.ClaudeLife.obsTestReset(c);
         java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, 14500.5, 63, 9280.5, st0);
         com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14500, 63, 9280), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS))));
         com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14560, 63, 9300), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_HELMET)), at.apply(new ItemStack(Items.DIAMOND_BOOTS))));
@@ -429,4 +432,90 @@ final class HouseStages {
         return true;
     }
     private static int s2193Id;
+
+    private static com.claudemod.entity.life.MineBlueprint s2196Was; private static BlockPos s2196Lava; private static String s2196Refused;
+    /** Stage 2196 (rehearsal r6f-1 12-16 13:50:39, World 21: the obsidian for a portal at his base, at the lava 20 off in the rock by his mine: "no way to the top of the lava at 397, 11, -245 ... not cutting his mine's shell", 5 spots tried; his #7 standing read as no portal wanted, so the portal's lava never let his way cut his mine's shell, the cut make_obsidian's lava gets): at the bottom of his mine, sealed in its shell, his portal #7 standing far off, the lava 6 off past his row's wall: the way cuts the wall (put back after) and the obsidian is made. */
+    static boolean st2196(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49000, 140, 42000), far = o.offset(190, 0, 30); // (#7 as World 21's, 178 off: past the 48 a lit portal of his keeps a second one from going up)
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(far), 3, far);
+        if (t[0] == 20) {
+            s2196Was = c.blueprint; s2196Refused = null;
+            var bp = new com.claudemod.entity.life.MineBlueprint(o, net.minecraft.core.Direction.EAST, 2, 4); bp.segments.get(0).n = 16;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -24, -10), o.offset(24, 6, 12))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (his mine in the rock, sealed: its door shut over it)
+            BlockPos feet = null; for (var e : bp.roles().entrySet()) if (e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK) { level.setBlock(e.getKey(), Blocks.AIR.defaultBlockState(), 2 | 16); if (feet == null || e.getKey().getY() < feet.getY()) feet = e.getKey().immutable(); }
+            int zMax = Integer.MIN_VALUE; for (var e : bp.roles().entrySet()) if (e.getValue() == com.claudemod.entity.life.MineBlueprint.Role.WALK && e.getKey().getY() == feet.getY()) zMax = Math.max(zMax, e.getKey().getZ());
+            s2196Lava = new BlockPos(feet.getX(), feet.getY() - 1, zMax + 5); level.setBlock(s2196Lava, Blocks.LAVA.defaultBlockState(), 2 | 16); // (past his row's wall and 3 of rock: a spot one above its top at his feet' level)
+            c.blueprint = bp; c.prefs.put("mine_model", "blueprint");
+            s2179Frame(level, far); com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), far.immutable()); // (his #7 standing: as World 21's, the portal at his base his second)
+            com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(s2196Lava);
+            c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.STONE_PICKAXE, 2), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.TORCH, 16), new ItemStack(Items.FLINT_AND_STEEL)}) c.getInventory().add(it);
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.getFoodData().setFoodLevel(20); c.setHealth(20f);
+            c.teleportTo(level, feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home")); // (as BaseYard.portalFirst queues it)
+            return true;
+        }
+        if (t[0] < 20) return true;
+        if (s2196Refused == null && c.lastSkillLine != null && c.lastSkillLine.contains("no way to the top of the lava")) s2196Refused = c.lastSkillLine;
+        boolean made = level.getBlockState(s2196Lava).is(Blocks.OBSIDIAN) || c.getInventory().countItem(Items.OBSIDIAN) > 0;
+        if (!made && s2196Refused == null && t[0] < 20 + 1500) return true;
+        String line = c.lastSkillLine;
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = s2196Was; c.prefs.remove("mine_model"); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); c.playerGoal = ""; c.getInventory().clearContent();
+        check(s2196Refused == null, "his hands refused the lava for the portal at his base past his mine's wall: \"" + s2196Refused + "\"");
+        check(made, "no obsidian made at the lava 6 off past his mine's wall in 75 s: \"" + line + "\"");
+        if (s2196Refused == null && made) pass(stage, t, "the lava past his mine's wall reached for the portal at his base, his #7 standing: obsidian made in " + (t[0] - 20) / 20 + " s (\"" + line + "\")");
+        return true;
+    }
+    private static int s2197Id, s2197T; private static BlockPos s2197C; private static boolean s2197Went;
+    /** Stage 2197 (rehearsal r6f-1 12-16, World 21: 13:50:37 a portal at his base priced on the lava at 397, 11, -245 his hands refused 2 s later and 5 min on; then 13:55:17 "no lava in sight: back to the lava I saw at 532, -21, -201 (144 blocks)", 12 from #7 itself: overland and 87 cut down, no portal reached in 20 min; Day to Day: price only lava his hands can work, and when the planned lava fails make the choice again, "a lava beside #7 means #7 is right there"). In the cave under his base, his #7 170 off and 80 down: (1) the lava near him a lake with no dry cell beside its top, the other lava by #7 itself: by #7, no base portal; (2) a lava his hands can work 8 off: a portal at his base; his hands refuse it once its obsidian work starts: the choice again, by #7. */
+    static boolean st2197(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49600, 140, 41000), far = o.offset(170, -80, 30), cave = o.offset(-15, -60, 8); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {far, cave}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(cave).inflate(40, 20, 40))) m.discard();
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 20) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(far.offset(-5, -2, -4), far.offset(12, 80, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (#7 under 80 of rock, as World 21's down its cave)
+            s2179Frame(level, far); BlockPos lavaB = far.offset(10, 0, 0); level.setBlock(lavaB, Blocks.LAVA.defaultBlockState(), 2 | 16); // (the lava by #7 itself: World 21's 532, -21, -201, 12 off it)
+            for (BlockPos q : BlockPos.betweenClosed(cave.offset(-4, -2, -12), cave.offset(17, 4, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (the rock under his base)
+            for (BlockPos q : BlockPos.betweenClosed(cave.offset(-2, 0, -2), cave.offset(2, 2, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // (the cave he's in)
+            BlockPos lavaA = cave.offset(11, 0, 0); for (BlockPos q : BlockPos.betweenClosed(lavaA.offset(-4, 0, -4), lavaA.offset(4, 0, 4))) level.setBlock(q, Blocks.LAVA.defaultBlockState(), 2 | 16); // (a lava lake in the rock: no dry cell one above its top beside it)
+            s2197C = cave.offset(0, 0, -8); level.setBlock(s2197C, Blocks.LAVA.defaultBlockState(), 2 | 16); // (lava his hands can work: 5 of rock from his cave)
+            var pn = com.claudemod.entity.life.PortalMap.net(c); pn.portals.clear(); pn.edges.clear();
+            var p7 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, far, "him", "lit"); var p8 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, new BlockPos(Math.floorDiv(far.getX(), 8), 70, Math.floorDiv(far.getZ(), 8)), "him", "lit"); p7.link = p8.id; p7.linkWalked = true; p8.link = p7.id; p8.linkWalked = true; s2197Id = p7.id;
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), far.immutable());
+            com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(lavaA); com.claudemod.director.ClaudeLife.lavaSeen(c).add(lavaB);
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, 14500.5, 63, 9280.5, st0);
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14500, 63, 9280), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS))));
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14560, 63, 9300), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_HELMET)), at.apply(new ItemStack(Items.DIAMOND_BOOTS))));
+            c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.FLINT, 2), new ItemStack(Items.IRON_INGOT, 5), new ItemStack(Items.STONE_PICKAXE, 2), new ItemStack(Items.STICK, 5), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COAL, 32)}) c.getInventory().add(it);
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.getFoodData().setFoodLevel(20); c.setHealth(20f);
+            c.teleportTo(level, cave.getX() + 0.5, cave.getY(), cave.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.attempts.counters.put("tripStashAt", c.tickCount); // (his valuables just went into storage for this trip)
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "enter_portal", "", 1);
+            boolean toFar = c.tasks.stream().anyMatch(k -> k instanceof Task.GoTo go && go.pos().distSqr(far) <= 4 * 4) || r != null && r.contains("walking to portal #" + p7.id);
+            boolean base = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_portal"));
+            check(!base && toFar, "the lava near him a lake with no dry cell beside its top, the other by #" + p7.id + " itself: not by #" + p7.id + ": \"" + r + "\"; queue " + c.skillQueue);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.teleportTo(level, cave.getX() + 0.5, cave.getY(), cave.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.lavaSeen(c).add(s2197C); com.claudemod.director.ClaudeLife.lavaSeen(c).add(lavaB);
+            c.attempts.counters.put("tripStashAt", c.tickCount);
+            String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "enter_portal", "", 1);
+            boolean base2 = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_portal") && "home".equals(s0.where())) && c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("enter_portal"));
+            check(base2, "setup: a lava his hands can work 8 off in the rock by his cave: no portal at his base first: \"" + r2 + "\"; queue " + c.skillQueue);
+            s2197T = 0; s2197Went = false; return true;
+        }
+        if (t[0] < 20) return true;
+        if (s2197T == 0 && c.lastSkillLine != null && c.lastSkillLine.contains("the frame's obsidian made at the lava")) { s2197T = t[0]; com.claudemod.director.ClaudeLife.obsUnworkable(c, s2197C, s2197C, "stage 2197: his hands refused it (r6f-1 13:50:39)"); }
+        if (s2197T == 0 && t[0] < 20 + 600) return true;
+        if (s2197T > 0 && (c.tasks.stream().anyMatch(k -> k instanceof Task.GoTo go && go.pos().distSqr(far) <= 4 * 4) || c.currentTask instanceof Task.GoTo g1 && g1.pos().distSqr(far) <= 4 * 4 || c.lastSkillLine != null && c.lastSkillLine.startsWith("enter_portal") && c.lastSkillLine.contains("portal #" + s2197Id))) s2197Went = true; // (set off for #7: its walk here, 80 down in solid rock, may fail after)
+        boolean toFar = s2197Went, building = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("build_portal")) || c.lastSkillLine != null && c.lastSkillLine.startsWith("build_portal") && t[0] - s2197T > 100;
+        if (s2197T > 0 && !(toFar && !building) && t[0] < s2197T + 300) return true;
+        String line = c.lastSkillLine, q = c.skillQueue + "; tasks " + (c.tasks.toString().length() > 300 ? c.tasks.toString().substring(0, 300) : c.tasks);
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear();
+        check(s2197T > 0, "his base portal's obsidian work never started at the lava 8 off: \"" + line + "\"");
+        check(toFar && !building, "the lava his base portal was priced on refused by his hands, the only lava left by #" + s2197Id + " itself: not by #" + s2197Id + " in 15 s: \"" + line + "\"; queue " + q);
+        if (toFar && !building) pass(stage, t, "lava his hands can't work never priced, and the planned lava refused: the choice again, by #" + s2197Id + " (the lava left is by it) in " + (t[0] - s2197T) / 20 + " s: \"" + line + "\"");
+        return true;
+    }
 }

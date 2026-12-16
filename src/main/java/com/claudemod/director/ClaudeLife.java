@@ -11933,7 +11933,7 @@ public final class ClaudeLife {
     public static java.util.EnumSet<Want> wants(ClaudeEntity g, ServerLevel level) {
         var out = java.util.EnumSet.noneOf(Want.class);
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && portalWanted(g, level) && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && g.inventory.count(s -> s.is(Items.OBSIDIAN)) < 2 * com.claudemod.entity.life.JobSpec.get(g, "portal.width") + 2 * com.claudemod.entity.life.JobSpec.get(g, "portal.height")) out.add(Want.LAVA); // the portal's obsidian: lava at the diamond level, water over it
-        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !out.contains(Want.LAVA) && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && (obsMaking || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("make_obsidian")))) out.add(Want.LAVA); // obsidian asked for: lava at the diamond level too
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !out.contains(Want.LAVA) && diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)) && (obsMaking || portalMaking || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("make_obsidian")))) out.add(Want.LAVA); // obsidian asked for: lava at the diamond level too; a portal's obsidian too, with a portal of his standing (r6f-1 12-16 13:50:39: a second one at his base, #7 standing read as no portal wanted, his mine's shell never cut for its lava)
         return out;
     }
     /** A portal is what his goal needs next: asked for (the dragon, the Nether, a portal) or on his plan, and his isn't standing. */
@@ -12527,8 +12527,28 @@ public final class ClaudeLife {
             return "over to " + what + " at " + h.toShortString() + ", one above its top (y " + st0.getY() + "), by a planned way";
         }
         obsSkip.add(h.immutable());
-        ClaudeMod.LOGGER.info("[Claude life] obsidian: no way to the top of the lava at {} from {} ({} spot(s) beside it tried): not cutting his mine's shell (ClaudeLife.obsApproachQ)", h.toShortString(), me.toShortString(), tried);
-        return "no way to the top of the lava at " + h.toShortString() + " from here without cutting through my mine's wall: leaving it";
+        boolean ran = com.claudemod.entity.nav.ActionPath.lastRanOut; String why = (ran ? "the search ran out of time" : "no way plans") + (wants(g, level).contains(Want.LAVA) ? ", cutting his mine's shell where it must included" : ", his mine's shell kept whole (nothing he's doing needs this lava)"); // (it said "not cutting his mine's shell" for every refusal, r6f-1 13:50:39 a search out of time)
+        obsUnworkable(g, h, h, "no way to a spot one above its top (" + tried + " tried): " + why); // (on his attempts: obsSkip lives one round, the same lava refused again 5 min on, r6f-1 13:55:10; his portal's price reads them too)
+        ClaudeMod.LOGGER.info("[Claude life] obsidian: no way to the top of the lava at {} from {} ({} spot(s) beside it tried): {} (ClaudeLife.obsApproachQ)", h.toShortString(), me.toShortString(), tried, why);
+        return "no way to the top of the lava at " + h.toShortString() + " from here (" + (ran ? "my search ran out of time" : "none plans") + "): leaving it";
+    }
+    /**
+     * The seconds of his hands' way to a spot one above the top of the lava at h, as obsApproachQ plans it for a portal's obsidian (his mine's shell
+     * cut where it must, put back after; the nearest 2 spots): 0 when he's on one; -1 when it's no lava now, no spot is beside it, or no way plans.
+     * BaseYard.portalFirst prices only lava his hands can work (r6f-1 12-16 13:50:37: 397, 11, -245 priced, his hands refused it 2 s later).
+     */
+    public static double obsReachS(ClaudeEntity g, ServerLevel level, BlockPos h) {
+        BlockPos pool = lavaSrc(level, h) ? h : bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() ? obsPoolBeside(g, level, h) : null; // (his mine's plug where a branch hit it: the pool beside it)
+        if (pool == null) return -1;
+        List<BlockPos> stands = obsApproachStands(g, level, pool); if (stands.isEmpty()) return -1; if (stands.contains(g.blockPosition())) return 0;
+        BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); boolean scaff = g.inventory.count(x -> x.is(Items.COBBLED_DEEPSLATE) || x.is(Items.COBBLESTONE) || x.is(Items.DIRT)) > 0; int n = 0;
+        for (BlockPos st0 : stands) {
+            if (g.attempts.last(com.claudemod.entity.life.Attempts.Kind.WALK, st0) != null) continue;
+            if (n++ >= 2) break;
+            var plan = com.claudemod.entity.nav.ActionPath.plan(g, level, feet, st0, 0.5, scaff, 8000, com.claudemod.entity.nav.ActionPath.Mode.MAY_CUT_SHELL, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, List.of(), 3.0);
+            if (plan != null) return plan.walks() * 0.25 + plan.digs() * 0.6 + plan.puts() * 0.8; // (WorkGoal's plan seconds)
+        }
+        return -1;
     }
 
     // ---- the lava they mean (2026-10-30 04:56: "there's some lava over here. follow me", "hear it?", "go get me 10 obsidian": he went to his old pool) ----
@@ -12579,7 +12599,7 @@ public final class ClaudeLife {
     private static BlockPos obsFaceBelow; // (logged once per face)
     static BlockPos obsPick; // the lava he picked to work (makeObsidian): kept till it's used up or proven unworkable from its spot (15:46 he went pool to pool and back, LOOP x4)
     /** A pool he's on a spot beside with nothing to open over it from there: unworkable from there, on his attempts (REACH, 10 minutes) and never picked again meanwhile. */
-    static void obsUnworkable(ClaudeEntity g, BlockPos h, BlockPos pool, String why) {
+    public static void obsUnworkable(ClaudeEntity g, BlockPos h, BlockPos pool, String why) {
         g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, h, g.tickCount, g.blockPosition(), com.claudemod.entity.life.Attempts.Reason.OUT_OF_REACH, "obsidian: " + why, null); g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, pool, g.tickCount, g.blockPosition(), com.claudemod.entity.life.Attempts.Reason.OUT_OF_REACH, "obsidian: " + why, null);
         if (h.equals(obsPick) || pool.equals(obsPick)) obsPick = null;
         ClaudeMod.LOGGER.info("[Claude life] obsidian: the lava at {} (pool {}) is unworkable from {}: {}; on his attempts, not picked again from there till something changes (ClaudeLife.obsUnworkable)", h.toShortString(), pool.toShortString(), g.blockPosition().toShortString(), why);
@@ -12629,6 +12649,7 @@ public final class ClaudeLife {
     /** build_portal's obsidian round: the frame's 10 made at the lava, then a fresh look (the frame from what he carries, or more lava). */
     static String portalMakeStep(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         Runnable again = () -> g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", st.count(), st.where()));
+        if ("home".equals(st.where()) && !g.commandActive) { String rc = BaseYard.lavaGone(g, level); if (rc != null) { portalMaking = false; obsPutBack(g, level, "the portal at his base chosen again"); return rc; } } // (the lava its price was made on, refused by his hands: the choice again before more work on it)
         String r = makeObsidian(g, level, buildOrder.length, again);
         if (r != null) { if (r.startsWith("failed")) { portalMaking = false; obsPutBack(g, level, "the obsidian work gave up"); } return r; }
         portalMaking = false;
@@ -12799,6 +12820,7 @@ public final class ClaudeLife {
         return "the frame's obsidian on me: home with it, my portal goes up at my base";
     }
     static String portalObsFetch(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        if ("home".equals(st.where()) && !g.commandActive) { String rc = BaseYard.lavaGone(g, level); if (rc != null) return rc; } // (his base portal started afresh: its lava refused or gone, the choice again first; r6f-1 13:55:17 went 144 blocks for the lava by #7 itself)
         { String bad = portalSize(g, st.target()); if (bad != null) return bad; } int on = g.inventory.count(s -> s.is(Items.OBSIDIAN)), frame = buildOrder.length; if (on >= frame) return portalHome(g, level, st); // (the frame on him: where it goes up)
         if (portalW > 5 || portalH > 4) { int inCh = com.claudemod.entity.life.ChestLedger.count(g, level, Items.OBSIDIAN); // a big frame: the rest made at lava first (the cast is for vanilla's), priced and told
             if (on + inCh < frame) { boolean can = diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET));

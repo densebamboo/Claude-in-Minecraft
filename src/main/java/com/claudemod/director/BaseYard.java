@@ -170,15 +170,25 @@ public final class BaseYard {
         java.util.function.ToIntFunction<Item> have = it -> g.inventory.count(s -> s.is(it)) + ChestLedger.count(g, level, it);
         int obs = have.applyAsInt(Items.OBSIDIAN); boolean dpick = g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0, pick = dpick || have.applyAsInt(Items.DIAMOND) >= 3;
         boolean water = g.inventory.count(s -> s.is(Items.WATER_BUCKET) || s.is(Items.BUCKET)) > 0, fs = have.applyAsInt(Items.FLINT_AND_STEEL) > 0, flint = have.applyAsInt(Items.FLINT) > 0, iron = have.applyAsInt(Items.IRON_INGOT) > 0;
-        BlockPos me = g.blockPosition(), lava = null; for (BlockPos q : ClaudeLife.lavaSeen(g)) if (Math.sqrt(q.distSqr(me)) <= Weights.w("portal.lava_known_r", 128) && (lava == null || q.distSqr(me) < lava.distSqr(me))) lava = q;
+        BlockPos me = g.blockPosition(), lava = null; boolean byFar = false; double reachS = -1; StringBuilder refused = new StringBuilder(); // the nearest lava his hands can work: near him, by the way they plan to it (ClaudeLife.obsReachS, as obsApproachQ plans it), none refused lately; lava by his far portal is that portal's own way (r6f-1 12-16 13:50:37: 397, 11, -245 priced, his hands refused it 2 s later)
+        List<BlockPos> ls = new ArrayList<>(); for (BlockPos q : ClaudeLife.lavaSeen(g)) if ((Math.sqrt(q.distSqr(me)) <= Weights.w("portal.lava_known_r", 128) || Math.sqrt(q.distSqr(far.at)) <= Weights.w("portal.lava_by_far_r", 24)) && !g.attempts.within(com.claudemod.entity.life.Attempts.Kind.REACH, q, g.tickCount, 20 * 600)) ls.add(q);
+        ls.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
+        for (BlockPos q : ls) {
+            if (Math.sqrt(q.distSqr(far.at)) <= Weights.w("portal.lava_by_far_r", 24)) { lava = q; byFar = true; break; }
+            if (Math.sqrt(q.distSqr(me)) <= Weights.w("portal.lava_planned_r", 32)) { double s = reachS(g, level, q); if (s < 0) { refused.append(refused.length() == 0 ? "" : "; ").append(q.toShortString()).append(": no way his hands plan to a spot one above its top"); continue; } reachS = s; }
+            lava = q; break;
+        }
         int saidAt = portalBaseSaid.getOrDefault(g.getUUID(), -100000); boolean say = g.tickCount < saidAt || g.tickCount - saidAt > 20 * (then != null ? 60 : 600); // (his run's step asks it again as it re-runs: once a minute, the conflict watch read 3 in 9 s as a loop, 12-16 12:05:23)
-        String no = obs >= 10 ? null : !pick ? "no diamond pick for its obsidian, nor 3 diamonds for one" : !water ? "no water bucket for its obsidian" : lava == null ? "no lava he knows of for its obsidian" : null;
+        String no = obs >= 10 ? null : !pick ? "no diamond pick for its obsidian, nor 3 diamonds for one" : !water ? "no water bucket for its obsidian" : lava == null ? "no lava he knows of for its obsidian" + (refused.length() > 0 ? " that his hands can work (" + refused + ")" : "") : null;
         if (no == null && !fs && !flint) no = "nothing to light it with (no flint and steel, no flint)";
         if (no != null) { if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house; one at his base can't be had yet: {} (BaseYard.portalFirst)", far.id, far.at.toShortString(), Math.round(fd), no); } return null; }
         double sprint = Decide.sprint(), trips = Math.max(1, ClaudeLife.portalTripsLeft(g, level)); double[] wy = portalWayS(g, level, far, home); double way = wy[0];
+        if (byFar && obs < 10) { // its lava is by #N itself: the walk to that lava is the walk to #N, so by #N now, the obsidian for one at his base on a trip through it (Day to Day 12-16: "a lava beside #7 means #7 is right there")
+            if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house; the lava for one at his base is by #{} itself at {} ({} off it): the walk to it is the walk to #{} (~{} s each way): by #{} now, its obsidian on a trip through it{} (BaseYard.portalFirst)", far.id, far.at.toShortString(), Math.round(fd), far.id, lava.toShortString(), Math.round(Math.sqrt(lava.distSqr(far.at))), far.id, Math.round(way), far.id, refused.length() > 0 ? "; nearer lava his hands can't work: " + refused : ""); }
+            basePlans.remove(g.getUUID()); return null; }
         double make = 0; String makeSaid = obs + " obsidian to hand";
-        if (obs < 10) { double d = Math.sqrt(lava.distSqr(me)), det = com.claudemod.entity.nav.Route.under(g, level, me) ? 2 * d / sprint : 2 * com.claudemod.entity.nav.WaysOut.fromTopS(g, level, me, lava); if (com.claudemod.entity.nav.Route.under(g, level, me)) det += com.claudemod.entity.nav.WaysOut.caveS(g, level, det);
-            make = (10 - obs) * Weights.w("portal.obsidian_s", 15) + det + (dpick ? 0 : Weights.w("portal.pick_make_s", 10)); makeSaid = (10 - obs) + " obsidian made at his lava at " + lava.toShortString() + " (" + Math.round(d) + " off, ~" + Math.round(det) + " s there and back" + (dpick ? "" : ", a diamond pick made first") + ")"; }
+        if (obs < 10) { boolean under = com.claudemod.entity.nav.Route.under(g, level, me); double d = Math.sqrt(lava.distSqr(me)), det = reachS >= 0 ? 2 * reachS : under ? 2 * d / sprint : 2 * com.claudemod.entity.nav.WaysOut.fromTopS(g, level, me, lava); if (under) det += com.claudemod.entity.nav.WaysOut.caveS(g, level, det);
+            make = (10 - obs) * Weights.w("portal.obsidian_s", 15) + det + (dpick ? 0 : Weights.w("portal.pick_make_s", 10)); makeSaid = (10 - obs) + " obsidian made at his lava at " + lava.toShortString() + " (" + Math.round(d) + " off, ~" + Math.round(det) + " s there and back" + (reachS >= 0 ? " by the way his hands plan" : "") + (dpick ? "" : ", a diamond pick made first") + ")"; }
         double light = fs ? 0 : iron ? Weights.w("portal.fs_make_s", 5) : Weights.w("portal.iron_s", 90), build = Weights.w("portal.build_s", 30) + light;
         var base = Decide.Option.of("a portal at his base", make + build, makeSaid + ", the frame" + (fs ? "" : iron ? ", flint and steel made" : ", an iron ingot for flint and steel") + " and its light");
         var keep = Decide.Option.of("go by #" + far.id, trips * 2 * way, "~" + Math.round(trips) + " trip(s) his run still has from his house to #" + far.id + " and back, ~" + Math.round(way) + " s each way (" + (wy[1] == 2 ? "as his " + (int) wy[2] + " timed walk(s) of it took him, time in cover and the HP they cost him in it" : wy[1] == 1 ? "his trail there, as his run's plans price it, calibrated by his own legs; never timed" : "never walked: over the land and down to it, its hits as his time") + ")");
@@ -186,12 +196,42 @@ public final class BaseYard {
         var choice = Decide.choose(g, "portal.base", ctx, false, opts);
         if (say) { portalBaseSaid.put(g.getUUID(), g.tickCount); Decide.choose(g, "portal.base", ctx, true, opts); }
         if (choice != base) return null;
+        if (obs < 10 && lava != null) basePlans.put(g.getUUID(), new BasePlan(lava.immutable(), far.id)); else basePlans.remove(g.getUUID());
         if (then != null) g.skillQueue.addFirst(then);
         g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home"));
         if (obs < 10 && !dpick) g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("obtain", "diamond_pickaxe", 1));
         g.noteDoing("building my nether portal at my base");
         ClaudeMod.LOGGER.info("[Claude life] his portal #{} at {} is {} off his house: a new one at his base first, {} (BaseYard.portalFirst)", far.id, far.at.toShortString(), Math.round(fd), makeSaid);
         return "a portal at my base first (" + makeSaid + "), not the walk to #" + far.id + " " + Math.round(fd) + " off its way, every trip";
+    }
+    record BasePlan(BlockPos lava, int farId) {}
+    private static final Map<UUID, BasePlan> basePlans = new HashMap<>(); // the lava his base portal was priced on, and the far portal it was priced against
+    private record Reach(double s, int tick, BlockPos from) {}
+    private static final Map<BlockPos, Reach> reaches = new HashMap<>();
+    /** ClaudeLife.obsReachS, kept 30 s for where he stands (a plan takes up to 500 ms; his run's step asks the price again as it re-runs). */
+    static double reachS(ClaudeEntity g, ServerLevel level, BlockPos q) {
+        Reach r = reaches.get(q); BlockPos me = g.blockPosition();
+        if (r != null && g.tickCount >= r.tick() && g.tickCount - r.tick() < 20 * 30 && r.from().distSqr(me) <= 4 * 4) return r.s();
+        double s = ClaudeLife.obsReachS(g, level, q); if (reaches.size() > 64) reaches.clear(); reaches.put(q.immutable(), new Reach(s, g.tickCount, me.immutable())); return s;
+    }
+    /**
+     * His base portal's lava gone from under his hands (refused, on his attempts, or off his lava list): the choice made again with the lava he has
+     * left, against the far portal it was priced against; null while it stands. r6f-1 12-16: 397, 11, -245 priced at 13:50:37 and refused at 13:50:39
+     * and 13:55:10, then 144 blocks overland for the lava by #7 itself and 87 cut down: 20 min, no portal reached.
+     */
+    public static String lavaGone(ClaudeEntity g, ServerLevel level) {
+        BasePlan bp = basePlans.get(g.getUUID()); if (bp == null) return null;
+        boolean refused = g.attempts.within(com.claudemod.entity.life.Attempts.Kind.REACH, bp.lava(), g.tickCount, 20 * 600), listed = ClaudeLife.lavaSeen(g).stream().anyMatch(q -> q.distSqr(bp.lava()) <= 2 * 2);
+        if (!refused && listed) return null;
+        basePlans.remove(g.getUUID());
+        g.skillQueue.removeIf(s0 -> s0.skill().equals("build_portal") && "home".equals(s0.where()));
+        PortalMap.Portal far = null; for (var p : PortalMap.net(g).portals) if (p.id == bp.farId()) far = p;
+        String why = "the lava I planned it from at " + bp.lava().toShortString() + (refused ? " can't be worked from here" : " is gone");
+        ClaudeMod.LOGGER.info("[Claude life] the portal at his base: {}: the choice again, against #{} (BaseYard.lavaGone)", why, bp.farId());
+        if (far == null || !"lit".equals(far.state)) return why + ": the portal at my base left for now";
+        portalBaseSaid.remove(g.getUUID());
+        String r = portalFirst(g, level, far, null);
+        return r != null ? why + ": " + r : why + ": by #" + far.id + " instead";
     }
     /** His lit portal at his base with dark ground beside it: a torch on the ground at each end of its frame (what comes through it, and what spawns round it, by his house; the user 12-15: safe to live beside). */
     static boolean portalLight(ClaudeEntity g, ServerLevel level) {

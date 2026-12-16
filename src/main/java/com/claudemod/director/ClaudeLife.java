@@ -9883,7 +9883,7 @@ public final class ClaudeLife {
             if (block == Blocks.FURNACE && canPlaceOwn && mineStation != null) { // priced as out of his mine: the walk there and back and the smelt split over its furnaces, against his own set down here (live 20:44 11-12: 1 salmon, 2 furnaces in his pack, 23 off by his rows and back, D2D 204749-47 / 205746-93, stage 1649)
                 Item in0 = smeltInput(level, g, item(st.target())); int n0 = in0 == null ? st.count() : Math.min(st.count(), g.getInventory().countItem(in0)); final BlockPos ms0 = mineStation;
                 int k0 = 0; for (BlockPos f : g.myStations) if (f.distSqr(ms0) <= 9 && level.isLoaded(f) && level.getBlockState(f).is(Blocks.FURNACE)) k0++;
-                int r0 = routeDist(g, g.blockPosition(), ms0); double his0 = 2.0 * r0 / 5.6 + n0 * 10.0 / Math.max(1, k0), own0 = (g.getInventory().countItem(Items.FURNACE) > 0 ? 4 : 10) + n0 * 10.0;
+                int r0 = routeDist(g, g.blockPosition(), ms0); double his0 = 2.0 * r0 / 5.6 + n0 * 10.0 / Math.max(1, k0), own0 = ownFurnaceS(g) + n0 * 10.0;
                 if (ownFurnaceNoSpot(g)) own0 = Double.MAX_VALUE / 4;
                 if (own0 < his0) { ClaudeMod.LOGGER.info("[Claude life] {} {} x{}: his own furnace set down here (~{} s) beats the mine's at {} ({} by his rows, {} furnace(s) there, ~{} s) (ClaudeLife.goToStation)", st.skill(), st.target(), n0, (int) own0, ms0.toShortString(), r0, k0, (int) his0); ownHereOver.put(g.getUUID(), new Object[] {ms0.immutable(), g.tickCount}); return null; }
             }
@@ -9904,7 +9904,7 @@ public final class ClaudeLife {
             if (mine0 != null && canPlaceOwn) { // priced (live 14:20 11-05: 3 salmon, a furnace in his pack, 69 legs down his mine and out through its wall to his): the walk there and back plus the smelt at that furnace wall, against setting down his own here (seconds: sprint 5.6 b/s, 10 s an item)
                 Item in0 = smeltInput(level, g, item(st.target())); int n0 = in0 == null ? st.count() : Math.min(st.count(), g.getInventory().countItem(in0));
                 int k0 = 0; for (BlockPos f : g.myStations) if (f.distSqr(mine0) <= 9 && level.isLoaded(f) && level.getBlockState(f).is(Blocks.FURNACE)) k0++;
-                double his0 = 2.0 * r0 / 5.6 + n0 * 10.0 / Math.max(1, k0) + cave0, own0 = (g.getInventory().countItem(Items.FURNACE) > 0 ? 4 : 10) + n0 * 10.0; // (own: set down and picked back up; 10 if it's crafted first)
+                double his0 = 2.0 * r0 / 5.6 + n0 * 10.0 / Math.max(1, k0) + cave0, own0 = ownFurnaceS(g) + n0 * 10.0; // (own: set down and picked back up; 10 if it's crafted first)
                 if (g.isInWater()) { BlockPos dry0 = openGroundSpot(g, level); own0 += dry0 == null ? Double.MAX_VALUE / 4 : routeDist(g, g.blockPosition(), dry0) / 5.6; } // in water his own can't go down here: the swim to open ground is part of it (live 03:54 11-09: priced at 14 s with no walk, swam 8 s for open ground, then back to his own 10 off; review 134, stage 1234)
                 if (ownFurnaceNoSpot(g)) own0 = Double.MAX_VALUE / 4;
                 if (own0 < his0) { ClaudeMod.LOGGER.info("[Claude life] {} {} x{}: his own furnace set down here (~{} s) beats his at {} ({} on foot, {} furnace(s) there{}, ~{} s) (ClaudeLife.goToStation)", st.skill(), st.target(), n0, (int) own0, mine0.toShortString(), r0, k0, caveWhy, (int) his0); ownHereOver.put(g.getUUID(), new Object[] {mine0.immutable(), g.tickCount}); return null; }
@@ -9976,6 +9976,8 @@ public final class ClaudeLife {
                 com.claudemod.entity.life.Decide.Option.of("left there", again, stuff ? "another made from what's on him" : "nothing on him to make another")));
         return pick == null || pick.name().equals("back for it");
     }
+    /** His own furnace set down here for a smelt, in seconds: the put, and its take-up after (the break with his pick, the step for the drop); crafted first with none on him (Day to Day 12-15, World 21 21:26:35: priced 4 s, it beat his own 17 off by 2 s and was left out). */
+    static double ownFurnaceS(ClaudeEntity g) { return g.getInventory().countItem(Items.FURNACE) > 0 ? com.claudemod.entity.life.Weights.w("smelt.own_set_s", 8) : com.claudemod.entity.life.Weights.w("smelt.own_make_s", 14); }
     /** Moving on (his next walk takes him away): pick up the temporary workstations he's leaving behind. */
     private static void pickUpTempStations(ClaudeEntity g, ServerLevel level) {
         g.tempStations.removeIf(p -> {
@@ -10012,9 +10014,10 @@ public final class ClaudeLife {
                 return;
             }
         }
+        final boolean[] walkingOff = {false}; // (walking off for good: a furnace still cooking goes with him, its things picked up; World 21 21:27:29, his furnace at 599,63,-213 left with its last cod in it)
         java.util.function.Predicate<BlockPos> leaveBe = p ->
                 new Task.Break(p).equals(g.currentTask) || g.tasks.contains(new Task.Break(p)) // already on it
-                || (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f && !f.getItem(0).isEmpty()) // still cooking (finished food drops when it's broken; he picks it up)
+                || !walkingOff[0] && (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f && !f.getItem(0).isEmpty()) // still cooking while he's by it (finished food drops when it's broken; he picks it up)
                 || (g.attempts.any.get(p) != null && g.tickCount - g.attempts.any.get(p) < 20 * 300) // couldn't get to it a while ago: the next go in 5 minutes
                 || (level.getBlockState(p).requiresCorrectToolForDrops() && g.inventory.find(s -> s.isCorrectToolForDrops(level.getBlockState(p))).isEmpty()) // no pickaxe: it'd just break into nothing
                 || !level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty() || !level.getFluidState(p.above()).isEmpty() // standing in water: the drop would float off, not worth it
@@ -10081,6 +10084,7 @@ public final class ClaudeLife {
             }
         }
         if (g.tempStations.isEmpty()) return;
+        walkingOff[0] = true;
         for (BlockPos p : g.tempStations) {
             if (g.distanceToSqr(Vec3.atCenterOf(p)) > 12 * 12 || headed.distSqr(p) <= 16 * 16) continue; // not leaving it
             if (leaveBe.test(p)) continue;
@@ -10379,7 +10383,7 @@ public final class ClaudeLife {
         if ("a furnace".equals(what) && "smelt".equals(st.skill())) { // the site is known now: his own furnace against setting this one down over there, priced as goToStation prices them (it priced "here" with no walk: live 13:35 11-11 a furnace 20 off on open ground, his 25 off, then swims to work it, D2D 133954-13/134456-25/26; stage 1517)
             BlockPos his = null; int rh = 0; for (BlockPos f : g.myStations) if (level.isLoaded(f) && level.getBlockState(f).is(Blocks.FURNACE) && f.distSqr(g.blockPosition()) <= 40 * 40 && (g.attempts.any.get(f) == null || g.tickCount - g.attempts.any.get(f) > 20 * 60)) { int r = routeDist(g, g.blockPosition(), f); if (his == null || r < rh) { his = f; rh = r; } }
             if (his != null) { Item in0 = smeltInput(level, g, item(st.target())); int n0 = in0 == null ? st.count() : Math.min(st.count(), g.getInventory().countItem(in0)); int rr = routeDist(g, g.blockPosition(), roomy);
-                double hisS = 2.0 * rh / 5.6 + n0 * 10.0, ownS = 2.0 * rr / 5.6 + (g.getInventory().countItem(Items.FURNACE) > 0 ? 4 : 10) + n0 * 10.0;
+                double hisS = 2.0 * rh / 5.6 + n0 * 10.0, ownS = 2.0 * rr / 5.6 + ownFurnaceS(g) + n0 * 10.0;
                 if (hisS <= ownS) { g.tasks.add(new Task.GoTo(his, 2.5)); g.stationWalkTick = g.tickCount; g.skillQueue.addFirst(st); ClaudeMod.LOGGER.info("[Claude life] no room for a furnace here: his own at {} ({} on foot, ~{} s) beats setting one down on open ground at {} ({} on foot, ~{} s) (ClaudeLife.toOpenGround)", his.toShortString(), rh, (int) hisS, roomy.toShortString(), rr, (int) ownS); return "no room for a furnace right here: over to my furnace at " + his.toShortString(); } }
         }
         g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.STATION, roomy, g.tickCount); // (once: if it doesn't take there either, the next spot; kept far above the world: the spot itself marked unreachable made the walk there end before it began, 12 spots in a second)

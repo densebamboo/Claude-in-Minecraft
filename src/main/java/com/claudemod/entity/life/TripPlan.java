@@ -106,7 +106,7 @@ public final class TripPlan {
         return true;
     }
     /** Every cell of his trail he can reach from cell ia, the quickest way by each step's time: his steps either way (a seam never), and any of his cells beside another (a cut between two of his passes). Out: dist and prev. */
-    static void trailReach(ClaudeEntity g, String dim, List<BlockPos> tr, int ia, Map<BlockPos, Double> dist, Map<BlockPos, BlockPos> prev) {
+    public static void trailReach(ClaudeEntity g, String dim, List<BlockPos> tr, int ia, Map<BlockPos, Double> dist, Map<BlockPos, BlockPos> prev) {
         boolean blocks = com.claudemod.entity.nav.ActionPath.moveBlocks(g) >= 8, here = dim.equals(PortalMap.dim(g.level())); // (a step shut since is none, where its blocks are the world he's in)
         Map<BlockPos, Integer> idx = new HashMap<>(tr.size() * 2); for (int i = 0; i < tr.size(); i++) idx.putIfAbsent(tr.get(i), i);
         java.util.PriorityQueue<Object[]> q = new java.util.PriorityQueue<>((x, y) -> Double.compare((double) x[1], (double) y[1]));

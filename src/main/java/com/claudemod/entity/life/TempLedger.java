@@ -401,6 +401,7 @@ public final class TempLedger {
         int cover = 0; for (Entry e : book(g).values()) if (e.pos.distSqr(g.blockPosition()) <= 6 * 6 && g.coverCell(e.pos)) cover++;
         if (cover > 0) ClaudeMod.LOGGER.info("[Claude temp] off to {}: {} block(s) of the cover he's in left standing, the cover's own steps take them down (TempLedger.stepStart)", skill, cover);
         if (near.isEmpty()) return 0;
+        if (pileFirst(g, level, near, "off to " + skill, "stepStart")) return 0; // (as leaving has it: the step is the run to his pile, 4 blocks 3 off him taken up first in stage 2485)
         near.sort(Comparator.comparingInt((Entry e) -> -e.pos.getY()));
         { var pk = new Task.Pickup(60); g.tempPickup = pk; g.tempPickupY = g.getBlockY(); g.tasks.addFirst(pk); }
         for (int i = near.size() - 1; i >= 0; i--) { Entry e = near.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
@@ -517,6 +518,7 @@ public final class TempLedger {
           for (Entry e : batch) { var br = new Task.Break(e.pos); g.tasks.addFirst(br); if (g.tasks.remove(br)) continue; refused.add(e); g.attempts.fail(Attempts.Kind.BREAK, e.pos, g.tickCount, me, Attempts.Reason.NO_PATH, "the gate refused it again: " + Gate.LAST_WHY.getOrDefault(g.getUUID(), "-")); }
           if (!refused.isEmpty()) { batch.removeAll(refused); ClaudeMod.LOGGER.info("[Claude temp] setting off for {}: {} of his temporary blocks left standing, their digs refused again by the gate (no way to them): {} (TempLedger.leaving)", to.toShortString(), refused.size(), refused); }
           if (batch.isEmpty()) return false; }
+        if (pileFirst(g, level, batch, "setting off for " + to.toShortString(), "leaving")) return false; // (his pile on its clock: these seconds are its seconds; stage 2485)
         if (walkingNow) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (turned back for them, then on; the walk's path stopped too: the dropped walk's path kept him running east 12 more blocks while the break was "on")
         { var pk = new Task.Pickup(60); g.tempPickup = pk; g.tempPickupY = g.getBlockY(); g.tasks.addFirst(pk); }
         for (int i = batch.size() - 1; i >= 0; i--) { Entry e = batch.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
@@ -534,6 +536,23 @@ public final class TempLedger {
                 && Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty();
     }
 
+    /** What {@code takeS} seconds now cost of his piles: each pending pile of his here with its clock running and a chance left, its worth by the share of its spare time (what's on the clock less the run to it as his trip plan times it) those seconds are; no spare, all of it. 0: none on its clock. His blocks wait for the way back when they cost more than they're worth (rehearsed 12-16 03:52:12: "take them up now ~21 s" against "leave them for now ~60 s" with 96 s on his diamond set 110 off, the pillar he had just climbed taken down and built again, ~19 s; stage 2485). */
+    static double pileClockS(ClaudeEntity g, ServerLevel level, double takeS, StringBuilder said) {
+        double cost = 0; String dim = level.dimension().location().getPath();
+        for (DeathLog.Death d : DeathLog.of(g)) { if (!d.pending() || !d.dim.equals(dim) || d.loadedTicks >= 6000 || !level.isPositionEntityTicking(d.at)) continue;
+            var lg = TripPlan.leg(g, dim, g.blockPosition(), dim, d.at); double left = (6000 - d.loadedTicks) / 20.0; if (lg == null || left <= lg.lo()) continue; // (no chance of it either way: his run's plan has left it out)
+            double c = DeathLog.worthS(d.what) * Math.min(1, takeS / Math.max(1, left - lg.s())); cost += c;
+            said.append(", his things at ").append(d.at.toShortString()).append(" with ").append(Math.round(left)).append(" s on their clock, ~").append(Math.round(lg.s())).append(" s off: ~").append(Math.round(c)).append(" s of them for these ~").append(Math.round(takeS)).append(" s"); }
+        return cost;
+    }
+    /** His blocks wait while a pile of his is on its clock and the seconds they'd take cost more of it than they are litter till the way back: left for a minute, one line. */
+    static boolean pileFirst(ClaudeEntity g, ServerLevel level, java.util.Collection<Entry> batch, String when, String where) {
+        StringBuilder cs = new StringBuilder(); double clock = pileClockS(g, level, 1 + batch.size() * Weights.w("tidy.way_dig_s", 0.75), cs), litter = Weights.w("tidy.litter_s", 15) * batch.size();
+        if (clock <= litter) return false;
+        for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60;
+        ClaudeMod.LOGGER.info("[Claude temp] {}: {} of his temporary blocks left standing for now{}, against ~{} s of litter; weighed again in a minute (TempLedger.{})", when, batch.size(), cs, Math.round(litter), where);
+        return true;
+    }
     /** On a walk whose end is 48+ off (he's leaving here), fit for a detour, nothing hostile he knows of within 12: the walk-time tidy may ask. The user 12-11: "he's littering a bit": a 13-block cover tower at 29,71,-63 left when gear_up sent him 293 off (a zombie 3 off when he came down, and his idle tidy never got a turn after); leaving() takes only what's in reach. Stage 2103. */
     static boolean onFarWalk(ClaudeEntity g, ServerLevel level) {
         if (!g.onGround() || g.getHealth() < 14 || g.getFoodData().getFoodLevel() < 10 || g.planning || g.holdingNight() || g.holdingCover() || g.staying || book(g).isEmpty()) return false;
@@ -587,6 +606,7 @@ public final class TempLedger {
                 take += digS + holes * Weights.w("tidy.litter_s", 15);
                 dug = ", " + pl.digs() + " dig(s) on the way, " + holes + " of them new holes in the rock (litter of their own)"; } } }
           for (Entry e : batch) { BlockState s0 = level.getBlockState(e.pos); if (s0.requiresCorrectToolForDrops() && g.inventory.find(t -> t.isCorrectToolForDrops(s0)).isEmpty()) { Object[] nt = noToolWay(g, level, at); take += (double) nt[0]; risk += ", " + nt[2]; if ((boolean) nt[1]) lost = " (by hand, no pick: their drops lost)"; break; } } // (no tool for them: by hand or a pick first)
+          { StringBuilder cs = new StringBuilder(); take += pileClockS(g, level, walk + batch.size() * Weights.w("tidy.way_dig_s", 0.75), cs); risk += cs; } // (his pile on its clock: the time they take is its time)
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
           var later = Decide.Option.of("leave them for now", leave, "their worth and the litter; weighed again in a minute");
           if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; } }

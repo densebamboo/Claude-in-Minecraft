@@ -4506,10 +4506,9 @@ public final class ClaudeLife {
                     g.tasks.add(new Task.Pickup(40));
                 }
                 if (grab.runTo() != null) g.tasks.add(new Task.GoTo(grab.runTo(), 3.0)); // (the way back starts at the last valuable)
-                var clock = com.claudemod.entity.life.Clocks.pile(g, level);
+                String clockSaid = pileClockSaid(g, level, drops, spot);
                 nextPileNext(g, dimHere, spot);
-                return "going to get my stuff back (" + drops.size() + " stacks at " + spot.toShortString() + ")" + (viaMine ? " down my mine" : "") + ", keeping it"
-                        + (clock == null || clock.stacks() == 0 ? "" : " (" + com.claudemod.entity.life.Clocks.fmt(clock.left()) + " left on them" + (clock.ticking() ? "" : ", frozen while unloaded") + ", ~" + (int) Math.ceil(com.claudemod.entity.life.Clocks.eta(g.blockPosition(), spot)) + "s away)");
+                return "going to get my stuff back (" + drops.size() + " stacks at " + spot.toShortString() + ")" + (viaMine ? " down my mine" : "") + ", keeping it" + clockSaid;
             }
             case "return_drops": {
                 // After they die their stuff is at the death spot, not next to them; otherwise look around them.
@@ -7233,6 +7232,14 @@ public final class ClaudeLife {
         if (g.tickCount >= until || g.attempts.counters.getOrDefault("timeWaitDay", 0) != 1 || !dayHere(g.level())) return;
         g.attempts.counters.put("timeWait", g.tickCount); g.attempts.counters.put("timeWaitRefusals", 0);
         ClaudeMod.LOGGER.info("[Claude plan] the wait for daylight ends: it's day ({} s early, the night skipped); the held steps go again (ClaudeLife.timeWaitOver)", (until - g.tickCount) / 20);
+    }
+    /** The clock said with the run to a pile: that of the stacks the line names (his own among them, the youngest; out of sight, his death log's count for that pile), and the run as his trip plan times it. Clocks.pile reads every drop of his within 160 and keeps the youngest: his other pile's "4m58s left on them" said for the one with 1m53s, and "~27s away", a line at a sprint, beside his route's ~103 s in the same tick (rehearsed 12-16 03:51:58; stage 2485). Out of runSkill0: it is at the method size limit. */
+    static String pileClockSaid(ClaudeEntity g, ServerLevel level, List<net.minecraft.world.entity.item.ItemEntity> drops, BlockPos spot) {
+        String dim = level.dimension().location().getPath(); int left = drops.stream().filter(i -> ownDrop(g, i)).mapToInt(com.claudemod.entity.life.Clocks::left).max().orElse(-1);
+        if (left < 0) for (var d : com.claudemod.entity.life.DeathLog.of(g)) if (d.pending() && d.dim.equals(dim) && d.at.closerThan(spot, 8)) left = Math.max(left, 6000 - d.loadedTicks); // (none of his in sight there: the pile's clock as his death log has counted it)
+        if (left < 0) return "";
+        var lg = com.claudemod.entity.life.TripPlan.leg(g, dim, g.blockPosition(), dim, spot);
+        return " (" + com.claudemod.entity.life.Clocks.fmt(left) + " left on them" + (level.isPositionEntityTicking(spot) ? "" : ", frozen while unloaded") + ", ~" + (int) Math.ceil(lg == null ? com.claudemod.entity.life.Clocks.eta(g.blockPosition(), spot) : lg.s()) + "s away)";
     }
     /** His pile's despawn clock is running (him within its ticking range): the run to it comes before a food trip; hunger never kills on Normal, the pile goes in 5 min and often holds food itself (rehearsal 22:16 12-09: hunger 6, two beef walks of 55 blocks, 11 eyes back at ~285 s of 300; stage 1990). */
     static boolean pileOnItsClock(ClaudeEntity g) {
@@ -10745,6 +10752,7 @@ public final class ClaudeLife {
             if (ask.isEmpty() && rk0 != null && !rk0.first().isEmpty()) ClaudeMod.LOGGER.info("[Claude life] the portal on the run back to his pile: {} asked for and not got: on without (~{} s of risk as he is) (ClaudeLife.gearFirst)", String.join(", ", stepNames(rk0.first())), Math.round(rk0.goS()));
             if (!ask.isEmpty()) { runAsked(g, ask); g.skillQueue.addFirst(st); for (int i = ask.size() - 1; i >= 0; i--) g.skillQueue.addFirst(ask.get(i)); java.util.List<String> nm = stepNames(ask); ClaudeMod.LOGGER.info("[Claude life] the portal on the run back to his pile: the run's needs first, as he is now: {} ({}) (ClaudeLife.gearFirst)", String.join(", ", nm), rk0.why()); return "the run back to my things needs " + String.join(" and ", nm) + " first, then the portal (" + rk0.why() + ")"; }
             nookSay(g, "pileRunKit", "[Claude life] the portal on the run back to his pile: its needs are the run's (Decide.runKit), not the trip kit's (ClaudeLife.gearFirst)"); return null; } // (the rehearsal of live 02:19 12-06's pile: the run kit made, "through my portal for them", then "kit first (missing 22 cooked_cod)", 8 min fishing for a 25-block run whose pile held 17 cooked cod; stage 1927)
+        if (!hurt && !st.skill().equals("recover_drops") && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) { nookSay(g, "pileRunKit", "[Claude life] " + st.skill() + " ahead of the run back to his pile: its needs are the run's (Decide.runKit), not the trip kit's (ClaudeLife.gearFirst)"); return null; } // (every step of the run's prep, as the portal above: the trip kit's flint and steel went in front of the run's own strip_mine and took its ingot, no shield, "the pile keeps (other work first)"; rehearsed 12-16 03:43:18, stage 2483)
         if (!hurt && g.currentTask instanceof Task.FurnaceTake) return null; // a side job while his batch cooks: no new trip, and the food the kit wants is that batch (the side job's strip mine went "kit first: missing 12 cooked_beef", stage 876)
         boolean upTop = g.getBlockY() >= level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 4;
         boolean starvedKit = (upTop || g.getArmorValue() == 0 && !com.claudemod.director.ClaudeLife.dayHere(level)) && Kit.food(g) < 6; // (and down the mine with no armor: after a respawn he walked back down at night with no food, armor or torches inside the 10-minute gap and got cornered at 2 health) // up top with under 6 meals: checked every time (25 s after "shelter till first light" he walked to the mine through the once-a-minute gap)

@@ -11742,7 +11742,8 @@ public final class ClaudeBodyTest {
             case 2459: return RunStages.pole(stage, t, c, h, level, mock);
             case 2472: case 2481: return RunStages.turned(stage, t, c, h, level, mock);
             case 2477: return RunStages.cooks(stage, t, c, h, level, mock);
-            case 2478: return RunStages.errand(stage, t, c, h, level, mock);
+            case 2484: case 2485: case 2486: return RunStages.leg(stage, t, c, h, level, mock);
+            case 2478: case 2483: return RunStages.errand(stage, t, c, h, level, mock);
             case 2446: case 2447: case 2448: case 2449: return RunStages.run(stage, t, c, h, level, mock);
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
             case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: case 2475: case 2482: return CoverTest.st2413(stage, t, c, h, level, mock);
@@ -39160,7 +39161,7 @@ public final class ClaudeBodyTest {
         return true;
     }
 
-    /** Stage 1920 (live 00:17:22 12-06, World 18, his first portal: at the lava at y -55, 126 levels under his mine's mouth, "make_obsidian -> done: 19 obsidian on me", the Nether kit whole but for the two meals he ate making it: "kit.food (13 food points short of the trip's 259, 245 on him): as he is ~58 s (1 meal(s) short, found on the way); fish with a rod ~94 s; search for animals ~15 s (1 cows' worth): search for animals -> 2 cooked_beef", the roadmap's "NEXT: the Nether kit (missing 2 cooked_beef) -> gear_up", and he left the portal site: 90 s up his stairs, no cow for 350 blocks, salmon by hand, gold boots; 17 min on and no portal. A search for animals starts up top: its price held no way up from under ground, and none back). Here: 117 levels under the ground, one meal short of the trip, nothing to hunt in view: he goes as he is. The same up top, in the open: the search, as before. */
+    /** Stage 1920 (live 00:17:22 12-06, World 18, his first portal: at the lava at y -55, 126 levels under his mine's mouth, "make_obsidian -> done: 19 obsidian on me", the Nether kit whole but for the two meals he ate making it: "kit.food (13 food points short of the trip's 259, 245 on him): as he is ~58 s (1 meal(s) short, found on the way); fish with a rod ~94 s; search for animals ~15 s (1 cows' worth): search for animals -> 2 cooked_beef", the roadmap's "NEXT: the Nether kit (missing 2 cooked_beef) -> gear_up", and he left the portal site: 90 s up his stairs, no cow for 350 blocks, salmon by hand, gold boots; 17 min on and no portal. A search for animals starts up top: its price held no way up from under ground, and none back). Here: 117 levels under the ground, one meal short of the trip, nothing to hunt in view: he goes as he is. The same up top, in the open: the search priced with no way up, and as he is there too (one herd's search at the least, ~120 s for the one meal: Kit.searchS, stage 1032; it was a third of a search a cow's worth, the search the pick). */
     private static String[] s1920A;
     private static boolean st1920(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(21200, 80, 19700);
@@ -39197,7 +39198,8 @@ public final class ClaudeBodyTest {
             check(Integer.parseInt(a[0]) < 4 && sky4 >= 12, "set up: sky on him under the rock (" + a[0] + ") or none up top (" + sky4 + ")");
             check(sp > 0 && sp <= 21 && a[3].contains("search for animals ~"), "set up: one meal short of the trip and a search for animals priced, wanted: " + a[1] + " food points short, " + cut.apply(a[3]));
             check(a[2].equals("none"), "117 levels under the ground, one meal short of the trip, nothing to hunt in view: the kit's food is a trip up for " + a[2] + " (the search priced with no way up and none back down): " + cut.apply(a[3]));
-            check(fa4 != null && "search for animals".equals(pick4), "the same up top, in the open: the search for animals is no longer the pick (" + pick4 + "): " + cut.apply(said4));
+            check(said4.contains("search for animals ~") && !said4.contains("up from under ground"), "the same up top, in the open: the search not priced, or priced with a way up from under ground: " + cut.apply(said4));
+            check(fa4 == null, "the same up top, in the open, a meal short and nothing to hunt in view: a herd's search for the one meal (" + pick4 + "): " + cut.apply(said4));
             pass(stage, t, "117 under the ground and a meal short: as he is (" + cut.apply(a[3]) + "); in the open: " + pick4);
         }
         return true;

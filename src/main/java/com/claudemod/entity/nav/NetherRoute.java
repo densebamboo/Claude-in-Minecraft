@@ -80,21 +80,26 @@ public final class NetherRoute {
         return tp;
     }
 
-    /** Along his trail, from the cell of it nearest him to the cell nearest the goal: leg ends every 8 cells and at each height change of 2; null when it doesn't run from within 6 of him to within 8 of the goal, or has a gap. */
+    /** Along his trail by his own steps only, read as the trip plan reads it (TripPlan.trailReach, the one trail reader: his steps either way and the cuts between two of his passes, never across the seam of a death or a portal), from the cell of it nearest him (within 6): all the way where his steps come within 8 of the goal, else as far as the cell that leaves him the least to it, part way, the rest priced as ground off his roads. Leg ends every 8 cells and at each height change of 2; null when it takes him no nearer. It was read by index, nearest cell to nearest cell: World 21's trail is two walks, the cell by the portal (3803) and the cell by pile B (3797) had his death's 118-block jump between them, "a gap", null with no line, and the walk was a search through rock, ~103 s against the plan's ~57 s (rehearsed 12-16 03:51:58; stage 2484). */
+    private static int seamSaid = -100000;
     static Plan trail(ClaudeEntity g, BlockPos from, BlockPos to) {
         long t0 = System.nanoTime(); List<BlockPos> tr = Route.wayBack(g, Integer.MAX_VALUE); if (tr.size() < 2) return null;
         int ia = -1, ib = -1; double da = Double.MAX_VALUE, db = Double.MAX_VALUE;
         for (int i = 0; i < tr.size(); i++) { BlockPos q = tr.get(i); double a = q.distSqr(from), b = q.distSqr(to); if (a < da) { da = a; ia = i; } if (b < db) { db = b; ib = i; } }
-        if (da > 36 || db > 64 || ia == ib) return null;
-        int step = ia < ib ? 1 : -1, climb = 0, since = 0; double s = Math.sqrt(da) * WALK; List<BlockPos> legs = new ArrayList<>(); BlockPos prev = tr.get(ia), lastEnd = prev;
-        for (int i = ia + step; i != ib + step; i += step) {
-            BlockPos q = tr.get(i); double d = Math.sqrt(prev.distSqr(q)); if (d > 4) return null; // (a gap: the trail isn't one walk there)
-            s += d * WALK + Math.max(0, q.getY() - prev.getY()) * 0.5; climb += Math.max(0, q.getY() - prev.getY());
-            if (++since >= 8 || i == ib || Math.abs(q.getY() - lastEnd.getY()) >= 2) { legs.add(q); lastEnd = q; since = 0; }
-            prev = q;
-        }
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: along his trail, {} cells, {} legs, ~{} s (the straight sprint ~{} s) (NetherRoute.trail)", from.toShortString(), to.toShortString(), Math.abs(ib - ia), legs.size(), (int) s, (int) h(from.getX(), from.getY(), from.getZ(), to));
-        return new Plan(legs, false, s, 0, 0, climb, 0, (System.nanoTime() - t0) / 1000000);
+        if (da > 36 || ia == ib) return null;
+        Map<BlockPos, Double> dist = new HashMap<>(); Map<BlockPos, BlockPos> prev = new HashMap<>(); com.claudemod.entity.life.TripPlan.trailReach(g, com.claudemod.entity.life.PortalMap.dim(g.level()), tr, ia, dist, prev);
+        boolean whole = dist.keySet().stream().anyMatch(q -> q.distSqr(to) <= 64); double off = offRoad(g), ev = Double.MAX_VALUE; BlockPos end = null; // (his steps come to the goal: all the way on them, as the plan's leg, never off them through ground nobody has seen)
+        for (var e : dist.entrySet()) { BlockPos q = e.getKey(); if (whole && q.distSqr(to) > 64) continue; double v = e.getValue() + h(q.getX(), q.getY(), q.getZ(), to) * off; if (v < ev) { ev = v; end = q; } } // (where he leaves his trail: the cell his steps and the ground off them make quickest)
+        if (db <= 64 && !whole && (g.tickCount - seamSaid > 600 || g.tickCount < seamSaid)) { seamSaid = g.tickCount; int st = ia < ib ? 1 : -1, k = ia; while (k != ib && tr.get(k).distSqr(tr.get(k + st)) <= 16) k += st; // (said once in 30 s: every plan of the walk reads it)
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his trail comes within {} of the goal at {}, not by his own steps from here: {}; along it as far as {} (NetherRoute.trail)", from.toShortString(), to.toShortString(), (int) Math.sqrt(db), tr.get(ib).toShortString(), k == ib ? "no step of his joins the two walks" : "a seam at " + tr.get(k).toShortString() + " -> " + tr.get(k + st).toShortString() + ", " + (int) Math.sqrt(tr.get(k).distSqr(tr.get(k + st))) + " apart (his death or a portal between two walks)", end == null || end.equals(tr.get(ia)) ? "nowhere: no nearer by it" : end.toShortString() + ", " + (int) Math.sqrt(end.distSqr(to)) + " off the goal"); }
+        if (end == null || end.equals(tr.get(ia))) return null;
+        List<BlockPos> path = new ArrayList<>(); for (BlockPos q = end; ; q = prev.get(q)) { path.add(q); if (q.equals(tr.get(ia))) break; } java.util.Collections.reverse(path);
+        int climb = 0, since = 0; double s = Math.sqrt(da) * WALK + dist.get(end) + (whole ? 0 : h(end.getX(), end.getY(), end.getZ(), to) * off); List<BlockPos> legs = new ArrayList<>(); BlockPos at = path.get(0), lastEnd = at;
+        for (int i = 1; i < path.size(); i++) { BlockPos q = path.get(i); climb += Math.max(0, q.getY() - at.getY());
+            if (++since >= 8 || i == path.size() - 1 || Math.abs(q.getY() - lastEnd.getY()) >= 2) { legs.add(q); lastEnd = q; since = 0; }
+            at = q; }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: along his trail, {} cells, {} legs, ~{} s{} (the straight sprint ~{} s; {} ms) (NetherRoute.trail)", from.toShortString(), to.toShortString(), path.size() - 1, legs.size(), (int) s, whole ? "" : ", part way: to " + end.toShortString() + ", the " + (int) Math.sqrt(end.distSqr(to)) + " past it as ground off his roads", (int) h(from.getX(), from.getY(), from.getZ(), to), (System.nanoTime() - t0) / 1000000);
+        return new Plan(legs, !whole, s, 0, 0, climb, 0, (System.nanoTime() - t0) / 1000000);
     }
 
     /** Along his highways on record (PortalMap segments, kept over restarts): onto the one he's by, along them and across their joins (the turn, a staircase), off by the goal; null when he or the goal isn't by one. */

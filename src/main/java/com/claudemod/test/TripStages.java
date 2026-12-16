@@ -17,6 +17,11 @@ final class TripStages {
         switch (stage[0]) {
             case 2398: return st2398(stage, t, c, h, level, mock);
             case 2399: return st2399(stage, t, c, h, level, mock);
+            case 2460: return st2460(stage, t, c, h, level, mock);
+            case 2461: return st2461(stage, t, c, h, level, mock);
+            case 2462: return st2462(stage, t, c, h, level, mock);
+            case 2463: return st2463(stage, t, c, h, level, mock);
+            case 2464: return st2464(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -33,10 +38,10 @@ final class TripStages {
         BlockPos back = h.absolutePos(new BlockPos(2, 2, 2)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c);
     }
 
-    /** Stage 2398 (Day to Day 12-15: cb35f825's re-aim and leg timing sat below ClaudeLife.tick's Nether branch, which returns first, so neither ran in the Nether, where World 21's two piles are; 2393-2397 all ran with him in the overworld): stage 2397 in the Nether. Two piles of his down a Nether corridor, 20 either side, A's items 40 s from their end, B's 300 s; his run starts for A, then he's held where he stands: the run re-aimed for B before A's clock is out, with B sure. Then let go: he walks to B, that leg timed against its estimate, B picked up, and no next stop (A's gone). */
+    /** Stage 2398 (Day to Day 12-15: cb35f825's re-aim and leg timing sat below ClaudeLife.tick's Nether branch, which returns first, so neither ran in the Nether, where World 21's two piles are; 2393-2397 all ran with him in the overworld): stage 2397 in the Nether. Two piles of his down a Nether corridor, 60 either side, A's items 40 s from their end, B's 300 s; his run starts for A, then he's held where he stands: the run re-aimed for B before A's clock is out, with B sure. Then let go: he walks to B, that leg timed against its estimate, B picked up, and no next stop (A's gone). */
     private static boolean st2398(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-        BlockPos o = new BlockPos(3000, 100, 3000), a = o.offset(20, 0, 0), b = o.offset(-20, 0, 0); // (20 either side: unknown Nether ground is priced ~5x the straight line with a pick, NetherRoute.offRoad)
+        BlockPos o = new BlockPos(3000, 100, 3000), a = o.offset(60, 0, 0), b = o.offset(-60, 0, 0); // (60 either side: priced exactly, a pile 20 off is unmakeable only in its last 2 s, inside the 5 s between re-aims)
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s98Aim = -1; s98Free = -1; s98First = ""; s98Why = ""; s98Legs = -1; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -5; cx <= 5; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0)); // (renewed: both piles loaded and ticking, as by him live)
@@ -103,4 +108,163 @@ final class TripStages {
         return true;
     }
     private static int s99T0 = -1;
+
+    /** An open strip of stone in the test arena, {@code x0..x1} along x, 5 wide, 3 high. */
+    static void strip(ServerLevel level, BlockPos o, int x0, int x1) {
+        for (int x = x0; x <= x1; x++) for (int z = -2; z <= 2; z++) { level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+    }
+    static void deaths(ClaudeEntity c, String dim, BlockPos... at) {
+        try { var kd = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); kd.setAccessible(true);
+            long k = 1; for (BlockPos p : at) com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance(dim, p, k++, "diamond_chestplate, diamond_leggings, diamond_helmet, diamond_boots", "pending", 0)); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+    }
+    static boolean has(ClaudeEntity c, net.minecraft.world.item.Item it) { if (c.getInventory().countItem(it) > 0) return true; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (c.getItemBySlot(sl).is(it)) return true; return false; }
+
+    /** Stage 2460 (Day to Day 12-15: a flat 5 s margin left a pile 2 off with 4 s on it out as "no chance": he could turn his back on diamond armor at his feet): his diamond chestplate 2 off with 4 s on its clock, his leggings 20 off the other way with 300 s. The plan takes the chestplate first, a sure thing, and he has both. */
+    private static boolean st2460(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(2, 0, 0), b = o.offset(-20, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s60First = ""; s60T0 = -1; s60A = -1; s60B = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { strip(level, o, -24, 6); level.setDayTime(6000);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+            for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(10); it.lifespan = p.equals(a) ? 20 + 80 : 6000; level.addFreshEntity(it); } // (A: 4 s left at the plan, 20 ticks from now)
+            deaths(c, "overworld", a, b); }
+        if (t[0] < 40) return true;
+        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; } // (held till the plan)
+        if (t[0] == 60) { var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, level); var p = com.claudemod.entity.life.TripPlan.current(c);
+            s60First = d0 == null ? "none" : d0.at.toShortString(); s60Chance = p == null || p.chance().length == 0 ? 0 : p.chance()[0]; s60Table = p == null ? "no plan" : p.table().replace('\n', '|');
+            c.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s60T0 = t[0]; }
+        if (s60A < 0 && has(c, Items.DIAMOND_CHESTPLATE)) s60A = t[0]; if (s60B < 0 && has(c, Items.DIAMOND_LEGGINGS)) s60B = t[0];
+        if (s60A > 0 && s60B > 0 || t[0] > s60T0 + 20 * 40) {
+            String why = String.format("first %s (A %s, B %s), its chance %.0f%%; chestplate %s, leggings %s; plan %s", s60First, a.toShortString(), b.toShortString(), 100 * s60Chance, s60A > 0 ? String.format("taken at %.1f s", (s60A - s60T0) / 20.0) : "lost", s60B > 0 ? String.format("taken at %.1f s", (s60B - s60T0) / 20.0) : "not taken", s60Table);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) it.discard();
+            check(s60First.equals(a.toShortString()) && s60Chance >= 0.9, "his chestplate 2 off with 4 s on it not his sure first stop: " + why);
+            check(s60A > 0, "his chestplate at his feet lost: " + why);
+            check(s60B > 0, "his leggings not taken in 40 s: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2461 (Day to Day 12-15: Nether ground priced ~4x too slow where he has seen it open; 2398's leg down an open corridor priced 18 s, walked in 4.0): a Nether corridor he has looked down, his piles 30 off either way: the plan's first leg priced by his own route over what he sees, within half of what it takes him. */
+    private static boolean st2461(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(3400, 100, 3400), a = o.offset(30, 0, 0), b = o.offset(-30, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s61T0 = -1; s61At = -1; s61Est = ""; s61Go = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -3; cx <= 3; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { netherBox(nl, o, -34, 34, -2, 2);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) m.discard();
+            for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(nl, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it); }
+            deaths(c, "the_nether", a, b); }
+        if (t[0] < 40) return true;
+        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); if (t[0] == 55) { c.setYRot(-90f); com.claudemod.entity.life.FarSight.lookAllRound(c, nl); } return true; } // (held; a look round down the corridor as he arrives)
+        if (t[0] == 60) { com.claudemod.entity.life.TripPlan.firstPile(c, nl); var p = com.claudemod.entity.life.TripPlan.current(c);
+            if (p != null && !p.order().isEmpty()) { var l = p.legs().get(0); s61Go = p.order().get(0).at(); s61S = l.s(); s61Lo = l.lo(); s61Hi = l.hi(); s61Est = p.table().replace('\n', '|'); }
+            c.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s61T0 = t[0]; }
+        if (s61Go != null && s61At < 0 && c.level() == nl && c.position().distanceToSqr(s61Go.getX() + 0.5, s61Go.getY(), s61Go.getZ() + 0.5) <= 2.5 * 2.5) s61At = t[0];
+        if (s61At > 0 || t[0] > s61T0 + 20 * 60) {
+            double took = s61At > 0 ? (s61At - s61T0) / 20.0 : -1;
+            String why = String.format("first leg to %s priced %.1f s [%.1f-%.1f], took %s; plan %s", s61Go == null ? "-" : s61Go.toShortString(), s61S, s61Lo, s61Hi, took < 0 ? "not there in 60 s" : String.format("%.1f s (%+.0f%%)", took, 100 * (s61S - took) / took), s61Est);
+            boolean inNether = c.level() == nl; home(c, h, level); com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80))) it.discard();
+            check(inNether && took > 0, "his first pile down the corridor not reached in 60 s: " + why);
+            check(Math.abs(s61S - took) <= 0.5 * took && took >= s61Lo && took <= s61Hi, "the leg down an open corridor he has seen priced off what he took (over half out, or outside its own range): " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2462 (Day to Day 12-15: the idle pickup's sweep went nearest first, 20 the other way, for a pile his run's plan had dropped): his chestplate 12 off with 300 s on it, his leggings 22 the other way with 11 s. The plan: the leggings first. His sweep of his own things goes in the plan's order, and the leggings are his. */
+    private static boolean st2462(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(12, 0, 0), b = o.offset(-22, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s62GoAt = null; s62T0 = -1; s62A = -1; s62B = -1; s62Go = ""; s62First = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { strip(level, o, -26, 16); level.setDayTime(6000);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+            for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(10); it.lifespan = p.equals(a) ? 6000 : 20 + 220; level.addFreshEntity(it); } // (B: 11 s left at the plan)
+            deaths(c, "overworld", a, b); }
+        if (t[0] < 40) return true;
+        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] == 60) { var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, level); s62First = d0 == null ? "none" : d0.at.toShortString(); var p = com.claudemod.entity.life.TripPlan.current(c); s62Table = p == null ? "no plan" : p.table().replace('\n', '|');
+            com.claudemod.director.ClaudeLife.ownAgain(c, level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(30))); // (his own, as DeathLog.tick marks them a few seconds in)
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("fetchOwnDrops", ClaudeEntity.class, ServerLevel.class); m.setAccessible(true); m.invoke(null, c, level); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+            for (var q : c.tasks) if (q instanceof com.claudemod.entity.life.Task.GoTo go) { s62Go = go.pos().toShortString(); s62GoAt = go.pos(); break; }
+            s62T0 = t[0]; }
+        if (s62A < 0 && has(c, Items.DIAMOND_CHESTPLATE)) s62A = t[0]; if (s62B < 0 && has(c, Items.DIAMOND_LEGGINGS)) s62B = t[0];
+        boolean bGone = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(b).inflate(3), i -> i.getItem().is(Items.DIAMOND_LEGGINGS)).isEmpty();
+        if (s62A > 0 && s62B > 0 || bGone && s62B < 0 || t[0] > s62T0 + 20 * 40) {
+            String why = String.format("plan's first %s (A %s, B %s); the sweep's first walk to %s; leggings %s, chestplate %s; plan %s", s62First, a.toShortString(), b.toShortString(), s62Go.isEmpty() ? "none" : s62Go, s62B > 0 ? String.format("taken at %.1f s", (s62B - s62T0) / 20.0) : "lost", s62A > 0 ? String.format("taken at %.1f s", (s62A - s62T0) / 20.0) : "not taken", s62Table);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) it.discard();
+            check(s62First.equals(b.toShortString()), "setup: the plan didn't put the leggings with 11 s first: " + why);
+            check(s62GoAt != null && s62GoAt.distSqr(b) <= 2 * 2, "his sweep's first walk not to the plan's first pile: " + why);
+            check(s62B > 0, "the leggings lost to the sweep's order: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static BlockPos s62GoAt; private static String s62First = "", s62Go = "", s62Table = ""; private static int s62T0 = -1, s62A = -1, s62B = -1;
+
+    /** Stage 2463 (Day to Day 12-15: in the Nether with a pick and cobble but no wood, recover_drops asked for a stone sword it couldn't make, round and round, and never went): his pile 20 off down a Nether corridor, no sword, no stick or wood on him: he decides once and goes as he is, and has it. */
+    private static boolean st2463(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(3600, 100, 3600), a = o.offset(20, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s63T0 = -1; s63A = -1; s63Sword = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { netherBox(nl, o, -4, 24, -2, 2);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); // (no sword, no stick, no wood)
+            for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            var it = new net.minecraft.world.entity.item.ItemEntity(nl, a.getX() + 0.5, a.getY(), a.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it);
+            deaths(c, "the_nether", a); }
+        if (t[0] < 40) return true;
+        if (t[0] < 60) { c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] == 60) { c.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s63T0 = t[0]; }
+        if (s63A < 0 && has(c, Items.DIAMOND_CHESTPLATE)) s63A = t[0];
+        if (s63T0 > 0 && s63Sword.isEmpty()) { var q = c.skillQueue.stream().filter(s -> s.target().equals("stone_sword") || s.target().equals("logs")).findFirst().orElse(null); if (q != null) s63Sword = q.skill() + " " + q.target() + " queued at " + (t[0] - s63T0) / 20 + " s"; else if (c.lastSkillLine != null && c.lastSkillLine.contains("stone sword")) s63Sword = "\"" + c.lastSkillLine + "\""; }
+        if (s63A > 0 && t[0] > s63A + 20 * 10 || t[0] > s63T0 + 20 * 40) { // (10 s on after the pickup: what he queues after it counts too)
+            String why = String.format("in %s: the chestplate %s; a sword he can't make: %s; queue %s, last %s", c.level().dimension().location().getPath(), s63A > 0 ? String.format("taken at %.1f s", (s63A - s63T0) / 20.0) : "not taken in 40 s", s63Sword.isEmpty() ? "never asked for" : s63Sword, c.skillQueue, c.lastSkillLine);
+            boolean inNether = c.level() == nl; home(c, h, level); com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(60))) it.discard();
+            check(inNether && s63A > 0, "no sword and no wood in the Nether: his pile 20 off not taken in 40 s: " + why);
+            check(s63Sword.isEmpty(), "no wood in the Nether: a stone sword or a log run asked for all the same: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    /** Stage 2464 (Day to Day 12-15: "after the last pile there's no leg home"): two piles of his 20 off either way, the same worth and clocks, his storage chest 40 off east. The run ends at his chest, so it ends with the pile nearer home: west first, then east, and the plan shows the leg home. */
+    private static boolean st2464(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(20, 0, 0), b = o.offset(-20, 0, 0), chest = o.offset(40, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 3; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 40) { strip(level, o, -24, 44); level.setDayTime(6000); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.storageChests.clear(); c.storageChests.add(chest);
+            for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); it.setPickUpDelay(32767); it.lifespan = 6000; level.addFreshEntity(it); }
+            deaths(c, "overworld", a, b); }
+        if (t[0] < 40) return true;
+        c.tasks.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); // (held at the middle: the two piles alike from him)
+        if (t[0] < 60) return true;
+        var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, level); var p = com.claudemod.entity.life.TripPlan.current(c);
+        String order = p == null ? "none" : String.join(", ", p.order().stream().map(s -> s.at().toShortString()).toList()), table = p == null ? "no plan" : p.table().replace('\n', '|');
+        String why = String.format("first %s (east %s, west %s, his chest %s east); order %s; plan %s", d0 == null ? "none" : d0.at.toShortString(), a.toShortString(), b.toShortString(), chest.toShortString(), order, table);
+        c.storageChests.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setBlock(chest, Blocks.AIR.defaultBlockState(), 2);
+        for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) it.discard();
+        check(d0 != null && d0.at.equals(b), "the run doesn't end with the pile nearer his chest (west first, then east): " + why);
+        check(table.contains("then home"), "no leg home in the plan: " + why);
+        pass(stage, t, why);
+        return true;
+    }
+    private static int s63T0 = -1, s63A = -1; private static String s63Sword = "";
+    private static BlockPos s61Go; private static double s61S, s61Lo, s61Hi; private static int s61T0 = -1, s61At = -1; private static String s61Est = "";
+    private static String s60First = "", s60Table = ""; private static double s60Chance; private static int s60T0 = -1, s60A = -1, s60B = -1;
 }

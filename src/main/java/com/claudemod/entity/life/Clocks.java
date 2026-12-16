@@ -102,7 +102,9 @@ public final class Clocks {
     }
 
     /** A pile of his he can get to before it despawns (the idle pickup and the hole's break-out read this, as recover_drops does). */
-    public static boolean canMake(ClaudeEntity g, ItemEntity i) { return left(i) / 20.0 >= eta(g.blockPosition(), i.blockPosition()) + MARGIN; }
+    public static boolean canMake(ClaudeEntity g, ItemEntity i) { double e = eta(g.blockPosition(), i.blockPosition()); return left(i) / 20.0 >= e + margin(e); }
+    /** The margin a run of {@code etaS} needs to be an even chance or better: its own range (TripPlan's ground lo-hi) to its middle. A flat 5 s turned him from a pile 2 off with 4 s left (Day to Day 12-15; stage 2460). */
+    public static double margin(double etaS) { return etaS * ((Weights.w("trip.ground_lo", 0.6) + Weights.w("trip.ground_hi", 1.7)) / 2 - 1); }
 
     /**
      * The drop race, for recover_drops: null when he can make it (or the clock is frozen till he's near), else the step's "done:"
@@ -113,7 +115,7 @@ public final class Clocks {
         if (p == null || p.stacks() == 0) return null; // no clock of his on it: recover_drops' own look decides
         StringBuilder nb = new StringBuilder(); double eta = p.ticking() ? reachS(g, level, spot, nb) : eta(g.blockPosition(), spot); String needs = nb.toString();
         double runOnClock = p.ticking() ? eta : Math.min(eta, 128 * 1.25 / SPRINT); // ponytail: a frozen pile starts aging when its chunk ticks again, taken as the last 128 blocks of the run
-        if (p.left() / 20.0 >= runOnClock + MARGIN) return null;
+        if (p.left() / 20.0 >= runOnClock + margin(runOnClock)) return null;
         ClaudeMod.LOGGER.info("[Claude life] his drops at {}: {} left on them, getting to them ~{}s (the run{}): gone before he gets there (Clocks.race)", spot.toShortString(), fmt(p.left()), (int) eta, needs);
         com.claudemod.director.ClaudeChat.say(player, "my stuff despawns in " + fmt(p.left()) + " and it's ~" + (int) Math.ceil(eta) + "s to get to it" + (needs.isEmpty() ? "" : " (the run" + needs + ")") + ", it'll be gone before i get there", "drop race");
         return "done: my things at " + spot.toShortString() + " despawn in " + fmt(p.left()) + " and getting to them is ~" + (int) Math.ceil(eta) + "s (the run" + needs + "): gone before I get there, leaving them";

@@ -1941,7 +1941,9 @@ public final class ClaudeLife {
         mine.removeIf(i -> !com.claudemod.entity.life.Clocks.canMake(g, i)); // (a pile with less time on it than the run is not run for)
         if (mine.isEmpty() || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(12), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return false;
         if (carryWorth(g, mine) == 0) { Integer said = g.attempts.counters.get("ownDropsNoRoom"); if (said == null || g.tickCount - said > 20 * 60) { g.attempts.counters.put("ownDropsNoRoom", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his own stuff lying at {} ({} piles): nothing of it he has room for or would swap for, left (ClaudeLife.fetchOwnDrops)", mine.get(0).blockPosition().toShortString(), mine.size()); } return false; } // (a full pack walked to a pile and refused it, D2D review 130223-73; stage 1624)
-        mine.sort(Comparator.comparingDouble(i -> i.distanceToSqr(g)));
+        { int n0 = mine.size(); mine.removeIf(i -> com.claudemod.entity.life.TripPlan.rank(g, i) < 0); if (mine.size() < n0) { Integer said = g.attempts.counters.get("ownDropsLeftOut"); if (said == null || g.tickCount - said > 20 * 60 || g.tickCount < said) { g.attempts.counters.put("ownDropsLeftOut", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} stack(s) of his own left lying: at a pile his run's plan left out ({}) (ClaudeLife.fetchOwnDrops)", n0 - mine.size(), com.claudemod.entity.life.TripPlan.current(g) == null ? "" : String.join("; ", com.claudemod.entity.life.TripPlan.current(g).left().values())); } }
+          if (mine.isEmpty()) return false; }
+        mine.sort(Comparator.comparingInt((net.minecraft.world.entity.item.ItemEntity i) -> com.claudemod.entity.life.TripPlan.rank(g, i)).thenComparingDouble(i -> i.distanceToSqr(g))); // (his run's plan's order first, then the nearest: nearest-first went 20 the other way for a pile the plan had dropped, stage 2462)
         for (var i : mine.subList(0, Math.min(8, mine.size()))) { g.tasks.add(new Task.GoTo(i.blockPosition(), 1.0)); g.tasks.add(new Task.Pickup(40)); }
         ClaudeMod.LOGGER.info("[Claude life] his own stuff lying at {}: picking it up ({} piles)", mine.get(0).blockPosition().toShortString(), mine.size());
         return true;
@@ -4442,7 +4444,7 @@ public final class ClaudeLife {
                     double best = Double.MAX_VALUE;
                     for (var it : ownDropsNear(g, level, 160)) {
                         String id = BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath();
-                        if (!(id.equals("raw_iron") || id.startsWith("iron_") || id.contains("diamond"))) continue;
+                        if (!(id.equals("raw_iron") || id.startsWith("iron_") || id.contains("diamond")) || com.claudemod.entity.life.TripPlan.rank(g, it) < 0) continue; // (not at a pile his run's plan left out)
                         double dd = it.distanceToSqr(g);
                         if (dd < best) { best = dd; spot0 = it.blockPosition(); }
                     }
@@ -7389,13 +7391,16 @@ public final class ClaudeLife {
             var b = box.get(0); String id = BuiltInRegistries.ITEM.getKey(b.item()).getPath();
             double fetchS = Math.max(0, b.dist() + Math.sqrt(b.pos().distSqr(spot)) - Math.sqrt(g.blockPosition().distSqr(spot))) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("recovery.chest_s", 2); // (its detour off the way there, and the chest opened)
             ClaudeMod.LOGGER.info("[Claude decide] his pile at {}{}: no proper weapon on him, his {} in his chest at {} ~{} s off the way against ~{} s its clock spares: {} (ClaudeLife.pileArm)", spot.toShortString(), dark ? " in a dark cave" : "", id, b.pos().toShortString(), (int) fetchS, spare == Double.MAX_VALUE ? "all" : (int) spare, spare >= fetchS ? "it first" : "no time for it");
-            if (spare >= fetchS) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", id, 1)); return "going back for my things at " + spot.toShortString() + " with nothing to fight with: my " + id.replace('_', ' ') + " out of my chest first"; }
+            if (spare >= fetchS) { g.attempts.counters.put("pileArm" + spot.asLong(), g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", id, 1)); return "going back for my things at " + spot.toShortString() + " with nothing to fight with: my " + id.replace('_', ' ') + " out of my chest first"; }
         }
         if (haveFor(g, level, Items.COBBLESTONE) + haveFor(g, level, Items.COBBLED_DEEPSLATE) < 2) return null; // (nothing to make its blade from)
         boolean quick = g.inventory.count(x -> x.is(Items.STICK) || x.is(ItemTags.PLANKS) || x.is(ItemTags.LOGS)) > 0 && g.inventory.count(x -> x.is(Items.COBBLESTONE) || x.is(Items.COBBLED_DEEPSLATE)) >= 2; // (its handle and head on him: a few seconds at a table; else a trip for them)
+        String best0 = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); { double bd = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var x = g.inventory.items.getItem(i); double d = com.claudemod.entity.goals.WorkGoal.weaponDamage(x) * com.claudemod.entity.goals.WorkGoal.weaponSpeed(x); if (!x.isEmpty() && d > bd) { bd = d; best0 = BuiltInRegistries.ITEM.getKey(x.getItem()).getPath(); } } }
+        if (!quick && !level.dimensionType().natural()) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: no proper weapon on him, and no stick or wood on him for a stone sword's handle, none growing here but in this world's forests: going as he is, with his {} (ClaudeLife.pileArm)", spot.toShortString(), best0); return null; } // (the 40 s trip for a stick is the overworld's trees: in the Nether it queued a sword that couldn't be made, round and round, stage 2463)
+        { Integer asked = g.attempts.counters.get("pileArm" + spot.asLong()); if (asked != null && g.tickCount >= asked && g.tickCount - asked < 20 * 300) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: a weapon asked for {} s ago and still none on him: going as he is, with his {} (ClaudeLife.pileArm)", spot.toShortString(), (g.tickCount - asked) / 20, best0); return null; } } // (decided once a run: the same ask again is the loop, stage 2463)
         double swordS = com.claudemod.entity.life.Weights.w(quick ? "recovery.sword_quick_s" : "recovery.pick_s", quick ? 6 : 40);
         if (spare < swordS) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: no proper weapon on him, a stone sword first ~{} s ({}) against ~{} s its clock spares after the way there: going as he is (ClaudeLife.pileArm)", spot.toShortString(), (int) swordS, quick ? "its stick and cobble on him" : "a trip for its stick or cobble", (int) spare); return null; }
-        g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", "stone_sword", 1));
+        g.attempts.counters.put("pileArm" + spot.asLong(), g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", "stone_sword", 1));
         ClaudeMod.LOGGER.info("[Claude life] his drops at {}: no proper weapon on him ({} mob(s) seen there{}): stone_sword first (ClaudeLife recover_drops)", spot.toShortString(), seen, dark ? ", a dark cave" : "");
         return "going back for my things at " + spot.toShortString() + " with nothing to fight with: making a stone sword first";
     }

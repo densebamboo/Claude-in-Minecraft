@@ -40,6 +40,7 @@ public final class NetherRoute {
     static final int BUDGET = 12000;   // nodes expanded per plan (nether.route_budget)
     public static boolean capped;      // (his own walks, WorkGoal.routeOut: the search stops at nether.route_ms once it has a part-way end, the rest planned from there; LagWatch live 12:58-13:09 11-10, a 12001-node search held the whole server 4-7 s every ~30 s; stage 1430)
     public static int testBudget = 0;  // (a stage cuts it to make the budget run out on a small map)
+    static boolean pricing;            // (TripPlan's legs: the search's own seconds read off it, quiet, capped at trip.route_ms, none of his walk's state touched: priceSeen)
     static final double WALK = 1 / 5.6, CLIMB = 0.9, DESCEND = 0.35, PUT = 0.6, LAVA_RISK = 2.5, SHORE_RISK = 0.8;
 
     /** The plan: leg ends (feet cells), whether it stops short of the goal (the land past it not loaded), its cost in seconds, and what it does. */
@@ -63,6 +64,16 @@ public final class NetherRoute {
         return sp;
     }
 
+    /** A leg's seconds as his own search walks the land he has seen (cells he hasn't seen read as netherrack, dug), the rest past where it stops (unloaded land, or its time cap) at h x offRoad: {seconds, 1 if some of it is that rest}; null when it finds no way. Quiet, capped at trip.route_ms, none of his walk's own state touched: TripPlan's legs (Day to Day 12-15: 18 s priced, 4.0 s walked, down an open corridor he'd seen; stage 2461). */
+    public static double[] priceSeen(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to) {
+        boolean p0 = pricing; pricing = true;
+        try { Plan sp = searchOnce(g, level, from, to, false); if (sp == null || sp == RETRY) return null;
+            if (!sp.partial() || sp.legs().isEmpty()) return new double[] {sp.seconds(), 0};
+            BlockPos e = sp.legs().get(sp.legs().size() - 1); return new double[] {sp.seconds() + h(e.getX(), e.getY(), e.getZ(), to) * offRoad(g), 1}; }
+        finally { pricing = p0; }
+    }
+    /** His highways' way from a to b in seconds (onto any of his roads), or infinity: none. */
+    public static double highwayS(ClaudeEntity g, BlockPos from, BlockPos to) { Plan hw = highway(g, from, to, false, true); return hw == null ? Double.POSITIVE_INFINITY : hw.seconds(); }
     /** His own ways there: his trail, or his highways on record (onto one within reach), the cheaper; null when neither runs there. FortressScout.travel prices it with the walk, bridge and bore. */
     public static Plan road(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to) {
         Plan tp = trail(g, from, to), hp = highway(g, from, to, true); if (hp == null) hp = ontoHighway(g, level, from, to); if (tp == null || hp != null && hp.seconds() < tp.seconds()) tp = hp; // (his highways on record outlive a restart; his trail doesn't: D2D 22:50, the user "he's not using the highway for pathing"; stage 925)
@@ -174,7 +185,7 @@ public final class NetherRoute {
     }
     private static Plan searchOnce(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, boolean entering) {
         long t0 = System.nanoTime();
-        com.claudemod.entity.life.FarSight.lookAllRound(g, level); // (a look all round first: the way is planned over what he sees)
+        if (!pricing) com.claudemod.entity.life.FarSight.lookAllRound(g, level); // (a look all round first: the way is planned over what he sees)
         Reader r = new Reader(g, level); r.to = to; r.entering = entering;
         PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f));
         Map<Long, Double> best = new HashMap<>();
@@ -183,13 +194,13 @@ public final class NetherRoute {
         open.add(start); best.put(key(start.x, start.y, start.z), 0.0);
         Node near = start; double nearH = start.f + Math.abs(start.y - to.getY()) * WALK; int expanded = 0; boolean edge = false;
         int budget = testBudget > 0 ? testBudget : (int) com.claudemod.entity.life.Weights.w("nether.route_budget", BUDGET);
-        long capNs = capped ? (long) (com.claudemod.entity.life.Weights.w("nether.route_ms", 200) * 1e6) : Long.MAX_VALUE; boolean outOfTime = false;
+        long capNs = pricing ? (long) (com.claudemod.entity.life.Weights.w("trip.route_ms", 20) * 1e6) : capped ? (long) (com.claudemod.entity.life.Weights.w("nether.route_ms", 200) * 1e6) : Long.MAX_VALUE; boolean outOfTime = false;
         while (!open.isEmpty() && expanded++ < budget) {
-            if ((expanded & 63) == 0 && System.nanoTime() - t0 > capNs && stepNearer(near, start, from, to)) { outOfTime = true; break; } // (a part-way end a step nearer, across or in height, in hand: no more thinking in this tick; waiting for one 12 nearer held it 2.4 s in stage 1430. With none, on to the budget as before: a "no way" there sent him boring)
+            if ((expanded & (pricing ? 7 : 63)) == 0 && System.nanoTime() - t0 > capNs && (pricing || stepNearer(near, start, from, to))) { outOfTime = true; break; } // (pricing: the clock looked at every 8 nodes, each one's cells read by a ray from his eye: at 64 one search ran 182 ms past its 20) // (a part-way end a step nearer, across or in height, in hand: no more thinking in this tick; waiting for one 12 nearer held it 2.4 s in stage 1430. With none, on to the budget as before: a "no way" there sent him boring)
             Node n = open.poll();
             Double was = best.get(key(n.x, n.y, n.z)); if (was != null && was < n.g - 1e-9) continue;
             double hz = Math.hypot(n.x - to.getX(), n.z - to.getZ());
-            if (hz <= 8 && Math.abs(n.y - to.getY()) <= 6 && (r.stand(n.x, n.y, n.z) || r.standNear(n.x, n.y, n.z))) return done(r, n, false, expanded, t0, from, to);
+            if (hz <= 8 && Math.abs(n.y - to.getY()) <= 6 && (r.stand(n.x, n.y, n.z) || r.standNear(n.x, n.y, n.z))) return pricing ? new Plan(List.of(new BlockPos(n.x, n.y, n.z)), false, n.g, n.digs, n.puts, 0, expanded, (System.nanoTime() - t0) / 1000000) : done(r, n, false, expanded, t0, from, to);
             double hn = h(n.x, n.y, n.z, to) + Math.abs(n.y - to.getY()) * WALK; if (hn < nearH) { nearH = hn; near = n; } // (any node the moves reach: a tunnel's end is stood on once dug; counting only cells standable as they are, a way through rock never made headway and "no way in the loaded land" came back every few seconds, D2D live 14:00, stage 910) // ponytail: the part-way end counts height off the goal as a full walk each way (live 16:38: h's 0.15 a block down made the column 42 over the goal "nearest", 23 pillared up to then come 42 down)
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
@@ -209,10 +220,11 @@ public final class NetherRoute {
             }
         }
         if (near != start && (edge || open.isEmpty() || expanded >= budget || outOfTime) && (outOfTime || Math.hypot(near.x - to.getX(), near.z - to.getZ()) < Math.hypot(from.getX() - to.getX(), from.getZ() - to.getZ()) - 12)) {
+            if (pricing) return new Plan(List.of(new BlockPos(near.x, near.y, near.z)), true, near.g, near.digs, near.puts, 0, expanded, (System.nanoTime() - t0) / 1000000);
             com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: {} (searched {} nodes): as far as {} for now, planned again from there (NetherRoute.plan)", from.toShortString(), to.toShortString(), outOfTime ? "out of time (" + (System.nanoTime() - t0) / 1000000 + " ms)" : edge ? "the land past it isn't loaded" : "no whole way in the budget", expanded, new BlockPos(near.x, near.y, near.z).toShortString());
             return done(r, near, true, expanded, t0, from, to);
         }
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: no way in the loaded land ({} nodes searched, {} ms){} (NetherRoute.plan)", from.toShortString(), to.toShortString(), expanded, (System.nanoTime() - t0) / 1000000, edge ? "; the land runs out short of it" : "");
+        if (!pricing) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: no way in the loaded land ({} nodes searched, {} ms){} (NetherRoute.plan)", from.toShortString(), to.toShortString(), expanded, (System.nanoTime() - t0) / 1000000, edge ? "; the land runs out short of it" : "");
         return null;
     }
 

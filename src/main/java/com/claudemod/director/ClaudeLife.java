@@ -294,6 +294,8 @@ public final class ClaudeLife {
             if (g.tickCount % 600 == 3) ClaudeMod.LOGGER.info("[Claude life] holding in his cover at {} {} (time {}, health {}): the jobs wait (ClaudeLife.tick)", g.blockPosition().toShortString(), g.holdingNight() ? "for the night" : "till the threat is gone", ((ServerLevel) g.level()).getDayTime() % 24000, (int) g.getHealth());
             return;
         }
+        if (g.tickCount % 20 == 17) pickWatch(g); // his picks near their end: the next one made while the last still digs (every dimension: below the Nether branch it never ran there, where his diamond pick wore out, World 21 13:49 12-14; stage 2399)
+        if (g.tickCount % 20 == 3) com.claudemod.entity.life.TripPlan.tick(g); // the trip he's on: each stop reached held against its estimate, the run re-aimed when its first pile can't be made (every dimension: below the Nether branch it never ran there, and World 21's two piles are in the Nether; stage 2398)
         if (g.level().dimension() != net.minecraft.world.level.Level.OVERWORLD) { // away from home (the Nether): his places (house, mine, farm, chests, beds) are overworld ones; no night rules (a bed set down here explodes), no following; the basics, then the work
             if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
             if (g.tickCount % 100 == 0) dumpJunk(g); // ponytail: live 13:20, 320 netherrack and 0 free slots in the Nether: this branch never dumped, pickups and crafts failed
@@ -353,8 +355,6 @@ public final class ClaudeLife {
         if (g.tickCount % 40 == 7 || g.isInWater() && g.tickCount % 5 == 0) fillBucket(g, ((ServerLevel) g.level())); // (standing in the water he just threw under himself: scooped at once, before he walks off and leaves it flooding his stairs) // an empty bucket and water in reach: fill it (and take back the water he threw)
         if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
         if (g.tickCount % 100 == 50) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
-        if (g.tickCount % 20 == 17) pickWatch(g); // his picks near their end: the next one made while the last still digs
-        if (g.tickCount % 20 == 3) com.claudemod.entity.life.TripPlan.tick(g); // the trip he's on: each stop reached held against its estimate
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
         if (g.tickCount % 20 == 0 && g.urgentAttacker == null) guard(g, player);
         if (g.tickCount % 20 == 10) eatIfHungry(g, player);

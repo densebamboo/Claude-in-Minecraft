@@ -208,7 +208,7 @@ public final class TripPlan {
     }
     /** The pile his plan goes for first (null: none worth it). Made again every 5 s or when a pile's state changes; the one he's on his way to kept unless it's lost now or another order beats keeping it by trip.switch_s (no flip-flop on a second's difference); the plan said, and walked against its estimates (begin), when it changes. */
     public static DeathLog.Death firstPile(ClaudeEntity g, ServerLevel level) {
-        List<Stop> st = piles(g, level); if (st.isEmpty()) { active.remove(g.getUUID()); return null; }
+        closeReached(g); List<Stop> st = piles(g, level); if (st.isEmpty()) { active.remove(g.getUUID()); return null; }
         String key = PortalMap.dim(level) + (g.getBlockX() >> 3) + "," + (g.getBlockY() >> 3) + "," + (g.getBlockZ() >> 3) + st.stream().map(s -> s.at().toShortString()).toList(); // (where he is too: a plan made 8+ blocks off is stale)
         Object[] m = memo.get(g.getUUID()); if (m != null && key.equals(m[1]) && g.tickCount - (int) m[0] < 100 && g.tickCount >= (int) m[0]) return (DeathLog.Death) m[2];
         Plan p = best(g, level, PortalMap.dim(level), g.blockPosition(), st), cur = current(g);
@@ -246,7 +246,7 @@ public final class TripPlan {
     public static void tick(ClaudeEntity g) {
         Active a = active.get(g.getUUID()); if (a == null || !(g.level() instanceof ServerLevel level)) return;
         if (g.tickCount % 100 == 3 && a.leg < a.plan.order().size() && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee)
-                && (g.lastStep != null && g.lastStep.skill().equals("recover_drops") || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")))) {
+                && (g.lastStep != null && g.lastStep.skill().equals("recover_drops") || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) && reaimHeld(g) == null) {
             if (g.work != null && g.work.underCover()) return; // (his box half built, or his way out of it: the turn is for after it; g.tasks.clear() took its walls off his queue, stage 2431)
             DeathLog.Death sent = g.lastStep != null && g.lastStep.skill().equals("recover_drops") ? aim.get(g.getUUID()) : null; if (sent != null && sent.status.equals("collected")) sent = null;
             Object was = sent != null ? sent : a.plan.order().get(a.leg).key(); DeathLog.Death now = firstPile(g, level);
@@ -254,12 +254,25 @@ public final class TripPlan {
                 g.tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(g); g.skillQueue.removeIf(s0 -> s0.skill().equals("recover_drops")); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); return; }
             a = active.get(g.getUUID()); if (a == null) return; }
         if (a.leg >= a.plan.order().size()) { active.remove(g.getUUID()); return; }
+        if (closeReached(g)) return;
         Stop s = a.plan.order().get(a.leg); Leg l = a.plan.legs().get(a.leg); double took = (g.tickCount - a.legTick) / 20.0;
-        double atR = w("trip.at_blocks", 2.5); if (!(s.dim().equals(PortalMap.dim(level)) && g.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(s.at())) <= atR * atR)) {
-            if (took > 3 * l.hi() + 60) { ClaudeMod.LOGGER.info("[Claude trip] leg {} -> {} {}: {} s, past three times its high estimate {} s: the plan's off, made again from here (TripPlan.tick)", a.leg + 1, s.name(), s.at().toShortString(), (int) took, (int) l.hi()); active.remove(g.getUUID()); }
-            return; }
-        measured(g, a.leg + 1, s, l, took);
+        if (took > 3 * l.hi() + 60) { ClaudeMod.LOGGER.info("[Claude trip] leg {} -> {} {}: {} s, past three times its high estimate {} s: the plan's off, made again from here (TripPlan.tick)", a.leg + 1, s.name(), s.at().toShortString(), (int) took, (int) l.hi()); active.remove(g.getUUID()); }
+    }
+    /** The leg he's on closed if he's at its stop: timed against its estimate, the next leg begun. Asked each second and before any new plan replaces this one (the pickup sends recover_drops straight back to DeathLog.next, and the plan made then dropped the leg he'd just walked untimed: stage 2398). */
+    static boolean closeReached(ClaudeEntity g) {
+        Active a = active.get(g.getUUID()); if (a == null || a.leg >= a.plan.order().size()) return false;
+        Stop s = a.plan.order().get(a.leg); double atR = w("trip.at_blocks", 2.5);
+        if (!(s.dim().equals(PortalMap.dim(g.level())) && g.position().distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(s.at())) <= atR * atR)) return false;
+        measured(g, a.leg + 1, s, a.plan.legs().get(a.leg), (g.tickCount - a.legTick) / 20.0);
         a.leg++; a.legTick = g.tickCount; if (a.leg >= a.plan.order().size()) active.remove(g.getUUID());
+        return true;
+    }
+    /** Why the run isn't re-aimed now (null: it may be): a fight, a hit in the last 5 s, his cover half built or held. firstPile isn't even asked meanwhile: it would take the new plan as the one he's on, and the run would never turn once the danger's over. */
+    static String reaimHeld(ClaudeEntity g) {
+        String why = g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.urgentAttacker != null ? "a fight on" : g.buildingCover() ? "his cover half built" : g.holdingCover() ? "holding in his cover"
+            : g.tickCount - g.getLastHurtByMobTimestamp() < 100 && g.getLastHurtByMobTimestamp() > 0 ? "hit in the last 5 s" : null;
+        if (why != null && g.tickCount % 600 == 3) ClaudeMod.LOGGER.info("[Claude trip] the run's plan not made again now: {} (TripPlan.tick)", why);
+        return why;
     }
     /** One leg's time against its estimate: logged, and each kind's factor moved toward what it took (its share of the leg, damped). */
     public static void measured(ClaudeEntity g, int n, Stop s, Leg l, double took) {

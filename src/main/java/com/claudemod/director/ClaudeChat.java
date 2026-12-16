@@ -272,6 +272,7 @@ public final class ClaudeChat {
             case com.claudemod.entity.life.Task.SealStep f -> "sealing off a cave the mine broke into, so the mine stays closed";
             case com.claudemod.entity.life.Task.Pocket p -> "walled into a pocket beside the blaze spawner at " + p.spawner().toShortString() + ", hitting the blazes as they come to the window over it";
             case com.claudemod.entity.life.Task.Bore b -> "travelling straight to " + b.goal().toShortString() + " through the rock, flooring gaps and lava on the way";
+            case com.claudemod.entity.life.Task.Shaft s -> "digging straight up out of here, a block under my feet as I go, to the surface at y " + s.top();
             case com.claudemod.entity.life.Task.Replant f -> "putting a sapling back where the tree stood";
             case com.claudemod.entity.life.Task.Flee f -> "backing off from the mobs (hurt or outnumbered), then healing up";
             case com.claudemod.entity.life.Task.Pillar p -> p.steps() < 0 ? "taking his tower back down" : "towering up " + p.steps() + " blocks";

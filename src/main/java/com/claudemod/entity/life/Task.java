@@ -64,6 +64,8 @@ public sealed interface Task {
     record Dragon(int maxTicks) implements Task {}
     /** Nether travel the way players do it (WorkGoal.doBore): straight through, an L along the axes at feet height y; rock dug 1x2, gaps and lava floored, rails over lava, lava that shows plugged. */
     record Bore(BlockPos goal, int y) implements Task {}
+    /** Straight up out of the ground (WorkGoal.doShaft): the block over his head dug, a jump, a block under his feet, from the rock cell at {@code foot} to the land at {@code top}; a step aside where what's over him would come down on him. */
+    record Shaft(BlockPos foot, int top) implements Task {}
     /** Blaze rods the way players farm a spawner (WorkGoal.doPocket): walled into the cell beside the cage (FortressFight.pocketAt), the blazes hit as they come to the window over it, till {@code goal} rods are on him. */
     record Pocket(BlockPos spawner, BlockPos cell, int goal, int maxTicks) implements Task {}
     /** A right-click the way a player makes one (WorkGoal.doUse): on a block from in reach and sight of it (pos), on a creature from beside it (entity), or in the air (neither), with that item in hand (null: an empty hand), {@code times} over; what came of it goes to Hands.done for the step that asked. */

@@ -488,7 +488,7 @@ public final class FortressScout {
     /** What a caller of travel() queues: its bore or its walk part way as they are, its walk all the way as the caller's own walk to the spot. */
     public static Task keep(Task tr, BlockPos to, double within) { return tr instanceof Task.Bore || tr instanceof Task.GoTo gt && !gt.pos().equals(to) ? tr : new Task.GoTo(to, within); }
     /** His picks' wear: {seconds a dig costs of the best pick (its replacement priced over its uses: travel.pick_replace_s.<tier>), digs left in all his picks}. */
-    static double[] pickWear(ClaudeEntity g) {
+    public static double[] pickWear(ClaudeEntity g) {
         double perDig = 0, left = 0, bestTier = -1;
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i); if (!(it.getItem() instanceof net.minecraft.world.item.PickaxeItem)) continue;
             left += it.getMaxDamage() - it.getDamageValue();

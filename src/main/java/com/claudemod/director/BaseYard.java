@@ -343,7 +343,7 @@ public final class BaseYard {
     }
     private static final Map<UUID, Integer> dugSaid = new HashMap<>();
     /** What fills a crater's cell: the block that was there if he has it, else its like from what he carries (dirt for the ground, cobble for the stone). Null: nothing of the kind on him. */
-    static Item fillFor(ClaudeEntity g, BlockState was) {
+    public static Item fillFor(ClaudeEntity g, BlockState was) {
         Item own = was.getBlock().asItem();
         if (own != Items.AIR && g.inventory.count(s -> s.is(own)) > 0) return own;
         List<Item> like = was.is(BlockTags.DIRT) || was.is(Blocks.FARMLAND) || was.is(Blocks.DIRT_PATH) ? List.of(Items.DIRT, Items.COARSE_DIRT, Items.ROOTED_DIRT)

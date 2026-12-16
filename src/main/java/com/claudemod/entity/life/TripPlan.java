@@ -93,11 +93,21 @@ public final class TripPlan {
     /** One step's raw s on his trail, a to b: a sprint step on the level, a step up, a drop; 2+ up in one step (a drop he took, walked back up) a climb: a pillar if he has the blocks, else a staircase dug. */
     static double stepS(BlockPos a, BlockPos b, boolean blocks) { int dy = b.getY() - a.getY(); double s = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ()) / Decide.sprint() + Math.max(0, -dy) * w("trip.down_s", 0.15);
         return s + (dy >= 2 ? dy * (blocks ? w("trip.pillar_s", 1.0) : w("trip.dig_up_s", 1.5)) : Math.max(0, dy) * w("trip.up_s", 0.5)); }
-    /** Two cells in a row on his trail a step he took: at most 4 across and 1 up the way he walked it (a drop any depth). Else a seam: a death and his respawn, a portal, a teleport; no way between them. */
-    static boolean walkedStep(BlockPos from, BlockPos to) { return Math.max(Math.abs(to.getX() - from.getX()), Math.abs(to.getZ() - from.getZ())) <= 4 && to.getY() - from.getY() <= 1; }
+    /** Two cells in a row on his trail a step he took: at most 4 across and 1 up the way he walked it (a drop any depth). Else a seam: a death and his respawn, a portal, a teleport; no way between them. The one check of that for Route, WaysOut and the legs here. */
+    public static boolean walkedStep(BlockPos from, BlockPos to) { return Math.max(Math.abs(to.getX() - from.getX()), Math.abs(to.getZ() - from.getZ())) <= 4 && to.getY() - from.getY() <= 1; }
+    /** The same, and still open: no way where his own roof stands now across an old fall (rehearsed World 21 12-15 14:26, stage 2432). */
+    public static boolean walkedStep(ClaudeEntity g, BlockPos from, BlockPos to) { return walkedStep(from, to) && stillOpen(g, from, to); }
+    /** Nothing he knows of shuts a step between those two cells of his trail since: both columns clear from his head's height at each up to the higher one's (a drop's whole fall). Known: his own blocks, and what he sees from here; never read through rock. */
+    public static boolean stillOpen(ClaudeEntity g, BlockPos a, BlockPos b) {
+        if (!(g.level() instanceof ServerLevel lv)) return true; int top = Math.max(a.getY(), b.getY()) + 1;
+        for (BlockPos p : new BlockPos[] {a, b}) for (int y = p.getY(); y <= top; y++) { BlockPos q = p.atY(y); if (!lv.isLoaded(q)) continue; var s = lv.getBlockState(q); var sh = s.getCollisionShape(lv, q);
+            if (sh.isEmpty() || y == p.getY() && !s.isCollisionShapeFullBlock(lv, q) || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock || s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock) continue; // (a slab or a step at his feet: stood on)
+            if (TempLedger.built(g, q) || TempLedger.has(g, q) || g.house != null && g.house.touches(q) || com.claudemod.director.ClaudeLife.canSee(g, lv, q)) return false; }
+        return true;
+    }
     /** Every cell of his trail he can reach from cell ia, the quickest way by each step's time: his steps either way (a seam never), and any of his cells beside another (a cut between two of his passes). Out: dist and prev. */
-    static void trailReach(ClaudeEntity g, List<BlockPos> tr, int ia, Map<BlockPos, Double> dist, Map<BlockPos, BlockPos> prev) {
-        boolean blocks = com.claudemod.entity.nav.ActionPath.moveBlocks(g) >= 8;
+    static void trailReach(ClaudeEntity g, String dim, List<BlockPos> tr, int ia, Map<BlockPos, Double> dist, Map<BlockPos, BlockPos> prev) {
+        boolean blocks = com.claudemod.entity.nav.ActionPath.moveBlocks(g) >= 8, here = dim.equals(PortalMap.dim(g.level())); // (a step shut since is none, where its blocks are the world he's in)
         Map<BlockPos, Integer> idx = new HashMap<>(tr.size() * 2); for (int i = 0; i < tr.size(); i++) idx.putIfAbsent(tr.get(i), i);
         java.util.PriorityQueue<Object[]> q = new java.util.PriorityQueue<>((x, y) -> Double.compare((double) x[1], (double) y[1]));
         BlockPos s0 = tr.get(ia); dist.put(s0, 0.0); prev.put(s0, s0); q.add(new Object[] {s0, 0.0});
@@ -105,7 +115,7 @@ public final class TripPlan {
             int pi = idx.get(p); List<BlockPos> ns = new ArrayList<>();
             if (pi > 0 && walkedStep(tr.get(pi - 1), p)) ns.add(tr.get(pi - 1)); if (pi + 1 < tr.size() && walkedStep(p, tr.get(pi + 1))) ns.add(tr.get(pi + 1));
             for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (idx.containsKey(n) && !n.equals(p)) ns.add(n.immutable());
-            for (BlockPos n : ns) { double nd = dp + stepS(p, n, blocks); if (nd < dist.getOrDefault(n, Double.MAX_VALUE)) { dist.put(n, nd); prev.put(n, p); q.add(new Object[] {n, nd}); } } }
+            for (BlockPos n : ns) { double nd = dp + stepS(p, n, blocks); if (nd < dist.getOrDefault(n, Double.MAX_VALUE) && (!here || stillOpen(g, p, n))) { dist.put(n, nd); prev.put(n, p); q.add(new Object[] {n, nd}); } } }
     }
     /** The ground's s off his trail at a glance (no records read): the grid's way, the Nether's by his dig rate; for picking where he leaves his trail. */
     static double groundGuess(ClaudeEntity g, String dim, BlockPos a, BlockPos b) { double dx = Math.abs(a.getX() - b.getX()), dz = Math.abs(a.getZ() - b.getZ()), dy = b.getY() - a.getY(); return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) / Decide.sprint() * (PortalMap.NETHER.equals(dim) ? com.claudemod.entity.nav.NetherRoute.offRoad(g) : 1) + Math.max(0, dy) * w("trip.up_s", 0.5) + Math.max(0, -dy) * w("trip.down_s", 0.15); }
@@ -113,6 +123,8 @@ public final class TripPlan {
 
     /** One leg within a world: the ground straight, or the ground to his trail, along it as far as it helps (over real steps only: no join across a death or a portal), and the ground off it to the goal: the quicker. World 21 12-15: his Nether trail reaches 110, 37, 73 only across death 2's seam, and 89, 51, 47's walk passes 34 off it. */
     static Leg sameDim(ClaudeEntity g, String dim, BlockPos from, BlockPos to) {
+        if (dim.equals(PortalMap.dim(g.level())) && from.equals(g.blockPosition())) { var out = com.claudemod.entity.nav.WaysOut.quickest(g, to); // (under the ground he's in: the way out of it as Route will take it, one estimate for both)
+            if (out != null) return new Leg(out.timeS(), out.timeS() * 0.8, out.timeS() * 1.5, 0, 0, 0, "the way out of the ground he's in: " + out.opt().name() + " (" + out.opt().detail() + ")", List.of(new Point(dim, from, 0), new Point(dim, to, out.timeS()))); } // (the time alone: the wear and the mobs in its price run no clock)
         groundHow = ""; double fT = f(g, "trail"), fG = f(g, "ground." + dim), rawG = groundS(g, dim, from, to);
         Leg best = new Leg(rawG * fG, rawG * fG * w("trip.ground_lo", 0.6), rawG * fG * w("trip.ground_hi", 1.7), 0, rawG, 0, "ground he hasn't walked (" + (int) Math.sqrt(from.distSqr(to)) + " blocks" + groundHow + ")", List.of(new Point(dim, from, 0), new Point(dim, to, rawG * fG)));
         List<BlockPos> tr = com.claudemod.entity.nav.Route.trailIn(g, full(dim));
@@ -121,7 +133,7 @@ public final class TripPlan {
         String rk = g.getUUID() + dim + "|" + tr.size() + "|" + tr.get(0).asLong() + "|" + tr.get(tr.size() - 1).asLong() + "|" + ia; Object[] rc = reachMemo.get(rk); // (one search of his trail per cell he gets on it, for every leg from there: a plan's legs home over 4000 cells each took it ~285 ms)
         Map<BlockPos, Double> dist; Map<BlockPos, BlockPos> prev;
         if (rc != null && g.tickCount - (int) rc[0] < 100 && g.tickCount >= (int) rc[0]) { @SuppressWarnings("unchecked") var d0 = (Map<BlockPos, Double>) rc[1]; @SuppressWarnings("unchecked") var p0 = (Map<BlockPos, BlockPos>) rc[2]; dist = d0; prev = p0; }
-        else { dist = new HashMap<>(); prev = new HashMap<>(); trailReach(g, tr, ia, dist, prev); if (reachMemo.size() > 16) reachMemo.clear(); reachMemo.put(rk, new Object[] {g.tickCount, dist, prev}); }
+        else { dist = new HashMap<>(); prev = new HashMap<>(); trailReach(g, dim, tr, ia, dist, prev); if (reachMemo.size() > 16) reachMemo.clear(); reachMemo.put(rk, new Object[] {g.tickCount, dist, prev}); }
         double onR0 = w("trip.on_trail_blocks", 6); boolean reaches = dist.keySet().stream().anyMatch(c -> c.distSqr(to) <= onR0 * onR0); // (his trail goes there: off it only within the last few blocks, never a straight line through ground nobody has seen; stages 2394, 2396)
         BlockPos exit = null; double ev = Double.MAX_VALUE; for (var e : dist.entrySet()) { if (reaches && e.getKey().distSqr(to) > onR0 * onR0) continue; double v = e.getValue() * fT + groundGuess(g, dim, e.getKey(), to) * fG; if (v < ev) { ev = v; exit = e.getKey(); } } // (where he leaves his trail: the cell his trail and the ground off it make quickest)
         if (exit == null || exit.equals(tr.get(ia))) return best;

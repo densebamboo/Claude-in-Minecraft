@@ -115,21 +115,21 @@ public final class Route {
      * chest 65-75 off, "back along his trail ... (676 steps)", then 854, 1088, 1186, the queue at 258 and 322; stage 2379).
      * Newest first, as {@link #wayBack}; with no goal on the trail, the trail as it was.
      */
-    public static List<BlockPos> shortcut(List<BlockPos> back, java.util.function.Predicate<BlockPos> goal) { return shortcut(back, goal, q -> false); }
+    public static List<BlockPos> shortcut(ClaudeEntity g, List<BlockPos> back, java.util.function.Predicate<BlockPos> goal) { return shortcut(g, back, goal, q -> false); }
     /** Lava in or beside a cell, feet or head (it may have run there since he passed, D2D 12:17): no step of a way back. */
     public static boolean nearLava(net.minecraft.world.level.Level lv, BlockPos q) {
         for (BlockPos c0 : new BlockPos[] {q, q.above()}) { if (lv.getFluidState(c0).is(net.minecraft.tags.FluidTags.LAVA)) return true; for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(c0.relative(d)).is(net.minecraft.tags.FluidTags.LAVA)) return true; }
         return false;
     }
-    /** As {@link #shortcut(List, java.util.function.Predicate)}, never by a cell {@code avoid} holds (lava by it), his own first cell aside; an empty list when no way over his trail reaches {@code goal}: the walker's way out (WorkGoal.wayOut) and his way back into his mine (ClaudeLife.bpWalkTo) read his trail the one way (World 21 05:01: one said "none joins the open sky", the other walked it 676 steps). */
-    public static List<BlockPos> shortcut(List<BlockPos> back, java.util.function.Predicate<BlockPos> goal, java.util.function.Predicate<BlockPos> avoid) {
+    /** As {@link #shortcut(ClaudeEntity, List, java.util.function.Predicate)}, never by a cell {@code avoid} holds (lava by it), his own first cell aside; an empty list when no way over his trail reaches {@code goal}: the walker's way out (WorkGoal.wayOut) and his way back into his mine (ClaudeLife.bpWalkTo) read his trail the one way (World 21 05:01: one said "none joins the open sky", the other walked it 676 steps). */
+    public static List<BlockPos> shortcut(ClaudeEntity g, List<BlockPos> back, java.util.function.Predicate<BlockPos> goal, java.util.function.Predicate<BlockPos> avoid) {
         if (back.isEmpty()) return back;
         Map<BlockPos, Integer> idx = new HashMap<>(); for (int i = 0; i < back.size(); i++) idx.put(back.get(i), i); Map<BlockPos, BlockPos> prev = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
         BlockPos start = back.get(0).immutable(); q.add(start); prev.put(start, start);
         while (!q.isEmpty()) {
             BlockPos p = q.poll();
             if (goal.test(p)) { List<BlockPos> out = new ArrayList<>(); for (BlockPos c = p; ; c = prev.get(c)) { out.add(c); if (c.equals(start)) break; } java.util.Collections.reverse(out); return out; }
-            Integer pi = idx.get(p); if (pi != null && pi + 1 < back.size()) { BlockPos nx = back.get(pi + 1).immutable(); if (!prev.containsKey(nx) && !avoid.test(nx)) { prev.put(nx, p); q.add(nx); } } // (the next cell back as he walked it: a gap in his trail, a climb or a drop it didn't keep, joined as the trail joins it)
+            Integer pi = idx.get(p); if (pi != null && pi + 1 < back.size()) { BlockPos nx = back.get(pi + 1).immutable(); if (!prev.containsKey(nx) && !avoid.test(nx) && (com.claudemod.entity.life.TripPlan.walkedStep(g, nx, p) || com.claudemod.entity.life.TripPlan.walkedStep(g, p, nx))) { prev.put(nx, p); q.add(nx); } } // (the next cell back as he walked it: a gap in his trail, a climb or a drop it didn't keep, joined as the trail joins it; never over a death or a portal)
             for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) { if (!idx.containsKey(n) || prev.containsKey(n) || avoid.test(n)) continue; BlockPos ni = n.immutable(); prev.put(ni, p); q.add(ni); }
         }
         return new ArrayList<>(); // (no way over his trail to it)
@@ -234,8 +234,8 @@ public final class Route {
         if (mine) { meNook = com.claudemod.director.ClaudeLife.nookRowAt(g, b, me); if (meNook < 0) meNook = com.claudemod.director.ClaudeLife.nookRowAt(g, b, me.above()); toNook = com.claudemod.director.ClaudeLife.nookRowAt(g, b, to); if (toNook < 0) toNook = com.claudemod.director.ClaudeLife.nookRowAt(g, b, to.above()); }
         boolean meIn = mine && (b.isWalk(me) || b.isWalk(me.above()) || b.isWalk(me.below()) || meNook >= 0)
                 && !(me.distSqr(b.outside()) <= 9 || me.distSqr(b.entrance) <= 9); // at his mine's door he's out already: "up the rows and out" from there replanned to the same door, forever (starving at -20, 66, 76)
-        boolean toIn = mine && (b.isWalk(to) || b.isWalk(to.above()) || b.isWalk(to.below()) || toNook >= 0 || under(level, to) && near(b, to, 16));
-        if (mine && !toIn && under(level, to) && me.distSqr(to) > FAR * FAR) toIn = ownWayIn(g, level, b, to, within);
+        boolean toIn = mine && (b.isWalk(to) || b.isWalk(to.above()) || b.isWalk(to.below()) || toNook >= 0 || under(g, level, to) && near(b, to, 16));
+        if (mine && !toIn && under(g, level, to) && me.distSqr(to) > FAR * FAR) toIn = ownWayIn(g, level, b, to, within);
         if (toIn && !meIn && !(b.isWalk(to) || b.isWalk(to.above()) || b.isWalk(to.below()) || toNook >= 0)) { // in his mine only by being under cover near it (a cave off it, or a spot by the lake under an overhang): his walker's when a plain walk gets there, not the way in by the door (World 17 17:22-18:22: his furnace 3 off by the lake, "26 legs, over the land to his mine, in, down its rows", the walker back up and out, 58 times)
             var plain = ActionPath.plan(g, level, me, to, Math.max(within, 1.0), false, 3000, ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, java.util.List.of(), ActionPath.lineWeight(level, me, to)); // (MAY_DIG: a block of sand in the way is a dig, not the way round by his door; greedy as his walker plans it: a way that is mostly digging ran the plain search out, "no way of his own from here", in by his door ~867 for a chest 84 off, D2D review 202949-93)
             double door = Math.sqrt(me.distSqr(b.entrance)) + Math.sqrt(b.entrance.distSqr(to)), own = plain == null ? -1 : plain.walks() + com.claudemod.entity.life.Weights.w("route.dig_in_steps", 3) * plain.digs(); // (the door's way at its shortest, against his own: a dug block ~3 steps)
@@ -245,9 +245,9 @@ public final class Route {
             else com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): under cover near his mine, {}: in by his door ~{} (Route.expand)", to.toShortString(), (int) Math.sqrt(me.distSqr(to)), plain == null ? "no way of his own found in time, the straight line ~" + (int) line + " longer still" : "his own way ~" + (int) own + " is longer", (int) door);
         }
         final int meRow = meNook >= 0 ? meNook : mine ? nearestRow(b, me) : -1, toRow = toNook >= 0 ? toNook : mine ? nearestRow(b, to) : -1; // (from or to a pocket: its mouth row)
-        boolean meTop = !under(level, me) || mine && (me.distSqr(b.outside()) <= 9 || me.distSqr(b.entrance) <= 9); // at his mine's door he's out (as meIn says): the arch's roof over its steps is no cover to plan round (live 01:26:52 12-10: no legs from his door to the stronghold 1677 off, the walk written off; stage 1996)
+        boolean meTop = !under(g, level, me) || mine && (me.distSqr(b.outside()) <= 9 || me.distSqr(b.entrance) <= 9); // at his mine's door he's out (as meIn says): the arch's roof over its steps is no cover to plan round (live 01:26:52 12-10: no legs from his door to the stronghold 1677 off, the walk written off; stage 1996)
         double across = Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ());
-        List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>(); List<BlockPos> takeUp = new ArrayList<>(); List<Task.Boat> boats = new ArrayList<>();
+        List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>(); List<BlockPos> takeUp = new ArrayList<>(); List<Task.Boat> boats = new ArrayList<>(); List<BlockPos> ownDown;
         String why;
         if (toIn && !meIn) { // down his mine from outside it: over the land to its way in, in, down the rows
             if (!meTop) return null; // (in a cave off his mine: his walker)
@@ -285,8 +285,8 @@ public final class Route {
             if (flooded(level, b.routeFeet(0, toRow), "down")) return null;
             for (BlockPos p : b.walkCells(0, toRow)) { legs.add(p); slack.add(0.8); }
             why = land + " to his mine, in, down its rows";
-        } else if (meIn && !toIn && (across > FAR || !under(level, to) && to.getY() - me.getY() > 3)) { // out of his mine to somewhere off it: up the rows, out, then over the land (planned from the door); a spot up on the open ground however near across: his stairs, the only way up (review 479: his portal 24 across, 49 up, the walker's way dead-ended on his mine's floor under it, 20 s)
-            if (under(level, to)) { // an underground spot off his mine: his own way there (along his rows, through the rock) priced against up the rows, out by his door and over the land, as the way in is (review 83 11-10: a furnace 43 on through the rock from near his row's far end, "47 legs, up his mine's rows and out", the 380-block row walked back, a 40-block swim; stage 1476)
+        } else if (meIn && !toIn && (across > FAR || !under(g, level, to) && to.getY() - me.getY() > 3)) { // out of his mine to somewhere off it: up the rows, out, then over the land (planned from the door); a spot up on the open ground however near across: his stairs, the only way up (review 479: his portal 24 across, 49 up, the walker's way dead-ended on his mine's floor under it, 20 s)
+            if (under(g, level, to)) { // an underground spot off his mine: his own way there (along his rows, through the rock) priced against up the rows, out by his door and over the land, as the way in is (review 83 11-10: a furnace 43 on through the rock from near his row's far end, "47 legs, up his mine's rows and out", the 380-block row walked back, a 40-block swim; stage 1476)
                 var plain = ActionPath.plan(g, level, me, to, Math.max(within, 1.0), false, 3000, ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, java.util.List.of(), ActionPath.lineWeight(level, me, to)); // (greedy as his walker plans it: a way that is mostly digging runs the plain search out of its 500 ms)
                 double door = 0; BlockPos at = me; for (BlockPos p : b.walkCells(meRow, 0)) { door += Math.sqrt(at.distSqr(p)); at = p; } door += Math.sqrt(at.distSqr(b.entrance)) + Math.sqrt(b.outside().distSqr(to)); double own = plain == null ? -1 : plain.walks() + com.claudemod.entity.life.Weights.w("route.dig_in_steps", 3) * plain.digs(); // (the door's way at its shortest: along the rows' stops to his door, then the line to it, the way down to it not counted)
                 double line = plain == null ? lineOwn(level, me, to) : -1;
@@ -302,14 +302,22 @@ public final class Route {
             if (flooded(level, b.routeFeet(meRow, toRow), "along")) return null;
             for (BlockPos p : b.walkCells(meRow, toRow)) { legs.add(p); slack.add(0.8); }
             why = meNook >= 0 || toNook >= 0 ? "along his mine's rows (from or to his nook's mouth row)" : "along his mine's rows";
-        } else if (!meIn && !toIn && meTop && (across > FAR || g.inOwnBoat()) && (!under(level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
-            BlockPos aim = under(level, to) ? new BlockPos(to.getX(), level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, to.getX(), to.getZ()), to.getZ()) : to;
+        } else if (!meIn && !toIn && meTop && under(g, level, to) && (ownDown = WaysOut.downPays(g, level, me, to)) != null) { // his own way down into the ground to it, the way he went before (World 21: portal #7's caves from the cave mouth at 580,72,-240, taken 08:54 and 16:28 12-14; the grass over it is no way in)
+            BlockPos mouth = ownDown.get(0);
+            if (Math.hypot(mouth.getX() - me.getX(), mouth.getZ() - me.getZ()) > FAR) { Surface s = surface(g, level, me, mouth); if (s == null) return null;
+                for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
+                if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " to his own way down at " + mouth.toShortString() + " (as far as the plan goes: planned again from there)"), boats); }
+            legs.add(mouth); slack.add(1.5); WaysOut.legs(ownDown, legs, slack); why = "over the land to his own way down at " + mouth.toShortString() + ", " + ownDown.size() + " cells of his trail down to it";
+        } else if (!meIn && !toIn && meTop && (across > FAR || g.inOwnBoat()) && (!under(g, level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
+            BlockPos aim = under(g, level, to) ? to.atY(landY(g, level, to) + 1) : to;
             Surface s = surface(g, level, me, aim);
             if (s == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no land plan from {}: his walker's (Route.expand)", to.toShortString(), (int) across, me.toShortString()); return null; }
             for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
             if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)"), boats);
             why = s.say("over the land");
-        } else { if (across > FAR) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no legs (in his mine {}, to his mine {}, on top {}, the spot under cover {}): his walker's (Route.expand)", to.toShortString(), (int) across, meIn, toIn, meTop, under(level, to)); return null; }
+        } else if (!meIn && !meTop && across > FAR && under(g, level, to) && !level.dimensionType().hasCeiling()) { // under the ground away from his mine, to a spot under it far off: every way out of here priced to its end (World 21 12-15: "no legs" from the cave 170 off his portal, 18 times in 11 min)
+            return WaysOut.plan(g, level, to, within);
+        } else { if (across > FAR) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no legs (in his mine {}, to his mine {}, on top {}, the spot under cover {}): his walker's (Route.expand)", to.toShortString(), (int) across, meIn, toIn, meTop, under(g, level, to)); return null; }
         List<Task> plan = withBoats(finish(g, to, within, legs, slack, false, why), boats);
         if (plan != null && !takeUp.isEmpty()) { // after the leg to his door: the station broken (in reach from there) and picked up, then in
             int i0 = 0; while (i0 < plan.size() && !(plan.get(i0) instanceof Task.GoTo go0 && go0.pos().equals(b.outside()))) i0++;
@@ -395,7 +403,7 @@ public final class Route {
     public static volatile String lastWhy = ""; // the last route's why, as said (stage 833)
     /** Legs another planner laid (his mine's rows, his trail back into it): walked as one of his routes, so legs he's past drop off and a detour off it re-plans from where he rejoins. */
     public static List<Task> asRoute(ClaudeEntity g, List<BlockPos> legs, List<Double> slack, String why) { if (legs.isEmpty()) return List.of(); return finish(g, legs.get(legs.size() - 1), slack.get(slack.size() - 1), legs, slack, false, why); }
-    private static List<Task> finish(ClaudeEntity g, BlockPos to, double within, List<BlockPos> legs, List<Double> slack, boolean again, String why) {
+    static List<Task> finish(ClaudeEntity g, BlockPos to, double within, List<BlockPos> legs, List<Double> slack, boolean again, String why) {
         List<Task> out = new ArrayList<>(); Set<BlockPos> mark = new HashSet<>();
         BlockPos last = null, me = g.blockPosition(); boolean started = false;
         int upTo = legs.size(); while (upTo > 0 && legs.get(upTo - 1).equals(to)) upTo--; // the end's own walk covers every leg at the end equal to it (two equal walks side by side: the duplicate drop took the end, 12:31; "entrance, entrance" kept one as a leg, the end was dropped and the route planned again 12 times, 22:42 11-04)
@@ -420,11 +428,18 @@ public final class Route {
     }
 
     /** Below the ground's top there by more than 3 (a cave, his mine), as far as the loaded land says; unloaded: not. */
-    public static boolean under(ServerLevel level, BlockPos p) {
-        LevelChunk ch = level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4);
-        if (ch == null) return false;
-        return p.getY() < ch.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX() & 15, p.getZ() & 15) - 3;
+    public static boolean under(ClaudeEntity g, ServerLevel level, BlockPos p) { int y = landY(g, level, p); return y != Integer.MIN_VALUE && p.getY() < y - 3; }
+    /** The top of the ground at that column. Under a block of his own builds (his roof) it's the nearest column's without one: his roof is no ground (rehearsed World 21 12-15 14:26: his house's floor read as 5 down in the ground, a way "down" to it through the roof over and over; stage 2432). MIN_VALUE: unloaded. */
+    public static int landY(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        int y0 = Integer.MIN_VALUE; for (int r = 0; r <= 16; r++) { int best = Integer.MIN_VALUE, bd = Integer.MAX_VALUE;
+            for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) { if (Math.max(Math.abs(x), Math.abs(z)) != r || x * x + z * z >= bd) continue;
+                LevelChunk ch = level.getChunkSource().getChunkNow(p.getX() + x >> 4, p.getZ() + z >> 4); if (ch == null) continue;
+                int y = ch.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX() + x & 15, p.getZ() + z & 15); if (r == 0) y0 = y;
+                if (!ours(g, new BlockPos(p.getX() + x, y, p.getZ() + z))) { best = y; bd = x * x + z * z; } }
+            if (best != Integer.MIN_VALUE || r == 0 && y0 == Integer.MIN_VALUE) return best; }
+        return y0;
     }
+    private static boolean ours(ClaudeEntity g, BlockPos q) { return com.claudemod.entity.life.TempLedger.built(g, q) || g.house != null && g.house.touches(q); }
     /** His own way by the straight line, as the planner prices it: a step per block across, each solid cell on it a dig (~3 steps); an unloaded cell counts as rock. For when the search runs out of time on a way that is mostly digging (D2D review 202949-93). */
     public static double lineOwn(ServerLevel level, BlockPos a, BlockPos c) {
         int steps = Math.max(Math.abs(c.getY() - a.getY()), Math.max(Math.abs(c.getX() - a.getX()), Math.abs(c.getZ() - a.getZ()))), digs = 0; Set<BlockPos> seen = new HashSet<>();

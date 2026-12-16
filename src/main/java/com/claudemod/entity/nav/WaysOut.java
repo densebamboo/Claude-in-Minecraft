@@ -1,0 +1,220 @@
+package com.claudemod.entity.nav;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.CaveMap;
+import com.claudemod.entity.life.Decide;
+import com.claudemod.entity.life.FortressScout;
+import com.claudemod.entity.life.Task;
+import com.claudemod.entity.life.TempLedger;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import static com.claudemod.entity.life.Weights.w;
+
+/**
+ * Out of the ground, from wherever he stands in it: his own trail, a shaft straight up, a tunnel to where he's going, each priced in
+ * seconds whole, the way over the land and down to the other end with it. World 21 12-15: 170 from his portal in a cave at night,
+ * Route priced a way from his mine's row and one from the grass over the portal, none from where he stood: "no legs", and his walker
+ * went at it ten blocks at a time through the mobs, with his own staircase to his base 15 off and his own trail down to the portal.
+ */
+public final class WaysOut {
+    private WaysOut() {}
+
+    // ---- his trail, read as ways ----
+    /** The way over the cells of his trail from one that is {@code start} to one that is {@code end}, as he can walk it (a drop only down), the fewest cells; null: none. Never by lava that runs there now. */
+    static List<BlockPos> over(ClaudeEntity g, ServerLevel level, List<BlockPos> trail, Predicate<BlockPos> start, Predicate<BlockPos> end) {
+        Map<BlockPos, Integer> idx = new HashMap<>(); for (int i = 0; i < trail.size(); i++) idx.put(trail.get(i), i);
+        Map<BlockPos, BlockPos> prev = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>();
+        for (BlockPos p : trail) if (start.test(p)) { prev.put(p, p); q.add(p); }
+        while (!q.isEmpty()) { BlockPos p = q.poll();
+            if (end.test(p)) { List<BlockPos> out = new ArrayList<>(); for (BlockPos c = p; ; c = prev.get(c)) { out.add(c); if (c.equals(prev.get(c))) break; } Collections.reverse(out); return out; }
+            List<BlockPos> to = new ArrayList<>(); int i = idx.get(p);
+            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (idx.containsKey(n)) to.add(n.immutable());
+            if (i + 1 < trail.size() && com.claudemod.entity.life.TripPlan.walkedStep(g, p, trail.get(i + 1))) to.add(trail.get(i + 1));
+            if (i > 0 && trail.get(i - 1).getY() >= p.getY() - 1 && com.claudemod.entity.life.TripPlan.walkedStep(g, p, trail.get(i - 1))) to.add(trail.get(i - 1)); // (a jump he made, the other way)
+            for (BlockPos n : to) if (!prev.containsKey(n) && !(loaded(level, n) && Route.nearLava(level, n)) && com.claudemod.entity.life.TripPlan.stillOpen(g, p, n)) { prev.put(n, p); q.add(n); } }
+        return null;
+    }
+    private static boolean loaded(ServerLevel level, BlockPos p) { return level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null; }
+    /** The land at that column: its own top, or the lowest beside it where his own shaft or the sand come down has opened this one ("out at 371, 57, -250" at the foot of a hole 6 deep, rehearsed 12-15 14:34:52; stage 2424; a hole of his down from the grass, its foot is no open land: stage 2432). */
+    public static int land(ServerLevel level, BlockPos me) { var type = Heightmap.Types.MOTION_BLOCKING_NO_LEAVES; int low = Integer.MAX_VALUE; for (Direction d : Direction.Plane.HORIZONTAL) low = Math.min(low, level.getHeight(type, me.getX() + d.getStepX(), me.getZ() + d.getStepZ())); return Math.max(low, level.getHeight(type, me.getX(), me.getZ())); }
+    private static boolean open(ServerLevel level, BlockPos p) { return loaded(level, p) ? p.getY() >= land(level, p) - 1 : p.getY() >= level.getSeaLevel(); } // (not loaded: the land he remembers is at sea level or over it)
+    /** Seconds over a way of his: a cell at his pace on broken ground, a long drop and its landing. */
+    static double wayS(List<BlockPos> way) { double s = 0; for (int i = 1; i < way.size(); i++) s += way.get(i - 1).getY() - way.get(i).getY() > 3 ? w("ways.drop_s", 3) : Math.sqrt(way.get(i - 1).distSqr(way.get(i))) * w("ways.trail_cell_s", 0.25); return s; }
+    /** His own way down to that spot under the ground, from a cell of it under the open sky; null: he knows none. */
+    public static List<BlockPos> downTo(ClaudeEntity g, ServerLevel level, BlockPos to) {
+        List<BlockPos> t = Route.trailIn(g, level.dimension().location().toString()); BlockPos by = nearest(t, to, w("ways.trail_near", 4)); if (by == null) return null;
+        return over(g, level, t, p -> open(level, p), p -> p.equals(by));
+    }
+    private static BlockPos nearest(List<BlockPos> t, BlockPos at, double within) { BlockPos b = null; double d = within * within; for (BlockPos p : t) if (p.distSqr(at) <= d) { d = p.distSqr(at); b = p; } return b; }
+    /** Legs of a way: every 5 cells, and both sides of each drop. */
+    static void legs(List<BlockPos> way, List<BlockPos> legs, List<Double> slack) {
+        for (int i = 0; i < way.size(); i++) { boolean lip = i + 1 < way.size() && way.get(i).getY() - way.get(i + 1).getY() > 3, landed = i > 0 && way.get(i - 1).getY() - way.get(i).getY() > 3;
+            if (i % 5 == 4 || lip || landed || i == way.size() - 1) { legs.add(way.get(i)); slack.add(lip || i == way.size() - 1 ? 0.6 : 1.2); } }
+    }
+
+    /** From a spot under the open sky (or the top of a shaft) on to that one: over the land, the night's price with it, and down his own way where he has one, else dug down from the ground over it: {the price, 1 with a way of his down, the time alone}. */
+    static double[] fromTop(ClaudeEntity g, ServerLevel level, BlockPos top, BlockPos to) {
+        double sprint = Decide.sprint(); if (!Route.under(g, level, to) && to.getY() > level.getSeaLevel() - 8) { double land = Math.sqrt(top.distSqr(to)) / sprint; return new double[] {land + com.claudemod.director.ClaudeLife.nightOutS(g, level, top, land), 0, land}; }
+        List<BlockPos> down = downTo(g, level, to); BlockPos mouth = down == null ? to.atY(landY(g, level, to)) : down.get(0);
+        double land = Math.hypot(mouth.getX() - top.getX(), mouth.getZ() - top.getZ()) / sprint, dig = digDownS(g, level, to);
+        double under = down == null ? dig : Math.min(dig, wayS(down)); return new double[] {land + com.claudemod.director.ClaudeLife.nightOutS(g, level, top, land) + under, down != null && wayS(down) <= dig ? 1 : 0, land + under};
+    }
+    public static double fromTopS(ClaudeEntity g, ServerLevel level, BlockPos top, BlockPos to) { return fromTop(g, level, top, to)[0]; }
+    /** The land's height over it, or the sea's where it isn't loaded. */
+    private static int landY(ClaudeEntity g, ServerLevel level, BlockPos p) { int y = Route.landY(g, level, p); return y == Integer.MIN_VALUE ? level.getSeaLevel() : y + 1; }
+    /** Cut steps down to it from the ground over it: two blocks dug for each block down, what he can't see with it. */
+    static double digDownS(ClaudeEntity g, ServerLevel level, BlockPos to) { double s = 0; int n = 0; for (int y = to.getY(), land = landY(g, level, to); y < land; y++) { s += 2 * rockS(g, y) + w("ways.trail_cell_s", 0.25) + w("ways.unseen_s", 0.2); n += 2; } return s + wearS(g, n); }
+    /** HP he can expect to lose in the caves over those seconds, as seconds (who he knows is about, and the dark's own). */
+    private static double caveS(ClaudeEntity g, ServerLevel level, double s) { return Decide.hpS(g, 0, Decide.danger(g, level, 18000, Math.min(60, s), Decide.hostilesKnown(g)), Decide.throughArmor(g, Decide.hitHp())); }
+
+    /**
+     * The whole way to a spot far off from under the ground, away from his mine, each way out priced to its end: his own way there, his
+     * trail up and over the land, a shaft up and over the land, a tunnel straight there. Null: on as his walker goes (the tunnel's line,
+     * the caves on it taken as they come), or no way of these.
+     */
+    public static List<Task> plan(ClaudeEntity g, ServerLevel level, BlockPos to, double within) {
+        Ways ws = ways(g, level, to); Decide.Option pick = Decide.choose(g, "ways.out", "to " + to.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(to)) + " off, health " + (int) g.getHealth() + ", food " + g.getFoodData().getFoodLevel(), true, ws.opts());
+        if (pick == null || pick.name().startsWith("on toward")) return null;
+        List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>();
+        if (pick.name().startsWith("his own way")) { legs(ws.known(), legs, slack); return Route.finish(g, to, within, legs, slack, false, "his own way there along his trail"); }
+        if (pick.name().startsWith("his trail")) { legs(ws.up(), legs, slack); return Route.finish(g, to, within, legs, slack, true, "up his trail to the open, then over the land"); }
+        List<Task> out = intoShaft(g, ws.shaft()); out.add(new Task.GoTo(to, within)); return out;
+    }
+    /** A way out as Route would pick it, and the time it takes (its price has the wear, the night and the mobs in it too). */
+    public record Way(Decide.Option opt, double timeS) {}
+    /** The one he'd take: the one estimate of a trip from under the ground (TripPlan's first leg is this one). Null where Route doesn't ask for the ways out (not under cover, a short way, the Nether). */
+    public static Way quickest(ClaudeEntity g, BlockPos to) {
+        if (!(g.level() instanceof ServerLevel level) || level.dimensionType().hasCeiling() || !Route.under(g, level, g.blockPosition()) || g.blueprint != null && (g.blueprint.isWalk(g.blockPosition()) || g.blueprint.isWalk(g.blockPosition().above())) || Math.hypot(to.getX() - g.getX(), to.getZ() - g.getZ()) <= Route.FAR) return null;
+        Ways ws = ways(g, level, to); return ws.opts().stream().filter(o -> o.no() == null).min(java.util.Comparator.comparingDouble(Decide.Option::s)).filter(o -> !o.name().startsWith("on toward") || FortressScout.pickWear(g)[1] > 0 /* (the rock by hand is no way he goes: no estimate from here; stage 1801, 165000 s to a pile) */).map(o -> new Way(o, ws.time().get(o.name()))).orElse(null);
+    }
+    private record Ways(List<Decide.Option> opts, Map<String, Double> time, List<BlockPos> known, List<BlockPos> up, Shaft shaft) {}
+    private static Ways ways(ClaudeEntity g, ServerLevel level, BlockPos to) {
+        BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); List<BlockPos> t = Route.trailIn(g, level.dimension().location().toString());
+        BlockPos at = nearest(t, me, w("ways.trail_join", 6)), by = nearest(t, to, w("ways.trail_near", 4));
+        List<BlockPos> known = at == null || by == null ? null : over(g, level, t, p -> p.equals(at), p -> p.equals(by)), up = at == null ? null : over(g, level, t, p -> p.equals(at), p -> open(level, p));
+        Shaft shaft = shaft(g, level); double[] bore = tunnel(g, me, to); List<Decide.Option> opts = new ArrayList<>(); Map<String, Double> time = new HashMap<>();
+        if (known != null) { double s = wayS(known); time.put("his own way there", s); opts.add(Decide.Option.of("his own way there", s + caveS(g, level, s), known.size() + " cells of his trail, ~" + Math.round(s) + " s of it in the caves")); }
+        if (up != null) { BlockPos top = up.get(up.size() - 1); double s = wayS(up); double[] r = fromTop(g, level, top, to); time.put("his trail up, then over the land", s + r[2]); opts.add(Decide.Option.of("his trail up, then over the land", s + caveS(g, level, s) + r[0], up.size() + " cells up to " + top.toShortString() + " ~" + Math.round(s) + " s, then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
+        if (shaft != null) { double[] r = fromTop(g, level, shaft.foot().atY(shaft.top()), to); time.put("a shaft straight up, then over the land", shaft.time() + r[2]); opts.add(Decide.Option.of("a shaft straight up, then over the land", shaft.s() + r[0], (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + " ~" + Math.round(shaft.s()) + " s (" + shaft.digs() + " digs), then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
+        else opts.add(Decide.Option.out("a shaft straight up, then over the land", "no pick, or no column of rock by him clear of his house and mine"));
+        time.put("on toward it through the rock", bore[3]); opts.add(Decide.Option.of("on toward it through the rock", bore[0] + (bore[2] > 0 ? caveS(g, level, bore[2] * w("ways.trail_cell_s", 0.25)) : 0), (int) bore[1] + " digs, " + (int) bore[2] + " cells of caves he has seen, picks " + (int) FortressScout.pickWear(g)[1] + " uses"));
+        return new Ways(opts, time, known, up, shaft);
+    }
+    /** Into the rock at the foot of it, the mouth plugged behind him, and up. */
+    public static List<Task> intoShaft(ClaudeEntity g, Shaft s) {
+        List<Task> out = new ArrayList<>();
+        if (!s.stand().equals(s.foot())) { out.add(new Task.GoTo(s.stand(), 0.4)); int n = s.foot().distManhattan(s.stand()); Direction d = Direction.getNearest(s.foot().getX() - s.stand().getX(), 0, s.foot().getZ() - s.stand().getZ());
+            for (int k = 1; k <= n; k++) { BlockPos r = s.stand().relative(d, k).immutable(); out.add(new Task.Break(r.above())); out.add(new Task.Break(r)); out.add(new Task.GoTo(r, 0.3)); } }
+        out.add(new Task.Shaft(s.foot(), s.top())); return out;
+    }
+
+    /** His own way down to it from a mouth under the sky, when it beats the ground over it dug down; null: none, or it doesn't. */
+    static List<BlockPos> downPays(ClaudeEntity g, ServerLevel level, BlockPos me, BlockPos to) {
+        List<BlockPos> down = downTo(g, level, to); if (down == null) return null; BlockPos m = down.get(0); double sprint = Decide.sprint();
+        double own = Math.hypot(m.getX() - me.getX(), m.getZ() - me.getZ()) / sprint + wayS(down), dig = Math.hypot(to.getX() - me.getX(), to.getZ() - me.getZ()) / sprint + digDownS(g, level, to);
+        ClaudeMod.LOGGER.info("[Claude route] to {} under the ground: his own way down from {} ~{} s ({} cells), down through the rock from the ground over it ~{} s: {} (WaysOut.downPays)", to.toShortString(), m.toShortString(), Math.round(own), down.size(), Math.round(dig), own < dig ? "his own way" : "the rock");
+        return own < dig ? down : null;
+    }
+
+    // ---- rock ----
+    /** Seconds for a dig of the rock at that height with the pick he digs rock with (a stone one before a better: equipBestTool), his aim with it. He can't see it: stone, deepslate under 0. */
+    static double rockS(ClaudeEntity g, int y) {
+        boolean stone = g.inventory.count(x -> x.is(Items.STONE_PICKAXE)) > 0; double speed = 1;
+        for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i); if (it.getItem() instanceof net.minecraft.world.item.PickaxeItem && (!stone || it.is(Items.STONE_PICKAXE))) speed = Math.max(speed, it.getDestroySpeed(net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())); }
+        return Math.ceil((y < 0 ? 3.0 : 1.5) * (speed > 1 ? 30 : 100) / speed) / 20.0 + w("ways.dig_aim_s", 0.15);
+    }
+    /** What digging that many blocks wears off his picks, in seconds: his stone ones first (rock's: equipBestTool), then each use of his best one, and the digs past the last of them all by hand. */
+    static double wearS(ClaudeEntity g, int digs) { double[] wear = FortressScout.pickWear(g); int stone = 0;
+        for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i); if (it.is(Items.STONE_PICKAXE)) stone += it.getMaxDamage() - it.getDamageValue(); }
+        int st = Math.min(digs, stone); return st * w("travel.pick_replace_s.stone", 30) / 131 + (digs - st) * wear[0] + Math.max(0, digs - wear[1]) * w("travel.no_pick_dig_s", 4); }
+    /** A tunnel from here to there, 1 x 2, as he'd reckon it: {the price, digs, cells he has seen open, the time alone}. Rock wherever he hasn't seen a cave, and a share of it for what he can't see coming (lava, water, a cave with its mobs). */
+    static double[] tunnel(ClaudeEntity g, BlockPos a, BlockPos b) {
+        int dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ(), dy = b.getY() - a.getY(), n = Math.max(1, Math.max(Math.abs(dy), Math.abs(dx) + Math.abs(dz))), digs = 0, seen = 0, x = a.getX(), z = a.getZ(); double s = 0;
+        for (int k = 1; k <= n; k++) { if (Math.abs(dx) >= Math.abs(dz) ? x != b.getX() : z == b.getZ()) x += Integer.signum(dx); else z += Integer.signum(dz);
+            BlockPos c = new BlockPos(x, a.getY() + dy * k / n, z); s += w("ways.trail_cell_s", 0.25);
+            if (CaveMap.seenOpen(g, c) && CaveMap.seenOpen(g, c.above())) { seen++; continue; }
+            digs += 2; s += 2 * rockS(g, c.getY()) + w("ways.unseen_s", 0.2); }
+        return new double[] {s + wearS(g, digs), digs, seen, s};
+    }
+
+    // ---- the shaft ----
+    /** Straight up from {@code foot} (rock round it, dug into from {@code stand}, on its line; the same cell: he's in it) to the land at {@code top}; {@code seen}: cells of the column he has seen open, a cave it comes up through; {@code s} its price, {@code time} the time alone. */
+    public record Shaft(BlockPos foot, BlockPos stand, int top, int digs, int seen, double s, double time) {}
+    /** A shaft from where he stands or a cell or two into the rock by him: the block over his head dug, a jump, a block under his feet, up to the land. The column picked: not under his house, his mine or anything built, not under water he knows of. Null: no pick, or no such cell within 8 steps. */
+    public static Shaft shaft(ClaudeEntity g, ServerLevel level) {
+        if (level.dimensionType().hasCeiling() || g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0) return null;
+        BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Shaft best = null; List<BlockPos> dry = dryCells(g, level);
+        if (walled(level, me)) best = priced(g, level, me, me, 0, java.util.Set.of(me), dry);
+        Map<BlockPos, Integer> dist = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); dist.put(me, 0); q.add(me);
+        while (!q.isEmpty() && dist.size() < 250) { BlockPos c = q.poll(); int d = dist.get(c);
+            if (stands(level, c)) for (Direction dir : Direction.Plane.HORIZONTAL) for (int k = 1; k <= (c.equals(me) ? 16 : 4); k++) { BlockPos r = c.relative(dir, k); if (k == 1 ? !rock(g, level, r) || !rock(g, level, r.above()) || TempLedger.has(g, r) || TempLedger.has(g, r.above()) /* (his own wall, the cave behind it) */ : !unseenRock(g, r) || !unseenRock(g, r.above())) break; // (up to 4 in: past where the cave's roof runs over him; from where he stands, on through the rock to a better column. The face he sees is read; what's behind it is rock as far as he knows)
+                boolean shut = true; for (Direction e : new Direction[] {dir, dir.getClockWise(), dir.getCounterClockWise()}) for (int h = 0; h <= 1; h++) { BlockPos b = r.relative(e).above(h); if (CaveMap.seenOpen(g, b) || dist.containsKey(b) || dist.containsKey(b.below())) shut = false; } if (!shut) break;
+                Shaft s = priced(g, level, r, c, d * w("ways.trail_cell_s", 0.25) + k * (2 * rockS(g, r.getY()) + w("ways.trail_cell_s", 0.25)) + w("ways.plug_s", 0.6), dist.keySet(), dry); if (s != null && (best == null || s.s() < best.s())) best = s; }
+            if (d >= 8) continue;
+            for (Direction dd : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(dd).above(dy); if (!dist.containsKey(n) && stands(level, n)) { dist.put(n, d + 1); q.add(n); } } }
+        return best;
+    }
+    /** Where he has stood on dry ground under the open sky, off his trail. */
+    private static List<BlockPos> dryCells(ClaudeEntity g, ServerLevel level) { List<BlockPos> out = new ArrayList<>(); for (BlockPos p : Route.trailIn(g, level.dimension().location().toString())) if (p.getY() >= level.getSeaLevel() && open(level, p)) out.add(p); return out; }
+    private static boolean known(ClaudeEntity g, ServerLevel level, int x, int z, List<BlockPos> dry) { for (BlockPos p : dry) if (Math.abs(p.getX() - x) <= 1 && Math.abs(p.getZ() - z) <= 1) return true; return false; }
+    /** The nearest of them, across; null: none within that. */
+    public static BlockPos dryLand(ClaudeEntity g, ServerLevel level, BlockPos at, double within) {
+        BlockPos b = null; double d = within; List<BlockPos> dry = dryCells(g, level); for (int go = 0; go < 2 && b == null; go++) for (BlockPos p : dry) { double q = Math.hypot(p.getX() - at.getX(), p.getZ() - at.getZ()); if (q <= d && (go == 1 || !inYard(g, p))) { d = q; b = p; } } return b; // (his yard's only when there's no other)
+    }
+    private static Shaft priced(ClaudeEntity g, ServerLevel level, BlockPos foot, BlockPos stand, double in, java.util.Set<BlockPos> cave, List<BlockPos> dry) {
+        int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, foot.getX(), foot.getZ()); if (top - foot.getY() < 3) return null;
+        if (Route.stoodBy(g, foot.getX(), top, foot.getZ())) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) if (!level.getFluidState(new BlockPos(foot.getX() + x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, foot.getX() + x, foot.getZ() + z) - 1, foot.getZ() + z)).isEmpty()) return null; // (a lake or a river he has stood by, or its bank)
+        double near = known(g, level, foot.getX(), foot.getZ(), dry) ? 0 : w("ways.unknown_top_s", 25); // (a top he has never been at may be a lake's bed: rehearsed 12-15, two shafts of three came up under the one by his house, his walked ground 14 blocks east of the cave; one drowned him)
+        if (inYard(g, foot)) near += w("ways.yard_s", 120); // (a hole by his house to fill back, the column under it his litter: out past his yard when that's no more than two minutes' way)
+        for (BlockPos b : blocked(g)) if (b.getY() > foot.getY()) { int d = Math.max(Math.abs(b.getX() - foot.getX()), Math.abs(b.getZ() - foot.getZ())); if (d == 0) return null; near = Math.max(near, w("ways.blocked_near_s", 20) * (6 - d) / 6); } // (what stopped one shaft likely lies over the next cell too; rehearsed 12-15 13:30:46-13:32:32: ten shafts a cell apart under the same water, 2 min)
+        int digs = 0, seen = 0; double s = in; boolean lid = TempLedger.has(g, foot.above(2)); // (a lid he put there himself, in the open: the cave over it he saw up to its roof as he did; "0 cell(s) of it open cave", up through it and shot off it, stage 2439)
+        for (int y = foot.getY() + 2; y <= top; y++) { BlockPos c = new BlockPos(foot.getX(), y, foot.getZ()); if (y > foot.getY() + 2) lid &= level.getBlockState(c).getCollisionShape(level, c).isEmpty();
+            if (his(g, c) || TempLedger.built(g, c)) return null;
+            if (CaveMap.seenOpen(g, c) || lid && y > foot.getY() + 2) { seen++; continue; }
+            digs++; s += y >= top - 4 ? w("ways.soil_dig_s", 0.4) : rockS(g, y); }
+        s += (top - foot.getY()) * w("ways.pillar_s", 0.5);
+        int bare = 0; for (int y = foot.getY() + 1; y <= Math.min(top, foot.getY() + 8); y++) for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos b = new BlockPos(foot.getX(), y, foot.getZ()).relative(d); if (CaveMap.seenOpen(g, b) || cave.contains(b) || cave.contains(b.below())) { bare++; break; } } // (right behind the cave's wall his first blocks up are open to it: shot and bitten there, stage 2422; a cell farther in is 1.5 s)
+        return new Shaft(foot.immutable(), stand.immutable(), top, digs, seen, s + near + (bare == 0 ? 0 : caveS(g, level, bare * w("ways.bare_s", 1.0))) + wearS(g, digs) + (seen == 0 ? 0 : caveS(g, level, Math.max(w("ways.open_s", 15), seen * w("ways.pillar_s", 0.5)))), s); // (up through a cave he has seen: no digs, and out among them on a pole)
+    }
+    private static final Map<java.util.UUID, List<BlockPos>> BLOCKED = new HashMap<>();
+    /** The cells a shaft of his stopped under, the last 64: no shaft up through them again. */
+    private static List<BlockPos> blocked(ClaudeEntity g) { return BLOCKED.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); }
+    public static boolean isBlocked(ClaudeEntity g, BlockPos p) { return blocked(g).contains(p); }
+    /** How far (the larger of the two axes) that column is from the nearest that stopped him; 99: none did. */
+    public static int fromBlocked(ClaudeEntity g, BlockPos p) { int d = 99; for (BlockPos b : blocked(g)) if (b.getY() >= p.getY()) d = Math.min(d, Math.max(Math.abs(b.getX() - p.getX()), Math.abs(b.getZ() - p.getZ()))); return d; }
+    public static void blockedAt(ClaudeEntity g, BlockPos p) { var l = blocked(g); l.add(p.immutable()); while (l.size() > 64) l.remove(0); }
+    /** A cell of his house or his mine: never dug by a way out. */
+    public static boolean his(ClaudeEntity g, BlockPos p) { return g.house != null && g.house.touches(p) || g.blueprint != null && g.blueprint.touches(p); }
+    private static boolean inYard(ClaudeEntity g, BlockPos p) { return g.house != null && g.house.offBox(p) <= w("ways.yard", 12); }
+    private static boolean solid(ServerLevel level, BlockPos p) { return level.getBlockState(p).isCollisionShapeFullBlock(level, p); }
+    private static boolean stands(ServerLevel level, BlockPos p) { return level.getBlockState(p).getCollisionShape(level, p).isEmpty() && level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty() && level.getFluidState(p).isEmpty() && solid(level, p.below()); }
+    /** Rock on all four sides of him, feet and head: in a hole of his own, his walls round him. */
+    public static boolean walled(ServerLevel level, BlockPos p) { for (Direction d : Direction.Plane.HORIZONTAL) if (!solid(level, p.relative(d)) || !solid(level, p.relative(d).above())) return false; return true; }
+    /** Water or lava there that he has seen, or seen drip: never read through the rock. */
+    public static boolean wetKnown(ClaudeEntity g, ServerLevel level, BlockPos p) { return !level.getFluidState(p).isEmpty() && (com.claudemod.entity.life.Perception.knowsWater(g, p) || com.claudemod.entity.life.Perception.knowsLava(g, p)); }
+    /** Behind the face he sees: rock as far as he knows, and nothing of his. */
+    public static boolean unseenRock(ClaudeEntity g, BlockPos p) { return !CaveMap.seenOpen(g, p) && !TempLedger.built(g, p) && !his(g, p); }
+    /** A face he sees, the ground's own, his to dig, no water or lava he knows of on it. */
+    public static boolean rock(ClaudeEntity g, ServerLevel level, BlockPos p) { return rock(g, level, p, null); }
+    /** The same from the column he's in: the water in his own cells is none of that block's. */
+    public static boolean rock(ClaudeEntity g, ServerLevel level, BlockPos p, BlockPos me) {
+        BlockState s = level.getBlockState(p); if (!solid(level, p) || s.getBlock() instanceof FallingBlock || TempLedger.built(g, p) || his(g, p)) return false;
+        if (!(s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.DIRT) || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES))) return false;
+        for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (!(me != null && q.getX() == me.getX() && q.getZ() == me.getZ()) && wetKnown(g, level, q)) return false; }
+        return true;
+    }
+}

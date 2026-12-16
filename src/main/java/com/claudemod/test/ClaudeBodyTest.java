@@ -2268,7 +2268,7 @@ public final class ClaudeBodyTest {
     private static final int[][] NI_POCKETS = {{14, 8}, {8, 14}, {2, 8}, {8, 2}}; // stage 187
     private static final String[] NI_KIT = {"iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots", "iron_sword", "iron_pickaxe"}; // stage 189
     private static java.util.UUID huntFlat, huntCliff; private static boolean huntCliffTargeted; // stage 150
-    private static void flatBox(GameTestHelper h) {
+    static void flatBox(GameTestHelper h) {
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { for (int yy = -3; yy <= 0; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.STONE); h.setBlock(new BlockPos(x, 1, z), Blocks.GRASS_BLOCK); for (int yy = 2; yy <= 13; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.AIR); }
     }
 
@@ -10780,6 +10780,8 @@ public final class ClaudeBodyTest {
             case 1938: return st1938(stage, t, c, h, level, mock);
             case 1939: return st1939(stage, t, c, h, level, mock);
             case 1940: return st1940(stage, t, c, h, level, mock);
+            case 2423: return CoverTest.st2423(stage, t, c, h, level, mock);
+            case 2424: return CoverTest.st2424(stage, t, c, h, level, mock);
             case 1942: return st1942(stage, t, c, h, level, mock);
             case 1943: return st1943(stage, t, c, h, level, mock);
             case 1944: return st1944(stage, t, c, h, level, mock);
@@ -11720,8 +11722,11 @@ public final class ClaudeBodyTest {
             case 2408: return st2408(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2411: return st2411(stage, t, c, h, level, mock);
-            case 2412: return st2412(stage, t, c, h, level, mock);
+            case 2412: case 2439: return st2412(stage, t, c, h, level, mock);
             case 2415: return st2415(stage, t, c, h, level, mock);
+            case 2420: case 2421: case 2422: case 2429: case 2438: return CoverTest.st2420(stage, t, c, h, level, mock);
+            case 2432: return CoverTest.st2432(stage, t, c, h, level, mock);
+            case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
             case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: return CoverTest.st2413(stage, t, c, h, level, mock);
             case 2434: case 2435: return CoverTest.st2434(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
@@ -15002,7 +15007,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 903 (D2D reviews 226/259/260, World 17 11:14-11:27: far walks underground, 79-194 off, away from his mine, no hop and no plan that far: shuffles, "no way even digging", 45-90 s still; the user: "backtrack to get out to the surface and then go back to his mine entrance"): in a pocket 20 down that he came into by 50 blocks of tunnel and a staircase from the west, his walk 90 off at his depth: back out his trail to the open sky; with no trail, a staircase cut up toward it; walking home to the surface with a cave toward it going deeper: back out his trail, not down the cave. */
+    /** Stage 903 (D2D reviews 226/259/260, World 17 11:14-11:27: far walks underground, 79-194 off, away from his mine, no hop and no plan that far: shuffles, "no way even digging", 45-90 s still; the user: "backtrack to get out to the surface and then go back to his mine entrance"): in a pocket 20 down that he came into by 50 blocks of tunnel and a staircase from the west, his walk 90 off at his depth: back out his trail to the open sky; with no trail, a staircase cut up toward it or a shaft straight up; walking home to the surface with a cave toward it going deeper: back out his trail, not down the cave. */
     private static int s903Out = -1; private static String s903Way = "", s903A = "";
     private static boolean st903(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(14000, 60, 14000), me = o.offset(0, -20, 0), to = o.offset(90, -20, 0);
@@ -15019,11 +15024,11 @@ public final class ClaudeBodyTest {
                 if (run != 1) for (BlockPos f : in) { c.setPos(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); } // (his trail down it, the surface end first)
                 com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; if (run != 1) com.claudemod.entity.nav.Route.step(c); }
             if (t[0] == t0 + 10) c.tasks.add(new Task.GoTo(goal, 1.6));
-            if (t[0] > t0 + 10 && t[0] < t0 + 820) { if (s903Way.isEmpty()) for (Task q : c.tasks) if (q instanceof Task.GoTo gt && !gt.pos().equals(goal) && Math.abs(gt.pos().getX() - me.getX()) > 2) { s903Way = gt.pos().getX() < me.getX() ? "west, back up his trail" : "east, cut up toward it"; break; } // (the first leg clearly one way: a trail's first leg can be the pocket cell beside him)
+            if (t[0] > t0 + 10 && t[0] < t0 + 820) { if (s903Way.isEmpty()) for (Task q : c.tasks) if (run == 1 && q instanceof Task.Shaft) { s903Way = "straight up"; break; } else if (q instanceof Task.GoTo gt && !gt.pos().equals(goal) && Math.abs(gt.pos().getX() - me.getX()) > 2) { s903Way = gt.pos().getX() < me.getX() ? "west, back up his trail" : "east, cut up toward it"; break; } // (the first leg clearly one way: a trail's first leg can be the pocket cell beside him)
                 if (s903Out < 0 && level.canSeeSky(c.blockPosition().above())) s903Out = t[0] - t0 - 10; }
             if (t[0] == t0 + 820) { String at = c.blockPosition().toShortString(); c.tasks.clear(); c.dropCurrent = true;
                 check(s903Out >= 0, (run == 0 ? "his trail in from the surface" : run == 1 ? "no trail" : "a cave toward home going deeper") + ": not out to the open sky in 40 s (at " + at + ", way " + s903Way + ")");
-                check(run != 1 ? s903Way.startsWith("west") : s903Way.startsWith("east"), (run == 0 ? "with his trail in from the west" : run == 1 ? "with no trail" : "a cave toward home going deeper, his trail in from the west") + ": went " + (s903Way.isEmpty() ? "nowhere" : s903Way));
+                check(run != 1 ? s903Way.startsWith("west") : s903Way.startsWith("east") || s903Way.equals("straight up") /* (a shaft, where it is the cheaper: WaysOut, 12-15) */, (run == 0 ? "with his trail in from the west" : run == 1 ? "with no trail" : "a cave toward home going deeper, his trail in from the west") + ": went " + (s903Way.isEmpty() ? "nowhere" : s903Way));
                 if (run == 0) s903A = "trail: " + s903Way + ", out in " + s903Out + " ticks";
                 else if (run == 1) s903A += "; no trail: " + s903Way + ", out in " + s903Out + " ticks";
                 else { for (int x = -80; x <= 100; x++) for (int z = -5; z <= 5; z++) for (int y = -30; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
@@ -38247,7 +38252,7 @@ public final class ClaudeBodyTest {
             BlockPos step = c.tasks.stream().filter(x -> x instanceof Task.GoTo).map(x -> ((Task.GoTo) x).pos()).findFirst().orElse(null);
             boolean onHill = step != null && level.isLoaded(step) && Math.abs(step.getX() - hill.getX()) <= 5 && Math.abs(step.getZ() - hill.getZ()) <= 5;
             int top = step == null ? 0 : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, step).getY();
-            boolean under = step != null && com.claudemod.entity.nav.Route.under(level, step);
+            boolean under = step != null && com.claudemod.entity.nav.Route.under(c, level, step);
             String q = c.tasks.stream().limit(3).toList() + " " + c.skillQueue;
             c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null; pm.endPortal = null; pm.endWayIn = null; pm.endTrail = new java.util.ArrayList<>(); com.claudemod.entity.life.StrongholdRoom.reset(c);
             for (BlockPos b : BlockPos.betweenClosed(hill.offset(-5, -2, -5), hill.offset(5, 12, 5))) level.setBlock(b, Blocks.AIR.defaultBlockState(), 2);
@@ -41598,7 +41603,7 @@ public final class ClaudeBodyTest {
         }
         if (t[0] == 20 && s1996O != null) {
             BlockPos far = door.offset(-450, 0, 400);
-            boolean under = com.claudemod.entity.nav.Route.under(level, c.blockPosition());
+            boolean under = com.claudemod.entity.nav.Route.under(c, level, c.blockPosition());
             java.util.List<Task> legs = com.claudemod.entity.nav.Route.expand(c, level, far, 1.5);
             String tl = legs == null ? "null" : legs.size() + " task(s), first " + legs.stream().limit(3).map(Object::toString).toList();
             BlockPos first = null; if (legs != null) for (Task q : legs) if (q instanceof Task.GoTo go) { first = go.pos(); break; }
@@ -41628,7 +41633,7 @@ public final class ClaudeBodyTest {
             c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
         }
         if (t[0] == 20) {
-            boolean under = com.claudemod.entity.nav.Route.under(level, spot);
+            boolean under = com.claudemod.entity.nav.Route.under(c, level, spot);
             java.util.List<Task> legs = com.claudemod.entity.nav.Route.expand(c, level, spot, 1.5);
             String tl = legs == null ? "null" : legs.size() + " task(s), first " + legs.stream().limit(3).map(Object::toString).toList();
             BlockPos first = null; if (legs != null) for (Task q : legs) if (q instanceof Task.GoTo go) { first = go.pos(); break; }
@@ -48791,8 +48796,9 @@ public final class ClaudeBodyTest {
     private static boolean st2381(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(16000, 70, 13100);
         if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 64; k += 16) for (int kz = -48; kz <= 0; kz += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, kz)), 2, o.offset(k, 0, kz));
-        if (t[0] == 1) { lnReset(c); c.commandActive = false; s2381Legs = -1; }
+        if (t[0] == 1) { lnReset(c); c.commandActive = false; s2381Legs = -1; s2381Dark = 0; }
         if (t[0] == 10) { trailCave(c, level, mock, o); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); } // (no pick: no staircase of his own to price, his trail the one way out, found or not)
+        if (t[0] == 30 && level.canSeeSky(c.blockPosition()) && s2381Dark++ < 4000) { t[0] = 29; return true; } // (the light of the new cave still on its way: read as open sky, his way out was the cell he stood on)
         if (t[0] == 30) { BlockPos dest = c.blueprint.rows().get(5).first(); c.tasks.clear(); c.tasks.add(new Task.GoTo(dest, 1.5)); }
         if (t[0] > 30 && t[0] < 60 && s2381Legs < 0) { int ty = o.getY() + 15; long legs = c.tasks.stream().filter(x -> x instanceof Task.GoTo go && go.pos().getY() >= ty - 3).count() + (c.currentTask instanceof Task.GoTo go2 && go2.pos().getY() >= ty - 3 ? 1 : 0); if (legs > 0) s2381Legs = (int) legs; }
         if (t[0] == 60) {
@@ -48804,7 +48810,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    private static int s2381Legs = -1;
+    private static int s2381Legs = -1, s2381Dark;
     /** Stage 2380 (World 21, 05:01 12-14: "my portal #1 is out: getting flint and steel to relight it", no iron on him; 1 raw iron in a chest 65-75 down in his mine, ~15 min and the 258-task queue): on the dragon run, his portal standing, the Nether ahead: the kit carries flint and steel (1 iron, 1 flint), not when one is on him or a fire charge. */
     private static boolean st2380(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; }
@@ -48846,7 +48852,7 @@ public final class ClaudeBodyTest {
             BlockPos s = new BlockPos(x0 + 9, ty, z0 - 2); for (int k = 1; k <= 3; k++) trail.add(s.offset(0, -k, -k)); // three steps down his own little staircase to where he is
             BlockPos me = trail.get(trail.size() - 1);
             for (BlockPos q : trail) for (int yy = 0; yy < 2; yy++) level.setBlock(q.above(yy), Blocks.AIR.defaultBlockState(), 2);
-            for (BlockPos q : trail) { c.setPos(q.getX() + 0.5, q.getY(), q.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); }
+            for (BlockPos q : trail) { c.setPos(q.getX() + 0.5, q.getY(), q.getZ() + 0.5); c.setOnGround(false); com.claudemod.entity.nav.Route.step(c); } // (not the block he last stood on: that cell in the arena, 14 million blocks off, went into the trail)
             com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5, 0f, 0f);
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.dropCurrent = true; c.lastStep = null; c.nextPlanTick = c.tickCount + 20 * 600;
             s2379Trail = trail.size();
@@ -48861,10 +48867,11 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); boolean ok = com.claudemod.director.ClaudeLife.bpWalkTo(c, dest);
             long up = c.tasks.stream().filter(x -> x instanceof Task.GoTo go && go.pos().getY() >= ty - 3).count(); // legs of the way back above the rows: the cave, the corridor, the steps
             String q = c.tasks.stream().limit(8).toList().toString(); int n = c.tasks.size();
-            { var wb = com.claudemod.entity.nav.Route.wayBack(c, 20 * 60 * 20); var sc = com.claudemod.entity.nav.Route.shortcut(wb, q0 -> b.rowOf(q0) >= 0); ClaudeMod.LOGGER.info("[Claude test] 2379 trail: wayBack {} cells, shortcut {} cells; first {} | short {}", wb.size(), sc.size(), wb.stream().limit(12).toList(), sc.stream().limit(40).toList()); }
+            { var wb = com.claudemod.entity.nav.Route.wayBack(c, 20 * 60 * 20); var sc = com.claudemod.entity.nav.Route.shortcut(c, wb, q0 -> b.rowOf(q0) >= 0); ClaudeMod.LOGGER.info("[Claude test] 2379 trail: wayBack {} cells, shortcut {} cells; first {} | short {}", wb.size(), sc.size(), wb.stream().limit(12).toList(), sc.stream().limit(40).toList()); }
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.blueprint = null; c.prefs.remove("mine_model"); c.mineShape = null; c.mineCells.clear(); c.mineSpine.clear(); c.prefs.remove("stay_close"); com.claudemod.entity.nav.Route.forgetTrail(c); c.attempts.clear();
             for (int x = -10; x <= 50; x++) for (int z = -46; z <= 6; z++) for (int y = -6; y <= 22; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
             check(ok, "bpWalkTo: no walk (" + q + ")");
+            check(up > 0, "no leg back along his trail: in by the entrance, a bedrock roof over him: " + q);
             check(up <= 10, "his way back along a trail of " + s2379Trail + " cells, ~70 of them a loop round a cave: " + up + " legs above the rows (" + n + " tasks): " + q);
             pass(stage, t, up + " legs above the rows, " + n + " tasks, for a trail of " + s2379Trail);
         }
@@ -51115,15 +51122,22 @@ public final class ClaudeBodyTest {
     private static int stage2415Phase;
 
     /** Stage 2412 (World 21 near-death, live 00:28:39-00:30:15 12-15 at 420-431, 14-16, -284..-292 under his base, wip/w21-0025-0031.log): respawned naked with a wooden sword, his head's plan "go_to 363 0 -245 (exact), pick_up, shelter" to his pile in a cave with its clock running; at night underground a skeleton had a line on him. "cover.dig_in ... cover", then "no cover: underground with 2 blocks" and the walk on: shot 20 -> 16; fight.flee "run" to hides at the shadow's edge, "sees him again" 8 times in 15 s; "the run's over (out of time, 720 ticks)" with the skeleton 8.6 off still lined on him, his walk again: shot 14 -> 10; a 3 s run's clock again, the walk again, fight.pile "run on" at 10 and 2: 10 -> 6 -> 2. Here: a cave he came down into, a rock pillar between him and two skeletons (their own AI) 10 and 12 off, one with its line on him, a passage round a corner out of its east wall 15 steps off, his pile 39 off past them with 200 s on its clock; that kit and that plan. Out of its line for 3 s (it loses him) within 6 s of its first look, 2 arrows at most, never on the walk in its line under 12 HP; alive at 60 s. */
+    private static void s2439Shots(ServerLevel level, ClaudeEntity c, BlockPos o, int now) { // (2412's and 2439's)
+        for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(64))) a.discard();
+        for (int k = 0; k < 2; k++) { var m = k == 0 ? s2412Sk : s2412Sk2; if (m == null || !m.isAlive() || !c.isAlive() || m.getTarget() != c) { s2412Draw[k] = 0; continue; }
+            boolean ln = m.distanceTo(c) <= 15 && m.hasLineOfSight(c); s2412Blind[k] = ln ? 0 : s2412Blind[k] + 1; s2412Draw[k] = s2412Blind[k] > 60 ? 0 : s2412Draw[k] + 1;
+            if (ln && s2412Draw[k] >= 20 && now - s2412Shot[k] >= 40) { s2412Shot[k] = now; s2412Draw[k] = 0; if (s2412Rng.nextBoolean()) c.hurt(level.damageSources().arrow(new net.minecraft.world.entity.projectile.Arrow(level, m, new ItemStack(Items.ARROW), null), m), 4f); } }
+    }
+    private static int s2439At = -1, s2439Out; private static BlockPos s2439Box;
     private static int s2412T = -1, s2412See, s2412Hit, s2412Hits, s2412Out, s2412Broke, s2412LowWalk, s2412Seen; private static float s2412Hp, s2412Low; private static net.minecraft.world.entity.monster.Skeleton s2412Sk, s2412Sk2; private static final int[] s2412Draw = new int[2], s2412Blind = new int[2], s2412Shot = new int[2]; private static java.util.Random s2412Rng;
     private static boolean st2412(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(52812, 60, 52412), pile = o.offset(-37, 0, 0); // o: his feet in his tunnel; the hall west of it, his pile past the hall
+        BlockPos o = new BlockPos(52812, 60, stage[0] == 2439 ? 52812 : 52412), pile = o.offset(-37, 0, 0); // o: his feet in his tunnel; the hall west of it, his pile past the hall
         if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 3, pile); }
-        if (t[0] == 1) { scenarioReset(c); s2412T = -1; for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; }
+        if (t[0] == 1) { scenarioReset(c); s2412T = -1; s2439At = s2439Out = -1; for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2412Sk && m != s2412Sk2)) m.discard(); // (his box is dark: nothing else spawns in on him)
         if (t[0] == 10) {
-            for (BlockPos q : BlockPos.betweenClosed(o.offset(-40, -3, -12), o.offset(16, 7, 12))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-40, -3, -12), o.offset(16, stage[0] == 2439 ? 18 : 7 /* (deep enough for his cave map: over 8) */, 12))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, 0, -7), o.offset(6, 4, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the cave, 23 x 15, 5 high: he came down into its east end (no way back up on foot)
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -1), o.offset(-2, 4, 0))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // a rock pillar between him and them: its shadow's edge
             for (BlockPos q : BlockPos.betweenClosed(o.offset(7, 0, 5), o.offset(10, 1, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // a passage out of the cave's east wall
@@ -51148,11 +51162,16 @@ public final class ClaudeBodyTest {
             return true;
         }
         if (s2412T < 0) return true;
+        if (stage[0] == 2439) { // healed in his cell, his walk gone, the two behind the pillar till he opens it: a tunnel past them is priced by where they can be while he digs it, not by where they stand (2412 died of that in a batch, 12-15 19:01:38: "tunnel north ~92 s (12 blocks, ~84 s digging, 2 cell(s) in their sight)", the same 12 blocks ~597 s a moment later; main too)
+            if (s2439At < 0 && c.currentTask instanceof Task.Wait && c.work.shutInForTest()) { s2439At = t[0]; s2439Box = c.blockPosition(); s2412Hits = 0; c.setHealth(20); s2412Hp = 20; }
+            if (s2439At > 0) { boolean in = c.blockPosition().equals(s2439Box) && c.work.shutInForTest(); if (in) { c.tasks.removeIf(x -> x instanceof Task.GoTo); c.skillQueue.clear(); } else if (s2439Out < 0) s2439Out = t[0];
+                if (s2439Out < 0) for (var m : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) { BlockPos by = o.offset(-2, 0, 1); if (m != null && m.blockPosition().distSqr(by) > 1) m.teleportTo(by.getX() + 0.5, by.getY(), by.getZ() + 0.5); }
+                if (c.isAlive() && s2412Hits == 0 && t[0] - s2439At < 20 * 45) { if (c.getHealth() < s2412Hp - 0.5f) s2412Hits++; s2412Hp = c.getHealth(); s2439Shots(level, c, o, t[0]); return true; }
+                String h39 = (t[0] - s2439At) / 20.0 + " s from healed in his cell, " + (s2439Out < 0 ? "in it all along" : "out of it at " + (s2439Out - s2439At) / 20.0 + " s") + ", at " + c.blockPosition().subtract(s2439Box).toShortString() + " off it, doing " + c.currentTask; int hits = s2412Hits; boolean alive39 = c.isAlive();
+                for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; hEnd(c, level, o); if (alive39) c.setHealth(20); c.work.forgetFight();
+                check(alive39 && hits == 0, "healed, he opened his cell to the two skeletons and was shot: " + h39); pass(stage, t, h39); return true; } }
         // their shots as the bow goal looses them, landing half the time (live: "landed 1 of 3", "1 of 2"): drawn while it has him (kept up to 3 s out of its sight), loosed once it sees him with the draw full, every 2 s (Normal); its own arrows out of the air, so a hit is only where it has a line on him
-        for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(64))) a.discard();
-        for (int k = 0; k < 2; k++) { var m = k == 0 ? s2412Sk : s2412Sk2; if (m == null || !m.isAlive() || !c.isAlive() || m.getTarget() != c) { s2412Draw[k] = 0; continue; }
-            boolean ln = m.distanceTo(c) <= 15 && m.hasLineOfSight(c); s2412Blind[k] = ln ? 0 : s2412Blind[k] + 1; s2412Draw[k] = s2412Blind[k] > 60 ? 0 : s2412Draw[k] + 1;
-            if (ln && s2412Draw[k] >= 20 && t[0] - s2412Shot[k] >= 40) { s2412Shot[k] = t[0]; s2412Draw[k] = 0; if (s2412Rng.nextBoolean()) c.hurt(level.damageSources().arrow(new net.minecraft.world.entity.projectile.Arrow(level, m, new ItemStack(Items.ARROW), null), m), 4f); } }
+        s2439Shots(level, c, o, t[0]);
         var sk = s2412Sk; boolean line = false; for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) line |= k != null && k.isAlive() && c.isAlive() && k.hasLineOfSight(c); // (in either one's line)
         if (line) { s2412Seen++; if (s2412See < 0) s2412See = t[0]; s2412Out = -1; } else if (s2412Out < 0) s2412Out = t[0];
         if (s2412See > 0 && s2412Broke < 0 && s2412Out > 0 && t[0] - s2412Out >= 60) s2412Broke = s2412Out; // (out of its line 3 s: a skeleton that hasn't seen him for 3 s drops him)
@@ -51175,6 +51194,7 @@ public final class ClaudeBodyTest {
         pass(stage, t, how);
         return true;
     }
+
 
     /** Stage 2406 (World 21 death 4, live 23:01:48 12-14: respawned naked with a stone pickaxe, his pile at 89, 51, 47 in the Nether by the fortress at 87, 52, 94, his stores making no more run kit: "gear up first (his cave kit: his stores make no run kit ...)", then "gear_up -> missing ... iron_pickaxe, diamond_sword, diamond_leggings, diamond_helmet ...: strip_mine diamond_ore 14": strip-mining at night for the diamond kit the pile held; his stair broke into a cave, 12 hostiles, dead at 23:45:55). Here: the overworld, naked but a stone pickaxe, nothing in his chests, his Nether pile 47 off a fortress he knows of: the run kit first (a shield and a sword, a short dig for their iron), never the whole cave kit. */
     private static boolean st2406(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

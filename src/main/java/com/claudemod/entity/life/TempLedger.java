@@ -537,9 +537,10 @@ public final class TempLedger {
     }
 
     /** What {@code takeS} seconds now cost of his piles: each pending pile of his here with its clock running and a chance left, its worth by the share of its spare time (what's on the clock less the run to it as his trip plan times it) those seconds are; no spare, all of it. 0: none on its clock. His blocks wait for the way back when they cost more than they're worth (rehearsed 12-16 03:52:12: "take them up now ~21 s" against "leave them for now ~60 s" with 96 s on his diamond set 110 off, the pillar he had just climbed taken down and built again, ~19 s; stage 2485). */
-    static double pileClockS(ClaudeEntity g, ServerLevel level, double takeS, StringBuilder said) {
+    public static double pileClockS(ClaudeEntity g, ServerLevel level, double takeS, StringBuilder said) {
         double cost = 0; String dim = level.dimension().location().getPath();
         for (DeathLog.Death d : DeathLog.of(g)) { if (!d.pending() || !d.dim.equals(dim) || d.loadedTicks >= 6000 || !level.isPositionEntityTicking(d.at)) continue;
+            if (level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).isEmpty()) continue; // (nothing lying there now, DeathLog.tick's own read: taken or gone, its next pass says which, up to 5 s on. No clock of it to put a step behind: stage 2465, his second pile just taken, "blaze_rods waits, his things at 3840, 100, 3800 with 290 s on their clock, ~0 s off", the run again, "abandoned: looked: nothing left there", and his plan cleared with that answer)
             var lg = TripPlan.leg(g, dim, g.blockPosition(), dim, d.at); double left = (6000 - d.loadedTicks) / 20.0; if (lg == null || left <= lg.lo()) continue; // (no chance of it either way: his run's plan has left it out)
             double c = DeathLog.worthS(d.what) * Math.min(1, takeS / Math.max(1, left - lg.s())); cost += c;
             said.append(", his things at ").append(d.at.toShortString()).append(" with ").append(Math.round(left)).append(" s on their clock, ~").append(Math.round(lg.s())).append(" s off: ~").append(Math.round(c)).append(" s of them for these ~").append(Math.round(takeS)).append(" s"); }

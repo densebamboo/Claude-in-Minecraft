@@ -11743,7 +11743,7 @@ public final class ClaudeBodyTest {
             case 2472: case 2481: return RunStages.turned(stage, t, c, h, level, mock);
             case 2477: return RunStages.cooks(stage, t, c, h, level, mock);
             case 2484: case 2485: case 2486: return RunStages.leg(stage, t, c, h, level, mock);
-            case 2491: case 2492: case 2493: case 2494: case 2495: case 2496: case 2497: case 2499: case 2500: return RunStages.out(stage, t, c, h, level, mock);
+            case 2491: case 2492: case 2493: case 2494: case 2495: case 2496: case 2497: case 2499: case 2500: case 2502: case 2503: case 2504: case 2505: case 2506: case 2507: case 2508: case 2509: return RunStages.out(stage, t, c, h, level, mock);
             case 2478: case 2483: return RunStages.errand(stage, t, c, h, level, mock);
             case 2446: case 2447: case 2448: case 2449: return RunStages.run(stage, t, c, h, level, mock);
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
@@ -43119,8 +43119,8 @@ public final class ClaudeBodyTest {
             for (BlockPos p : new BlockPos[] {a, b}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(p.equals(a) ? Items.DIAMOND_CHESTPLATE : Items.DIAMOND_LEGGINGS)); it.setPickUpDelay(32767); it.lifespan = p.equals(a) ? 500 : 6000; level.addFreshEntity(it); }
             try { var kd = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); kd.setAccessible(true);
                 com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance("overworld", a, 1L, "diamond_chestplate, diamond_helmet, diamond_sword", "pending", 0)); com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance("overworld", b, 2L, "diamond_leggings, diamond_boots, diamond_pickaxe", "pending", 0)); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); } }
+        if (t[0] > 40) { c.tasks.clear(); c.currentTask = null; c.getNavigation().stop(); } // (held where he stands: the fight on the way. From the tick his piles are laid, his path stopped too: with A's chunk ticking already his run began in the 20 ticks before the hold, and a path once begun walks on under cleared tasks, to A with 13 s left and its things not his to take: 3 of 3 reds on record, 12-15 23:32 on main's code and 12-16 twice)
         if (t[0] < 60) return true; // (2 s for the far chunks to load and tick)
-        c.tasks.clear(); c.currentTask = null; // (held where he stands: the fight on the way)
         if (t[0] == 60) { try { var tp = Class.forName("com.claudemod.entity.life.TripPlan"); var d0 = (com.claudemod.entity.life.DeathLog.Death) tp.getMethod("firstPile", ClaudeEntity.class, ServerLevel.class).invoke(null, c, level); s2397First = d0 == null ? "none" : d0.at.toShortString(); } catch (Exception e) { s2397First = "(no trip planner: " + e + ")"; }
             c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1); s2397T0 = t[0]; }
         var aIt = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(a).inflate(3)); int aLeft = aIt.isEmpty() ? 0 : com.claudemod.entity.life.Clocks.left(aIt.get(0));

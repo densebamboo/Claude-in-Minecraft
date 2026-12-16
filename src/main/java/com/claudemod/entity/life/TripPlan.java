@@ -322,7 +322,7 @@ public final class TripPlan {
     /** Why the run isn't re-aimed now (null: it may be): a fight, a hit in the last 5 s, his cover half built or held. firstPile isn't even asked meanwhile: it would take the new plan as the one he's on, and the run would never turn once the danger's over. */
     static String reaimHeld(ClaudeEntity g) {
         String why = g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.urgentAttacker != null ? "a fight on" : g.buildingCover() ? "his cover half built" : g.holdingCover() ? "holding in his cover"
-            : g.tickCount - g.getLastHurtByMobTimestamp() < 100 && g.getLastHurtByMobTimestamp() > 0 ? "hit in the last 5 s" : null;
+            : g.getLastHurtByMob() != null && g.tickCount - g.getLastHurtByMobTimestamp() < 100 ? "hit in the last 5 s" : null; // (the mob with its stamp, as every other reader of it has it: the stamp alone is saved with him while his tick count starts again at 0, so a reopen read "hit" for the stamp's length, 5368 ticks on World 21's copy 12-16, and vanilla sets it again when it forgets the mob; stage 2502)
         if (why != null && g.tickCount % 600 == 3) ClaudeMod.LOGGER.info("[Claude trip] the run's plan not made again now: {} (TripPlan.tick)", why);
         return why;
     }

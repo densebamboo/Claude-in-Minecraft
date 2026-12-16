@@ -31,6 +31,7 @@ final class HouseStages {
             case 2185: return st2185(stage, t, c, h, level, mock);
             case 2186: return st2186(stage, t, c, h, level, mock);
             case 2187: return st2187(stage, t, c, h, level, mock);
+            case 2188: return st2188(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -463,6 +464,31 @@ final class HouseStages {
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; c.myStations.clear(); c.tempStations.clear(); return true;
         }
         if (t[0] > 12 + 20 * 60) check(false, "60 s and not 60 off yet: at " + c.blockPosition().toShortString() + ", tasks " + c.tasks);
+        return true;
+    }
+    private static BlockPos s2188Dest; private static final java.util.List<BlockPos> s2188Steps = new java.util.ArrayList<>();
+    /** Stage 2188 (Day to Day 12-16, on house-litter's take-behind: World 21's cave mouth, the portal trip goes back down the same cave: a step of his is never taken up while it's still his only way back): a trench 4 deep and 3 wide, its only way down and up his 3 cobble steps; him on the rim, sent along it 32 off. His steps stay: his way back up. */
+    static boolean st2188(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 14900);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 48; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; c.blueprint = null; c.nook = null; }
+        if (t[0] == 10) {
+            for (int x = -8; x <= 40; x++) for (int z = -5; z <= 5; z++) { for (int y = -7; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 1; x <= 36; x++) for (int z = -1; z <= 1; z++) { int deep = Math.min(x, 4); for (int y = -deep; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); if (x <= 3) for (int y = -4; y < -x; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // (the trench: 4 deep, its floor at -5; at x 1-3 open down to the floor, only his steps standing in it)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); c.attempts.clear(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f);
+            s2188Steps.clear(); for (int x = 1; x <= 3; x++) { BlockPos p = o.offset(x, -1 - x, 0); level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); check(com.claudemod.entity.life.TempLedger.has(c, p), "setup: his step at " + p.toShortString() + " isn't on his ledger"); s2188Steps.add(p); }
+            s2188Dest = o.offset(34, -4, 0);
+            return true;
+        }
+        if (t[0] < 12 || s2188Dest == null) return true;
+        if (t[0] == 12) { c.tasks.add(new Task.GoTo(s2188Dest, 1.5)); return true; }
+        int gone = 0; for (BlockPos p : s2188Steps) if (!level.getBlockState(p).is(Blocks.COBBLESTONE)) gone++;
+        check(gone == 0, gone + " of his 3 steps down into the trench taken up behind him: his only way back up (" + s2188Steps + ")");
+        if (gone == 0 && c.blockPosition().closerThan(s2188Dest, 3)) { pass(stage, t, "down his own steps into the trench and along it 32 off, his 3 steps left standing: his way back up (" + (t[0] - 12) / 20 + " s)"); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; return true; }
+        if (t[0] > 12 + 20 * 60) check(false, "60 s and not along the trench: at " + c.blockPosition().toShortString() + ", tasks " + c.tasks);
         return true;
     }
 }

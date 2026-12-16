@@ -198,7 +198,7 @@ public final class Route {
             NetherRoute.Plan np = null; boolean planned = false; FortressEnds.Door doorCut = null;
             FortressEnds.Door door = !onFortress && intoFortress ? FortressEnds.highwayDoor(g, level, toDeck) : null; // his highway to its doorway first: the way he paths to this fortress (the user 20:10 11-07), the open ends only when there's none or no way along it
             if (door != null && door.end().deck().distSqr(toDeck) <= Math.pow(com.claudemod.entity.life.Weights.w("fortress.door_reach", 64), 2)) {
-                NetherRoute.Plan p = me.distSqr(door.end().outside()) <= 6 * 6 ? new NetherRoute.Plan(List.of(), false, 0, 0, 0, 0, 0, 0) : NetherRoute.plan(g, level, me, door.end().outside());
+                NetherRoute.Plan p = me.distSqr(door.end().outside()) <= 6 * 6 ? new NetherRoute.Plan(List.of(), false, 0, 0, 0, 0, 0, 0) : NetherRoute.plan(g, level, me, door.end().outside()); if (p == NetherRoute.PENDING) return PENDING;
                 if (p != null) { planned = true; np = p; FortressEnds.picked = door.end(); doorCut = door; aim = door.end().outside(); post.add(door.end().outside()); post.add(door.end().deck());
                     via = "along his highway to its doorway into the fortress at " + door.end().deck().toShortString() + (door.bricks().isEmpty() ? " (open)" : " (" + door.bricks().size() + " brick(s) to cut, 3 tall)") + ", in; ";
                 } else com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {}: his highway's doorway at {} has no way to it from here: by the fortress's open ends (Route.expand)", to.toShortString(), door.end().deck().toShortString());
@@ -206,7 +206,7 @@ public final class Route {
             if (!planned && !onFortress && intoFortress) { FortressEnds.End en = null; double bs = Double.MAX_VALUE; StringBuilder priced = new StringBuilder();
                 List<FortressEnds.End> ends = FortressEnds.entries(g, level, me, to); StringBuilder among = new StringBuilder(); FortressEnds.End keptE = null; double keptS = 0; NetherRoute.Plan keptP = null; for (FortressEnds.End e : ends) among.append(e.out().getName());
                 for (FortressEnds.End e : ends) { // (each end by its planned way there and the walk along the deck: a player takes the end his way reaches soonest, not the one nearest as the crow flies)
-                    NetherRoute.Plan p = me.distSqr(e.outside()) <= 6 * 6 ? new NetherRoute.Plan(List.of(), false, 0, 0, 0, 0, 0, 0) : NetherRoute.plan(g, level, me, e.outside());
+                    NetherRoute.Plan p = me.distSqr(e.outside()) <= 6 * 6 ? new NetherRoute.Plan(List.of(), false, 0, 0, 0, 0, 0, 0) : NetherRoute.plan(g, level, me, e.outside()); if (p == NetherRoute.PENDING) return PENDING;
                     if (p == null) { priced.append(" ").append(e.out().getName()).append(" no way;"); continue; }
                     double s = p.seconds() + Math.sqrt(e.deck().distSqr(toDeck)) * com.claudemod.entity.life.Weights.w("fortress.deck_s_per_block", 0.25) + (p.partial() ? com.claudemod.entity.life.Weights.w("fortress.partial_way_s", 30) : 0);
                     priced.append(" ").append(e.out().getName()).append(" at ").append(e.deck().toShortString()).append(" ~").append((int) s).append(" s;");
@@ -217,6 +217,7 @@ public final class Route {
                 if (en != null) { planned = true; FortressEnds.pickedAmong = among.toString(); FortressEnds.picked = en; aim = en.outside(); post.add(en.outside()); post.add(en.deck()); via = "to the fortress's open end at " + en.deck().toShortString() + " (from the " + en.out().getName() + "; ends priced:" + priced + "), in along it; "; } }
             if (!via.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {}: {}{} (FortressEnds)", to.toShortString(), via, doorCut != null ? "his own doorway, never another way through its side" : "never through its side");
             if (!planned) np = from.distSqr(aim) <= 6 * 6 ? new NetherRoute.Plan(List.of(), false, 0, 0, 0, 0, 0, 0) : NetherRoute.plan(g, level, from, aim);
+            if (np == NetherRoute.PENDING) return PENDING; // (his walk's Nether search still being made, a slice a tick: WorkGoal asks again next tick)
             if (np == null) return null;
             List<BlockPos> nl = new ArrayList<>(pre); nl.addAll(np.legs()); if (!np.partial()) nl.addAll(post);
             List<Double> ns = new ArrayList<>(); for (int i = 0; i < nl.size(); i++) ns.add(post.contains(nl.get(i)) || pre.contains(nl.get(i)) ? 0.9 : 1.5);
@@ -398,6 +399,8 @@ public final class Route {
         return null;
     }
     private static final List<Task> MARK = List.of(new Task.Wait(0, false)); // (alongRoutes: "his walker takes it")
+    /** expand's answer "his Nether search is still being made, a slice a tick (NetherRoute.sliced): ask again next tick". */
+    public static final List<Task> PENDING = java.util.Collections.unmodifiableList(new ArrayList<>());
 
     /** The legs as GoTos, the walk's own end last (a leg too, or, when the plan stops short, left to be planned again from there). */
     public static volatile String lastWhy = ""; // the last route's why, as said (stage 833)

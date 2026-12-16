@@ -11,9 +11,11 @@ public final class LagWatch {
         tickStart = System.nanoTime(); tick = e.getServer().getTickCount();
         server = Thread.currentThread(); if (watcher == null) start(); // (a world reopened runs a new server thread)
     }
+    /** The last whole tick's length (stage 2469 reads it). */
+    public static volatile long lastTickMs;
     private static long lastSlowLog;
     public static void onTickPost(ServerTickEvent.Post e) {
-        long t0 = tickStart; tickStart = 0; if (t0 == 0) return; long ms = (System.nanoTime() - t0) / 1_000_000;
+        long t0 = tickStart; tickStart = 0; if (t0 == 0) return; long ms = (System.nanoTime() - t0) / 1_000_000; lastTickMs = ms;
         if (ms >= 1000 && System.currentTimeMillis() - lastSlowLog > 10_000) { lastSlowLog = System.currentTimeMillis(); ClaudeMod.LOGGER.warn("[Claude lag] tick {} took {} ms", tick, ms); } // (the stack comes from the watcher only past 3 s)
     }
 

@@ -24,6 +24,7 @@ final class TripStages {
             case 2464: return st2464(stage, t, c, h, level, mock);
             case 2465: return st2465(stage, t, c, h, level, mock);
             case 2468: return st2468(stage, t, c, h, level, mock);
+            case 2469: return st2469(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -341,4 +342,39 @@ final class TripStages {
         return true;
     }
     private static final java.util.List<Object[]> s68 = new java.util.ArrayList<>();
+    /** Stage 2469 (Day to Day 12-16, rehearsal wip/reh-r7d-1.log 08:48-08:54: each pile-run plan by his portal in the Nether a NetherRoute search of 2.3-3.7 s in one tick, "12001 searched, 2285 ms", "Can't keep up! ... 1051 ticks behind", the same search again at each step he took, 14 times in 47 s): him in a room in the Nether, netherrack all round, his highway 100 east on record, his pile on it 125 east. No server tick over 100 ms while he plans and sets off, and 20 on his way within 30 s. */
+    private static boolean st2469(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(5200, 70, 5200), pile = o.offset(125, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s69T0 = -1; s69Max = 0; s69At = ""; s69On = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -1; cx <= 9; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 4, o.offset(cx * 16, 0, 0)); // (4 either side: his looks reach past 2, and a ray into a chunk not made yet made it on the server thread, 250-400 ms of Nether generation read as his route)
+        if (t[0] == 40) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -3, -12), o.offset(140, 6, 12))) { int x = q.getX() - o.getX(), y = q.getY() - o.getY(), z = q.getZ() - o.getZ();
+                boolean air = y >= 0 && y <= 3 && (Math.abs(x) <= 3 && Math.abs(z) <= 3 || x >= 100 && x <= 138 && Math.abs(z) <= 1); // (his room; his highway, 3 wide)
+                nl.setBlock(q, air ? Blocks.AIR.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState(), 2); }
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 8)}) c.getInventory().add(x);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            com.claudemod.entity.life.PortalMap.addSegment(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(100, -1, 0), o.offset(138, -1, 0), net.minecraft.core.Direction.Axis.X, 3);
+            for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(160))) m.discard();
+            for (var it0 : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE}) { var it = new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(it0)); it.setPickUpDelay(10); it.lifespan = 6000; nl.addFreshEntity(it); }
+            deaths(c, "the_nether", pile); }
+        if (t[0] < 40) return true;
+        if (t[0] == 150) { BlockPos w0 = o.offset(60, 0, -8); com.claudemod.entity.life.FortressScout.travel(c, nl, w0); com.claudemod.entity.nav.NetherRoute.capped = true; try { com.claudemod.entity.nav.Route.expand(c, nl, w0, 3); } finally { com.claudemod.entity.nav.NetherRoute.capped = false; } com.claudemod.entity.life.TripPlan.leg(c, "the_nether", o, "the_nether", w0); } // (the route code warmed first, toward another spot, outside the ticks measured: a cold test JVM loads its classes in the first one; live it runs warm)
+        if (t[0] < 200) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 0.25) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; } // (8 s for the land round him to be made)
+        if (t[0] == 200) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s69T0 = t[0]; return true; }
+        long ms = com.claudemod.LagWatch.lastTickMs; if (ms > s69Max) { s69Max = ms; s69At = String.format("%.1f s", (t[0] - s69T0) / 20.0); }
+        if (s69On < 0 && c.getX() - o.getX() >= 20) s69On = t[0];
+        if (s69On > 0 || t[0] > s69T0 + 20 * 30) {
+            String why = String.format("the longest tick %d ms at %s; 20 on his way %s; at %s; last %s", s69Max, s69At, s69On > 0 ? String.format("at %.1f s", (s69On - s69T0) / 20.0) : "never", c.blockPosition().toShortString(), c.lastSkillLine);
+            home(c, h, level); com.claudemod.entity.life.DeathLog.reset(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.segments.clear(); pm.edges.clear();
+            for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(160))) it.discard();
+            check(s69Max <= 100, "a tick over 100 ms while he planned his way: " + why);
+            check(s69On > 0, "not 20 on his way in 30 s: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int s69T0 = -1, s69On = -1; private static long s69Max; private static String s69At = "";
 }

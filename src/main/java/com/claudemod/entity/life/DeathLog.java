@@ -148,7 +148,7 @@ public final class DeathLog {
     }
 
     /** The stages' reset. */
-    public static void reset(ClaudeEntity g) { of(g).clear(); save(g); }
+    public static void reset(ClaudeEntity g) { of(g).clear(); save(g); TripPlan.resetForTest(g); Clocks.forgetForTest(g); } // (tests: his trip's plan, its caches and his last pile reading go with the list; a stage after another in one server kept them: D2D 12-15, what the reset leaves standing)
 
     /** He gives a pile up on purpose (they said so, or it isn't worth the risk). */
     /** An item his job needs: a dragon-path item (rods, powder, pearls, eyes), or what his step now or next is after. */

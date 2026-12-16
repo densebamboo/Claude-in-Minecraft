@@ -45,7 +45,7 @@ final class TripStages {
     private static boolean st2398(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(3000, 100, 3000), a = o.offset(60, 0, 0), b = o.offset(-60, 0, 0); // (60 either side: priced exactly, a pile 20 off is unmakeable only in its last 2 s, inside the 5 s between re-aims)
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s98Aim = -1; s98Free = -1; s98First = ""; s98Why = ""; s98Legs = -1; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s98Aim = -1; s98Free = -1; s98First = ""; s98Why = ""; s98Legs = -1; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -5; cx <= 5; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0)); // (renewed: both piles loaded and ticking, as by him live)
         if (t[0] == 40) { netherBox(nl, o, -64, 64, -2, 2);
@@ -92,7 +92,7 @@ final class TripStages {
     private static boolean st2399(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(3200, 100, 3300);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s99T0 = -1; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); s99T0 = -1; }
         c.nextPlanTick = c.tickCount + 20 * 600; c.getFoodData().setFoodLevel(20);
         if (t[0] == 5 || t[0] % 100 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
         if (t[0] == 20) { netherBox(nl, o, -8, 8, -8, 8);
@@ -125,7 +125,7 @@ final class TripStages {
     /** Stage 2460 (Day to Day 12-15: a flat 5 s margin left a pile 2 off with 4 s on it out as "no chance": he could turn his back on diamond armor at his feet): his diamond chestplate 3 off with 4 s on its clock, his leggings 20 off the other way with 300 s. The plan takes the chestplate first, a sure thing, and he has both. */
     private static boolean st2460(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(3, 0, 0), b = o.offset(-20, 0, 0); // (3 off: at 2 his pickup reach could take it in the hold, before the plan)
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s60First = ""; s60T0 = -1; s60A = -1; s60B = -1; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s60First = ""; s60T0 = -1; s60A = -1; s60B = -1; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { strip(level, o, -24, 6); level.setDayTime(6000);
@@ -155,7 +155,7 @@ final class TripStages {
     private static boolean st2461(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(3400, 100, 3400), a = o.offset(30, 0, 0), b = o.offset(-30, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s61T0 = -1; s61At = -1; s61Est = ""; s61Go = null; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s61T0 = -1; s61At = -1; s61Est = ""; s61Go = null; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -3; cx <= 3; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { netherBox(nl, o, -34, 34, -2, 2);
@@ -184,7 +184,7 @@ final class TripStages {
     /** Stage 2462 (Day to Day 12-15: the idle pickup's sweep went nearest first, 20 the other way, for a pile his run's plan had dropped): his chestplate 12 off with 300 s on it, his leggings 22 the other way with 11 s. The plan: the leggings first. His sweep of his own things goes in the plan's order, and the leggings are his. */
     private static boolean st2462(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(12, 0, 0), b = o.offset(-22, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s62GoAt = null; s62T0 = -1; s62A = -1; s62B = -1; s62Go = ""; s62First = ""; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s62GoAt = null; s62T0 = -1; s62A = -1; s62B = -1; s62Go = ""; s62First = ""; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { strip(level, o, -26, 16); level.setDayTime(6000);
@@ -219,7 +219,7 @@ final class TripStages {
     private static boolean st2463(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(3600, 100, 3600), a = o.offset(20, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s63T0 = -1; s63A = -1; s63Sword = ""; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s63T0 = -1; s63A = -1; s63Sword = ""; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 2; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { netherBox(nl, o, -4, 24, -2, 2);
@@ -246,7 +246,7 @@ final class TripStages {
     /** Stage 2464 (Day to Day 12-15: "after the last pile there's no leg home"): two piles of his 20 off either way, the same worth and clocks, his storage chest 40 off east. The run ends at his chest, so it ends with the pile nearer home: west first, then east, and the plan shows the leg home. */
     private static boolean st2464(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), a = o.offset(20, 0, 0), b = o.offset(-20, 0, 0), chest = o.offset(40, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -2; cx <= 3; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { strip(level, o, -24, 44); level.setDayTime(6000); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
@@ -271,7 +271,7 @@ final class TripStages {
     private static boolean st2465(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(3800, 100, 3800), a = o.offset(20, 0, 0), b = o.offset(40, 0, 0), po = o.offset(-40, 0, 2);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s65T0 = -1; s65Plan = ""; s65Both = -1; s65Stash = -1; s65Blaze = -1; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s65T0 = -1; s65Plan = ""; s65Both = -1; s65Stash = -1; s65Blaze = -1; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -4; cx <= 4; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { for (int x = -47; x <= 47; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 6; y++) nl.setBlock(o.offset(x, y, z), Math.abs(x) == 47 || Math.abs(z) == 5 || y < 0 || y == 6 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); // (a netherrack hall 9 wide, 6 high, as Nether ground is: his stash chest goes in its wall, as at 2170)
@@ -309,7 +309,7 @@ final class TripStages {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         if (t[0] == 1) { s66O = null; for (BlockPos q : new BlockPos[] {new BlockPos(4200, 100, 4200), new BlockPos(-4300, 100, 4300), new BlockPos(4300, 100, -4300), new BlockPos(-4300, 100, -4300), new BlockPos(7000, 100, 0), new BlockPos(0, 100, 7000)}) if (s66O == null && !nl.getBiome(q).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) s66O = q; if (s66O == null) s66O = new BlockPos(4200, 100, 4200); } // (out of any warped forest: the forest he'd be in is a patrol of its own)
         BlockPos o = s66O, east = o.offset(55, 0, 0), west = o.offset(-65, 0, 0), po = o.offset(-80, 0, 2);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -6; cx <= 4; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { for (int x = -85; x <= 61; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 6; y++) nl.setBlock(o.offset(x, y, z), x == -85 || x == 61 || Math.abs(z) == 5 || y < 0 || y == 6 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
@@ -339,7 +339,7 @@ final class TripStages {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         if (t[0] == 1) { s66O = null; for (BlockPos q : new BlockPos[] {new BlockPos(-4300, 100, 4300), new BlockPos(4300, 100, -4300), new BlockPos(-4300, 100, -4300), new BlockPos(7000, 100, 0), new BlockPos(0, 100, 7000), new BlockPos(4200, 100, 4200)}) if (s66O == null && !nl.getBiome(q).is(net.minecraft.world.level.biome.Biomes.WARPED_FOREST)) s66O = q; if (s66O == null) s66O = new BlockPos(-4300, 100, 4300); }
         BlockPos o = s66O.offset(0, 0, 40), s1 = o.offset(40, 0, 0), s2 = o.offset(-44, 0, 0), forest = o.offset(-64, 0, 0), po = o.offset(-74, 0, 2); // (both within the 48 his spawner pocket looks)
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s67Line = ""; s67Go = null; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s67Line = ""; s67Go = null; }
         c.nextPlanTick = c.tickCount + 20 * 900;
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = -6; cx <= 4; cx++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
         if (t[0] == 40) { for (int x = -85; x <= 46; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 6; y++) nl.setBlock(o.offset(x, y, z), x == -85 || x == 46 || Math.abs(z) == 5 || y < 0 || y == 6 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);

@@ -302,6 +302,8 @@ public final class TripPlan {
         return Integer.MAX_VALUE;
     }
     private static final Map<UUID, DeathLog.Death> aim = new HashMap<>();
+    /** Tests: his run's plan, its look-ups and caches gone (the calibration stays: a stage that times a leg and prices again keeps it; forgetCalibForTest for that). */
+    public static void resetForTest(ClaudeEntity g) { UUID u = g.getUUID(); active.remove(u); memo.remove(u); aim.remove(u); saidKey.remove(u); saidTick.remove(u); legMemo.clear(); seenMemo.clear(); reachMemo.clear(); }
     /** The pile recover_drops set off for: the plan's first stop turns with whoever asks the planner next, and the run then read as sent there already. */
     public static void aim(ClaudeEntity g, DeathLog.Death d) { aim.put(g.getUUID(), d); }
     /** Every second: the next stop reached? Every 5 s on a pile run (no fight on): the plan made again from where he is, and if its first stop isn't the one he's walking to (that one lost now, slowed or fought on the way; or another order far better), the run re-aimed: recover_drops asks DeathLog.next again. Day to Day 12-15: slowed on the way to the urgent pile, does he turn for the safe one while it's still safe? stage 2397 */

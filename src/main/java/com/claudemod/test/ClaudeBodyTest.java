@@ -11743,6 +11743,7 @@ public final class ClaudeBodyTest {
             case 2472: case 2481: return RunStages.turned(stage, t, c, h, level, mock);
             case 2477: return RunStages.cooks(stage, t, c, h, level, mock);
             case 2484: case 2485: case 2486: return RunStages.leg(stage, t, c, h, level, mock);
+            case 2491: case 2492: return RunStages.out(stage, t, c, h, level, mock);
             case 2478: case 2483: return RunStages.errand(stage, t, c, h, level, mock);
             case 2446: case 2447: case 2448: case 2449: return RunStages.run(stage, t, c, h, level, mock);
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);

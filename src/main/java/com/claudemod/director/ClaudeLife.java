@@ -1562,7 +1562,7 @@ public final class ClaudeLife {
     static void repocketTable(ClaudeEntity g, ServerLevel level) {
         if ("no".equals(g.pref("pick_up_stations", "yes"))) return; // (no 30-second limit: a chain of crafts ran past it and the table stayed out, litter at -194, 68, 110; the temp-station check below is what makes it his)
         BlockPos table = findNear(level, g.blockPosition(), 5, b -> b.is(Blocks.CRAFTING_TABLE));
-        if (table == null || !g.tempStations.contains(table)) return;
+        if (table == null || !g.tempStations.contains(table)) { if (table != null) nookSay(g, "tableStays", "[Claude life] the table at " + table.toShortString() + " stays where it is: not one set down for now (his station " + g.myStations.contains(table) + ", a notch " + g.notches.contains(table) + ", his base " + baseArea(g, table) + ", his mine " + (inHisMine(g, table) || touchesMine(g, table)) + ") (ClaudeLife.repocketTable)"); return; }
         if (com.claudemod.entity.life.Watchdog.off(g, new Task.Break(table))) return; // (written off: no way to it; not queued again)
         if (g.skillQueue.stream().anyMatch(st -> st.skill().equals("craft"))) return; // more crafting queued: it stays till that's done
         g.tasks.addFirst(new Task.Pickup(40));
@@ -9976,6 +9976,8 @@ public final class ClaudeLife {
                 com.claudemod.entity.life.Decide.Option.of("left there", again, stuff ? "another made from what's on him" : "nothing on him to make another")));
         return pick == null || pick.name().equals("back for it");
     }
+    /** A station's block still in his queue to be set at that cell. */
+    private static boolean comingIn(ClaudeEntity g, BlockPos p) { return g.currentTask instanceof Task.Place pl && pl.pos().equals(p) || g.tasks.stream().anyMatch(x -> x instanceof Task.Place pl && pl.pos().equals(p)); }
     /** Moving on (his next walk takes him away): pick up the temporary workstations he's leaving behind. */
     private static void pickUpTempStations(ClaudeEntity g, ServerLevel level) {
         g.tempStations.removeIf(p -> {
@@ -9983,7 +9985,10 @@ public final class ClaudeLife {
             var s = level.getBlockState(p);
             // (a station he couldn't get to stays on his list: never forgotten, another go when he's by it again; the user: a table or furnace left out in the world is a bug, and "giving up on it" is how two tables stayed out for good)
             if (new Task.Break(p).equals(g.currentTask) || g.tasks.contains(new Task.Break(p))) return false; // he's on his way to take it
-            return !(s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE) || s.is(Blocks.CHEST)) || (baseArea(g, p) && !g.notches.contains(p) && !inHisMine(g, p)); // gone, or now part of a base (his mine reads as one: a station there only for now stays on the list, picked up as he moves on)
+            if (comingIn(g, p)) return false; // (its block still on its way in: the notch is noted as its cell is dug, read as "no station there" a few ticks before the table stood in it, and the table then stayed in a wall for good; stage 2492)
+            boolean gone = !(s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE) || s.is(Blocks.CHEST)), base = !gone && baseArea(g, p) && !g.notches.contains(p) && !inHisMine(g, p); // gone, or now part of a base (his mine reads as one: a station there only for now stays on the list, picked up as he moves on)
+            if (gone || base) ClaudeMod.LOGGER.info("[Claude life] his for-now station at {} off his list: {} (ClaudeLife.pickUpTempStations)", p.toShortString(), gone ? "no station there (" + s.getBlock().getName().getString() + ")" : "part of his base now");
+            return gone || base;
         });
         // Dirt pillars he towered up on: once the work's done, take them down and pick the dirt back up.
         final boolean home = level.dimension() == net.minecraft.world.level.Level.OVERWORLD; // (away from home only his stations are this pass's: his pillars and bridges there are the temp ledger's)
@@ -10018,7 +10023,8 @@ public final class ClaudeLife {
                 || (g.attempts.any.get(p) != null && g.tickCount - g.attempts.any.get(p) < 20 * 300) // couldn't get to it a while ago: the next go in 5 minutes
                 || (level.getBlockState(p).requiresCorrectToolForDrops() && g.inventory.find(s -> s.isCorrectToolForDrops(level.getBlockState(p))).isEmpty()) // no pickaxe: it'd just break into nothing
                 || !level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty() || !level.getFluidState(p.above()).isEmpty() // standing in water: the drop would float off, not worth it
-                || abandonedMines().stream().anyMatch(a -> a.distSqr(p) <= 16 * 16); // down a hole he's done with: it stays there
+                || abandonedMines().stream().anyMatch(a -> a.distSqr(p) <= 16 * 16) // down a hole he's done with: it stays there
+                || comingIn(g, p); // (not standing yet: "going back for his air", the notch filled with cobble and the table's place given up, stage 2492 in a batch 12-16 05:56:01)
         // Cleaning up after himself, like a player: a table, furnace or tower of his close by (his own height, within 32) goes back in his
         // pocket as a side job, never only when idle (on a long goal he never was: tables and towers stood for hours; the user saw them)
         if (!g.planning && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee) && !(g.currentTask instanceof Task.Pillar) && !g.holdingCover() && g.getHealth() >= 10) {
@@ -10290,6 +10296,7 @@ public final class ClaudeLife {
                 String why = kept == null ? "none on him" : "his " + kept + " kept for better work"; // (the truth, not "tool broke": with an iron pick kept for ore he makes stone ones for rock, review 003922-104)
                 g.noteDoing("made " + cr.made() + " " + Crafting.name(kinds[i]) + " on the spot for " + state.getBlock().getName().getString() + " (" + why + ") and kept going");
                 ClaudeMod.LOGGER.info("[Claude life] no tool he'd use on {} ({}): made {} {} on the spot", state.getBlock().getName().getString(), why, cr.made(), Crafting.name(kinds[i]));
+                repocketTable(g, level); // (a table set down only for this tool, out of his mine and base: back in his pack as after a craft step; it stayed in the wall of his shaft's tunnel, stage 2492)
                 return true;
             }
         }
@@ -10512,6 +10519,7 @@ public final class ClaudeLife {
                         && (wall.is(BlockTags.BASE_STONE_OVERWORLD) || wall.is(BlockTags.BASE_STONE_NETHER) || wall.is(BlockTags.STONE_ORE_REPLACEABLES) || wall.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES) || wall.is(BlockTags.DIRT) || wall.is(Blocks.GRAVEL) || wall.is(Blocks.SAND) || wall.is(Blocks.SANDSTONE) || wall.is(Blocks.RED_SANDSTONE) || wall.is(Blocks.RED_SAND) || wall.is(BlockTags.TERRACOTTA)) // (a desert mine is sandstone all the way: no notch there left him with a broken pick and no table, 10 s loop) // a notch goes into rock or earth, never a tree (under a canopy he set a furnace into a trunk and cobbled the trunk after)
                         && !wall.is(BlockTags.LOGS) && !wall.is(BlockTags.LEAVES);
                 if (!solidWall || g.inventory.count(t -> t.is(item)) == 0) { noSpot(p, !solidWall ? "not plain rock (" + BuiltInRegistries.BLOCK.getKey(wall.getBlock()).getPath() + ")" : "none on him"); continue; }
+                { final BlockPos pq = p; java.util.function.Predicate<Task> next = q0 -> q0 instanceof Task.Break b0 && b0.pos().equals(pq) || q0 instanceof Task.GoTo g0 && g0.pos().equals(pq); if (g.currentTask != null && next.test(g.currentTask) || g.tasks.stream().anyMatch(next)) { noSpot(p, "the cell his queue digs or walks into next"); continue; } } // (the rock he was breaking for his shaft's tunnel: the table set in it and broken by that dig a second later, 22 times in 70 s, no pick made; World 21 rehearsal 12-16 04:52:42, stage 2492)
                 if (inHisNook(g, p) || (g.house != null && g.house.roleAt(p) != null) || (g.farm != null && g.farm.touches(p))) { ClaudeMod.LOGGER.info("[Claude life] no notch for his {} at {}: a cell of his {} (ClaudeLife.placeNextTo)", Crafting.name(item), p.toShortString(), inHisNook(g, p) ? "base nook" : g.house != null && g.house.roleAt(p) != null ? "house" : "farm"); continue; }
                 if (g.blueprint != null && !g.blueprint.isEmpty()) { // never into rock his mine is about to dig: a planned row, or the next few cells past the face (the user: a table set "in the path" at the tunnel's end)
                     { MineBlueprint.Role ro = g.blueprint.roleAt(p); if (ro != null && ro != MineBlueprint.Role.WALL) { noSpot(p, "his mine's " + ro.name().toLowerCase()); continue; } }

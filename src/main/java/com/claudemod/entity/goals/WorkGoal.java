@@ -4138,7 +4138,7 @@ public class WorkGoal extends Goal {
     private boolean doShaft(Task.Shaft t) {
         ServerLevel level = level(); BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         if (!t.equals(shaftRun)) { shaftRun = t; shaftStart = g.tickCount; shaftFrom = me.getY(); shaftTries = shaftGo = shaftHits = shaftSwim = 0; shaftHitY = -1000; shaftLoose = false; shaftLast = null; shaftDir = null;
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] straight up from {} to the land at y {}: the block over him dug, one under his feet (WorkGoal.doShaft)", me.toShortString(), t.top()); }
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] straight up from {} to the land at y {}: the block over him dug, one under his feet (WorkGoal.doShaft)", me.toShortString(), t.top()); oneShaft(t); }
         if (!g.onGround() && !g.isInWater()) return false;
         int land = com.claudemod.entity.nav.WaysOut.land(level, me);
         if (shaftOut(level, t, me)) { double s = Math.max(1, g.tickCount - shaftStart) / 20.0; shaftRun = null;
@@ -4221,6 +4221,14 @@ public class WorkGoal extends Goal {
         boolean mine = from == 0 && (current instanceof Task.GoTo || current instanceof Task.Break || current instanceof Task.Place || current instanceof Task.Pillar || current instanceof Task.Wait); if (mine) g.dropCurrent = true;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] out at {} already ({} up in {} s, the shaft for y {}): its {} step(s) left dropped{}, on with {} (WorkGoal.shaftOutCheck)", me.toShortString(), me.getY() - shaftFrom, (g.tickCount - shaftStart) / 20, shaftRun.top(), gone.size(), mine ? " with " + current : "", g.tasks.peek());
         shaftRun = null; shaftMade = java.util.List.of();
+    }
+    /** Another way up still in his queue as this one starts (the walk's own shaft and its steps in, his cover's "up to the surface" put in front of it): the same trip, dropped with its steps. Both stayed: his cover's shaft ended in a lake and the walk's steps took him 42 blocks back down the cave to dig the shaft again, 6 arrows on the way; out at the top they'd have sent him back down it (World 21 rehearsal 12-16 04:54:36, stage 2491). */
+    private void oneShaft(Task.Shaft t) {
+        var q = new java.util.ArrayList<>(g.tasks); int at = 0; while (at < q.size() && !(q.get(at) instanceof Task.Shaft && q.get(at) != t)) at++; if (at == q.size()) return;
+        BlockPos foot = ((Task.Shaft) q.get(at)).foot(); int from = at;
+        while (from > 0) { Task x = q.get(from - 1); BlockPos p = x instanceof Task.GoTo go ? go.pos() : x instanceof Task.Break b ? b.pos() : null; if (p == null || p.getY() < foot.getY() || p.getY() > foot.getY() + 1 || p.getX() != foot.getX() && p.getZ() != foot.getZ()) break; from--; } // (its steps in, WaysOut.intoShaft's: on its foot's level, in line with it)
+        java.util.Set<Task> gone = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()); gone.addAll(q.subList(from, at + 1)); g.tasks.removeIf(gone::contains);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] a second way up in his queue (the shaft at {}, {} step(s) in to it): the same trip as this one, dropped; {} next after this (WorkGoal.doShaft)", foot.toShortString(), at - from, g.tasks.peek());
     }
     private boolean shaftNext(Task.Shaft t, java.util.List<Task> todo) { shaftMade = todo; g.tasks.addFirst(t); for (int i = todo.size() - 1; i >= 0; i--) g.tasks.addFirst(todo.get(i)); return true; }
     /** Water or lava he knows of on the block over his head (seen, or seen to drip). Null: none. */
@@ -6319,6 +6327,7 @@ public class WorkGoal extends Goal {
         for (var p : com.claudemod.entity.life.TripPlan.leg(g, dim, g.blockPosition(), d.dim, d.at).pts()) if (p.dim().equals(dim)) to = p.at();
         return g.blockPosition().equals(to) ? null : to; // (no portal of his leads there)
     }
+    public void upFromCoverForTest(com.claudemod.entity.nav.WaysOut.Shaft s) { upFromCover(s); } // (tests: "up to the surface" picked in his cover)
     /** Up out of the rock from inside his cover. */
     private void upFromCover(com.claudemod.entity.nav.WaysOut.Shaft shaft) {
         var in = com.claudemod.entity.nav.WaysOut.intoShaft(g, shaft); leaveBore = in.get(in.size() - 1); if (digInAt != null) { tunnelOut().add(digInAt.immutable()); dropCover(); } for (int i = in.size() - 1; i >= 0; i--) g.tasks.addFirst(in.get(i));

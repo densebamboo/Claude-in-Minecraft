@@ -11607,7 +11607,7 @@ public final class ClaudeBodyTest {
             case 2395: return st2395(stage, t, c, h, level, mock);
             case 2396: return st2396(stage, t, c, h, level, mock);
             case 2397: return st2397(stage, t, c, h, level, mock);
-            case 2398: case 2399: case 2460: case 2461: case 2462: case 2463: case 2464: case 2465: case 2466: case 2467: return TripStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2398: case 2399: case 2460: case 2461: case 2462: case 2463: case 2464: case 2465: case 2466: case 2467: case 2468: return TripStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2392: return st2392(stage, t, c, h, level, mock);
             case 2355: return st2355(stage, t, c, h, level, mock);
             case 2354: return st2354(stage, t, c, h, level, mock);

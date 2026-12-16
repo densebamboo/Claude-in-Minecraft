@@ -25,6 +25,7 @@ final class TripStages {
             case 2465: return st2465(stage, t, c, h, level, mock);
             case 2466: return st2466(stage, t, c, h, level, mock);
             case 2467: return st2467(stage, t, c, h, level, mock);
+            case 2468: return st2468(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -369,4 +370,39 @@ final class TripStages {
     private static BlockPos s66O; private static int s63T0 = -1, s63A = -1; private static String s63Sword = "";
     private static BlockPos s61Go; private static double s61S, s61Lo, s61Hi; private static int s61T0 = -1, s61At = -1; private static String s61Est = "";
     private static String s60First = "", s60Table = ""; private static double s60Chance; private static int s60T0 = -1, s60A = -1, s60B = -1;
+    /** Stage 2468 (Day to Day 12-16, rehearsal wip/reh-trace-1.log 01:11-01:18: his plan went "B, C" / "C, B" every 5-10 s in a cave, both piles in the Nether. Leg 1, the way out of the cave, was a shaft up (191-237 s) or the rock (566-661 s) by where in the cave he stood; and each pile's chance was read off the whole way's spread, though its clock starts only once he's in the Nether by it: at 01:16:31 C's 9% short lay all before its clock started, B's 62% short as the second stop all in leg 1): a wide cave 66 under the land, his portal 194 east on it, two piles of his in the Nether 30 and 45 off its other side, A's clock 115 s, B's 295 s. Planned by the cave's wall and from its middle: both piles sure each time (each a walk of well under a minute once its clock starts), and the same order. */
+    private static boolean st2468(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(59612, 1, 53612), to = new BlockPos(o.getX() + 194, 68, o.getZ()), np = new BlockPos(to.getX() / 8, 60, to.getZ() / 8), a = np.offset(30, 0, 0), b = np.offset(30, 0, 33); int top = 67;
+        BlockPos[] spot = {o.offset(12, 0, 0), o}; // (2 off the east wall; the middle, 14 from every wall)
+        if (t[0] == 1 || t[0] % 10 == 0) for (int x = -32; x <= 64; x += 48) { BlockPos q = o.offset(x, 0, 0); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 4, q); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); s68.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(o.getX() - 20, o.getY() - 4, o.getZ() - 20), new BlockPos(o.getX() + 20, top, o.getZ() + 20))) level.setBlock(q, (q.getY() == top ? Blocks.GRASS_BLOCK : q.getY() >= top - 3 ? Blocks.DIRT : q.getY() < 0 ? Blocks.DEEPSLATE : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, 0, -14), o.offset(14, 3, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // (the cave: 29 across, 4 high)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            return true;
+        }
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 8), new ItemStack(Items.TORCH, 14)}) c.getInventory().add(x);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.PortalMap.note(c, "overworld", to, "him", "lit"); com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, np, "him", "lit");
+            try { var kd = com.claudemod.entity.life.DeathLog.Death.class.getDeclaredConstructor(String.class, BlockPos.class, long.class, String.class, String.class, int.class); kd.setAccessible(true);
+                com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance("the_nether", a, 1L, "diamond_sword, diamond_pickaxe, diamond_boots", "pending", 3600)); // (115 s left on file: 6000 - 3600 - a step of 100)
+                com.claudemod.entity.life.DeathLog.of(c).add(kd.newInstance("the_nether", b, 2L, "diamond_helmet, diamond_chestplate, diamond_leggings, diamond_boots", "pending", 0)); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); } }
+        int k = t[0] < 80 ? 0 : 1; BlockPos at = spot[k];
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (c.position().distanceToSqr(at.getX() + 0.5, at.getY(), at.getZ() + 0.5) > 0.25) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } // (held where he stands)
+        if (t[0] == 70 || t[0] == 110) { var w = com.claudemod.entity.nav.WaysOut.quickest(c, to); var p = com.claudemod.entity.life.TripPlan.best(c, level, "overworld", c.blockPosition(), com.claudemod.entity.life.TripPlan.piles(c, level));
+            double least = 1; for (double ch : p.chance()) least = Math.min(least, ch);
+            s68.add(new Object[] {String.join(", ", p.order().stream().map(com.claudemod.entity.life.TripPlan.Stop::name).toList()), least, w == null ? "none" : w.opt().name() + " ~" + Math.round(w.timeS()) + " s", p.table().replace('\n', '|')}); }
+        if (t[0] < 110) return true;
+        StringBuilder why = new StringBuilder(); for (int i = 0; i < s68.size(); i++) { Object[] r = s68.get(i); why.append(String.format("%s: order %s, the least chance %.2f, way out %s; plan %s. ", i == 0 ? "by the wall" : "in the middle", r[0], (double) r[1], r[2], r[3])); }
+        home(c, h, level); com.claudemod.entity.life.DeathLog.reset(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear();
+        check(s68.size() == 2, "not planned at both spots: " + why);
+        if (s68.size() == 2) { check((double) s68.get(0)[1] >= 0.95 && (double) s68.get(1)[1] >= 0.95, "a pile short of sure, its clock starting only in the Nether by it: " + why); check(s68.get(0)[0].equals(s68.get(1)[0]), "the order turned with where in the cave he stood: " + why); }
+        pass(stage, t, why.toString());
+        return true;
+    }
+    private static final java.util.List<Object[]> s68 = new java.util.ArrayList<>();
 }

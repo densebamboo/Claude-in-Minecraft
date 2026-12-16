@@ -323,11 +323,11 @@ public final class Kit {
     public static boolean foodHeld(ClaudeEntity g) { return foodAsk(g) == null && foodShortP.getOrDefault(g.getUUID(), 0.0) > 0 && foodPick.get(g.getUUID()) == null; }
     public static boolean rodPick(ClaudeEntity g) { return foodAsk(g) != null && "fish with a rod".equals(foodPick.get(g.getUUID())); }
     /** The raw for the kit's food ask already on him: collect's "done" line (the furnace is the kit's from there), null if not. One place for the hunt with an animal in sight and the search with none: the search walked 6 legs east, 100 s, with "cook his raw -> 4 cooked_cod" weighed at every leg and the 4 raw cod on him (live 05:08:01-05:09:43 12-12 World 19; stage 2123). */
-    public static String rawDone(ClaudeEntity g) { FoodAsk fa = foodAsk(g); if (fa == null) return null;
-        for (Item[] rc : RAW_COOKED) if (rc[1] == fa.item() && g.inventory.count(x -> x.is(rc[0])) >= fa.count()) return "done: the kit's food is the raw " + Crafting.name(fa.item()).replace("cooked_", "") + " on me, cooked, not a hunt (Kit.foodAsk)";
-        return null; }
+    public static String rawDone(ClaudeEntity g) { FoodAsk fa = foodAsk(g); String raw = fa == null ? null : rawFor(g, fa); return raw == null ? null : "done: the kit's food is the raw " + raw + " on me, cooked, not a hunt (Kit.foodAsk)"; }
+    /** The raw meat and fish on him that cover the ask once cooked, by food points: the ask is points, its item one kind of them (a cod ask with salmon on him went on as a cod hunt; rehearsed 12-16 01:19-01:25, stage 2477). Null: not enough. */
+    private static String rawFor(ClaudeEntity g, FoodAsk fa) { double p = 0; StringBuilder kinds = new StringBuilder(); for (Item[] rc : RAW_COOKED) { int n = g.inventory.count(x -> x.is(rc[0])); if (n > 0) { p += n * pts(rc[1]); kinds.append(kinds.length() == 0 ? "" : ", ").append(Crafting.name(rc[0])); } } return p >= fa.count() * pts(fa.item()) - 0.01 ? kinds.toString() : null; }
     public static boolean cooksRaw(ClaudeEntity g) { FoodAsk fa = foodAsk(g); if (fa == null) return false; if ("cook his raw".equals(foodPick.get(g.getUUID()))) return true;
-        for (Item[] rc : RAW_COOKED) if (rc[1] == fa.item() && g.inventory.count(x -> x.is(rc[0])) >= fa.count()) return true; // the raw for the kit's ask already on him: collect stops there ("the raw on me, cooked, not a hunt"), so the furnace is the kit's too (live 04:28-04:31 11-10, D2D reviews 70 and 14: collect and smelt each said the other did it, re-planned every few seconds for 2 min; stage 1404)
+        if (rawFor(g, fa) != null) return true; // the raw for the kit's ask already on him: collect stops there ("the raw on me, cooked, not a hunt"), so the furnace is the kit's too (live 04:28-04:31 11-10, D2D reviews 70 and 14: collect and smelt each said the other did it, re-planned every few seconds for 2 min; stage 1404)
         return false; }
     /** What the kit's food pick costs, in seconds (NaN: none): the pearl hunt's "food first" is priced by it. */
     public static final java.util.Map<java.util.UUID, Double> foodPickS = new java.util.HashMap<>();

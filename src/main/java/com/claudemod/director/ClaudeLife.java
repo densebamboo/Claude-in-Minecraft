@@ -3586,10 +3586,10 @@ public final class ClaudeLife {
                   if (fd != null && !g.commandActive && g.getFoodData().getFoodLevel() >= 18 && Kit.food(g) >= 4) { int raws = g.inventory.count(x -> x.get(net.minecraft.core.component.DataComponents.FOOD) != null && rawOrBad(level, x) && !x.is(Items.ROTTEN_FLESH) && !x.is(Items.SPIDER_EYE)); boolean furnaceBy = reachableFurnace(g, level, g.blockPosition(), 16) != null;
                     if (raws < 8 && !furnaceBy && !Kit.cooksRaw(g)) return "done: " + raws + " raw food isn't worth a furnace out here (fed, cooked food on me): it cooks at my furnaces back home"; } } // (only the kit's own pick of cooking his raw overrides it: its ask for 10 beef from a hunt made a furnace out here for 2 salmon, stage 511) // (4+ cooked meals only: with 3 the pearl hunt refused "under 4 meals" and this refused the cooking, three plans in 14 s, 11:18 11-05, stage 723)
                 Item input = smeltInput(level, g, item);
-                if (input == null && Set.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN).contains(item)) { // meat is meat: cook what he has
-                    for (Item alt : List.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN)) {
+                if (input == null && FOOD_COOKS.contains(item)) { // food is food: cook what he has. The ask is food points (Kit.foodAsk), its step names one kind; fish too: a rod's catch is cod or salmon as they bite ("smelt cooked_cod x3 -> nothing on me smelts into cooked_cod yet" with 2 salmon in his pack, rehearsed 12-16 01:20:06; stage 2477)
+                    for (Item alt : FOOD_COOKS) {
                         Item in = smeltInput(level, g, alt);
-                        if (in != null) return runSkill(g, player, new Skills.Step("smelt", Crafting.name(alt), count, st.where()));
+                        if (in != null) { if (alt != item) ClaudeMod.LOGGER.info("[Claude skill] smelt {}: none of it raw on me, my {} cooked for it: food is food, asked in points (ClaudeLife smelt)", target, Crafting.name(in)); return runSkill(g, player, new Skills.Step("smelt", Crafting.name(alt), count, st.where())); }
                     }
                 }
                 if (input == null) {
@@ -10662,6 +10662,7 @@ public final class ClaudeLife {
         return !level.dimensionType().hasFixedTime() && tod >= 12500 && tod < 23460 && Kit.food(g) > 0 && g.getBlockY() < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 4;
     }
 
+    private static final List<Item> FOOD_COOKS = List.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN, Items.COOKED_RABBIT, Items.COOKED_COD, Items.COOKED_SALMON); // (the land meats first, in their old order)
     static void tripFoodCheck(ClaudeEntity g, ServerLevel level) {
         if (g.commandActive || g.lastStep == null || !java.util.Set.of("strip_mine", "dig_down").contains(g.lastStep.skill()) || g.tasks.isEmpty()) return;
         if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.FurnaceTake) return;
@@ -10680,7 +10681,6 @@ public final class ClaudeLife {
     private static int serverT(ClaudeEntity g) { return g.getServer() == null ? g.tickCount : g.getServer().getTickCount(); }
     /** The needs of the run back to that pile, asked for before it (the step's answer, the needs and the run in his queue), or null: on with it. (Its own method: runSkill0 is at Java's 64 KB a method.) */
     private static String runPrep(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
-        g.attempts.counters.remove("runAsk:queued"); // (recover_drops in hand: its prep is over, got or not)
         var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)
         ClaudeMod.LOGGER.info("[Claude decide] {} (Decide.runKit)", kit.why());
         Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
@@ -10690,7 +10690,7 @@ public final class ClaudeLife {
             java.util.List<String> names = stepNames(kit.first());
             return "failed: the run to my things at " + dn.at.toShortString() + " still needs " + String.join(" and ", names) + " first, tried " + (nowT - tried) / 20 + " s ago and not got (" + kit.why() + ")"; }
         if (!ask.isEmpty()) {
-            runAsked(g, ask); g.attempts.counters.put("recoverGear", nowT); g.attempts.counters.put("recoverGearAt", dn.at.hashCode()); g.attempts.counters.put("runAsk:queued", nowT); // (one go at it every 10 min: a step he can't finish never holds the pile up for good)
+            runAsked(g, ask); g.attempts.counters.put("recoverGear", nowT); g.attempts.counters.put("recoverGearAt", dn.at.hashCode()); // (one go at it every 10 min: a step he can't finish never holds the pile up for good)
             g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); for (int i = ask.size() - 1; i >= 0; i--) g.skillQueue.addFirst(ask.get(i));
             java.util.List<String> names = stepNames(ask);
             return "my things at " + dn.at.toShortString() + " keep while nobody's near them; first " + String.join(", then ", names) + ", then straight back for them (" + kit.why() + ")";
@@ -10712,9 +10712,9 @@ public final class ClaudeLife {
     private static void runAsked(ClaudeEntity g, List<Skills.Step> first) { ServerLevel level = (ServerLevel) g.level();
         for (var s : first) { g.attempts.counters.put(runAskKey(g, s), serverT(g)); if (runFoodStep(s)) { g.attempts.counters.put("runFoodAsk", serverT(g)); g.attempts.counters.put("runFoodAskUnder", (upTop(g, level) ? 0 : 1) + (dayHere(level) ? 0 : 2)); } } }
     /** The run's asks forgotten: thrown out of his queue before he got to them. */
-    /** The run's own prep (runPrep's asks, queued in the last 10 min) still ahead of its recover_drops in his queue: no pile is walked to yet. shortcut: the mark comes off in runPrep only, so a recover_drops begun with its pile's chunk loaded leaves it up its 10 min (queued again behind another step in that time, the re-aim waits); off at recover_drops' own start once runSkill0 has the room. */
+    /** A step of his still ahead of the run's recover_drops in his queue (the run's prep, a store, his pillar coming down): no pile is walked to yet, the plan's turn is recover_drops' own when it starts. */
     public static boolean runPrepAhead(ClaudeEntity g) {
-        Integer a = g.attempts.counters.get("runAsk:queued"); boolean ahead = a != null && serverT(g) >= a && serverT(g) - a < 20 * 600 && (g.lastStep == null || !g.lastStep.skill().equals("recover_drops")) && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"));
+        boolean ahead = (g.lastStep == null || !g.lastStep.skill().equals("recover_drops") && !g.lastStep.skill().equals("enter_portal")) && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")); // (any step of his but the run's own travel: recover_drops and the enter_portal it queues. By runPrep's mark alone a store step in hand was cut, his pillar half down: rehearsed 12-16 01:15:54; stage 2481)
         if (ahead && g.tickCount % 600 == 3) ClaudeMod.LOGGER.info("[Claude trip] the run's plan not made again now: its prep is in hand ({}), its recover_drops behind it (ClaudeLife.runPrepAhead)", g.lastStep == null ? "nothing yet" : g.lastStep.skill() + " " + g.lastStep.target());
         return ahead;
     }
@@ -10818,6 +10818,8 @@ public final class ClaudeLife {
         List<Skills.Step> steps = new ArrayList<>(plan.steps()); // a kit item the plan counts on in his chests as it is: fetched (live 09:16 11-08, review 162: "missing 5 cooked_salmon -> " with no step, strip_mine re-asked 3 times a second)
         if (plan.fromChests() != null) plan.fromChests().forEach((it, n) -> { if (n > 0 && missing.containsKey(it)) steps.add(0, new Skills.Step("take_from_chest", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).getPath(), n)); });
         if (steps.isEmpty()) { ClaudeMod.LOGGER.info("[Claude life] kit first, before {}: missing {}, but nothing to do for it: going as he is (ClaudeLife.gearFirst)", st.skill(), Kit.describe(missing)); return null; }
+        { Skills.Step end = steps.get(steps.size() - 1); // a need asked once: the errand that makes it is in his queue already, this step one of its own or one they queued (rehearsed 12-16 01:13:18: "kit first, before strip_mine: missing flint_and_steel -> strip_mine iron_ore 1, ...", that strip_mine asked the kit again, and its dig_down after it, 8 times in 0.3 s till the loop guard; his shaft up dropped for it; stage 2478)
+            if (g.skillQueue.stream().anyMatch(s -> s.skill().equals(end.skill()) && s.target().equals(end.target()))) { nookSay(g, "kitErrand", "[Claude life] kit first, before " + st.skill() + " " + st.target() + ": missing " + Kit.describe(missing) + ", its errand in his queue already (" + Procure.describe(List.of(end)) + " to come): not asked again (ClaudeLife.gearFirst)"); return null; } }
         plan = new Procure.Plan(steps, null, plan.fromChests());
         g.skillQueue.addFirst(st);
         // Procure orders ingredients before their crafts; night never reverses those dependencies.

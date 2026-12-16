@@ -11740,7 +11740,9 @@ public final class ClaudeBodyTest {
             case 2457: return RunStages.pit(stage, t, c, h, level, mock);
             case 2458: return RunStages.again(stage, t, c, h, level, mock);
             case 2459: return RunStages.pole(stage, t, c, h, level, mock);
-            case 2472: return RunStages.turned(stage, t, c, h, level, mock);
+            case 2472: case 2481: return RunStages.turned(stage, t, c, h, level, mock);
+            case 2477: return RunStages.cooks(stage, t, c, h, level, mock);
+            case 2478: return RunStages.errand(stage, t, c, h, level, mock);
             case 2446: case 2447: case 2448: case 2449: return RunStages.run(stage, t, c, h, level, mock);
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
             case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: case 2475: case 2482: return CoverTest.st2413(stage, t, c, h, level, mock);
@@ -51182,7 +51184,7 @@ public final class ClaudeBodyTest {
         if (stage[0] == 2439) { // healed in his cell, his walk gone, the two behind the pillar till he opens it: a tunnel past them is priced by where they can be while he digs it, not by where they stand (2412 died of that in a batch, 12-15 19:01:38: "tunnel north ~92 s (12 blocks, ~84 s digging, 2 cell(s) in their sight)", the same 12 blocks ~597 s a moment later; main too)
             if (s2439At < 0 && c.currentTask instanceof Task.Wait && c.work.shutInForTest()) { s2439At = t[0]; s2439Box = c.blockPosition(); s2412Hits = 0; c.setHealth(20); s2412Hp = 20; }
             if (s2439At > 0) { boolean in = c.blockPosition().equals(s2439Box) && c.work.shutInForTest(); if (in) { c.tasks.removeIf(x -> x instanceof Task.GoTo); c.skillQueue.clear(); } else if (s2439Out < 0) s2439Out = t[0];
-                if (s2439Out < 0) for (var m : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) { BlockPos by = o.offset(-2, 0, 1); if (m != null && m.blockPosition().distSqr(by) > 1) m.teleportTo(by.getX() + 0.5, by.getY(), by.getZ() + 0.5); }
+                if (s2439Out < 0) for (var m : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) { BlockPos by = o.offset(-2, 0, 1); while (by.distSqr(s2439Box) < 2) by = by.offset(0, 0, 1); /* (off his box and its walls: hit before he had cover he boxed in on this very cell and the two were put in it with him, 12-16 03:21:03) */ if (m != null && m.blockPosition().distSqr(by) > 1) m.teleportTo(by.getX() + 0.5, by.getY(), by.getZ() + 0.5); }
                 if (c.isAlive() && s2412Hits == 0 && t[0] - s2439At < 20 * 45) { if (c.getHealth() < s2412Hp - 0.5f) s2412Hits++; s2412Hp = c.getHealth(); s2439Shots(level, c, o, t[0]); return true; }
                 String h39 = (t[0] - s2439At) / 20.0 + " s from healed in his cell, " + (s2439Out < 0 ? "in it all along" : "out of it at " + (s2439Out - s2439At) / 20.0 + " s") + ", at " + c.blockPosition().subtract(s2439Box).toShortString() + " off it, doing " + c.currentTask; int hits = s2412Hits; boolean alive39 = c.isAlive();
                 for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; hEnd(c, level, o); if (alive39) c.setHealth(20); c.work.forgetFight();

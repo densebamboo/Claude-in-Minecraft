@@ -247,12 +247,13 @@ final class RunStages {
             ClaudeBodyTest.check(!level.isPositionEntityTicking(pile), "setup: the pile's chunk is entity-ticking");
             for (BlockPos p : new BlockPos[] {pile.offset(0, 0, 300), pile}) { var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.ENDER_EYE, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_PICKAXE}) fell.add(new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(it)));
                 if (p == pile) DeathLog.reset(c); /* (the first: planned for, then gone from his file) */ DeathLog.died(c, level, p, fell); if (p != pile) ClaudeBodyTest.check(com.claudemod.entity.life.TripPlan.firstPile(c, level) != null, "setup: no plan for the first pile"); }
-            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new Step("recover_drops", "", 1)); turnT = t[0]; return true; }
+            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new Step("recover_drops", "", 1)); if (stage[0] == 2481) { c.lastStep = new Step("store", "", 1); c.tasks.add(new Task.Wait(60, false)); } /* (2481: a step of his own in hand, not the prep's: World 21 rehearsed 12-16 01:15:54, "re-aimed" with "step: store" in hand, his pillar half down, "dropping the current task (Break) at TripPlan.java:305") */ turnT = t[0]; return true; }
         boolean got = c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0, no = String.valueOf(c.lastSkillLine).contains("still needs");
-        if (!got && !no && t[0] - turnT < 20 * 60) return true;
-        String how = (t[0] - turnT) / 20.0 + " s: \"" + cut(c.lastSkillLine) + "\", queue " + cut(c.skillQueue);
+        boolean other = stage[0] == 2481, kept = c.lastStep != null && c.lastStep.skill().equals("store") && (c.currentTask instanceof Task.Wait || c.tasks.stream().anyMatch(x -> x instanceof Task.Wait));
+        if (other ? t[0] - turnT < 25 : !got && !no && t[0] - turnT < 20 * 60) return true;
+        String how = (t[0] - turnT) / 20.0 + " s: \"" + cut(c.lastSkillLine) + "\", queue " + cut(c.skillQueue) + (other ? ", the step in hand " + (c.lastStep == null ? "none" : c.lastStep.skill()) + ", doing " + c.currentTask : ""); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear();
         c.myStations.clear(); c.storageChests.clear(); com.claudemod.entity.life.ChestLedger.reset(c); for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -2, -6), o.offset(8, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); done(c, level, o);
-        ClaudeBodyTest.check(got && !no, "his plan's first stop turned while the run's prep was in hand, and the prep went with it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+        if (other) ClaudeBodyTest.check(kept, "his plan's first stop turned with a step of his ahead of the run (store, its recover_drops behind it), and the step was cut: " + how); else ClaudeBodyTest.check(got && !no, "his plan's first stop turned while the run's prep was in hand, and the prep went with it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
     }
 
     private static int backT; private static double backMin;
@@ -307,5 +308,39 @@ final class RunStages {
         String how = (t[0] - caveT) / 20.0 + " s, at " + c.blockPosition().subtract(o).toShortString() + " of " + to.subtract(o).toShortString() + ", " + caveHits + " hit(s), " + caveFight / 20.0 + " s of it fighting, lowest " + caveLow + ", doing " + c.currentTask;
         int was = caveT; caveT = -1; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); ClaudeBodyTest.hEnd(c, level, o); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
         ClaudeBodyTest.check(hp > 0 && there, "never there: " + how); ClaudeBodyTest.check(caveLow >= (stage[0] == 2452 ? 12 : 16), "through the cave among them: " + how); ClaudeBodyTest.check(stage[0] == 2450 || t[0] - was <= 20 * 45, "little or nothing in the cave and slow through it: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
+    private static int s2477Seen; private static String s2478Said = "", s2478Goal; private static int s2478Circle, s2478Kit; private static BlockPos s2478P0;
+    /** Stage 2477 (World 21 rehearsed 12-16 01:19:11-01:20:19, wip/reh-trace-1.log: 16 food points on him for a run of 49, "food first ~125 s (3 cooked_cod ...)", "obtain cooked_cod x3 -> collect cod 3, smelt cooked_cod 3", the rod's catch 2 salmon and a pufferfish, "smelt cooked_cod x3 -> nothing on me smelts into cooked_cod yet", and on to the portal at hunger 12 with the salmon raw in his pack). The ask is food points; its cooking step named one fish. Here: 2 raw salmon and that pufferfish on him, his furnace by him, the step "smelt cooked_cod x3": the salmon cooked within 40 s. */
+    static boolean cooks(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), fp = o.offset(2, 0, 0);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, o); level.setBlock(fp, Blocks.FURNACE.defaultBlockState(), 3); c.myStations.add(fp); s2477Seen = 0;
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.SALMON, 2), new ItemStack(Items.PUFFERFISH), new ItemStack(Items.SPRUCE_PLANKS, 8)}) c.getInventory().add(x);
+            c.skillQueue.add(new Step("smelt", "cooked_cod", 3)); return true; }
+        s2477Seen = Math.max(s2477Seen, c.getInventory().countItem(Items.COOKED_SALMON)); if (s2477Seen < 2 && t[0] < 10 + 20 * 40) return true;
+        String how = (t[0] - 10) / 20.0 + " s, " + s2477Seen + " cooked salmon and " + c.getInventory().countItem(Items.SALMON) + " raw on him, his last step: " + cut(c.lastSkillLine) + ", doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.myStations.remove(fp); level.setBlock(fp, Blocks.AIR.defaultBlockState(), 3); ClaudeBodyTest.hEnd(c, level, o);
+        ClaudeBodyTest.check(s2477Seen >= 2, "asked to cook cod with 2 raw salmon on him, his furnace by him: the salmon not cooked: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+    /** Stage 2478 (the same rehearsal, 01:13:18: 0 meals down the cave at night, his kit short of flint and steel: "kit first, before strip_mine: missing flint_and_steel, stone_pickaxe -> strip_mine iron_ore 1, smelt iron_ingot 1, craft flint_and_steel 1", and that strip_mine iron_ore asked the kit again, 8 times in 0.3 s till "round in circles ... stopping that"; three times that minute, his way up dropped each time). A need asked once: the kit's own errand is not asked the kit again. Here: under the ground at night with no food, the dragon run's kit short of flint and steel, the step "strip_mine iron_ore": it digs, the kit asked at most once. */
+    static boolean errand(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57612, 24, 54212);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -6, -8), o.offset(8, 14, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(1, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(18000); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.FLINT), new ItemStack(Items.SPRUCE_LOG, 16), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.TORCH, 32)}) c.getInventory().add(x);
+            s2478Goal = c.playerGoal; s2478P0 = com.claudemod.director.ClaudeLife.hisPortal.get(c.getUUID()); c.playerGoal = "beat the ender dragon"; c.ironSetMade = true; com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), o.offset(40, 30, 0)); com.claudemod.director.Kit.forgetFoodAsk(c);
+            s2478Said = ""; s2478Circle = 0; s2478Kit = 0; c.lastSkillLine = ""; c.skillQueue.add(new Step("strip_mine", "iron_ore", 1)); return true; }
+        String line = String.valueOf(c.lastSkillLine); if (!line.equals(s2478Said)) { if (line.contains("round in circles") || line.contains("going round")) s2478Circle++; if (line.contains("kit first")) s2478Kit++; s2478Said = line; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2478 {} s: {} | queue {}", (t[0] - 10) / 20.0, cut(line), c.skillQueue.stream().map(s -> s.skill() + " " + s.target()).toList()); }
+        long again = c.skillQueue.stream().filter(s -> s.skill().equals("strip_mine") && s.target().equals("iron_ore")).count(); String fr = c.failReason.get("strip_mine");
+        if (t[0] < 10 + 20 * 5 && again <= 2 && s2478Circle == 0 && (fr == null || !fr.contains("circles"))) return true;
+        String how = (t[0] - 10) / 20.0 + " s, the kit asked " + s2478Kit + " time(s), " + again + " strip_mine iron_ore step(s) queued, its failure " + cut(fr) + ", his last step: " + cut(line) + ", doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.failReason.remove("strip_mine"); c.playerGoal = s2478Goal; c.ironSetMade = false; if (s2478P0 == null) com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); else com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), s2478P0);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -6, -8), o.offset(8, 14, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        ClaudeBodyTest.check(s2478Circle == 0 && again <= 2 && (fr == null || !fr.contains("circles")), "strip_mine iron_ore for his kit's flint and steel asked the kit again and again: " + how); ClaudeBodyTest.check(s2478Kit <= 1, "the kit asked " + s2478Kit + " times of its own errand: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
     }
 }

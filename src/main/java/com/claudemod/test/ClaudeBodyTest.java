@@ -11741,7 +11741,7 @@ public final class ClaudeBodyTest {
             case 2472: return RunStages.turned(stage, t, c, h, level, mock);
             case 2446: case 2447: case 2448: case 2449: return RunStages.run(stage, t, c, h, level, mock);
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
-            case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: return CoverTest.st2413(stage, t, c, h, level, mock);
+            case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: case 2475: case 2482: return CoverTest.st2413(stage, t, c, h, level, mock);
             case 2434: case 2435: return CoverTest.st2434(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);

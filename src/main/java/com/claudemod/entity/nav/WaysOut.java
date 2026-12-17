@@ -36,6 +36,7 @@ public final class WaysOut {
 
     // ---- his trail, read as ways ----
     /** The way over the cells of his trail from one that is {@code start} to one that is {@code end}, as he can walk it (a drop only down), the fewest cells; null: none. Never by lava that runs there now. */
+    static int overSeen; // (how many of his trail's cells the last search over it reached before it found no way: said with the way it could not offer)
     static List<BlockPos> over(ClaudeEntity g, ServerLevel level, List<BlockPos> trail, Predicate<BlockPos> start, Predicate<BlockPos> end) {
         Map<BlockPos, Integer> idx = new HashMap<>(); for (int i = 0; i < trail.size(); i++) idx.put(trail.get(i), i);
         Map<BlockPos, BlockPos> prev = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>();
@@ -47,7 +48,7 @@ public final class WaysOut {
             if (i + 1 < trail.size() && com.claudemod.entity.life.TripPlan.walkedStep(g, p, trail.get(i + 1))) to.add(trail.get(i + 1));
             if (i > 0 && trail.get(i - 1).getY() >= p.getY() - 1 && com.claudemod.entity.life.TripPlan.walkedStep(g, p, trail.get(i - 1))) to.add(trail.get(i - 1)); // (a jump he made, the other way)
             for (BlockPos n : to) if (!prev.containsKey(n) && !(loaded(level, n) && Route.nearLava(level, n)) && com.claudemod.entity.life.TripPlan.stillOpen(g, p, n)) { prev.put(n, p); q.add(n); } }
-        return null;
+        overSeen = prev.size(); return null;
     }
     private static boolean loaded(ServerLevel level, BlockPos p) { return level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) != null; }
     /** The land at that column: its own top, or the lowest beside it where his own shaft or the sand come down has opened this one ("out at 371, 57, -250" at the foot of a hole 6 deep, rehearsed 12-15 14:34:52; stage 2424; a hole of his down from the grass, its foot is no open land: stage 2432). */
@@ -183,10 +184,13 @@ public final class WaysOut {
     private static Ways ways(ClaudeEntity g, ServerLevel level, BlockPos to) {
         BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); List<BlockPos> t = Route.trailIn(g, level.dimension().location().toString());
         BlockPos at = nearest(t, me, w("ways.trail_join", 6)), by = nearest(t, to, w("ways.trail_near", 4));
-        List<BlockPos> known = at == null || by == null ? null : over(g, level, t, p -> p.equals(at), p -> p.equals(by)), up = at == null ? null : over(g, level, t, p -> p.equals(at), p -> open(level, p));
+        List<BlockPos> known = at == null || by == null ? null : over(g, level, t, p -> p.equals(at), p -> p.equals(by)); int seenK = overSeen;
+        List<BlockPos> up = at == null ? null : over(g, level, t, p -> p.equals(at), p -> open(level, p)); int seenU = overSeen;
         Shaft shaft = shaft(g, level); double[] bore = tunnel(g, me, to); List<Decide.Option> opts = new ArrayList<>(); Map<String, Double> time = new HashMap<>();
         if (known != null) { double s = wayS(known); time.put("his own way there", s); opts.add(Decide.Option.of("his own way there", s + caveS(g, level, s), known.size() + " cells of his trail, ~" + Math.round(s) + " s of it in the caves")); }
         if (up != null) { BlockPos top = up.get(up.size() - 1); double s = wayS(up); double[] r = fromTop(g, level, top, to); time.put("his trail up, then over the land", s + r[2]); opts.add(Decide.Option.of("his trail up, then over the land", s + caveS(g, level, s) + r[0], up.size() + " cells up to " + top.toShortString() + " ~" + Math.round(s) + " s, then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
+        if (known == null) opts.add(Decide.Option.out("his own way there", at == null ? "no cell of his trail within " + (int) w("ways.trail_join", 6) + " of him" : by == null ? "no cell of his trail within " + (int) w("ways.trail_near", 4) + " of it" : "no way over his trail from " + at.toShortString() + " to " + by.toShortString() + " as he walked it, " + seenK + " of its cells reached")); // (what his trail gave, said: past a 23-block drop he had planned and taken, 45 of its cells reached and none by the portal, the choice read as if he had no trail at all; World 21's copy 12-17 04:03:14)
+        if (up == null && at != null) opts.add(Decide.Option.out("his trail up, then over the land", "no way up over his trail from " + at.toShortString() + " as he walked it, " + seenU + " of its cells reached"));
         if (shaft != null) { double[] r = fromTop(g, level, shaft.foot().atY(shaft.top()), to); time.put("a shaft straight up, then over the land", shaft.time() + r[2]); opts.add(Decide.Option.of("a shaft straight up, then over the land", shaft.s() + r[0], (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + " ~" + Math.round(shaft.s()) + " s (" + shaft.digs() + " digs), then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
         else opts.add(Decide.Option.out("a shaft straight up, then over the land", shaftNo(g, level)));
         time.put("on toward it through the rock", bore[3]); opts.add(Decide.Option.of("on toward it through the rock", bore[0] + (bore[2] > 0 ? caveS(g, level, bore[2] * w("ways.trail_cell_s", 0.25)) : 0), (int) bore[1] + " digs, " + (int) bore[2] + " cells of caves he has seen, picks " + (int) FortressScout.pickWear(g)[1] + " uses"));

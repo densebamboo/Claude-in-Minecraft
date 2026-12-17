@@ -35,6 +35,9 @@ final class HouseStages {
             case 2199: return st2199(stage, t, c, h, level, mock);
             case 2210: s2210Phase = -1; s2210In = 0; return st2210(stage, t, c, h, level, mock);
             case 2213: s2210Phase = 19; s2210In = 0; return st2210(stage, t, c, h, level, mock); // (stage 2213: 2210 with his walk off set going at tick 19 of 20, its yard check 15 ticks in)
+            case 2215: s2215Mob = false; return st2215(stage, t, c, h, level, mock);
+            case 2216: s2215Mob = true; return st2215(stage, t, c, h, level, mock); // (stage 2216: 2215 with a hostile in sight by his cover)
+            case 2217: return st2217(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -719,6 +722,78 @@ final class HouseStages {
         return true;
     }
     private static void s2212End(ClaudeEntity c) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); s2212Far = null; }
+    private static final java.util.List<BlockPos> s2217Box = new java.util.ArrayList<>(); private static final java.util.List<net.minecraft.world.entity.Mob> s2217M = new java.util.ArrayList<>(); private static int s2217T0;
+    /** Stage 2217 (stage 2554 on 852aef2b, its run 2, 12-17 02:41:41: up his 3-high tower walled in by 14 blocks, by day, "his cover at 61017, 4, 52412 stays up: 3 hostile(s) he knows of within 12 (first Zombie 3 off), 13 block(s) left standing on his list for later", and 0.2 s on "cleaning up: taking down his pillar (17 blocks)" had 10 of the 14 out with all three still there; live s1-852a 01:53:32 the same pass opened his box): him idle in his box on his tower by day, its wait and teardown off his queue as the gate leaves them, three husks he knows of at the tower's foot. For 15 s his box stands; with them gone, within 30 s it comes down. */
+    static boolean st2217(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(54200, 120, 43400), P = o.above(3);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        level.setDayTime(3000); c.getFoodData().setFoodLevel(20);
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40, 20, 40))) if (!s2217M.contains(m)) m.discard();
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; c.nextPlanTick = c.tickCount + 20 * 600; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2217M.forEach(m -> m.discard()); s2217M.clear(); s2217Box.clear(); s2217T0 = -1; }
+        if (t[0] >= 8 && s2217T0 < 0) {
+            if (!level.isPositionEntityTicking(o)) { if (t[0] > 20 * 20) { s2217End(c, level); check(false, "setup: his box's chunk never came in for its entities"); } return true; } /* (a husk added before its chunk's entities are in is in nobody's sight: "in level false", 2217's first runs 12-17) */
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -3, -12), o.offset(12, -1, 12))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -12), o.offset(12, 10, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); c.attempts.clear(); c.pillarBlocks.clear();
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_BEEF, 16)}) c.getInventory().add(it); c.setHealth(20);
+            for (int k = 0; k < 3; k++) { level.setBlock(o.above(k), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); c.pillarBlocks.addFirst(o.above(k).immutable()); } // (his tower)
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, P.getX() + 0.5, P.getY(), P.getZ() + 0.5, -90f, 0f); c.fallDistance = 0;
+            for (int y = -1; y <= 1; y++) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) s2217Box.add(P.above(y).relative(d).immutable()); s2217Box.add(P.above(2).north()); s2217Box.add(P.above(2)); // (2554's box: three rings from the tower's top block up, a lid off the north wall)
+            java.util.List<Task> hut = new java.util.ArrayList<>(); for (BlockPos q : s2217Box) hut.add(new Task.Place(q, Items.COBBLESTONE)); hut.add(new Task.Wait(600, false)); for (int i = s2217Box.size() - 1; i >= 0; i--) hut.add(new Task.Break(s2217Box.get(i))); hut.add(new Task.Pillar(-1));
+            for (BlockPos q : s2217Box) { level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.pillarBlocks.addFirst(q); }
+            try { for (var kv : new Object[][] {{"digInAt", P.immutable()}, {"digInTick", c.tickCount}, {"digInRise", 3}, {"digInTasks", hut}}) { var fl = c.work.getClass().getDeclaredField((String) kv[0]); fl.setAccessible(true); fl.set(c.work, kv[1]); } } catch (Exception e) { check(false, "setup: his cover's state not set (" + e + ")"); } /* (his cover's own record, none of it queued: as the gate's dropCover leaves it) */
+            BlockPos[] at = {o.offset(-2, 0, 0), o.offset(2, 0, 1), o.offset(1, 0, 3)};
+            for (BlockPos a : at) { var m = net.minecraft.world.entity.EntityType.HUSK.create(level); if (m == null) continue; m.moveTo(a.getX() + 0.5, a.getY(), a.getZ() + 0.5, 0f, 0f); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); s2217M.add(m); } // (husks: still in the sun, as 2554's three in the cave)
+            for (var m : s2217M) com.claudemod.entity.life.Perception.felt(c, m); // (heard at his tower's foot from the first, as 2554's)
+            s2217T0 = t[0]; boolean day = com.claudemod.director.ClaudeLife.dayHere(level), known = !com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty(), in = c.blockPosition().equals(P);
+            if (!day || !known || !in || s2217M.size() < 3) { String why = "setup: " + (!day ? "it isn't day" : !known ? "the husks at his tower's foot aren't known to him (" + s2217M.stream().map(m -> (m.isAlive() ? "alive" : "dead " + m.getRemovalReason()) + " in level " + (level.getEntity(m.getId()) == m) + " " + (int) m.distanceTo(c) + " off aware " + com.claudemod.entity.life.Perception.aware(c, m)).toList() + ", him at " + c.blockPosition().toShortString() + ")" : !in ? "he isn't in his box (at " + c.blockPosition().toShortString() + ")" : "the husks weren't made"); s2217End(c, level); check(false, why); }
+            return true; }
+        if (s2217T0 < 0) return true;
+        if (t[0] % 10 == 0) for (var m : s2217M) if (m.isAlive()) com.claudemod.entity.life.Perception.felt(c, m);
+        int out = 0; for (BlockPos q : s2217Box) if (!level.getBlockState(q).is(Blocks.COBBLESTONE)) out++;
+        if (!s2217M.isEmpty()) {
+            if (out > 0) { String why = out + " of his box's " + s2217Box.size() + " blocks out " + (t[0] - s2217T0) / 20.0 + " s in, the three husks he knows of at his tower's foot: " + com.claudemod.entity.life.MindLog.lastAbout("cleaning up") + "; doing " + c.currentTask + ", " + c.tasks.size() + " queued"; s2217End(c, level); check(false, why); }
+            if (t[0] - s2217T0 >= 20 * 15) { s2217M.forEach(m -> m.discard()); s2217M.clear(); s2217T0 = t[0]; }
+            return true;
+        }
+        if (out == s2217Box.size()) { String how = "his box stood 15 s with the husks by it, and was down " + (t[0] - s2217T0) / 20.0 + " s after they were gone"; s2217End(c, level); pass(stage, t, how); return true; }
+        if (t[0] - s2217T0 > 20 * 30) { String why = "the husks gone 30 s and " + (s2217Box.size() - out) + " of his box's " + s2217Box.size() + " blocks still standing: " + com.claudemod.entity.life.MindLog.lastAbout("his pillar") + "; doing " + c.currentTask + ", " + c.tasks.size() + " queued"; s2217End(c, level); check(false, why); }
+        return true;
+    }
+    private static void s2217End(ClaudeEntity c, ServerLevel level) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.work.forgetFight(); com.claudemod.entity.life.TempLedger.reset(c); c.pillarBlocks.clear(); c.getInventory().clearContent(); s2217M.forEach(m -> m.discard()); s2217M.clear(); level.setDayTime(6000); }
+    private static final java.util.List<BlockPos> s2215Cover = new java.util.ArrayList<>(); private static BlockPos s2215O; private static boolean s2215Mob;
+    /** Stage 2216 (the same, s1-2b63 00:46:35: a creeper heard 10 to 13 off as he left his cover): 2215 with a zombie in sight 14 off him, within 16 of his walls, held still. His cover kept for it while he holds there; off for good, it shelters him from nothing again: his walls up all the same, the zombie in the price. */
+    /** Stage 2215 (rehearsal s1-2b63 on 2b637f69 12-17 00:46:35-56, at night: on his walk to #7 he held in his cover on a pillar 3 high by the portal's cave, walls round its top (524..526, 68..71, -223..-225); his walk dug down through the pillar and put it back as his build, and he walked off, 80 down and through #7: 14 cobblestone at the surface, LITTER. His ledger keeps his blocks out in the open at night for daylight, but that walk was for good): flat stone at night, his pillar 3 high standing, his cover's walls round its top on his ledger, him on the ground beside the pillar, his walk on his standing order to a spot 100 off. Before he's 24 off: his walls up, priced with the dark in it. */
+    static boolean st2215(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53800, 120, 43400); s2215O = o;
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 112; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(18000); c.getFoodData().setFoodLevel(20);
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(120, 30, 40))) if (!(s2215Mob && m.isNoAi())) m.discard();
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; }
+        if (t[0] == 5) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -3, -8), o.offset(110, -1, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -8), o.offset(110, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); c.attempts.clear();
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_BEEF, 16)}) c.getInventory().add(it); c.setHealth(20);
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon";
+            for (int k = 0; k <= 2; k++) level.setBlock(o.above(k), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); // (his pillar, put back as his build after his walk dug down through it: World 21's 525, 66..68, -224)
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, 0f, 0f); // (on its top, as he put his walls up)
+            s2215Cover.clear(); for (int k = 2; k <= 4; k++) { c.teleportTo(level, o.getX() + 0.5, o.getY() + k - 1, o.getZ() + 0.5, 0f, 0f); for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos q = o.relative(d).above(k); level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); check(com.claudemod.entity.life.TempLedger.has(c, q), "setup: his wall at " + q.toShortString() + " isn't on his ledger"); check("cover".equals(com.claudemod.entity.life.TempLedger.entry(c, q).why), "setup: his wall at " + q.toShortString() + " booked " + com.claudemod.entity.life.TempLedger.entry(c, q).why + ", not cover"); s2215Cover.add(q.immutable()); } } /* (his cover's walls round the pillar's top, 3 high, each row put up from just under it as he climbed: World 21's 68..70, the lowest 2 over the ground) */
+            if (s2215Mob) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); if (z != null) { z.setNoAi(true); z.setPersistenceRequired(); z.moveTo(o.getX() - 14.5, o.getY(), o.getZ() - 0.5, -90f, 0f); level.addFreshEntity(z); } } /* (2216: 14 off him, 13 off his nearest wall) */
+            BlockPos down = o.offset(-1, 0, -1); c.teleportTo(level, down.getX() + 0.5, down.getY(), down.getZ() + 0.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); // (down beside it, as his walk left him: World 21's 524, 66, -225)
+            return true;
+        }
+        if (t[0] < 10) return true;
+        if (t[0] == 20) { check(!com.claudemod.director.ClaudeLife.dayHere(level), "setup: it isn't night"); if (s2215Mob) check(!com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(s2215Cover.get(0)).inflate(16), m -> m.isAlive()).isEmpty(), "setup: the zombie by his cover isn't known to him"); c.tasks.add(new Task.GoTo(o.offset(100, 0, 0), 1.5)); return true; }
+        if (t[0] < 20 || t[0] % 10 != 0) return true;
+        int standing = 0; for (BlockPos q : s2215Cover) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) standing++;
+        double off = Math.sqrt(c.blockPosition().distSqr(o));
+        if (standing == 0) { pass(stage, t, "off for good at night: the walls of his cover taken up first, the dark priced in (" + (t[0] - 20) / 20 + " s, him " + (int) off + " off)"); s2215End(c, level); return true; }
+        if (off > 24 || t[0] > 20 + 20 * 90) { var e = com.claudemod.entity.life.TempLedger.entry(c, s2215Cover.get(0)); String why = (off > 24 ? "off for good at night, " + (int) off + " away," : "90 s,") + " with " + standing + " of his " + s2215Cover.size() + " cover walls standing (ledger: " + (e == null ? "off it" : e.why + (e.blocked.isEmpty() ? "" : ", " + e.blocked) + (e.deferred ? ", waiting" : "")) + "); doing " + c.currentTask; s2215End(c, level); check(false, why); }
+        return true;
+    }
+    private static void s2215End(ClaudeEntity c, ServerLevel level) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(s2215O).inflate(120, 30, 40))) m.discard(); level.setDayTime(6000); }
     /** Stage 2193 (World 21 12-16, Day to Day: "~74 s each way is far too low"; 19d0b501 priced the way to #7 by the estimate over his own way down and chose it, ~444 s against ~663; that rehearsal's walk from his house took 857 s, 12:05:23 to 12:19:40, 20 HP to 8 on the land and 223 s in cover, another 170 s, 03:49:04 to 03:51:54): a far portal's way he has walked is priced by his own timed walks of it. His record as saved, #7's two walks from his house: a portal at his base first. Then the clock itself: a walk set off for #7 and stepped into is kept with #7, its HP lost with it. */
     static boolean st2193(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(48600, 140, 41600), far = o.offset(170, 0, 30); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);

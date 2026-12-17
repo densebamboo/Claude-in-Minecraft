@@ -10049,6 +10049,12 @@ public final class ClaudeLife {
     private static boolean comingIn(ClaudeEntity g, BlockPos p) { return g.currentTask instanceof Task.Place pl && pl.pos().equals(p) || g.tasks.stream().anyMatch(x -> x instanceof Task.Place pl && pl.pos().equals(p)); }
     /** His own furnace set down here for a smelt, in seconds: the put, and its take-up after (the break with his pick, the step for the drop); crafted first with none on him (Day to Day 12-15, World 21 21:26:35: priced 4 s, it beat his own 17 off by 2 s and was left out). */
     static double ownFurnaceS(ClaudeEntity g) { return g.getInventory().countItem(Items.FURNACE) > 0 ? com.claudemod.entity.life.Weights.w("smelt.own_set_s", 8) : com.claudemod.entity.life.Weights.w("smelt.own_make_s", 14); }
+    /** A hostile he knows of within his cover gate's reach (tidy.hostile_r): his pillar and the box on it stay up, as the gate keeps them (stage 2554 12-17: "his cover ... stays up: 3 hostile(s) he knows of within 12", and 0.2 s on this pass's "taking down his pillar" had 10 of the box's 14 blocks out with all three still there; stage 2217). Said once per change. */
+    private static boolean coverFoe(ClaudeEntity g, String what) {
+        int r = (int) com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12); var near = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(r), m -> m.isAlive());
+        if (!near.isEmpty()) nookSay(g, "coverFoe" + what, "[Claude life] " + what + " stay up: " + near.size() + " hostile(s) he knows of within " + r + " (a " + near.get(0).getType().getDescription().getString() + "), the clean-up waits (ClaudeLife.pickUpTempStations)");
+        return !near.isEmpty();
+    }
     /** Moving on (his next walk takes him away): pick up the temporary workstations he's leaving behind. */
     /** A furnace with its own load or take still in his queue: he comes back to it, whatever he walks off to meanwhile. */
     private static boolean furnaceJobQueued(ClaudeEntity g, BlockPos p) { java.util.function.Predicate<Task> its = t -> t instanceof Task.FurnaceLoad fl && fl.pos().equals(p) || t instanceof Task.FurnaceTake ft && ft.pos().equals(p); return g.currentTask != null && its.test(g.currentTask) || g.tasks.stream().anyMatch(its); }
@@ -10067,7 +10073,7 @@ public final class ClaudeLife {
         final boolean home = level.dimension() == net.minecraft.world.level.Level.OVERWORLD; // (away from home only his stations are this pass's: his pillars and bridges there are the temp ledger's)
         if (home && !g.pillarBlocks.isEmpty() && !g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && g.getHealth() >= 10 && com.claudemod.director.ClaudeLife.dayHere(level)) { // (by day only: at night the pillar or the lid beside him IS his cover; taking it down right after a relaunch opened his hole, and a spider got him)
             g.pillarBlocks.removeIf(p -> g.distanceToSqr(Vec3.atCenterOf(p)) > 48 * 48 || level.getBlockState(p).isAir());
-            if (!g.pillarBlocks.isEmpty() && g.pillarBlocks.stream().anyMatch(p -> p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY())) { // (only a pillar under him: his hole's cover blocks round him are the tidy pass's, and Pillar(-1) did nothing with them, queued again every few ticks)
+            if (!g.pillarBlocks.isEmpty() && g.pillarBlocks.stream().anyMatch(p -> p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY()) && !coverFoe(g, "his pillar under him and the blocks round it")) { // (only a pillar under him: his hole's cover blocks round him are the tidy pass's, and Pillar(-1) did nothing with them, queued again every few ticks)
                 ClaudeMod.LOGGER.info("[Claude life] cleaning up: taking down his pillar ({} blocks)", g.pillarBlocks.size());
                 g.tasks.add(new Task.Pillar(-1));
                 g.tasks.add(new Task.Pickup(80));
@@ -10123,7 +10129,7 @@ public final class ClaudeLife {
             BlockPos top = g.pillarBlocks.peekFirst(); // his towers, top first: never forgotten while they stand
             boolean chopping = g.currentTask instanceof Task.ChopTree || g.currentTask instanceof Task.FinishTree || g.tasks.stream().anyMatch(t -> t instanceof Task.ChopTree || t instanceof Task.FinishTree || t instanceof Task.Pillar); // (his tower at a tree is the chop's own: it comes down when the tree's done)
             if (home && top != null && !chopping && !houseMode(g) && !(g.house != null && g.house.centre().distSqr(top) <= 16 * 16 && !g.house.complete(level)) && !level.getBlockState(top).canBeReplaced() && g.distanceToSqr(Vec3.atCenterOf(top)) <= 32 * 32 && Math.abs(top.getY() - g.getBlockY()) <= 8
-                    && !top.equals(g.blockPosition().below()) && !leaveBe.test(top) && (com.claudemod.director.ClaudeLife.dayHere(level) || !level.canSeeSky(top))) {
+                    && !top.equals(g.blockPosition().below()) && !leaveBe.test(top) && (com.claudemod.director.ClaudeLife.dayHere(level) || !level.canSeeSky(top)) && !coverFoe(g, "his tower and cover blocks")) {
                 g.attempts.any.put(top, g.tickCount);
                 g.tasks.addFirst(new Task.Pickup(60));
                 g.tasks.addFirst(new Task.Break(top));

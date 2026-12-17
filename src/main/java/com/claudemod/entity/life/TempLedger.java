@@ -309,7 +309,7 @@ public final class TempLedger {
             case "light": return com.claudemod.director.ClaudeLife.dayHere(level) && !g.holdingNight();
             case "cover": case "nerd-pole":
                 if (g.holdingNight()) return false;
-                if (!Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(16), m -> m.isAlive()).isEmpty()) return false;
+                if (!Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(16), m -> m.isAlive()).isEmpty() && !forGood(g)) return false; // (off for good, 64+ on: his cover shelters him from nothing again; the hostiles by it are in the tidy's price, s1-2b63's creeper heard 10 off)
                 break;
             case "pillar": case "step":
                 if (stepStart && g.getBlockY() >= p.getY() + 1 && solid(level, p.below())) return false; // his way up onto where he stands: kept while he works up here, taken when he leaves (put down, taken at the next job 1 s later, put down again 13 s on, review 308, stage 1223)
@@ -349,7 +349,7 @@ public final class TempLedger {
         { var m = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(e.pos).inflate(8), x -> x.isAlive() && x.getTarget() == g); if (!m.isEmpty()) { ClaudeMod.LOGGER.info("[Claude temp] his {} at {} stays up for now: a {} after him {} off (TempLedger.takeable)", e.item, e.pos.toShortString(), m.get(0).getType().getDescription().getString(), (int) Math.sqrt(m.get(0).blockPosition().distSqr(e.pos))); return false; } } // ponytail: live 2026-11-01, off to explore he took his cover and gap plug down with 4 hoglins after him 7 off; a player keeps the wall till they're gone
         { boolean station = e.why.equals("craft table") || e.why.equals("furnace"); // (a station is taken from beside it and its drop floats where it falls: water under one is no drop to go down after. His furnace on the lake's ice, the ice thawed under it: "a drop of 2+ under it: it stays", World 21's copy 12-17 01:41:18; stage 2551)
           int air = 0; while (air < 4 && level.getBlockState(e.pos.below(air + 1)).getCollisionShape(level, e.pos.below(air + 1)).isEmpty() && !(station && level.getFluidState(e.pos.below(air + 1)).is(net.minecraft.tags.FluidTags.WATER))) air++;
-          if (air >= 2) { e.blocked = "a drop of 2+ under it: it stays, the way back over the gap (dug, its drop falls where the way back out is 2+ up: down after it, out east and the gap jumped again, live 15:06:50 11-12, D2D 151014-59/61, stage 1629)"; return false; }
+          if (air >= 2 && !"cover".equals(e.why)) { e.blocked = "a drop of 2+ under it: it stays, the way back over the gap (dug, its drop falls where the way back out is 2+ up: down after it, out east and the gap jumped again, live 15:06:50 11-12, D2D 151014-59/61, stage 1629)"; return false; }
           for (int d = 1; d <= 3; d++) if (level.getFluidState(e.pos.below(d)).is(net.minecraft.tags.FluidTags.LAVA)) { e.blocked = "over lava: a bridge, it stays (the user 11-05: bridges stay)"; return false; } } /* live 00:05: the tidy at a new step queued his bridge over a 6 drop, the drop guard held it, and the hold asked the user "say 'yes, break it'" for a break nobody ordered */
         if (wayBackUp(g, level, e.pos)) { if (!"way back up".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is his way back up out of where he is (every way up runs over it): it stays (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "way back up"; return false; } // (World 21's cave mouth: the portal trip goes back down the same cave; Day to Day 12-16, stage 2188)
         if ("way back up".equals(e.blocked)) e.blocked = ""; // (up out of there now, or another way up: litter again)
@@ -600,7 +600,13 @@ public final class TempLedger {
         if (!g.onGround() || g.getHealth() < 14 || g.getFoodData().getFoodLevel() < 10 || g.planning || g.holdingNight() || g.holdingCover() || g.staying || book(g).isEmpty()) return false;
         Task.GoTo go = g.currentTask instanceof Task.GoTo c0 ? c0 : g.currentTask == null && g.tasks.peek() instanceof Task.GoTo n ? n : null; if (go == null) return false;
         BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
-        return dest.distSqr(g.blockPosition()) > 48 * 48 && Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty();
+        return dest.distSqr(g.blockPosition()) > 48 * 48 && (dest.distSqr(g.blockPosition()) > 64 * 64 || Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty()); // (for good, 64+ on: the hostiles by them are in the tidy's price, never a reason to leave them for ever)
+    }
+    /** His walk off goes 64+ on (a trip down to his portal, a run): he isn't back by here, so "later" is never. Rehearsal s1-2b63 12-17 00:46:35: his cover by the portal's cave left at night with a creeper heard 7 off, 80 down and through #7: 14 cobblestone at the surface. */
+    static boolean forGood(ClaudeEntity g) {
+        Task.GoTo go = g.currentTask instanceof Task.GoTo c0 ? c0 : g.currentTask == null && g.tasks.peek() instanceof Task.GoTo n ? n : null; if (go == null) return false;
+        BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
+        return dest.distSqr(g.blockPosition()) > 64 * 64;
     }
     /** Idle: the nearest batch of his temporary blocks within 48 (top down), and back in his pack. */
     static void tidy(ClaudeEntity g, ServerLevel level) { tidy(g, level, false); }
@@ -608,13 +614,14 @@ public final class TempLedger {
     static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) {
         Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
         boolean jobOn = onWalk && (g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) && !standing(g); double inWay = Weights.w("tidy.in_way_blocks", 6); // (a standing order has no "next stop": leaving here, its blocks are priced now; Day to Day 12-15, 220 of them waiting in World 21's save, one 1118 min)
+        final boolean forGood = onWalk && forGood(g); // (his walk off goes 64+ on: no later here)
         Entry bestDef = null; double bdDef = Double.MAX_VALUE; List<Entry> waits = new ArrayList<>(); boolean anywhere = !onWalk && !(g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty());
         List<Entry> ok = new ArrayList<>();
         for (Entry e : book(g).values()) {
             if (!level.isLoaded(e.pos) || level.getBlockState(e.pos).canBeReplaced() || !his(level, e) || !doneWith(g, level, e, false) || !takeable(g, level, e)) continue;
             ok.add(e);
             if (e.triedAt >= 0 && g.tickCount - e.triedAt < 40) continue; // just queued
-            if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(e.pos) && !"light".equals(e.why)) continue; // out in the open at night: it waits for daylight
+            if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(e.pos) && !"light".equals(e.why) && !(onWalk && forGood)) continue; // out in the open at night: it waits for daylight (leaving for good: no daylight here for him, the dark is in the price)
             double d = e.pos.distSqr(g.blockPosition());
             if (jobOn && d > inWay * inWay) { if (!e.deferred) { e.deferred = true; waits.add(e); } continue; } // (a job's on and it isn't in his way: it waits for his next stop, never dropped; Day to Day 12-14, World 21 05:02: a 21-block pole taken down mid-walk for his iron, ~70 s; stage 2383)
             if (d < bd) { bd = d; best = e; }

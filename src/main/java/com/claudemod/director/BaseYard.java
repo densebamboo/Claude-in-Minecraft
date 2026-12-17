@@ -340,7 +340,7 @@ public final class BaseYard {
         List<BlockPos> litter = building ? List.of() : com.claudemod.entity.life.TempLedger.standing(g, level, p -> off(b, p) <= 12 && !h.touches(p) && !com.claudemod.entity.life.TempLedger.underHouse(g, p)); // (his temporary blocks in his yard: a pillar, a bridge, a step; World 21's dirt pillar stood 15 h by his door)
         return new Walk(strays, holes, stations, litter);
     }
-    private static final Map<UUID, Integer> leftYardAt = new HashMap<>();
+    private static final Map<UUID, Integer> leftYardAt = new HashMap<>(); private static final Map<UUID, Task> leftYardGo = new HashMap<>(); // (the walk his last look was for: a new walk off gets its own look)
     /**
      * Setting off from his yard (a walk that ends 24+ out, from within 12 of his house): the holes by his house (3 out of it) filled first, priced
      * as his yard's tidy prices a hole cell; the rest of his yard waits for a calm moment and his piles. A pile whose clock runs here comes first;
@@ -350,7 +350,8 @@ public final class BaseYard {
     public static boolean leavingYard(ClaudeEntity g, ServerLevel level) {
         var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || !g.onGround() || g.planning || g.holdingNight() || g.holdingCover() || g.commandActive) return false;
         Task.GoTo go = g.currentTask instanceof Task.GoTo c0 ? c0 : g.currentTask == null && g.tasks.peek() instanceof Task.GoTo n ? n : null; if (go == null) return false; // (a take-up or a put of his own first, his ledger's or his yard's, stands at the head of his queue: no walk to go by yet)
-        int next = leftYardAt.getOrDefault(g.getUUID(), -100000); if (g.tickCount < next && next - g.tickCount <= 20 * 30) return false; // (asked a moment ago)
+        int next = leftYardAt.getOrDefault(g.getUUID(), -100000); if (leftYardGo.get(g.getUUID()) == go && g.tickCount < next && next - g.tickCount <= 20 * 30) return false; // (asked a moment ago, for this walk: stage 2214 after 2213, his walk off 7 s after one with nothing to fill got no look)
+        leftYardGo.put(g.getUUID(), go);
         if (h.offBox(g.blockPosition()) > 12 || !stands(g, level, h)) return false;
         BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
         if (h.offBox(dest) <= 24) return false; // (not leaving)

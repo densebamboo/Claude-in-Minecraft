@@ -19,6 +19,7 @@ final class PathStages {
             case 2548: return st2548(stage, t, c, h, level, mock);
             case 2549: return st2549(stage, t, c, h, level, mock);
             case 2573: return st2573(stage, t, c, h, level, mock);
+            case 2579: return st2579(stage, t, c, h, level, mock);
             case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
         }
@@ -190,4 +191,30 @@ final class PathStages {
         pass(stage, t, how); return true;
     }
     private static void set(ClaudeEntity c, String f, Object v) { try { var fl = c.work.getClass().getDeclaredField(f); fl.setAccessible(true); fl.set(c.work, v); } catch (Exception e) { check(false, "setup: WorkGoal." + f + " not set (" + e + ")"); } }
+    /** Stage 2579 (rehearsal s1-8bb4 on 8bb45866 05:27:13-40, the waterfall at 580, 13..20, -241: his way up the fall, then "Place 580, 19, -242", a flat bridge beside the column with only water under his feet and no block round the cell: "couldn't place at 580, 19, -242: nothing to place it against", NO_FACE; D2D 12-17). The planner's flat put took "the block he stands on" as its face, and swimming he stands on nothing. Here: him at the top of a water column walled in glass on three sides, his goal over a 2-wide gap on a stone ledge; every put in his plan has a real face: a solid block beside it in the world, or a put of the plan's own before it. */
+    static boolean st2579(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53600, 90, 45600), goal = o.offset(0, 0, 4), lo = o.offset(-4, -12, -4), hi = o.offset(4, 4, 8);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] != 20) return true;
+        for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (int y = -10; y <= 0; y++) { level.setBlock(o.offset(0, y, 0), Blocks.WATER.defaultBlockState(), 2 | 16); for (BlockPos g0 : new BlockPos[] {o.offset(1, y, 0), o.offset(-1, y, 0), o.offset(0, y, -1)}) level.setBlock(g0, Blocks.GLASS.defaultBlockState(), 2 | 16); } // the fall's column: open toward his goal
+        level.setBlock(o.offset(0, -11, 0), Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (int z = 3; z <= 6; z++) for (int x = -1; x <= 1; x++) level.setBlock(o.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2 | 16); // the ledge, 2 over the gap
+        c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+        c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.fallDistance = 0;
+        var plan = com.claudemod.entity.nav.ActionPath.plan(c, level, o, goal, 0.5, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, null, c.tickCount); // (his plan from where he swims, the same tick: the column's water hasn't spread)
+        java.util.Set<BlockPos> put = new java.util.HashSet<>(); String bad = null; int puts = 0;
+        if (plan != null) for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Put p) { puts++; boolean face = false;
+            for (var d : net.minecraft.core.Direction.values()) { BlockPos n = p.pos().relative(d); if (put.contains(n) || !level.getBlockState(n).getCollisionShape(level, n).isEmpty()) face = true; }
+            if (!face && bad == null) bad = p.pos().subtract(o).toShortString(); put.add(p.pos().immutable()); }
+        StringBuilder acts = new StringBuilder(); if (plan != null) for (var a : plan.acts()) acts.append(a instanceof com.claudemod.entity.nav.ActionPath.Act.Put p ? "put " + p.pos().subtract(o).toShortString() : a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w0 ? "walk " + w0.feet().subtract(o).toShortString() : a.getClass().getSimpleName()).append("; ");
+        String how = plan == null ? "no way planned (" + com.claudemod.entity.life.MindLog.lastAbout("(ActionPath.plan)") + ")" : puts + " put(s) in " + plan.acts().size() + " acts: " + acts;
+        for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        c.getInventory().clearContent(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(bad == null, "a put planned from his swim with nothing to set it against, at " + bad + " of the column's top: " + how);
+        pass(stage, t, "every put of his plan from the swim against a real face: " + how);
+        return true;
+    }
 }

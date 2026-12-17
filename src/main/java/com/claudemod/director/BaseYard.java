@@ -470,14 +470,15 @@ public final class BaseYard {
         if (!(e.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD || !(e.getExplosion().getDirectSourceEntity() instanceof net.minecraft.world.entity.monster.Creeper) || !e.getExplosion().interactsWithBlocks()) return;
         BlockPos at = BlockPos.containing(e.getExplosion().center());
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) {
-            if (!(p instanceof ClaudeEntity g) || g.house == null || g.house.offBox(at) > Weights.w("base.crater_r", 32)) continue;
+            if (!(p instanceof ClaudeEntity g)) continue;
+            String by = g.house != null && g.house.offBox(at) <= Weights.w("base.crater_r", 32) ? g.house.offBox(at) + " off his house" : byBasePoint(g, at); if (by == null) continue; // (his house's ground, or his mine's way in, or a portal of his: the user 12-15, his portal is part of his base; rehearsal s1-5c1c's by his way down to #7 on no list)
             var m = craters(g); int n = 0;
             for (BlockPos q : e.getAffectedBlocks()) {
                 BlockState s = level.getBlockState(q);
-                if (s.isAir() || !s.getFluidState().isEmpty() || s.hasBlockEntity() || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || !s.isCollisionShapeFullBlock(level, q) || g.house.touches(q)) continue; // (grass tufts and flowers need no filling; a tree's wood is no hole)
+                if (s.isAir() || !s.getFluidState().isEmpty() || s.hasBlockEntity() || s.is(BlockTags.LEAVES) || s.is(BlockTags.LOGS) || !s.isCollisionShapeFullBlock(level, q) || g.house != null && g.house.touches(q) || g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(q)) continue; // (grass tufts and flowers need no filling; a tree's wood is no hole)
                 if (m.putIfAbsent(q.immutable(), s) == null) n++;
             }
-            if (n > 0) ClaudeMod.LOGGER.info("[Claude life] a creeper blew a crater at {}, {} off his house: {} block(s) to fill (BaseYard.onExplode)", at.toShortString(), g.house.offBox(at), n);
+            if (n > 0) ClaudeMod.LOGGER.info("[Claude life] a creeper blew a crater at {}, {}: {} block(s) to fill (BaseYard.onExplode)", at.toShortString(), by, n);
         }
     }
 
@@ -511,9 +512,45 @@ public final class BaseYard {
     }
     private static boolean falls(Item i) { return i instanceof net.minecraft.world.item.BlockItem b && b.getBlock() instanceof net.minecraft.world.level.block.FallingBlock; }
 
+    /** By one of his base's other points, and which (null: none): his mine's way in, or a portal of his in this world (his own, or one he has walked through), within base.point_r across: an underground portal's way down comes up over it (rehearsal s1-5c1c: #7 at -18, its shaft 3 off its column). shortcut: across only, its way down taken as near its column; a way down that comes up far off it needs its mouth on record. */
+    static String byBasePoint(ClaudeEntity g, BlockPos q) {
+        double r = Weights.w("base.point_r", 16), r2 = r * r;
+        BlockPos in = g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.entrance != null ? g.blueprint.entrance : !g.mineSpine.isEmpty() ? g.mineSpine.get(0) : null;
+        if (in != null && across2(in, q) <= r2) return "by his mine's way in at " + in.toShortString();
+        for (var p : PortalMap.net(g).portals) if (PortalMap.OW.equals(p.dim) && p.at != null && !"gone".equals(p.state) && ("him".equals(p.by) || p.linkWalked) && across2(p.at, q) <= r2) return "by his portal #" + p.id + " at " + p.at.toShortString();
+        return null;
+    }
+    private static double across2(BlockPos a, BlockPos b) { double dx = a.getX() - b.getX(), dz = a.getZ() - b.getZ(); return dx * dx + dz * dz; }
+    private static final Map<UUID, Integer> passingAt = new HashMap<>();
+    /**
+     * Passing a crater on his list by his base's other points (his mine's way in, his portal's way down: the user 12-15, his portal is part of his
+     * base): filled while it's calm, priced as his yard prices a hole cell, a cell short of its own kind (dirt) filled with stone at a patch's price;
+     * his house's are his yard tidy's. Never a trip for it: only one within 16 of him, his walk on after. Rehearsal s1-5c1c 12-17: 539-543, 68-69,
+     * -211..-214 by his way down to portal #7, on no list, left. Whether he set it going.
+     */
+    public static boolean passingCraters(ClaudeEntity g, ServerLevel level) {
+        if (g.tickCount % 20 != 7 || level.dimension() != Level.OVERWORLD || craters(g).isEmpty() || g.tickCount < passingAt.getOrDefault(g.getUUID(), 0) || !g.onGround() || g.planning || g.holdingNight() || g.holdingCover() || g.commandActive) return false;
+        Task cur = g.currentTask; if (cur != null && !(cur instanceof Task.GoTo)) return false; // (a walk or nothing in hand: never mid-job)
+        BlockPos me = g.blockPosition(); int n = 0, shortOf = 0;
+        for (var e : craters(g).entrySet()) { BlockPos p = e.getKey(); if (!level.isLoaded(p) || p.distSqr(me) > 16 * 16 || !level.getBlockState(p).canBeReplaced() || g.house != null && g.house.offBox(p) <= Weights.w("base.crater_r", 32)) continue; n++; if (fillFor(g, e.getValue()) == null) shortOf++; }
+        if (n == 0) return false;
+        passingAt.put(g.getUUID(), g.tickCount + 20 * 30);
+        if (com.claudemod.entity.life.DeathLog.ticking(g, level) != null || ClaudeLife.nightJobNo(g, level, me) != null || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), x -> x.isAlive()).isEmpty()) return false; // (calm: no pile's clock running, no night job, nothing hostile about)
+        boolean run = ClaudeLife.safehouseRun(g);
+        var fix = Decide.Option.of("fill it now", (n * Weights.w("yard.fill_s", 1.0) + shortOf * Weights.w("yard.no_dirt_cell_s", 10)) * (run ? Weights.w("yard.run_time_x", 2) : 1), n + " cell(s)" + (shortOf > 0 ? ", " + shortOf + " with stone for want of their own kind" : "") + (run ? ", on a timed run" : ""));
+        var later = Decide.Option.of("leave it", n * Weights.w("yard.hole_cell_s", 20), "a hole by his base he falls in passing");
+        if (Decide.choose(g, "base.crater", "a creeper's crater by his base, " + n + " cell(s) open within 16", true, List.of(fix, later)) != fix) return false;
+        List<Task> rest = new ArrayList<>(g.tasks); g.tasks.clear(); if (cur != null) ClaudeLife.dropCurrent(g);
+        boolean set = fillCraters(g, level, true);
+        if (cur != null) g.tasks.add(cur); g.tasks.addAll(rest);
+        if (set) passingAt.put(g.getUUID(), g.tickCount + 20); // (its puts at the head of his queue hold the next look till they're done)
+        return set;
+    }
     private static final Map<UUID, Integer> craterSaid = new HashMap<>();
     /** The craters he can see from here (a line into one of its cells), filled bottom up from what he carries. Whether he set off. */
-    static boolean fillCraters(ClaudeEntity g, ServerLevel level) {
+    static boolean fillCraters(ClaudeEntity g, ServerLevel level) { return fillCraters(g, level, false); }
+    /** orStone: a cell short of its own kind (dirt in a grass crater) takes the stone he carries: away from his house, a patch over a hole. */
+    static boolean fillCraters(ClaudeEntity g, ServerLevel level, boolean orStone) {
         var m = craters(g); if (m.isEmpty()) return false;
         m.entrySet().removeIf(e -> level.isLoaded(e.getKey()) && !level.getBlockState(e.getKey()).canBeReplaced()); // (filled: by him, by them, by anything)
         Vec3 eye = g.getEyePosition(); List<BlockPos> open = new ArrayList<>(); boolean seen = false;
@@ -530,14 +567,14 @@ public final class BaseYard {
             if (n >= 24) break;
             long col = BlockPos.asLong(p.getX(), 0, p.getZ());
             if (capped.contains(col) || level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty() && !open.contains(p.below())) { capped.add(col); continue; } // (open under it and none of the crater's: dug deeper since, the yard's hole finder fills it from the bottom; set now, or anything over it, it hides the hole)
-            Item it = fillFor(g, m.get(p));
+            Item it = fillFor(g, m.get(p)); if (it == null && orStone) for (Item s0 : List.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.STONE, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF)) if (it == null && left.computeIfAbsent(s0, k -> g.inventory.count(s -> s.is(k))) > 0) it = s0;
             if (it == null || left.computeIfAbsent(it, k -> g.inventory.count(s -> s.is(k))) <= 0) { none++; capped.add(col); continue; }
             left.merge(it, -1, Integer::sum);
             int q0 = g.tasks.size(); g.tasks.add(new Task.Place(p, it)); if (g.tasks.size() > q0) n++; else capped.add(col); // (one the queue's gate turned away is no work set going: else his round stuck on it, "going back in" with nothing queued)
         }
-        if (n == 0) { if (g.tickCount - craterSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600) { craterSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] a crater by his house ({} cell(s) open): nothing on him to fill it with (dirt, cobble or what was there); it waits for him to carry some (BaseYard.fillCraters)", none); } return false; }
-        g.noteDoing("filling the creeper hole by my house");
-        ClaudeMod.LOGGER.info("[Claude life] the crater by his house: {} block(s) going back in, bottom up{} (BaseYard.fillCraters)", n, none > 0 ? ", " + none + " more with nothing of the kind on him" : "");
+        if (n == 0) { if (g.tickCount - craterSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600) { craterSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] a crater by his {} ({} cell(s) open): nothing on him to fill it with (dirt, cobble or what was there); it waits for him to carry some (BaseYard.fillCraters)", orStone ? "base" : "house", none); } return false; }
+        g.noteDoing("filling the creeper hole by my " + (orStone ? "base" : "house")); // (orStone: the passing fill, away from his house)
+        ClaudeMod.LOGGER.info("[Claude life] the crater by his {}: {} block(s) going back in, bottom up{} (BaseYard.fillCraters)", orStone ? "base" : "house", n, none > 0 ? ", " + none + " more with nothing of the kind on him" : "");
         return true;
     }
 

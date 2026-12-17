@@ -42,6 +42,7 @@ final class HouseStages {
             case 2219: return st2219(stage, t, c, h, level, mock);
             case 2226: return st2226(stage, t, c, h, level, mock);
             case 2227: return st2227(stage, t, c, h, level, mock);
+            case 2228: return st2228(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -200,6 +201,36 @@ final class HouseStages {
     }
     private static BlockPos s2175Dug; private static boolean s2175Seen;
     /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    // ---- stage 2228 (rehearsal s1-5c1c 12-17) ----
+    private static final java.util.Set<BlockPos> s2228Cells = new java.util.HashSet<>(); private static BlockPos s2228Blast;
+    /** Stage 2228 (rehearsal s1-5c1c 12-17, 13:40:46: a creeper's blast in his night fight by his way down to portal #7 at 537, -18, -213, a crater at 539-543, 68-69, -211..-214, on no list, left; the user 12-15: his portal is part of his base): grass ground, his portal 20 under it, a creeper's crater 6 off its column, him with cobblestone and no dirt walking past it by day. He fills it on his way, his walk on after. */
+    static boolean st2228(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48500, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            basePlatform(level, o, 24);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -24, -24), o.offset(24, -4, 24))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            c.house = null; c.mineSpine.clear(); com.claudemod.director.BaseYard.craters(c).clear();
+            var pm = com.claudemod.entity.life.PortalMap.net(c).portals; pm.clear(); var pt = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, o.offset(0, -20, 0), "him", "lit"); // (his portal down there, on his map: its way down comes up by its column)
+            s2228Blast = o.offset(4, 0, 4); java.util.Map<BlockPos, Boolean> was = new java.util.HashMap<>(); for (BlockPos q : BlockPos.betweenClosed(s2228Blast.offset(-5, -5, -5), s2228Blast.offset(5, 0, 5))) was.put(q.immutable(), !level.getBlockState(q).isAir());
+            var cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); cr.moveTo(s2228Blast.getX() + 0.5, s2228Blast.getY(), s2228Blast.getZ() + 0.5, 0f, 0f); level.explode(cr, s2228Blast.getX() + 0.5, s2228Blast.getY(), s2228Blast.getZ() + 0.5, 3.0f, net.minecraft.world.level.Level.ExplosionInteraction.MOB); // (a creeper's blast where it stood)
+            s2228Cells.clear(); for (var e : was.entrySet()) if (e.getValue() && level.getBlockState(e.getKey()).isAir()) s2228Cells.add(e.getKey());
+            check(s2228Cells.size() >= 10, "setup: the blast opened " + s2228Cells.size() + " cell(s)");
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard();
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.setHealth(20);
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); // (cobble and no dirt, as he was)
+            c.teleportTo(level, o.getX() - 13.5, o.getY(), o.getZ() + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(o.offset(18, 0, -4), 1.5));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2228: his portal #{} at {}, a crater of {} cell(s) at {}, him at {} walking past it to {}", pt.id, pt.at.toShortString(), s2228Cells.size(), s2228Blast.toShortString(), c.blockPosition().toShortString(), o.offset(18, 0, -4).toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2228Blast == null || t[0] % 10 != 0) return true;
+        java.util.List<BlockPos> open = new java.util.ArrayList<>(); for (BlockPos q : s2228Cells) if (level.getBlockState(q).canBeReplaced()) open.add(q);
+        if (open.isEmpty()) { pass(stage, t, "the crater by his portal's column filled passing by (" + s2228Cells.size() + " cells, top " + level.getBlockState(s2228Blast.below()).getBlock().getName().getString() + "), him at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 60) check(false, "60 s and " + open.size() + " of the crater's " + s2228Cells.size() + " cells open by his portal (" + open.stream().limit(4).map(BlockPos::toShortString).toList() + "), " + com.claudemod.director.BaseYard.craters(c).size() + " on his list; him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
     // ---- stage 2227 (rehearsal s1-5c1c 12-17) ----
     private static BlockPos s2227Spot; private static int s2227Ex; private static final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> s2227Yard = new java.util.HashMap<>();
     /** Stage 2227 (rehearsal s1-5c1c 12-17, 13:34:23: off from his yard to fish at 326, 58, -207, 70 off and under a tree, his walk 10 ticks old: "getting down: cutting a step down north" into his yard beside the open step west, then a staircase cut down the sand bank 4 north of his house, 375-381, 62-67, -245/-246, never filled): his house on the platform, east of it a bank of 1-block steps down 6 to flat ground, a spot under a roof 36 out and 6 lower, a mine of his on record far off. He walks down the bank, his yard's ground as it was. */

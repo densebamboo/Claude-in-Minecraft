@@ -553,6 +553,13 @@ public final class ActionPath {
         return pick != null && pick.name().startsWith("a piece");
     }
 
+    /** Columns of the straight line from a to b (loaded land only) whose floor is lava or over lava within 6, nothing solid between: 3 or more is a crossing the walk's plain search can't plan in its budget (WorkGoal.walkTo asks the greedy one first). */
+    public static int lavaColumns(ServerLevel level, BlockPos from, BlockPos to) {
+        int n = Math.max(Math.abs(to.getX() - from.getX()), Math.abs(to.getZ() - from.getZ())), cnt = 0;
+        for (int i = 1; i <= n; i++) { BlockPos c = new BlockPos(from.getX() + Math.round((to.getX() - from.getX()) * (float) i / n), from.getY() + Math.round((to.getY() - from.getY()) * (float) i / n), from.getZ() + Math.round((to.getZ() - from.getZ()) * (float) i / n));
+            if (!level.hasChunkAt(c)) break; if (level.getBlockState(c.below()).getCollisionShape(level, c.below()).isEmpty() && lavaUnder(level, c.below())) cnt++; } // (an open floor: ground over lava is ground)
+        return cnt;
+    }
     /** Lava in the cell or within 6 under it, nothing solid between: a bridge block there is over lava. */
     static boolean lavaUnder(ServerLevel level, BlockPos p) {
         for (int k = 0; k <= 6; k++) { BlockPos q = p.below(k); if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true; if (k > 0 && !level.getBlockState(q).getCollisionShape(level, q).isEmpty()) return false; }

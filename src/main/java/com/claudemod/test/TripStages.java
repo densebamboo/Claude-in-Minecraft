@@ -29,6 +29,7 @@ final class TripStages {
             case 2471: return st2470(stage, t, c, h, level, mock, true, false);
             case 2561: return st2470(stage, t, c, h, level, mock, true, true);
             case 2562: return st2562(stage, t, c, h, level, mock);
+            case 2563: return st2563(stage, t, c, h, level, mock);
             case 2474: return st2474(stage, t, c, h, level, mock);
             case 2560: return st2560(stage, t, c, h, level, mock);
             default: return false;
@@ -534,4 +535,30 @@ final class TripStages {
         return true;
     }
     private static int p62T0 = -1; private static double p62Max, p62Low;
+
+    /** Stage 2563 (Day to Day 12-16, rehearsal s1-2370 19:08:27: at the end of his trail, a lava lake to cross, the walk's plain search ran its 3000 nodes over the land round him in 25 ticks, "no way", then the greedy one had the bridge at once; he stood 1.25 s, and every first crossing in new ground costs the same): stage 541's pool, 12 rows of lava, 128 cobble on him, the walk across ordered: off the spot within 12 ticks, across. */
+    private static boolean st2563(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        final int ox = 6100, oz = 6100; BlockPos me = new BlockPos(ox + 3, 70, oz), far = new BlockPos(ox + 23, 70, oz);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.getInventory().clearContent(); q63Go = -1; q63Moved = -1; q63Across = -1; c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, me.getX() + 0.5, 95, me.getZ() + 0.5, 0, 0); c.setNoGravity(true); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] >= 10 && t[0] < 10 + 34) { int x = t[0] - 10 - 3; for (int z = -9; z <= 9; z++) for (int y = 60; y <= 82; y++) { boolean wall = Math.abs(z) == 9 || x == -3 || x == 30 || y == 82, shore = x <= 6 || x >= 19;
+            nl.setBlock(new BlockPos(ox + x, y, oz + z), wall ? Blocks.BEDROCK.defaultBlockState() : y <= 66 ? (shore ? Blocks.NETHERRACK : Blocks.LAVA).defaultBlockState() : y <= 69 && shore ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16); } }
+        if (t[0] == 50) { c.setNoGravity(false); c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(20); }
+        if (t[0] > 50) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(ox - 20, 0, oz - 20, ox + 50, 128, oz + 20))) m.discard();
+        if (t[0] == 60) { c.tasks.add(new com.claudemod.entity.life.Task.GoTo(far, 1.0)); q63Go = t[0]; }
+        if (q63Go > 0 && q63Moved < 0 && Math.hypot(c.getX() - me.getX() - 0.5, c.getZ() - me.getZ() - 0.5) > 0.3) q63Moved = t[0];
+        if (q63Go > 0 && q63Across < 0 && c.getX() >= ox + 19 && c.onGround()) q63Across = t[0];
+        if (q63Across > 0 || q63Go > 0 && t[0] == q63Go + 20 * 90) {
+            String why = String.format("off the spot %s, across %s; at %s, task %s", q63Moved < 0 ? "never" : "after " + (q63Moved - q63Go) + " ticks", q63Across < 0 ? "never in 90 s" : "in " + (q63Across - q63Go) / 20.0 + " s", c.blockPosition().toShortString(), c.currentTask);
+            c.tasks.clear(); c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); home(c, h, level);
+            check(q63Across > 0, "the lava pool: " + why);
+            check(q63Moved > 0 && q63Moved - q63Go <= 12, "the lava pool: stood while the plain search ran out over the land round him: " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int q63Go = -1, q63Moved = -1, q63Across = -1;
 }

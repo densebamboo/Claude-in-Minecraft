@@ -2287,6 +2287,14 @@ public class WorkGoal extends Goal {
      * False: not that (not his, not on the ground, low enough to take from the ground, no spot one tower of his reaches all of it
      * from, nothing to tower with, or one go at it in the last 30 s).
      */
+    /** Where a planned way leaves him standing: its last step's feet, or where he stands now. */
+    private static BlockPos planEnd(com.claudemod.entity.nav.ActionPath.Plan plan, BlockPos feet) { BlockPos end = feet; for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk wk) end = wk.feet(); return end; }
+    /** His own temp blocks standing in his reach from feet there. */
+    private int hisInReach(ServerLevel level, BlockPos stand) {
+        net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atBottomCenterOf(stand).add(0, g.getEyeHeight(), 0); double r = g.blockInteractionRange(); int n = 0;
+        for (BlockPos q : BlockPos.betweenClosed(stand.offset(-5, -3, -5), stand.offset(5, 6, 5))) if (!level.getBlockState(q).isAir() && eye.distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(q)) <= r && com.claudemod.entity.life.TempLedger.entry(g, q) != null) n++;
+        return n;
+    }
     private BlockPos columnFoot; private int columnTick = -100000;
     private static final double LADDER_REACH = 3.9; // eyes on his tower's top to a block's middle: inside BREAK_REACH with room for where on the block he stands
     private static boolean ladderReach(BlockPos l, int feetY, BlockPos b) { double dx = b.getX() - l.getX(), dz = b.getZ() - l.getZ(), dy = b.getY() + 0.5 - (feetY + 1.62); return dx * dx + dy * dy + dz * dz <= LADDER_REACH * LADDER_REACH; }
@@ -2377,7 +2385,9 @@ public class WorkGoal extends Goal {
                     failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, com.claudemod.entity.life.Attempts.Reason.GUARD, "his " + tmp.why + " block: the way to it drops " + down + " for " + dropHp + " HP");
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} ({}) at {}: the way to it drops {} for {} HP, a block to take up isn't worth that: left standing (WorkGoal.approach)", tmp.item, tmp.why, pos.toShortString(), down, dropHp);
                     return true; }
-                if (tmp != null && plan.puts() > w("temp.takeup_puts", 0)) { // a block of his to take up isn't worth putting another down for: that one is the next to take up (D2D review 131, live 23:58-23:59 11-11: 8 restarts in 90 s, each back-up's way put the next one; stage 1534)
+                int reachHis = tmp != null && plan.puts() > w("temp.takeup_puts", 0) && plan.puts() <= w("temp.takeup_puts_many", 1) ? hisInReach(level, planEnd(plan, feet)) : 0;
+                if (reachHis > plan.puts()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} ({}) at {}: the way to it puts {} block(s) down and from there he reaches {} of his: up they come, the put after them (WorkGoal.approach)", tmp.item, tmp.why, pos.toShortString(), plan.puts(), reachHis); } // (more of his than it puts: the take-up gains; his cover tower's walls hung 4-5 up after he dug down its middle, each take-up refused for its one put, counted run 1 21:29-21:30 12-16, stage 2548)
+                else if (tmp != null && plan.puts() > w("temp.takeup_puts", 0)) { // a block of his to take up isn't worth putting another down for: that one is the next to take up (D2D review 131, live 23:58-23:59 11-11: 8 restarts in 90 s, each back-up's way put the next one; stage 1534)
                     tmp.blocked = "the way to it puts " + plan.puts() + " block(s) down";
                     failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, com.claudemod.entity.life.Attempts.Reason.GUARD, "his " + tmp.why + " block: the way to it puts " + plan.puts() + " block(s) down");
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} ({}) at {}: the way to it puts {} block(s) down, each one more to take up: left standing (WorkGoal.approach)", tmp.item, tmp.why, pos.toShortString(), plan.puts());

@@ -16,6 +16,7 @@ final class PathStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 2522: return st2522(stage, t, c, h, level, mock);
+            case 2548: return st2548(stage, t, c, h, level, mock);
             case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
         }
@@ -66,6 +67,43 @@ final class PathStages {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -12, -8), o.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
         check(pl == null || wetDigs == 0, "a way down through the pond's floor, " + wetDigs + " stone dug from under its water with a stone pick (~" + wetDigs * 19 / 5 + " s at a fifth of the speed, his breath 15 s): " + acts);
         pass(stage, t, "no way of his digs under water past his air (" + acts + ")");
+        return true;
+    }
+
+    private static int s2548T = -1; private static java.util.List<BlockPos> s2548W;
+    /** Stage 2548 (counted run 1 on 091b9554 12-16 21:29:35-21:30:01: walled in up his 4-high tower, shot by a skeleton, he dug down through its middle and left its walls hanging 4-5 over the ground; each take-up after: "his dirt (cover) at 561, 83, -237: the way to it puts 1 block(s) down, each one more to take up: left standing"; floating blocks at the surface). Six blocks of his hanging 4 and 5 up round an empty column, him on the ground by it with blocks to put, a take-up queued on each: all six his again in 40 s, nothing of his left hanging. */
+    static boolean st2548(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52400, 80, 44400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2548T = -1; s2548W = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -3, -8), o.offset(8, -1, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, 0, -8), o.offset(8, 10, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 40)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20f);
+            c.teleportTo(level, o.getX() + 0.5, o.getY() + 4, o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.fallDistance = 0;
+            s2548W = new java.util.ArrayList<>(); // (his walls, round the column he stood in 4 up, booked as he put them)
+            for (int y = 4; y <= 5; y++) for (BlockPos q : new BlockPos[] {o.offset(0, y, -1), o.offset(1, y, 0), o.offset(0, y, 1)}) { level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState()); s2548W.add(q.immutable()); }
+        }
+        if (t[0] == 24) { // (down the column he dug, onto the ground beside it)
+            c.teleportTo(level, o.getX() + 2.5, o.getY(), o.getZ() + 2.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0;
+            int booked = 0; for (BlockPos q : s2548W) if (com.claudemod.entity.life.TempLedger.entry(c, q) != null) booked++;
+            check(booked == s2548W.size(), "setup: " + booked + " of his " + s2548W.size() + " walls on his book");
+            c.tasks.clear(); for (BlockPos q : s2548W) c.tasks.add(new com.claudemod.entity.life.Task.Break(q)); s2548T = t[0]; // (the take-up, as his litter fetch queues it)
+        }
+        if (s2548T < 0 || t[0] <= s2548T) return true;
+        int left = 0; for (BlockPos q : s2548W) if (!level.getBlockState(q).isAir()) left++;
+        if (left > 0 && t[0] - s2548T < 20 * 40) return true;
+        java.util.List<String> hanging = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, 1, -8), o.offset(8, 10, 8))) if (!level.getBlockState(q).isAir() && com.claudemod.entity.life.TempLedger.entry(c, q) != null && level.getBlockState(q.below()).isAir()) hanging.add(q.subtract(o).toShortString());
+        int secs = (t[0] - s2548T) / 20; String now = String.valueOf(c.currentTask);
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -3, -8), o.offset(8, 10, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(16))) e.discard();
+        check(left == 0, "his walls hanging 4-5 up after he dug down his tower: " + left + " of " + s2548W.size() + " still up after " + secs + " s (doing " + now + ")");
+        check(hanging.isEmpty(), "blocks of his left hanging: " + hanging);
+        pass(stage, t, "all " + s2548W.size() + " walls his again in " + secs + " s, nothing of his left hanging");
         return true;
     }
 }

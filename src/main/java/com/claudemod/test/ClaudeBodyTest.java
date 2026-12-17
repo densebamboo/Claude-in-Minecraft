@@ -26492,6 +26492,7 @@ public final class ClaudeBodyTest {
             var z = EntityType.ZOMBIE.create(level); BlockPos za = me.east(3); z.moveTo(za.getX() + 0.5, za.getY(), za.getZ() + 0.5, 90, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); st1514Z = z;
             var sk = EntityType.SKELETON.create(level); BlockPos sa = me.east(22).south(21); /* (~30 off, inside his 24-box on each axis, as live) */ sk.moveTo(sa.getX() + 0.5, sa.getY(), sa.getZ() + 0.5, 90, 0); sk.setNoAi(true); sk.setPersistenceRequired(); level.addFreshEntity(sk); st1514S = sk; // (no target: it hasn't noticed him)
         }
+        if (t[0] == 39) com.claudemod.entity.life.Perception.noteHeardTest(c, st1514S); // (the skeleton known to him every run, not by where his eyes were that tick: 5 in 10 on main 12-16, D2D)
         if (t[0] == 40) {
             boolean run; String odds; boolean los = c.hasLineOfSight(st1514S);
             try { var m = c.work.getClass().getDeclaredMethod("shouldFlee", net.minecraft.world.entity.Entity.class, boolean.class); m.setAccessible(true); run = (Boolean) m.invoke(c.work, st1514Z, false);

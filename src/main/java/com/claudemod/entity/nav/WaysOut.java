@@ -159,6 +159,8 @@ public final class WaysOut {
     }
     /** More under him than off to the side, 6 and more under the 3 he goes down first: steps cut down to it (boreOn), no line along to it. */
     public static boolean steep(BlockPos me, BlockPos to) { int drop = me.getY() - 3 - to.getY(); return drop >= 6 && drop > Math.abs(to.getX() - me.getX()) + Math.abs(to.getZ() - me.getZ()); }
+    /** A cell of a line under his floor: no fluid, nothing unbreakable, no block with a store in it; with a floor under each, as WorkGoal.leaveCover's tunnels under his floor are checked. Over a drop the dig down was refused ("a 6-block drop under it"), the line's digs had "no way to it", and the shaft went up from one down in his own cell (stage 2439 in a batch on the change of 2535, 12-16 22:40:34). */
+    private static boolean digsThrough(ServerLevel level, BlockPos c) { BlockState s = level.getBlockState(c); return level.getFluidState(c).isEmpty() && !s.is(net.minecraft.world.level.block.Blocks.BEDROCK) && !s.hasBlockEntity(); }
     private static boolean rockUnder(ClaudeEntity g, ServerLevel level, BlockPos me) { return rock(g, level, me.below()) && unseenRock(g, me.below(2)) && unseenRock(g, me.below(3)); }
     /** Shut in here, the dug way on to there is one he can begin: rock under him, and the spot under the ground itself. */
     public static boolean canGoUnder(ClaudeEntity g, ServerLevel level, BlockPos to) { return whyNotUnder(g, level, to) == null; }
@@ -192,7 +194,8 @@ public final class WaysOut {
     }
     /** Into the rock at the foot of it, the mouth plugged behind him, and up. */
     public static List<Task> intoShaft(ClaudeEntity g, Shaft s) {
-        List<Task> out = new ArrayList<>();
+        List<Task> out = new ArrayList<>(); BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
+        if (s.stand().getX() == me.getX() && s.stand().getZ() == me.getZ()) for (int y = me.getY() - 1; y >= s.stand().getY(); y--) out.add(new Task.Break(me.atY(y))); // (a column reached under his floor: down in his own cell first, each dig dropping him)
         if (!s.stand().equals(s.foot()) && g.level().getFluidState(s.foot()).isEmpty()) { out.add(new Task.GoTo(s.stand(), 0.4)); /* (up through a lake: the step to its foot is the shaft's own first move, WorkGoal.doShaft) */ int n = s.foot().distManhattan(s.stand()); Direction d = Direction.getNearest(s.foot().getX() - s.stand().getX(), 0, s.foot().getZ() - s.stand().getZ());
             for (int k = 1; k <= n; k++) { BlockPos r = s.stand().relative(d, k).immutable(); out.add(new Task.Break(r.above())); out.add(new Task.Break(r)); out.add(new Task.GoTo(r, 0.3)); } }
         out.add(new Task.Shaft(s.foot(), s.top())); return out;
@@ -259,7 +262,10 @@ public final class WaysOut {
         java.util.Arrays.fill(NO, 0); if (level.dimensionType().hasCeiling()) return null;
         BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Shaft best = swum(g, level, me); List<BlockPos> dry = dryCells(g, level);
         if (best != null || g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0) return best;
-        if (walled(level, me)) best = priced(g, level, me, me, 0, java.util.Set.of(me), dry);
+        if (walled(level, me)) { best = priced(g, level, me, me, 0, java.util.Set.of(me), dry);
+            if (rockUnder(g, level, me) && digsThrough(level, me.below(2)) && digsThrough(level, me.below(3)) && solid(level, me.below(4))) { BlockPos base = me.below(3); // (shut in his box: the columns reached under his floor too, 3 down and a line through the rock, his walls never opened. The one column priced in his box was the cave's over it, "up to the surface ~3804 s (61 up from in here ~3490 s, 13 cell(s) of it open cave)", so the dug way on went at ~991 s, and 16 down that line "a shaft straight up ~278 s": 79 up for the 61, World 21's copy 12-16 20:45:05-20:47:53; stage 2535)
+                for (Direction dir : Direction.Plane.HORIZONTAL) for (int k = 1; k <= 16; k++) { BlockPos r = base.relative(dir, k); boolean shut = unseenRock(g, r) && unseenRock(g, r.above()) && !wetKnown(g, level, r) && !wetKnown(g, level, r.above()) && digsThrough(level, r) && digsThrough(level, r.above()) && solid(level, r.below()); for (Direction e : new Direction[] {dir.getClockWise(), dir.getCounterClockWise()}) for (int h = 0; h <= 1; h++) shut &= !CaveMap.seenOpen(g, r.relative(e).above(h)); if (!shut) break; if (k == 1) continue; // (one along is the column of his own wall: where that side is the rock's own, the search from his cell has it)
+                    Shaft s = priced(g, level, r, base, 3 * rockS(g, base.getY()) + k * (2 * rockS(g, r.getY()) + w("ways.trail_cell_s", 0.25)), java.util.Set.of(me), dry); if (s != null && (best == null || s.s() < best.s())) best = s; } } }
         Map<BlockPos, Integer> dist = new HashMap<>(); ArrayDeque<BlockPos> q = new ArrayDeque<>(); dist.put(me, 0); q.add(me); int reach = (int) w("ways.shaft_reach", 24); double[] among = new double[reach + 1]; java.util.Arrays.fill(among, Double.NaN);
         while (!q.isEmpty() && dist.size() < w("ways.shaft_cells", 2500)) { BlockPos c = q.poll(); int d = dist.get(c);
             if (stands(level, c)) for (Direction dir : Direction.Plane.HORIZONTAL) for (int k = 1; k <= (c.equals(me) ? 16 : 4); k++) { BlockPos r = c.relative(dir, k); if (k == 1 ? !rock(g, level, r) || !rock(g, level, r.above()) || TempLedger.has(g, r) || TempLedger.has(g, r.above()) /* (his own wall, the cave behind it) */ : !unseenRock(g, r) || !unseenRock(g, r.above())) break; // (up to 4 in: past where the cave's roof runs over him; from where he stands, on through the rock to a better column. The face he sees is read; what's behind it is rock as far as he knows)

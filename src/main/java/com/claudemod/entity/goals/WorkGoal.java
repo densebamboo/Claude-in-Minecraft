@@ -1141,7 +1141,7 @@ public class WorkGoal extends Goal {
         else if (digOk) opts.add(com.claudemod.entity.life.Decide.Option.of("dig up from here", 2 * up * digS + run / sprint + landS(stairTop, pos), "a staircase " + up + " up toward it, to " + stairTop.toShortString()));
         if (skyOk) opts.add(com.claudemod.entity.life.Decide.Option.of("dig up to the sky", 2 * up * digS + run / sprint + landS(skyTop, pos), "a staircase " + up + " up toward it, to " + skyTop.toShortString() + ", then overland"));
         var shaft = intoMine || rowIn != null ? null : com.claudemod.entity.nav.WaysOut.shaft(g, lv); // (straight up, a block under his feet: the way out he always has, with a pick)
-        if (shaft != null) opts.add(com.claudemod.entity.life.Decide.Option.of("a shaft straight up", shaft.s() + com.claudemod.entity.nav.WaysOut.fromTopS(g, lv, shaft.foot().atY(shaft.top()), pos), (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + ", " + shaft.digs() + " digs"));
+        if (shaft != null) opts.add(com.claudemod.entity.life.Decide.Option.of("a shaft straight up", shaft.s() + com.claudemod.entity.nav.WaysOut.fromTopS(g, lv, shaft.foot().atY(shaft.top()), pos), (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + ", " + shaft.digs() + " digs" + (shaft.theirs() > 0 ? ", " + shaft.theirs() + " of its dug cell(s) in their sight" : "")));
         if (opts.isEmpty()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} under the surface, the walk to {} {} off: no trail out and no staircase to cut (no pick, or it failed lately)", up, pos.toShortString(), (int) hd); return false; }
         var pick = com.claudemod.entity.life.Decide.choose(g, "walk.out", (int) hd + " off, " + up + " under the surface, away from his mine", true, opts);
         if (pick == null) return false;
@@ -5932,7 +5932,7 @@ public class WorkGoal extends Goal {
         }
         if (onward) opts.add(com.claudemod.entity.life.Decide.Option.of("tunnel on from in here", onRock + digS(lv, feet.below()) + onRisk, (com.claudemod.entity.nav.WaysOut.steep(feet, dest) ? "down under the floor and steps cut down to " + dest.toShortString() + ", " + (feet.getY() - dest.getY()) + " under him" : "down under the floor and the line to " + dest.toShortString() + " dug") + ", his walls never opened"));
         var shaft = leaveAway ? null : com.claudemod.entity.nav.WaysOut.shaft(g, lv); // (up out of the rock from in here, and over the land: never without a way out of the ground)
-        if (shaft != null && (shaft.stand().equals(feet) || shaft.stand().equals(feet.below(3)))) opts.add(com.claudemod.entity.life.Decide.Option.of("up to the surface", shaft.s() + (dest == null ? 0 : com.claudemod.entity.nav.WaysOut.fromTopS(g, lv, shaft.foot().atY(shaft.top()), dest)), (shaft.top() - shaft.foot().getY()) + " up from " + (shaft.foot().equals(feet) ? "in here" : shaft.stand().equals(feet) ? shaft.foot().distManhattan(feet) + " into the rock" : "3 under his floor and " + shaft.foot().distManhattan(shaft.stand()) + " along") + " ~" + Math.round(shaft.s()) + " s, " + shaft.seen() + " cell(s) of it open cave" + (dest == null ? "" : ", then over the land")));
+        if (shaft != null && (shaft.stand().equals(feet) || shaft.stand().equals(feet.below(3)))) opts.add(com.claudemod.entity.life.Decide.Option.of("up to the surface", shaft.s() + (dest == null ? 0 : com.claudemod.entity.nav.WaysOut.fromTopS(g, lv, shaft.foot().atY(shaft.top()), dest)), (shaft.top() - shaft.foot().getY()) + " up from " + (shaft.foot().equals(feet) ? "in here" : shaft.stand().equals(feet) ? shaft.foot().distManhattan(feet) + " into the rock" : "3 under his floor and " + shaft.foot().distManhattan(shaft.stand()) + " along") + " ~" + Math.round(shaft.s()) + " s, " + shaft.seen() + " cell(s) of it open cave" + (shaft.theirs() > 0 ? ", " + shaft.theirs() + " of its dug cell(s) in their sight" : "") + (dest == null ? "" : ", then over the land")));
         var pick = com.claudemod.entity.life.Decide.choose(g, "cover.leave", "health " + (int) hp + ", " + near.size() + " about" + (dest == null ? "" : ", on his way to " + dest.toShortString()), false, opts);
         if (pick == null ? ticks % 600 == 0 : ticks % 600 == 0 || !pick.name().equals(lastLeave)) com.claudemod.entity.life.Decide.choose(g, "cover.leave", "health " + (int) hp + ", " + near.size() + " about" + (dest == null ? "" : ", on his way to " + dest.toShortString()), true, opts);
         lastLeave = pick == null ? "hold" : pick.name();
@@ -5948,19 +5948,11 @@ public class WorkGoal extends Goal {
     }
     /** A tunnel cell that, dug after that many seconds, opens onto air one of them sees (from where it stands or a step or two round it: a camper moves) or can have walked to by then: the open side of the tunnel is where it sees him and gets in. */
     private boolean opensToThem(ServerLevel lv, BlockPos c, BlockPos base, Direction d, int depth, BlockPos feet, java.util.List<net.minecraft.world.entity.Mob> near, double after) {
-        for (Direction dd : Direction.values()) {
-            BlockPos n = c.relative(dd);
-            if (dd == Direction.DOWN || n.equals(feet) || n.equals(feet.above()) || n.getX() == feet.getX() && n.getZ() == feet.getZ() && n.getY() < feet.getY() && n.getY() >= feet.getY() - depth) continue; // (his own cover and shaft)
+        return com.claudemod.entity.nav.WaysOut.opensTo(g, lv, c, n -> { // (the one measure, a shaft's way in counted by it too)
+            if (n.equals(feet) || n.equals(feet.above()) || n.getX() == feet.getX() && n.getZ() == feet.getZ() && n.getY() < feet.getY() && n.getY() >= feet.getY() - depth) return true; // (his own cover and shaft)
             int along = d.getAxis() == Direction.Axis.X ? (n.getX() - base.getX()) * d.getStepX() : (n.getZ() - base.getZ()) * d.getStepZ();
-            boolean onLine = (d.getAxis() == Direction.Axis.X ? n.getZ() == base.getZ() : n.getX() == base.getX()) && along >= 1 && (n.getY() == base.getY() || n.getY() == base.getY() + 1);
-            if (onLine || !lv.getBlockState(n).getCollisionShape(lv, n).isEmpty()) continue; // (the tunnel itself, or rock: closed)
-            Vec3 nc = Vec3.atCenterOf(n); for (var m : near) if (com.claudemod.entity.life.Decide.reachS(g, lv, m, n) <= after) return true;
-            for (var m : near) for (Vec3 off : new Vec3[] {Vec3.ZERO, new Vec3(2, 0, 0), new Vec3(-2, 0, 0), new Vec3(0, 0, 2), new Vec3(0, 0, -2)}) {
-                Vec3 eye = m.getEyePosition().add(off); BlockPos eb = BlockPos.containing(eye); if (!lv.getBlockState(eb).getCollisionShape(lv, eb).isEmpty()) continue;
-                if (eb.equals(n) || lv.clip(new net.minecraft.world.level.ClipContext(eye, nc, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, m)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
-            }
-        }
-        return false;
+            return (d.getAxis() == Direction.Axis.X ? n.getZ() == base.getZ() : n.getX() == base.getX()) && along >= 1 && (n.getY() == base.getY() || n.getY() == base.getY() + 1); // (the tunnel itself)
+        }, near, after);
     }
     /** On his way out of his cover through the rock: its digs down and the tunnel after them, queued or going. */
     private boolean leavingByRock() { return leaveBore != null && queued(leaveBore); }
@@ -6511,7 +6503,7 @@ public class WorkGoal extends Goal {
         double stay = Math.min(healed, gone) + Math.min(on, up);
         String gain = healed < gone ? "heals " + (int) need + " HP in ~" + Math.round(com.claudemod.entity.life.Food.regenS(g, need)) + " s, then them at full health" : (need < 1 ? "healed" : regen ? "healing first is no cheaper" : "heals nothing (food " + g.getFoodData().getFoodLevel() + ", none on him)") + ": till they have gone by themselves";
         var opts = new java.util.ArrayList<>(java.util.List.of(com.claudemod.entity.life.Decide.Option.of("stay up", stay, gain + then), com.claudemod.entity.life.Decide.Option.of("out to them", out + on, crs + " creeper(s) and " + (about.size() - crs) + " other(s) to meet" + then)));
-        if (shaft != null) opts.add(com.claudemod.entity.life.Decide.Option.of("up to the surface", up, (shaft.top() - shaft.foot().getY()) + " up from " + (shaft.stand().equals(g.blockPosition()) ? "in here" : "under his floor") + " ~" + Math.round(shaft.s()) + " s, his walls never opened, then over the land to " + to.toShortString()));
+        if (shaft != null) opts.add(com.claudemod.entity.life.Decide.Option.of("up to the surface", up, (shaft.top() - shaft.foot().getY()) + " up from " + (shaft.stand().equals(g.blockPosition()) ? "in here" : "under his floor") + " ~" + Math.round(shaft.s()) + " s, his walls never opened" + (shaft.theirs() > 0 ? ", " + shaft.theirs() + " of its dug cell(s) in their sight" : "") + ", then over the land to " + to.toShortString()));
         if (way != null && way.opt().name().startsWith("on toward") && !tunnelOut().contains(digInAt) && com.claudemod.entity.nav.WaysOut.canGoUnder(g, (ServerLevel) g.level(), to)) opts.add(com.claudemod.entity.life.Decide.Option.of("tunnel on from in here", on + digS((ServerLevel) g.level(), g.blockPosition().below()), "his walls never opened to them, " + way.opt().name() + " to " + to.toShortString())); // (leaveCover digs it)
         net.minecraft.world.entity.Mob foe = null; for (var m : about) if (foe == null || m.distanceTo(g) < foe.distanceTo(g)) foe = m;
         if (foe != null && armed()) { pricedFightS = Double.NaN; outOfWalls = true; try { shouldFlee(foe, false); } finally { outOfWalls = false; } int others = about.size() - pricedFightN; double rest = others < 1 ? 0 : backAmongS(others); if (!Double.isNaN(pricedFightS)) opts.add(com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS + rest + on, fightOdds + (rest > 0 ? ", then among the other " + others + " ~" + Math.round(rest) + " s" : "") + then)); } // (the fight itself, as coverPays prices it: a blaze he can take is met, stage 1238)

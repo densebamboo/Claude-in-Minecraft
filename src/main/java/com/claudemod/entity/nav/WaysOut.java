@@ -191,7 +191,7 @@ public final class WaysOut {
         if (up != null) { BlockPos top = up.get(up.size() - 1); double s = wayS(up); double[] r = fromTop(g, level, top, to); time.put("his trail up, then over the land", s + r[2]); opts.add(Decide.Option.of("his trail up, then over the land", s + caveS(g, level, s) + r[0], up.size() + " cells up to " + top.toShortString() + " ~" + Math.round(s) + " s, then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
         if (known == null) opts.add(Decide.Option.out("his own way there", at == null ? "no cell of his trail within " + (int) w("ways.trail_join", 6) + " of him" : by == null ? "no cell of his trail within " + (int) w("ways.trail_near", 4) + " of it" : "no way over his trail from " + at.toShortString() + " to " + by.toShortString() + " as he walked it, " + seenK + " of its cells reached")); // (what his trail gave, said: past a 23-block drop he had planned and taken, 45 of its cells reached and none by the portal, the choice read as if he had no trail at all; World 21's copy 12-17 04:03:14)
         if (up == null && at != null) opts.add(Decide.Option.out("his trail up, then over the land", "no way up over his trail from " + at.toShortString() + " as he walked it, " + seenU + " of its cells reached"));
-        if (shaft != null) { double[] r = fromTop(g, level, shaft.foot().atY(shaft.top()), to); time.put("a shaft straight up, then over the land", shaft.time() + r[2]); opts.add(Decide.Option.of("a shaft straight up, then over the land", shaft.s() + r[0], (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + " ~" + Math.round(shaft.s()) + " s (" + shaft.digs() + " digs), then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
+        if (shaft != null) { double[] r = fromTop(g, level, shaft.foot().atY(shaft.top()), to); time.put("a shaft straight up, then over the land", shaft.time() + r[2]); opts.add(Decide.Option.of("a shaft straight up, then over the land", shaft.s() + r[0], (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + " ~" + Math.round(shaft.s()) + " s (" + shaft.digs() + " digs" + (shaft.theirs() > 0 ? ", " + shaft.theirs() + " of its dug cell(s) in their sight" : "") + "), then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
         else opts.add(Decide.Option.out("a shaft straight up, then over the land", shaftNo(g, level)));
         time.put("on toward it through the rock", bore[3]); opts.add(Decide.Option.of("on toward it through the rock", bore[0] + (bore[2] > 0 ? caveS(g, level, bore[2] * w("ways.trail_cell_s", 0.25)) : 0), (int) bore[1] + " digs, " + (int) bore[2] + " cells of caves he has seen, picks " + (int) FortressScout.pickWear(g)[1] + " uses"));
         return new Ways(opts, time, known, up, shaft);
@@ -259,11 +259,26 @@ public final class WaysOut {
     }
 
     // ---- the shaft ----
-    /** Straight up from {@code foot} (rock round it, dug into from {@code stand}, on its line; the same cell: he's in it) to the land at {@code top}; {@code seen}: cells of the column he has seen open, a cave it comes up through; {@code s} its price, {@code time} the time alone. */
-    public record Shaft(BlockPos foot, BlockPos stand, int top, int digs, int seen, double s, double time) {}
+    /** Straight up from {@code foot} (rock round it, dug into from {@code stand}, on its line; the same cell: he's in it) to the land at {@code top}; {@code seen}: cells of the column he has seen open, a cave it comes up through; {@code s} its price, {@code time} the time alone; {@code theirs}: cells of its dig, the way in and its first cells up, that open onto air a mob he knows of sees or gets to while he's at it. */
+    public record Shaft(BlockPos foot, BlockPos stand, int top, int digs, int seen, double s, double time, int theirs) {}
+    /** A cell dug after that many seconds that opens by a side or its top onto air one of them sees (from where it stands or a step or two round it: a camper moves) or can have walked to by then: where it sees him and gets in. {@code own}: his own cells and his dig's, no opening. His tunnels out of cover count theirs by it (WorkGoal.opensToThem), a shaft its way in. */
+    public static boolean opensTo(ClaudeEntity g, ServerLevel lv, BlockPos c, Predicate<BlockPos> own, List<? extends net.minecraft.world.entity.Mob> near, double after) {
+        for (Direction dd : Direction.values()) {
+            BlockPos n = c.relative(dd);
+            if (dd == Direction.DOWN || own.test(n) || !lv.getBlockState(n).getCollisionShape(lv, n).isEmpty()) continue; // (his own, or rock: closed)
+            net.minecraft.world.phys.Vec3 nc = net.minecraft.world.phys.Vec3.atCenterOf(n); for (var m : near) if (Decide.reachS(g, lv, m, n) <= after) return true;
+            for (var m : near) for (net.minecraft.world.phys.Vec3 off : new net.minecraft.world.phys.Vec3[] {net.minecraft.world.phys.Vec3.ZERO, new net.minecraft.world.phys.Vec3(2, 0, 0), new net.minecraft.world.phys.Vec3(-2, 0, 0), new net.minecraft.world.phys.Vec3(0, 0, 2), new net.minecraft.world.phys.Vec3(0, 0, -2)}) {
+                net.minecraft.world.phys.Vec3 eye = m.getEyePosition().add(off); BlockPos eb = BlockPos.containing(eye); if (!lv.getBlockState(eb).getCollisionShape(lv, eb).isEmpty()) continue;
+                if (eb.equals(n) || lv.clip(new net.minecraft.world.level.ClipContext(eye, nc, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, m)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+            }
+        }
+        return false;
+    }
+    private static List<net.minecraft.world.entity.monster.Monster> THEM = List.of(); // the last shaft(): the mobs he knows of about him, by sight or sound (caveS's own list)
     /** A shaft from where he stands or a cell or two into the rock by him: the block over his head dug, a jump, a block under his feet, up to the land. The column picked: not under his house, his mine or anything built, not under water he knows of. Null: no pick, or no such cell within his sight's 24 steps (past 8 of them only over cells he has seen open). */
     public static Shaft shaft(ClaudeEntity g, ServerLevel level) {
         java.util.Arrays.fill(NO, 0); if (level.dimensionType().hasCeiling()) return null;
+        THEM = Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive());
         BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Shaft best = swum(g, level, me); List<BlockPos> dry = dryCells(g, level);
         if (best != null || g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0) return best;
         if (walled(level, me)) { best = priced(g, level, me, me, 0, java.util.Set.of(me), dry);
@@ -275,7 +290,7 @@ public final class WaysOut {
             if (stands(level, c)) for (Direction dir : Direction.Plane.HORIZONTAL) for (int k = 1; k <= (c.equals(me) ? 16 : 4); k++) { BlockPos r = c.relative(dir, k); if (k == 1 ? !rock(g, level, r) || !rock(g, level, r.above()) || TempLedger.has(g, r) || TempLedger.has(g, r.above()) /* (his own wall, the cave behind it) */ : !unseenRock(g, r) || !unseenRock(g, r.above())) break; // (up to 4 in: past where the cave's roof runs over him; from where he stands, on through the rock to a better column. The face he sees is read; what's behind it is rock as far as he knows)
                 boolean shut = true; for (Direction e : new Direction[] {dir, dir.getClockWise(), dir.getCounterClockWise()}) for (int h = 0; h <= 1; h++) { BlockPos b = r.relative(e).above(h); if (CaveMap.seenOpen(g, b) || dist.containsKey(b) || dist.containsKey(b.below())) shut = false; } if (!shut) break;
                 Shaft s = priced(g, level, r, c, d * w("ways.trail_cell_s", 0.25) + k * (2 * rockS(g, r.getY()) + w("ways.trail_cell_s", 0.25)) + w("ways.plug_s", 0.6), dist.keySet(), dry);
-                if (s != null && d > 8) { if (Double.isNaN(among[d])) among[d] = caveS(g, level, (d - 8) * w("ways.trail_cell_s", 0.25)); s = new Shaft(s.foot(), s.stand(), s.top(), s.digs(), s.seen(), s.s() + among[d], s.time()); } // (the walk past the cells by him is time in the cave, priced as the caves are)
+                if (s != null && d > 8) { if (Double.isNaN(among[d])) among[d] = caveS(g, level, (d - 8) * w("ways.trail_cell_s", 0.25)); s = new Shaft(s.foot(), s.stand(), s.top(), s.digs(), s.seen(), s.s() + among[d], s.time(), s.theirs()); } // (the walk past the cells by him is time in the cave, priced as the caves are)
                 if (s != null && (best == null || s.s() < best.s())) best = s; }
             if (d >= reach) continue; // (as far as he sees, CaveMap.REACH: at 8 steps the middle of a wide cave had no column, its trip's first leg the rock at three times the shaft's time, the plan turning over as he moved; rehearsed 12-16 01:11-01:18, stage 2479)
             for (Direction dd : Direction.Plane.HORIZONTAL) for (int dy = -1; dy <= 1; dy++) { BlockPos n = c.relative(dd).above(dy); if (!dist.containsKey(n) && stands(level, n) && (d < 8 || CaveMap.seenOpen(g, n))) { dist.put(n, d + 1); q.add(n); } } }
@@ -304,7 +319,7 @@ public final class WaysOut {
             while (n < 14 && q.getY() < top - 1 && level.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && level.getBlockState(q).getCollisionShape(level, q).isEmpty() && !com.claudemod.entity.goals.WorkGoal.dragDown(level, q)) { q = q.above(); n++; } // (as far up as the shaft's own look at it, WorkGoal.swimsUp)
             if (n == 0 || q.getY() != top - 1 || !level.getBlockState(q).is(BlockTags.ICE)) continue;
             double s = (n + (c.equals(me) ? 0 : 1)) / w("swim.up_blocks_per_s", 3) + com.claudemod.entity.goals.WorkGoal.roofDigS(g, q, true, false);
-            if (s < air && (best == null || s < best.s())) best = new Shaft(c.immutable(), me.immutable(), top, 1, n, s, s);
+            if (s < air && (best == null || s < best.s())) best = new Shaft(c.immutable(), me.immutable(), top, 1, n, s, s, 0);
         }
         return best;
     }
@@ -314,14 +329,19 @@ public final class WaysOut {
         double near = known(g, level, foot.getX(), foot.getZ(), dry) ? 0 : w("ways.unknown_top_s", 25); // (a top he has never been at may be a lake's bed: rehearsed 12-15, two shafts of three came up under the one by his house, his walked ground 14 blocks east of the cave; one drowned him)
         if (inYard(g, foot)) near += w("ways.yard_s", 120); // (a hole by his house to fill back, the column under it his litter: out past his yard when that's no more than two minutes' way)
         for (BlockPos b : blocked(g)) if (b.getY() > foot.getY()) { int d = Math.max(Math.abs(b.getX() - foot.getX()), Math.abs(b.getZ() - foot.getZ())); if (d == 0) { NO[2]++; return null; } near = Math.max(near, w("ways.blocked_near_s", 20) * (6 - d) / 6); } // (what stopped one shaft likely lies over the next cell too; rehearsed 12-15 13:30:46-13:32:32: ten shafts a cell apart under the same water, 2 min)
+        int theirs = 0, sx = Integer.signum(foot.getX() - stand.getX()), sz = Integer.signum(foot.getZ() - stand.getZ()), k = foot.distManhattan(stand); // the cells of his dig that open onto the mobs he knows of, by sight or sound: his way in from where he stands (the wall of his own cover the first of it) and the column's first cells up, as his tunnels out of cover count theirs. Shut in beside a rock pillar with two skeletons behind it, "up to the surface ~42 s (8 up from 2 into the rock ~42 s, 0 cell(s) of it open cave)" beat "hold ~300 s": the pillar dug into, the next arrow in his own cell (2412 alone red 16 of 28, two deaths; stage 2584)
+        Predicate<BlockPos> own = n -> { int ax = n.getX() - stand.getX(), az = n.getZ() - stand.getZ(), along = ax * sx + az * sz; return n.getX() == foot.getX() && n.getZ() == foot.getZ() && n.getY() >= foot.getY() || (n.getY() == stand.getY() || n.getY() == stand.getY() + 1) && ax == sx * along && az == sz * along && along >= 0 && along <= k; };
+        if (!THEM.isEmpty()) for (int i = 1; i <= k; i++) for (int up = 0; up <= 1; up++) if (opensTo(g, level, stand.offset(sx * i, up, sz * i), own, THEM, in * i / k)) theirs++;
         int digs = 0, seen = 0; double s = in; boolean lid = TempLedger.has(g, foot.above(2)); // (a lid he put there himself, in the open: the cave over it he saw up to its roof as he did; "0 cell(s) of it open cave", up through it and shot off it, stage 2439)
         for (int y = foot.getY() + 2; y <= top; y++) { BlockPos c = new BlockPos(foot.getX(), y, foot.getZ()); if (y > foot.getY() + 2) lid &= level.getBlockState(c).getCollisionShape(level, c).isEmpty();
             if (his(g, c) || TempLedger.built(g, c)) { NO[3]++; return null; }
             if (CaveMap.seenOpen(g, c) || lid && y > foot.getY() + 2) { seen++; continue; }
+            if (!THEM.isEmpty() && y <= foot.getY() + 8 && opensTo(g, level, c, own, THEM, s)) theirs++; // (its first cells up, as far as 'bare' below looks)
             digs++; s += y >= top - 4 ? w("ways.soil_dig_s", 0.4) : rockS(g, y); }
         s += (top - foot.getY()) * w("ways.pillar_s", 0.5);
         int bare = 0; for (int y = foot.getY() + 1; y <= Math.min(top, foot.getY() + 8); y++) for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos b = new BlockPos(foot.getX(), y, foot.getZ()).relative(d); if (CaveMap.seenOpen(g, b) || cave.contains(b) || cave.contains(b.below())) { bare++; break; } } // (right behind the cave's wall his first blocks up are open to it: shot and bitten there, stage 2422; a cell farther in is 1.5 s)
-        return new Shaft(foot.immutable(), stand.immutable(), top, digs, seen, s + near + (bare == 0 ? 0 : caveS(g, level, bare * w("ways.bare_s", 1.0), false)) + wearS(g, digs) + (seen == 0 ? 0 : caveS(g, level, Math.max(w("ways.open_s", 15), seen * w("ways.pillar_s", 0.5)), false)), s); // (up through a cave he has seen: no digs, and out among them on a pole)
+        double per = 0; if (theirs > 0) for (var m : THEM) per = Math.max(per, Decide.throughArmor(g, Decide.rawHit(m))); double hit = theirs == 0 ? 0 : Decide.hpS(g, g.getHealth(), 0, theirs * w("cover.seen_cell_hits", 0.5) * per, per, Integer.MAX_VALUE); // (half a hit a cell of their hardest, at the health he has: the tunnels' own price for theirs)
+        return new Shaft(foot.immutable(), stand.immutable(), top, digs, seen, hit + s + near + (bare == 0 ? 0 : caveS(g, level, bare * w("ways.bare_s", 1.0), false)) + wearS(g, digs) + (seen == 0 ? 0 : caveS(g, level, Math.max(w("ways.open_s", 15), seen * w("ways.pillar_s", 0.5)), false)), s, theirs); // (up through a cave he has seen: no digs, and out among them on a pole)
     }
     private static final Map<java.util.UUID, List<BlockPos>> BLOCKED = new HashMap<>();
     /** The cells a shaft of his stopped under, the last 64: no shaft up through them again. */

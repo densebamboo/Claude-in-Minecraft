@@ -453,7 +453,7 @@ final class RunStages {
         if (upT < 0) {
             var a = com.claudemod.entity.nav.WaysOut.shaft(c, level);
             if (a == null) { done(c, level, o); ClaudeBodyTest.check(false, "setup: no way up priced from his cell"); return true; }
-            upFirst = new java.util.ArrayList<>(com.claudemod.entity.nav.WaysOut.intoShaft(c, new com.claudemod.entity.nav.WaysOut.Shaft(o.offset(6, 0, 0), o, a.top(), a.digs(), a.seen(), a.s(), a.time())));
+            upFirst = new java.util.ArrayList<>(com.claudemod.entity.nav.WaysOut.intoShaft(c, new com.claudemod.entity.nav.WaysOut.Shaft(o.offset(6, 0, 0), o, a.top(), a.digs(), a.seen(), a.s(), a.time(), a.theirs())));
             c.tasks.addAll(upFirst); c.tasks.addLast(new Task.GoTo(end, 1.5)); // the walk's way up and its end, as the route queued them
             c.work.upFromCoverForTest(a); upT = t[0]; return true; } // "up to the surface" from in his cover
         for (Task x : upFirst) if (x == c.currentTask && upRan.isEmpty()) upRan = x + " at y " + c.blockPosition().getY() + ", " + (t[0] - upT) / 20 + " s in";

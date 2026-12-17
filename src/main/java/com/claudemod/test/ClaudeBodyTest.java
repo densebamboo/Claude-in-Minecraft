@@ -11737,7 +11737,7 @@ public final class ClaudeBodyTest {
             case 2408: return st2408(stage, t, c, h, level, mock);
             case 2410: return st2410(stage, t, c, h, level, mock);
             case 2411: return st2411(stage, t, c, h, level, mock);
-            case 2412: case 2439: return st2412(stage, t, c, h, level, mock);
+            case 2412: case 2439: case 2584: return st2412(stage, t, c, h, level, mock);
             case 2415: return st2415(stage, t, c, h, level, mock);
             case 2420: case 2421: case 2422: case 2429: case 2438: return CoverTest.st2420(stage, t, c, h, level, mock);
             case 2432: return CoverTest.st2432(stage, t, c, h, level, mock);
@@ -51108,7 +51108,7 @@ public final class ClaudeBodyTest {
     private static int s2439At = -1, s2439Out; private static BlockPos s2439Box;
     private static int s2412T = -1, s2412See, s2412Hit, s2412Hits, s2412Out, s2412Broke, s2412LowWalk, s2412Seen; private static float s2412Hp, s2412Low; private static net.minecraft.world.entity.monster.Skeleton s2412Sk, s2412Sk2; private static final int[] s2412Draw = new int[2], s2412Blind = new int[2], s2412Shot = new int[2]; private static java.util.Random s2412Rng;
     private static boolean st2412(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(52812, 60, stage[0] == 2439 ? 52812 : 52412), pile = o.offset(-37, 0, 0); // o: his feet in his tunnel; the hall west of it, his pile past the hall
+        BlockPos o = new BlockPos(52812, 60, stage[0] == 2439 ? 52812 : stage[0] == 2584 ? 53212 : 52412), pile = o.offset(-37, 0, 0); // o: his feet in his tunnel; the hall west of it, his pile past the hall
         if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 3, pile); }
         if (t[0] == 1) { scenarioReset(c); s2412T = -1; s2439At = s2439Out = -1; for (var k : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) if (k != null) k.discard(); s2412Sk = s2412Sk2 = null; }
         c.nextPlanTick = c.tickCount + 20 * 600;
@@ -51135,11 +51135,12 @@ public final class ClaudeBodyTest {
                 sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); sk.setPersistenceRequired(); level.addFreshEntity(sk); sk.setTarget(c); if (k == 0) s2412Sk = sk; else s2412Sk2 = sk; }
             String at = pile.getX() + " " + pile.getY() + " " + pile.getZ(); // his head's plan, as live (the pile race on behind it: its clock priced, cover.pile and fight.pile)
             c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); for (var st : new com.claudemod.entity.life.Skills.Step[] {new com.claudemod.entity.life.Skills.Step("go_to", at, 1, "exact"), new com.claudemod.entity.life.Skills.Step("pick_up", "", 1, "near_you"), new com.claudemod.entity.life.Skills.Step("shelter", "", 1, "near_you"), new com.claudemod.entity.life.Skills.Step("recover_drops", "overworld " + at, 1, "near_you")}) c.skillQueue.add(st);
-            s2412Rng = new java.util.Random(2412); for (int k = 0; k < 2; k++) { s2412Draw[k] = 0; s2412Blind[k] = 0; s2412Shot[k] = -100; } s2412T = t[0]; s2412See = -1; s2412Hit = -1; s2412Hits = 0; s2412Out = -1; s2412Broke = -1; s2412LowWalk = 0; s2412Seen = 0; s2412Hp = 20; s2412Low = 20;
+            s2412Rng = stage[0] == 2584 ? new java.util.Random() { @Override public boolean nextBoolean() { return true; } } : new java.util.Random(2412); // (2584: every shot with a line lands)
+            for (int k = 0; k < 2; k++) { s2412Draw[k] = 0; s2412Blind[k] = 0; s2412Shot[k] = -100; } s2412T = t[0]; s2412See = -1; s2412Hit = -1; s2412Hits = 0; s2412Out = -1; s2412Broke = -1; s2412LowWalk = 0; s2412Seen = 0; s2412Hp = 20; s2412Low = 20;
             return true;
         }
         if (s2412T < 0) return true;
-        if (stage[0] == 2439) { // healed in his cell, his walk gone, the two behind the pillar till he opens it: a tunnel past them is priced by where they can be while he digs it, not by where they stand (2412 died of that in a batch, 12-15 19:01:38: "tunnel north ~92 s (12 blocks, ~84 s digging, 2 cell(s) in their sight)", the same 12 blocks ~597 s a moment later; main too)
+        if (stage[0] == 2439 || stage[0] == 2584) { // (2584: the same 8 under the land, 2412's own depth, where the way up is short: 2412 alone red 16 of 28 on 13deb3e5..7732392e, two of them deaths, each from "cover.leave (health 17, 2 about): hold ~300 s ...; up to the surface ~42 s (8 up from 2 into the rock ~42 s, 0 cell(s) of it open cave): up to the surface", the rock he dug into the pillar's, a skeleton heard in the cell behind it, the next arrow in his own cell) healed in his cell, his walk gone, the two behind the pillar till he opens it: a tunnel past them is priced by where they can be while he digs it, not by where they stand (2412 died of that in a batch, 12-15 19:01:38: "tunnel north ~92 s (12 blocks, ~84 s digging, 2 cell(s) in their sight)", the same 12 blocks ~597 s a moment later; main too)
             if (s2439At < 0 && c.currentTask instanceof Task.Wait && c.work.shutInForTest()) { s2439At = t[0]; s2439Box = c.blockPosition(); s2412Hits = 0; c.setHealth(20); s2412Hp = 20; }
             if (s2439At > 0) { boolean in = c.blockPosition().equals(s2439Box) && c.work.shutInForTest(); if (in) { c.tasks.removeIf(x -> x instanceof Task.GoTo); c.skillQueue.clear(); } else if (s2439Out < 0) s2439Out = t[0];
                 if (s2439Out < 0) for (var m : new net.minecraft.world.entity.Mob[] {s2412Sk, s2412Sk2}) { BlockPos by = o.offset(-2, 0, 1); while (by.distSqr(s2439Box) < 2) by = by.offset(0, 0, 1); /* (off his box and its walls: hit before he had cover he boxed in on this very cell and the two were put in it with him, 12-16 03:21:03) */ if (m != null && m.blockPosition().distSqr(by) > 1) m.teleportTo(by.getX() + 0.5, by.getY(), by.getZ() + 0.5); }

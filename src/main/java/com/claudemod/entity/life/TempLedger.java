@@ -56,6 +56,7 @@ public final class TempLedger {
         public String before, during, now = "", after = "", blocked = ""; public boolean reported; public int triedAt = -1; public boolean awayAfterTry;
         public boolean deferred; // (waits for his next stop: a job was on and it wasn't in his way; the idle tidy takes it from anywhere, priced)
         public int fetchS, leaveS, costS; public BlockPos fetchFrom, costFrom; // a go at it under way: what the go and leaving it were priced at (s), and where he set off. costS, costFrom: what his last go from there cost with it still up (shortcut: kept in memory, a relaunch prices it by its way again; save it with the entry when a run shows a relaunch between two goes)
+        public BlockPos footFor; // the dig this block was set under his feet for, in water: no plug, and its drop floats (shortcut: not saved, after a relaunch it reads as a pillar's block with water by it and stays; save it with the entry if that ever leaves one standing)
         Entry(BlockPos pos, String item, String why, long at, String before, String during) { this.pos = pos; this.item = item; this.why = why; this.at = at; this.before = before; this.during = during; }
         public String toString() { return item + " (" + why + ") at " + pos.toShortString(); }
     }
@@ -101,6 +102,7 @@ public final class TempLedger {
     }
     public static Entry entry(ClaudeEntity g, BlockPos p) { return book(g).get(p); }
     public static boolean has(ClaudeEntity g, BlockPos p) { return book(g).containsKey(p); }
+    public static boolean isFooting(ClaudeEntity g, BlockPos p) { Entry e = book(g).get(p); return e != null && e.footFor != null; }
     /** His own temporary block of a tower he went up on (pillar, nerd-pole, his cover's, scaffold): what a player digs back down through, the block under him, to get down (NetherRoute's Reader.downHis, ActionPath's straight-down move). */
     public static boolean towerBlock(ClaudeEntity g, BlockPos p) { Entry e = book(g).get(p); return e != null && ("pillar".equals(e.why) || "nerd-pole".equals(e.why) || "cover".equals(e.why) || "scaffold".equals(e.why)); }
 
@@ -170,7 +172,7 @@ public final class TempLedger {
     /** What a block he just put down is for, or null if it's no temporary block of his. */
     static String classify(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState placed, BlockState replaced) {
         if (!replaced.getFluidState().isEmpty()) return null; // a plug (into water or lava): it stays
-        if (g.currentTask instanceof Task.Place pf && pf.pos().equals(p) && ClaudeEntity.originOf(pf).startsWith("BaseYard.fill")) return null; // his yard's hole filled: the ground made good, no temporary block (it was booked "step" and "bridge", for his ledger to dig back out)
+        if (g.currentTask instanceof Task.Place pf && pf.pos().equals(p) && (ClaudeEntity.originOf(pf).startsWith("BaseYard.fill") || ClaudeEntity.originOf(pf).startsWith("ClaudeLife.refillNotch"))) return null; // his yard's hole filled: the ground made good, no temporary block (it was booked "step" and "bridge", for his ledger to dig back out)
         if (hisBuild(g, level, p)) { ClaudeMod.LOGGER.info("[Claude temp] {} at {} is in a cell of one of his builds (mine, house, nook, farm, a build's record): not booked as temporary (TempLedger.classify)", name(placed), p.toShortString()); return null; } // (said: this skip was silent, and a stale build record hid two blocks of litter)
         { String by0 = Consent.theirStepNames(g, p); if (by0 != null) { Consent.placedByWord(g, p, by0); return null; } } // their step named this cell (place_at x y z): theirs to keep, never temporary
         if (g.commandActive && g.lastStep != null && g.lastStep.skill().equals("place")) return null; // they asked for it there ("put a table here"): theirs to keep, no temporary block
@@ -204,6 +206,19 @@ public final class TempLedger {
     public static boolean isPlug(ClaudeEntity g, BlockPos p) {
         if (plugs != null) { var s = plugs.get(g.getUUID()); if (s != null && s.contains(p)) return true; }
         String by = builtCells(g).get(p); return by != null && by.startsWith("WorkGoal.blockWaterInflow");
+    }
+    /** The block he set under his feet in the water to dig from standing (WorkGoal.doBreak). Put into water it read as a plug and was on none of his lists (World 21's copy 12-17 08:07:59, the cobblestone at 373, 61, -247). It is his for now like a pillar's block: up again from on top of it once his work in reach of it is done. Only over an open cell does it hold the water back, and there it stays a plug (the top of his shaft under a lake). Stage 2582. */
+    public static void footing(ClaudeEntity g, ServerLevel level, BlockPos pos, BlockPos dig) {
+        boolean holds = !solid(level, pos.below()) && !level.getFluidState(pos.below()).isSource();
+        if (holds) { ClaudeMod.LOGGER.info("[Claude temp] his {} at {}, set under his feet for the dig at {}, holds the water out of the open cell under it: a plug, it stays (TempLedger.footing)", name(level.getBlockState(pos)), pos.toShortString(), dig.toShortString()); return; }
+        if (hisBuild(g, level, pos) || book(g, level.dimension()).containsKey(pos)) return;
+        if (plugs != null) { var s = plugs.get(g.getUUID()); if (s != null) s.remove(pos); }
+        Entry e = new Entry(pos.immutable(), name(level.getBlockState(pos)), "pillar", level.getGameTime(), before(g), line(g)); e.footFor = dig.immutable(); book(g, level.dimension()).put(e.pos, e);
+        List<Task> head = new ArrayList<>(); // behind his work in reach of it (a table into the notch he is cutting, its take-up): one footing for all of it, as a player's
+        while (g.tasks.peekFirst() instanceof Task t0 && (t0 instanceof Task.Pickup || t0 instanceof Task.Break b0 && b0.pos().distSqr(pos) <= 5 * 5 || t0 instanceof Task.Place p0 && p0.pos().distSqr(pos) <= 5 * 5)) head.add(g.tasks.pollFirst());
+        g.tasks.addFirst(new Task.Pickup(20)); g.tasks.addFirst(new Task.Break(e.pos));
+        for (int j = head.size() - 1; j >= 0; j--) g.tasks.addFirst(head.get(j));
+        ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is his footing for the dig at {}: on his list, up again from on top of it when that work is done (TempLedger.footing)", e.item, pos.toShortString(), dig.toShortString());
     }
     public static void placed(ClaudeEntity g, ServerLevel level, BlockPos pos, BlockState placed, BlockState replaced) {
         Consent.putDown(g, pos, placed); // (his own work of the job he is on: his plan's to move, Consent.ownWork)
@@ -348,7 +363,7 @@ public final class TempLedger {
         BlockState s = level.getBlockState(e.pos);
         if (underHouse(g, e.pos)) { if (!"under his house".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is under his house's floor: dug to only under his house, it stays (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "under his house"; return false; } // (stage 2210: the walk to them bent his house's rule and dug under his wall)
         { var m = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(e.pos).inflate(8), x -> x.isAlive() && x.getTarget() == g); if (!m.isEmpty()) { ClaudeMod.LOGGER.info("[Claude temp] his {} at {} stays up for now: a {} after him {} off (TempLedger.takeable)", e.item, e.pos.toShortString(), m.get(0).getType().getDescription().getString(), (int) Math.sqrt(m.get(0).blockPosition().distSqr(e.pos))); return false; } } // ponytail: live 2026-11-01, off to explore he took his cover and gap plug down with 4 hoglins after him 7 off; a player keeps the wall till they're gone
-        { boolean station = e.why.equals("craft table") || e.why.equals("furnace"); // (a station is taken from beside it and its drop floats where it falls: water under one is no drop to go down after. His furnace on the lake's ice, the ice thawed under it: "a drop of 2+ under it: it stays", World 21's copy 12-17 01:41:18; stage 2551)
+        { boolean station = e.why.equals("craft table") || e.why.equals("furnace") || e.footFor != null; // (a station is taken from beside it and its drop floats where it falls: water under one is no drop to go down after. His furnace on the lake's ice, the ice thawed under it: "a drop of 2+ under it: it stays", World 21's copy 12-17 01:41:18; stage 2551)
           int air = 0; while (air < 4 && level.getBlockState(e.pos.below(air + 1)).getCollisionShape(level, e.pos.below(air + 1)).isEmpty() && !(station && level.getFluidState(e.pos.below(air + 1)).is(net.minecraft.tags.FluidTags.WATER))) air++;
           if (air >= 2 && !"cover".equals(e.why)) { e.blocked = "a drop of 2+ under it: it stays, the way back over the gap (dug, its drop falls where the way back out is 2+ up: down after it, out east and the gap jumped again, live 15:06:50 11-12, D2D 151014-59/61, stage 1629)"; return false; }
           for (int d = 1; d <= 3; d++) if (level.getFluidState(e.pos.below(d)).is(net.minecraft.tags.FluidTags.LAVA)) { e.blocked = "over lava: a bridge, it stays (the user 11-05: bridges stay)"; return false; } } /* live 00:05: the tidy at a new step queued his bridge over a 6 drop, the drop guard held it, and the hold asked the user "say 'yes, break it'" for a break nobody ordered */
@@ -360,6 +375,7 @@ public final class TempLedger {
           if (!open) { if (!"buried".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is buried (solid on all six sides): part of the rock now, not litter; left (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "buried"; return false; } } // live 01:19: a pillar block in his mine, built over since, re-queued and refused every 10 ticks
         if (shutOff(g, level, e.pos)) { if (!"shut off".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} faces only a pocket shut off from his mine and the sky: part of the rock now, not litter; left (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "shut off"; return false; } // (an old dig-in's cover over his tunnel, its hole sealed by his ceiling's patch: the walks to it cut his ceiling, his mine filled it back, 2.5 min, review 19, stage 1416)
         if ("shut off".equals(e.blocked)) e.blocked = "";
+        if (e.footFor == null || !solid(level, e.pos.below()) && !level.getFluidState(e.pos.below()).isSource()) // (his footing in the water he floated in holds nothing back unless the cell under it is open)
         for (Direction d : Direction.values()) { BlockPos n = e.pos.relative(d); if (d != Direction.DOWN && !level.getFluidState(n).isEmpty()) { if (!"holds fluid".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} holds back the {} at {} now: a plug, not litter; it stays (TempLedger.takeable)", e.item, e.pos.toShortString(), level.getFluidState(n).getType().builtInRegistryHolder().key().location().getPath(), n.toShortString()); e.blocked = "holds fluid"; return false; } } // live 02:01 11-05: his 23-min-old scaffold at -91,14,-46 came up and let the water into his tunnel
         if ("holds fluid".equals(e.blocked)) e.blocked = ""; // (the water gone: litter again)
         if (s.requiresCorrectToolForDrops() && g.inventory.find(t -> t.isCorrectToolForDrops(s)).isEmpty() && (boolean) noToolWay(g, level, e.pos)[1] && g.work != null) g.work.punchByHand(e.pos); // (no tool for it: by hand or a pick first, whichever costs less; a pick first is doBreak's own re-tool. Was a flat hold: Day to Day 12-14, two cobble steps stood while the ask went for logs, none within 100; stage 2373)

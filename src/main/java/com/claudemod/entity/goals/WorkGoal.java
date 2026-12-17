@@ -2773,7 +2773,7 @@ public class WorkGoal extends Goal {
                 return exit("his escape plug, with them across it");
             }
         }
-        if ((com.claudemod.director.ClaudeLife.bridgeBlocks().contains(pos) || com.claudemod.entity.life.TempLedger.has(g, pos)) /* (the take-back list is open-sky blocks only: in the Nether his soul sand way block went out from under him into lava, live 02:32 11-10, stage 1362) */ && g.getBoundingBox().move(0, -0.1, 0).intersects(new net.minecraft.world.phys.AABB(pos)) && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty()) return exit("a block he put down to climb by, still under him (the walk off it ended at once): never cut from under his own (doBreak 1445)"); // a block he put down to climb by, still under him (the walk off it ended at once): never cut from under his own feet over a drop; it stays on the take-down list (a pillar's top with its next block under it is the take-down itself, one block down like a player: the guard refused it 3x a second at 4,86,2, live 23:32)
+        if ((com.claudemod.director.ClaudeLife.bridgeBlocks().contains(pos) || com.claudemod.entity.life.TempLedger.has(g, pos)) /* (the take-back list is open-sky blocks only: in the Nether his soul sand way block went out from under him into lava, live 02:32 11-10, stage 1362) */ && g.getBoundingBox().move(0, -0.1, 0).intersects(new net.minecraft.world.phys.AABB(pos)) && level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty() && !com.claudemod.entity.life.TempLedger.isFooting(g, pos) /* (his footing in the water he floated in: cut from on top of it he is back in that water, no fall; stage 2582) */) return exit("a block he put down to climb by, still under him (the walk off it ended at once): never cut from under his own (doBreak 1445)"); // a block he put down to climb by, still under him (the walk off it ended at once): never cut from under his own feet over a drop; it stays on the take-down list (a pillar's top with its next block under it is the take-down itself, one block down like a player: the guard refused it 3x a second at 4,86,2, live 23:32)
         if (com.claudemod.director.ClaudeLife.bridgeBlocks().contains(pos) && com.claudemod.entity.life.TempLedger.dirtHillStep(g, level, pos)) { com.claudemod.director.ClaudeLife.bridgeBlocks().remove(pos); com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] not taking back {}: dirt, a step into the hill, may stay (his way planned another block for it) (WorkGoal.doBreak)", pos.toShortString()); return exit("a dirt step into the hill stays (doBreak)"); } // (the way booked the take-back by the block it planned, cobblestone under a roof; the step went in as dirt under the sky: up a second later, put in again each pass, review 454, stage 1286)
         if (ticks == 1 && com.claudemod.director.ClaudeLife.bridgeBlocks().contains(pos)) com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] taking back {}: he is at {} {} {} onGround {} box {} (WorkGoal.doBreak)", pos.toShortString(), String.format("%.2f", g.getX()), String.format("%.2f", g.getY()), String.format("%.2f", g.getZ()), g.onGround(), g.getBoundingBox());
         if (com.claudemod.director.ClaudeLife.bridgeBlocks().contains(pos) && level.getBlockState(pos).isAir()) { com.claudemod.director.ClaudeLife.bridgeBlocks().remove(pos); return exit("doBreak line 1446"); }
@@ -2981,6 +2981,7 @@ public class WorkGoal extends Goal {
         // not, underwater), real drops and tool wear, the crack everyone else sees.
         // User Nov 4: reopen his plug from dry ground, sealing the newly exposed feeds with real right-clicks before water flows.
         boolean needsAir = surfacing || com.claudemod.entity.life.Watchdog.airRoute(g);
+        boolean ownFoot = com.claudemod.entity.life.TempLedger.isFooting(g, pos); // his own footing in the water he floated in, coming back up: that water was there before it, no breach to plug (taking it up plugged the source under it and covered its drop when his bob had him out of the water that tick; stage 2582)
         boolean waterTunnel = !needsAir && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && g.blueprint != null && g.blueprint.isWalk(pos) && !com.claudemod.director.ClaudeLife.isCastBlock(pos);
         if (waterTunnel) {
             var nextRow = g.blueprint.rows().get(g.blueprint.rowOf(pos)); java.util.Set<BlockPos> rowCells = new java.util.HashSet<>(), waterFeeds = new java.util.HashSet<>();
@@ -3002,6 +3003,7 @@ public class WorkGoal extends Goal {
                     if (put) break; }
                 if (put) {
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] {} at {}: floating in the water at {} it's ~{} s a block, a {} in under his feet at {}, the dig from standing (WorkGoal.doBreak)", name(state), pos.toShortString(), g.blockPosition().toShortString(), Math.round(1 / Math.max(1e-4f, state.getDestroyProgress(g, level, pos)) / 20), sb.getHoverName().getString(), under.toShortString());
+                com.claudemod.entity.life.TempLedger.footing(g, level, under, pos);
                 return false; } } }
         mineCalls++; if (!g.mineTick(pos)) return false;
         if (waterTunnel) {
@@ -3070,7 +3072,7 @@ public class WorkGoal extends Goal {
         }
         // Broke into water (an aquifer, a lake bed): plug it like a player, before it floods the tunnel.
         boolean ownObsidian = com.claudemod.entity.life.LessonWords.atOwnPocket(g); // (at his own obsidian pocket: the water's his on purpose, no plug, no "open water" refusal: stage 415's layer below was refused and dropped)
-        if (!needsAir && !waterTunnel && !level.canSeeSky(pos) && !com.claudemod.director.ClaudeLife.isCastBlock(pos) && !ownObsidian) { // (the casting water running round his pillar's foot is not an aquifer: it "plugged" the pit and wrote the pillar's foot off as open water)
+        if (!needsAir && !waterTunnel && !ownFoot && !level.canSeeSky(pos) && !com.claudemod.director.ClaudeLife.isCastBlock(pos) && !ownObsidian) { // (the casting water running round his pillar's foot is not an aquifer: it "plugged" the pit and wrote the pillar's foot off as open water)
             ItemStack plug = solidScaffold(); // (never gravel or sand: a plug over his head would fall on him)
             if (plug.isEmpty() && pendingStepUp != null && pos.getY() > g.getBlockY()) { // cutting up into water with nothing to plug it: that way is off (he'd drown in his own cut)
                 int sources = 0;
@@ -6407,7 +6409,7 @@ public class WorkGoal extends Goal {
     public static void drawFor(ClaudeEntity g, net.minecraft.world.entity.Entity m, double d) {
         if (d > 6 || g.isUsingItem()) return; ItemStack bw = bestWeapon(g); if (bw.isEmpty() || ItemStack.isSameItem(g.getMainHandItem(), bw)) return;
         if (g.currentTask instanceof Task.Break || g.currentTask instanceof Task.Place || g.currentTask instanceof Task.WallTorch || g.currentTask instanceof Task.Use) return;
-        g.hold(bw); com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] {} {} off: his {} out (WorkGoal.drawFor)", m == null ? "a mob" : m.getType().getDescription().getString(), String.format("%.1f", d), bw.getHoverName().getString());
+        if (!g.hold(bw)) return; /* (his hand is in the middle of a click: the draw waits for the next sound or sight of it) */ com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] {} {} off: his {} out (WorkGoal.drawFor)", m == null ? "a mob" : m.getType().getDescription().getString(), String.format("%.1f", d), bw.getHoverName().getString());
     }
     /** The player (not him) its blast would reach where it stands (it stands still while it swells): within 6 of it, the nearest. Past 6 it's his own fight (stage 2270: one lit for him 6.5 off them, him backing off again and again, never killed). */
     private net.minecraft.world.entity.player.Player themBy(net.minecraft.world.entity.monster.Creeper c) {

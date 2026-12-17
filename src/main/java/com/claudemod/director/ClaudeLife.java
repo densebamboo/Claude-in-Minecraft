@@ -812,6 +812,8 @@ public final class ClaudeLife {
     /** A shell cut on a way out of his mine to dest: put back behind him, or held open as his way back (priced: the cut and patch again on the way back against an open hole while he's out). */
     private static final java.util.Map<BlockPos, List<Integer>> NOTCH_CUTS = new java.util.HashMap<>(); // a cell of his shell cut for a way (either way through it) -> when
     public static boolean holdNotch(ClaudeEntity g, ServerLevel level, BlockPos cut, BlockPos dest) { return holdNotch(g, level, cut, dest, false); }
+    private static java.util.Map<BlockPos, BlockState> notchWas; // what a notch cut for a station outside his mine held: it goes back as it was (static: fields added live start null. shortcut: in memory, one bot a server; after a relaunch the fill is refillNotch's own pick)
+    private static java.util.Set<BlockPos> notchFilled; // the cells his fill of such a notch stands in: his own, cut again for the next craft's table (the same shortcut)
     private static java.util.Set<Long> pocketNotches; // notches into a pocket he dug: out there he comes back through it, queued or not (static: fields added live start null)
     private static java.util.Set<Long> pocketNotches() { if (pocketNotches == null) pocketNotches = new java.util.HashSet<>(); if (pocketNotches.size() > 256) pocketNotches.clear(); return pocketNotches; }
     /** pocket: the way digs on into rock past the cut, so the way out is back through it whatever is queued (live 00:51-00:54 11-12, D2D 005715-15: put back "once past" with him still down there, the way out cut it again; stage 1542). */
@@ -1595,6 +1597,7 @@ public final class ClaudeLife {
         if (com.claudemod.entity.life.Watchdog.off(g, new Task.Break(table))) return; // (written off: no way to it; not queued again)
         if (g.skillQueue.stream().anyMatch(st -> st.skill().equals("craft"))) return; // more crafting queued: it stays till that's done
         com.claudemod.entity.life.Gate.ownToggle(g, table); // set down for the craft and taken back up after it: one job's own cycle, not two of his systems undoing each other (the next craft's table into the same notch was refused as a flip, "leave it dug out", and the craft failed; stage 2572)
+        if (g.notches.contains(table) && !inHisMine(g, table) && !touchesMine(g, table)) refillNotch(g, table, true); // outside his mine an emptied notch is a hole he leaves behind: filled back as it was once the table is up. In his mine's wall it is his own and takes the next craft's table (stage 2572). World 21's copy 12-17 08:08:06, stage 2581
         g.tasks.addFirst(new Task.Pickup(40));
         g.tasks.addFirst(new Task.Break(table.immutable()));
         g.tablePlacedTick = -100000;
@@ -10211,6 +10214,10 @@ public final class ClaudeLife {
                 : p.getY() < 0 && g.inventory.count(s -> s.is(Items.COBBLED_DEEPSLATE)) > 0 ? Items.COBBLED_DEEPSLATE
                 : g.inventory.count(s -> s.is(Items.COBBLESTONE)) > 0 ? Items.COBBLESTONE
                 : g.inventory.count(s -> s.is(Items.COBBLED_DEEPSLATE)) > 0 ? Items.COBBLED_DEEPSLATE : Items.DIRT;
+        BlockState was = notchWas == null ? null : notchWas.remove(p);
+        if (was != null) { Item own = was.getBlock().asItem(), like = BaseYard.fillFor(g, was); // outside his mine: as it was, from its own drop lying by the table (taken up with it before this goes in) or the like of it on him
+            if (own != Items.AIR && !level0.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(p).inflate(2), d -> d.getItem().is(own)).isEmpty()) fill = own; else if (like != null) fill = like;
+            if (notchFilled == null) notchFilled = new java.util.HashSet<>(); notchFilled.add(p.immutable()); }
         if (first) g.tasks.addFirst(new Task.Place(p, fill)); else g.tasks.add(new Task.Place(p, fill)); // right after the Break
     }
 
@@ -10463,11 +10470,13 @@ public final class ClaudeLife {
                 shores.add(top.immutable()); sfar.put(top.immutable(), top.distSqr(g.blockPosition()) + wet * 150.0);
             }
             shores.sort(Comparator.comparingDouble(sfar::get)); BlockPos shore = firstWithWay(g, level, shores, 2500); // (the same: a shore he can get up onto)
+            boolean noPlain = shore == null && !shores.isEmpty() && g.isInWater(); if (noPlain) shore = shores.get(0); // afloat with land in sight and no plain way to any of it: the nearest all the same, and his walk makes the way out, as a player breaks out of a hole in the ice under the bank's lip (in rock a notch is his spot, never a dig up to the surface). With no notch for his table there, the craft failed for want of a spot (stage 2580)
             if (shore == null && g.lastLand != null && g.lastLand.dimension() == level.dimension() && g.lastLand.pos().distSqr(g.blockPosition()) > 3 * 3 && (g.stairStart == null || g.lastLand.pos().distSqr(g.blockPosition()) < g.stairStart.distSqr(g.blockPosition()))) shore = g.lastLand.pos(); // none in sight: the land he left, like a player swimming back (live 00:36 12-10: his mine's entrance 1870 off across the sea with the land he'd walked off ~80 behind him; stage 1993)
             if (shore == null && g.stairStart != null && g.stairStart.distSqr(g.blockPosition()) > 48 * 48) shore = g.stairStart; // far out at sea, no land in 48: back to land he knows (his mine's entrance), not round the kit loop out here
             if (shore == null) return null;
-            g.tasks.add(new Task.GoTo(shore, 2));
+            g.tasks.add(new Task.GoTo(shore, noPlain ? 0.8 : 2)); // (noPlain: onto it; within 2 of it he was under the lake's ice below it, and dug up through that ice to his table)
             g.skillQueue.addFirst(st);
+            if (noPlain) return "no ground for " + what + " in a plain walk from here: out to the land at " + shore.toShortString() + " first, my walk makes the way";
             return "no ground for " + what + " anywhere near (all water" + (lit ? ", or ice its fire would thaw" : "") + "): " + (g.isInWater() ? "swimming for" : "over to") + " the shore at " + shore.toShortString() + " first";
         }
         if ("a furnace".equals(what) && "smelt".equals(st.skill())) { // the site is known now: his own furnace against setting this one down over there, priced as goToStation prices them (it priced "here" with no walk: live 13:35 11-11 a furnace 20 off on open ground, his 25 off, then swims to work it, D2D 133954-13/134456-25/26; stage 1517)
@@ -10606,7 +10615,9 @@ public final class ClaudeLife {
                         && wall.getFluidState().isEmpty() && !(g.getTarget() instanceof ServerPlayer o && protectedBlock(g, o, p))
                         && (wall.is(BlockTags.BASE_STONE_OVERWORLD) || wall.is(BlockTags.BASE_STONE_NETHER) || wall.is(BlockTags.STONE_ORE_REPLACEABLES) || wall.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES) || wall.is(BlockTags.DIRT) || wall.is(Blocks.GRAVEL) || wall.is(Blocks.SAND) || wall.is(Blocks.SANDSTONE) || wall.is(Blocks.RED_SANDSTONE) || wall.is(Blocks.RED_SAND) || wall.is(BlockTags.TERRACOTTA)) // (a desert mine is sandstone all the way: no notch there left him with a broken pick and no table, 10 s loop) // a notch goes into rock or earth, never a tree (under a canopy he set a furnace into a trunk and cobbled the trunk after)
                         && !wall.is(BlockTags.LOGS) && !wall.is(BlockTags.LEAVES);
+                if (!solidWall && notchFilled != null && notchFilled.contains(p) && !wall.isAir() && !wall.hasBlockEntity() && wall.getFluidState().isEmpty()) solidWall = true; // his own fill of a notch he cut here before: his to cut again (the cobblestone it left where stone was read "not plain rock", and the third craft in a row had no wall: stage 2572)
                 if (!own && !solidWall || g.inventory.count(t -> t.is(item)) == 0) { noSpot(p, !own && !solidWall ? "not plain rock (" + BuiltInRegistries.BLOCK.getKey(wall.getBlock()).getPath() + ")" : "none on him"); continue; }
+                if (!own && !inHisMine(g, p) && !touchesMine(g, p) && level.getBlockState(p.above()).getBlock() instanceof net.minecraft.world.level.block.FallingBlock) { noSpot(p, BuiltInRegistries.BLOCK.getKey(level.getBlockState(p.above()).getBlock()).getPath() + " over it comes down into it"); continue; } // each dig of it brings the next one down, and outside his mine nothing patches the slot that leaves (World 21's copy 12-17 08:07:59-08:08:07: the lake's bank about 10 from his house, three sand down into a notch in its foot; stage 2580)
                 { final BlockPos pq = p; java.util.function.Predicate<Task> next = q0 -> q0 instanceof Task.Break b0 && b0.pos().equals(pq) || q0 instanceof Task.GoTo g0 && g0.pos().equals(pq); if (g.currentTask != null && next.test(g.currentTask) || g.tasks.stream().anyMatch(next)) { noSpot(p, "the cell his queue digs or walks into next"); continue; } } // (the rock he was breaking for his shaft's tunnel: the table set in it and broken by that dig a second later, 22 times in 70 s, no pick made; World 21 rehearsal 12-16 04:52:42, stage 2492)
                 if (inHisNook(g, p) || (g.house != null && g.house.roleAt(p) != null) || (g.farm != null && g.farm.touches(p))) { ClaudeMod.LOGGER.info("[Claude life] no notch for his {} at {}: a cell of his {} (ClaudeLife.placeNextTo)", Crafting.name(item), p.toShortString(), inHisNook(g, p) ? "base nook" : g.house != null && g.house.roleAt(p) != null ? "house" : "farm"); continue; }
                 if (g.blueprint != null && !g.blueprint.isEmpty()) { // never into rock his mine is about to dig: a planned row, or the next few cells past the face (the user: a table set "in the path" at the tunnel's end)
@@ -10621,6 +10632,7 @@ public final class ClaudeLife {
                 if (torchBy) { noSpot(p, "by a torch"); continue; }
                 // ponytail: the notch is mined instantly (a 1-block side job); a slow version would queue a Break first
                 g.tasks.addFirst(new Task.Place(p.immutable(), item)); // right click it in, facing him like a player's would
+                if (!own && !inHisMine(g, p) && !touchesMine(g, p)) { if (notchWas == null) notchWas = new java.util.HashMap<>(); notchWas.put(p.immutable(), wall); }
                 if (!own) g.tasks.addFirst(new Task.Break(p.immutable())); if (!at.equals(g.blockPosition())) g.tasks.addFirst(new Task.GoTo(at, 0.6)); // (the notch is in the tunnel by the branch: there first) // mined with the pick like any block (it used to vanish instantly: no dig time, no tool wear)
                 ClaudeMod.LOGGER.info("[Claude life] {} for his {} at {} ({} of him at {})", own ? "his own empty notch again" : "a notch", Crafting.name(item), p.toShortString(), side.getName(), at.toShortString());
                 g.notches.add(p.immutable()); noteStation(g, p); return p; // (the notch first: noted before it, the table read as a field station, got picked up on the way out and left a hole in his stair wall)

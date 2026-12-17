@@ -670,8 +670,8 @@ public class ClaudeEntity extends ServerPlayer {
         boolean wasSneaking = isShiftKeyDown();
         setShiftKeyDown(sneak);
         boolean table = getMainHandItem().is(net.minecraft.world.item.Items.CRAFTING_TABLE);
-        InteractionResult r = gameMode.useItemOn(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND,
-                new BlockHitResult(hit, face, clicked, false));
+        InteractionResult r; clicking = true; try { r = gameMode.useItemOn(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND,
+                new BlockHitResult(hit, face, clicked, false)); } finally { clicking = false; }
         if (table && r.consumesAction() && (serverLevel().getBlockState(clicked.relative(face)).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) || serverLevel().getBlockState(clicked).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE))) tablePlacedTick = tickCount; // (a table he just put down is for the craft in hand, whoever's task set it: one set in a notch by its Place was taken straight back up by his clean-up 1 tick on, before the pick it was for, "station.back ...: back for it ~1 s", once that walk had a way (stage 2534); stage 2492 in a batch 12-16 23:04:21)
         setShiftKeyDown(wasSneaking);
         if (r.consumesAction()) swing(InteractionHand.MAIN_HAND);
@@ -713,12 +713,15 @@ public class ClaudeEntity extends ServerPlayer {
     public java.util.UUID ownBoat;
     public boolean inOwnBoat() { return getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b && b.getControllingPassenger() == this && b.getUUID().equals(ownBoat); }
 
+    private boolean clicking; // a click of his is in mid-use: his hand keeps what it holds till the click is done, and the sounds of it are his own
+    public boolean clicking() { return clicking; }
     public boolean useHeld() {
-        return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction();
+        clicking = true; try { return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(); } finally { clicking = false; }
     }
 
     /** Puts a matching stack in his hand: picks it on the hotbar, or swaps it into the hotbar slot he's on. */
     public boolean hold(Predicate<ItemStack> which) {
+        if (clicking) return false; // (the game sets a use's result into his hand when the use returns: a bucket filled, or emptied, went in over the sword swapped in half way through it; stage 2583)
         Inventory inv = getInventory();
         if (!inv.getSelected().isEmpty() && which.test(inv.getSelected())) return true;
         for (int i = 0; i < inv.items.size(); i++) {

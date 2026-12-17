@@ -148,6 +148,7 @@ public final class ClaudeLife {
             if (!g.commandActive && g.failCount.getOrDefault(failKey, 0) >= 3) { // his own plan, failed 3x: not that step again yet, but the rest of the plan goes on
                 ClaudeMod.LOGGER.info("[Claude skill] skipped {}: failed 3 times in a row (on with the rest of the plan)", step.skill()); g.attempts.bandaid("the failed-3x skip fired: " + failKey + " skipped, last: " + g.failReason.get(step.skill()));
                 g.lastSkillLine = step.skill() + " -> skipped (failed 3 times in a row)";
+                if (step.skill().equals("recover_drops") || step.skill().equals("enter_portal") && g.skillQueue.peekFirst() != null && g.skillQueue.peekFirst().skill().equals("recover_drops")) { ClaudeMod.LOGGER.info("[Claude plan] {} is his run's own step: nothing spun on behind its skip, what his run does next is priced at his next plan (ClaudeLife.runBlocked)", step.skill()); g.skillQueue.clear(); } // (the recover_drops behind a skipped enter_portal asked it again at once: "round in circles", the watchdog's trip, the run dropped; stage 2527)
                 if (g.skillQueue.isEmpty()) g.nextPlanTick = g.tickCount; // nothing else in it: think again
                 return;
             }
@@ -680,6 +681,28 @@ public final class ClaudeLife {
      * (a step that queued real work takes longer than that to come back). Alternating pairs count too: each line has its own count.
      */
     /** Where he is (to the block), what he carries, what he's broken: the same stamp twice means nothing happened in between. */
+    /** A loop guard ended his run's own step (failed 3 times in a row, round in circles, the watchdog's trip): the run comes back as a priced choice with that failure in it, never dropped by default. Again from here (its way and a portal at his base are asked again as its step runs: ways.out, portal.base), out while nothing has changed since it failed; a wait first, as long again as his waits so far; or without his things, at what they take to get again. What a pick lost is in its next price. True: the run is on (after the wait, when that's the pick). World 21's copy 12-16 17:57:50-18:03: "skipped enter_portal: failed 3 times in a row", "round in circles on recover_drops: stopping that", then gear_up and 5 min of iron ore by the rules; stage 2527. */
+    static boolean runBlocked(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
+        var c = g.attempts.counters; int now = g.tickCount, at = c.getOrDefault("runBlockedAt", -1), stamp = progressStamp(g), pick0 = c.getOrDefault("runBlockedPick", 2);
+        boolean fresh = at < 0 || now < at || now - at > 20 * 600 || c.getOrDefault("runBlockedPile", 0) != dn.at.hashCode(), changed = !fresh && stamp != c.getOrDefault("runBlockedStamp", 0);
+        if (fresh) { c.remove("runBlockedLost0"); c.remove("runBlockedLost1"); } else if (pick0 < 2) c.merge("runBlockedLost" + pick0, (now - at) / 20, Integer::sum);
+        if (fresh || changed) { c.put("runBlockedStamp", stamp); c.put("runBlockedSince", now); }
+        int same = (now - c.getOrDefault("runBlockedSince", now)) / 20, lostA = c.getOrDefault("runBlockedLost0", 0), lostW = c.getOrDefault("runBlockedLost1", 0), piles = 0;
+        String step = g.failCount.getOrDefault("recover_drops", 0) >= 3 ? "recover_drops" : "enter_portal", why = g.failReason.getOrDefault(step, "?");
+        double trip = com.claudemod.entity.life.DeathLog.tripS(g, dn.dim, dn.at), wait = com.claudemod.entity.life.Weights.w("run.wait_s", 30) + lostW, worth = 0;
+        for (var d : com.claudemod.entity.life.DeathLog.of(g)) if (d.pending()) { worth += com.claudemod.entity.life.DeathLog.worthS(d.what); piles++; }
+        var again = changed || same >= com.claudemod.entity.life.Weights.w("run.again_s", 120) ? com.claudemod.entity.life.Decide.Option.of("his run again from here", trip + lostA, "its way and a portal at his base priced again as its step runs (ways.out, portal.base)" + (lostA > 0 ? ", ~" + lostA + " s his goes at it have lost" : "")) : com.claudemod.entity.life.Decide.Option.out("his run again from here", "nothing has changed since it failed " + same + " s ago");
+        var hold = com.claudemod.entity.life.Decide.Option.of("wait ~" + Math.round(wait) + " s, then his run", wait + trip, "where he stands, for what stopped it to change" + (lostW > 0 ? "; as long again as his waits so far, ~" + lostW + " s" : ""));
+        var none = com.claudemod.entity.life.Decide.Option.of("without his things", worth, "what's on his " + piles + " pile(s), got again: his dragon run waits that long on it");
+        var opts = java.util.List.of(again, hold, none); String ctx = "his run to his pile at " + dn.at.toShortString() + " in " + dn.dim + ": " + step + " ended by its loop guard, last \"" + (why.length() > 120 ? why.substring(0, 120) : why) + "\"";
+        var best = com.claudemod.entity.life.Decide.choose(g, "run.blocked", ctx, false, opts); int pick = best == again ? 0 : best == hold ? 1 : 2, said = c.getOrDefault("runBlockedSaid", -100000);
+        if (pick < 2 || pick != pick0 || now < said || now - said > 20 * 60) { c.put("runBlockedSaid", now); com.claudemod.entity.life.Decide.choose(g, "run.blocked", ctx, true, opts); } // (going without is asked again at every plan: its line once a minute)
+        c.put("runBlockedAt", now); c.put("runBlockedPile", dn.at.hashCode()); c.put("runBlockedPick", pick);
+        if (pick == 2) return false;
+        g.failCount.remove("recover_drops"); g.failCount.remove("enter_portal");
+        if (pick == 1) g.tasks.add(new Task.Wait((int) (wait * 20), false));
+        return true;
+    }
     static int progressStamp(ClaudeEntity g) {
         long h = g.blockPosition().asLong();
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s = g.inventory.items.getItem(i); if (!s.isEmpty()) h = h * 31 + s.getItem().hashCode() * 7L + s.getCount(); }
@@ -1986,7 +2009,8 @@ public final class ClaudeLife {
             ClaudeMod.LOGGER.info("[Claude plan] they said stop {} s ago (\"{}\") and asked nothing since: his own work by the rules ({}), no plan about them (ClaudeLife.startPlan)", (g.tickCount - hold[0]) / 20, stopWords().getOrDefault(g.getUUID(), "stop"), rule.skill() + (rule.target().isBlank() ? "" : " " + rule.target()));
             return;
           } }
-        if (!g.commandActive && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops")) && g.failCount.getOrDefault("recover_drops", 0) < 3) { var dn0 = com.claudemod.entity.life.DeathLog.next(g, ((ServerLevel) g.level()).dimension().location().getPath());
+        if (!g.commandActive && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) { String dim0 = ((ServerLevel) g.level()).dimension().location().getPath(); var dn0 = com.claudemod.entity.life.DeathLog.next(g, dim0);
+            if (dn0 != null && (g.failCount.getOrDefault("recover_drops", 0) >= 3 || g.failCount.getOrDefault("enter_portal", 0) >= 3 && !dn0.dim.equals(dim0)) && !runBlocked(g, (ServerLevel) g.level(), dn0)) dn0 = null; // (a loop guard ended his run's step: what next is his priced choice, never a silent drop to the rules' next job)
             if (dn0 != null && runPrepPending(g, (ServerLevel) g.level(), dn0)) dn0 = null; // (its prep asked in the last 10 min and not got: recover_drops would refuse with the cause, the planner's to answer; stage 1931)
             if (dn0 != null) { g.planning = false; g.skillQueue.add(new Skills.Step("recover_drops", "", 1)); g.goal = "my things where I died, first";
                 ClaudeMod.LOGGER.info("[Claude plan] his things at {} in {} wait for him ({}): the run back first, by the rules, as at a respawn (ClaudeLife.startPlan)", dn0.at.toShortString(), dn0.dim, dn0.what.length() > 80 ? dn0.what.substring(0, 80) + "..." : dn0.what);
@@ -3972,7 +3996,7 @@ public final class ClaudeLife {
                     BlockPos hp = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? hisPortal.get(g.getUUID()) : level.dimension() == net.minecraft.world.level.Level.NETHER ? netherPortal.get(g.getUUID()) : null;
                     if (hp != null && (!level.isLoaded(hp) || level.getBlockState(hp).is(Blocks.NETHER_PORTAL))) {
                         String wk = "portalWalk:" + hp.asLong(); Integer t0 = g.attempts.counters.get(wk); int d = (int) Math.sqrt(hp.distSqr(g.blockPosition())), d0 = g.attempts.counters.getOrDefault(wk + ":d", Integer.MAX_VALUE);
-                        if (t0 == null || g.tickCount < t0 || g.tickCount - t0 >= 20 * 120 || d <= d0 - 4) { /* one walk per 2 min unless the last got him 4 nearer: the re-queued step can't loop on a portal he can't reach. Its stamp a counter of its own: on attempts.any it was a failed walk there, so the walk queued with it was skipped "failed 0 s ago" and the step failed on its own stamp, 13 blocks of rock from #7 (World 21's copy 12-16 14:03:25; stage 2520) */
+                        if (t0 == null || g.tickCount < t0 || g.tickCount - t0 >= 20 * 120 || d <= d0 - 4 || !g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.WALK, hp, g.tickCount, 20 * 120)) { /* (or with no failed walk to it on record: that walk was taken off him, stage 2526) one walk per 2 min unless the last got him 4 nearer: the re-queued step can't loop on a portal he can't reach. Its stamp a counter of its own: on attempts.any it was a failed walk there, so the walk queued with it was skipped "failed 0 s ago" and the step failed on its own stamp, 13 blocks of rock from #7 (World 21's copy 12-16 14:03:25; stage 2520) */
                             g.attempts.counters.put(wk, g.tickCount); g.attempts.counters.put(wk + ":d", d);
                             g.tasks.add(new Task.GoTo(hp.immutable(), 3)); g.skillQueue.addFirst(new Skills.Step("enter_portal", target, count, st.where()));
                             return "walking to my portal at " + hp.toShortString();

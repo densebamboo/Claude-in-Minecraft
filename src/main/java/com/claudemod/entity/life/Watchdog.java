@@ -328,7 +328,7 @@ public final class Watchdog {
         }
         g.failCount.put(fk, 3); // (the plan runner skips a step at 3: the planner picks another way)
         String line = sk.replace('_', ' ') + " keeps failing: " + result.substring(result.indexOf(':') + 1).trim() + " (" + e[0] + " times in " + Math.max(1, (now(g) - e[1]) / 20) + " s"
-                + (r > 0 ? ", " + triedFirst(step.skill(), lacks) + " and it still failed" : "") + "). doing something else for now, could you help with that?";
+                + (r > 0 ? ", " + triedFirst(step.skill(), lacks) + " and it still failed" : "") + "). " + ((step.skill().equals("recover_drops") || step.skill().equals("enter_portal")) && !g.commandActive && DeathLog.of(g).stream().anyMatch(DeathLog.Death::pending) ? "I'm not leaving my things at that, I'll come back at it" : "doing something else for now") + ", could you help with that?"; // (his run's own step: it comes back as a priced choice, ClaudeLife.runBlocked)
         ClaudeMod.LOGGER.info("[Claude watchdog] TRIP {}: \"{}\" {} times: skipped, the planner told, them told (Watchdog.skillRan)", sk, result, e[0]);
         tell(g, "skill " + sk, line);
         s.skills.remove(k);

@@ -253,8 +253,9 @@ public final class TripPlan {
     /** The pile his plan goes for first (null: none worth it). Made again every 5 s or when a pile's state changes; the one he's on his way to kept unless it's lost now or another order beats keeping it by trip.switch_s (no flip-flop on a second's difference); the plan said, and walked against its estimates (begin), when it changes. */
     public static DeathLog.Death firstPile(ClaudeEntity g, ServerLevel level) {
         closeReached(g); List<Stop> st = piles(g, level); if (st.isEmpty()) { active.remove(g.getUUID()); return null; }
-        String key = PortalMap.dim(level) + (g.getBlockX() >> 3) + "," + (g.getBlockY() >> 3) + "," + (g.getBlockZ() >> 3) + st.stream().map(s -> s.at().toShortString()).toList(); // (where he is too: a plan made 8+ blocks off is stale)
-        Object[] m = memo.get(g.getUUID()); if (m != null && key.equals(m[1]) && g.tickCount - (int) m[0] < 100 && g.tickCount >= (int) m[0]) return (DeathLog.Death) m[2];
+        Active a0 = active.get(g.getUUID()); String key = PortalMap.dim(level) + (g.getBlockX() >> 5) + "," + (g.getBlockZ() >> 5) + (level.canSeeSky(g.blockPosition()) ? " up" : " under") + " leg " + (a0 == null ? -1 : a0.leg) + st.stream().map(s -> s.at().toShortString()).toList(); // (made again when what it rests on changes: his world, his 32-block patch, up or under the ground, a stop reached, a pile got, lost or new; and at most every trip.replan_s. Every 5 s it was made again standing still, its searches up to 1.7 s, 2 lag ticks, rehearsal s1-5c1c; stage 2602)
+        boolean clocks = DeathLog.of(g).stream().anyMatch(d -> d.pending() && d.dim.equals(PortalMap.dim(level)) && level.isPositionEntityTicking(d.at)); // (a pile's clock running by him: its chance falls each second, the plan's every 5 s, as before; none running, time alone changes nothing: stages 2397, 2398)
+        Object[] m = memo.get(g.getUUID()); if (m != null && key.equals(m[1]) && g.tickCount - (int) m[0] < (clocks ? 100 : 20 * w("trip.replan_s", 30)) && g.tickCount >= (int) m[0]) return (DeathLog.Death) m[2];
         Plan p = best(g, level, PortalMap.dim(level), g.blockPosition(), st), cur = current(g);
         { Stop dflt = null; double most = Double.NEGATIVE_INFINITY; for (Stop s : st) { Leg l = leg(g, PortalMap.dim(level), g.blockPosition(), s.dim(), s.at()); double net = s.worthS() - (l == null ? 1e9 : l.s()); if (net > most) { most = net; dflt = s; } } // his old first: the pile most worth its trip (DeathLog.next's), kept unless another order brings strictly more home; a second saved is no reason to leave a diamond pick for a pile of cobble (stage 740, the blaze session's rule)
           if (dflt != null && !p.order().isEmpty() && p.order().get(0).key() != dflt.key()) { Object dk = dflt.key(); Plan d = best(g, level, PortalMap.dim(level), g.blockPosition(), st, dk); if (!d.order().isEmpty() && d.chance()[0] >= w("trip.keep_first_chance", 0.05) && home(d) >= home(p) - w("trip.more_home_s", 1)) p = d; } } // (only a first stop he can still make: a lost one kept on that tie walked him to nothing, stage 2397)
@@ -271,7 +272,7 @@ public final class TripPlan {
     private static final Map<UUID, String> saidKey = new HashMap<>(); private static final Map<UUID, Integer> saidTick = new HashMap<>();
     static void said(ClaudeEntity g, Plan p) {
         String key = p.order().stream().map(s -> s.at().toShortString()).toList() + "|" + p.left().keySet().stream().map(s -> s.at().toShortString()).toList();
-        if (key.equals(saidKey.get(g.getUUID())) && g.tickCount - saidTick.getOrDefault(g.getUUID(), -100000) < 20 * 120 && g.tickCount >= saidTick.getOrDefault(g.getUUID(), 0)) return;
+        if (key.equals(saidKey.get(g.getUUID()))) return; // (said when it changes: the same "B, C" 15 times in 25 min said nothing, rehearsal s1-5c1c)
         saidKey.put(g.getUUID(), key); saidTick.put(g.getUUID(), g.tickCount);
         ClaudeMod.LOGGER.info("[Claude trip] plan {} (TripPlan.best)", p.table());
     }

@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
@@ -20,6 +21,9 @@ final class PileStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 2530: return st2530(stage, t, c, h, level, mock);
+            case 2543: return st2543(stage, t, c, h, level, mock);
+            case 2544: return st2544(stage, t, c, h, level, mock);
+            case 2545: return st2545(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -69,6 +73,103 @@ final class PileStages {
         check(back.isEmpty(), "what he threw for them lies in the shield's cell's reach: " + back);
         check(noWay.isEmpty(), "booked left behind: " + noWay);
         pass(stage, t, got);
+        return true;
+    }
+
+    private static int s2543Start = -1;
+    /** Stage 2543 (rehearsal s1-429a 12-16 20:55:37, World 21's copy on 091b9554: on his Nether pile with 0 meals on him, the room made for it threw out "10 rotten_flesh" and "1 pufferfish", his only food). His pack as it was then, full, nothing else to eat; the shield's cell of the pile. The pieces his, and the rotten flesh and the pufferfish still on him. */
+    static boolean st2543(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16500, 64, 9500), pile = o.offset(2, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2543Start = -1; }
+        if (t[0] > 1 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 16) {
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 22) {
+            var inv = c.getInventory(); inv.clearContent();
+            Object[][] pack = {{Items.DIAMOND_PICKAXE, 1}, {Items.DIAMOND_SWORD, 1}, {Items.BONE_MEAL, 1}, {Items.BOW, 1}, {Items.COAL, 2}, {Items.COBBLED_DEEPSLATE, 63}, {Items.COBBLESTONE, 50}, {Items.CRAFTING_TABLE, 1}, {Items.FLINT, 2}, {Items.GRAVEL, 16}, {Items.IRON_CHESTPLATE, 1}, {Items.IRON_INGOT, 3}, {Items.IRON_PICKAXE, 1}, {Items.NETHER_WART_BLOCK, 2}, {Items.NETHERRACK, 8}, {Items.PUFFERFISH, 1}, {Items.RAW_GOLD, 1}, {Items.ROTTEN_FLESH, 10}, {Items.SPRUCE_LOG, 17}, {Items.SPRUCE_SAPLING, 1}, {Items.STICK, 2}, {Items.STONE_AXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STRING, 2}, {Items.TORCH, 14}, {Items.WATER_BUCKET, 1}, {Items.WOODEN_PICKAXE, 1},
+                    {Items.SPRUCE_STAIRS, 64}, {Items.DIAMOND_CHESTPLATE, 1}, {Items.WOODEN_PICKAXE, 1}, {Items.OBSIDIAN, 1}, {Items.TORCH, 17}, {Items.WARPED_NYLIUM, 1}, {Items.DIAMOND_SWORD, 1}}; // (the 20:55:31 pack, then what he took off the pile by 20:55:37: full; no meal)
+            for (int i = 0; i < pack.length && i < inv.items.size(); i++) inv.items.set(i, new ItemStack((Item) pack[i][0], (Integer) pack[i][1]));
+            c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            Object[][] onIt = {{Items.WOODEN_AXE, 1}, {Items.STICK, 2}, {Items.COAL, 11}, {Items.QUARTZ, 19}, {Items.CRIMSON_ROOTS, 8}, {Items.CRIMSON_FUNGUS, 3}, {Items.SHROOMLIGHT, 3}, {Items.TWISTING_VINES, 2}, {Items.WARPED_ROOTS, 1}, {Items.WARPED_FUNGUS, 1}, {Items.GOLD_INGOT, 1}, {Items.FLINT, 4}, {Items.FLINT_AND_STEEL, 1}, {Items.BUCKET, 1}, {Items.ARROW, 32}, {Items.FISHING_ROD, 1}, {Items.SPRUCE_STAIRS, 3}, {Items.NETHERRACK, 20}, {Items.NETHER_WART_BLOCK, 8},
+                    {Items.GOLDEN_BOOTS, 1}, {Items.DIAMOND_HELMET, 1}, {Items.SHIELD, 1}};
+            java.util.Random r = new java.util.Random(2543);
+            for (Object[] e : onIt) { var it = new ItemEntity(nl, pile.getX() + 0.5 + (r.nextDouble() - 0.5) * 0.5, pile.getY(), pile.getZ() + 0.5 + (r.nextDouble() - 0.5) * 0.5, new ItemStack((Item) e[0], (Integer) e[1]), 0, 0, 0); it.setNoPickUpDelay(); nl.addFreshEntity(it); }
+            c.tasks.clear(); c.tasks.add(new Task.Pickup(400)); s2543Start = t[0];
+        }
+        if (s2543Start < 0 || t[0] <= 22) return true;
+        int flesh = c.inventory.count(x -> x.is(Items.ROTTEN_FLESH)), puffer = c.inventory.count(x -> x.is(Items.PUFFERFISH));
+        boolean all = c.inventory.count(x -> x.is(Items.SHIELD)) + (c.getOffhandItem().is(Items.SHIELD) ? 1 : 0) >= 1 && c.inventory.count(x -> x.is(Items.DIAMOND_HELMET)) + (c.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) ? 1 : 0) >= 1;
+        if ((flesh == 10 && puffer == 1) && !all && t[0] - s2543Start < 20 * 15) return true;
+        int secs = (t[0] - s2543Start) / 20;
+        for (var e : nl.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(20))) e.discard();
+        c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.currentTask = null;
+        check(flesh == 10 && puffer == 1, "0 meals on him, his only food thrown for room on the pile: rotten flesh " + flesh + " of 10, pufferfish " + puffer + " of 1 (" + secs + " s)");
+        check(all, "the shield and the diamond helmet not his in " + secs + " s");
+        pass(stage, t, "the pieces his in " + secs + " s, his rotten flesh and pufferfish kept");
+        return true;
+    }
+
+    /** Stage 2544 (rehearsal s1-429a 12-16, World 21's copy on 091b9554: in the Nether he kept the golden chestplate on over his diamond one, armor 17, with golden boots in his pack). One gold piece for the piglins, in the slot where gold gives up the least: the diamond chestplate on, the golden boots on, armor 18; again the same. */
+    static boolean st2544(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16300, 64, 9300);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] > 1 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 16) {
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] != 22) return true;
+        c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.GOLDEN_BOOTS)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64));
+        java.util.function.IntSupplier def = () -> { int d = 0; for (var sl : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) if (c.getItemBySlot(sl).getItem() instanceof net.minecraft.world.item.ArmorItem a) d += a.getDefense(); return d; }; int before = def.getAsInt(); // (the pieces' own points: his armor value follows a tick late)
+        com.claudemod.director.ClaudeLife.equipArmor(c);
+        String once = c.getItemBySlot(EquipmentSlot.HEAD).getItem() + "/" + c.getItemBySlot(EquipmentSlot.CHEST).getItem() + "/" + c.getItemBySlot(EquipmentSlot.LEGS).getItem() + "/" + c.getItemBySlot(EquipmentSlot.FEET).getItem(); int armor = def.getAsInt();
+        com.claudemod.director.ClaudeLife.equipArmor(c);
+        String twice = c.getItemBySlot(EquipmentSlot.HEAD).getItem() + "/" + c.getItemBySlot(EquipmentSlot.CHEST).getItem() + "/" + c.getItemBySlot(EquipmentSlot.LEGS).getItem() + "/" + c.getItemBySlot(EquipmentSlot.FEET).getItem();
+        c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(c.level() == nl, "setup: not in the Nether");
+        check(once.equals("minecraft:diamond_helmet/minecraft:diamond_chestplate/minecraft:diamond_leggings/minecraft:golden_boots"), "in the Nether, golden chestplate on (armor " + before + "), diamond chestplate and golden boots in his pack: now " + once + " (armor " + armor + "), want the gold in the boots");
+        check(once.equals(twice), "his armor changed again on a second look: " + once + " -> " + twice);
+        pass(stage, t, once + ", armor " + before + " -> " + armor);
+        return true;
+    }
+
+    private static net.minecraft.world.entity.monster.hoglin.Hoglin s2545H;
+    /** Stage 2545 (rehearsal s1-429a 12-16 20:55:58, World 21's copy on 091b9554: on the way to his second pile, its clock running, "cover.dig_in (nothing to eat, 2 hostile(s), health 19, armor 17): cover ~63 s ...; fight ~218 s (Hoglin: fight ~218 s (kill in 6, ~5 HP of hits ...)): cover", while his kit's own pick the same second was "hunt hoglins -> 1 cooked_porkchop"; 3 min by one hoglin, the pile got at 295 s of 300). One hoglin 6 off in his sight, him at armor 17, a diamond sword in hand and a shield, health 19, food 15, nothing to eat: the fight, not the cover. Red on 091b9554 and out of the gate: crediting the kill's meat to the fight alone (or to both sides) put the ground fight under the cover's 60 s wait in 826 too, where at 6 HP and no armor the cover is his 2-up tower to fight from; the cover against a camper that can't reach 2 up is to be priced as that fight from above, not a wait. */
+    static boolean st2545(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16100, 64, 9100);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2545H = null; }
+        if (t[0] > 1 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 16) {
+            for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.CRIMSON_NYLIUM.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        }
+        if (t[0] == 20) {
+            var inv = c.getInventory(); inv.items.set(0, new ItemStack(Items.DIAMOND_SWORD)); inv.selected = 0; inv.add(new ItemStack(Items.DIAMOND_PICKAXE)); inv.add(new ItemStack(Items.NETHERRACK, 64)); inv.add(new ItemStack(Items.COBBLESTONE, 40)); inv.add(new ItemStack(Items.SPRUCE_LOG, 17));
+            c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); // (armor 17, as live)
+            c.setHealth(19); c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0);
+            s2545H = EntityType.HOGLIN.create(nl); s2545H.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 0.5, 90, 0); s2545H.setNoAi(true); s2545H.setPersistenceRequired(); s2545H.setImmuneToZombification(true); nl.addFreshEntity(s2545H); s2545H.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, s2545H);
+        }
+        if (t[0] != 24) return true;
+        c.setHealth(19); c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0); com.claudemod.entity.life.Perception.noteSeenTest(c, s2545H);
+        String r = c.work.coverPaysForTest("nothing to eat", 1); int armor = c.getArmorValue(); boolean sees = c.hasLineOfSight(s2545H);
+        s2545H.discard(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        check(armor == 17 && sees, "setup: armor " + armor + " (want 17), the hoglin in his sight " + sees);
+        check(r.startsWith("no cover"), "one hoglin 6 off, armor 17, a diamond sword and a shield, nothing to eat: " + r);
+        pass(stage, t, r);
         return true;
     }
 }

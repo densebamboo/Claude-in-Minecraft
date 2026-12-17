@@ -6029,11 +6029,12 @@ public final class ClaudeLife {
         }
         if (n > 0) { int freeNow = 0; for (var st0 : inv.items) if (st0.isEmpty()) freeNow++; ClaudeMod.LOGGER.info("[Claude life] {}: threw out {} stacks of junk: {}", freeNow - n == 0 ? "inventory full" : "pack " + (freeNow - n) + " slot free of the 2 he keeps for a craft", n, thrown.toString().trim()); } // (the count before the toss: "inventory full" with a slot free misled the reviews, D2D 51/163/234 11-11)
         if (n == 0 && inv.getFreeSlot() < 0) { // nothing on the junk list and still no room (a craft can't even make its table): the least use of what he carries goes, like a player emptying a slot
-            int pick = -1; int pickScore = Integer.MAX_VALUE; String pickWhy = null;
+            int pick = -1; int pickScore = Integer.MAX_VALUE; String pickWhy = null; final boolean foodShort0 = Kit.foodShort(g) > 0;
             for (int i = 0; i < inv.items.size(); i++) {
                 var st = inv.items.get(i); if (st.isEmpty() || i == inv.selected) continue;
                 Item it = st.getItem();
                 boolean keep = keeps(st);
+                if (foodShort0 && st.has(net.minecraft.core.component.DataComponents.FOOD)) continue; // (his kit short of food: what he can eat is his meals, a pufferfish beside rotten flesh too, never the slot emptied; makeRoom's own rule, stage 2543; 2530 dropped it at his feet on his pile)
                 if (need.computeIfAbsent(it, x -> neededByPlan(g, x))) continue; // (what a queued step needs is not the slot emptied, as it is never junk above: the 1 flint dug for the plan's arrows went under 3 rotten flesh and 64 sticks, "craft arrow -> missing flint", live 01:32 12-05; stage 1883)
                 if (com.claudemod.entity.life.Watchdog.valuable(st) || it == Items.BOW || it == Items.CROSSBOW || it == Items.SHIELD || it == Items.TRIDENT) continue; // never thrown, spare or not: his chest takes it on the next round, or it stays on him (stash-valuables rule; live 13:22 11-11 the spare iron leggings went, D2D THREW_VALUABLE 52; stage 1515)
                 String spare = spareGear(g, st, i); if (spare == null) spare = cheapSpare(g, inv, st); // cheap spares first: a wooden or stone tool he has better of, bone, rotten flesh or pufferfish with other food on him, flint, sticks with wood on him, a 2nd table or flint and steel (D2D review 65: his netherrack had gone first; stage 1508)
@@ -11389,9 +11390,10 @@ public final class ClaudeLife {
     /** A stack of his for the set's room past its first slot: only what his junk toss gives up (junk, stone past the two stacks he keeps, spare gear, what his pack keeps no use for), the cheapest first; never his kit, logs or the last of his stone (stage 2530: his logs, planks and every stone stack went for the slots of the pile's roots he'd throw straight back out). */
     private static int extraPick(ClaudeEntity g, boolean spares) {
         var inv = g.getInventory(); int stone = 0; for (var st : inv.items) if (stoneItem(st)) stone++;
-        int pick = -1; double pv = Double.MAX_VALUE;
+        int pick = -1; double pv = Double.MAX_VALUE; final boolean hungry = Kit.foodShort(g) > 0; // (his kit short of food: what he can eat is his meals, never room for a pile; rehearsal s1-429a 12-16 20:55:37, 10 rotten flesh and a pufferfish thrown with 0 meals on him; stage 2543)
         for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || neededByPlan(g, st.getItem()) || com.claudemod.entity.life.Watchdog.valuable(st) || st.is(Items.BOW) || st.is(Items.CROSSBOW) || st.is(Items.SHIELD) || st.is(Items.TRIDENT)) continue;
             boolean stoneSt = stoneItem(st);
+            if (hungry && st.has(net.minecraft.core.component.DataComponents.FOOD)) continue;
             if (!(junkItem(st) || (stoneSt ? stone > 2 : spares && (spareGear(g, st, i) != null || cheapSpare(g, inv, st) != null) || !keeps(st)))) continue;
             double v = packWorth(st); if (v < pv) { pv = v; pick = i; } }
         return pick;
@@ -11420,7 +11422,7 @@ public final class ClaudeLife {
             for (int i = 0; i < inv0.items.size(); i++) { var st = inv0.items.get(i); if (i == inv0.selected || st.isEmpty() || neededByPlan(g, st.getItem())) continue; double v = junkItem(st) ? 0 : cobbleItem(st) || st.is(Items.BLACKSTONE) ? st.getCount() * com.claudemod.entity.life.Weights.w("pack.stone_pts_each", 0.2) : -1; if (v >= 0 && v < pv) { pv = v; pk = i; } }
             return new int[] {pk < 0 || pv >= keepPts ? -1 : pk, 1}; } // (no junk or stone worth less than the spare: it's left, as spare iron is for his kit and logs, stage 1352)
         var inv = g.getInventory(); int pick = -1;
-        for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty()) continue; if (!(cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE) || junkItem(st))) continue; if (pick < 0 || st.getCount() < inv.items.get(pick).getCount()) pick = i; }
+        final boolean hungry = Kit.foodShort(g) > 0; for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || hungry && st.has(net.minecraft.core.component.DataComponents.FOOD)) continue; if (!(cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE) || junkItem(st))) continue; if (pick < 0 || st.getCount() < inv.items.get(pick).getCount()) pick = i; }
         if (pick < 0 && want != null) { int sv = Integer.MAX_VALUE; for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || !(st.getItem() instanceof net.minecraft.world.item.ArmorItem || st.isDamageableItem() || st.is(Items.WATER_BUCKET)) || spareGear(g, st, i) == null) continue; int v = worthEach(st); if (v < sv && v < Math.max(worthEach(want) * want.getCount(), lootValue(want))) { sv = v; pick = i; } } } // (a spare of his gear, least worth first, goes for what he came for, in a fight too: a pack all gear and kit kept 2 blaze rods off it till they despawned, D2D 14:14-14:21 11-12; stage 1626)
         if (pick < 0 && want != null) { int wv = Math.max(lootValue(want), 1), pv = Integer.MAX_VALUE; // no stone or junk: the stack worth least goes, when it's worth less than what he came for (live 09:25 11-09: a diamond pickaxe and iron gear left on his death pile for 63 oak logs, stage 1350)
             for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || st.isDamageableItem() || st.is(ItemTags.BEDS) || kitItem(st) || neededByPlan(g, st.getItem())) continue; int v = lootValue(st); if (v < wv && (v < pv || v == pv && (keeps(inv.items.get(pick)) && !keeps(st) || keeps(inv.items.get(pick)) == keeps(st) && st.getCount() < inv.items.get(pick).getCount()))) { pv = v; pick = i; } } } // (at the same worth, what his pack keeps no use for before his logs: the pile's crimson roots out, not his planks, stage 2530)
@@ -14844,6 +14846,17 @@ public final class ClaudeLife {
     /** His off hand empty and a shield in his pack: the spare goes on now, the tick after one breaks, never at the next 5 s round (stage 2190). */
     static boolean spareShieldDue(ClaudeEntity g) { return g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).isEmpty() && g.inventory.count(s -> s.is(Items.SHIELD)) > 0; }
     /** Wears the best armor he is carrying, and a shield in his off hand. */
+    /** In the Nether, the slot for his one gold piece (piglins): the one where his gold piece gives up the fewest armor points against the best other piece he has for it, on him or in his pack; null: no gold piece. A slot they chose what goes in stays theirs. */
+    static net.minecraft.world.entity.EquipmentSlot goldSlot(ClaudeEntity g) {
+        net.minecraft.world.entity.EquipmentSlot best = null; int least = Integer.MAX_VALUE;
+        for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.CHEST}) {
+            java.util.List<ItemStack> all = new java.util.ArrayList<>(); all.add(g.getItemBySlot(sl)); if (!held(g, sl)) for (int i = 0; i < g.inventory.items.getContainerSize(); i++) all.add(g.inventory.items.getItem(i));
+            int gold = -1, other = 0;
+            for (ItemStack s : all) if (s.getItem() instanceof net.minecraft.world.item.ArmorItem a && a.getEquipmentSlot() == sl && !Errand.meantForThem(g, s.getItem())) { if (a.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) gold = Math.max(gold, a.getDefense()); else other = Math.max(other, a.getDefense()); }
+            if (gold >= 0 && other - gold < least) { least = other - gold; best = sl; }
+        }
+        return best;
+    }
     public static void equipArmor(ClaudeEntity g) {
         if (!held(g, net.minecraft.world.entity.EquipmentSlot.OFFHAND) && !g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD)) {
             for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
@@ -14856,7 +14869,7 @@ public final class ClaudeLife {
             }
         }
         boolean nether = g.level().dimension() == net.minecraft.world.level.Level.NETHER; // (piglins: one gold piece on in the Nether beats a point of armor; the user, 16:26 "so put them on")
-        boolean goldOn = false; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() && g.getItemBySlot(sl).getItem() instanceof net.minecraft.world.item.ArmorItem a0 && a0.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) goldOn = true;
+        final net.minecraft.world.entity.EquipmentSlot goldSlot = nether ? goldSlot(g) : null; // (his one gold piece where gold costs least: rehearsal s1-429a 12-16, the golden chestplate on over the diamond one, armor 17, gold boots in his pack; stage 2544)
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
             ItemStack s = g.inventory.items.getItem(i);
             if (!(s.getItem() instanceof net.minecraft.world.item.ArmorItem armor)) continue;
@@ -14866,10 +14879,10 @@ public final class ClaudeLife {
             int wornDef = worn.getItem() instanceof net.minecraft.world.item.ArmorItem w ? w.getDefense() : 0;
             boolean fresh = armor.getDefense() >= wornDef && Kit.spent(g, worn) && !Kit.spent(g, s); // (as good, and his own is about to break: "better" never fired on a fresh pair of the same kind; live 12-10 fresh diamond leggings rode in his pack ~1 h, a second pair crafted; stage 1200)
             if (held(g, slot) && !(fresh && s.is(worn.getItem()))) continue; // their wear / take_off choice stands (a fresh copy of the chosen piece is still their choice)
-            boolean isGold = armor.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD);
-            if (nether && worn.getItem() instanceof net.minecraft.world.item.ArmorItem w1 && w1.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) continue; // his gold piece stays on in the Nether
-            if (nether && !goldOn && isGold || armor.getDefense() > wornDef || fresh) {
-                if (isGold) goldOn = true;
+            boolean isGold = armor.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD), wornGold = worn.getItem() instanceof net.minecraft.world.item.ArmorItem w1 && w1.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD);
+            if (nether && slot == goldSlot && (wornGold || !isGold)) continue; // his gold piece's slot: it stays on, nothing over it
+            if (nether && slot != goldSlot && isGold && !(armor.getDefense() > wornDef)) continue; // gold elsewhere only where it's the better piece anyway
+            if (nether && slot == goldSlot && isGold || nether && wornGold && slot != goldSlot && armor.getDefense() >= wornDef || armor.getDefense() > wornDef || fresh) {
                 g.setItemSlot(slot, s.copy());
                 g.inventory.items.setItem(i, worn.copy());
             }

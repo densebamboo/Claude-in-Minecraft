@@ -36,8 +36,8 @@ final class PileStages {
     static boolean st2530(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(16400, 64, 9400), pile = o.offset(2, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2530Pile = null; s2530Kinds.clear(); }
-        if (t[0] > 1 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2530Pile = null; s2530Kinds.clear(); s2530Start = -1; }
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, pile, pile.offset(-12, 0, 0)}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q); // (every chunk of the scene from the start: in a batch a pile spawned into one not yet ticking was never there, 2530 after 2544)
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 16) {
             for (int x = -16; x <= 8; x++) for (int z = -8; z <= 8; z++) { for (int y = -6; y <= -2; y++) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
@@ -45,7 +45,7 @@ final class PileStages {
             c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.setHealth(20); c.getFoodData().setFoodLevel(20);
         }
-        if (t[0] == 22) {
+        if (s2530Start < 0 && t[0] >= 22 && c.level() == nl && (nl.isPositionEntityTicking(o) && nl.isPositionEntityTicking(pile) && nl.isPositionEntityTicking(pile.offset(-12, 0, 0)) || t[0] >= 240)) {
             var inv = c.getInventory(); inv.clearContent();
             Object[][] pack = {{Items.DIAMOND_PICKAXE, 1}, {Items.DIAMOND_SWORD, 1}, {Items.ANDESITE, 11}, {Items.ARROW, 1}, {Items.BOW, 1}, {Items.COBBLED_DEEPSLATE, 64}, {Items.COBBLED_DEEPSLATE, 61}, {Items.COBBLESTONE, 32}, {Items.COBBLESTONE, 29}, {Items.CRAFTING_TABLE, 1}, {Items.DIRT, 27}, {Items.FLINT, 2}, {Items.GRANITE, 13}, {Items.GRAVEL, 7}, {Items.IRON_CHESTPLATE, 1}, {Items.IRON_INGOT, 2}, {Items.IRON_PICKAXE, 1}, {Items.NETHER_WART_BLOCK, 2}, {Items.NETHERRACK, 8}, {Items.PUFFERFISH, 1}, {Items.RAW_IRON, 5}, {Items.ROTTEN_FLESH, 11}, {Items.SPRUCE_LOG, 18}, {Items.SPRUCE_PLANKS, 3}, {Items.STONE_AXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.TORCH, 14}, {Items.WATER_BUCKET, 1}, {Items.WOODEN_PICKAXE, 1}, {Items.WOODEN_SWORD, 1}}; // (the 19:09:20 pack: 4 slots free)
             for (int i = 0; i < pack.length && i < inv.items.size(); i++) inv.items.set(i, new ItemStack((Item) pack[i][0], (Integer) pack[i][1]));
@@ -60,7 +60,7 @@ final class PileStages {
             for (int x = -11; x <= -8; x++) for (int z = -8; z <= 8; z++) for (int y = -4; y <= -1; y++) nl.setBlock(pile.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); // (the gap he bridged onto it, his pickup's tries counted up on the way: "effort 12" by 19:09:24)
             c.teleportTo(nl, pile.getX() - 12.5, pile.getY(), pile.getZ() - 2.5, -90f, 0f); c.tasks.clear(); c.tasks.add(new Task.Pickup(400)); s2530Start = t[0]; // (from 102, 36, 70, as he came onto it)
         }
-        if (s2530Pile == null || t[0] <= 22) return true;
+        if (s2530Pile == null || t[0] <= s2530Start) return true;
         int shields = c.inventory.count(x -> x.is(Items.SHIELD)) + (c.getOffhandItem().is(Items.SHIELD) ? 1 : 0), helmets = c.inventory.count(x -> x.is(Items.DIAMOND_HELMET)) + (c.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) ? 1 : 0), gold = c.inventory.count(x -> x.is(Items.GOLDEN_BOOTS)) + (c.getItemBySlot(EquipmentSlot.FEET).is(Items.GOLDEN_BOOTS) ? 1 : 0);
         boolean all = shields >= 1 && helmets >= 1 && gold >= 1;
         if (!all && t[0] - s2530Start < 20 * 20) return true;
@@ -83,7 +83,7 @@ final class PileStages {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(16500, 64, 9500), pile = o.offset(2, 0, 0);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2543Start = -1; }
-        if (t[0] > 1 && t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, pile}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q); // (the scene's chunks from the start: in a batch a pile spawned before its chunk ticked was never there)
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 16) {
             for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
@@ -91,7 +91,7 @@ final class PileStages {
             c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.setHealth(20); c.getFoodData().setFoodLevel(20);
         }
-        if (t[0] == 22) {
+        if (s2543Start < 0 && t[0] >= 22 && c.level() == nl && (nl.isPositionEntityTicking(pile) || t[0] >= 240)) {
             var inv = c.getInventory(); inv.clearContent();
             Object[][] pack = {{Items.DIAMOND_PICKAXE, 1}, {Items.DIAMOND_SWORD, 1}, {Items.BONE_MEAL, 1}, {Items.BOW, 1}, {Items.COAL, 2}, {Items.COBBLED_DEEPSLATE, 63}, {Items.COBBLESTONE, 50}, {Items.CRAFTING_TABLE, 1}, {Items.FLINT, 2}, {Items.GRAVEL, 16}, {Items.IRON_CHESTPLATE, 1}, {Items.IRON_INGOT, 3}, {Items.IRON_PICKAXE, 1}, {Items.NETHER_WART_BLOCK, 2}, {Items.NETHERRACK, 8}, {Items.PUFFERFISH, 1}, {Items.RAW_GOLD, 1}, {Items.ROTTEN_FLESH, 10}, {Items.SPRUCE_LOG, 17}, {Items.SPRUCE_SAPLING, 1}, {Items.STICK, 2}, {Items.STONE_AXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STONE_PICKAXE, 1}, {Items.STRING, 2}, {Items.TORCH, 14}, {Items.WATER_BUCKET, 1}, {Items.WOODEN_PICKAXE, 1},
                     {Items.SPRUCE_STAIRS, 64}, {Items.DIAMOND_CHESTPLATE, 1}, {Items.WOODEN_PICKAXE, 1}, {Items.OBSIDIAN, 1}, {Items.TORCH, 17}, {Items.WARPED_NYLIUM, 1}, {Items.DIAMOND_SWORD, 1}}; // (the 20:55:31 pack, then what he took off the pile by 20:55:37: full; no meal)
@@ -103,7 +103,7 @@ final class PileStages {
             for (Object[] e : onIt) { var it = new ItemEntity(nl, pile.getX() + 0.5 + (r.nextDouble() - 0.5) * 0.5, pile.getY(), pile.getZ() + 0.5 + (r.nextDouble() - 0.5) * 0.5, new ItemStack((Item) e[0], (Integer) e[1]), 0, 0, 0); it.setNoPickUpDelay(); nl.addFreshEntity(it); }
             c.tasks.clear(); c.tasks.add(new Task.Pickup(400)); s2543Start = t[0];
         }
-        if (s2543Start < 0 || t[0] <= 22) return true;
+        if (s2543Start < 0 || t[0] <= s2543Start) return true;
         int flesh = c.inventory.count(x -> x.is(Items.ROTTEN_FLESH)), puffer = c.inventory.count(x -> x.is(Items.PUFFERFISH));
         boolean all = c.inventory.count(x -> x.is(Items.SHIELD)) + (c.getOffhandItem().is(Items.SHIELD) ? 1 : 0) >= 1 && c.inventory.count(x -> x.is(Items.DIAMOND_HELMET)) + (c.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) ? 1 : 0) >= 1;
         if ((flesh == 10 && puffer == 1) && !all && t[0] - s2543Start < 20 * 15) return true;
@@ -174,13 +174,13 @@ final class PileStages {
         return true;
     }
 
-    private static net.minecraft.world.entity.monster.MagmaCube s2546M;
+    private static net.minecraft.world.entity.monster.MagmaCube s2546M; private static int s2546At = -1;
     /** Stage 2546 (counted run 1 on 091b9554 12-16 21:36:15-21:37:07: out of portal #8 with his diamond set on his pile 21 off, 62 s on its clock, a large magma cube between: "fight.flee (Magma Cube 7, health 20, armor 5): fight ~1534 s (15 swings, ~15 HP of hits) ...; run ~200 s: run", two skytowers, the whole pile despawned with him 12-17 off). The pile marked his as it lands, its clock at 62 s, him 21 off, the cube between, armor 5, a sword and a shield, recover_drops his step: the run's price carries the pile it costs, and the fight wins. */
     static boolean st2546(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos o = new BlockPos(16700, 64, 9700), pile = o.offset(30, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2546M = null; }
-        if (t[0] > 1 && t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, pile}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2546M = null; s2546At = -1; }
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, pile}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 16) {
             for (int x = -5; x <= 40; x++) for (int z = -6; z <= 6; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
@@ -188,8 +188,7 @@ final class PileStages {
             c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
             c.teleportTo(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 0f, 0f); // (where he died: what lands here is his, once he's in the Nether)
         }
-        if (t[0] == 18) {
-            check(c.level() == nl, "setup: not in the Nether");
+        if (s2546At < 0 && t[0] >= 18 && c.level() == nl && (nl.isPositionEntityTicking(pile) || t[0] >= 240)) { s2546At = t[0]; // (his pile drops once its cell ticks, as 1875's: a pile in a chunk not yet ticking read no clock in a batch)
             java.util.List<ItemEntity> fell = new java.util.ArrayList<>();
             for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.NETHERRACK, 67)}) { var e = new ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, it, 0, 0, 0); e.setPickUpDelay(40); nl.addFreshEntity(e); fell.add(e); }
             com.claudemod.director.ClaudeLife.markOwnDrops(c);
@@ -201,7 +200,7 @@ final class PileStages {
             c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
             s2546M = EntityType.MAGMA_CUBE.create(nl); s2546M.setSize(4, true); s2546M.moveTo(o.getX() + 16.5, o.getY(), o.getZ() + 0.5, 90, 0); s2546M.setNoAi(true); s2546M.setPersistenceRequired(); nl.addFreshEntity(s2546M); com.claudemod.entity.life.Perception.noteSeenTest(c, s2546M);
         }
-        if (t[0] != 24) return true;
+        if (s2546At < 0 || t[0] != s2546At + 6) return true;
         c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.Perception.noteSeenTest(c, s2546M);
         var p = com.claudemod.entity.life.Clocks.pile(c, nl); String clock = p == null ? "none" : p.stacks() + " stacks, " + p.left() / 20 + " s left, ticking " + p.ticking();
         String r = c.work.fleeOddsForTest(s2546M);

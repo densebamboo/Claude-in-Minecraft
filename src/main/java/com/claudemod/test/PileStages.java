@@ -20,6 +20,7 @@ final class PileStages {
     private PileStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
+            case 748: return st748(stage, t, c, h, level, mock);
             case 2530: return st2530(stage, t, c, h, level, mock);
             case 2543: return st2543(stage, t, c, h, level, mock);
             case 2544: return st2544(stage, t, c, h, level, mock);
@@ -244,4 +245,36 @@ final class PileStages {
         return true;
     }
     private static int freeSlots(ClaudeEntity c) { int n = 0; for (var st : c.getInventory().items) if (st.isEmpty()) n++; return n; }
+    private static int s748Hit = -1, s748Phase; private static net.minecraft.world.entity.monster.Zombie s748Z;
+    /** Stage 748: hit on the run back to his pile out of his armor (World 17 20:51: "fighting back: Piglin" ungeared, the pile 80 off, dead; the user: "avoiding combat altogether until you get suited with your pickups"): away, no fight; in armor, the fight as ever. Out of the test arena under open sky, the pile 80 off on the ground as World 17's: in the arena he read as under the ground, his trip to the pile priced as the way out of the ground (WaysOut, ~235 s each way for 80 blocks; 300 off and 128 up in the air before that, ~5812 s), the pile passed over in every run against ~240 s of iron, and the run-or-fight check passed only by when it looked (D2D 12-17). */
+    static boolean st748(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = new BlockPos(53400, 80, 45400), pile = me.offset(80, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(me), 2, me); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 2, pile); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.DeathLog.reset(c); s748Phase = 0; s748Hit = -1; if (s748Z != null) s748Z.discard(); s748Z = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 10 || t[0] == 200) {
+            for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -1, -8), me.offset(96, -1, 8))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, 0, -8), me.offset(96, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(120))) m.discard();
+            if (t[0] == 10) { var fell = new java.util.ArrayList<ItemEntity>(); fell.add(new ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(Items.IRON_CHESTPLATE))); fell.add(new ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(Items.IRON_SWORD))); com.claudemod.entity.life.DeathLog.died(c, level, pile, fell); for (var it : fell) { it.setPickUpDelay(40); level.addFreshEntity(it); } } /* (the pile on the ground, as his death leaves it: recorded only, its loaded spot read "gone (nothing left there)" 5 s in) */
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.setItemSlot(EquipmentSlot.CHEST, t[0] == 200 ? new ItemStack(Items.IRON_CHESTPLATE) : ItemStack.EMPTY);
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1); level.setDayTime(6000); // (on his way back to the pile 80 off)
+            s748Z = EntityType.ZOMBIE.create(level); s748Z.moveTo(me.getX() + 2.5, me.getY(), me.getZ() + 0.5, 90, 0); s748Z.setPersistenceRequired(); level.addFreshEntity(s748Z); s748Z.setTarget(c); s748Hit = -1; s748Phase = t[0] == 10 ? 1 : 2;
+        }
+        if (t[0] > 10 && s748Phase > 0) {
+            level.setDayTime(6000); if (s748Z.isAlive() && s748Z.getTarget() != c) s748Z.setTarget(c);
+            if (s748Hit < 0 && c.getHealth() < 20) s748Hit = t[0];
+            if (s748Phase == 2 && s748Hit < 0 && !s748Z.isAlive()) s748Hit = t[0] - 10; // (in his chestplate he met it and it died before it hit him: the fight as ever)
+            if (s748Hit > 0 && t[0] == s748Hit + 10) {
+                boolean fled = c.currentTask instanceof Task.Flee, fought = c.currentTask instanceof Task.Attack;
+                if (s748Phase == 1) { check(fled && !fought, "hit on the run back to his pile out of his armor: " + (fought ? "fighting back" : "doing " + c.currentTask) + ", not away from it (" + com.claudemod.entity.life.MindLog.lastAbout("[Claude deaths] next") + ")"); s748Z.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s748Phase = 0; }
+                else { check(fought || !s748Z.isAlive(), "hit in his iron chestplate on the run back: not the fight as ever (doing " + c.currentTask + ")"); /* (killed inside the 10 ticks is the fight too) */ s748Z.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; com.claudemod.entity.life.DeathLog.reset(c); c.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+                    for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -1, -8), me.offset(96, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+                    pass(stage, t, "hit on the run back to his pile: out of his armor, away from it; in his chestplate, the fight"); }
+            }
+            check(t[0] < 600, "the zombie never hit him (phase " + s748Phase + ")");
+        }
+        return true;
+    }
 }

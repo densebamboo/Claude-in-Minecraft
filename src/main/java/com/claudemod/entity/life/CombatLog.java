@@ -226,8 +226,32 @@ public final class CombatLog {
         return m;
     }
     private static void addHits(Map<String, int[]> m, String key, int its, int his) { if (his > 0) { int[] v = m.computeIfAbsent(key, k -> new int[2]); v[0] += its; v[1] += his; } }
+    private static final Map<UUID, Map<String, int[]>> BLASTS = new HashMap<>(); // his creeper fights, shield in hand or not: {fights with a creeper in them, ones he took its blast in, the HP those blasts took (a death: the health he had), in hundredths}
+    /** The chance a fight with a creeper in it ends in its blast on him, as his fights have gone, the shield in his hand or not (the last 200 fights in combat.jsonl and each closed since; a blast: blast damage taken, or dead to one). NaN under fight.record_min_creeper_fights of them. Its weights (creeper.blast_chance_armed 0.45) are from 11-05..11-09, before his fuse-clock moves (CreeperDefuse, 12-12): Worlds 19-21 since, a sword and the shield 4 blasts in 125 fights and no death, a sword and no shield 10 in 36 and a death; a lone one at 20 HP with a diamond sword and shield read "fight ~814 s" (D2D 12-17). */
+    public static double blastChance(ClaudeEntity g, boolean shield) {
+        int[] v = BLASTS.computeIfAbsent(g.getUUID(), k -> seedBlasts(g)).get(shield ? "shield" : "bare");
+        return v == null || v[0] < w("fight.record_min_creeper_fights", 10) ? Double.NaN : (v[1] + 1.0) / (v[0] + 2.0); // (one more of each: none in 37 is no certainty)
+    }
+    /** The HP a blast that got him took, on average, the shield in his hand or not; NaN with none on record. With the shield up it takes nearly all: Worlds 19-21, every one 0.3-1.4 HP; with none 0.6-13 HP in armor, and both deaths at armor 0. */
+    public static double blastHp(ClaudeEntity g, boolean shield) {
+        int[] v = BLASTS.computeIfAbsent(g.getUUID(), k -> seedBlasts(g)).get(shield ? "shield" : "bare");
+        return v == null || v[1] == 0 ? Double.NaN : v[2] / 100.0 / v[1];
+    }
+    /** (tests) his creeper record, shield in hand or not, set as given */
+    public static void blastsForTest(ClaudeEntity g, boolean shield, int fights, int blasts, double hp) { BLASTS.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(shield ? "shield" : "bare", new int[] {fights, blasts, (int) Math.round(hp * 100)}); }
+    private static Map<String, int[]> seedBlasts(ClaudeEntity g) {
+        Map<String, int[]> m = new HashMap<>();
+        try { var p = g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
+            if (p != null && java.nio.file.Files.exists(p)) { var lines = java.nio.file.Files.readAllLines(p); java.util.regex.Pattern bl = java.util.regex.Pattern.compile("\"blastHp\":([0-9.]+)"), h0 = java.util.regex.Pattern.compile("\"hp0\":([0-9.]+)");
+                for (int i = Math.max(0, lines.size() - 200); i < lines.size(); i++) { String l = lines.get(i); if (!l.contains("\"type\":\"creeper\"")) continue; var mb = bl.matcher(l); var mh = h0.matcher(l); double hp = mb.find() ? Double.parseDouble(mb.group(1)) : 0;
+                    if (l.contains("died to explosion") && mh.find()) hp = Math.max(hp, Double.parseDouble(mh.group(1))); addBlast(m, l.contains("\"offhand\":\"shield\"") ? "shield" : "bare", hp); } } }
+        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his creeper record from combat.jsonl: {}", e.toString()); }
+        ClaudeMod.LOGGER.info("[Claude combat] his creeper record (fights its blast got him in / fights with one): {} (CombatLog.blastChance)", m.isEmpty() ? "none" : String.join(", ", m.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e -> e.getKey() + " " + e.getValue()[1] + "/" + e.getValue()[0] + String.format(" (%.1f HP)", e.getValue()[2] / 100.0)).toList()));
+        return m;
+    }
+    private static void addBlast(Map<String, int[]> m, String key, double hp) { int[] v = m.computeIfAbsent(key, k -> new int[3]); v[0]++; if (hp > 0) { v[1]++; v[2] += (int) Math.round(hp * 100); } }
     /** (tests) his hit record read again from combat.jsonl at the next ask */
-    public static void forgetHitsForTest(ClaudeEntity g) { HITS.remove(g.getUUID()); }
+    public static void forgetHitsForTest(ClaudeEntity g) { HITS.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
     static void close(ClaudeEntity g, Fight f, String died) {
         OPEN.remove(g.getUUID()); if (CUR == f) CUR = null;
         if (f.swings >= 3 && f.attackTicks > 0) { double one = Math.min(8, f.attackTicks / 20.0 / f.swings); Double was = PACE.get(g.getUUID()); PACE.put(g.getUUID(), was == null || was.isNaN() ? one : was * 0.8 + one * 0.2); } // (this fight's pace into his running mean)
@@ -252,7 +276,7 @@ public final class CombatLog {
         if (!f.foeHurtBy.isEmpty()) rev.add("its other hurts: " + String.join(", ", f.foeHurtBy.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         if (!f.moves.isEmpty()) rev.add(0, "moves: " + String.join(", ", f.moves.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         ClaudeMod.LOGGER.info("[Claude combat review] fight #{} ({}): {} (CombatLog.review)", f.n, outcome, rev.isEmpty() ? "nothing an expert would have done better" : String.join(" | ", rev));
-        Map<String, int[]> hm = HITS.get(g.getUUID()); if (hm != null) for (Foe o : f.foes.values()) addHits(hm, o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); // (this fight into his hit record, as the line below writes it)
+        Map<String, int[]> hm = HITS.get(g.getUUID()); if (hm != null) for (Foe o : f.foes.values()) addHits(hm, o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); Map<String, int[]> bm = BLASTS.get(g.getUUID()); if (bm != null && f.foes.values().stream().anyMatch(o -> o.type.equals("creeper"))) addBlast(bm, f.offhand.equals("shield") ? "shield" : "bare", died != null && died.contains("explosion") ? Math.max(f.blastHp, f.hp0) : f.blastHp); // (this fight into his hit record, as the line below writes it)
         try {
             var p = g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
             java.nio.file.Files.createDirectories(p.getParent());

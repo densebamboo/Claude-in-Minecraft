@@ -21,6 +21,7 @@ final class PathStages {
             case 2573: return st2573(stage, t, c, h, level, mock);
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
+            case 2590: return st2590(stage, t, c, h, level, mock);
             case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
         }
@@ -242,6 +243,40 @@ final class PathStages {
         pass(stage, t, how); return true;
     }
     @SuppressWarnings("unchecked") private static java.util.Set<BlockPos> s2589Tried(ClaudeEntity c) { try { var fl = c.work.getClass().getDeclaredField("tunnelOut"); fl.setAccessible(true); var s0 = (java.util.Set<BlockPos>) fl.get(null); if (s0 == null) { s0 = new java.util.HashSet<>(); fl.set(null, s0); } return s0; } catch (Exception e) { check(false, "setup: WorkGoal.tunnelOut (" + e + ")"); return new java.util.HashSet<>(); } }
+    private static net.minecraft.world.entity.monster.Creeper s2590C;
+    /** Stage 2590 (D2D 12-17; rehearsal s1-ea5a, wip/reh-s1-ea5a.log 12:26:26: a lone creeper 6 off, health 20, armor 8, a diamond sword and the shield, "fight ~814 s (3 swings, ~9 HP of hits); run ~470 s": run, a detour and a shut-in; 12:29:00, a creeper 14 off counted into three zombies' and a spider's fight, "fight ~106 s" to "fight ~920 s ... run ~659 s": broken off, the run past them, 20 -> 8). The fight's blast chance was 0.45, his record of 11-05..11-09, before his fuse-clock moves; and behind his plug one creeper across it read "back among 1 ~1138 s": the count of creepers passed as the blasts expected. Here: him at 20 HP, armor 0, a diamond sword and the shield, his record of creeper fights as Worlds 19-21 have it with the shield in hand (125, a blast in 4, ~0.8 HP each), a lone creeper 5 off: the fight priced under the run, and the same creeper across his plug no reason to hold behind it. */
+    static boolean st2590(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(54800, 80, 47000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2590C != null) s2590C.discard(); s2590C = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2590C)) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.CombatLog.forgetHitsForTest(c);
+            try { com.claudemod.entity.life.CombatLog.class.getMethod("blastsForTest", ClaudeEntity.class, boolean.class, int.class, int.class, double.class).invoke(null, c, true, 125, 4, 3.2); } catch (ReflectiveOperationException e) { com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2590: no creeper record to set here ({}): its weights", e.toString()); } // (his record, Worlds 19-21: a sword and the shield, 4 blasts in 125 fights, 0.3-1.4 HP each)
+            return true; }
+        if (t[0] == 30) { s2590C = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2590C.moveTo(o.getX() + 5.5, o.getY(), o.getZ() + 0.5, 90, 0); s2590C.setNoAi(true); s2590C.setPersistenceRequired(); level.addFreshEntity(s2590C); s2590C.setTarget(c); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < 32) return true;
+        String flee = c.work.fleeOddsForTest(s2590C); // "run | ... | fight N run M"
+        String held; try { // his plug, the creeper shut out across it, him at 20 HP
+            set(c, "plugCells", new java.util.HashSet<>(java.util.List.of(o.offset(2, 0, 0), o.offset(2, 1, 0)))); set(c, "plugFrom", new java.util.ArrayList<>(java.util.List.of(s2590C.getUUID()))); set(c, "plugHoldFrom", -1);
+            var ph = c.work.getClass().getDeclaredMethod("plugHold", BlockPos.class); ph.setAccessible(true); Object m = ph.invoke(c.work, (BlockPos) null);
+            var why = c.work.getClass().getDeclaredField("plugHoldWhy"); why.setAccessible(true); held = m == null ? null : String.valueOf(why.get(c.work));
+        } catch (ReflectiveOperationException e) { held = "setup: " + e; }
+        set(c, "plugCells", null); set(c, "plugFrom", null); set(c, "plugHoldFrom", -1);
+        String how = "a lone creeper 5 off, health 20, armor 0, a diamond sword and the shield: fight.flee " + flee + "; behind his plug with it across: " + (held == null ? "no hold" : held);
+        s2590C.discard(); s2590C = null; c.work.forgetFight(); com.claudemod.entity.life.CombatLog.forgetHitsForTest(c); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(held == null || !held.startsWith("setup"), how);
+        check(flee.startsWith("fight"), "a lone creeper, a diamond sword and the shield in hand, his record of them in it: the fight priced over the run: " + how);
+        check(held == null, "behind his plug for one creeper, a diamond sword and the shield in hand: " + how);
+        pass(stage, t, how); return true;
+    }
     /** Stage 2579 (rehearsal s1-8bb4 on 8bb45866 05:27:13-40, the waterfall at 580, 13..20, -241: his way up the fall, then "Place 580, 19, -242", a flat bridge beside the column with only water under his feet and no block round the cell: "couldn't place at 580, 19, -242: nothing to place it against", NO_FACE; D2D 12-17). The planner's flat put took "the block he stands on" as its face, and swimming he stands on nothing. Here: him at the top of a water column walled in glass on three sides, his goal over a 2-wide gap on a stone ledge; every put in his plan has a real face: a solid block beside it in the world, or a put of the plan's own before it. */
     static boolean st2579(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(53600, 90, 45600), goal = o.offset(0, 0, 4), lo = o.offset(-4, -12, -4), hi = o.offset(4, 4, 8);

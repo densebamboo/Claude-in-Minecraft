@@ -140,8 +140,10 @@ public final class Decide {
     public static boolean canEndFight(ClaudeEntity g) { return com.claudemod.entity.goals.WorkGoal.weaponDamage(com.claudemod.entity.goals.WorkGoal.bestWeapon(g)) >= w("fight.armed_hit", 4) || com.claudemod.director.Kit.buildingBlocks(g) >= w("cover.wall_blocks", 6); }
     /** caveS said: "~N s" and what decided it. */
     public static String caveSaid(ClaudeEntity g, double s) { return "~" + Math.round(s) + " s (armor " + g.getArmorValue() + (canEndFight(g) ? ", a fight he can end" : ", unarmed and no blocks: nothing ends a fight there") + ")"; }
-    public static double blastS(ClaudeEntity g, double lamC) {
-        double blast = throughArmor(g, w("creeper.blast_hp", 22)), h = g.getHealth();
+    public static double blastS(ClaudeEntity g, double lamC) { return blastS(g, lamC, throughArmor(g, w("creeper.blast_hp", 22))); }
+    /** The same with the blast's HP on him given (his shield up takes most of it: CombatLog.blastHp). */
+    public static double blastS(ClaudeEntity g, double lamC, double blast) {
+        double h = g.getHealth();
         double cost = blast >= h ? deathS(g) : h - blast < w("danger.min_hp_left", 4) ? w("danger.under_floor_s", 300) : 0;
         return atLeast(lamC, 1) * cost;
     }

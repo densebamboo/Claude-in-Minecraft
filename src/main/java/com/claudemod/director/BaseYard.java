@@ -313,9 +313,9 @@ public final class BaseYard {
             strays.add(q0.immutable());
         }
         // the yard: columns round his house (12 out) not under any build of his; a column lower than most of the ground round it is a hole he (or a creeper, a fall) left
-        Set<Long> built = new HashSet<>(); for (BlockPos k : ClaudeLife.layoutKeep(g, level, h.centre(), "yard")) built.add(BlockPos.asLong(k.getX(), 0, k.getZ()));
+        Set<Long> built = new HashSet<>(); for (BlockPos k : ClaudeLife.layoutKeep(g, level, h.centre(), "house")) /* (his other builds; his house's own cells are touches() above: its eaves blanked the ring against his walls, r2e-1's shaft by his door never read) */ built.add(BlockPos.asLong(k.getX(), 0, k.getZ()));
         int deep = (int) Weights.w("yard.hole_depth", 8);
-        java.util.function.IntBinaryOperator topAt = (x, z) -> { for (int y = y0 + 4; y >= y0 - 6; y--) { BlockPos p = new BlockPos(x, y, z); if (h.touches(p) || com.claudemod.entity.life.TempLedger.has(g, p)) continue; BlockState s = level.getBlockState(p); if (!s.getFluidState().isEmpty()) return Integer.MIN_VALUE; if (!s.getCollisionShape(level, p).isEmpty() && (ground(s) || !s.is(BlockTags.LEAVES))) return y; } return y0 - 1 - (int) Weights.w("yard.shaft_cap", 3); }; // (his house's own cells and his temporary blocks are no ground; nothing solid down to 6 under: a shaft's mouth or a deep pit, capped 3 deep from the top, the cells under it past his reach from the rim)
+        java.util.function.IntBinaryOperator topAt = (x, z) -> { for (int y = y0 + 4; y >= y0 - 6; y--) { BlockPos p = new BlockPos(x, y, z); if (h.touches(p) && y <= y0) return y0 - 1; /* (his house's wall and floor: ground level there, so a hole hugging his wall reads as one; r2e-1 12-16, his shaft beside his door) */ if (h.touches(p) || com.claudemod.entity.life.TempLedger.has(g, p)) continue; BlockState s = level.getBlockState(p); if (!s.getFluidState().isEmpty()) return Integer.MIN_VALUE; if (!s.getCollisionShape(level, p).isEmpty() && (ground(s) || !s.is(BlockTags.LEAVES))) return y; } return y0 - 1 - (int) Weights.w("yard.shaft_cap", 3); }; // (his house's own cells and his temporary blocks are no ground; nothing solid down to 6 under: a shaft's mouth or a deep pit, capped 3 deep from the top, the cells under it past his reach from the rim)
         if (!building) for (int x = b[0] - 12; x <= b[2] + 12; x++) for (int z = b[1] - 12; z <= b[3] + 12; z++) {
             if (h.touches(new BlockPos(x, y0 - 1, z)) || h.touches(new BlockPos(x, y0, z)) || built.contains(BlockPos.asLong(x, 0, z))) continue; // (his house's own floor and walls; under its eaves is yard: World 21's holes 2 out of his door were in the ring this used to skip)
             int t = topAt.applyAsInt(x, z); if (t == Integer.MIN_VALUE || t > y0) continue;
@@ -335,6 +335,31 @@ public final class BaseYard {
         }
         List<BlockPos> litter = building ? List.of() : com.claudemod.entity.life.TempLedger.standing(g, level, p -> off(b, p) <= 12 && !h.touches(p)); // (his temporary blocks in his yard: a pillar, a bridge, a step; World 21's dirt pillar stood 15 h by his door)
         return new Walk(strays, holes, stations, litter);
+    }
+    private static final Map<UUID, Integer> leftYardAt = new HashMap<>();
+    /**
+     * Setting off from his yard (a walk that ends 24+ out, from within 12 of his house): the holes by his house (3 out of it) filled first, priced
+     * as his yard's tidy prices a hole cell; the rest of his yard waits for a calm moment and his piles. A pile whose clock runs here comes first;
+     * one in the other world is frozen while he's here. Rehearsal r2e-1 12-16 16:37:48: off for #7 with the shaft he came up by beside his door
+     * and the pit he fell in after his table open (his cobblestone out of it taken up by his ledger: a third hole). Whether he set it going.
+     */
+    public static boolean leavingYard(ClaudeEntity g, ServerLevel level) {
+        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || !(h.built || h.shellStands(level)) || h.offBox(g.blockPosition()) > 12 || !g.onGround() || g.planning || g.holdingNight() || g.holdingCover() || g.commandActive) return false;
+        Task.GoTo go = g.currentTask instanceof Task.GoTo c0 ? c0 : g.currentTask == null && g.tasks.peek() instanceof Task.GoTo n ? n : null; if (go == null) return false;
+        BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
+        if (h.offBox(dest) <= 24 || g.tasks.stream().anyMatch(k -> k instanceof Task.Break || k instanceof Task.Place)) return false; // (not leaving; or a take-up or a put of his own first: his ledger's, his yard's)
+        int last = leftYardAt.getOrDefault(g.getUUID(), -100000); if (g.tickCount >= last && g.tickCount - last < 20 * 30) return false; // (left them a moment ago: asked again in 30 s)
+        if (com.claudemod.entity.life.DeathLog.ticking(g, level) != null || ClaudeLife.nightJobNo(g, level, h.centre()) != null || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty()) return false;
+        List<BlockPos> by = new ArrayList<>(); for (BlockPos p : walk(g, level, null).holes()) if (h.offBox(p) <= 3 && !com.claudemod.entity.life.TempLedger.has(g, p)) by.add(p);
+        if (by.isEmpty()) return false;
+        boolean run = ClaudeLife.safehouseRun(g); double now = by.size() * Weights.w("yard.fill_s", 1.0) * (run ? Weights.w("yard.run_time_x", 2) : 1), leave = by.size() * Weights.w("yard.hole_cell_s", 20);
+        var fix = Decide.Option.of("fill them now", now, by.size() + " hole cell(s) by his house" + (run ? ", on a timed run" : "")); var later = Decide.Option.of("leave them", leave, "holes by his house he falls in coming home");
+        if (Decide.choose(g, "yard.leaving", "setting off for " + dest.toShortString() + " from his yard", true, List.of(fix, later)) != fix) { leftYardAt.put(g.getUUID(), g.tickCount); return false; } // (a fill set going holds the next ask by its own puts in his queue)
+        Task cur = g.currentTask instanceof Task.GoTo ? g.currentTask : null; List<Task> rest = new ArrayList<>(g.tasks); g.tasks.clear(); if (cur != null) ClaudeLife.dropCurrent(g);
+        boolean set = fillHoles(g, level, by);
+        if (cur != null) g.tasks.add(cur); g.tasks.addAll(rest);
+        if (set) ClaudeMod.LOGGER.info("[Claude life] setting off for {} from his yard: {} hole cell(s) by his house filled first ({}) (BaseYard.leavingYard)", dest.toShortString(), by.size(), by.get(0).toShortString());
+        return set;
     }
     /** The stray blocks in his house up, a dozen a round, from the bottom (what stands on them first is above). */
     static boolean takeUp(ClaudeEntity g, ServerLevel level, List<BlockPos> strays) {

@@ -614,9 +614,12 @@ public final class TempLedger {
             said.append(", his things at ").append(d.at.toShortString()).append(" with ").append(Math.round(left)).append(" s on their clock, ~").append(Math.round(lg.s())).append(" s off: ~").append(Math.round(c)).append(" s of them for these ~").append(Math.round(takeS)).append(" s"); }
         return cost;
     }
+    /** What leaving them costs: each block's litter, and one standing up in the open (nothing over it, open on 2+ sides: no hole it fills) what it costs his run's clean bar, the user's "nothing of his showing" (rehearsal s1-ea5a 12:22:17: a 2-block fight tower's stub left by night at ~30 s against ~112 s to take it up; stage 2594). Dear to fetch, it stays on his ledger: again when he passes, or the leave-the-area take-up. */
+    static double litterS(ServerLevel level, java.util.Collection<Entry> batch) { return Weights.w("tidy.litter_s", 15) * batch.size() + (batch.stream().anyMatch(e -> inOpen(level, e.pos)) ? Weights.w("tidy.open_litter_s", 900) : 0); }
+    static boolean inOpen(ServerLevel level, BlockPos p) { if (!level.canSeeSky(p.above())) return false; int open = 0; for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).getCollisionShape(level, p.relative(d)).isEmpty()) open++; return open >= 2; }
     /** His blocks wait while a pile of his is on its clock and the seconds they'd take cost more of it than they are litter till the way back: left for a minute, one line. */
     static boolean pileFirst(ClaudeEntity g, ServerLevel level, java.util.Collection<Entry> batch, String when, String where) {
-        StringBuilder cs = new StringBuilder(); double clock = pileClockS(g, level, 1 + batch.size() * Weights.w("tidy.way_dig_s", 0.75), cs), litter = Weights.w("tidy.litter_s", 15) * batch.size();
+        StringBuilder cs = new StringBuilder(); double clock = pileClockS(g, level, 1 + batch.size() * Weights.w("tidy.way_dig_s", 0.75), cs), litter = litterS(level, batch);
         if (clock <= litter) return false;
         for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60;
         ClaudeMod.LOGGER.info("[Claude temp] {}: {} of his temporary blocks left standing for now{}, against ~{} s of litter; weighed again in a minute (TempLedger.{})", when, batch.size(), cs, Math.round(litter), where);
@@ -685,7 +688,7 @@ public final class TempLedger {
           int light = 0; for (Direction d : Direction.values()) { BlockPos n = at.relative(d); if (level.getBlockState(n).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(n)); }
           if (light < 8) { double cave = Decide.caveS(g, at, walk, walk / 2); take += cave; risk += ", dark there (light " + light + ") " + Decide.caveSaid(g, cave); }
           double pts = 0; for (Entry e : batch) pts += com.claudemod.director.ClaudeLife.worthEach(new net.minecraft.world.item.ItemStack(level.getBlockState(e.pos).getBlock().asItem()));
-          double leave = pts * Weights.w("recovery.trip_s_per_point", 3) + Weights.w("tidy.litter_s", 15) * batch.size();
+          boolean open = batch.stream().anyMatch(e -> inOpen(level, e.pos)); double leave = pts * Weights.w("recovery.trip_s_per_point", 3) + litterS(level, batch);
           String dug = "";
           { var nav0 = g.getNavigation().createPath(at, 1); // no plain walk to them: the way he would make, priced as made, its new holes litter of their own (live 13:40:30 11-13 at -147,16,-629: "~5 s, 14 blocks" for 2 cobbles, the way made 18 digs through rock and his mine's wall, and its cuts looped ~40 min; stage 1339)
             if (nav0 == null || !nav0.canReach()) {
@@ -699,7 +702,7 @@ public final class TempLedger {
           { int cost = 0; for (Entry e : batch) if (e.costS > cost && e.costFrom != null && e.costFrom.distSqr(me) <= 8 * 8) cost = e.costS; // his last go at them from here, over with them still up: what it cost is their price from here (shortcut: however long ago; age it when a run shows a stale record keeping a pile up)
             if (cost > take) { take = cost; risk += ", his last go at them from here took " + cost + " s and left them up: priced at that"; } }
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
-          var later = Decide.Option.of("leave them for now", leave, "their worth and the litter; weighed again in a minute");
+          var later = Decide.Option.of("leave them for now", leave, "their worth and the litter" + (open ? ", one of them up in the open: what it costs his run's clean bar" : "") + "; weighed again in a minute");
           if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; }
           for (Entry e : batch) { e.fetchS = (int) Math.ceil(take); e.leaveS = (int) Math.ceil(leave); e.fetchFrom = me.immutable(); } } // (what this go and leaving them were priced at: the go's clock, tick)
         if (onWalk) { if (g.currentTask instanceof Task.GoTo go) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (the walk again once they're up)

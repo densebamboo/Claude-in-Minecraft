@@ -142,7 +142,7 @@ public final class ClaudeLife {
 
         // Work through the current plan one step at a time; each step reports how it went.
         if (!g.skillQueue.isEmpty()) {
-            if (home && g.tickCount - g.attempts.counters.getOrDefault("kitAsk", -100) >= 20) { g.attempts.counters.put("kitAsk", g.tickCount); ironPiecemeal(g, (ServerLevel) g.level()); } // (a step's start, where the last one left him: a piece his rule wants goes in front of the next step and is made there, not queued behind a long one to come up wherever that ends. Rehearsal 12-17 s1-904b: the crafts at his table done at 10:21:41.6, recover_drops started 0.2 s on, and the rule's own 5 s tick 1.1 s later queued the diamond pickaxe behind enter_portal; stage 2586)
+            if (home) ironPiecemeal(g, (ServerLevel) g.level()); // (each step's start, no clock on it: a clock kept the ask from the step that started 0.2 s after the last, stage 2586 in a batch) (a step's start, where the last one left him: a piece his rule wants goes in front of the next step and is made there, not queued behind a long one to come up wherever that ends. Rehearsal 12-17 s1-904b: the crafts at his table done at 10:21:41.6, recover_drops started 0.2 s on, and the rule's own 5 s tick 1.1 s later queued the diamond pickaxe behind enter_portal; stage 2586)
             Skills.Step step = g.skillQueue.poll();
             if (emptyGather(g, step)) return;
             String failKey = step.skill() + (step.target().isBlank() ? "" : " " + step.target()); // per skill AND target: a beef hunt that failed must not skip the next log run
@@ -10866,7 +10866,7 @@ public final class ClaudeLife {
         if (g.commandActive || g.lastStep == null || !g.lastStep.skill().equals("enter_portal")) return;
         if (!upTop(g, level)) { g.attempts.counters.put("runUnder", g.tickCount); return; }
         if (g.tickCount - g.attempts.counters.getOrDefault("runUnder", -100000) > 40) return; // (just up out of it)
-        if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Shaft) { g.attempts.counters.put("runUnder", g.tickCount); return; }
+        if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Shaft || g.tasks.stream().anyMatch(x -> x instanceof Task.Shaft)) { g.attempts.counters.put("runUnder", g.tickCount); return; } // (his shaft still on its way up, whichever of its steps is in hand: at sea level 3 under the land a Pillar of it was, and the shaft went with the rest, its top left open in the grass; rehearsal s1-ea5a 12:11:04, stage 2592)
         String r = gearFirst(g, level, g.lastStep, false); if (r == null) return;
         int n = g.tasks.size(); clearTasks(g); g.dropCurrent = true;
         ClaudeMod.LOGGER.info("[Claude life] up out of the ground at {} on the run to his pile: {} ({} task(s) set aside) (ClaudeLife.runNeedsUpTop)", g.blockPosition().toShortString(), r, n);

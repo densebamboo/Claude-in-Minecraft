@@ -22,6 +22,7 @@ final class PathStages {
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
             case 2590: return st2590(stage, t, c, h, level, mock);
+            case 2605: return st2605(stage, t, c, h, level, mock);
             case 2604: return st2604(stage, t, c, h, level, mock);
             case 2603: return st2603(stage, t, c, h, level, mock);
             case 2595: return st2595(stage, t, c, h, level, mock);
@@ -378,6 +379,36 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(String.join("; ", said).contains("his bed 60 off") || String.join("; ", said).contains("his bed 6"), "setup: his bed not among the night's spots: " + how);
         check(!"carry on out here".equals(pick[0]), "the night out at armor 8 with 1 meal priced at nothing, his bed 60 off: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static final net.minecraft.world.entity.Mob[] s2605M = new net.minecraft.world.entity.Mob[4];
+    /** Stage 2605 (D2D 12-17, rehearsal s1-5c1c on 5c1c4202, wip/reh-s1-5c1c.log 13:40:28, at night on the land by his way down: "fight.flee (4 on him (Spider 5, Creeper 5 (asked for), Spider 6, Witch 10), health 20, armor 8): fight ~2990 s (13 swings, ~28 HP of hits); run ~348 s (~7 HP getting away ...): run", her poison 20 -> 15 on the run, the spiders on him after it). The fight killed them nearest first, the witch last, her throws over all 13 swings; an experienced player goes for her first. Here: the same four (noAi, known to him), 20 HP, armor 8, a diamond sword and the shield: her throws counted till she's dead. */
+    static boolean st2605(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(56800, 80, 49000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (int k = 0; k < 4; k++) { if (s2605M[k] != null) s2605M[k].discard(); s2605M[k] = null; } }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> java.util.Arrays.stream(s2605M).noneMatch(x -> x == m))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); // (armor 8, as live)
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            return true; }
+        if (t[0] == 30) { var types = new net.minecraft.world.entity.EntityType<?>[] {net.minecraft.world.entity.EntityType.SPIDER, net.minecraft.world.entity.EntityType.CREEPER, net.minecraft.world.entity.EntityType.SPIDER, net.minecraft.world.entity.EntityType.WITCH}; double[] d = {5, 5, 6, 9.5}, a = {0, 1.2, 2.4, 3.6};
+            for (int k = 0; k < 4; k++) { var m = (net.minecraft.world.entity.Mob) types[k].create(level); m.moveTo(o.getX() + 0.5 + d[k] * Math.cos(a[k]), o.getY(), o.getZ() + 0.5 + d[k] * Math.sin(a[k]), 0, 0); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, m); s2605M[k] = m; }
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < 32) { for (var m : s2605M) if (m != null) com.claudemod.entity.life.Perception.noteHeardTest(c, m); return true; }
+        c.setHealth(20); String said = c.work.fleeOddsForTest(s2605M[1]);
+        var mf = java.util.regex.Pattern.compile("fight ~(\\d+) s \\(kill in (\\d+), ~(\\d+) HP of hits").matcher(said); int fightS = -1, hp = -1; if (mf.find()) { fightS = Integer.parseInt(mf.group(1)); hp = Integer.parseInt(mf.group(3)); }
+        String how = "two spiders 5 and 6 off, a creeper 5 off, a witch 9.5 off, 20 HP, armor 8, a diamond sword and the shield: " + said;
+        for (int k = 0; k < 4; k++) { if (s2605M[k] != null) s2605M[k].discard(); s2605M[k] = null; } c.work.forgetFight(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(said.contains("4 on him") && hp >= 0, "setup: the four not priced together: " + how);
+        check(said.contains("counted Witch"), "the witch killed last, her throws over the whole fight (~" + hp + " HP of hits): " + how);
+        check(said.startsWith("fight"), "the fight with the witch first not priced under the run: " + how);
         pass(stage, t, how); return true;
     }
     /** Stage 2579 (rehearsal s1-8bb4 on 8bb45866 05:27:13-40, the waterfall at 580, 13..20, -241: his way up the fall, then "Place 580, 19, -242", a flat bridge beside the column with only water under his feet and no block round the cell: "couldn't place at 580, 19, -242: nothing to place it against", NO_FACE; D2D 12-17). The planner's flat put took "the block he stands on" as its face, and swimming he stands on nothing. Here: him at the top of a water column walled in glass on three sides, his goal over a 2-wide gap on a stone ledge; every put in his plan has a real face: a solid block beside it in the world, or a put of the plan's own before it. */

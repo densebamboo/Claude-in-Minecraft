@@ -5906,14 +5906,16 @@ public class WorkGoal extends Goal {
             int lenD = dest == null ? len : Math.max(len, Math.min((int) w("cover.tunnel_max_blocks", 48), d.getAxis() == Direction.Axis.X ? (dest.getX() - feet.getX()) * d.getStepX() : (dest.getZ() - feet.getZ()) * d.getStepZ())); // (on toward where he's going while the rock lasts, not 16 and the rest left to the walker: it went up on the open top in the spawner's blazes' sight, 6 -> 0.75; stage 1970)
             for (int i = 1; i <= lenD && no == null && !stop; i++) {
                 if (dest != null && base.relative(d, i - 1).distSqr(dest) <= 4) break; // (there already)
-                String block = null; double digI = 0; int seenI = 0; // (this step's, counted only if the tunnel takes it: the step it stopped short of, a cave's open cell with no floor, priced "2 cells in their sight" on the way straight to his portal, stage 1970)
+                String block = null; double digI = 0; int seenI = 0; boolean openI = false; // (this step's, counted only if the tunnel takes it: the step it stopped short of, a cave's open cell with no floor, priced "2 cells in their sight" on the way straight to his portal, stage 1970)
                 for (BlockPos c : new BlockPos[] {base.relative(d, i), base.relative(d, i).above()}) {
                     BlockState st = lv.getBlockState(c);
                     if (!lv.getFluidState(c).isEmpty() || st.is(net.minecraft.world.level.block.Blocks.BEDROCK) || st.hasBlockEntity()) { block = "fluid or unbreakable " + i + " in"; break; }
                     float pr = st.getDestroyProgress(g, lv, c);
                     if (!st.getCollisionShape(lv, c).isEmpty()) { if (pr <= 0 || st.requiresCorrectToolForDrops() && g.inventory.find(x -> x.isCorrectToolForDrops(st)).isEmpty()) { block = st.getBlock().getName().getString() + " " + i + " in, past his tools"; break; } digI += digS(lv, c); } // (with his pick, not what's in his hand: 16 blocks were "~331 s digging" with the sword in it, rehearsed 12-15 13:12:15)
                     if (opensToThem(lv, c, base, d, depth, feet, near, dig + digI)) seenI++;
+                    if (i > len) for (Direction dd : Direction.values()) { BlockPos q = c.relative(dd); int along = d.getAxis() == Direction.Axis.X ? (q.getX() - base.getX()) * d.getStepX() : (q.getZ() - base.getZ()) * d.getStepZ(); boolean onLine = (d.getAxis() == Direction.Axis.X ? q.getZ() == base.getZ() : q.getX() == base.getX()) && along >= 1 && (q.getY() == base.getY() || q.getY() == base.getY() + 1); if (!onLine && dd != Direction.DOWN && lv.getBlockState(q).getCollisionShape(lv, q).isEmpty()) openI = true; }
                 }
+                if (block == null && openI) { stop = true; continue; } // (past his 16, on toward where he's going only while the rock lasts: where a step opens onto air the tunnel ends and the rest is his walk. Run on to 24 under his portal's room, its last cells read "2 in their sight" by a skeleton walled off in its own hollow, and the way to his portal priced ~1705 s: east instead, covers and tunnels 2 min at 2 HP; stage 769, 12-17)
                 if (block == null && lv.getBlockState(base.relative(d, i).below()).getCollisionShape(lv, base.relative(d, i).below()).isEmpty()) { block = "no floor " + i + " in (" + base.relative(d, i).below().toShortString() + ")"; }
                 if (block != null) { if (i - 1 >= least) stop = true; else no = block; } // (short of what stops it: still out of their reach and sight, if it's long enough to be)
                 else { n = i; dig += digI; seen += seenI; }

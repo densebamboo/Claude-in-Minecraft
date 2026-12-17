@@ -28,6 +28,7 @@ final class TripStages {
             case 2470: return st2470(stage, t, c, h, level, mock, false);
             case 2471: return st2470(stage, t, c, h, level, mock, true);
             case 2474: return st2474(stage, t, c, h, level, mock);
+            case 2560: return st2560(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -456,4 +457,39 @@ final class TripStages {
         pass(stage, t, why); return true;
     }
     private static int s74T0 = -1;
+
+    /** Stage 2560 (Day to Day 12-16, rehearsal s1-2370 on 2370ff02: out of #8 with 112 s on the big pile's clock, at 19:08:39 his walk to it turned a 13-row lava run into "a piece of highway, 4 wide with rails (80 blocks), kept" (ActionPath.crossingTasks), ~29 s of the clock; there with 25 s left, the helmet, shield and gold boots gone at 19:09:44): a 12-row lava pool, his pile on the far shore with 60 s on its clock, 128 cobble on him. The crossing on the clock is the line the walk needs, 2 wide: no 4-wide rows, no rails, no highway segment on record. */
+    private static boolean st2560(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        final int ox = 5800, oz = 5800; BlockPos me = new BlockPos(ox + 3, 70, oz), pile = new BlockPos(ox + 23, 70, oz);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.getInventory().clearContent(); s60T = -1; s60Go = -1; c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, me.getX() + 0.5, 95, me.getZ() + 0.5, 0, 0); c.setNoGravity(true); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] >= 10 && t[0] < 10 + 34) { int x = t[0] - 10 - 3; for (int z = -9; z <= 9; z++) for (int y = 60; y <= 82; y++) { boolean wall = Math.abs(z) == 9 || x == -3 || x == 30 || y == 82, shore = x <= 6 || x >= 19; // (stage 541's pool: lava x 7-18, shores at 69)
+            nl.setBlock(new BlockPos(ox + x, y, oz + z), wall ? Blocks.BEDROCK.defaultBlockState() : y <= 66 ? (shore ? Blocks.NETHERRACK : Blocks.LAVA).defaultBlockState() : y <= 69 && shore ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16); } }
+        if (t[0] == 50) { c.setNoGravity(false); c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.SHIELD), new ItemStack(Items.GOLDEN_BOOTS), new ItemStack(Items.DIAMOND_CHESTPLATE)}) { var it = new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, x); it.setDeltaMovement(0, 0, 0); it.setPickUpDelay(32767); it.lifespan = 20 * 60; nl.addFreshEntity(it); fell.add(it); } // (60 s on its clock: the walk across with the 2-wide line is ~15 s)
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, fell); s60Go = t[0]; } // (his run for it is DeathLog's "back for it now" and recover_drops' walk, as live; a GoTo of the stage's own was dropped by it mid-plan)
+        if (t[0] > 50) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(ox - 20, 0, oz - 20, ox + 50, 128, oz + 20))) m.discard();
+        if (s60Go > 0 && s60T < 0 && c.getX() >= ox + 19 && c.onGround()) s60T = t[0];
+        if (s60T > 0 && t[0] == s60T + 20 * 3 || t[0] == 50 + 20 * 90) {
+            int rows = 0, wide = 0, railed = 0, put = 0;
+            for (int x = 7; x <= 18; x++) { rows++; int n = 0; for (int z = -4; z <= 4; z++) if (!nl.getBlockState(new BlockPos(ox + x, 69, oz + z)).isAir() && nl.getFluidState(new BlockPos(ox + x, 69, oz + z)).isEmpty()) n++; if (n >= 3) wide++; put += n;
+                int r = 0; for (int z = -5; z <= 5; z++) if (nl.getBlockState(new BlockPos(ox + x, 70, oz + z)).is(Blocks.COBBLESTONE)) r++; if (r >= 2) railed++; }
+            var segs = com.claudemod.entity.life.PortalMap.net(c).segments;
+            String how = (s60T < 0 ? "not across in 90 s (at " + c.blockPosition().toShortString() + ", task " + c.currentTask + ")" : "across in " + (s60T - s60Go) / 20.0 + " s") + ": " + put + " blocks over the " + rows + " rows, " + wide + " rows 3+ wide, " + railed + " railed, " + (segs.isEmpty() ? "no segment on record" : "segment " + segs.get(0).describe()) + ", " + c.inventory.count(x -> x.is(Items.COBBLESTONE)) + " cobble left";
+            boolean noSeg = segs.isEmpty(); c.tasks.clear(); c.dropCurrent = true; c.getInventory().clearContent(); segs.clear(); com.claudemod.entity.life.DeathLog.reset(c);
+            for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pile).inflate(40))) it.discard();
+            home(c, h, level);
+            check(s60T > 0, "pile crossing: " + how);
+            check(wide == 0 && railed == 0, "pile crossing: a highway piece built on the pile's clock: " + how);
+            check(noSeg, "pile crossing: " + how);
+            check(s60T - s60Go <= 20 * 30, "pile crossing: slower than the 2-wide line takes (30 s): " + how);
+            pass(stage, t, how);
+        }
+        return true;
+    }
+    private static int s60T = -1, s60Go = -1;
 }

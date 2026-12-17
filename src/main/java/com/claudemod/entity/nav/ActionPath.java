@@ -516,6 +516,7 @@ public final class ActionPath {
         int need = rows * (width + 2) + 2;
         int keep = (int) com.claudemod.entity.life.Weights.w("crossing.block_reserve", 32); // (his last stone kept for the way on: death 77, live 13:57-14:01 11-10, 86 blocks gone in 2 min on 20-block crossings, then a bridge of oak logs over lava that burned under him; stage 1462)
         if (blocks < need + keep) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] a lava crossing of {} rows at {}: the highway's {} wide with rails needs {} blocks and {} kept for the way on, {} {} on him: 2 wide this time (ActionPath.crossingTasks)", rows, first.toShortString(), width, need, keep, blocks, com.claudemod.entity.life.Crafting.name(scaffold)); return false; }
+        if (!pieceOnClock(g, level, last, rows, width, need)) return false;
         int[] order = new int[width]; { int k = 0; order[k++] = 0; for (int o = 1; k < width; o++) { if (o <= hi && k < width) order[k++] = o; if (-o >= lo && k < width) order[k++] = -o; } } // (from his way outward: each block against the one before)
         String by = "ActionPath.crossing";
         for (int i = i0; i <= i1; i += 2) {
@@ -530,6 +531,26 @@ public final class ActionPath {
         com.claudemod.entity.life.PortalMap.addSegment(g, dim, a, b, d.getAxis(), width);
         com.claudemod.ClaudeMod.LOGGER.info("[Claude route] a lava crossing of {} rows {} from {}: a piece of highway, {} wide with rails{} ({} blocks), kept (ActionPath.crossingTasks)", rows, d.getName(), first.toShortString(), width, seg != null ? ", on the line of the segment " + seg.describe() : "", need);
         return true;
+    }
+
+    /**
+     * On his pile's clock the crossing's width is priced against it: the highway piece's blocks and the 2-wide line's, each in
+     * seconds of the clock, plus the pile's worth by the chance he's there after its clock ends (his arrival anywhere from the
+     * straight sprint to crossing.arrive_spread times it, past the crossing; TripPlan.price's model). The piece itself is laid
+     * on a pass with no clock running. Day to Day 12-16, rehearsal s1-2370: a 13-row piece, 80 blocks, ~29 s of a 112 s clock,
+     * there with 25 s left and three pieces gone at 19:09:44; stage 2560. True: the piece; no clock running: the piece, as before.
+     */
+    static boolean pieceOnClock(com.claudemod.entity.ClaudeEntity g, ServerLevel level, BlockPos last, int rows, int width, int need) {
+        var pile = com.claudemod.entity.life.DeathLog.ticking(g, level); if (pile == null) return true;
+        int left = Integer.MAX_VALUE; for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pile.at).inflate(8), i -> i.isAlive() && !g.isGift(i))) left = Math.min(left, com.claudemod.entity.life.Clocks.left(it));
+        if (left == Integer.MAX_VALUE) return true; // (nothing of it lying there: no clock to price against)
+        double putS = com.claudemod.entity.life.Weights.w("crossing.put_s", 0.4), worth = pile.runWorthS(g), lo = Math.sqrt(last.distSqr(pile.at)) / com.claudemod.entity.life.Decide.sprint(), hi = lo * com.claudemod.entity.life.Weights.w("crossing.arrive_spread", 2), lim = left / 20.0 - com.claudemod.entity.life.Weights.w("trip.pickup_s", 4); // (put_s: 80 blocks in ~29 s live, s1-2370 19:08:48-19:09:17)
+        java.util.function.DoubleUnaryOperator late = s -> hi + s <= lim ? 0 : lo + s >= lim ? 1 : (hi + s - lim) / Math.max(1e-6, hi - lo);
+        double lineS = 2 * rows * putS, pieceS = need * putS, pLine = late.applyAsDouble(lineS), pPiece = late.applyAsDouble(pieceS);
+        var pick = com.claudemod.entity.life.Decide.choose(g, "crossing.width", String.format("%d rows of lava, his pile at %s with %d s on its clock, worth ~%d s, ~%.0f-%.0f s on from the crossing", rows, pile.at.toShortString(), left / 20, (int) worth, lo, hi), true, java.util.List.of(
+            com.claudemod.entity.life.Decide.Option.of("the 2-wide line", lineS + pLine * worth, String.format("%d blocks ~%.0f s, a %.0f%% chance its clock ends first", 2 * rows, lineS, 100 * pLine)),
+            com.claudemod.entity.life.Decide.Option.of("a piece of highway, " + width + " wide with rails", pieceS + pPiece * worth, String.format("%d blocks ~%.0f s, a %.0f%% chance its clock ends first; laid on a pass with no clock running instead", need, pieceS, 100 * pPiece))));
+        return pick != null && pick.name().startsWith("a piece");
     }
 
     /** Lava in the cell or within 6 under it, nothing solid between: a bridge block there is over lava. */

@@ -22,6 +22,7 @@ final class PathStages {
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
             case 2590: return st2590(stage, t, c, h, level, mock);
+            case 2603: return st2603(stage, t, c, h, level, mock);
             case 2595: return st2595(stage, t, c, h, level, mock);
             case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
@@ -313,6 +314,42 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(flee.startsWith("fight"), "a lone creeper, a diamond sword and the shield, no record of his own: the fight priced over the run: " + how);
         check(own.equals("0.500"), "his own record outside the world not what was read: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static final net.minecraft.world.entity.monster.Spider[] s2603S = new net.minecraft.world.entity.monster.Spider[3];
+    /** Stage 2603 (D2D 12-17, rehearsal s1-5c1c on 5c1c4202, wip/reh-s1-5c1c.log 13:40:35-13:40:50, at night by his way down: "fight.flee (4 on him (Spider 4, Creeper 6 (asked for), Spider 7, Creeper 8), health 15, armor 8): fight ~89 s (12 swings, ~2 HP of hits)", then three spiders and two creepers on him: 7 spider bites landed while his shield faced the lit creepers, 15 -> 7. His record (spider|shield 9/107, spider|bare 13/63) priced each spider's bites over his swings on it alone, at the shield's rate; and the run from them as a break-off, though they ran him down ("Spider 14.9 -> 6.2 (-2.1 b/s, its pace 5.7)"). Here: three spiders on him, 15 HP, armor 8, a diamond sword and the shield, that record: the fight's bites counted all the while each is on him, the shield's rate for the one he faces; the run priced with them keeping his pace. */
+    static boolean st2603(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(55600, 80, 47800);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (int k = 0; k < 3; k++) { if (s2603S[k] != null) s2603S[k].discard(); s2603S[k] = null; } }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2603S[0] && m != s2603S[1] && m != s2603S[2])) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); // (armor 8, as live)
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(15); c.getFoodData().setFoodLevel(20);
+            return true; }
+        if (t[0] == 30) { for (int k = 0; k < 3; k++) { var sp = net.minecraft.world.entity.EntityType.SPIDER.create(level); double a = k * 2.1; sp.moveTo(o.getX() + 0.5 + (1.6 + k * 0.5) * Math.cos(a), o.getY(), o.getZ() + 0.5 + (1.6 + k * 0.5) * Math.sin(a), 0, 0); sp.setNoAi(true); sp.setPersistenceRequired(); level.addFreshEntity(sp); sp.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, sp); s2603S[k] = sp; } // (all three known to him: heard round him, as live)
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < 32) { for (var sp : s2603S) if (sp != null) com.claudemod.entity.life.Perception.noteHeardTest(c, sp); return true; }
+        c.setHealth(15); // his record of spiders, as live, put in this world's fight record and taken out after (the record is read from it)
+        var rec = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve("combat.jsonl"); byte[] was = null; String said = "", ff = "";
+        try { if (java.nio.file.Files.exists(rec)) was = java.nio.file.Files.readAllBytes(rec); else java.nio.file.Files.createDirectories(rec.getParent());
+            java.nio.file.Files.writeString(rec, "{\"n\":0,\"offhand\":\"shield\",\"foes\":[{\"type\":\"spider\",\"hitsOnHim\":9,\"hitsTaken\":107}]}\n{\"n\":1,\"offhand\":\"air\",\"foes\":[{\"type\":\"spider\",\"hitsOnHim\":13,\"hitsTaken\":63}]}\n", java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            com.claudemod.entity.life.CombatLog.forgetHitsForTest(c); said = c.work.fleeOddsForTest(s2603S[0]); ff = com.claudemod.entity.life.MindLog.lastAbout("[Claude decide] fight.flee");
+        } catch (java.io.IOException e) { said = "setup: " + e; }
+        finally { try { if (was != null) java.nio.file.Files.write(rec, was); else java.nio.file.Files.deleteIfExists(rec); } catch (java.io.IOException e) { } com.claudemod.entity.life.CombatLog.forgetHitsForTest(c); }
+        var mf = java.util.regex.Pattern.compile("~(\\d+) HP of hits").matcher(said); var mr = java.util.regex.Pattern.compile(" run (\\d+)$").matcher(said);
+        int fightHp = mf.find() ? Integer.parseInt(mf.group(1)) : -1, runS = mr.find() ? Integer.parseInt(mr.group(1)) : -1;
+        String how = "three spiders on him, 15 HP, armor 8, a diamond sword and the shield, his spider record (shield 9/107, none 13/63): " + said + "; " + (ff.length() > 220 ? ff.substring(0, 220) : ff);
+        for (int k = 0; k < 3; k++) { if (s2603S[k] != null) s2603S[k].discard(); s2603S[k] = null; } c.work.forgetFight(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(fightHp >= 0 && runS >= 0 && said.contains("3 on him"), "setup: the prices of the three not read: " + how);
+        check(fightHp >= 3, "three spiders on him priced at ~" + fightHp + " HP of bites, each over his swings on it alone at the shield's rate (his record over three at once: ~5): " + how);
+        check(runS >= 100, "the run from three spiders that keep his pace priced at ~" + runS + " s, as a break-off and the fight at full health after: " + how);
         pass(stage, t, how); return true;
     }
     /** Stage 2579 (rehearsal s1-8bb4 on 8bb45866 05:27:13-40, the waterfall at 580, 13..20, -241: his way up the fall, then "Place 580, 19, -242", a flat bridge beside the column with only water under his feet and no block round the cell: "couldn't place at 580, 19, -242: nothing to place it against", NO_FACE; D2D 12-17). The planner's flat put took "the block he stands on" as its face, and swimming he stands on nothing. Here: him at the top of a water column walled in glass on three sides, his goal over a 2-wide gap on a stone ledge; every put in his plan has a real face: a solid block beside it in the world, or a put of the plan's own before it. */

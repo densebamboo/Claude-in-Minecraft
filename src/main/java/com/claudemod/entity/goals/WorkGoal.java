@@ -1189,7 +1189,7 @@ public class WorkGoal extends Goal {
         var bent = com.claudemod.entity.nav.ActionPath.lastBent;
         java.util.List<BlockPos> back = new java.util.ArrayList<>();
         for (var e : bent.entrySet()) { if (e.getValue().contains(com.claudemod.entity.nav.ActionPath.BY_HAND)) punchThrough().add(e.getKey().immutable()); /* (contains: a cell's reasons are joined, "his mine's shell; stone by hand ...", and a mark on "starts with" only left it to doBreak's re-tool, "just tried to re-tool: skip this block" for 20 min in his nook with no pick, rehearsal 12:05-12:27 12-06; stage 1939) */ String rest = e.getValue().replace(com.claudemod.entity.nav.ActionPath.BY_HAND, "").replace("; ", "").trim(); if (!rest.isEmpty() && !rest.startsWith("the tree rule")) back.add(e.getKey()); } /* (and patched back if it bent anything but the bare hands: his shell's cut stays refused without its put-back queued, "not digging through his mine's wall ... Places queued within 2 of it: []", rehearsal 12:36 12-06) */ // (a log isn't his work to put back; nor rock he punched his way out through, and the dig goes by hand: doBreak re-tools a pick block otherwise)
-        var tasks = new java.util.ArrayList<>(com.claudemod.entity.nav.ActionPath.tasks(plan, feet, scaff.isEmpty() ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem(), pos, within, (ServerLevel) g.level()));
+        var tasks = new java.util.ArrayList<>(com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), pos, within, (ServerLevel) g.level()));
         net.minecraft.world.item.Item patch = scaff.isEmpty() || scaff.is(net.minecraft.world.item.Items.DIRT) ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem(); // shortcut: patched with his scaffold block, not the block's own kind; match it when a patch's look matters
         java.util.List<Task.Place> patches = new java.util.ArrayList<>();
         for (BlockPos b0 : back) { net.minecraft.world.level.block.state.BlockState was0 = g.level().getBlockState(b0); boolean own = !was0.isAir() && was0.getBlock().asItem() != net.minecraft.world.item.Items.AIR && !was0.hasBlockEntity() && !(was0.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) && !(was0.getBlock() instanceof net.minecraft.world.level.block.BedBlock) && com.claudemod.entity.life.TempLedger.hisBuild(g, (ServerLevel) g.level(), b0);
@@ -1648,10 +1648,10 @@ public class WorkGoal extends Goal {
             if (plan != null && torchTooFar(plan.walks() + 2 * plan.digs() + plan.puts())) return false;
             if (plan != null && (plan.digs() > 0 || plan.puts() > 0 || plan.acts().stream().anyMatch(a -> a instanceof com.claudemod.entity.nav.ActionPath.Act.Door || a instanceof com.claudemod.entity.nav.ActionPath.Act.Leap))) { // (a drop or a jump: its own task, Task.Leap)
                 if (!nookCuts.isEmpty()) com.claudemod.director.ClaudeLife.nookCutsBack(g, nookCuts, scaff.isEmpty() || scaff.is(net.minecraft.world.item.Items.DIRT) ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem()); // (queued first: the walk goes in front of them, so they run once he's through)
-                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, scaff.isEmpty() ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem(), pos, within, (ServerLevel) g.level());
+                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, wayItem(scaff, plan), pos, within, (ServerLevel) g.level());
                 queueWay(tasks, "WorkGoal.walkTo");
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude route] the made way to {}: acts {} -> tasks {} (WorkGoal.walkTo)", pos.toShortString(), plan.acts(), tasks);
-                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no route to {}: made one ({}: {} digs, {} blocks put down{}, {} walks; {} ms)", pos.toShortString(), mode, plan.digs(), plan.puts(), plan.puts() > 0 && outside && !dirtOnHim ? " of " + com.claudemod.entity.life.Crafting.name(scaff.getItem()) + ", to take back up" : "", plan.walks(), (System.nanoTime() - t0) / 1000000);
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no route to {}: made one ({}: {} digs, {} blocks put down{}, {} walks; {} ms)", pos.toShortString(), mode, plan.digs(), plan.puts(), plan.puts() > 0 && outside && !java.util.Set.of(net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.GRASS_BLOCK, net.minecraft.world.item.Items.COARSE_DIRT, net.minecraft.world.item.Items.ROOTED_DIRT).contains(wayItem(scaff, plan)) ? " of " + com.claudemod.entity.life.Crafting.name(wayItem(scaff, plan)) + ", to take back up" : "", plan.walks(), (System.nanoTime() - t0) / 1000000);
                 return true;
             }
             if (plan != null) { // a way on foot the vanilla path missed (over a ledge, through an open door): its waypoints
@@ -2393,7 +2393,7 @@ public class WorkGoal extends Goal {
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} ({}) at {}: the way to it puts {} block(s) down, each one more to take up: left standing (WorkGoal.approach)", tmp.item, tmp.why, pos.toShortString(), plan.puts());
                     return true; } }
             if (plan != null) {
-                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feet, scaff.isEmpty() ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem(), pos, 3.2, level);
+                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), pos, 3.2, level);
                 if (plan.puts() > 0) { for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Put pt) g.pillarBlocks.addFirst(pt.pos().immutable()); g.tasks.addFirst(new Task.Pillar(-1)); } // every block the way puts down is his to take back (a tower under a block overhead comes down once it's out; the Pillar(-1) is kept while a Break in reach is queued)
                 Task.Break bk = new Task.Break(pos); g.tasks.addFirst(bk);
                 queueWay(tasks, "WorkGoal.approach"); backsAfter(bk); // (the way's dug cells put back once the block is out, D2D review 17, stage 1418)
@@ -2593,10 +2593,15 @@ public class WorkGoal extends Goal {
         }
         return false;
     }
-    private ItemStack scaffoldBlock() {
-        ItemStack s = scaffoldBlock0(); if (s.getCount() >= 6) return s;
-        if (!g.level().dimensionType().hasCeiling()) { ItemStack st0 = biggestStack(x -> x.is(net.minecraft.world.item.Items.DIRT) || x.is(net.minecraft.world.item.Items.COBBLESTONE) || x.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)); if (st0.getCount() >= 6) return st0; } // (a few dirt under the sky beside stacks of stone: the stone, never his logs. Spruce logs up his shaft at 386, 57..59, -236 and out of it to 62, with 4 dirt, 39 cobblestone and 63 cobbled deepslate on him: World 21's copy 12-16 21:08:45-21:10:09; stage 2539)
-        for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag) && com.claudemod.entity.nav.ActionPath.woodOk(g, x)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) return w0; } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
+    /** The block a made way's puts go in as, once they are counted (the way is planned with his scaffold for a job of no known size): enough for them all of the block the job's size picks, dirt under the sky, which may stay. */
+    private net.minecraft.world.item.Item wayItem(ItemStack scaff, com.claudemod.entity.nav.ActionPath.Plan plan) {
+        ItemStack few = plan.puts() > 0 && plan.puts() < 6 ? scaffoldBlock(plan.puts()) : scaff; if (few.isEmpty() || few.is(net.minecraft.world.item.Items.GRAVEL) || few.is(net.minecraft.world.item.Items.SAND)) few = scaff; // (never one that falls: solidScaffold's rule)
+        return few.isEmpty() ? net.minecraft.world.item.Items.COBBLESTONE : few.getItem(); }
+    private ItemStack scaffoldBlock() { return scaffoldBlock(6); }
+    /** need: the blocks the job in hand takes; 6 where they aren't counted (a cover, a bridge). */
+    private ItemStack scaffoldBlock(int need) {
+        ItemStack s = scaffoldBlock0(); if (s.getCount() >= Math.max(1, Math.min(need, 6))) return s; // (enough of it for the job: that block. A step up a ledge takes one, and dirt may stay where the rest comes back up: 4 dirt beside 20 cobblestone gave the cobblestone, "cobblestone at 9962, 80, 9840 (pillar) back up", stage 1286 red on 2b637f69)
+        for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag) && com.claudemod.entity.nav.ActionPath.woodOk(g, x)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) { if (!g.level().dimensionType().hasCeiling()) { ItemStack st0 = biggestStack(x -> x.is(net.minecraft.world.item.Items.DIRT) || x.is(net.minecraft.world.item.Items.COBBLESTONE) || x.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)); if (st0.getCount() >= 6) return st0; } /* (the dirt short for the job under the sky and his logs next: his stacks of stone first, never his logs. Spruce logs up his shaft at 386, 57..59, -236 and out of it to 62, with 4 dirt, 39 cobblestone and 63 cobbled deepslate on him: World 21's copy 12-16 21:08:45-21:10:09; stage 2539) */ return w0; } } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
         return s;
     }
     private ItemStack scaffoldBlock0() {
@@ -9281,7 +9286,7 @@ public class WorkGoal extends Goal {
                 return 1;
             }
         }
-        java.util.List<Task> steps = com.claudemod.entity.nav.ActionPath.tasks(plan, feet, scaff.isEmpty() ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem(), to, 2.0, level);
+        java.util.List<Task> steps = com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), to, 2.0, level);
         java.util.List<Task> first = new java.util.ArrayList<>();
         for (Task s : steps) { if (first.size() >= 4) break; first.add(s); if (s instanceof Task.GoTo && first.size() > 1) break; } // up to the walk after the first dig or block: the fight re-plans from there
         if (first.isEmpty()) return 0;
@@ -9817,8 +9822,8 @@ public class WorkGoal extends Goal {
         if (pillarDone >= t.steps()) return true;
         // the tower block is chosen once per tower (planks made for it count, even if that's all the planks he has)
         if (ticks == 1) { pillarItem = shaftItem; shaftItem = null; }
-        ItemStack block = pillarItem != null ? g.inventory.find(st -> st.is(pillarItem)) : scaffoldBlock();
-        if (block.isEmpty() && pillarItem != null) block = scaffoldBlock(); // ran out of that block partway up: anything else he can tower with
+        ItemStack block = pillarItem != null ? g.inventory.find(st -> st.is(pillarItem)) : scaffoldBlock(t.steps() - pillarDone); // (by the steps it takes: one step up a ledge with 4 dirt on him is dirt)
+        if (block.isEmpty() && pillarItem != null) block = scaffoldBlock(t.steps() - pillarDone); // ran out of that block partway up: anything else he can tower with
         if (block.isEmpty()) block = getScaffold(t); // or make some (logs into planks), any time he runs out, not just at the start
         if (block == null) return true; // went to get some first (the tower comes after)
         if (!block.isEmpty()) pillarItem = block.getItem();

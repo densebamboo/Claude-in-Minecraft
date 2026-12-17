@@ -685,6 +685,9 @@ public final class ClaudeLife {
     /** Where he is (to the block), what he carries, what he's broken: the same stamp twice means nothing happened in between. */
     /** A loop guard ended his run's own step (failed 3 times in a row, round in circles, the watchdog's trip): the run comes back as a priced choice with that failure in it, never dropped by default. Again from here (its way and a portal at his base are asked again as its step runs: ways.out, portal.base), out while nothing has changed since it failed; a wait first, as long again as his waits so far; or without his things, at what they take to get again. What a pick lost is in its next price. True: the run is on (after the wait, when that's the pick). World 21's copy 12-16 17:57:50-18:03: "skipped enter_portal: failed 3 times in a row", "round in circles on recover_drops: stopping that", then gear_up and 5 min of iron ore by the rules; stage 2527. */
     static boolean runBlocked(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
+        if (g.work.coverHoldOn()) { String step0 = g.failCount.getOrDefault("recover_drops", 0) >= 3 ? "recover_drops" : "enter_portal", why0 = g.failReason.getOrDefault(step0, "?"); // (blocked from inside his own cover: no wait of the run's ends that, his cover's own choice does. Its hold is on again, its choice asked from in there, the run behind it. "wait ~577 s" walled in up his tower with cover.leave never asked: World 21's copy 12-17 01:43:54; stage 2555)
+            ClaudeMod.LOGGER.info("[Claude life] his run to his pile at {} in {}: {} ended by its loop guard from inside his own cover (last \"{}\"): no wait of the run's, his cover's hold is on again and its own choice (cover.leave) opens it; his run goes on from there (ClaudeLife.runBlocked)", dn.at.toShortString(), dn.dim, step0, why0.length() > 120 ? why0.substring(0, 120) : why0);
+            g.failCount.remove("recover_drops"); g.failCount.remove("enter_portal"); return true; }
         var c = g.attempts.counters; int now = g.tickCount, at = c.getOrDefault("runBlockedAt", -1), stamp = progressStamp(g), pick0 = c.getOrDefault("runBlockedPick", 2);
         boolean fresh = at < 0 || now < at || now - at > 20 * 600 || c.getOrDefault("runBlockedPile", 0) != dn.at.hashCode(), changed = !fresh && stamp != c.getOrDefault("runBlockedStamp", 0);
         if (fresh) { c.remove("runBlockedLost0"); c.remove("runBlockedLost1"); } else if (pick0 < 2) c.merge("runBlockedLost" + pick0, (now - at) / 20, Integer::sum);
@@ -6324,6 +6327,17 @@ public final class ClaudeLife {
         if (level.dimension() == net.minecraft.world.level.Level.NETHER && from.distSqr(to) > 48 * 48) { Task tr = com.claudemod.entity.life.FortressScout.travel(g, level, to); if (tr instanceof Task.Bore) g.tasks.add(tr); }
         g.tasks.add(new Task.GoTo(to, within));
     }
+    /** A block of his whose drop he'd lose, taken up: standing in water or lava, under it, or over lava. It stays, and says so once. Water only under it is no such thing: he takes it from beside it and its drop floats where it falls (World 21's copy 12-17 01:41:18: his furnace on the lake's ice at 397, 63, -180, the ice thawed under it by its own fire, passed over by no line and left standing; stage 2551). */
+    private static boolean stationWet(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        String why = !level.getFluidState(p).isEmpty() ? "it stands in water or lava" : !level.getFluidState(p.above()).isEmpty() ? "water or lava over it" : level.getFluidState(p.below()).is(net.minecraft.tags.FluidTags.LAVA) ? "lava under it" : null;
+        if (why != null) nookSay(g, "stationWet" + p.asLong(), "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " stays where it stands: " + why + ", its drop would be carried off or burnt (ClaudeLife.pickUpTempStations)");
+        return why != null;
+    }
+    /** Plain ice within reach of a light set down at p: a lit furnace (block light 13) leaves 11 or more on ice up to 2 cells off, a torch (14) up to 3, and ice thaws at 11, so there is water there within a minute or so. Packed and blue ice never thaw. An expert keeps his fire off it (World 21's copy 12-17 01:40:29: his furnace on the lake's ice, water under it 29 s on; stages 2552, 2553). shortcut: reach by cells, walls not read, so ice behind rock inside the reach refuses the spot too; read the light's own path if a spot is ever lost to that. */
+    static boolean thawsIce(ServerLevel level, BlockPos p, int reach) {
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-reach, -reach, -reach), p.offset(reach, reach, reach))) if (q.distManhattan(p) <= reach) { var s = level.getBlockState(q); if (s.is(Blocks.ICE) || s.is(Blocks.FROSTED_ICE)) return true; }
+        return false;
+    }
     public static void nookSay(ClaudeEntity g, String key, String line) { if (nookSaid == null || nookSaid.size() > 256) nookSaid = new java.util.HashMap<>(); if (!line.equals(nookSaid.put(g.getUUID() + key, line))) ClaudeMod.LOGGER.info(line); }
 
     /** The nook frame with its mouth at row k of segment seg: in the wall without torches, the mouth 2 rows along the tunnel. */
@@ -9417,15 +9431,17 @@ public final class ClaudeLife {
 
     /** Dark floor spots (where mobs could spawn), nearest first, each one where no torch picked before it reaches (a room behind a wall gets its own). */
     private static List<BlockPos> darkSpots(ServerLevel level, BlockPos center, int r, int want) {
-        List<BlockPos> candidates = new ArrayList<>();
+        List<BlockPos> candidates = new ArrayList<>(); int icy = 0; BlockPos icyAt = null;
         for (BlockPos p : BlockPos.betweenClosed(center.offset(-r, -4, -r), center.offset(r, 4, r))) {
             BlockPos above = p.above();
             if (!level.getBlockState(p).isFaceSturdy(level, p, Direction.UP)) continue;
             if (!level.getBlockState(above).isAir() || !level.getBlockState(above.above()).isAir()) continue;
             if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, above) >= 8) continue;
             if (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, above) >= 15 && com.claudemod.director.ClaudeLife.dayHere(level)) continue; // (by day, only what lies open to the sky; was 8 and up: a room's cells by its doorway, lit by the day through it, were passed over, and the night has them dark)
+            if (thawsIce(level, above, 3)) { icy++; if (icyAt == null || above.distSqr(center) < icyAt.distSqr(center)) icyAt = above.immutable(); continue; } // (a torch's light, 14, thaws plain ice within 3 of it: set on the ice it falls into the water it makes; stage 2553)
             candidates.add(above.immutable());
         }
+        if (icy > 0) ClaudeMod.LOGGER.info("[Claude light] {} dark floor cell(s) within {} of {} get no torch: plain ice within 3 of each, which a torch's light thaws (the nearest {}) (ClaudeLife.darkSpots)", icy, r, center.toShortString(), icyAt.toShortString());
         candidates.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
         List<BlockPos> picked = new ArrayList<>(); java.util.Set<BlockPos> lit = new java.util.HashSet<>();
         for (BlockPos c : candidates) { // (was: 6 apart in a straight line, through walls: the room next door, 4 off behind its wall, got none)
@@ -9957,7 +9973,7 @@ public final class ClaudeLife {
                 Item in0 = smeltInput(level, g, item(st.target())); int n0 = in0 == null ? st.count() : Math.min(st.count(), g.getInventory().countItem(in0));
                 int k0 = 0; for (BlockPos f : g.myStations) if (f.distSqr(mine0) <= 9 && level.isLoaded(f) && level.getBlockState(f).is(Blocks.FURNACE)) k0++;
                 double his0 = 2.0 * r0 / 5.6 + n0 * 10.0 / Math.max(1, k0) + cave0, own0 = ownFurnaceS(g) + n0 * 10.0; // (own: set down and picked back up; 10 if it's crafted first)
-                if (g.isInWater()) { BlockPos dry0 = openGroundSpot(g, level); own0 += dry0 == null ? Double.MAX_VALUE / 4 : routeDist(g, g.blockPosition(), dry0) / 5.6; } // in water his own can't go down here: the swim to open ground is part of it (live 03:54 11-09: priced at 14 s with no walk, swam 8 s for open ground, then back to his own 10 off; review 134, stage 1234)
+                if (g.isInWater()) { BlockPos dry0 = openGroundSpot(g, level, true); own0 += dry0 == null ? Double.MAX_VALUE / 4 : routeDist(g, g.blockPosition(), dry0) / 5.6; } // in water his own can't go down here: the swim to open ground is part of it (live 03:54 11-09: priced at 14 s with no walk, swam 8 s for open ground, then back to his own 10 off; review 134, stage 1234)
                 if (ownFurnaceNoSpot(g)) own0 = Double.MAX_VALUE / 4;
                 if (own0 < his0) { ClaudeMod.LOGGER.info("[Claude life] {} {} x{}: his own furnace set down here (~{} s) beats his at {} ({} on foot, {} furnace(s) there{}, ~{} s) (ClaudeLife.goToStation)", st.skill(), st.target(), n0, (int) own0, mine0.toShortString(), r0, k0, caveWhy, (int) his0); ownHereOver.put(g.getUUID(), new Object[] {mine0.immutable(), g.tickCount}); return null; }
             }
@@ -10078,7 +10094,7 @@ public final class ClaudeLife {
                 || !walkingOff[0] && (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f && !f.getItem(0).isEmpty()) // still cooking while he's by it (finished food drops when it's broken; he picks it up)
                 || (g.attempts.any.get(p) != null && g.tickCount - g.attempts.any.get(p) < 20 * 300) // couldn't get to it a while ago: the next go in 5 minutes
                 || (level.getBlockState(p).requiresCorrectToolForDrops() && g.inventory.find(s -> s.isCorrectToolForDrops(level.getBlockState(p))).isEmpty()) // no pickaxe: it'd just break into nothing
-                || !level.getFluidState(p).isEmpty() || !level.getFluidState(p.below()).isEmpty() || !level.getFluidState(p.above()).isEmpty() // standing in water: the drop would float off, not worth it
+                || stationWet(g, level, p) // in water or under it (its drop carried off) or over lava (burnt): it stays, said once. Water only under it is no reason (stage 2551)
                 || abandonedMines().stream().anyMatch(a -> a.distSqr(p) <= 16 * 16) // down a hole he's done with: it stays there
                 || comingIn(g, p); // (not standing yet: "going back for his air", the notch filled with cobble and the table's place given up, stage 2492 in a batch 12-16 05:56:01)
         // Cleaning up after himself, like a player: a table, furnace or tower of his close by (his own height, within 32) goes back in his
@@ -10390,13 +10406,13 @@ public final class ClaudeLife {
 
     /** No room right here for a station (a river bank, his walking line, over his mine): a few steps to open dry ground, like a player. Null if there's none within 8. */
     /** The nearest dry open ground a station can go down on (null: none within 16). */
-    static BlockPos openGroundSpot(ClaudeEntity g, ServerLevel level) {
+    static BlockPos openGroundSpot(ClaudeEntity g, ServerLevel level, boolean lit) { // lit: for a furnace, whose fire thaws plain ice within 2 of it (thawsIce): that ice is water to its spot
         java.util.List<BlockPos> spots = new java.util.ArrayList<>(); java.util.Map<BlockPos, Double> far = new java.util.HashMap<>();
         for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-16, -4, -16), g.blockPosition().offset(16, 4, 16))) { // (16: a beach is mostly water and sand bars; 8 found nothing eight times)
             if (q.distSqr(g.blockPosition()) < 9 || !standable(level, q) || !level.getFluidState(q).isEmpty() || !level.getFluidState(q.below()).isEmpty() || isMineCell(g, q) || isMineCell(g, q.below())) continue;
             boolean overMine = false; for (int k = 1; k <= 8 && !overMine; k++) overMine = isMineCell(g, q.below(k)) || isMineCell(g, q.above(k)); /* over his mine or under it (02:45: the pit under his tunnel floor at -17, 12, -103 counted as open ground for a table; 14 digs under his mine to reach it) */
             if (overMine) continue;
-            int open = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos n0 = q.relative(d0); if (level.getBlockState(n0).canBeReplaced() && level.getFluidState(n0).isEmpty() && level.getBlockState(n0.below()).isSolid()) open++; }
+            int open = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos n0 = q.relative(d0); if (level.getBlockState(n0).canBeReplaced() && level.getFluidState(n0).isEmpty() && level.getBlockState(n0.below()).isSolid() && !(lit && thawsIce(level, n0, 2))) open++; }
             if (open < 1) continue; // room for the station beside him
             Integer tried = g.attempts.last(com.claudemod.entity.life.Attempts.Kind.STATION, q); if (tried == null) tried = g.attempts.any.get(q.immutable()); if (tried != null && g.tickCount - tried < 20 * 300) continue;
             int wet = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos n0 = q.relative(d0); if (!level.getFluidState(n0).isEmpty() || !level.getFluidState(n0.below()).isEmpty()) wet++; }
@@ -10419,7 +10435,7 @@ public final class ClaudeLife {
         return null;
     }
     private static String toOpenGround(ClaudeEntity g, ServerLevel level, Skills.Step st, String what) {
-        BlockPos roomy = openGroundSpot(g, level);
+        boolean lit = what.contains("furnace"); BlockPos roomy = openGroundSpot(g, level, lit); // (a furnace on a frozen lake: its shore is the ground, stage 2552)
         if (roomy == null && !level.canSeeSky(g.blockPosition()) && g.getBlockY() < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8) return null; // underground: no "shore" up top for a furnace
         if (roomy == null) { // nothing within 16 (out at sea: 9708 of 9708 spots water): to the nearest dry land, like a player swimming for the shore, then the station
             java.util.List<BlockPos> shores = new java.util.ArrayList<>(); java.util.Map<BlockPos, Double> sfar = new java.util.HashMap<>();
@@ -10427,7 +10443,7 @@ public final class ClaudeLife {
                 int x = g.getBlockX() + dx, z = g.getBlockZ() + dz;
                 if (!level.isLoaded(new BlockPos(x, 64, z))) continue;
                 BlockPos top = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-                if (!standable(level, top) || !level.getFluidState(top.below()).isEmpty()) continue;
+                if (!standable(level, top) || !level.getFluidState(top.below()).isEmpty() || lit && thawsIce(level, top, 3)) continue; // (3: a cell beside him there is clear of it by 2)
                 int wet = 0; for (Direction d0 : Direction.Plane.HORIZONTAL) { BlockPos n0 = top.relative(d0); if (!level.getFluidState(n0).isEmpty() || !level.getFluidState(n0.below()).isEmpty()) wet++; }
                 if (wet > 0 && top.getY() <= level.getSeaLevel()) continue; // (the same: a shore at sea level touching water isn't land)
                 shores.add(top.immutable()); sfar.put(top.immutable(), top.distSqr(g.blockPosition()) + wet * 150.0);
@@ -10438,7 +10454,7 @@ public final class ClaudeLife {
             if (shore == null) return null;
             g.tasks.add(new Task.GoTo(shore, 2));
             g.skillQueue.addFirst(st);
-            return "no ground for " + what + " anywhere near (all water): swimming for the shore at " + shore.toShortString() + " first";
+            return "no ground for " + what + " anywhere near (all water" + (lit ? ", or ice its fire would thaw" : "") + "): " + (g.isInWater() ? "swimming for" : "over to") + " the shore at " + shore.toShortString() + " first";
         }
         if ("a furnace".equals(what) && "smelt".equals(st.skill())) { // the site is known now: his own furnace against setting this one down over there, priced as goToStation prices them (it priced "here" with no walk: live 13:35 11-11 a furnace 20 off on open ground, his 25 off, then swims to work it, D2D 133954-13/134456-25/26; stage 1517)
             BlockPos his = null; int rh = 0; for (BlockPos f : g.myStations) if (level.isLoaded(f) && level.getBlockState(f).is(Blocks.FURNACE) && f.distSqr(g.blockPosition()) <= 40 * 40 && (g.attempts.any.get(f) == null || g.tickCount - g.attempts.any.get(f) > 20 * 60)) { int r = routeDist(g, g.blockPosition(), f); if (his == null || r < rh) { his = f; rh = r; } }
@@ -10602,7 +10618,7 @@ public final class ClaudeLife {
         List<BlockPos> spots = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-4, -2, -4), g.blockPosition().offset(4, 2, 4))) if (q.distSqr(g.blockPosition()) <= 4.5 * 4.5) spots.add(q.immutable()); // anywhere in reach, like a player's right click (2 blocks left a river bank with "nowhere")
         spots.sort(Comparator.comparingDouble(q -> q.distSqr(g.blockPosition())));
-        boolean wayInSaid = false;
+        boolean wayInSaid = false, icySaid = false;
         final boolean bedIt = item instanceof net.minecraft.world.item.BedItem; List<BlockPos> lavaNear = bedIt ? knownLavaNear(g, level, g.blockPosition(), 9) : List.of(); int bedSkipped = 0; String bedWhy = null; // a bed for the night: never within 4 of lava or a hazard he knows (05:28 his bed went down 2 from a pool he'd noted, no line said where or why)
         for (BlockPos p : spots) {
             if (bedIt && !p.equals(g.blockPosition()) && !p.equals(g.blockPosition().above()) && level.getBlockState(p).canBeReplaced() && level.getBlockState(p.below()).isSolid()) { String bad = bedSiteBad(g, level, lavaNear, bedPrint(p)); if (bad != null) { bedSkipped++; if (bedWhy == null) bedWhy = p.toShortString() + " (" + bad + ")"; continue; } }
@@ -10622,6 +10638,7 @@ public final class ClaudeLife {
             if (utility && p.getY() <= level.getSeaLevel() && Direction.Plane.HORIZONTAL.stream().anyMatch(d0 -> !level.getFluidState(pp.relative(d0)).isEmpty() || !level.getFluidState(pp.relative(d0).below()).isEmpty())) continue; // the user: no station at sea level or below touching water
             if (level.getBlockState(p).canBeReplaced() && level.getFluidState(p).isEmpty() && level.getBlockState(p.below()).isSolid() // dry: water is "replaceable" too (furnaces went down in the river)
                     && !g.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(p))) {
+                if (item == Items.FURNACE && thawsIce(level, p, 2)) { if (!icySaid) { icySaid = true; ClaudeMod.LOGGER.info("[Claude life] not setting his furnace down at {}: plain ice within 2 of it, and its fire thaws that in a minute or so (block light 13, ice goes at 11): water to him, no ground for it (ClaudeLife.placeNextTo)", p.toShortString()); } continue; }
                 if (g.placeAt(p, item)) { if (utility) noteStation(g, p); if (bedIt) ClaudeMod.LOGGER.info("[Claude life] his bed down at {} for the night{} (ClaudeLife.placeNextTo)", p.toShortString(), bedSkipped > 0 ? ": " + bedSkipped + " nearer spot(s) passed over, the nearest " + bedWhy : ", nothing he knows of near it"); return p; } // a real right click on the block below it
             }
         }

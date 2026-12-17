@@ -85,7 +85,7 @@ public final class BaseYard {
         if (!say && !pick.name().equals(tidyYardPick.put(g.getUUID(), pick.name()))) say = true; // (said when the choice turns, else every 10 min)
         if (say) { tidyYardSaid.put(g.getUUID(), g.tickCount); tidyYardPick.put(g.getUUID(), pick.name()); Decide.choose(g, "yard.tidy", n + " thing(s) round his house", true, opts); }
         if (pick != fix) return false;
-        return fillCraters(g, level) || takeUp(g, level, w.strays()) || fillHoles(g, level, w.holes()) || takeLitter(g, level, w.litter()) || moveStation(g, level, w.stations());
+        return takeLitter(g, level, w.litter()) || fillCraters(g, level) || takeUp(g, level, w.strays()) || fillHoles(g, level, w.holes()) || moveStation(g, level, w.stations()); // (his blocks up first, then the ground filled: the pit filled over his steps made the walk dig his own fill back out to them, round and round, stage 2210)
     }
     /** His temporary blocks left in his yard (a pillar, a bridge, a step he climbed by), a dozen a round, top down: a way back over a gap or out of a hollow means nothing at his own door. */
     static boolean takeLitter(ClaudeEntity g, ServerLevel level, List<BlockPos> litter) {
@@ -333,7 +333,7 @@ public final class BaseYard {
             if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f && !f.getItem(0).isEmpty()) continue; // (cooking: its smelt's own, brought in once it's done)
             stations.add(p.immutable());
         }
-        List<BlockPos> litter = building ? List.of() : com.claudemod.entity.life.TempLedger.standing(g, level, p -> off(b, p) <= 12 && !h.touches(p)); // (his temporary blocks in his yard: a pillar, a bridge, a step; World 21's dirt pillar stood 15 h by his door)
+        List<BlockPos> litter = building ? List.of() : com.claudemod.entity.life.TempLedger.standing(g, level, p -> off(b, p) <= 12 && !h.touches(p) && !com.claudemod.entity.life.TempLedger.underHouse(g, p)); // (his temporary blocks in his yard: a pillar, a bridge, a step; World 21's dirt pillar stood 15 h by his door)
         return new Walk(strays, holes, stations, litter);
     }
     private static final Map<UUID, Integer> leftYardAt = new HashMap<>();
@@ -350,7 +350,8 @@ public final class BaseYard {
         if (h.offBox(dest) <= 24 || g.tasks.stream().anyMatch(k -> k instanceof Task.Break || k instanceof Task.Place)) return false; // (not leaving; or a take-up or a put of his own first: his ledger's, his yard's)
         int last = leftYardAt.getOrDefault(g.getUUID(), -100000); if (g.tickCount >= last && g.tickCount - last < 20 * 30) return false; // (left them a moment ago: asked again in 30 s)
         if (com.claudemod.entity.life.DeathLog.ticking(g, level) != null || ClaudeLife.nightJobNo(g, level, h.centre()) != null || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(12), m -> m.isAlive()).isEmpty()) return false;
-        List<BlockPos> by = new ArrayList<>(); for (BlockPos p : walk(g, level, null).holes()) if (h.offBox(p) <= 3 && !com.claudemod.entity.life.TempLedger.has(g, p)) by.add(p);
+        int y0 = h.design != null ? h.corner.getY() : h.origin.getY();
+        List<BlockPos> by = new ArrayList<>(); for (BlockPos p : walk(g, level, null).holes()) if (h.offBox(p) <= 3 && p.getY() >= y0 - 2) by.add(p); // (what his hands fill from the rim on his way out, a block of his in it made ground; a pit to climb into waits for a calm moment home: World 21's eave pit, 5 deep, dived into and dug back out of, stage 2210)
         if (by.isEmpty()) return false;
         boolean run = ClaudeLife.safehouseRun(g); double now = by.size() * Weights.w("yard.fill_s", 1.0) * (run ? Weights.w("yard.run_time_x", 2) : 1), leave = by.size() * Weights.w("yard.hole_cell_s", 20);
         var fix = Decide.Option.of("fill them now", now, by.size() + " hole cell(s) by his house" + (run ? ", on a timed run" : "")); var later = Decide.Option.of("leave them", leave, "holes by his house he falls in coming home");

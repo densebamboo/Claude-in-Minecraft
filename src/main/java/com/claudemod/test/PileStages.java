@@ -25,6 +25,7 @@ final class PileStages {
             case 2544: return st2544(stage, t, c, h, level, mock);
             case 2545: return st2545(stage, t, c, h, level, mock);
             case 2546: return st2546(stage, t, c, h, level, mock);
+            case 2550: return st2550(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -211,4 +212,36 @@ final class PileStages {
         pass(stage, t, r + " (pile " + clock + ")");
         return true;
     }
+
+    private static int s2550Stone;
+    /** Stage 2550 (rehearsal s1-2b63 on 2b637f69 12-17 00:40-00:41, mining: "pack 1 slot free of the 2 he keeps for a craft: threw out 5 stacks of junk: 51 cobblestone 22 cobbled_deepslate 2 gravel 2 granite 29 diorite", then 6 more with 64 + 3 cobblestone and 26 cobbled deepslate: 115 cobblestone and 48 cobbled deepslate gone for one slot, the blocks of every bridge and cover ahead). His pack one slot short, three stone stacks past the two he keeps, granite and diorite in it: the junk goes, his stone stays. */
+    static boolean st2550(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52800, 80, 44800);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.blueprint = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -2, -8), o.offset(8, -1, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, 0, -8), o.offset(8, 6, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            var inv = c.getInventory(); inv.clearContent();
+            for (ItemStack it : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BREAD, 8), new ItemStack(Items.TORCH, 32),
+                    new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 51), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 22),
+                    new ItemStack(Items.GRAVEL, 2), new ItemStack(Items.GRANITE, 2), new ItemStack(Items.DIORITE, 29)}) inv.add(it);
+            while (freeSlots(c) > 1) inv.add(new ItemStack(Items.COAL, 64)); // (the rest of his pack: kept, not junk)
+            s2550Stone = inv.countItem(Items.COBBLESTONE) + inv.countItem(Items.COBBLED_DEEPSLATE);
+        }
+        if (t[0] == 22) com.claudemod.director.ClaudeLife.makeRoom(c);
+        if (t[0] < 40) return true;
+        var inv = c.getInventory(); int stone = inv.countItem(Items.COBBLESTONE) + inv.countItem(Items.COBBLED_DEEPSLATE), free = freeSlots(c), junkLeft = inv.countItem(Items.GRANITE) + inv.countItem(Items.DIORITE);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+        c.getInventory().clearContent(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(free >= 2, "his pack one slot short of the 2 he keeps for a craft: " + free + " free after his toss");
+        check(junkLeft == 0, "granite and diorite still on him: " + junkLeft);
+        check(stone == s2550Stone, "stone thrown with the junk for one slot: " + (s2550Stone - stone) + " of his " + s2550Stone + " cobblestone and cobbled deepslate gone, the granite and diorite enough for it");
+        pass(stage, t, "the junk thrown for the slot, his " + stone + " stone kept, " + free + " free");
+        return true;
+    }
+    private static int freeSlots(ClaudeEntity c) { int n = 0; for (var st : c.getInventory().items) if (st.isEmpty()) n++; return n; }
 }

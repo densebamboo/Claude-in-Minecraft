@@ -24,6 +24,7 @@ final class PileStages {
             case 2543: return st2543(stage, t, c, h, level, mock);
             case 2544: return st2544(stage, t, c, h, level, mock);
             case 2545: return st2545(stage, t, c, h, level, mock);
+            case 2546: return st2546(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -170,6 +171,45 @@ final class PileStages {
         check(armor == 17 && sees, "setup: armor " + armor + " (want 17), the hoglin in his sight " + sees);
         check(r.startsWith("no cover"), "one hoglin 6 off, armor 17, a diamond sword and a shield, nothing to eat: " + r);
         pass(stage, t, r);
+        return true;
+    }
+
+    private static net.minecraft.world.entity.monster.MagmaCube s2546M;
+    /** Stage 2546 (counted run 1 on 091b9554 12-16 21:36:15-21:37:07: out of portal #8 with his diamond set on his pile 21 off, 62 s on its clock, a large magma cube between: "fight.flee (Magma Cube 7, health 20, armor 5): fight ~1534 s (15 swings, ~15 HP of hits) ...; run ~200 s: run", two skytowers, the whole pile despawned with him 12-17 off). The pile marked his as it lands, its clock at 62 s, him 21 off, the cube between, armor 5, a sword and a shield, recover_drops his step: the run's price carries the pile it costs, and the fight wins. */
+    static boolean st2546(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16700, 64, 9700), pile = o.offset(30, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.DeathLog.reset(c); s2546M = null; }
+        if (t[0] > 1 && t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, pile}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 16) {
+            for (int x = -5; x <= 40; x++) for (int z = -6; z <= 6; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(50), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.teleportTo(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, 0f, 0f); // (where he died: what lands here is his, once he's in the Nether)
+        }
+        if (t[0] == 18) {
+            check(c.level() == nl, "setup: not in the Nether");
+            java.util.List<ItemEntity> fell = new java.util.ArrayList<>();
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.NETHERRACK, 67)}) { var e = new ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, it, 0, 0, 0); e.setPickUpDelay(40); nl.addFreshEntity(e); fell.add(e); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            for (var e : fell) e.lifespan = e.getAge() + 20 * 62; // (62 s on it, as he came out of #8)
+            c.teleportTo(nl, o.getX() + 9.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE));
+            c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); // (armor 5, as live)
+            c.setHealth(20); c.getFoodData().setFoodLevel(19);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1));
+            s2546M = EntityType.MAGMA_CUBE.create(nl); s2546M.setSize(4, true); s2546M.moveTo(o.getX() + 16.5, o.getY(), o.getZ() + 0.5, 90, 0); s2546M.setNoAi(true); s2546M.setPersistenceRequired(); nl.addFreshEntity(s2546M); com.claudemod.entity.life.Perception.noteSeenTest(c, s2546M);
+        }
+        if (t[0] != 24) return true;
+        c.nextPlanTick = c.tickCount + 20 * 600; com.claudemod.entity.life.Perception.noteSeenTest(c, s2546M);
+        var p = com.claudemod.entity.life.Clocks.pile(c, nl); String clock = p == null ? "none" : p.stacks() + " stacks, " + p.left() / 20 + " s left, ticking " + p.ticking();
+        String r = c.work.fleeOddsForTest(s2546M);
+        s2546M.discard(); for (var e : nl.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(50))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c);
+        check(p != null && p.stacks() > 0 && p.ticking(), "setup: his pile's clock " + clock);
+        check(r.startsWith("fight"), "his diamond set 21 off with ~62 s on it, a large magma cube between, armor 5: " + r + " (pile " + clock + ")");
+        pass(stage, t, r + " (pile " + clock + ")");
         return true;
     }
 }

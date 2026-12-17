@@ -11448,6 +11448,7 @@ public final class ClaudeBodyTest {
             case 2543: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2544: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2545: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
+            case 2546: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2541: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 1546: return st1546(stage, t, c, h, level, mock);

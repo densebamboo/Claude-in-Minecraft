@@ -1092,7 +1092,7 @@ final class RunStages {
             for (BlockPos q : cells) { com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.pillarBlocks.addFirst(q); } // his box's blocks on his ledger, as his own hand books them
             c.nextPlanTick = c.tickCount; coT = t[0]; return true; }
         if (t[0] % 10 == 0) for (var m : coM) if (m.isAlive()) com.claudemod.entity.life.Perception.felt(c, m); // heard at his tower's foot, as live ("unseen")
-        if (coEnd < 0 && c.currentTask != coW && c.tasks.stream().noneMatch(x -> x == coW)) coEnd = t[0];
+        if (coEnd < 0 && c.currentTask != coW && c.tasks.stream().noneMatch(x -> x == coW)) { coEnd = t[0]; c.tickCount += (10 - c.tickCount % 10) % 10; } // (his clock set to the tick after a tenth: the teardown's gate ran every 10th tick, and from here its first dig had 9 ticks to itself, a diamond pick through cobblestone takes 8. The base session saw it once under load, the lid out a tick before the gate chose his way toward them)
         int gone = 0; boolean side = true; for (BlockPos q : coAll) if (!level.getBlockState(q).is(Blocks.COBBLESTONE)) { gone++; side &= q.equals(P.west()) || q.equals(P.above().west()); }
         boolean open = !level.getBlockState(P.west()).is(Blocks.COBBLESTONE) && !level.getBlockState(P.above().west()).is(Blocks.COBBLESTONE), left = c.blockPosition().distSqr(P) > 2;
         if ((t[0] - coT) % 200 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2554 {} s: at {} of his box's cell, health {}, holding {}, doing {}, {} queued, steps {}, {} of his box out, its wait {}", (t[0] - coT) / 20, c.blockPosition().subtract(P).toShortString(), c.getHealth(), c.work.holdingCover(), c.currentTask, c.tasks.size(), c.skillQueue, gone, coEnd < 0 ? "on" : "over " + (t[0] - coEnd) / 20 + " s");
@@ -1326,6 +1326,7 @@ final class RunStages {
             c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
             java.util.List<int[]> rows = new java.util.ArrayList<>(); int n = -4000; for (int z = -2; z <= 2; z++) rows.add(new int[] {n++, shore.getX(), shore.getY(), shore.getZ() + z}); com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][]));
             c.tasks.add(new Task.Shaft(o, W + 1)); slT = t[0]; slHp = 20; return true; }
+        if (!slLake) for (BlockPos q : BlockPos.betweenClosed(a.offset(-3, -3, -3), a.offset(3, 0, 3))) com.claudemod.entity.life.Perception.forgetWater(c, q); // (a drip from the rock over him can tell him of the lake a second before he digs into it, and then he rightly goes round in the rock: not this stage's case. "water dripping from the ceiling at 62012, 61, 52412", 1 batch in 3)
         slHp = Math.min(slHp, c.isAlive() ? c.getHealth() : 0); boolean shaft = c.currentTask instanceof Task.Shaft || c.tasks.stream().anyMatch(x -> x instanceof Task.Shaft); slRan |= c.currentTask instanceof Task.Shaft; slLake |= c.isInWater() && c.getBlockX() == a.getX() && c.getBlockZ() == a.getZ();
         if (slEnd < 0 && slRan && !shaft) slEnd = t[0];
         if (c.isAlive() && !(slEnd > 0 && t[0] - slEnd >= 40) && t[0] - slT < 20 * 60) return true;

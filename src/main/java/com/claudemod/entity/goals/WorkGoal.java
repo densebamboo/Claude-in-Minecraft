@@ -583,7 +583,8 @@ public class WorkGoal extends Goal {
                 digInFromArrows();
             }
         }
-        if (g.tickCount % 10 == 0 && diggingIn() && digInTasks.stream().noneMatch(x -> x instanceof Task.Wait && queued(x)) && digInTasks.stream().anyMatch(x -> x instanceof Task.Break && queued(x))) { // taking his cover down, its wait over, with hostiles he knows of near: the blocks wait like any litter (death 02:57 11-12: the teardown's pickup walked him into a creeper with 5 hostiles within 10, stage 1144)
+        // each tick, ahead of the pick of his next job: what of his cover comes out and the first dig of it are one decision (asked every 10th tick, the teardown's own first dig ran up to 9 ticks ungated: the lid out a tick before the gate chose his way toward them; stage 2554)
+        if (diggingIn() && digInTasks.stream().noneMatch(x -> x instanceof Task.Wait && queued(x)) && digInTasks.stream().anyMatch(x -> x instanceof Task.Break && queued(x))) { // taking his cover down, its wait over, with hostiles he knows of near: the blocks wait like any litter (death 02:57 11-12: the teardown's pickup walked him into a creeper with 5 hostiles within 10, stage 1144)
             int r = (int) w("tidy.hostile_r", 12); var near = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(r), x -> x.isAlive());
             if (!near.isEmpty()) {
                 var gFoe = near.get(0); for (var m9 : near) if (m9.distanceToSqr(g) < gFoe.distanceToSqr(g)) gFoe = m9;

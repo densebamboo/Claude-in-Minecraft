@@ -246,7 +246,7 @@ public final class Decide {
         double toDark = Math.max(0, dark - tod) / 20.0;
         int hostiles = hostilesKnown(g);
         String best = "hole"; BlockPos to = null; double bestS = holeS(tod);
-        if (com.claudemod.director.ClaudeLife.nightGearNo(g, level, me, !roamsOut(g) && !walksOff(g)) == null) { if (fitForNight(g)) { best = "carry on out here"; bestS = 0; said.add("carry on out here ~0 s (the night's no danger to him as he is)"); } else said.add("carry on out here out (health " + (int) g.getHealth() + ", nothing to heal on: one hit from the end)"); }
+        if (com.claudemod.director.ClaudeLife.nightGearNo(g, level, me, !roamsOut(g) && !walksOff(g)) == null) { if (fitForNight(g)) { double[] out = nightOut(g, level, tod); if (out[0] < bestS) { best = "carry on out here"; bestS = out[0]; } said.add("carry on out here ~" + (int) out[0] + " s (" + (out[1] <= 0 ? "under the ground, nothing taking him out: the night's not on him" : (int) out[1] + " s of the night out under the sky, armor " + g.getArmorValue() + ", " + com.claudemod.director.Kit.food(g) + " meal(s) on him, " + hostilesKnown(g) + " hostile(s) known") + ")"); } else said.add("carry on out here out (health " + (int) g.getHealth() + ", nothing to heal on: one hit from the end)"); }
         java.util.List<Object[]> spots = new java.util.ArrayList<>();
         for (BlockPos b : g.myStations) if (level.isLoaded(b) && level.getBlockState(b).is(net.minecraft.tags.BlockTags.BEDS)) spots.add(new Object[] {"his bed", b, 0.0});
         if (g.house != null && g.house.shellStands(level) && level.getBlockState(g.house.bedHead()).is(net.minecraft.tags.BlockTags.BEDS)) spots.add(new Object[] {"his house's bed", g.house.bedHead(), 0.0});
@@ -275,6 +275,15 @@ public final class Decide {
         return new Object[] {best, to};
     }
 
+    /** Carrying on through the night where his work takes him: {its price, the seconds of it out under the sky after dark}. Under the ground with nothing taking him out (no roaming step, no walk off): none. Else the night out there from dark to dawn, the night's spawns through his armor: the whole night's HP healed on the food he carries (Food: past his meals an HP is food.no_food_hp_s), the chance of a bad stretch a look-ahead at a time (cover.look_ahead_s: never the whole night's hits as one blow), and the hostiles he knows of once. It was a flat "carry on out here ~0 s (the night's no danger to him as he is)" past the early game whatever he wore or carried: armor 8 and 1 meal at dusk, his fishing and smelting on into the dark, three fights by his way down, 20 -> 7 (rehearsal s1-5c1c 13:37:20-13:40:50, D2D 12-17; stage 2604). */
+    static double[] nightOut(ClaudeEntity g, ServerLevel level, long tod) {
+        BlockPos me = g.blockPosition();
+        if (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, me) < 4 && !roamsOut(g) && !walksOff(g)) return new double[] {0, 0};
+        double outS = Math.max(0, (23460 - Math.max(tod, darkAt(level, tod))) / 20.0); if (outS <= 0) return new double[] {0, 0};
+        double look = w("cover.look_ahead_s", 10), per = throughArmor(g, hitHp()); int n = hostilesKnown(g);
+        double stretch = danger(g, level, 18000, look, 0), night = stretch * outS / look, known = n == 0 ? 0 : hpS(g, 0, danger(g, level, 6000, look, n), per); // (a stretch at midnight: the night's own spawns; the known ones at noon's rate: them alone)
+        return new double[] {Food.sPerHp(g, night) * night + outS / look * riskS(g, g.getHealth(), stretch, per, Integer.MAX_VALUE) + known, outS}; // (priced stretch by stretch, his food read afresh each time, the night out at armor 8 and 1 meal came to ~28 s: ~60 HP of healing his one meal never had)
+    }
     /** Fit to be out in the night past the early game: health shelter.fit_hp (10) or more, or something to heal on (fed to 18, or food on him). Hurt with nothing to heal on, the night is no time for the work whatever he wears: his bed, his mine, a village's beds, and with none of those a hole. Live 23:10-23:14 12-11 World 19: health 4, no meals, armor 15, his lit mine 27 off: 'carry on out here ~0 s (the night's no danger to him as he is)', fishing in the open, phantoms 4 -> half a heart; stage 2104. */
     public static boolean fitForNight(ClaudeEntity g) { return g.getHealth() >= w("shelter.fit_hp", 10) || g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null; }
     /** The shelter step's night walk: his mine, a bed or a village when one beats the cover here (null: the cover here). */

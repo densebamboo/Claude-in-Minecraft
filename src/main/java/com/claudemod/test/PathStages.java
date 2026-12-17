@@ -17,6 +17,7 @@ final class PathStages {
         switch (stage[0]) {
             case 2522: return st2522(stage, t, c, h, level, mock);
             case 2548: return st2548(stage, t, c, h, level, mock);
+            case 2549: return st2549(stage, t, c, h, level, mock);
             case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
         }
@@ -104,6 +105,44 @@ final class PathStages {
         check(left == 0, "his walls hanging 4-5 up after he dug down his tower: " + left + " of " + s2548W.size() + " still up after " + secs + " s (doing " + now + ")");
         check(hanging.isEmpty(), "blocks of his left hanging: " + hanging);
         pass(stage, t, "all " + s2548W.size() + " walls his again in " + secs + " s, nothing of his left hanging");
+        return true;
+    }
+
+    private static int s2549T = -1, s2549Fight; private static net.minecraft.world.entity.monster.Zombie s2549Z;
+    /** Stage 2549 (D2D's stage 2536 on a64211f0 12-16 22:10:25: in his tunnel 3 under a cave's floor, "a Zombie 10.4 off is coming for him (heard, on him in ~2.1 s ...): squared up", "fight ~102 s ...: fight", the Attack "can hit false, its way to him false", 15 s lost). A zombie after him on the cave floor 10 off, him in his sealed tunnel 3 under it, his walk east along it: no fight, no stand, the walk done. */
+    static boolean st2549(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52600, 80, 44600), to = o.offset(30, -3, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2549T = -1; s2549Fight = 0; if (s2549Z != null) s2549Z.discard(); s2549Z = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(60), m -> m != s2549Z)) m.discard();
+        if (t[0] == 20) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -8, -10), o.offset(36, 10, 10))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -6), o.offset(12, 6, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // the cave
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(5, -3, 0), o.offset(31, -2, 0))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // his tunnel, 3 under its floor, sealed
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.setHealth(12f); c.getFoodData().setFoodLevel(17); level.setDayTime(3000);
+            c.teleportTo(level, o.getX() + 21.5, o.getY() - 3, o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.fallDistance = 0;
+        }
+        if (t[0] == 40) {
+            var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 11.5, o.getY(), o.getZ() + 0.5, 0, 0); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s2549Z = z;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; s2549T = t[0]; // (standing between his digs, as live: the walk on in 15 s)
+        }
+        if (s2549T < 0 || t[0] <= s2549T) return true;
+        if (s2549Z != null && s2549Z.isAlive()) s2549Z.setTarget(c);
+        if (t[0] - s2549T < 20 * 15) { if (!(c.currentTask instanceof com.claudemod.entity.life.Task.Attack) && !c.tasks.stream().anyMatch(k -> k instanceof com.claudemod.entity.life.Task.Attack)) { c.tasks.clear(); c.currentTask = null; } } else if (t[0] - s2549T == 20 * 15) c.tasks.addLast(new com.claudemod.entity.life.Task.GoTo(to, 1));
+        boolean fight = c.currentTask instanceof com.claudemod.entity.life.Task.Attack || c.tasks.stream().anyMatch(k -> k instanceof com.claudemod.entity.life.Task.Attack);
+        if (fight) s2549Fight++;
+        if ((t[0] - s2549T) % 20 == 0) { var zp = s2549Z == null ? null : s2549Z.getNavigation().createPath(c, 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2549 {} s: he at {}, zombie at {} ({} off), its path {} (reach {}), fight ticks {}, doing {}", (t[0] - s2549T) / 20, c.blockPosition().subtract(o).toShortString(), s2549Z == null ? "-" : s2549Z.blockPosition().subtract(o).toShortString(), s2549Z == null ? -1 : (int) s2549Z.distanceTo(c), zp == null ? "null" : zp.getEndNode(), zp != null && zp.canReach(), s2549Fight, c.currentTask); }
+        boolean there = c.blockPosition().getX() >= to.getX() - 1;
+        if ((!there || t[0] - s2549T < 20 * 15) && t[0] - s2549T < 20 * 40) return true;
+        int secs = (t[0] - s2549T) / 20; String at = c.blockPosition().subtract(o).toShortString(), now = String.valueOf(c.currentTask);
+        if (s2549Z != null) s2549Z.discard(); s2549Z = null; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -8, -10), o.offset(36, 10, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.setHealth(20f);
+        check(s2549Fight == 0, "a zombie 10 off on the cave floor over his sealed tunnel, no way either way, fought: " + s2549Fight / 20.0 + " s of Attack, at " + at + " after " + secs + " s (doing " + now + ")");
+        check(there, "his walk along his tunnel not done 25 s after it was given: at " + at + " (doing " + now + ")");
+        pass(stage, t, "no fight with the zombie he can't get to nor it to him, his walk done in " + secs + " s");
         return true;
     }
 }

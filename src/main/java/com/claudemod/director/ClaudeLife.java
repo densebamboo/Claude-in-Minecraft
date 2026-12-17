@@ -6032,11 +6032,8 @@ public final class ClaudeLife {
             int pick = -1; int pickScore = Integer.MAX_VALUE; String pickWhy = null;
             for (int i = 0; i < inv.items.size(); i++) {
                 var st = inv.items.get(i); if (st.isEmpty() || i == inv.selected) continue;
-                Item it = st.getItem(); String id = BuiltInRegistries.ITEM.getKey(it).getPath();
-                boolean keep = st.isDamageableItem() || st.get(net.minecraft.core.component.DataComponents.FOOD) != null || st.is(ItemTags.LOGS) || st.is(ItemTags.PLANKS) || st.is(ItemTags.BEDS)
-                        || it == Items.TORCH || it == Items.COAL || it == Items.CHARCOAL || it == Items.STICK || it instanceof net.minecraft.world.item.BucketItem || it == Items.OBSIDIAN || it == Items.ENDER_PEARL || it == Items.BLAZE_ROD || it == Items.FLINT_AND_STEEL
-                        || it == Items.CRAFTING_TABLE || it == Items.FURNACE || it == Items.CHEST || it == Items.COBBLESTONE || it == Items.COBBLED_DEEPSLATE
-                        || id.contains("diamond") || id.contains("emerald") || id.contains("ingot") || id.startsWith("raw_") || id.endsWith("_ore") || id.contains("lapis") || id.contains("redstone");
+                Item it = st.getItem();
+                boolean keep = keeps(st);
                 if (need.computeIfAbsent(it, x -> neededByPlan(g, x))) continue; // (what a queued step needs is not the slot emptied, as it is never junk above: the 1 flint dug for the plan's arrows went under 3 rotten flesh and 64 sticks, "craft arrow -> missing flint", live 01:32 12-05; stage 1883)
                 if (com.claudemod.entity.life.Watchdog.valuable(st) || it == Items.BOW || it == Items.CROSSBOW || it == Items.SHIELD || it == Items.TRIDENT) continue; // never thrown, spare or not: his chest takes it on the next round, or it stays on him (stash-valuables rule; live 13:22 11-11 the spare iron leggings went, D2D THREW_VALUABLE 52; stage 1515)
                 String spare = spareGear(g, st, i); if (spare == null) spare = cheapSpare(g, inv, st); // cheap spares first: a wooden or stone tool he has better of, bone, rotten flesh or pufferfish with other food on him, flint, sticks with wood on him, a 2nd table or flint and steel (D2D review 65: his netherrack had gone first; stage 1508)
@@ -11357,25 +11354,73 @@ public final class ClaudeLife {
     /** What he works with, never the stack thrown for a find: light, fuel, his stations, food, buckets. */
     static boolean kitItem(ItemStack st) { return st.is(Items.TORCH) || st.is(Items.COAL) || st.is(Items.CHARCOAL) || st.is(Items.FURNACE) || st.is(Items.CRAFTING_TABLE) || st.has(net.minecraft.core.component.DataComponents.FOOD) || st.getItem() instanceof net.minecraft.world.item.BucketItem; }
     public static void makeRoom(ClaudeEntity g, Vec3 forIt, ItemStack want) {
-        dumpJunk(g); if (g.getInventory().getFreeSlot() >= 0) return;
+        int need = want == null ? 1 : slotsAt(g, forIt); // room for every stack lying in his reach there, at once: his body takes them all the tick there's room, in no order he picks (rehearsal s1-2370 12-16 19:09:24-26: the one slot made for a piece went each tick to the pile's coal, roots and fungus lying with it; the shield, diamond helmet and gold boots, last in the drop's order, despawned; stage 2530)
+        if (want != null) faceAway(g, forIt); // (his junk toss's last resort drops where he looks: on the pile, at his feet)
+        dumpJunk(g); if (freeSlots(g) >= need) return;
+        double budget = worthAt(g, forIt), spent = 0; int thrown = 0; boolean dupe0 = false;
+        while (freeSlots(g) < need) {
+            int[] pk; if (thrown == 0) { pk = roomPick(g, want); dupe0 = pk[1] == 1; int c0 = dupe0 ? -1 : extraPick(g, false); if (c0 >= 0) pk = new int[] {c0, 0}; } else pk = new int[] {extraPick(g, true), 0}; // (the first: what his junk toss gives up before his stone or kit, the pile's roots he just took in included; past it, spare gear too, priced against what lies there)
+            if (pk[0] < 0) break;
+            double cost = packWorth(g.getInventory().items.get(pk[0]));
+            if (thrown > 0 && spent + cost > budget) break; // (past the first, priced against all that lies there, by the worth his pile's run uses)
+            spent += cost; throwFor(g, forIt, pk[0]); thrown++;
+        }
+        if (thrown == 0 && !dupe0) ClaudeMod.LOGGER.info("[Claude life] pack full for what he came for, and nothing on him worth less to throw for it: it waits (ClaudeLife.makeRoom)");
+        else if (need > 1) ClaudeMod.LOGGER.info("[Claude life] room for the {} stack(s) lying in his reach at {} (worth {}): {} thrown (worth {}), {} slot(s) free (ClaudeLife.makeRoom)", need, BlockPos.containing(forIt).toShortString(), Math.round(budget), thrown, Math.round(spent), freeSlots(g));
+    }
+    /** What his pack keeps when nothing is junk: his tools and armor, food, logs, planks, his stations, light and fuel, buckets, Nether and End goods, stone, ore and its makings. */
+    static boolean keeps(ItemStack st) { Item it = st.getItem(); String id = BuiltInRegistries.ITEM.getKey(it).getPath();
+        return st.isDamageableItem() || st.get(net.minecraft.core.component.DataComponents.FOOD) != null || st.is(ItemTags.LOGS) || st.is(ItemTags.PLANKS) || st.is(ItemTags.BEDS)
+                || it == Items.TORCH || it == Items.COAL || it == Items.CHARCOAL || it == Items.STICK || it instanceof net.minecraft.world.item.BucketItem || it == Items.OBSIDIAN || it == Items.ENDER_PEARL || it == Items.BLAZE_ROD || it == Items.FLINT_AND_STEEL
+                || it == Items.CRAFTING_TABLE || it == Items.FURNACE || it == Items.CHEST || it == Items.COBBLESTONE || it == Items.COBBLED_DEEPSLATE
+                || id.contains("diamond") || id.contains("emerald") || id.contains("ingot") || id.startsWith("raw_") || id.endsWith("_ore") || id.contains("lapis") || id.contains("redstone"); }
+    static boolean stoneItem(ItemStack st) { return cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE); }
+    /** A stack of his for the set's room past its first slot: only what his junk toss gives up (junk, stone past the two stacks he keeps, spare gear, what his pack keeps no use for), the cheapest first; never his kit, logs or the last of his stone (stage 2530: his logs, planks and every stone stack went for the slots of the pile's roots he'd throw straight back out). */
+    private static int extraPick(ClaudeEntity g, boolean spares) {
+        var inv = g.getInventory(); int stone = 0; for (var st : inv.items) if (stoneItem(st)) stone++;
+        int pick = -1; double pv = Double.MAX_VALUE;
+        for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || neededByPlan(g, st.getItem()) || com.claudemod.entity.life.Watchdog.valuable(st) || st.is(Items.BOW) || st.is(Items.CROSSBOW) || st.is(Items.SHIELD) || st.is(Items.TRIDENT)) continue;
+            boolean stoneSt = stoneItem(st);
+            if (!(junkItem(st) || (stoneSt ? stone > 2 : spares && (spareGear(g, st, i) != null || cheapSpare(g, inv, st) != null) || !keeps(st)))) continue;
+            double v = packWorth(st); if (v < pv) { pv = v; pick = i; } }
+        return pick;
+    }
+    static int freeSlots(ClaudeEntity g) { int n = 0; for (var st : g.getInventory().items) if (st.isEmpty()) n++; return n; }
+    /** His pickup's reach standing at p (vanilla: his box grown 1 across, half a block up and down). */
+    static net.minecraft.world.phys.AABB reachAt(ClaudeEntity g, Vec3 p) { return g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(p).inflate(1.0, 0.5, 1.0); }
+    static java.util.List<net.minecraft.world.entity.item.ItemEntity> lyingAt(ClaudeEntity g, Vec3 p) { return g.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, reachAt(g, p), e -> e.isAlive() && !e.hasPickUpDelay()); }
+    /** The slots his pickup takes standing at p: each stack lying in his reach there that tops up nothing on him or before it. At least 1. */
+    static int slotsAt(ClaudeEntity g, Vec3 p) {
+        java.util.List<ItemStack> held = new java.util.ArrayList<>(); for (var st : g.getInventory().items) if (!st.isEmpty()) held.add(st.copy()); int n = 0;
+        for (var e : lyingAt(g, p)) { ItemStack s0 = e.getItem().copy();
+            for (var h0 : held) { if (s0.isEmpty()) break; if (ItemStack.isSameItemSameComponents(h0, s0) && h0.getCount() < h0.getMaxStackSize()) { int k = Math.min(s0.getCount(), h0.getMaxStackSize() - h0.getCount()); h0.grow(k); s0.shrink(k); } }
+            while (!s0.isEmpty()) { held.add(s0.split(s0.getMaxStackSize())); n++; } }
+        return Math.max(1, n);
+    }
+    /** What lies in his reach at p, by the worth his pile's run is priced by. */
+    static double worthAt(ClaudeEntity g, Vec3 p) { double w = 0; for (var e : lyingAt(g, p)) w += worthEach(e.getItem()) * e.getItem().getCount(); return w; }
+    /** A stack of his as the room-making prices it: stone at its points a block, junk nothing, the rest its worth. */
+    static double packWorth(ItemStack st) { return stoneItem(st) ? st.getCount() * com.claudemod.entity.life.Weights.w("pack.stone_pts_each", 0.2) : junkItem(st) ? 0 : worthEach(st) * st.getCount(); }
+    /** The next stack thrown for want: {slot or -1, 1 when want is a spare of what he has}. */
+    private static int[] roomPick(ClaudeEntity g, ItemStack want) {
         boolean dupe = want != null && want.getMaxStackSize() == 1 && (g.inventory.count(x -> x.is(want.getItem())) > 0 || java.util.Arrays.stream(net.minecraft.world.entity.EquipmentSlot.values()).anyMatch(sl -> g.getItemBySlot(sl).is(want.getItem()))); // a second of what he has: no room made for it (live 10:05 11-09: spare iron helmets and boots priced over his furnace, torches and coal, all thrown, stage 1352)
         if (dupe) { // a spare of what he has: room made when it's worth more kept than the cheapest junk or stone stack thrown for it; kit, logs and the rest never go for a spare (World 21 12-15, the user: "keeping the 2nd set as well as the tools": the second diamond set on a full pack was left lying while a fortress mob held his junk toss; stage 2408)
             var inv0 = g.getInventory(); int pk = -1; double pv = Double.MAX_VALUE, keepPts = worthEach(want) * com.claudemod.entity.life.Weights.w("pack.spare_x", 0.5);
             for (int i = 0; i < inv0.items.size(); i++) { var st = inv0.items.get(i); if (i == inv0.selected || st.isEmpty() || neededByPlan(g, st.getItem())) continue; double v = junkItem(st) ? 0 : cobbleItem(st) || st.is(Items.BLACKSTONE) ? st.getCount() * com.claudemod.entity.life.Weights.w("pack.stone_pts_each", 0.2) : -1; if (v >= 0 && v < pv) { pv = v; pk = i; } }
-            if (pk < 0 || pv >= keepPts) return; // (no junk or stone worth less than the spare: it's left, as spare iron is for his kit and logs, stage 1352)
-            throwFor(g, forIt, pk); return; }
+            return new int[] {pk < 0 || pv >= keepPts ? -1 : pk, 1}; } // (no junk or stone worth less than the spare: it's left, as spare iron is for his kit and logs, stage 1352)
         var inv = g.getInventory(); int pick = -1;
         for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty()) continue; if (!(cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE) || junkItem(st))) continue; if (pick < 0 || st.getCount() < inv.items.get(pick).getCount()) pick = i; }
         if (pick < 0 && want != null) { int sv = Integer.MAX_VALUE; for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || !(st.getItem() instanceof net.minecraft.world.item.ArmorItem || st.isDamageableItem() || st.is(Items.WATER_BUCKET)) || spareGear(g, st, i) == null) continue; int v = worthEach(st); if (v < sv && v < Math.max(worthEach(want) * want.getCount(), lootValue(want))) { sv = v; pick = i; } } } // (a spare of his gear, least worth first, goes for what he came for, in a fight too: a pack all gear and kit kept 2 blaze rods off it till they despawned, D2D 14:14-14:21 11-12; stage 1626)
         if (pick < 0 && want != null) { int wv = Math.max(lootValue(want), 1), pv = Integer.MAX_VALUE; // no stone or junk: the stack worth least goes, when it's worth less than what he came for (live 09:25 11-09: a diamond pickaxe and iron gear left on his death pile for 63 oak logs, stage 1350)
-            for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || st.isDamageableItem() || st.is(ItemTags.BEDS) || kitItem(st) || neededByPlan(g, st.getItem())) continue; int v = lootValue(st); if (v < wv && (v < pv || v == pv && st.getCount() < inv.items.get(pick).getCount())) { pv = v; pick = i; } } }
-        if (pick < 0) { ClaudeMod.LOGGER.info("[Claude life] pack full for what he came for, and nothing on him worth less to throw for it: it waits (ClaudeLife.makeRoom)"); return; }
-        throwFor(g, forIt, pick);
+            for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || st.isDamageableItem() || st.is(ItemTags.BEDS) || kitItem(st) || neededByPlan(g, st.getItem())) continue; int v = lootValue(st); if (v < wv && (v < pv || v == pv && (keeps(inv.items.get(pick)) && !keeps(st) || keeps(inv.items.get(pick)) == keeps(st) && st.getCount() < inv.items.get(pick).getCount()))) { pv = v; pick = i; } } } // (at the same worth, what his pack keeps no use for before his logs: the pile's crimson roots out, not his planks, stage 2530)
+        return new int[] {pick, 0};
     }
-    private static void throwFor(ClaudeEntity g, Vec3 forIt, int pick) { var inv = g.getInventory();
-        Vec3 away = g.position().subtract(forIt).multiply(1, 0, 1); if (away.lengthSqr() > 1e-4) { g.setYRot((float) Math.toDegrees(Math.atan2(away.z, away.x)) - 90f); g.setXRot(-25f); }
+    private static void faceAway(ClaudeEntity g, Vec3 forIt) { // away from the middle of what lies there (stood on it, away from the one stack was any way, back onto the pile: stage 2530), up a little, never down at his feet
+        Vec3 mid = forIt; var lying = lyingAt(g, forIt); if (lying.size() > 1) { double x = 0, z = 0; for (var e : lying) { x += e.getX(); z += e.getZ(); } mid = new Vec3(x / lying.size(), forIt.y, z / lying.size()); }
+        Vec3 away = g.position().subtract(mid).multiply(1, 0, 1); if (away.lengthSqr() > 1e-4) g.setYRot((float) Math.toDegrees(Math.atan2(away.z, away.x)) - 90f); g.setXRot(-25f); }
+    private static void throwFor(ClaudeEntity g, Vec3 forIt, int pick) { var inv = g.getInventory(); faceAway(g, forIt);
         var st = inv.items.get(pick); ClaudeMod.LOGGER.info("[Claude life] pack full for what he came for: {} {} thrown out for it, away from it (ClaudeLife.makeRoom)", st.getCount(), Crafting.name(st.getItem()));
-        var e = g.drop(st.copy(), false, true); if (e != null) g.markGift(e); com.claudemod.entity.life.Watchdog.thrown(g, e); inv.items.set(pick, ItemStack.EMPTY);
+        var e = g.drop(st.copy(), false, true); if (e != null) { g.markGift(e); e.setPickUpDelay(6000); } com.claudemod.entity.life.Watchdog.thrown(g, e); inv.items.set(pick, ItemStack.EMPTY); // (6000, as his junk toss's last resort: thrown out for good, his touch never takes it back while he works the pile)
     }
 
     /** A spot under water becomes the surface over it: he swims there and looks down, like a player over a wreck. */

@@ -55,6 +55,7 @@ public final class TempLedger {
         public final BlockPos pos; public final String item, why; public final long at; // game time put down
         public String before, during, now = "", after = "", blocked = ""; public boolean reported; public int triedAt = -1; public boolean awayAfterTry;
         public boolean deferred; // (waits for his next stop: a job was on and it wasn't in his way; the idle tidy takes it from anywhere, priced)
+        public int fetchS, leaveS, costS; public BlockPos fetchFrom, costFrom; // a go at it under way: what the go and leaving it were priced at (s), and where he set off. costS, costFrom: what his last go from there cost with it still up (shortcut: kept in memory, a relaunch prices it by its way again; save it with the entry when a run shows a relaunch between two goes)
         Entry(BlockPos pos, String item, String why, long at, String before, String during) { this.pos = pos; this.item = item; this.why = why; this.at = at; this.before = before; this.during = during; }
         public String toString() { return item + " (" + why + ") at " + pos.toShortString(); }
     }
@@ -458,8 +459,9 @@ public final class TempLedger {
                 boolean failed = g.attempts.within(Attempts.Kind.REACH, e.pos, g.tickCount, span) || g.attempts.within(Attempts.Kind.BREAK, e.pos, g.tickCount, span) || g.attempts.within(Attempts.Kind.WALK, e.pos, g.tickCount, span);
                 if (failed) { // the go at it failed (no way in reach, the break refused): on the ledger with the reason, again when he's been away and is back
                     e.blocked = cap("couldn't take it up from " + me.toShortString() + " (" + line(g) + ")"); e.now = line(g);
+                    if (e.fetchFrom != null) { e.costS = Math.max(e.costS, (g.tickCount - e.triedAt) / 20); e.costFrom = e.fetchFrom; } e.fetchS = 0; // (what that go cost: his next price from there)
                     ClaudeMod.LOGGER.info("[Claude temp] couldn't take up his {} at {}: {} (again when he's next by it)", e.item, e.pos.toShortString(), e.blocked);
-                } else e.triedAt = -1; // the go was dropped (something came first): it's due again
+                } else { e.triedAt = -1; e.fetchS = 0; } // the go was dropped (something came first): it's due again
             }
             if (e.awayAfterTry && d2 <= 16 * 16) { e.blocked = ""; e.triedAt = -1; e.awayAfterTry = false; } // back by it: another go
             if (!e.reported && d2 > 48 * 48) { // he left it behind: litter
@@ -468,6 +470,15 @@ public final class TempLedger {
             }
             if (e.reported && d2 <= 16 * 16) e.reported = false; // back in the area: it's his to tidy again (reported again if he leaves it)
         }
+        { List<Entry> on = new ArrayList<>(); for (Entry e : book.values()) if (e.fetchS > 0 && e.triedAt >= 0 && e.triedAt <= g.tickCount && (new Task.Break(e.pos).equals(g.currentTask) || g.tasks.contains(new Task.Break(e.pos)))) on.add(e); // a priced go at a pile under way
+          int spent = on.isEmpty() ? 0 : (g.tickCount - on.get(0).triedAt) / 20;
+          if (!on.isEmpty() && spent > Math.max(on.get(0).leaveS, 2 * on.get(0).fetchS) && (g.currentTask == null || g.currentTask instanceof Task.GoTo || g.currentTask instanceof Task.Break || g.currentTask instanceof Task.Place || g.currentTask instanceof Task.Pillar || g.currentTask instanceof Task.Leap)) { // it has cost what leaving them was priced at: the choice is made again on what it costs, not what it was priced (a fetch priced ~7 s ran 3 min 50 s; stage 2577). Only with a step of the go itself on: his meal, his fight and his flight end first
+            Entry f = on.get(0); int last = -1, i = 0; for (Task q : g.tasks) { if (q instanceof Task.Break b && on.stream().anyMatch(e -> e.pos.equals(b.pos()))) last = i; i++; }
+            for (int k = 0; k <= last; k++) g.tasks.pollFirst(); if (g.tasks.peekFirst() instanceof Task.Pickup) g.tasks.pollFirst(); // (its way's steps, its digs, its pickup: what was queued behind them is his again)
+            ClaudeLife.dropCurrent(g); g.getNavigation().stop();
+            ClaudeMod.LOGGER.info("[Claude temp] his go at {} of his temporary blocks at {} was priced ~{} s and has taken {} s with them still up: left for now, as leaving them was priced (~{} s). {} s on record for a go from {}: his next price from there starts at that (TempLedger.tick)", on.size(), f.pos.toShortString(), f.fetchS, spent, f.leaveS, spent, f.fetchFrom == null ? "here" : f.fetchFrom.toShortString());
+            for (Entry e : on) { e.costS = spent; e.costFrom = e.fetchFrom; e.fetchS = 0; e.triedAt = g.tickCount + 20 * 60; }
+            return; } }
         if (cleanupWaits(g)) return; // preserve the ledger above; optional recovery waits for his own urgent needs
         if (leaving(g, level)) return; // setting off past blocks of his he's done with: back up first ("clear before he leaves")
         if (onFarWalk(g, level)) { int before = g.tasks.size(); tidy(g, level, true); if (g.tasks.size() != before) return; } // on a walk that takes him away, blocks of his within 24 he can't reach from here: the same priced choice as idle, now (below)
@@ -608,6 +619,19 @@ public final class TempLedger {
         BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
         return dest.distSqr(g.blockPosition()) > 64 * 64;
     }
+    /** A made way one way, by what each of its moves asks: {its moves in s, its puts and digs in s, cells swum, cells up through water}. A step on the ground at his sprint, a cell of water at his swim (path.swim_cell_s), a cell up through water at his rise in it (tidy.swim_up_cell_s: 0.48 s a cell up a fall, stage 2578), a drop or a jump at its own cost, a block put down (tidy.way_put_s) or dug (tidy.way_dig_s). */
+    static double[] wayS(ServerLevel level, BlockPos from, com.claudemod.entity.nav.ActionPath.Plan pl) {
+        double moves = 0, works = 0; int swum = 0, up = 0; BlockPos at = from;
+        for (var a : pl.acts()) {
+            if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w) { boolean wet = level.getFluidState(w.feet()).is(net.minecraft.tags.FluidTags.WATER);
+                if (!wet) moves += 1 / Decide.sprint(); else if (w.feet().getY() > at.getY()) { moves += Weights.w("tidy.swim_up_cell_s", 0.5); up++; } else { moves += Weights.w("path.swim_cell_s", 0.5); swum++; }
+                at = w.feet(); }
+            else if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Leap l) { moves += l.cost() / Decide.sprint(); at = l.land(); } // (the search's own cost, in walk-steps)
+            else if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Put) works += Weights.w("tidy.way_put_s", 0.5);
+            else if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Dig) works += Weights.w("tidy.way_dig_s", 0.75);
+        }
+        return new double[] {moves, works, swum, up};
+    }
     /** Idle: the nearest batch of his temporary blocks within 48 (top down), and back in his pack. */
     static void tidy(ClaudeEntity g, ServerLevel level) { tidy(g, level, false); }
     /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. */
@@ -650,15 +674,18 @@ public final class TempLedger {
           { var nav0 = g.getNavigation().createPath(at, 1); // no plain walk to them: the way he would make, priced as made, its new holes litter of their own (live 13:40:30 11-13 at -147,16,-629: "~5 s, 14 blocks" for 2 cobbles, the way made 18 digs through rock and his mine's wall, and its cuts looped ~40 min; stage 1339)
             if (nav0 == null || !nav0.canReach()) {
               var pl = com.claudemod.entity.nav.ActionPath.plan(g, level, me, at, 4.0, true, 3000); // (none in this short search: the walker plans with more room, the straight price stands; stage 1605)
-              if (pl != null && pl.digs() > 0) { int holes = 0; for (var a0 : pl.acts()) if (a0 instanceof com.claudemod.entity.nav.ActionPath.Act.Dig d0 && !has(g, d0.pos()) && (g.blueprint == null || g.blueprint.roleAt(d0.pos()) == null)) holes++;
-                double digS = pl.digs() * Weights.w("tidy.way_dig_s", 0.75); walk = 2 * pl.walks() / Decide.sprint() + digS; way = pl.walks();
-                take += digS + holes * Weights.w("tidy.litter_s", 15);
-                dug = ", " + pl.digs() + " dig(s) on the way, " + holes + " of them new holes in the rock (litter of their own)"; } } }
+              if (pl != null) { int holes = 0; for (var a0 : pl.acts()) if (a0 instanceof com.claudemod.entity.nav.ActionPath.Act.Dig d0 && !has(g, d0.pos()) && (g.blueprint == null || g.blueprint.roleAt(d0.pos()) == null)) holes++;
+                double[] ws = wayS(level, me, pl); double made = 2 * ws[0] + ws[1]; // each move at its own pace, there and back, its puts and digs once (shortcut: the way back at the way there's pace, down a fall is faster; price it by its own moves when a run shows a fetch left for it). It was the straight line unless the way dug: "~7 s (~6 s there and back, 16 blocks)" for 14 moves up a waterfall, 3 min 50 s (World 21's copy 12-17 05:24:49; stage 2574)
+                take += made - walk + holes * Weights.w("tidy.litter_s", 15); walk = made; way = pl.walks();
+                dug = ", no plain walk: the way he makes" + (ws[2] > 0 ? ", " + (int) ws[2] + " cell(s) swum" : "") + (ws[3] > 0 ? ", " + (int) ws[3] + " up through water" : "") + (pl.puts() > 0 ? ", " + pl.puts() + " put down" : "") + (pl.digs() > 0 ? ", " + pl.digs() + " dig(s), " + holes + " of them new holes in the rock (litter of their own)" : ""); } } }
           for (Entry e : batch) { BlockState s0 = level.getBlockState(e.pos); if (s0.requiresCorrectToolForDrops() && g.inventory.find(t -> t.isCorrectToolForDrops(s0)).isEmpty()) { Object[] nt = noToolWay(g, level, at); take += (double) nt[0]; risk += ", " + nt[2]; if ((boolean) nt[1]) lost = " (by hand, no pick: their drops lost)"; break; } } // (no tool for them: by hand or a pick first)
           { StringBuilder cs = new StringBuilder(); take += pileClockS(g, level, walk + batch.size() * Weights.w("tidy.way_dig_s", 0.75), cs); risk += cs; } // (his pile on its clock: the time they take is its time)
+          { int cost = 0; for (Entry e : batch) if (e.costS > cost && e.costFrom != null && e.costFrom.distSqr(me) <= 8 * 8) cost = e.costS; // his last go at them from here, over with them still up: what it cost is their price from here (shortcut: however long ago; age it when a run shows a stale record keeping a pile up)
+            if (cost > take) { take = cost; risk += ", his last go at them from here took " + cost + " s and left them up: priced at that"; } }
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
           var later = Decide.Option.of("leave them for now", leave, "their worth and the litter; weighed again in a minute");
-          if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; } }
+          if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; }
+          for (Entry e : batch) { e.fetchS = (int) Math.ceil(take); e.leaveS = (int) Math.ceil(leave); e.fetchFrom = me.immutable(); } } // (what this go and leaving them were priced at: the go's clock, tick)
         if (onWalk) { if (g.currentTask instanceof Task.GoTo go) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (the walk again once they're up)
             g.tasks.addFirst(new Task.Pickup(80)); for (int i = batch.size() - 1; i >= 0; i--) { Entry e = batch.get(i); g.tasks.addFirst(new Task.Break(e.pos)); e.triedAt = g.tickCount; e.awayAfterTry = false; e.now = line(g); }
             ClaudeMod.LOGGER.info("[Claude temp] on his way off, {} of his temporary blocks at {} ({} off): back up first{}, then the walk again: {} (TempLedger.tidy)", batch.size(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())), lost, batch); return; }

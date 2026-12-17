@@ -1360,6 +1360,16 @@ public class WorkGoal extends Goal {
             if (!g.onGround() || g.isInWater()) stepOffTick = -100; // he's off: back to the walk
             return false;
         }
+        // A step of a made way into or up through water, the cell beside him: swum straight at, that cell his whole aim. His path finder is not asked: its path for a cell one up in water ends in the cell under it and reads as there (stage 2574's trace on main: "node 0 of 1, first 579, 11, -241, last 579, 11, -241, for 579, 12, -241"), so no path takes him up a fall (World 21's copy 12-17 05:24:49-05:27:00, 131 s at the foot of the fall by 579, 11, -241; stage 2578)
+        if (within < 1.0 && current instanceof Task.GoTo && !feetCell.equals(pos) && pos.getY() >= feetCell.getY() && Math.abs(pos.getX() - feetCell.getX()) <= 1 && pos.getY() - feetCell.getY() <= 1 && Math.abs(pos.getZ() - feetCell.getZ()) <= 1 && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) && (g.isInWater() || g.onGround())) {
+            Vec3 to = Vec3.atBottomCenterOf(pos); double hx = to.x - g.getX(), hz = to.z - g.getZ();
+            g.getNavigation().stop();
+            if (g.getY() < to.y + 0.1) g.getJumpControl().jump(); // up to its level, and held there
+            if (hx * hx + hz * hz > 0.04) { float yaw = (float) (Math.toDegrees(Math.atan2(hz, hx)) - 90); g.setYRot(yaw); g.yBodyRot = yaw; g.yHeadRot = yaw; }
+            g.getLookControl().setLookAt(to.x, g.getEyeY(), to.z, 30, 30);
+            g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.0);
+            return false;
+        }
         // In water, headed somewhere not down under it: swim like a player. Space held to stay up, facing where he's going,
         // straight at the next point of his route (no spinning on the spot).
         boolean dive = g.isInWater() && pos.getY() < feetCell.getY() && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) && d > within && com.claudemod.entity.body.Controls.diveReach(g, pos); // (a water cell below his feet: he dives for it, and the head-up jump below stands down: bobbing at 13.85-14.06 over a waypoint at 13, both ran and the jump swam him back up, 10 h over a flooded notch, live 02:22-12:10 11-15, stage 1345)
@@ -1419,7 +1429,7 @@ public class WorkGoal extends Goal {
         if (!bridging && (ticks % 20 == 1 || g.getNavigation().isDone())) {
             // Vanilla pathing turns a solid target (a log, ore in a wall) into "the first air above it": the treetop.
             // Aim for an open spot beside it instead.
-            BlockPos aim = standSpotBeside(pos);
+            BlockPos aim = within < 1.0 && current instanceof Task.GoTo && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) ? pos : standSpotBeside(pos); // (a step he is to be in, a cell of water: the cell itself. Read as a cell he can't be in, like a log or ore in a wall, its aim was the dry floored spot beside it: at the fall's foot his path finder walked him back out of the water each time it was asked, his step 579, 12, -241 and its path "for 578, 11, -239"; stage 2574's trace on main, wip/keep-2574-66d40445+wt-ways-4.log)
             g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0); // (1.0: the walker's speed is his forward input, Controls.apply, and 0.9 had every walk a tenth slow, 5.05 blocks a second of a sprint's 5.6; stage 1880)
             var path = g.getNavigation().getPath();
             routeReaches = reaches(path, aim, within);

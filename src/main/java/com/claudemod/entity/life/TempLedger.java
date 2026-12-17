@@ -253,6 +253,18 @@ public final class TempLedger {
                     seen.add(m.immutable()); open.add(m.immutable()); } } }
         return seen.size() < 16;
     }
+    /** He stands below his block p (down a trench, pit or cave he came into by his own steps) and every way up from where he is runs over it: taken up, he's shut in down there. A flood of the cells he can walk from his feet (up a block with headroom, down 3), p gone, 256 cells at most; standing on p reaches ground (level or a block up) that flood never does. */
+    static boolean wayBackUp(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        BlockPos me = g.blockPosition(); if (me.getY() > p.getY() || me.distManhattan(p) > 24) return false;
+        java.util.function.Predicate<BlockPos> so = q -> !q.equals(p) && solid(level, q), stand = q -> !so.test(q) && !so.test(q.above()) && so.test(q.below());
+        java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>(); java.util.Set<BlockPos> seen = new java.util.HashSet<>(); open.add(me); seen.add(me);
+        while (!open.isEmpty() && seen.size() < 256) { BlockPos q = open.poll();
+            for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = q.relative(d); if (Math.abs(n.getX() - me.getX()) > 16 || Math.abs(n.getZ() - me.getZ()) > 16) continue;
+                for (int dy = 1; dy >= -3; dy--) { BlockPos m = n.above(dy); if (seen.contains(m) || !stand.test(m)) continue; if (dy == 1 && so.test(q.above(2))) continue; boolean clear = true; for (int k = 0; k > dy; k--) if (so.test(n.above(k)) || so.test(n.above(k + 1))) clear = false; if (!clear) continue; seen.add(m.immutable()); open.add(m.immutable()); break; } } }
+        if (seen.size() >= 256) return false; // (open ground round him: another way up there)
+        BlockPos on = p.above(); for (Direction d : Direction.Plane.HORIZONTAL) for (BlockPos m : new BlockPos[] {on.relative(d), on.relative(d).above()}) if (stand.test(m) && !seen.contains(m) && !(m.getY() > on.getY() && so.test(on.above(2)))) return true; // (from on it, ground he can't reach without it)
+        return false;
+    }
     /** Dirt into a hill: his own ground under it, and beside it natural ground that rises past it (the slope it steps up). A lone
      *  pillar has nothing beside it; a raised line over flat ground has nothing higher beside it. */
     /** His dirt at p is a step into the hill, which may stay (the rule read off the block really there: his way may have planned another block). */
@@ -332,6 +344,8 @@ public final class TempLedger {
         { int air = 0; while (air < 4 && level.getBlockState(e.pos.below(air + 1)).getCollisionShape(level, e.pos.below(air + 1)).isEmpty()) air++;
           if (air >= 2) { e.blocked = "a drop of 2+ under it: it stays, the way back over the gap (dug, its drop falls where the way back out is 2+ up: down after it, out east and the gap jumped again, live 15:06:50 11-12, D2D 151014-59/61, stage 1629)"; return false; }
           for (int d = 1; d <= 3; d++) if (level.getFluidState(e.pos.below(d)).is(net.minecraft.tags.FluidTags.LAVA)) { e.blocked = "over lava: a bridge, it stays (the user 11-05: bridges stay)"; return false; } } /* live 00:05: the tidy at a new step queued his bridge over a 6 drop, the drop guard held it, and the hold asked the user "say 'yes, break it'" for a break nobody ordered */
+        if (wayBackUp(g, level, e.pos)) { if (!"way back up".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is his way back up out of where he is (every way up runs over it): it stays (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "way back up"; return false; } // (World 21's cave mouth: the portal trip goes back down the same cave; Day to Day 12-16, stage 2188)
+        if ("way back up".equals(e.blocked)) e.blocked = ""; // (up out of there now, or another way up: litter again)
         if (stepOut(g, level, e.pos)) { if (!"step out".equals(e.blocked)) ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is his step out of a hollow: taken up, every way out of it is 2+ up, so the next walk out puts it back (a block's worth against a pit trip and a re-place each time by): it stays (TempLedger.takeable)", e.item, e.pos.toShortString()); e.blocked = "step out"; return false; }
         if ("step out".equals(e.blocked)) e.blocked = ""; // (the hollow opened up since: litter again)
         { boolean open = false; for (Direction d : Direction.values()) { BlockPos n = e.pos.relative(d); if (level.getBlockState(n).getCollisionShape(level, n).isEmpty()) { open = true; break; } }
@@ -512,7 +526,7 @@ public final class TempLedger {
         { var wp = com.claudemod.entity.nav.ActionPath.plan(g, level, me, go.pos(), 1.5, false, 3000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, null, 0); // the walk's own way out from here, over what stands now: a block of his it stands on or jumps from is the walk's, it stays (taken, the walk climbed back by it and put it back, live 15:56:17 11-12 D2D 155908-89; stage 1634)
           if (wp != null) { java.util.Set<BlockPos> uses = new java.util.HashSet<>(); for (var act : wp.acts()) { if (act instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w) uses.add(w.feet().below()); else if (act instanceof com.claudemod.entity.nav.ActionPath.Act.Leap l) { uses.add(l.from().below()); uses.add(l.land().below()); } }
             List<Entry> walks = new ArrayList<>(); for (Entry e : batch) if (uses.contains(e.pos)) walks.add(e);
-            if (!walks.isEmpty()) { batch.removeAll(walks); for (Entry e : walks) e.triedAt = g.tickCount; ClaudeMod.LOGGER.info("[Claude temp] setting off for {}: {} of his temporary blocks the walk out stands on, left for it: {} (TempLedger.leaving)", to.toShortString(), walks.size(), walks); }
+            if (!walks.isEmpty()) { batch.removeAll(walks); List<Entry> behind = new ArrayList<>(); for (Entry e : walks) { e.triedAt = g.tickCount; if (takeBehind(g, e.pos)) behind.add(e); } ClaudeMod.LOGGER.info("[Claude temp] setting off for {}: {} of his temporary blocks the walk out stands on, left for it{}: {} (TempLedger.leaving)", to.toShortString(), walks.size(), behind.isEmpty() ? "" : " (" + behind.size() + " taken up behind him once he's past)", walks); }
             if (batch.isEmpty()) return false; } }
         { List<Entry> refused = new ArrayList<>(); // a dig the gate won't let in (ended with nothing changed, nothing since): no reason to set the walk aside; on record a minute (live 18:35 11-11, D2D 183600-98: the walk to his chest 409 off dropped every 2 s for 2 pillar blocks 13 off with no way to them; stage 1530)
           for (Entry e : batch) { var br = new Task.Break(e.pos); g.tasks.addFirst(br); if (g.tasks.remove(br)) continue; refused.add(e); g.attempts.fail(Attempts.Kind.BREAK, e.pos, g.tickCount, me, Attempts.Reason.NO_PATH, "the gate refused it again: " + Gate.LAST_WHY.getOrDefault(g.getUUID(), "-")); }
@@ -530,6 +544,21 @@ public final class TempLedger {
         for (boolean cut = true; cut;) { cut = false; for (var it = batch.iterator(); it.hasNext();) { Entry e = it.next(); BlockPos up = e.pos.above(); if (has(g, up) && !down.contains(up) && !level.getBlockState(up).canBeReplaced()) { it.remove(); down.remove(e.pos); cut = true; } } }
     }
 
+    /** A standing order ("ONGOING until they say stop"): it never ends, so "his next stop" never comes. */
+    static boolean standing(ClaudeEntity g) { return !g.commandActive && g.playerGoal != null && g.playerGoal.startsWith("ONGOING"); }
+    /** His base's upkeep at a calm moment at home: his temporary blocks about here or anywhere, priced as the idle tidy prices them (the trip there and back against what they're worth and the litter). How many queued. */
+    public static int homeTidy(ClaudeEntity g, ServerLevel level) { if (DragonFight.active(g) || cleanupWaits(g)) return 0; int before = g.tasks.size(); tidy(g, level); return g.tasks.size() - before; }
+    /** His block the walk out stands on: its take-up queued behind the leg past it, so it comes up once he's off it (World 21 21:27:56, the cave mouth's pillar block "left for it", and left for good). Whether it went in. */
+    static boolean takeBehind(ClaudeEntity g, BlockPos pos) {
+        int idx = 0, onIt = -1, past = -1;
+        for (Task k : g.tasks) { if (k instanceof Task.GoTo go0 && go0.pos().equals(pos.above())) onIt = idx; else if (onIt >= 0 && k instanceof Task.GoTo) { past = idx; break; } idx++; }
+        if (onIt < 0 || past < 0 || g.tasks.contains(new Task.Break(pos))) return false;
+        { int k = 0; for (Task t0 : g.tasks) { if (k > past && t0 instanceof Task.GoTo go1 && go1.pos().equals(pos.above())) return false; if (k == past && t0 instanceof Task.GoTo go2 && go2.pos().getY() < pos.getY() + 1) return false; k++; } } // (his walk goes down past it, or comes back over it: his way back up, it stays; Day to Day 12-16)
+        List<Task> head = new ArrayList<>(); for (int j = 0; j <= past; j++) head.add(g.tasks.pollFirst());
+        g.tasks.addFirst(new Task.Pickup(20)); g.tasks.addFirst(new Task.Break(pos));
+        for (int j = head.size() - 1; j >= 0; j--) g.tasks.addFirst(head.get(j));
+        return true;
+    }
     static boolean idle(ClaudeEntity g, ServerLevel level) {
         return g.tasks.isEmpty() && g.currentTask == null && g.skillQueue.isEmpty() && !g.planning && !g.busy && !g.holdingCover() && g.getHealth() >= 10
                 && !level.getBlockState(g.blockPosition()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL) // (never out of a portal he's waiting in: 16:22 a dirt bridge 106 min old pulled him out of it twice; held where they put him: tidy() keeps to blocks in reach)
@@ -566,7 +595,7 @@ public final class TempLedger {
     /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. */
     static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) {
         Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
-        boolean jobOn = onWalk && (g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")); double inWay = Weights.w("tidy.in_way_blocks", 6);
+        boolean jobOn = onWalk && (g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) && !standing(g); double inWay = Weights.w("tidy.in_way_blocks", 6); // (a standing order has no "next stop": leaving here, its blocks are priced now; Day to Day 12-15, 220 of them waiting in World 21's save, one 1118 min)
         Entry bestDef = null; double bdDef = Double.MAX_VALUE; List<Entry> waits = new ArrayList<>(); boolean anywhere = !onWalk && !(g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty());
         List<Entry> ok = new ArrayList<>();
         for (Entry e : book(g).values()) {

@@ -56,7 +56,7 @@ public final class BaseYard {
         boolean job = g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
         Walk w = walk(g, level, owner); w.say(g);
         if (tidy(g, level, w)) return true; // his yard put right on any goal, a timed dragon run's too (the user 12-15: "the area around his house should be solid ground"): priced, never ahead of a pile
-        if (portalAtBase(g, level) || portalLight(g, level)) return true; // his portal part of his base, lit (the user 12-15: "yeah it should be part of his base"): priced, a timed run's too
+        if (portalAtBase(g, level) || portalLight(g, level) || litter(g, level)) return true; // his portal part of his base, lit (the user 12-15: "yeah it should be part of his base"): priced, a timed run's too
         if (ClaudeLife.safehouseRun(g)) return false; // (a timed dragon run: the grounds' extras, trees, grove, storage room and paths, wait for after the dragon, the user 12-14)
         return clearYard(g, level, owner) || (ClaudeLife.dayHere(level) && ClaudeLife.plantGroves(g, level, 32) > 0) || tidyStorage(g, level, job) || (ClaudeLife.dayHere(level) && basePaths(g, level));
     }
@@ -237,6 +237,11 @@ public final class BaseYard {
         portalBaseSaid.remove(g.getUUID());
         String r = portalFirst(g, level, far, null);
         return r != null ? why + ": " + r : why + ": by #" + far.id + " instead";
+    }
+    /** His temporary blocks about his base or out in the world, at a calm moment at home (a standing order never brings "his next stop": Day to Day 12-15, 220 of them waiting in World 21's save): the ledger's own priced tidy, after his piles, by day or lit. Whether he set off. */
+    static boolean litter(ClaudeEntity g, ServerLevel level) {
+        if (com.claudemod.entity.life.DeathLog.next(g, PortalMap.NETHER) != null || com.claudemod.entity.life.DeathLog.next(g, PortalMap.OW) != null || ClaudeLife.nightJobNo(g, level, g.blockPosition()) != null) return false;
+        return com.claudemod.entity.life.TempLedger.homeTidy(g, level) > 0;
     }
     /** His lit portal at his base with dark ground beside it: a torch on the ground at each end of its frame (what comes through it, and what spawns round it, by his house; the user 12-15: safe to live beside). */
     static boolean portalLight(ClaudeEntity g, ServerLevel level) {

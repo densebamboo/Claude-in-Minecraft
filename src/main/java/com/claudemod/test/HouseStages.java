@@ -32,6 +32,11 @@ final class HouseStages {
             case 2196: return st2196(stage, t, c, h, level, mock);
             case 2197: return st2197(stage, t, c, h, level, mock);
             case 2198: return st2198(stage, t, c, h, level, mock);
+            case 2184: return st2184(stage, t, c, h, level, mock);
+            case 2185: return st2185(stage, t, c, h, level, mock);
+            case 2186: return st2186(stage, t, c, h, level, mock);
+            case 2187: return st2187(stage, t, c, h, level, mock);
+            case 2188: return st2188(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -357,6 +362,138 @@ final class HouseStages {
         if (idle && !s2166In) { c.tasks.add(new Task.GoTo(s2166Chest, 0.6)); }
         if (idle && s2166In) { c.tasks.add(new Task.GoTo(s2166Out, 1.0)); }
         if (t[0] > 20 * 90) check(false, "90 s and he hasn't been " + (s2166In ? "out again" : "in to his chest") + ": at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    // ---- stages 2184-2187: his litter on a standing order (Day to Day 12-15: World 21's save, "220 of his temporary blocks wait for his next stop, never dropped"; the rehearsal run's furnace at 599,63,-213) ----
+    private static int s2184Down, s2184Leg; private static BlockPos s2184A, s2184B, s2184Base;
+    /** A strip of stone ground from o, 130 long and 40 wide, clear above. */
+    static void s2184Ground(ServerLevel level, BlockPos o) {
+        for (int x = -10; x <= 120; x++) for (int z = -30; z <= 10; z++) { level.setBlock(o.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(x, 1, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 2; y <= 12; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+    }
+    /** Stage 2184 (World 21's save 12-15: "220 of his temporary blocks wait for his next stop, never dropped: a job's on (ONGOING until they say stop: beat the ender dragon) and they're not in his way (6+ off)": a standing order has no next stop, so nothing came back up unless it was in reach): on his standing order, his 4-block pillar 20 off the way of a walk 100 off, and his work keeping him on the move after it, never idle. Leaving the area, its take-up is priced and done; never "after the order". */
+    static boolean st2184(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 14300);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 128; k += 16) for (int kz = -32; kz <= 0; kz += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, kz)), 2, o.offset(k, 0, kz));
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; }
+        if (t[0] == 5) {
+            s2184Ground(level, o); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(140))) m.discard();
+            com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); c.setHealth(20); c.attempts.clear();
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; s2184Down = 0; s2184Leg = 0; s2184Base = o.offset(20, 2, -20); s2184A = o.offset(100, 2, 0); s2184B = o.offset(112, 2, 0);
+            for (int y = 0; y < 4; y++) { BlockPos p = s2184Base.above(y); level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); check(com.claudemod.entity.life.TempLedger.has(c, p), "setup: his pillar block at " + p.toShortString() + " isn't on his ledger"); }
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f);
+            return true;
+        }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) { c.tasks.add(new Task.GoTo(s2184A, 1.5)); return true; }
+        int standing = 0; for (int y = 0; y < 4; y++) if (level.getBlockState(s2184Base.above(y)).is(Blocks.COBBLESTONE)) standing++;
+        if (standing == 0 && s2184Down == 0) s2184Down = t[0];
+        if (c.tasks.isEmpty() && c.currentTask == null) { s2184Leg++; c.tasks.add(new Task.GoTo(s2184Leg % 2 == 1 ? s2184B : s2184A, 1.5)); } // (his run's work keeps him going over there: never idle, no "next stop")
+        if (s2184Down > 0) { pass(stage, t, "on his standing order, his pillar 20 off his way taken up as he left the area (" + (s2184Down - 10) / 20 + " s in)"); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.TempLedger.reset(c); return true; }
+        if (t[0] > 10 + 20 * 150) { var e = com.claudemod.entity.life.TempLedger.entry(c, s2184Base); check(false, "150 s on his standing order and " + standing + " of his 4 pillar blocks 20 off his way still stand (ledger: " + (e == null ? "off it" : e.why + (e.deferred ? ", waiting for his next stop" : "") + (e.blocked.isEmpty() ? "" : ", " + e.blocked)) + "); he's at " + c.blockPosition().toShortString()); c.playerGoal = ""; }
+        return true;
+    }
+    /** Stage 2185 (the same, at home: World 21's save had his blocks all round his base waiting for a stop that never came): his house stands on his standing order, his 3-block pillar 25 off its middle (out past his yard), no pile pending, by day. His base's upkeep at a calm moment at home takes it up. */
+    static boolean st2185(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47900, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 20) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; com.claudemod.entity.life.TempLedger.reset(c); c.lastStep = null; c.lastSkillLine = null;
+            s2184Base = o.offset(25, 0, 0); for (int y = 0; y < 3; y++) { BlockPos p = s2184Base.above(y); level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            return true;
+        }
+        if (t[0] < 30 || c.house == null) return true;
+        if (t[0] == 30) { check(c.tasks.isEmpty() && c.currentTask == null, "setup: busy before his upkeep");
+            com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+            boolean queued = c.tasks.stream().anyMatch(k -> k instanceof Task.Break b0 && b0.pos().getX() == s2184Base.getX() && b0.pos().getZ() == s2184Base.getZ());
+            check(queued, "his base's upkeep at a calm moment at home left his pillar 25 off his house standing: tasks " + c.tasks); return true; }
+        int standing = 0; for (int y = 0; y < 3; y++) if (level.getBlockState(s2184Base.above(y)).is(Blocks.COBBLESTONE)) standing++;
+        if (standing == 0) { pass(stage, t, "his pillar 25 off his house taken up by his base's upkeep on his standing order (" + (t[0] - 30) / 20 + " s)"); c.playerGoal = ""; return true; }
+        if (t[0] > 30 + 20 * 90) check(false, "90 s and " + standing + " of his 3 pillar blocks 25 off his house still stand; tasks " + c.tasks + " now " + c.currentTask);
+        return true;
+    }
+    private static BlockPos s2186F; private static String s2186R;
+    /** Stage 2186 (World 21 rehearsal 21:26:35 12-15: "smelt cooked_cod x5: his own furnace set down here (~54 s) beats his at 615, 63, -219 (17 on foot, 1 furnace(s) there, ~56 s)": his own set down priced at 4 s with its take-up, and it was left out): 5 raw cod, coal and a furnace on him, his own furnace 17 off on open ground. He uses his: 2 s is less than putting one down and taking it up again. */
+    static boolean st2186(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 14500);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 48; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000);
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; c.blueprint = null; c.nook = null; }
+        if (t[0] != 10) return true;
+        s2184Ground(level, o); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+        com.claudemod.entity.life.TempLedger.reset(c); c.myStations.clear(); c.tempStations.clear(); c.getInventory().clearContent(); c.attempts.clear();
+        s2186F = o.offset(17, 2, 0); level.setBlock(s2186F, Blocks.FURNACE.defaultBlockState(), 2 | 16); c.myStations.add(s2186F);
+        for (var it : new ItemStack[] {new ItemStack(Items.COD, 5), new ItemStack(Items.COAL, 4), new ItemStack(Items.FURNACE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 2)}) c.getInventory().add(it); // (2 meals: the cod is his run's food, wanted now as World 21's was; with 4+ the few raws ride home, stage 511)
+        c.playerGoal = "ONGOING until they say stop: beat the ender dragon";
+        com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f);
+        s2186R = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "smelt", "cooked_cod", 5);
+        boolean setDown = c.tasks.stream().anyMatch(k -> k instanceof Task.Place pl && pl.item() == Items.FURNACE) || !level.getBlockState(o.offset(0, 2, 0)).isAir() && level.getBlockState(o.offset(0, 2, 0)).is(Blocks.FURNACE);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 1, -4), o.offset(4, 4, 4))) if (level.getBlockState(q).is(Blocks.FURNACE)) setDown = true;
+        boolean toHis = c.tasks.stream().anyMatch(k -> k instanceof Task.GoTo go && go.pos().closerThan(s2186F, 3));
+        check(!setDown, "a furnace of his set down here, his own 17 off: \"" + s2186R + "\"");
+        check(toHis, "not over to his own furnace 17 off: \"" + s2186R + "\"; tasks " + c.tasks);
+        if (!setDown && toHis) pass(stage, t, "his own furnace 17 off, not one set down and taken up again for 2 s: \"" + s2186R + "\"");
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; c.myStations.clear();
+        return true;
+    }
+    private static BlockPos s2187F, s2187To; private static int s2187Gone;
+    /** Stage 2187 (World 21 rehearsal 21:27:19-21:28:01 12-15: "no side job, under 2 items left in it (1)", then enter_portal, and "left his furnace at 599, 63, -213 standing": his walk-off rule skips a furnace still cooking): his own furnace set down for now beside him, its last cod still in it, coal burning; his next walk 60 off. He takes it with him, its things in his pack. */
+    static boolean st2187(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 14700);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 80; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; c.blueprint = null; c.nook = null; }
+        if (t[0] == 10) {
+            s2184Ground(level, o); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(90))) m.discard();
+            com.claudemod.entity.life.TempLedger.reset(c); c.myStations.clear(); c.tempStations.clear(); c.getInventory().clearContent(); c.attempts.clear(); s2187Gone = 0;
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.lastStep = new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1);
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, -90f, 0f);
+            s2187F = o.offset(2, 2, 0); level.setBlock(s2187F, Blocks.FURNACE.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.placed(c, level, s2187F, Blocks.FURNACE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.myStations.add(s2187F); if (!c.tempStations.contains(s2187F)) c.tempStations.add(s2187F);
+            if (level.getBlockEntity(s2187F) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity f) { f.setItem(0, new ItemStack(Items.COD, 1)); f.setItem(1, new ItemStack(Items.COAL, 1)); f.setItem(2, new ItemStack(Items.COOKED_COD, 4)); }
+            s2187To = o.offset(60, 2, 0);
+            return true;
+        }
+        if (t[0] < 12) return true;
+        if (t[0] == 12) { c.tasks.add(new Task.GoTo(s2187To, 1.5)); return true; }
+        if (s2187Gone == 0 && !level.getBlockState(s2187F).is(Blocks.FURNACE)) s2187Gone = t[0];
+        boolean there = c.blockPosition().closerThan(s2187To, 4);
+        if (there) {
+            int cooked = c.inventory.count(s0 -> s0.is(Items.COOKED_COD)), furn = c.inventory.count(s0 -> s0.is(Items.FURNACE));
+            check(s2187Gone > 0, "he walked off 60 and left his furnace at " + s2187F.toShortString() + " standing with its last cod in it");
+            check(s2187Gone == 0 || furn >= 1 && cooked >= 4, "his furnace up but its things not with him: furnace " + furn + ", cooked cod " + cooked);
+            if (s2187Gone > 0 && furn >= 1 && cooked >= 4) pass(stage, t, "his furnace still cooking its last cod taken up as he set off, it and its 4 cooked cod in his pack (" + (s2187Gone - 12) / 20 + " s)");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; c.myStations.clear(); c.tempStations.clear(); return true;
+        }
+        if (t[0] > 12 + 20 * 60) check(false, "60 s and not 60 off yet: at " + c.blockPosition().toShortString() + ", tasks " + c.tasks);
+        return true;
+    }
+    private static BlockPos s2188Dest; private static final java.util.List<BlockPos> s2188Steps = new java.util.ArrayList<>();
+    /** Stage 2188 (Day to Day 12-16, on house-litter's take-behind: World 21's cave mouth, the portal trip goes back down the same cave: a step of his is never taken up while it's still his only way back): a trench 4 deep and 3 wide, its only way down and up his 3 cobble steps; him on the rim, sent along it 32 off. His steps stay: his way back up. */
+    static boolean st2188(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(16000, 100, 14900);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int k = -16; k <= 48; k += 16) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 2, o.offset(k, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); c.getFoodData().setFoodLevel(20);
+        if (t[0] <= 6) { c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.house = null; c.blueprint = null; c.nook = null; }
+        if (t[0] == 10) {
+            for (int x = -8; x <= 40; x++) for (int z = -5; z <= 5; z++) { for (int y = -7; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 6; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int x = 1; x <= 36; x++) for (int z = -1; z <= 1; z++) { int deep = Math.min(x, 4); for (int y = -deep; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); if (x <= 3) for (int y = -4; y < -x; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // (the trench: 4 deep, its floor at -5; at x 1-3 open down to the floor, only his steps standing in it)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+            com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); c.attempts.clear(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f);
+            s2188Steps.clear(); for (int x = 1; x <= 3; x++) { BlockPos p = o.offset(x, -1 - x, 0); level.setBlock(p, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); check(com.claudemod.entity.life.TempLedger.has(c, p), "setup: his step at " + p.toShortString() + " isn't on his ledger"); s2188Steps.add(p); }
+            s2188Dest = o.offset(34, -4, 0);
+            return true;
+        }
+        if (t[0] < 12 || s2188Dest == null) return true;
+        if (t[0] == 12) { c.tasks.add(new Task.GoTo(s2188Dest, 1.5)); return true; }
+        int gone = 0; for (BlockPos p : s2188Steps) if (!level.getBlockState(p).is(Blocks.COBBLESTONE)) gone++;
+        check(gone == 0, gone + " of his 3 steps down into the trench taken up behind him: his only way back up (" + s2188Steps + ")");
+        if (gone == 0 && c.blockPosition().closerThan(s2188Dest, 3)) { pass(stage, t, "down his own steps into the trench and along it 32 off, his 3 steps left standing: his way back up (" + (t[0] - 12) / 20 + " s)"); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; return true; }
+        if (t[0] > 12 + 20 * 60) check(false, "60 s and not along the trench: at " + c.blockPosition().toShortString() + ", tasks " + c.tasks);
         return true;
     }
     /** Stage 2189 (World 21, the user 12-16: "This is all because his portal is underground lol"; every rehearsal that failed after the start failed on the walk to portal #7 at 537,-18,-213, 150 over the land and 80 down a cave; Day to Day: a portal at his base priced at any moment, his piles' clocks stopped while he's away): as World 21 opens, him in the cave under his base (369,1,-245) with 5 diamonds, a water bucket, flint and no iron, lava he saw 28 off at about his depth, both his Nether piles pending, his house up top, #7 lit 170 off and 80 down under rock. His run sends him into the Nether (enter_portal): a portal at his base first, by his own price; never the walk to #7. */

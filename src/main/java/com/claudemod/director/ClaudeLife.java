@@ -9109,7 +9109,7 @@ public final class ClaudeLife {
             if (strikes == 2) com.claudemod.entity.life.Watchdog.tellOnce(g, stuckKey + " " + (nowKey == null ? "-" : nowKey), "stuck: " + doing + " at " + at.toShortString() + ", no nearer in " + secs + " s, twice now; tried " + (escapeHow == null || escapeHow.get(g.getUUID()) == null ? "nothing of my own yet" : escapeHow.get(g.getUUID())) + "; trying another way"); // (the user: say exactly what failed; once, never waiting on an answer)
             if (strikes >= 3) { // three stucks on one step: the plan is wrong, think again
                 g.failCount.remove(stuckKey); g.failReason.put(g.lastStep == null ? "-" : g.lastStep.skill(), "stuck 3 times (" + doing + "): " + cause.say()); // (the planner hears the cause, not just the count)
-                clearTasks(g); g.skillQueue.clear(); dropCurrent(g);
+                runPrepCut(g, "three stalls on one step", secs); clearTasks(g); g.skillQueue.clear(); dropCurrent(g);
                 g.nextPlanTick = g.tickCount;
                 ClaudeMod.LOGGER.info("[Claude life] stuck three times on {}: dropping the plan", stuckKey.substring(6));
             } else { if (now instanceof Task.GoTo || now instanceof Task.Leap || pin != null) com.claudemod.entity.life.Watchdog.writtenOff(g, nowKey, doing + " at " + at.toShortString() + ", no nearer in " + secs + " s"); dropCurrent(g); if (now instanceof Task.GoTo || now instanceof Task.Break || now instanceof Task.Place) g.tasks.removeIf(t -> t.equals(now)); final String nk = nowKey; if (pin != null) { g.tasks.removeIf(t -> nk.equals(com.claudemod.entity.life.Watchdog.key(t))); progPin.remove(g.getUUID()); } } // the stuck task goes, the rest of the job stays (clearing everything took the fix with it: the walk to the table, the eat)
@@ -9128,7 +9128,7 @@ public final class ClaudeLife {
             if (now instanceof Task.Break b) g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.BREAK, b.pos(), g.tickCount, at, cause.reason(), cause.detail(), cause.mob());
             g.attempts.bandaid("the 90 s stuck rung fired on " + doing + " at " + at.toShortString() + ": " + cause.say());
             ClaudeMod.LOGGER.info("[Claude life] still stuck after {}s at {} ({}): {}: dropping it all and starting over", secs, at.toShortString(), doing, cause.say());
-            clearTasks(g); g.skillQueue.clear(); dropCurrent(g);
+            runPrepCut(g, "the 90 s stuck rung", secs); clearTasks(g); g.skillQueue.clear(); dropCurrent(g);
             g.progressTick = g.tickCount; g.stuckLevel = 0;
             g.nextPlanTick = g.tickCount;
         }
@@ -10789,6 +10789,17 @@ public final class ClaudeLife {
         return ahead;
     }
     private static void runAsksDropped(ClaudeEntity g) { g.attempts.counters.keySet().removeIf(k -> k.startsWith("runAsk:") || k.equals("runFoodAsk") || k.equals("recoverGear")); }
+    /** The run's food prep thrown out of his queue undone by a stall's clear was no try at that food: it is asked for again, the stall's own time on its price (runFoodLostS), so a prep that stalls every time is priced out and never asked for ever (World 21's copy 12-16 19:07:22: 6 min in a lake's bed under "smelt cooked_salmon", the 90 s rung, then "food first out (asked for 471 s ago, this is what came of it)" and through his portal with 0 meals; stage 2532). */
+    static void runPrepCut(ClaudeEntity g, String by, int secs) {
+        Integer at = g.attempts.counters.get("runFoodAsk"); if (at == null || g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) return;
+        java.util.function.Predicate<Skills.Step> food = s0 -> { if (s0 == null || !java.util.Set.of("obtain", "collect", "smelt", "fish").contains(s0.skill())) return false; Item it = item(s0.target().toLowerCase().replace("minecraft:", "").trim().replace(' ', '_')); return s0.skill().equals("fish") || it != null && new ItemStack(it).get(net.minecraft.core.component.DataComponents.FOOD) != null; };
+        Skills.Step open = food.test(g.lastStep) ? g.lastStep : g.skillQueue.stream().filter(food).findFirst().orElse(null); if (open == null) return; // (its food got or failed by its own work: that ask was answered)
+        int now = serverT(g); Integer lostAt = g.attempts.counters.get("runFoodLostAt"); if (lostAt == null || now < lostAt || now - lostAt > 20 * 600) g.attempts.counters.remove("runFoodLost");
+        g.attempts.counters.remove("runFoodAsk"); int lost = g.attempts.counters.merge("runFoodLost", 20 * secs, Integer::sum); g.attempts.counters.put("runFoodLostAt", now);
+        ClaudeMod.LOGGER.info("[Claude life] the run's food ({} {}), asked for {} s ago, went out of his queue undone with {}: no try at it, asked for again when the run's next step asks, {} s on its price for the stall(s) (ClaudeLife.runPrepCut)", open.skill(), open.target(), (now - at) / 20, by, lost / 20);
+    }
+    /** What the stalls that threw the run's food out of his queue took, on its price for 10 min after the last of them (runPrepCut). */
+    public static double runFoodLostS(ClaudeEntity g) { Integer at = g.attempts.counters.get("runFoodLostAt"); int now = serverT(g); return at == null || now < at || now - at > 20 * 600 ? 0 : g.attempts.counters.getOrDefault("runFoodLost", 0) / 20.0; }
     /** Why the run's food isn't asked for again: asked for in the last 10 min, and nothing about it changed since (up on the land where the food is, or day). Null: ask. */
     public static String runFoodNo(ClaudeEntity g, ServerLevel level) {
         Integer at = g.attempts.counters.get("runFoodAsk"); int now = serverT(g), was = g.attempts.counters.getOrDefault("runFoodAskUnder", 0);
@@ -14928,7 +14939,7 @@ public final class ClaudeLife {
             Item out = item(job.target().toLowerCase().replace("minecraft:", "").trim().replace(' ', '_'));
             Item input = out == null ? null : smeltInput(level, g, out);
             if (input == null) continue;
-            int n = Math.min(job.count(), g.inventory.count(t -> t.is(input)));
+            int have = g.inventory.count(t -> t.is(input)), n = cookedFood(level, input) != null ? have : Math.min(job.count(), have); // the food's one stop takes all his raw of the asked kind too, as it does every other kind below: 2 salmon caught, 1 asked for, the one left raw sent him to another furnace 2 min on (World 21's copy 12-16 18:57:01; stage 2531)
             if (n <= 0) continue;
             names.add(n + " " + Crafting.name(input));
             loads.add(new Object[] {input, n}); est += (n + 7) / 8;

@@ -4387,6 +4387,9 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] open ground at {} on his steps down toward {}: the rock ends here and so do the steps ({} leg(s) more dropped), on by his walk from {} (WorkGoal.doBore)", f.toShortString(), goal.toShortString(), more - g.tasks.size(), me.toShortString()); boreRun = null; return true; }
         java.util.List<BlockPos> way = new java.util.ArrayList<>(java.util.List.of(f, f.above()));
         if (ny > me.getY()) way.add(me.above(2)); else if (ny < me.getY()) way.add(f.above(2));
+        if (under != null) for (BlockPos c0 : way) if (com.claudemod.entity.life.TempLedger.isPlug(g, c0)) { // his steps down came onto a block he set against water: it stays, and the steps end at it, the way on his walk's, which knows that water and never digs through a plug of his (they dug his plug at 537, 0, -211 out 2 s after he set it, opened the lake's next source and went on into its bed, World 21's copy 12-16 19:01:32; stage 2528). shortcut: WaysOut.boreOn's legs only, a travel bore still digs through his water plugs; the same there when one does
+            int more = g.tasks.size(); g.tasks.removeIf(x -> x instanceof Task.Bore b && g.attempts.counters.containsKey("boreOn:" + b.goal().asLong())); g.attempts.counters.keySet().removeIf(k0 -> k0.startsWith("boreOn:"));
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] his own water plug at {} is on his steps down toward {}: never dug out again, the steps end here ({} leg(s) more dropped), on by his walk from {} (WorkGoal.doBore)", c0.toShortString(), goal.toShortString(), more - g.tasks.size(), me.toShortString()); boreRun = null; return true; }
         java.util.List<Task> todo = new java.util.ArrayList<>();
         net.minecraft.world.item.Item fill = null; for (var it : com.claudemod.entity.life.FortressScout.BORE_FILL) if (g.inventory.count(x -> x.is(it)) > 0) { fill = it; break; }
         { BlockPos u1 = me.below(), u2 = me.below(2), fl0 = f.below(); // on real ground at the lip of a gap or lava: enough on him for the whole stretch first, none or some (out on it there's nothing to mine; before the plugs, which floor lava with what he has)
@@ -5468,6 +5471,13 @@ public class WorkGoal extends Goal {
                     if (wallLine && view.distSqr(feet0) <= 4) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] placing at {}: the spot that sees its face, {}, is a block or two off with a wall on the line (he's at {}): the walker's way round, not a nudge into the wall (WorkGoal.doPlace)", pos.toShortString(), view.toShortString(), feet0.toShortString());
                     if (!hotLine && !wallLine && view.distSqr(feet0) <= 4 && view.getY() <= feet0.getY() && feet0.getY() - view.getY() <= 1) { g.getNavigation().stop(); g.getMoveControl().setWantedPosition(view.getX() + 0.5, view.getY(), view.getZ() + 0.5, 0.5); nudgeFor = t; nudgeAt = ticks; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] placing at {}: a block or two off, a nudge to {} (he's at {}), a walk there lands a block short (doPlace 2838)", pos.toShortString(), view.toShortString(), feet0.toShortString()); return false; } // a block or two off: a nudge, a walk there lands a block short; held each tick below
                     if (view.distSqr(feet0) <= 4 && view.getY() > feet0.getY()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the spot that sees a face to set {} against is a step up at {} (he's at {}): the walker there, its jump; a nudge only slides along the ground (WorkGoal.doPlace)", pos.toShortString(), view.toShortString(), feet0.toShortString()); // (live 07:52 and 15:20 world 14: nudged at a spot one up, he never moved, and it gave up: doPlace 2838, then 2844)
+                    { Integer pl0 = plugLog().get(pos); // a water plug is set from where his hands reach or by a plain walk, never by new cuts: the walk to the spot that sees its face may dig, and by a lake every cut lets the lake in again, its breach plugged and the walk planned again (two sources he couldn't reach: 47 made ways, 42 breaches, 6 min 17 blocks over his portal, World 21's copy 12-16 19:01:34-19:07:31; stage 2529)
+                      if (pl0 != null && g.tickCount - pl0 < 20 * 300 && level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) { var p0 = g.getNavigation().createPath(view, 0);
+                        if (p0 == null || !p0.canReach()) { BlockPos br = plugBreach().remove(pos); boolean plugBack = br != null && !br.equals(pos) && level.getBlockState(br).canBeReplaced() && !g.blockPosition().equals(br) && !g.blockPosition().above().equals(br);
+                            if (plugBack) g.tasks.addFirst(new Task.Place(br, t.item()));
+                            failed(com.claudemod.entity.life.Attempts.Kind.PLACE, pos, com.claudemod.entity.life.Attempts.Reason.OUT_OF_REACH, "a water source no plain walk sees a face of");
+                            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the source at {} takes a block only from {}, no plain walk from {}: no cuts made for it, {} (WorkGoal.doPlace)", pos.toShortString(), view.toShortString(), feet0.toShortString(), plugBack ? "the block back in his cut at " + br.toShortString() + " instead" : br == null ? "left where it is: none of his cuts opens on it" : "left where it is: his cut at " + br.toShortString() + " is shut again");
+                            return true; } } }
                     sentFor().put(pos.immutable(), g.tickCount); g.tasks.addFirst(t); g.tasks.addFirst(new Task.GoTo(view, 0.5)); return exit("doPlace line 2839");
                 }
                 viewTry().remove(pos);
@@ -5740,6 +5750,7 @@ public class WorkGoal extends Goal {
         return true;
     }
 
+    private int leftSaidTick = -10000;
     private boolean doWait(Task.Wait t) {
         g.getNavigation().stop();
         if (t == stepOutWait && stepOutTo != null) g.getMoveControl().setWantedPosition(stepOutTo.getX() + 0.5, stepOutTo.getY(), stepOutTo.getZ() + 0.5, 0.6); // a step-out's wait: still stepping, each tick of it
@@ -5793,6 +5804,8 @@ public class WorkGoal extends Goal {
             if (g.getHealth() >= 10 && ticks % 40 == 3) {
                 var mine = new java.util.ArrayList<>(com.claudemod.director.ClaudeLife.ownDropsNear(g, (ServerLevel) g.level(), 160));
                 mine.removeIf(i -> !com.claudemod.entity.life.Clocks.canMake(g, i)); // the ones his clock says he can still get to // (160: he respawns a good way from where he fell; 64 never saw the 17 piles 150 blocks off, and they vanished under the wait)
+                { String dim0 = g.level().dimension().location().getPath(); var left0 = com.claudemod.entity.life.DeathLog.of(g).stream().filter(d0 -> d0.dim.equals(dim0) && d0.status.startsWith("abandoned: looked")).toList(); // a pile he priced out (recovery.trip: leave them) stays left in his hole too: this clock never overrules his own price, and DeathLog prices it again when what priced it changes (out of his cover at 16 HP with nothing to eat for the pile he'd left 45 s before, up onto the fortress, 16 -> 7: World 21's copy 12-16 19:10:15; stage 2533)
+                  if (!left0.isEmpty() && mine.removeIf(i -> left0.stream().anyMatch(d0 -> d0.at.distSqr(i.blockPosition()) <= 16 * 16)) && g.tickCount - leftSaidTick >= 400) { leftSaidTick = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his things by {}: he priced that pile out ({}), the hole holds, not left for them (WorkGoal.doWait)", left0.get(0).at.toShortString(), left0.get(0).status); } }
                 int worth = com.claudemod.director.ClaudeLife.dropsWorth(mine);
                 int goAt = worth >= 80 ? 20 * 90 : worth >= 30 ? 20 * 150 : 20 * 200; // the more it's worth, the sooner he breaks cover for it (five minutes and it's gone)
                 var pileD = mine.isEmpty() ? null : com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath());

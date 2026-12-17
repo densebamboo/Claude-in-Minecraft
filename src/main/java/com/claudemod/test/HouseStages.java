@@ -33,7 +33,8 @@ final class HouseStages {
             case 2197: return st2197(stage, t, c, h, level, mock);
             case 2198: return st2198(stage, t, c, h, level, mock);
             case 2199: return st2199(stage, t, c, h, level, mock);
-            case 2210: return st2210(stage, t, c, h, level, mock);
+            case 2210: s2210Phase = -1; return st2210(stage, t, c, h, level, mock);
+            case 2213: s2210Phase = 19; return st2210(stage, t, c, h, level, mock); // (stage 2213: 2210 with his walk off set going at tick 19 of 20, its yard check 15 ticks in)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
             case 2184: return st2184(stage, t, c, h, level, mock);
@@ -599,7 +600,8 @@ final class HouseStages {
         return true;
     }
     private static void s2199End(ClaudeEntity c) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); s2199Step = null; }
-    private static final java.util.List<BlockPos> s2210Pit = new java.util.ArrayList<>(), s2210Steps = new java.util.ArrayList<>();
+    private static final java.util.List<BlockPos> s2210Pit = new java.util.ArrayList<>(), s2210Steps = new java.util.ArrayList<>(); private static int s2210Phase = -1; private static BlockPos s2210Far; private static boolean s2210Wait;
+    /** Stage 2213 (Day to Day 12-17, a red 2210 in a batch on 29ba29cd: BaseYard.leavingYard ran at tick % 20 == 14, the batch began the stage at tick 1899, the check came 15 ticks into his walk with him a step out of his door; his step over the pit came up first and the cell under it gave up "NO_FACE"; 6 ticks in, him in his doorway, it passed): 2210 with his walk off set going when his tick is 19 of 20, the check 15 ticks in. The same yard put right before he's off, wherever the tick falls. */
     /** Stage 2210 (Day to Day 12-16, the pristine World 21 save under rehearsal r2e-1: a pit under his north eave along his front wall from his door (389..393, 64..68, -258), an old shaft off it under his wall (391..392, 59..66, -257/-256); r2e-1 climbed out through them, left his steps there (3 cobblestone up the shaft at 391, 60..62, -257, 1 in the pit at 392, 66, -258, 1 at 389, 68, -258 where his table stood over the pit on nothing) and set off for #7 with both Nether piles pending. 2171's holes are two out of his door, none under his eave; his eave's cells kept that row out of his yard's walk till f0bf1e80, and with it the walk off his blocks under his house bent his house's rule and dug under his wall): his designed house, that pit 5 deep, that shaft, his 5 steps on his ledger, a Nether pile pending, #N lit 170 off, his run sending him into the Nether from his furnace in his house. Before he's off: his block at his table's spot made ground, the pit's top 2 filled level from the rim (the hollow under shut in), his pillar down the shaft left under his house, his house as it was. */
     static boolean st2210(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52000, 140, 43400); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
@@ -625,10 +627,11 @@ final class HouseStages {
             c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.DIRT, 31), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.TORCH, 14), new ItemStack(Items.FLINT_AND_STEEL)}) c.getInventory().add(it);
             c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.counters.put("tripStashAt", c.tickCount);
             BlockPos in = d.relative(f.getOpposite()); c.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
-            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1));
+            s2210Far = far; s2210Wait = s2210Phase >= 0; if (!s2210Wait) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1)); // (2213: his walk set going on a tick phase, below)
             ClaudeMod.LOGGER.info("[Claude test] stage 2210: door {} facing {}, the pit {}..{}, the shaft from {}, his steps {}, #{} at {}", d.toShortString(), f.getName(), s2210Pit.get(0).toShortString(), s2210Pit.get(s2210Pit.size() - 1).toShortString(), sh.below(10).toShortString(), s2210Steps, p7.id, far.toShortString());
             return true;
         }
+        if (s2210Wait && c.house != null && c.tickCount % 20 == s2210Phase) { s2210Wait = false; c.tasks.add(new Task.GoTo(s2210Far, 1.5)); ClaudeMod.LOGGER.info("[Claude test] stage 2210: his walk to #N set going at his tick {} ({} of 20)", c.tickCount, c.tickCount % 20); }
         if (t[0] < 20 || c.house == null || s2210Pit.isEmpty() || t[0] % 10 != 0) return true;
         s215Intact(level, c, "2210");
         BlockPos spot = s2210Steps.get(4); var st = level.getBlockState(spot); boolean spotOk = !st.is(Blocks.COBBLESTONE) && !st.getCollisionShape(level, spot).isEmpty();

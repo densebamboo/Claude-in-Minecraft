@@ -492,7 +492,7 @@ public class WorkGoal extends Goal {
                     g.tasks.addFirst(new Task.Place(w2.immutable(), scaffoldBlock().getItem()));
                     g.tasks.addFirst(new Task.Place(w1.immutable(), scaffoldBlock().getItem()));
                     creeperWall = w1.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] creeper {} blocks off down here: walling it off at {}", (int) creepers.get(0).distanceTo(g), w1.toShortString());
-                    if (plugCells == null || plugFrom == null) { plugCells = new java.util.HashSet<>(); plugFrom = new java.util.ArrayList<>(); } plugCells.add(w1.immutable()); plugCells.add(w2.immutable()); if (!plugFrom.contains(creepers.get(0).getUUID())) plugFrom.add(creepers.get(0).getUUID()); // the wall is his plug against it: his job's walk on dug it out 1 s after it went in, then the next one, and walked him through into the creeper (death 288 live 10:15 11-28, stage 1799)
+                    if (plugCells == null || plugFrom == null) { plugCells = new java.util.HashSet<>(); plugFrom = new java.util.ArrayList<>(); plugHoldFrom = -1; } plugCells.add(w1.immutable()); plugCells.add(w2.immutable()); if (!plugFrom.contains(creepers.get(0).getUUID())) plugFrom.add(creepers.get(0).getUUID()); // the wall is his plug against it: his job's walk on dug it out 1 s after it went in, then the next one, and walked him through into the creeper (death 288 live 10:15 11-28, stage 1799)
                     creepers = java.util.List.of();
                 }
             }
@@ -746,14 +746,13 @@ public class WorkGoal extends Goal {
                         if (ticks > 60) { climbStep = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the step off the climb onto {} gave up at {} after 3 s (WorkGoal GoTo climb)", t.pos().toShortString(), String.format("%.2f %.2f %.2f", g.getX(), g.getY(), g.getZ())); }
                         yield ticks > 60; }
                     if (ticks == 1 && t.pos().distSqr(g.blockPosition()) > 4 * 4 && coverBeforeWalk(t)) yield true;
-                    if (ticks == 1) { var ph = plugHold(t.pos()); if (ph == null) plugHeldSince = -1; if (ph != null) { // (any way there, through the plug or the wall beside it: back among them all the same)
-                        if (plugHeldSince < 0) plugHeldSince = g.tickCount;
-                        g.tasks.addFirst(t); if (plugLeave()) { exitWhy = "no healing behind his plug with them across it: a tunnel off first"; yield true; } g.tasks.pollFirst();
-                        if (g.tickCount - plugHeldSince >= 20 * w("flee.job_drop_s", 60)) { // held as long as going back among them is priced at: the job there is dropped, as the plug's own job drop does, and its spots filed as blocked by them, so the plan takes another (live 20:23-20:31 11-21: "behind his plug" 64 times, 8 min, the walk to his chest again every 5 s; stage 1790)
+                    if (ticks == 1) { var ph = plugHold(t.pos()); if (ph != null) { // (any way there, through the plug or the wall beside it: back among them all the same)
+                        if (!plugSat()) { g.tasks.addFirst(t); if (plugLeave()) { exitWhy = plugLeaveWhy + ": a tunnel off first"; yield true; } g.tasks.pollFirst(); }
+                        if (plugSat()) { // held as long as going back among them is priced at: the job there is dropped, as the plug's own job drop does, and its spots filed as blocked by them, so the plan takes another (live 20:23-20:31 11-21: "behind his plug" 64 times, 8 min, the walk to his chest again every 5 s; stage 1790)
                             java.util.List<BlockPos> spots = new java.util.ArrayList<>(); spots.add(t.pos()); for (Task q0 : g.tasks) if (q0 instanceof Task.GoTo gq) spots.add(gq.pos());
                             for (BlockPos sp0 : spots) g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, sp0, g.tickCount, g.blockPosition(), com.claudemod.entity.life.Attempts.Reason.BLOCKED_MOB, "back among the ones he shut out behind his plug");
-                            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the walk to {} is still back among the ones he shut out behind his plug (the {} {} off) after {} s: {}; the job there ({} tasks) dropped, its {} spot(s) filed as blocked by them (WorkGoal.GoTo)", t.pos().toShortString(), ph.getType().getDescription().getString(), (int) ph.distanceTo(g), (g.tickCount - plugHeldSince) / 20, plugHoldWhy, g.tasks.size(), spots.size());
-                            com.claudemod.director.ClaudeLife.clearTasks(g); plugHeldSince = -1; exitWhy = "the job back among the ones he shut out dropped"; yield true; }
+                            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the walk to {} is still back among the ones he shut out behind his plug (the {} {} off) after {} s: {}; the job there ({} tasks) dropped, its {} spot(s) filed as blocked by them (WorkGoal.GoTo)", t.pos().toShortString(), ph.getType().getDescription().getString(), (int) ph.distanceTo(g), (g.tickCount - plugHoldFrom) / 20, plugHoldWhy, g.tasks.size(), spots.size());
+                            com.claudemod.director.ClaudeLife.clearTasks(g); exitWhy = "the job back among the ones he shut out dropped"; if (plugLeave()) exitWhy += "; " + plugLeaveWhy + ": a tunnel off"; yield true; } // (the job there dropped, then the priced choice his cover has: with the job alone dropped he stood behind it till they left)
                         if (g.tickCount - plugSaid > 20 * 30) { plugSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the walk to {} goes back among the ones he shut out behind his plug (the {} {} off): {} (WorkGoal.GoTo)", t.pos().toShortString(), ph.getType().getDescription().getString(), (int) ph.distanceTo(g), plugHoldWhy); }
                         g.tasks.addFirst(t); g.tasks.addFirst(new Task.Wait(20 * 5, false)); exitWhy = "behind his plug, the ones he shut out across it"; yield true; } }
                     if (ticks == 1 && inReach(t.pos())) { // (only where he can dig it from: from 128 off it put a seen ore's Breaks ahead of the walk there, "no way to it" in a tick, dropped, D2D review 248/303/29; stage 1020) a walk into a cell still solid, its dig queued behind the walk: the dig first, then the walk (live 04:43 World 15: a GoTo into the rock under him, its Break next in the queue, 32 stalls in a minute)
@@ -2720,20 +2719,22 @@ public class WorkGoal extends Goal {
     /** Behind his escape plug with what he shut out still across it (within 16 of him, or of the spot a walk goes to): hurt, or going back among them priced over flee.job_drop_s as the plug's own job drop prices it. The nearest such mob, else null (and the plug forgotten once none is about). D2D review 032312-28, live 03:22 11-12: plugged at 20 HP, his job's next walk dug back through to the 4 he'd shut out; stage 1546. */
     private net.minecraft.world.entity.Mob plugHold(BlockPos to) {
         if (plugCells == null || plugFrom == null) return null;
-        java.util.List<net.minecraft.world.entity.Mob> across = new java.util.ArrayList<>();
-        for (var u : plugFrom) if (level().getEntity(u) instanceof net.minecraft.world.entity.Mob m && m.isAlive() && m.distanceTo(g) < 16) across.add(m);
-        if (across.isEmpty()) { plugCells = null; return null; }
+        java.util.List<net.minecraft.world.entity.Mob> across = plugAcross();
+        if (across.isEmpty()) { plugCells = null; plugHoldFrom = -1; return null; }
         if (to != null && across.stream().noneMatch(m -> m.blockPosition().distSqr(to) < 16 * 16)) return null; // (a walk that keeps away from them: not back among them)
         int crs = (int) across.stream().filter(m -> m instanceof net.minecraft.world.entity.monster.Creeper).count(); double back = (across.size() > crs ? backAmongS(across.size() - crs) : 0) + (crs > 0 ? com.claudemod.entity.life.Decide.blastS(g, crs) : 0); boolean hurt = g.getHealth() < w("escape.plug_heal_hp", 16); // (a creeper is its blast, not a hit: death 288, stage 1799)
         if (!hurt && back <= w("flee.job_drop_s", 60)) return null;
         plugHoldWhy = hurt ? "healing behind it first" : "back among " + across.size() + " ~" + Math.round(back) + " s against flee.job_drop_s " + Math.round(w("flee.job_drop_s", 60)) + ": behind it till they're gone";
+        if (plugHoldFrom < 0) plugHoldFrom = g.tickCount;
         return across.stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).get();
     }
     private int plugLeaveTick = -100000;
-    /** Behind his plug, them across it, nothing to eat: he heals nothing there and they camp, so by day the priced choice his cover has, hold or a tunnel off that ends clear of them, once in 30 s (live 21:54-22:40 12-11 World 19: health 4, hunger 3, a zombie and a creeper 3 off, held 45 min, a STUCK every 3 min; stage 2101). True: the tunnel is queued. */
+    /** Behind his plug, them across it, nothing to eat: he heals nothing there and they camp, so by day the priced choice his cover has, hold or a tunnel off that ends clear of them, once in 30 s (live 21:54-22:40 12-11 World 19: health 4, hunger 3, a zombie and a creeper 3 off, held 45 min, a STUCK every 3 min; stage 2101). And fed or not, day or night, once the hold's own flee.job_drop_s is sat out with them still across it: nothing more to wait for behind it (rehearsal 12-17 on 904b9f35, 10:28:07-10:36:46: a creeper walled off in his own bore at health 20, food 20, by night, "behind it till they're gone" 8 min 39 s, his walk dropped, the way on through the rock refused at the wall beside his plug, enter_portal failed 3 times; stage 2587). True: the tunnel is queued. */
     private boolean plugLeave() {
         boolean heals = g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null;
-        if (heals || !com.claudemod.director.ClaudeLife.dayHere(g.level()) || g.tickCount - plugLeaveTick <= 20 * 30) return false;
+        boolean sat = plugSat();
+        if (!sat && (heals || !com.claudemod.director.ClaudeLife.dayHere(g.level())) || g.tickCount - plugLeaveTick <= 20 * 30) return false;
+        plugLeaveWhy = sat ? (g.tickCount - plugHoldFrom) / 20 + " s behind his plug with them still across it" : "no healing behind his plug with them across it";
         plugLeaveTick = g.tickCount; leaveAway = true; try { return leaveCover(600); } finally { leaveAway = false; }
     }
     private boolean leaveAway; // (leaveCover asked from behind his plug: only tunnels that end 16+ from every one of them)
@@ -2751,7 +2752,12 @@ public class WorkGoal extends Goal {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] no way to {} and no pickaxe on him: {} first, then the walk again (WorkGoal.pickFirst)", pos.toShortString(), made ? "a pick made on the spot" : "the table for one");
         return true;
     }
-    private String plugHoldWhy = ""; private int plugHeldSince = -1; // (when the walks back among them began to be held)
+    private String plugHoldWhy = "", plugLeaveWhy = ""; private int plugHoldFrom = -1; // (when his plug first held him, a walk or a dig refused, for as long as what he shut out is across it)
+    /** His escape plug's cell, or the wall beside it. */
+    private boolean byPlug(BlockPos pos) { return plugCells != null && plugCells.stream().anyMatch(pc -> Math.abs(pc.getX() - pos.getX()) <= 1 && Math.abs(pc.getY() - pos.getY()) <= 1 && Math.abs(pc.getZ() - pos.getZ()) <= 1); }
+    private boolean plugSat() { return plugHoldFrom >= 0 && g.tickCount - plugHoldFrom >= 20 * w("flee.job_drop_s", 60); } // (held as long as going back among them is priced at)
+    /** What he shut out behind his plug and is still within 16 of him: his plug's own word on them, seen through it or not. */
+    private java.util.List<net.minecraft.world.entity.Mob> plugAcross() { java.util.List<net.minecraft.world.entity.Mob> across = new java.util.ArrayList<>(); if (plugFrom != null) for (var u : plugFrom) if (level().getEntity(u) instanceof net.minecraft.world.entity.Mob m && m.isAlive() && m.distanceTo(g) < 16) across.add(m); return across; }
     private java.util.Set<BlockPos> plugCells; private java.util.List<java.util.UUID> plugFrom; private int plugSaid = -100000; // his escape plug and what he fled through it (lazy: fields added live start null)
     private Task digBestFor; private float digBest; private int digBestTick; // (the dig's crack and when it last rose: the 45 s clock spares a dig still cracking)
     private Task goBestFor; private double goBest; private int goBestTick; // (the walk's best distance to its goal, and when: the 45 s clock spares a walk still getting nearer)
@@ -2763,10 +2769,10 @@ public class WorkGoal extends Goal {
     private boolean doBreak(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();
         { String pw = com.claudemod.entity.life.Barter.guardWhy(g, level, pos, false); if (pw != null && !g.commandActive) return piglinHold(pos, pw); } // (a gold block, gold ore or chest broken turns every piglin within 16 on him: he waits for them to wander off, as a player does)
-        if (plugCells != null && plugCells.stream().anyMatch(pc -> Math.abs(pc.getX() - pos.getX()) <= 1 && Math.abs(pc.getY() - pos.getY()) <= 1 && Math.abs(pc.getZ() - pos.getZ()) <= 1)) { // his own escape plug, or the wall beside it, with what he fled still across it and him hurt: kept shut, he heals behind it (D2D death 75; stage 1359). The wall beside it too: a made way's digs queued ahead of its walk cut round the plug with no walk to hold them (D2D death 11:21:58 11-12; stage 1658)
+        if (!(leavingByRock() && plugCells != null && !plugCells.contains(pos)) /* (the tunnel off his plug's own leave picked, priced clear of them: its cells beside the plug are its own, the plug's never) */ && byPlug(pos)) { // his own escape plug, or the wall beside it, with what he fled still across it and him hurt: kept shut, he heals behind it (D2D death 75; stage 1359). The wall beside it too: a made way's digs queued ahead of its walk cut round the plug with no walk to hold them (D2D death 11:21:58 11-12; stage 1658)
             net.minecraft.world.entity.Mob across = plugHold(null);
             if (across != null) {
-                if (plugLeave()) return exit("no healing behind his plug with them across it: a tunnel off instead");
+                if (plugLeave()) return exit(plugLeaveWhy + ": a tunnel off instead");
                 if (g.tickCount - plugSaid > 20 * 30) { plugSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not opening his plug or the wall beside it at {}: health {}, the {} he shut out {} off: {} (WorkGoal.doBreak)", pos.toShortString(), (int) g.getHealth(), across.getType().getDescription().getString(), (int) across.distanceTo(g), plugHoldWhy); }
                 g.tasks.addFirst(new Task.Wait(20 * 5, false));
                 net.minecraft.world.item.Item meal = com.claudemod.director.ClaudeLife.foodToEat(g, g.getHealth() <= 6); if (meal != null && g.getFoodData().needsFood()) g.tasks.addFirst(new Task.Eat(meal));
@@ -4479,6 +4485,7 @@ public class WorkGoal extends Goal {
         if (!todo.isEmpty() || loose != null || kept != null) {
             if (todo.isEmpty()) todo.add(kept != null ? new Task.Break(kept) : new Task.Place(loose, net.minecraft.world.item.Items.NETHERRACK)); // (for the log line: the dig or plug it won't make)
             if (++boreTries > 12) { // this column won't open (lava behind a face he won't dig, a block he can't take): over it
+                { Task t0 = todo.get(0); BlockPos p0 = t0 instanceof Task.Break b0 ? b0.pos() : f; if (byPlug(p0) && plugHold(null) != null) { g.tasks.addFirst(t); if (plugLeave()) return exit(plugLeaveWhy + ": a tunnel off instead"); g.tasks.pollFirst(); } } // (held by his plug, as doBreak's refusal: once its hold is sat out, the priced leave. The gate stops a refused dig coming back to doBreak "with nothing changed", so the bore's own "won't open" asks it too: 64 s more behind it in stage 2588)
                 String nw; { Task t0 = todo.get(0); BlockPos p0 = t0 instanceof Task.Break b0 ? b0.pos() : t0 instanceof Task.Place q0 ? q0.pos() : f; // why it won't: the cell, its refusals on file, the last exit's words (Day to Day 19:04: 122 "won't open" lines in 8 s and none said why)
                     var w0 = g.attempts.why(t0 instanceof Task.Place ? com.claudemod.entity.life.Attempts.Kind.PLACE : com.claudemod.entity.life.Attempts.Kind.BREAK, p0); var w1 = g.attempts.why(com.claudemod.entity.life.Attempts.Kind.REACH, p0);
                     nw = name(level.getBlockState(p0)) + " at " + p0.toShortString() + (w0 == null ? "" : "; refused: " + w0.reason() + (w0.detail().isEmpty() ? "" : " " + w0.detail())) + (w1 == null ? "" : "; reach: " + w1.reason() + (w1.detail().isEmpty() ? "" : " " + w1.detail())) + (loose == null ? "" : "; lava at " + loose.toShortString() + " with no face to plug it from") + "; last exit: " + (exitWhy == null ? "none said" : exitWhy) + "; " + (kept != null ? "kept, never tried: " + boreKeeps(level, kept) : loose != null && boreTries >= 99 ? "lava with no face, never tried" : boreTries + " tries"); }
@@ -5884,6 +5891,7 @@ public class WorkGoal extends Goal {
     /** Out of his cover hurt with something camped about: hold vs a 16-block tunnel each way, priced (Decide "cover.leave"). True: tunnel queued. */
     private boolean leaveCover(int ticks) {
         ServerLevel lv = (ServerLevel) g.level(); BlockPos feet = g.blockPosition(); var near = enemiesNear(24);
+        if (leaveAway) for (var m : plugAcross()) if (!near.contains(m)) near.add(m); // (asked from behind his plug: the ones he shut out are 'them', as his plug's hold has them, heard through it just now or not)
         BlockPos dest = nextPlace(); // where he's on his way to
         double hp = g.getHealth(), want = Math.max(0, w("cover.leave_hp", 14) - hp), perHit = 0; for (var m : near) perHit = Math.max(perHit, mobHit(m));
         boolean regen = g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null; // (nothing to eat and food under 18: the hold heals nothing; Food.regenS's no-food price is the trip to find food, not a wait)
@@ -7250,7 +7258,7 @@ public class WorkGoal extends Goal {
             if (through != null && plug.getCount() >= 2 && clearOfThem) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] through the gap at {}: no plug, the {} {} off is on his side of it already (WorkGoal.atEscape)", escapeGap.toShortString(), through.getType().getDescription().getString(), String.format("%.1f", through.distanceTo(g)));
             if (plug.getCount() >= 2 && clearOfThem && through == null && g.getEyePosition().distanceTo(Vec3.atCenterOf(escapeGap)) <= 4.5) { // two blocks across the gap: shut out, like a player
                 escapePlugged = true;
-                plugCells = new java.util.HashSet<>(java.util.List.of(escapeGap.immutable(), escapeGap.above().immutable())); plugFrom = new java.util.ArrayList<>(); for (var m : mobs) plugFrom.add(m.getUUID());
+                plugCells = new java.util.HashSet<>(java.util.List.of(escapeGap.immutable(), escapeGap.above().immutable())); plugFrom = new java.util.ArrayList<>(); plugHoldFrom = -1; for (var m : mobs) plugFrom.add(m.getUUID());
                 if (!g.tasks.isEmpty() && backAmongS(mobs.size()) > w("flee.job_drop_s", 60)) { // the job he ran from is on their side: priced like the retreat's, never dug back to through the plug (live 04:41:24 11-11: plugged at 18 HP, his queued walk back dug through it 1 s on, hit, ran, plugged again; D2D review 145, stage 1501)
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude life] plugged out of {} of them at health {}: the job back on their side ({} tasks) is dropped, not dug back into (back among {} ~{} s against flee.job_drop_s {}) (WorkGoal.atEscape)", mobs.size(), (int) g.getHealth(), g.tasks.size(), mobs.size(), Math.round(backAmongS(mobs.size())), Math.round(w("flee.job_drop_s", 60)));
                     com.claudemod.director.ClaudeLife.clearTasks(g); }

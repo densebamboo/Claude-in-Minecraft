@@ -142,6 +142,7 @@ public final class ClaudeLife {
 
         // Work through the current plan one step at a time; each step reports how it went.
         if (!g.skillQueue.isEmpty()) {
+            if (home && g.tickCount - g.attempts.counters.getOrDefault("kitAsk", -100) >= 20) { g.attempts.counters.put("kitAsk", g.tickCount); ironPiecemeal(g, (ServerLevel) g.level()); } // (a step's start, where the last one left him: a piece his rule wants goes in front of the next step and is made there, not queued behind a long one to come up wherever that ends. Rehearsal 12-17 s1-904b: the crafts at his table done at 10:21:41.6, recover_drops started 0.2 s on, and the rule's own 5 s tick 1.1 s later queued the diamond pickaxe behind enter_portal; stage 2586)
             Skills.Step step = g.skillQueue.poll();
             if (emptyGather(g, step)) return;
             String failKey = step.skill() + (step.target().isBlank() ? "" : " " + step.target()); // per skill AND target: a beef hunt that failed must not skip the next log run
@@ -192,7 +193,7 @@ public final class ClaudeLife {
             if ((result.startsWith("failed") || result.startsWith("done:") && !finishedOwn) && !nightRefusal && !onWay) { // a "done" he keeps re-planning is a loop too
                 g.failCount.merge(failKey, 1, Integer::sum);
                 g.failReason.put(step.skill(), result);
-            } else if (Set.of("collect", "craft", "smelt", "strip_mine", "dig_down").contains(step.skill()) && !nightRefusal) {
+            } else if (Set.of("collect", "craft", "smelt", "strip_mine", "dig_down").contains(step.skill()) && !nightRefusal && !result.startsWith("not now")) { // (a "not now" got him nothing: kitTripNo's piece put off)
                 g.failCount.clear(); // he got new stuff: earlier failures may work now
             } else if (!nightRefusal) {
                 g.failCount.remove(failKey);
@@ -8218,6 +8219,7 @@ public final class ClaudeLife {
             ClaudeMod.LOGGER.info("[Claude life] smelt {}: all {} {} in his chest at {} comes too, not just {} (ClaudeLife.fromMyChests)", st.target(), bestN, Crafting.name(bi), best.toShortString(), need);
             need = onHim + bestN; st = new Skills.Step(st.skill(), st.target(), need, st.where());
         }
+        if ("kit".equals(st.where())) { String no = kitTripNo(g, level, st.target(), best, bestWalk); if (no != null) return no; } // (his own rule's piece, come up a trip from the chest: priced from where he stands now, the step over and the job behind it on)
         if (best.distSqr(g.blockPosition()) > 64 * 64 && !g.tasks.isEmpty()) { ClaudeMod.LOGGER.info("[Claude life] off to his chest at {} ({} off): the work queued here waits for when he passes again: dropped {} (ClaudeLife.fromMyChests)", best.toShortString(), (int) Math.sqrt(best.distSqr(g.blockPosition())), g.tasks); g.tasks.clear(); } // (a nook round queued at 234,-58,237 rode along: diamonds in hand at home, he walked 358 blocks back down for it before the craft, live 23:46)
         { String no = nightOutsideNo(g, level, g.blockPosition(), bestWalk / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30)); if (no != null) { ClaudeMod.LOGGER.info("[Claude life] {} in his chest at {} ({} off): not out to it tonight: {} (ClaudeLife.fromMyChests)", Crafting.name(bestIn.getItem()), best.toShortString(), bestWalk, no); return no; } } // (the trip there priced against the night like any job out: live 10:43:43 11-12 "wait for first light" at his spot, then the iron sword fetched 379 off over the land, ungeared, an arrow 100 blocks on; D2D 104635-79, stage 1619)
         g.tasks.add(new Task.GoTo(best, 2)); // (only now: queued before the check, a walk to the chest went ahead even when the fetch was called off)
@@ -10962,6 +10964,27 @@ public final class ClaudeLife {
         return "kit first (missing " + Kit.describe(missing) + "), then " + st.skill() + ": " + Procure.describe(plan.steps());
     }
 
+    /**
+     * A piece his own rule makes (ironPiecemeal), what it takes in a chest of his. At his stores (within kit.stores_reach by his ways, as his stations' iron counts) it's on hand.
+     * Further off it's a trip: there and back from where he stands, with what he knows is about on it, against what the piece saves his next trip (Kit.worth); on his run to
+     * his pile, nothing: the run asked for its own kit (Decide.runKit), and the piece keeps for when he's back at his stores. Null: fetch it. Else his step's line.
+     * Rehearsal 12-17 on 904b9f35, World 21's copy: "making craft diamond_pickaxe 1 now" queued 1 s into enter_portal, 2 blocks from the chest; it came up 207 s on, 190 off in a
+     * mob cave, "my diamond is in my chest at 385, 69, -252, getting it", and the run was given up behind a creeper on the way back. Stage 2586.
+     */
+    static String kitTripNo(ClaudeEntity g, ServerLevel level, String piece, BlockPos chest, int walk) {
+        if (walk <= com.claudemod.entity.life.Weights.w("kit.stores_reach", 48)) return null;
+        boolean run = g.skillQueue.stream().anyMatch(s -> s.skill().equals("recover_drops")) || g.lastStep != null && g.lastStep.skill().equals("recover_drops");
+        double trip = 2 * walk / com.claudemod.entity.life.Decide.sprint(); int about = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive()).size();
+        double hp = com.claudemod.entity.life.Decide.danger(g, level, level.getDayTime() % 24000, trip, about), risk = hp <= 0 ? 0 : com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp()));
+        Item it = item(piece); double worth = run || it == null ? 0 : Kit.worth(g, it);
+        var opts = List.of(com.claudemod.entity.life.Decide.Option.of("fetch it now", trip + risk, walk + " blocks to his chest and back" + (hp > 0 ? ", ~" + String.format("%.1f", hp) + " HP to expect on it (" + about + " about)" : "")),
+                com.claudemod.entity.life.Decide.Option.of("when he's next at his stores", worth, run ? "his run to his pile asked for its own kit: nothing lost on it" : "what the piece saves his next trip"));
+        String ctx = piece + ", what it takes in his chest at " + chest.toShortString() + ", " + walk + " off by his ways" + (run ? ", his run to his pile on" : "");
+        var pick = com.claudemod.entity.life.Decide.choose(g, "kit.fetch", ctx, false, opts);
+        String sig = chest.toShortString() + (pick == null ? "" : pick.name()) + run; if (nookSaid == null || nookSaid.size() > 256) nookSaid = new java.util.HashMap<>();
+        if (!sig.equals(nookSaid.put(g.getUUID() + "kitTrip" + piece, sig))) com.claudemod.entity.life.Decide.choose(g, "kit.fetch", ctx, true, opts); // (asked every 5 s: said when it changes)
+        return pick != null && pick.name().startsWith("fetch") ? null : "not now: what the " + piece + " takes is in my chest at " + chest.toShortString() + ", " + walk + " blocks off, " + (run ? "and the run to my pile does without it" : "a trip dearer than the piece saves") + ": made when I'm next at my stores";
+    }
     /** Armor comes a piece at a time as the ingots come in (a chestplate at 8, not a set at 24): the best piece he can afford, counting the ingots in his chests, goes on the queue. */
     public static void ironPiecemealNow(ClaudeEntity g, ServerLevel level) { boolean t0 = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; try { ironPiecemeal(g, level); } finally { com.claudemod.entity.ClaudeSpawner.testing = t0; } } // (tests: the rule is off while testing)
     private static void ironPiecemeal(ClaudeEntity g, ServerLevel level) {
@@ -10983,6 +11006,10 @@ public final class ClaudeLife {
                 for (Skills.Step s0 : g.skillQueue) { if (left > 0 && s0.skill().equals("craft") && s0.target().equals("torch")) { int n0 = s0.count() - left; left = Math.max(0, -n0); ClaudeMod.LOGGER.info("[Claude skill] its queued step {} is {} with them", s0, n0 > 0 ? "down to " + n0 : "done"); if (n0 > 0) keep.add(new Skills.Step(s0.skill(), s0.target(), n0, s0.where())); continue; } keep.add(s0); }
                 if (keep.size() != g.skillQueue.size() || left < made) { g.skillQueue.clear(); g.skillQueue.addAll(keep); } } }
         } // a sword as soon as there's the stuff for one, not when something's already on him (66 cobble and "unarmed" for an hour)
+        kitCrafts(g, level, false);
+    }
+    /** ironPiecemeal's own pieces. onHim: with the diamonds in his pack alone (the trip for the ones in his chests doesn't pay from where he stands: kitTripNo). */
+    private static void kitCrafts(ClaudeEntity g, ServerLevel level, boolean onHim) {
         if (com.claudemod.entity.ClaudeSpawner.testing || g.commandActive || g.getHealth() < 10) return;
         if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("craft") && (s.target().startsWith("iron_") || s.target().startsWith("diamond_") || s.target().equals("shield") || s.target().equals("bucket")))) return; // the pieces are queued already
         if (g.lastStep != null && Set.of("craft", "gear_up", "smelt").contains(g.lastStep.skill()) && g.currentTask != null) return; // mid-craft right now: after it
@@ -10999,9 +11026,9 @@ public final class ClaudeLife {
         }
         List<Skills.Step> crafts = new ArrayList<>(); int total = ingots;
         java.util.Set<String> inPile = new java.util.HashSet<>(); /* (the pile his run back is on for: its things are his, not made again meanwhile; rehearsal 21:24:11 12-06, "making craft iron_sword" went in front of the run to the iron set's pile with 4m25s on it, its smelt down his mine had no fuel, the pile despawned with the sword in it; stage 1945) */
-        if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("recover_drops")) || g.lastStep != null && g.lastStep.skill().equals("recover_drops")) { var dn = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); if (dn != null) for (String part : dn.what.split(", ")) inPile.add(part.split(" ")[0]); }
+        if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("recover_drops")) || g.lastStep != null && g.lastStep.skill().equals("recover_drops")) for (var dn : com.claudemod.entity.life.DeathLog.of(g)) if (dn.pending()) for (String part : dn.what.split(", ")) inPile.add(part.split(" ")[0]); // (every pile the run is on for, not its first stop alone: rehearsal 12-17 10:21:42, "making craft diamond_pickaxe 1 now" on the run to his two Nether piles, his diamond pickaxe in the second; stage 2586)
         // diamonds first, unless they're theirs (the user 11-04: "he can gear up with diamond armor"): the diamond pick (the Nether wants one), then the best pieces the rest covers, his chests counted
-        int dia = diamondsReserved(g) ? 0 : g.inventory.count(s -> s.is(Items.DIAMOND)) + stored(g, level).getOrDefault(Items.DIAMOND, 0), diaTotal = dia;
+        int diaOn = g.inventory.count(s -> s.is(Items.DIAMOND)), dia = diamondsReserved(g) ? 0 : diaOn + (onHim ? 0 : stored(g, level).getOrDefault(Items.DIAMOND, 0)), diaTotal = dia;
         if (diamondsReserved(g) && g.tickCount % 6000 == 50) { int d0 = g.inventory.count(s -> s.is(Items.DIAMOND)) + stored(g, level).getOrDefault(Items.DIAMOND, 0); if (d0 >= 4) ClaudeMod.LOGGER.info("[Claude armor] {} diamonds (pocket and chests) kept for them, no diamond pieces made: diamonds_for {}, goal \"{}\", ongoing \"{}\" (ClaudeLife.ironPiecemeal)", d0, g.prefs.getOrDefault("diamonds_for", "unset"), g.playerGoal, g.prefs.getOrDefault("ongoing_job", "")); } // (the user 19:45 11-06: "he has enough for a full set"; nothing said why)
         boolean diaPick = g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0 || inPile.contains("diamond_pickaxe"); java.util.Set<Item> byDia = new java.util.HashSet<>();
         if (!diaPick && dia >= 3) { crafts.add(new Skills.Step("craft", "diamond_pickaxe", 1)); dia -= 3; diaPick = true; }
@@ -11017,8 +11044,14 @@ public final class ClaudeLife {
             crafts.add(new Skills.Step("craft", Crafting.name(pieces[i]), 1)); // (the craft skill smelts the raw, fetches from his chest and finds the table)
             ingots -= cost[i];
         }
+        if (!onHim && diaTotal - dia > diaOn) { // diamonds for these out of a chest: that trip priced from where he stands against the first piece they make (kitTripNo); where it doesn't pay, the pieces what's on him makes, the iron ones those diamonds stood in for with them
+            BlockPos at = null; int walk = 0; for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(Items.DIAMOND))) { Integer failed = g.attempts.any.get(sp.pos()); if (!com.claudemod.entity.life.BaseChoice.mayTake(g, sp.pos(), sp.item()) || failed != null && g.tickCount - failed < 20 * 300) continue; at = sp.pos(); walk = sp.dist(); break; } // (the chest fromMyChests takes them from)
+            String d0 = crafts.stream().map(Skills.Step::target).filter(x -> x.startsWith("diamond_")).findFirst().orElse("diamond_pickaxe");
+            if (at == null) nookSay(g, "kitNoChest", "[Claude life] " + (diaTotal - diaOn) + " diamond(s) in his chests and none of those chests his to walk to just now (theirs, or the way there failed inside 5 min): the pieces what's on him makes (ClaudeLife.kitCrafts)");
+            if (at == null || kitTripNo(g, level, d0, at, walk) != null) { kitCrafts(g, level, true); return; }
+        }
         if (crafts.isEmpty()) return;
-        for (int i = crafts.size() - 1; i >= 0; i--) g.skillQueue.addFirst(crafts.get(i));
+        for (int i = crafts.size() - 1; i >= 0; i--) g.skillQueue.addFirst(new Skills.Step("craft", crafts.get(i).target(), crafts.get(i).count(), "kit")); // (marked his rule's own: queued behind the step in hand, they come up wherever that ends, and the chest trip is priced again there, fromMyChests)
         ClaudeMod.LOGGER.info("[Claude life] {} iron and {} diamonds on hand (pocket and chests): making {} now", total, diaTotal, Procure.describe(crafts));
     }
 

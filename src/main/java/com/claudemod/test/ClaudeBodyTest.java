@@ -11691,6 +11691,7 @@ public final class ClaudeBodyTest {
             case 2103: return st2103(stage, t, c, h, level, mock);
             case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
+            case 2586: case 2587: case 2588: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);

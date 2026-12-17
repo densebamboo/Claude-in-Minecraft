@@ -41,6 +41,7 @@ final class HouseStages {
             case 2217: return st2217(stage, t, c, h, level, mock);
             case 2219: return st2219(stage, t, c, h, level, mock);
             case 2226: return st2226(stage, t, c, h, level, mock);
+            case 2227: return st2227(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -199,6 +200,34 @@ final class HouseStages {
     }
     private static BlockPos s2175Dug; private static boolean s2175Seen;
     /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    // ---- stage 2227 (rehearsal s1-5c1c 12-17) ----
+    private static BlockPos s2227Spot; private static int s2227Ex; private static final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> s2227Yard = new java.util.HashMap<>();
+    /** Stage 2227 (rehearsal s1-5c1c 12-17, 13:34:23: off from his yard to fish at 326, 58, -207, 70 off and under a tree, his walk 10 ticks old: "getting down: cutting a step down north" into his yard beside the open step west, then a staircase cut down the sand bank 4 north of his house, 375-381, 62-67, -245/-246, never filled): his house on the platform, east of it a bank of 1-block steps down 6 to flat ground, a spot under a roof 36 out and 6 lower, a mine of his on record far off. He walks down the bank, his yard's ground as it was. */
+    static boolean st2227(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48300, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); int ex = b[2]; s2227Ex = ex; s2227Spot = new BlockPos(ex + 38, o.getY() - 6, o.getZ());
+            for (int x = ex + 4; x <= s2227Spot.getX() + 4; x++) { int top = o.getY() - 1 - Math.min(6, x - ex - 3), zr = x <= o.getX() + 30 ? 30 : 6; // (one block down a column, 6 down in all, then flat out to the spot)
+                for (int z = o.getZ() - zr; z <= o.getZ() + zr; z++) { for (int y = o.getY() - 10; y <= o.getY() + 14; y++) level.setBlock(new BlockPos(x, y, z), (y > top ? Blocks.AIR : y == top ? Blocks.GRASS_BLOCK : y >= top - 2 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), 2 | 16); } }
+            for (BlockPos q : BlockPos.betweenClosed(s2227Spot.offset(-1, 5, -1), s2227Spot.offset(1, 5, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (under cover, 5 down from the top of its column: his route's "the spot under cover", no legs over the land, the walker's alone, as the run's fishing water)
+            s2227Yard.clear(); for (BlockPos q : BlockPos.betweenClosed(ex - 2, o.getY() - 8, o.getZ() - 12, ex + 12, o.getY() - 1, o.getZ() + 12)) { var s = level.getBlockState(q); if (!s.isAir() && !hb.touches(q)) s2227Yard.put(q.immutable(), s.getBlock()); }
+            c.mineSpine.clear(); c.mineSpine.add(o.offset(-28, -30, -28)); // (a mine of his on record, far from him and from the spot)
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.teleportTo(level, ex + 3.5, o.getY(), o.getZ() + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(s2227Spot, 3.0));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2227: {} east wall x {}, the bank x {}..{} down to y {}, his spot {} under a roof, him at {}", hb, ex, ex + 4, ex + 9, o.getY() - 6, s2227Spot.toShortString(), c.blockPosition().toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2227Spot == null || t[0] % 5 != 0) return true;
+        for (var e : s2227Yard.entrySet()) if (level.getBlockState(e.getKey()).getBlock() != e.getValue()) { c.mineSpine.clear(); check(false, "his yard's " + e.getValue().getName().getString() + " at " + e.getKey().toShortString() + " is " + level.getBlockState(e.getKey()).getBlock().getName().getString() + " now: dug on his way down the bank (him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + "); last: " + c.lastSkillLine); return true; }
+        if (c.getBlockX() >= s2227Ex + 14 && c.getBlockY() <= s2227Spot.getY() + 1) { c.mineSpine.clear(); pass(stage, t, "down the bank and out of his yard at " + c.blockPosition().toShortString() + " on his way to " + s2227Spot.toShortString() + ", his yard's ground as it was (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 30) { c.mineSpine.clear(); check(false, "30 s and not down the bank: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine); }
+        return true;
+    }
+
     // ---- stages 2219, 2226 (rehearsal s1-904b 12-17) ----
     private static final java.util.List<BlockPos> s2219Cells = new java.util.ArrayList<>(); private static int s2219Far; private static BlockPos s2219Chest;
     /** Stage 2219 (rehearsal s1-904b 12-17: two creepers blew craters 10 and 15 off his house, 49 and 41 blocks; 57 dirt in his chest 5 off his door, 1 dirt and 34 cobblestone on him; his yard's holes filled with cobblestone, a patch in his grass yard): his house on its grass yard, two creeper blasts 8 and 16 out of his door, his chest in his house holding 64 dirt, him with 1 dirt and 64 cobblestone, calm by day. Both craters go on his list, the far one's cells past 12 too, and his yard's tidy fills them all, dirt from his chest, their top layer dirt. */

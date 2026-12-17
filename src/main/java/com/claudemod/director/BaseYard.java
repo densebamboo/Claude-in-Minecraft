@@ -483,13 +483,17 @@ public final class BaseYard {
 
     /** He broke a block of his yard's ground (12 round his house, from 6 under its floor to just over it), no build's cell and no temporary block of his: on his list to fill back as it was, like a crater's (the user 12-15: what he digs there goes back; World 21's holes by his door were his walks' digs and his shafts up out of the ground). */
     public static void dug(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState was) {
-        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || !ground(was) || was.hasBlockEntity()) return;
-        int y0 = h.design != null ? h.corner.getY() : h.origin.getY();
-        if (h.offBox(p) > 12 || p.getY() < y0 - 6 || p.getY() > y0 + 1 || h.touches(p) || com.claudemod.entity.life.TempLedger.has(g, p) || com.claudemod.entity.life.TempLedger.built(g, p) || ClaudeLife.isMineCell(g, p) || ClaudeLife.touchesMine(g, p)
-                || g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p) || g.farm != null && g.farm.touches(p) || ClaudeLife.anyNookTouches(g, p)) return;
+        if (!yardGround(g, level, p, was)) return;
         if (craters(g).putIfAbsent(p.immutable(), was) == null && g.tickCount - dugSaid.getOrDefault(g.getUUID(), -100000) > 20 * 30) { dugSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] he dug {} at {} in his yard (by {}): on his list to fill back (BaseYard.dug)", was.getBlock().getName().getString(), p.toShortString(), g.currentTask == null ? "-" : ClaudeEntity.originOf(g.currentTask)); }
     }
     private static final Map<UUID, Integer> dugSaid = new HashMap<>();
+    /** p, as was, is his yard's ground: 12 round his house, from 6 under its floor to just over it, natural ground (sandstone too: rehearsal s1-5c1c's 3 cut off his list), no build's cell and no temporary block of his. */
+    public static boolean yardGround(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState was) {
+        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || !(ground(was) || was.is(BlockTags.OVERWORLD_CARVER_REPLACEABLES)) || was.hasBlockEntity()) return false;
+        int y0 = h.design != null ? h.corner.getY() : h.origin.getY();
+        return !(h.offBox(p) > 12 || p.getY() < y0 - 6 || p.getY() > y0 + 1 || h.touches(p) || com.claudemod.entity.life.TempLedger.has(g, p) || com.claudemod.entity.life.TempLedger.built(g, p) || ClaudeLife.isMineCell(g, p) || ClaudeLife.touchesMine(g, p)
+                || g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p) || g.farm != null && g.farm.touches(p) || ClaudeLife.anyNookTouches(g, p));
+    }
     /** What fills a crater's cell: the block that was there if he has it, else its like from what he carries (dirt for the ground, cobble for the stone). Null: nothing of the kind on him. */
     public static Item fillFor(ClaudeEntity g, BlockState was) { return fillFor(g, was, false); }
     /** overAir: open under the cell, so nothing that falls (sand, gravel), dirt or stone in its place (rehearsal s1-f155 12-17: sand queued over his pit's hollow by his house, refused again and again, PLACE_REPEAT). */
@@ -497,7 +501,7 @@ public final class BaseYard {
         Item own = was.getBlock().asItem();
         if (own != Items.AIR && !(overAir && falls(own)) && g.inventory.count(s -> s.is(own)) > 0) return own;
         List<Item> like = was.is(BlockTags.DIRT) || was.is(Blocks.FARMLAND) || was.is(Blocks.DIRT_PATH) ? List.of(Items.DIRT, Items.COARSE_DIRT, Items.ROOTED_DIRT)
-                : was.is(BlockTags.SAND) ? List.of(Items.SAND, Items.RED_SAND, Items.DIRT)
+                : was.is(BlockTags.SAND) || was.is(Blocks.SANDSTONE) || was.is(Blocks.RED_SANDSTONE) ? List.of(Items.SAND, Items.RED_SAND, Items.DIRT)
                 : was.is(Blocks.GRAVEL) ? List.of(Items.GRAVEL, Items.COBBLESTONE)
                 : was.is(BlockTags.BASE_STONE_OVERWORLD) || was.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) ? List.of(Items.COBBLESTONE, Items.STONE, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF, Items.COBBLED_DEEPSLATE, Items.DIRT) // (dirt last: a hole in his yard filled is better than one left for want of cobble)
                 : List.of();

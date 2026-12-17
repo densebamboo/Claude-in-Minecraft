@@ -1703,7 +1703,7 @@ public class WorkGoal extends Goal {
             g.tasks.pollFirst();
         }
         // Way below with no walkable way down (up a tree, on a cliff): dig down under himself, or drop into water / climb down vines.
-        boolean mineTripStart = ticks == 10 && !g.mineSpine.isEmpty() && !g.level().canSeeSky(pos) && !com.claudemod.director.ClaudeLife.inHisMine(g, g.blockPosition()) && g.level().canSeeSky(g.blockPosition()); // (a spot down his mine, and he's up top: his stairs from the start, not overland toward it first and the stairs only once stuck: he walked past his own entrance to stand over the chest)
+        boolean mineTripStart = ticks == 10 && !g.mineSpine.isEmpty() && !g.level().canSeeSky(pos) && (com.claudemod.director.ClaudeLife.inHisMine(g, pos) || com.claudemod.director.ClaudeLife.touchesMine(g, pos) || g.mineSpine.stream().anyMatch(sp -> sp.distSqr(pos) <= 10 * 10)) && !com.claudemod.director.ClaudeLife.inHisMine(g, g.blockPosition()) && g.level().canSeeSky(g.blockPosition()); /* (a spot down his mine, by its record: under cover alone was the fishing water under a tree 100 off his mine, the step cutter at his walk's tick 10 before any walk, a staircase cut down the bank by his house; rehearsal s1-5c1c 12-17, stage 2227) */ // (a spot down his mine, and he's up top: his stairs from the start, not overland toward it first and the stairs only once stuck: he walked past his own entrance to stand over the chest)
         boolean stepOn = pos.equals(stepDownFor) && g.tickCount - stepDownAt < 100 && d > 28; // a step just cut for this walk, past the planner's 28: the next one at once, never 1.5 s stood still first (D2D review 85 11-10: ~3.9 s a step for 55 down; stage 1478)
         if (pos.getY() <= g.getBlockY() - 3 && (stuck > 20 || mineTripStart || stepOn && ticks >= 2) && (g.onGround() || g.onClimbable()) && (ticks % 10 == 0 || stepOn)) {
             // one of his own stations (a chest, a furnace, a table) down there: it sits in a mine of his, reached by its stairs; never a hole cut in the grass over it (the dirt crosses)
@@ -3354,6 +3354,7 @@ public class WorkGoal extends Goal {
             if (Math.abs(hx) + Math.abs(hz) >= 1.0) ways.add(Direction.getNearest(hx, 0, hz));
             ways.add(g.getDirection());
             for (Direction d : Direction.Plane.HORIZONTAL) if (!ways.contains(d)) ways.add(d);
+            BlockPos open = null; int yard = 0; Direction cutD = null; java.util.List<Task> cutSteps = null; // (a step down already open toward the spot; the first way that cuts, and its cells of his yard's ground)
             for (Direction d : ways) {
                 BlockPos ahead = feet.relative(d), nf = ahead.below(); // the next step's feet: one on, one down
                 BlockPos[] cut = {ahead.above(), ahead, nf};
@@ -3368,11 +3369,25 @@ public class WorkGoal extends Goal {
                 if (no != null) { seen.append(seen.length() == 0 ? "" : "; ").append(d.getName()).append(": ").append(no); continue; }
                 java.util.List<Task> steps = new java.util.ArrayList<>();
                 for (BlockPos q : cut) if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) steps.add(new Task.Break(q.immutable()));
-                if (steps.isEmpty()) { seen.append(seen.length() == 0 ? "" : "; ").append(d.getName()).append(": open already"); continue; } // open already: that is just walking, not for here
-                steps.add(new Task.GoTo(nf.immutable(), 0.6));
-                for (int i = steps.size() - 1; i >= 0; i--) g.tasks.addFirst(steps.get(i));
-                stepDownFor = dest.immutable(); stepDownAt = g.tickCount; stepDownDir = d;
-                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: cutting a step down {} at {} (never straight down)", d.getName(), feet.toShortString());
+                if (steps.isEmpty()) { seen.append(seen.length() == 0 ? "" : "; ").append(d.getName()).append(": open already"); if (open == null && nf.distSqr(dest) < feet.distSqr(dest)) open = nf.immutable(); continue; } // open already: that is just walking, not for here
+                if (cutD != null) continue; // (the first way that cuts stands; on past it only for an open step, priced below)
+                steps.add(new Task.GoTo(nf.immutable(), 0.6)); cutD = d; cutSteps = steps;
+                for (BlockPos q : cut) { BlockState qs = level.getBlockState(q); if (!qs.getCollisionShape(level, q).isEmpty() && com.claudemod.director.BaseYard.yardGround(g, level, q, qs)) yard++; }
+                if (yard == 0 || open != null) break;
+            }
+            if (cutD != null && yard > 0 && open != null) { // his yard's ground in the cut and a step down open toward the spot: the cut priced as yard damage against the walk (rehearsal s1-5c1c 12-17: "cutting a step down north" into his yard beside the open step west, a staircase down the bank by his house; stage 2227)
+                var walk = com.claudemod.entity.life.Decide.Option.of("walk the open step down", 1, "to " + open.toShortString() + ", nearer the spot");
+                var dig = com.claudemod.entity.life.Decide.Option.of("cut a step down " + cutD.getName(), (cutSteps.size() - 1) + yard * com.claudemod.entity.life.Weights.w("route.yard_dig_s", 6), yard + " cell(s) of his yard's ground dug, a hole by his house to fill back");
+                if (com.claudemod.entity.life.Decide.choose(g, "yard.cut", "getting down toward " + dest.toShortString() + " in his yard", true, java.util.List.of(walk, dig)) == walk) {
+                    g.tasks.addFirst(new Task.GoTo(open, 0.6));
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: the step down at {} is open toward {}: walked, no cut in his yard (WorkGoal.descendStep)", open.toShortString(), dest.toShortString());
+                    return true;
+                }
+            }
+            if (cutD != null) {
+                for (int i = cutSteps.size() - 1; i >= 0; i--) g.tasks.addFirst(cutSteps.get(i));
+                stepDownFor = dest.immutable(); stepDownAt = g.tickCount; stepDownDir = cutD;
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] getting down: cutting a step down {} at {} (never straight down)", cutD.getName(), feet.toShortString());
                 return true;
             }
         }

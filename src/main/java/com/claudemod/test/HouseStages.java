@@ -39,6 +39,8 @@ final class HouseStages {
             case 2215: s2215Mob = false; return st2215(stage, t, c, h, level, mock);
             case 2216: s2215Mob = true; return st2215(stage, t, c, h, level, mock); // (stage 2216: 2215 with a hostile in sight by his cover)
             case 2217: return st2217(stage, t, c, h, level, mock);
+            case 2219: return st2219(stage, t, c, h, level, mock);
+            case 2226: return st2226(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -197,6 +199,69 @@ final class HouseStages {
     }
     private static BlockPos s2175Dug; private static boolean s2175Seen;
     /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    // ---- stages 2219, 2226 (rehearsal s1-904b 12-17) ----
+    private static final java.util.List<BlockPos> s2219Cells = new java.util.ArrayList<>(); private static int s2219Far; private static BlockPos s2219Chest;
+    /** Stage 2219 (rehearsal s1-904b 12-17: two creepers blew craters 10 and 15 off his house, 49 and 41 blocks; 57 dirt in his chest 5 off his door, 1 dirt and 34 cobblestone on him; his yard's holes filled with cobblestone, a patch in his grass yard): his house on its grass yard, two creeper blasts 8 and 16 out of his door, his chest in his house holding 64 dirt, him with 1 dirt and 64 cobblestone, calm by day. Both craters go on his list, the far one's cells past 12 too, and his yard's tidy fills them all, dirt from his chest, their top layer dirt. */
+    static boolean st2219(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48100, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (ground under the platform, as land has)
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; var f = hb.facing; BlockPos d = hb.doorCell();
+            s2219Chest = null; for (BlockPos q : hb.chestCells()) if (level.getBlockState(q).is(Blocks.CHEST)) { s2219Chest = q; break; }
+            check(s2219Chest != null && level.getBlockEntity(s2219Chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity, "setup: no chest in his house"); if (s2219Chest == null) return true;
+            if (level.getBlockEntity(s2219Chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.DIRT, 64));
+            com.claudemod.entity.life.ChestLedger.look(c, level, s2219Chest);
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 1)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+            s2219Cells.clear(); com.claudemod.director.BaseYard.craters(c).clear();
+            for (int k : new int[] {8, 16}) { BlockPos at = d.relative(f, k); var cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); cr.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); level.explode(cr, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 3.0f, net.minecraft.world.level.Level.ExplosionInteraction.MOB); } // (a creeper's blast where it stood, as it goes off)
+            s2219Cells.addAll(com.claudemod.director.BaseYard.craters(c).keySet()); s2219Far = 0; for (BlockPos q : s2219Cells) if (hb.offBox(q) > 12) s2219Far++;
+            check(s2219Cells.size() >= 10 && s2219Far > 0, "setup: the blasts put " + s2219Cells.size() + " cell(s) on his list, " + s2219Far + " past 12 off his house");
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard(); // (the blasts' drops: his chest's dirt is what he has to fill with)
+            c.setHealth(20);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2219: {} facing {}, door {}; {} crater cell(s) on his list, {} past 12 off; chest {} with 64 dirt", hb, f.getName(), d.toShortString(), s2219Cells.size(), s2219Far, s2219Chest.toShortString());
+            return true;
+        }
+        if (t[0] < 20 || c.house == null || s2219Chest == null) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 20 != 0) return true;
+        s215Intact(level, c, "2219");
+        java.util.List<BlockPos> open = new java.util.ArrayList<>(), cob = new java.util.ArrayList<>();
+        for (BlockPos q : s2219Cells) { var s = level.getBlockState(q); if (s.canBeReplaced()) open.add(q); else if (!s2219Cells.contains(q.above()) && !s.is(net.minecraft.tags.BlockTags.DIRT)) cob.add(q); }
+        if (open.isEmpty()) { check(cob.isEmpty(), "his craters filled with " + cob.size() + " top cell(s) not dirt in his grass yard: " + cob.stream().limit(4).map(q -> q.toShortString() + " " + level.getBlockState(q).getBlock().getName().getString()).toList()); pass(stage, t, "both craters on his list (" + s2219Cells.size() + " cells, " + s2219Far + " past 12 off his house) and filled by his yard's tidy, dirt from his chest, their top dirt (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 240) check(false, "4 min and " + open.size() + " of his " + s2219Cells.size() + " crater cells open (" + open.stream().limit(4).map(BlockPos::toShortString).toList() + "), " + s215Count(level, java.util.List.of(s2219Chest), Items.DIRT) + " dirt in his chest, " + c.inventory.count(s -> s.is(Items.DIRT)) + " on him; tasks " + c.tasks.size() + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    private static BlockPos s2226Step; private static final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> s2226Was = new java.util.HashMap<>();
+    /** Stage 2226 (rehearsal s1-904b 12-17, 10:21:42: his step out of his door at 389, 68, -258, a cobblestone of his over a 3-deep drop, its take-up from inside his house at 388, 69, -255: his wall, then his door "in the way", refused by his house's guard 3 times in 1 s, TRIP, written off and left standing): his house stands, the cell in front of its door open 4 deep with a cobblestone as its top, him in his room 2 in from his door and 1 aside, its take-up queued. He takes it up from where he sees it, his house as it was. */
+    static boolean st2226(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48200, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; var f = hb.facing; var side = f.getClockWise(); BlockPos d = hb.doorCell(), q = d.relative(f);
+            check(!hb.touches(q) && !hb.touches(q.below()), "setup: the cell in front of his door is his house's");
+            s2226Step = q.below().immutable(); level.setBlock(s2226Step, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); for (int k = 2; k <= 4; k++) level.setBlock(q.below(k), Blocks.AIR.defaultBlockState(), 2 | 16);
+            s2226Was.clear(); for (var e : hb.plan().entrySet()) if (!e.getValue().isAir()) s2226Was.put(e.getKey(), e.getValue().getBlock());
+            com.claudemod.entity.life.WatchBuild.forgetWorldSide(c); // (as a launch on his saved world, the rehearsal's: his house known to his house's guard, not to the build watcher's memory of a build he finished)
+            BlockPos in = null; var ld = side; for (var s0 : new net.minecraft.core.Direction[] {side.getOpposite(), side}) { BlockPos k = d.relative(f.getOpposite(), 2).relative(s0); if (in == null && hb.roleAt(k) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && level.getBlockState(k).isAir() && level.getBlockState(k.above()).isAir()) { in = k; ld = s0; } } // (2 in, 1 aside, 0.2 off his cell's middle away from the door: his eye's line to his step crosses his wall beside the door, as s1-904b's did, not the shut door's thin leaf onto the floor under it)
+            check(in != null, "setup: no room cell 2 in from his door"); if (in == null) return true;
+            c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            c.teleportTo(level, in.getX() + 0.5 + ld.getStepX() * 0.2, in.getY(), in.getZ() + 0.5 + ld.getStepZ() * 0.2, f.toYRot(), 20f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.Break(s2226Step)); c.tasks.add(new Task.Pickup(20));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2226: {} facing {}, door {}, his step {} over a drop of 3, him at {}", hb, f.getName(), d.toShortString(), s2226Step.toShortString(), in.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2226Step == null || t[0] % 5 != 0) return true;
+        for (var e : s2226Was.entrySet()) if (level.getBlockState(e.getKey()).getBlock() != e.getValue()) { check(false, "his house's " + e.getValue().getName().getString() + " at " + e.getKey().toShortString() + " is " + level.getBlockState(e.getKey()).getBlock().getName().getString() + " now: the take-up of his step went through his house (tasks " + c.tasks + ")"); return true; }
+        if (!level.getBlockState(s2226Step).is(Blocks.COBBLESTONE)) { pass(stage, t, "his step out of his door at " + s2226Step.toShortString() + " taken up from " + c.blockPosition().toShortString() + ", his walls and door as they were (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 40) check(false, "40 s and his step at " + s2226Step.toShortString() + " still stands: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
     static boolean st2175(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(47200, 140, 41000);
         s215Tick(t, c, level, mock, o);

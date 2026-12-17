@@ -28,6 +28,7 @@ final class TripStages {
             case 2470: return st2470(stage, t, c, h, level, mock, false, false);
             case 2471: return st2470(stage, t, c, h, level, mock, true, false);
             case 2561: return st2470(stage, t, c, h, level, mock, true, true);
+            case 2562: return st2562(stage, t, c, h, level, mock);
             case 2474: return st2474(stage, t, c, h, level, mock);
             case 2560: return st2560(stage, t, c, h, level, mock);
             default: return false;
@@ -497,4 +498,40 @@ final class TripStages {
         return true;
     }
     private static int s60T = -1, s60Go = -1;
+
+    /** Stage 2562 (Day to Day 12-16, rehearsal s1-2370 19:10:15, wip/reh-s1-2370.log): boxed in his cover on top of his own 6-high pillar at 101, 42, 56, the walk home's search went up 13 onto a fortress deck: its only ways down were off the tower's side, "a sheer fall of 6, 3 HP" at 167 s; no move down his own pillar. Up there a wither skeleton and a blaze spawner, walled in at 7 HP for 26 min. Here: a Nether floor, him walled in on his 6-high pillar (his blocks, booked), a walk 60 along: down through his own pillar, the way a player takes his tower down: there unhurt, never above his cover, the pillar back in his pack. */
+    private static boolean st2562(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        final int ox = 5900, oy = 70, oz = 5900; BlockPos top = new BlockPos(ox, oy + 6, oz), goal = new BlockPos(ox + 60, oy, oz);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.getInventory().clearContent(); p62T0 = -1; p62Max = 0; p62Low = 20; c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = false; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.PortalMap.net(c).segments.clear();
+            com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(nl, ox + 0.5, 100, oz + 0.5, 0, 0); c.setNoGravity(true); }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] >= 10 && t[0] < 10 + 75) { int x = t[0] - 10 - 7; for (int z = -5; z <= 5; z++) for (int y = oy - 2; y <= oy + 19; y++) { boolean wall = Math.abs(z) == 5 || x == -7 || x == 67 || y == oy + 19 || y == oy - 2; // (a hall 18 high, its floor netherrack at 69)
+            nl.setBlock(new BlockPos(ox + x, y, oz + z), wall ? Blocks.STONE.defaultBlockState() : y == oy - 1 ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16); } }
+        if (t[0] > 85) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(ox - 10, oy - 5, oz - 10, ox + 70, oy + 25, oz + 10))) m.discard();
+        if (t[0] == 90) {
+            java.util.List<BlockPos> his = new java.util.ArrayList<>(); for (int y = oy; y < top.getY(); y++) his.add(new BlockPos(ox, y, oz)); // his pillar, 6 high
+            for (int y = top.getY(); y <= top.getY() + 1; y++) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) his.add(new BlockPos(ox, y, oz).relative(d)); his.add(top.above(2)); // his cover round him and over his head, as at 19:10:12-15
+            for (BlockPos q : his) nl.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2);
+            c.setNoGravity(false); c.teleportTo(nl, top.getX() + 0.5, top.getY(), top.getZ() + 0.5, -90f, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            for (BlockPos q : his) com.claudemod.entity.life.TempLedger.placed(c, nl, q, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); // (booked his, as he put them down)
+            return true; }
+        if (t[0] == 95) { c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 1.5)); p62T0 = t[0]; }
+        if (p62T0 < 0) return true;
+        if (c.level() == nl) { p62Max = Math.max(p62Max, c.getY()); p62Low = Math.min(p62Low, c.getHealth()); }
+        boolean there = c.level() == nl && Math.hypot(c.getX() - goal.getX() - 0.5, c.getZ() - goal.getZ() - 0.5) <= 2.5 && c.onGround();
+        if (there || t[0] >= p62T0 + 20 * 60) {
+            int left = 0; for (int y = oy; y < top.getY(); y++) if (!nl.getBlockState(new BlockPos(ox, y, oz)).isAir()) left++;
+            String why = String.format("%s in %.1f s, highest %.1f (his feet on the pillar %d), lowest health %.1f, %d of his 6 pillar blocks still standing; at %s, task %s", there ? "there" : "not there", (t[0] - p62T0) / 20.0, p62Max, top.getY(), p62Low, left, c.blockPosition().toShortString(), c.currentTask);
+            home(c, h, level); com.claudemod.entity.life.TempLedger.reset(c);
+            check(there, "down off his pillar and along: " + why);
+            check(p62Max <= top.getY() + 1.3, "up over his own cover for a way down: " + why);
+            check(p62Low >= 20, "off his pillar by a fall: " + why);
+            check(left == 0, "his pillar left standing (a player digs down through it, his blocks back in his pack): " + why);
+            pass(stage, t, why);
+        }
+        return true;
+    }
+    private static int p62T0 = -1; private static double p62Max, p62Low;
 }

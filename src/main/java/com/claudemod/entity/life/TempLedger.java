@@ -100,6 +100,8 @@ public final class TempLedger {
     }
     public static Entry entry(ClaudeEntity g, BlockPos p) { return book(g).get(p); }
     public static boolean has(ClaudeEntity g, BlockPos p) { return book(g).containsKey(p); }
+    /** His own temporary block of a tower he went up on (pillar, nerd-pole, his cover's, scaffold): what a player digs back down through, the block under him, to get down (NetherRoute's Reader.downHis, ActionPath's straight-down move). */
+    public static boolean towerBlock(ClaudeEntity g, BlockPos p) { Entry e = book(g).get(p); return e != null && ("pillar".equals(e.why) || "nerd-pole".equals(e.why) || "cover".equals(e.why) || "scaffold".equals(e.why)); }
 
     /** His temporary blocks standing where {@code where} says (his block still in the cell, none of the cover he's in), stations aside (their jobs take them back). */
     public static List<BlockPos> standing(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockPos> where) {

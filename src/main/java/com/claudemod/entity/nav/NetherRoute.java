@@ -296,6 +296,9 @@ public final class NetherRoute {
                 double hz = Math.hypot(n.x - to.getX(), n.z - to.getZ());
                 if (hz <= 8 && Math.abs(n.y - to.getY()) <= 6 && (r.stand(n.x, n.y, n.z) || r.standNear(n.x, n.y, n.z))) return pricing ? new Plan(List.of(new BlockPos(n.x, n.y, n.z)), false, n.g, n.digs, n.puts, 0, expanded, searchNs() / 1000000) : done(r, n, false, expanded, t0e(), from, to);
                 double hn = h(n.x, n.y, n.z, to) + Math.abs(n.y - to.getY()) * WALK; if (hn < nearH) { nearH = hn; near = n; } // (any node the moves reach: a tunnel's end is stood on once dug; counting only cells standable as they are, a way through rock never made headway and "no way in the loaded land" came back every few seconds, D2D live 14:00, stage 910) // ponytail: the part-way end counts height off the goal as a full walk each way (live 16:38: h's 0.15 a block down made the column 42 over the goal "nearest", 23 pillared up to then come 42 down)
+                { double[] dn = r.downHis(n.x, n.y, n.z); // straight down his own tower
+                  if (dn != null) { int ny = (int) dn[0]; double ng = n.g + dn[1]; long k = key(n.x, ny, n.z); double b0 = best.get(k);
+                      if (Double.isNaN(b0) || b0 > ng) { best.put(k, ng); open.add(new Node(n.x, ny, n.z, ng, ng + 1.3 * h(n.x, ny, n.z, to) * hf, n, n.digs + (int) dn[2], n.puts)); } } }
                 for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                     if (dx == 0 && dz == 0) continue;
                     int cx = n.x + dx * S, cz = n.z + dz * S;
@@ -574,6 +577,21 @@ public final class NetherRoute {
             if (c < 0) return -1;
             if (com.claudemod.entity.life.PortalMap.highwayBlock(g, com.claudemod.entity.life.PortalMap.NETHER, p, s)) return c + (entering && Math.abs(x - to.getX()) <= 3 && Math.abs(z - to.getZ()) <= 3 && Math.abs(y - to.getY()) <= 3 ? com.claudemod.entity.life.Weights.w("netherroute.highway_entry_s", 3) : com.claudemod.entity.life.Weights.w("netherroute.highway_dig_s", 40)); /* (stepping into it by where it is joined: stage 926, the search found no way in through 40 s walls) */ // (his own highway: walked, never dug through for a shortcut; the user 11-06 21:07 "he's not using the highway for pathing")
             return c + (known(x, y, z) && ActionPath.structureBlock(level, p) && !com.claudemod.entity.life.TempLedger.built(g, p) ? 40 : 0); // (a fortress's own block: very dear, round it or its doorways)
+        }
+        /**
+         * Straight down through his own tower under him (pillar, nerd-pole, his cover's: TempLedger.towerBlock), each block dug from
+         * the top and dropped onto the next, to the first block under it that isn't his tower's: {feet y, seconds, digs}, or null.
+         * Each a dig and its aim, no hole-left charge (his tower comes back up anyway, his litter), and only onto ground: never his
+         * last block over air or lava. The grid's moves were 4 across only, so the way down was off the tower's side: s1-2370
+         * 19:10:15, boxed on his 6-high cover pillar, "a sheer fall of 6, 3 HP" at 167 s, and the walk home went up 13 onto a
+         * fortress deck, a wither skeleton and a blaze spawner, walled in at 7 HP for 26 min (stage 2562).
+         */
+        double[] downHis(int x, int y, int z) {
+            int ny = y; double sec = 0;
+            while (ny - 2 > minY && com.claudemod.entity.life.TempLedger.towerBlock(g, new BlockPos(x, ny - 1, z)) && solid(x, ny - 2, z) && !bad(bs(x, ny - 2, z))) {
+                double d = dig(x, ny - 1, z); if (d <= 0) break;
+                sec += d + DESCEND; ny--; }
+            return ny == y ? null : new double[] {ny, sec, y - ny};
         }
         /** {seconds, digs, puts} for the move from (x, y, z) to (cx, ny, cz), or null when it can't be made. */
         String why = ""; // (the last move's turn-down or dear part: the up-then-down log)

@@ -1049,7 +1049,7 @@ public final class ActionPath {
                 }
             }
             // straight down through his own block under him (his pillar left in his nook's pocket): dug from the top, onto what's under it (up to 2 down), as a player takes his tower down to get back in
-            if (!swimming && stray(feet.below())) {
+            if (!swimming && (stray(feet.below()) || g != null && com.claudemod.entity.life.TempLedger.towerBlock(g, feet.below()))) { // (or his own tower: a player digs down through his pillar, the block under him, to get off it; s1-2370 19:10:15, stage 2562)
                 BlockPos below = feet.below(); double sec = digSeconds(below);
                 if (sec >= 0) {
                     BlockPos land = below; int k = 0;

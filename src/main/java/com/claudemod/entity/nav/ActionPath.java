@@ -185,7 +185,8 @@ public final class ActionPath {
                 for (Move m : c.moves(n.feet)) {
                     int np = n.puts, nf = n.fire; float nh = n.hurt; for (Act a : m.acts) { if (a instanceof Act.Put pu) { np++; if (c.byLava(pu.pos())) nf++; } else if (a instanceof Act.Leap lp) nh += lp.hp(); }
                     if (np > c.maxPuts || nf > c.fireProof) continue; // (by lava only blocks that don't burn: a log bridge over a lava lake caught fire under him, death 77 11-10, stage 1389) // (no more blocks put down than he has: the third put of a bridge with two dirt left him at the lip of a mineshaft)
-                    int nw = c.water(m.feet.above()) || c.water(m.feet) && !c.passable(m.feet.above()) ? n.wet + 1 : 0; // (under water with no air: water over his head, or a 1-high flooded passage with rock over it; the rock read as air started the run again at every cell: 27 in a row on a 15-cell breath, death 43 live 23:13 11-21, stage 1792)
+                    int ww = c.wetWork(n.feet, m.acts); if (ww > 0 && n.wet + ww > swimCap) { c.airRefused++; c.swimCap = swimCap; continue; } // (his digs and puts with his head under water spend his air as the swim does)
+                    int nw = c.water(m.feet.above()) || c.water(m.feet) && !c.passable(m.feet.above()) ? n.wet + 1 + ww : 0; // (under water with no air: water over his head, or a 1-high flooded passage with rock over it; the rock read as air started the run again at every cell: 27 in a row on a 15-cell breath, death 43 live 23:13 11-21, stage 1792)
                     if (nw > swimCap) { c.airRefused++; c.swimCap = swimCap; continue; } // a swim under water no longer than half the air he has left (~10 ticks a cell): there and back, a player turns back from an unknown flooded passage while he still can (live 12:02 11-04: 10 cells in, drowned); half of what's left, not half a full tank less what's spent: at air 119 that refused every move, the one up to the air too (D2D review 84, stage 1557)
                     double ng = n.g + m.cost;
                     if (beaten(m.feet, ng, np, nf, nw, nh)) continue;
@@ -214,7 +215,7 @@ public final class ActionPath {
 
     private static void coverNote(Costs c, BlockPos from, BlockPos to) {
         if (c.digAirRefused > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} spot(s) to dig it from under water turned down: the dig there and the swim back out are longer than his air ({}) (ActionPath.plan)", from.toShortString(), to.toShortString(), c.digAirRefused, c.g.getAirSupply());
-        if (c.airRefused > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} swims refused as longer under water than his air allows ({} cells in a row) (ActionPath.plan)", from.toShortString(), to.toShortString(), c.airRefused, c.swimCap);
+        if (c.airRefused > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} swims, digs and puts under water refused as longer than his air allows ({} cells in a row) (ActionPath.plan)", from.toShortString(), to.toShortString(), c.airRefused, c.swimCap);
         if (c.coverLeft > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: his cover's cells left alone ({} looks at them refused): never dug through (ActionPath.plan)", from.toShortString(), to.toShortString(), c.coverLeft);
     }
 
@@ -591,7 +592,7 @@ public final class ActionPath {
         static final int F_DONE = 1, F_EMPTY = 2, F_LOW = 4, F_TALL = 8, F_SUNK = 16, F_CLIMB = 32, F_LAVA = 64, F_WATER = 128, F_DOOR = 256, F_OPEN = 512, F_HURT_IN = 1024, F_HURT_ON = 2048;
         int fl(BlockPos p) {
             int x = p.getX(), y = p.getY(), z = p.getZ(); Sec a = sec(x, y, z); int i = (y & 15) << 8 | (z & 15) << 4 | (x & 15);
-            if (a.dug[i] == dugMark) return F_DONE | F_EMPTY; // (dug by this way: air)
+            if (a.dug[i] == dugMark) return F_DONE | F_EMPTY | (water(p.above()) ? F_WATER : 0); // (dug by this way: air, or water where water stands over it: a hole dug down from a pond's floor fills as he digs, counted run 1 21:10-21:17 12-16, stage 2547. shortcut: water beside it not read, only over it)
             int f = a.f[i]; if (f != 0) return f;
             BlockState s = a.s[i]; if (s == null) { s = level.getBlockState(p); a.s[i] = s; }
             var sh = s.getCollisionShape(level, p); var fq = s.getFluidState(); f = F_DONE;
@@ -750,6 +751,12 @@ public final class ActionPath {
         boolean drag(BlockPos p) { BlockState s = bs(p); return s.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN); }
         /** How much slower a dig is from feet here (vanilla Player.getDigSpeed, no Aqua Affinity): eyes in water 5x, and 5x more floating off the ground (D2D urgent, live 04:08-04:35 11-12: the way to the ore was down a flooded shaft, every dig 25x, 482 "low on air" in 25 min; stage 1548). */
         double wetDig(BlockPos feet) { if (!water(feet.above())) return 1; return w("path.wet_dig_x", 5) * (floor(feet) ? 1 : w("path.float_dig_x", 5)); }
+        /** His air a move's work takes from feet here with his head under water, in the swim's cells of it (path.swim_cell_s each): each dig at its wet speed, each put a moment; 0 with his head out. A way down from a pond's floor dug ~4 s a block on a 15 s breath, its swim alone counted: drowned three times, counted run 1 21:10-21:17 12-16; stage 2547. */
+        int wetWork(BlockPos feet, List<Act> acts) {
+            double wx = wetDig(feet); if (wx <= 1) return 0; double s0 = 0;
+            for (Act a : acts) { if (a instanceof Act.Dig d) { double d0 = digSeconds(d.pos()); if (d0 > 0) s0 += d0 * wx; } else if (a instanceof Act.Put) s0 += w("path.put_s", 0.25); }
+            return (int) Math.ceil(s0 / w("path.swim_cell_s", 0.5));
+        }
         /** Water he knows: a cell he saw, or one under the surface of water he saw (a player sees down through a pond; live 16:37 11-12, review 164147-15: the made way dug a staircase down a pond's bank, only its surface known, the pond came into the cut and he floated in it ~30 min; stage 1679). */
         boolean seenWater(BlockPos p) { for (int k = 0; k < 16 && water(p.above(k)); k++) if (com.claudemod.entity.life.Perception.knowsWater(g, p.above(k))) return true; return false; }
         boolean solid(BlockPos p) { return closed.contains(p) || (fl(p) & (F_EMPTY | F_LOW)) == 0; }
@@ -1091,7 +1098,7 @@ public final class ActionPath {
                 double cost = w("path.put_tower", 14) + (nether ? putWorld : 0); // (a tower step: the jump, the put, and the take-down after)
                 BlockPos head = feet.above(2);
                 boolean ok = true;
-                if (!passable(head)) { double sec = digSeconds(head); if (sec < 0) ok = false; else { cost += (sec + w("path.dig_overhead_s", 0.05)) * w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(head) : 0); acts.add(new Act.Dig(head.immutable())); } }
+                if (!passable(head)) { double sec = digSeconds(head); if (sec < 0) ok = false; else { cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(head) : 0); acts.add(new Act.Dig(head.immutable())); } }
                 if (ok && !passable(up)) ok = false;
                 if (sunk(feet)) ok = false; // (no block under himself from a bed's top: the jump can't clear it; "jump too low" and the same way planned again, 20 min on his cabin's bed, stage 2055 1 run of 6)
                 if (reserved.contains(feet) || !bs(feet).canBeReplaced()) ok = false; // (another job's cell: the stump a sapling is for; a vine he hangs in takes no block)

@@ -16,6 +16,7 @@ final class PathStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 2522: return st2522(stage, t, c, h, level, mock);
+            case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -42,6 +43,29 @@ final class PathStages {
         c.getInventory().clearContent(); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.obsTestReset(c);
         check(s >= 0, "his hands' way to the lava 28 across and 10 up in the rock priced unworkable (" + ms + " ms): no way planned");
         if (s >= 0) pass(stage, t, "the lava 28 across and 10 up in the rock: his hands' way to it planned, ~" + (int) s + " s of work (" + ms + " ms of search)");
+        return true;
+    }
+
+    /** Stage 2547 (counted run 1 on 091b9554 12-16 21:10:14-21:17:37: his way to an ore went into a pond and dug down from its floor, "cost 51.3", each dig there priced by its time alone while his air ran on, doBreak's own word "floating in the water ... ~100 s a block"; drowned three times, 20 -> 5). A 3x3 pond 5 deep in obsidian, the stone under it the only way down (steps cut from its floor), the goal 4 under its floor, a stone pickaxe: five digs at a fifth of their speed in the water, ~19 s, on a 15 s breath. No way of his digs there under water past his air. */
+    static boolean st2547(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52200, 80, 44200), goal = o.offset(0, -10, 0), me = o.offset(3, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] != 20) return true;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -12, -8), o.offset(8, -1, 8))) level.setBlock(q, Blocks.OBSIDIAN.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, 0, -8), o.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -5, -1), o.offset(1, -1, 1))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); // (the pond, 5 deep)
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -10, -1), o.offset(1, -6, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (the one way down: the stone under it, steps cut down from its floor)
+        c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+        c.getFoodData().setFoodLevel(20); c.setHealth(20f); c.setAirSupply(c.getMaxAirSupply());
+        c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+        var pl = com.claudemod.entity.nav.ActionPath.plan(c, level, me, goal, 0.5, false, 8000);
+        String acts = pl == null ? "none" : pl.acts().toString();
+        int wetDigs = 0; if (pl != null) for (var a : pl.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Dig d && Math.abs(d.pos().getX() - o.getX()) <= 1 && Math.abs(d.pos().getZ() - o.getZ()) <= 1 && d.pos().getY() <= o.getY() - 6) wetDigs++;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -12, -8), o.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        check(pl == null || wetDigs == 0, "a way down through the pond's floor, " + wetDigs + " stone dug from under its water with a stone pick (~" + wetDigs * 19 / 5 + " s at a fifth of the speed, his breath 15 s): " + acts);
+        pass(stage, t, "no way of his digs under water past his air (" + acts + ")");
         return true;
     }
 }

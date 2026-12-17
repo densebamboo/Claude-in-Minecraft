@@ -247,6 +247,8 @@ public class HouseBlueprint {
         m.merge(Items.WHITE_BED, 1, Integer::sum);
         return m;
     }
+    /** Its shell up but for a few blocks (a design grown since he built it: World 21's chimney carried up its roof on every load, its house work waiting on his piles; a creeper's bite): his house to its yard, its own upkeep mends the rest. Rehearsal 091b9554 12-16: shellStands false all run, his yard's upkeep and his fill on leaving off. */
+    public boolean shellMostly(ServerLevel level) { int n = 0, wrong = 0; for (var e : cells().entrySet()) { Role r = e.getValue(); if (r == Role.POST || r == Role.WALL || r == Role.ROOF || r == Role.DOOR) { n++; if (!rightBlock(level, e.getKey(), r)) wrong++; } } return n > 0 && wrong <= Math.max(4, n / 10); }
     public boolean shellStands(ServerLevel level) {
         for (var e : cells().entrySet()) { Role r = e.getValue(); if ((r == Role.POST || r == Role.WALL || r == Role.ROOF || r == Role.DOOR) && !rightBlock(level, e.getKey(), r)) return false; }
         return true;

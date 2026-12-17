@@ -229,6 +229,7 @@ public final class TempLedger {
             return;
         }
         book(g, level.dimension()).put(p, e);
+        if ((why.equals("pillar") || why.equals("step")) && !(g.currentTask instanceof Task.Flee) && takeable(g, level, e) && takeBehind(g, p)) { e.triedAt = g.tickCount; ClaudeMod.LOGGER.info("[Claude temp] his {} at {} is his walk's step up: taken up behind him from the top of the climb (TempLedger.placed)", e.item, p.toShortString()); } // (counted rehearsal run 1 12-16 21:31:49: a cobbled deepslate step up a ledge on the snow, his ledger skipped it while his legs climbed by it, then it was 5 under him and out of reach: left; stage 2212)
         // a station also goes on the old station queue (the walk-off rule turns him back for a table or furnace he's leaving); his
         // blocks don't (the walk-off rule for towers sent him back down a ledge for the steps that got him up it, then up it again
         // on new ones): the ledger's own rules take those, and the climb itself takes its steps back from the top
@@ -555,12 +556,17 @@ public final class TempLedger {
     public static int homeTidy(ClaudeEntity g, ServerLevel level) { if (DragonFight.active(g) || cleanupWaits(g)) return 0; int before = g.tasks.size(); tidy(g, level); return g.tasks.size() - before; }
     /** His block the walk out stands on: its take-up queued behind the leg past it, so it comes up once he's off it (World 21 21:27:56, the cave mouth's pillar block "left for it", and left for good). Whether it went in. */
     static boolean takeBehind(ClaudeEntity g, BlockPos pos) {
-        int idx = 0, onIt = -1, past = -1;
-        for (Task k : g.tasks) { if (k instanceof Task.GoTo go0 && go0.pos().equals(pos.above())) onIt = idx; else if (onIt >= 0 && k instanceof Task.GoTo) { past = idx; break; } idx++; }
-        if (onIt < 0 || past < 0 || g.tasks.contains(new Task.Break(pos))) return false;
-        { int k = 0; for (Task t0 : g.tasks) { if (k > past && t0 instanceof Task.GoTo go1 && go1.pos().equals(pos.above())) return false; if (k == past && t0 instanceof Task.GoTo go2 && go2.pos().getY() < pos.getY() + 1) return false; k++; } } // (his walk goes down past it, or comes back over it: his way back up, it stays; Day to Day 12-16)
-        List<Task> head = new ArrayList<>(); for (int j = 0; j <= past; j++) head.add(g.tasks.pollFirst());
-        g.tasks.addFirst(new Task.Pickup(20)); g.tasks.addFirst(new Task.Break(pos));
+        if (g.tasks.contains(new Task.Break(pos))) return false;
+        java.util.function.Predicate<BlockPos> column = l -> l.getX() == pos.getX() && l.getZ() == pos.getZ() && l.getY() >= pos.getY() + 2; // (his walk climbs on straight up over it: a block of his tower, under the next; the tower takes its steps back from the top, never from under him: stage 538, 81 times dug down through his own pillar)
+        if (g.currentTask instanceof Task.GoTo cg && column.test(cg.pos()) || g.tasks.stream().anyMatch(k -> k instanceof Task.GoTo gq && column.test(gq.pos()))) return false;
+        java.util.function.Predicate<BlockPos> by = l -> l.equals(pos.above()) || Math.abs(l.getX() - pos.getX()) <= 1 && Math.abs(l.getZ() - pos.getZ()) <= 1 && l.getY() > pos.getY() && l.getY() - pos.getY() <= 3; // (a leg on it, or a cell across and up to 3 over it: the climb by it)
+        int last = -2, idx = 0, after = -1; BlockPos top = null; if (g.currentTask instanceof Task.GoTo c0 && by.test(c0.pos())) { last = -1; top = c0.pos(); } else if (g.blockPosition().below().equals(pos)) last = -1;
+        for (Task k : g.tasks) { if (k instanceof Task.GoTo go0) { if (by.test(go0.pos())) { last = idx; top = go0.pos(); } else if (last > -2) { after = idx; break; } } idx++; } // the last leg of the climb by it (its top), and the leg past it
+        if (last == -2 || after < 0) return false;
+        if (top == null) last = after; // (only stood on it: up once he's walked the leg past it, b321d11a's take-behind)
+        { int k = 0; for (Task t0 : g.tasks) { if (k > after && t0 instanceof Task.GoTo go1 && go1.pos().equals(pos.above())) return false; if (k == after && t0 instanceof Task.GoTo go2 && go2.pos().getY() < pos.getY() + 1) return false; k++; } } // (his walk goes down past it, or comes back over it: his way back up, it stays; Day to Day 12-16)
+        List<Task> head = new ArrayList<>(); for (int j = 0; j <= last; j++) head.add(g.tasks.pollFirst());
+        g.tasks.addFirst(new Task.Pickup(20)); g.tasks.addFirst(new Task.Break(pos)); if (top != null) g.tasks.addFirst(new Task.GoTo(top, 0.6)); // (stood on the top of the climb first: a leg ends within 1.5, and the take-up ran with him mid-jump over it, he fell back and put it down again, stage 2212)
         for (int j = head.size() - 1; j >= 0; j--) g.tasks.addFirst(head.get(j));
         return true;
     }

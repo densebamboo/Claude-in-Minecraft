@@ -51,7 +51,7 @@ public final class BaseYard {
     /** One round of his grounds' upkeep: a crater, the trees in the margin, the grove, his storage room. Whether he set off. */
     public static boolean round(ClaudeEntity g, ServerPlayer owner, ServerLevel level) {
         var h = g.house;
-        if (h == null || level.dimension() != Level.OVERWORLD || !level.isLoaded(h.centre()) || !(h.built || h.shellStands(level)) || g.blockPosition().distSqr(h.centre()) > 24 * 24
+        if (h == null || level.dimension() != Level.OVERWORLD || !level.isLoaded(h.centre()) || !stands(g, level, h) || g.blockPosition().distSqr(h.centre()) > 24 * 24
                 || !g.tasks.isEmpty() || g.currentTask != null || g.isSleeping() || g.holdingCover() || g.commandActive) return false;
         boolean job = g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
         Walk w = walk(g, level, owner); w.say(g);
@@ -101,7 +101,11 @@ public final class BaseYard {
         var h = g.house; if (h == null) return false;
         if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("build_my_place")) || com.claudemod.entity.life.WatchBuild.anyBuild(g)) return true;
         String l = g.lastSkillLine; if (g.lastStep != null && g.lastStep.skill().equals("build_my_place") && (l == null || !l.startsWith("build_my_place") || !(l.contains("-> done") || l.contains("-> failed")))) return true; // (its last round said done: built; it was "the last step was the build", and a house waiting on its bed held his litter round it for good)
-        return level.isLoaded(h.centre()) && !h.shellStands(level);
+        return level.isLoaded(h.centre()) && !h.shellStands(level) && com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()) == null; // (his house work on hold for his piles, ClaudeLife.baseChoice: nothing goes up meanwhile, his house as it stands; rehearsal 091b9554 12-16, World 21's design grown on load, its shell short of it all run)
+    }
+    /** His house standing for its grounds' upkeep: built, its shell up, or up but for a few blocks with no build of his on (World 21's chimney carried up its roof on load, his house work on hold for his piles). */
+    static boolean stands(ClaudeEntity g, ServerLevel level, HouseBlueprint h) {
+        return h.built || h.shellStands(level) || h.shellMostly(level) && !building(g, level);
     }
     /** A cell in the way to a door of his house, in front of it or behind it, two deep: a station never goes there (the user 12-15, World 21: "a crafting table blocking his door"). */
     public static boolean doorWalk(ClaudeEntity g, BlockPos p) {
@@ -344,7 +348,7 @@ public final class BaseYard {
      * and the pit he fell in after his table open (his cobblestone out of it taken up by his ledger: a third hole). Whether he set it going.
      */
     public static boolean leavingYard(ClaudeEntity g, ServerLevel level) {
-        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || !(h.built || h.shellStands(level)) || h.offBox(g.blockPosition()) > 12 || !g.onGround() || g.planning || g.holdingNight() || g.holdingCover() || g.commandActive) return false;
+        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || !stands(g, level, h) || h.offBox(g.blockPosition()) > 12 || !g.onGround() || g.planning || g.holdingNight() || g.holdingCover() || g.commandActive) return false;
         Task.GoTo go = g.currentTask instanceof Task.GoTo c0 ? c0 : g.currentTask == null && g.tasks.peek() instanceof Task.GoTo n ? n : null; if (go == null) return false;
         BlockPos dest = go.pos(); for (Task q : g.tasks) { if (q instanceof Task.GoTo gq) dest = gq.pos(); else if (!(q instanceof Task.Pillar) && !(q instanceof Task.Leap)) break; }
         if (h.offBox(dest) <= 24 || g.tasks.stream().anyMatch(k -> k instanceof Task.Break || k instanceof Task.Place)) return false; // (not leaving; or a take-up or a put of his own first: his ledger's, his yard's)
@@ -376,8 +380,11 @@ public final class BaseYard {
     /** The holes in his yard filled, bottom up, with what the ground round them is (dirt for a grass yard), from what he carries; a torch or flower in one comes out first. */
     static boolean fillHoles(ClaudeEntity g, ServerLevel level, List<BlockPos> holes) {
         if (holes.isEmpty()) return false;
-        List<BlockPos> l = new ArrayList<>(holes); BlockPos me = g.blockPosition(); l.sort(Comparator.comparingDouble((BlockPos p) -> (double) (p.getX() - me.getX()) * (p.getX() - me.getX()) + (double) (p.getZ() - me.getZ()) * (p.getZ() - me.getZ())).thenComparingLong(p -> BlockPos.asLong(p.getX(), 0, p.getZ())).thenComparingInt(BlockPos::getY)); // column by column, each bottom up: a cell that doesn't go in drops the ones over it with it (WorkGoal.dropStepsOn), never a block over a hole left under it (2158, 2171)
+        List<BlockPos> l = new ArrayList<>(holes); BlockPos me = g.blockPosition(); Set<BlockPos> inL = new HashSet<>(l); java.util.function.Predicate<BlockPos> overHollow = p -> !inL.contains(p.below()) && level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty();
+        l.sort(Comparator.comparingInt((BlockPos p) -> overHollow.test(p) ? 0 : 1).thenComparingDouble((BlockPos p) -> (double) (p.getX() - me.getX()) * (p.getX() - me.getX()) + (double) (p.getZ() - me.getZ()) * (p.getZ() - me.getZ())).thenComparingLong(p -> BlockPos.asLong(p.getX(), 0, p.getZ())).thenComparingInt(BlockPos::getY)); // column by column, each bottom up: a cell that doesn't go in drops the ones over it with it (WorkGoal.dropStepsOn), never a block over a hole left under it (2158, 2171); a cover over a hollow first, all of it, while the cells beside it are open: it has no floor to go on, only a side face seen past them (the last of a trench by his wall, its neighbours full, was a 1x1 over air with no face in sight from the rim: stage 2211)
         Map<Item, Integer> left = new HashMap<>(); int n = 0, none = 0; List<String> skip = new ArrayList<>(); Set<Long> capped = new HashSet<>();
+        List<BlockPos> brk = new ArrayList<>(); for (BlockPos p : l) { BlockState now = level.getBlockState(p); if (!now.isAir() && !now.canBeReplaced() && !p.equals(me.below()) && inL.contains(p.below())) brk.add(p); } // a block standing over a cell to fill comes out first, top down, then the fill bottom up (a block of his over a pit: the cell under it was filled first, its face out of sight under it, the block over air for good; rehearsal 091b9554 12-16, 389, 68, -258)
+        brk.sort(Comparator.comparingInt((BlockPos p) -> -p.getY())); for (BlockPos p : brk) g.tasks.add(new Task.Break(p)); if (!brk.isEmpty()) g.tasks.add(new Task.Pickup(20));
         for (BlockPos p : l) {
             if (n >= 16) break;
             String why = p.equals(me) || p.equals(me.above()) ? "he stands there" : g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.PLACE, p, g.tickCount, 20 * 60) ? "its place failed under a minute ago" : com.claudemod.entity.life.Watchdog.off(g, new Task.Place(p, Items.DIRT)) ? "written off" : null;
@@ -386,10 +393,10 @@ public final class BaseYard {
             Item it = fillFor(g, like); long col = BlockPos.asLong(p.getX(), 0, p.getZ());
             if (it == null || capped.contains(col) || left.computeIfAbsent(it, k -> g.inventory.count(s -> s.is(k))) <= 0) { none++; capped.add(col); continue; } // (a cell he can't fill now: none over it in its column either, a block on top hides the hole under it for good: 2158)
             left.merge(it, -1, Integer::sum);
-            BlockState now = level.getBlockState(p); if (!now.isAir() && !now.canBeReplaced()) { g.tasks.add(new Task.Break(p)); g.tasks.add(new Task.Pickup(20)); }
+            BlockState now = level.getBlockState(p); if (!now.isAir() && !now.canBeReplaced() && !brk.contains(p)) { if (inL.contains(p.below())) { skip.add(p.toShortString() + " (he stands on it)"); capped.add(col); left.merge(it, 1, Integer::sum); continue; } g.tasks.add(new Task.Break(p)); g.tasks.add(new Task.Pickup(20)); } // (one over a cell to fill went out first, above; never one under his feet)
             int q0 = g.tasks.size(); g.tasks.add(new Task.Place(p, it)); if (g.tasks.size() > q0) n++; else { left.merge(it, 1, Integer::sum); capped.add(col); } // (one the queue's gate turned away is no work set going)
         }
-        if (n == 0) { if (none > 0 && g.tickCount - holeSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600) { holeSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} hole cell(s) in his yard: nothing on him to fill them with (dirt, or what the ground is); they wait for him to carry some (BaseYard.fillHoles)", none); } return false; }
+        if (n == 0 && brk.isEmpty()) { if (none > 0 && g.tickCount - holeSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600) { holeSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} hole cell(s) in his yard: nothing on him to fill them with (dirt, or what the ground is); they wait for him to carry some (BaseYard.fillHoles)", none); } return false; }
         g.noteDoing("filling the holes in my yard");
         ClaudeMod.LOGGER.info("[Claude life] his yard: {} hole cell(s) filled, bottom up ({}){} (BaseYard.fillHoles)", n, l.get(0).toShortString(), skip.isEmpty() ? "" : "; left for now: " + String.join(", ", skip));
         return true;

@@ -3969,12 +3969,16 @@ public final class ClaudeLife {
                 BlockPos portal = findNear(level, g.blockPosition(), 24, b -> b.is(Blocks.NETHER_PORTAL));
                 if (portal == null) { /* the portal he lit and saved (hisPortal): 33 blocks off it, "no lit portal within 24", and the planner went to mine iron for a bucket to cast a new one (live 18:08) */
                     BlockPos hp = level.dimension() == net.minecraft.world.level.Level.OVERWORLD ? hisPortal.get(g.getUUID()) : level.dimension() == net.minecraft.world.level.Level.NETHER ? netherPortal.get(g.getUUID()) : null;
-                    if (hp != null && (!level.isLoaded(hp) || level.getBlockState(hp).is(Blocks.NETHER_PORTAL)) && !(g.attempts.any.get(hp) instanceof Integer t0 && g.tickCount - t0 < 20 * 120)) {
-                        g.attempts.any.put(hp, g.tickCount); /* (one walk per 2 min: the re-queued step can't loop on a portal he can't reach) */
-                        g.tasks.add(new Task.GoTo(hp.immutable(), 3)); g.skillQueue.addFirst(new Skills.Step("enter_portal", target, count, st.where()));
-                        return "walking to my portal at " + hp.toShortString();
+                    if (hp != null && (!level.isLoaded(hp) || level.getBlockState(hp).is(Blocks.NETHER_PORTAL))) {
+                        String wk = "portalWalk:" + hp.asLong(); Integer t0 = g.attempts.counters.get(wk); int d = (int) Math.sqrt(hp.distSqr(g.blockPosition())), d0 = g.attempts.counters.getOrDefault(wk + ":d", Integer.MAX_VALUE);
+                        if (t0 == null || g.tickCount < t0 || g.tickCount - t0 >= 20 * 120 || d <= d0 - 4) { /* one walk per 2 min unless the last got him 4 nearer: the re-queued step can't loop on a portal he can't reach. Its stamp a counter of its own: on attempts.any it was a failed walk there, so the walk queued with it was skipped "failed 0 s ago" and the step failed on its own stamp, 13 blocks of rock from #7 (World 21's copy 12-16 14:03:25; stage 2520) */
+                            g.attempts.counters.put(wk, g.tickCount); g.attempts.counters.put(wk + ":d", d);
+                            g.tasks.add(new Task.GoTo(hp.immutable(), 3)); g.skillQueue.addFirst(new Skills.Step("enter_portal", target, count, st.where()));
+                            return "walking to my portal at " + hp.toShortString();
+                        }
+                        return "failed: couldn't get to my portal at " + hp.toShortString() + " (" + d + " off) on the last try";
                     }
-                    return "failed: no lit portal within 24, and none of mine I know of";
+                    return hp == null ? "failed: no lit portal within 24, and none of mine I know of" : "failed: no lit portal within 24, and mine at " + hp.toShortString() + " is out";
                 }
                 while (level.getBlockState(portal.below()).is(Blocks.NETHER_PORTAL)) portal = portal.below();
                 g.noteDoing("into the portal at " + portal.getX() + ", " + portal.getZ() + ": the nether side is about " + Math.floorDiv(portal.getX(), 8) + ", " + Math.floorDiv(portal.getZ(), 8));

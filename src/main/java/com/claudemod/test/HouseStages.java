@@ -43,6 +43,7 @@ final class HouseStages {
             case 2226: return st2226(stage, t, c, h, level, mock);
             case 2227: return st2227(stage, t, c, h, level, mock);
             case 2228: return st2228(stage, t, c, h, level, mock);
+            case 2229: return st2229(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -201,6 +202,33 @@ final class HouseStages {
     }
     private static BlockPos s2175Dug; private static boolean s2175Seen;
     /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    // ---- stage 2229 (rehearsal s1-5c1c 12-17) ----
+    private static final java.util.List<BlockPos> s2229Holes = new java.util.ArrayList<>(); private static int s2229Ex;
+    /** Stage 2229 (rehearsal s1-5c1c 12-17, 13:31:14-13:34:20: off for salmon with no meal on him, hunger 18 down to 6, "yard.dirt ... ~14 s" and "yard.leaving ... fill them now ~32 s" 5 times over, each round priced alone, his food trip put off ~3 min): his house, 3 holes by its wall, dirt on him and no food, hunger 10, by day; his walk off 30 out. The fill is priced against his way to food: he goes, the holes left for when he's back. */
+    static boolean st2229(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48600, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2229Ex = b[2]; int gy = o.getY() - 1;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = o.getZ() - 3; z <= o.getZ() + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); } // (his way on out past the platform)
+            s2229Holes.clear(); for (int z = o.getZ() - 2; z <= o.getZ() + 2; z += 2) { BlockPos q = new BlockPos(b[0] - 2, gy, z); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2229Holes.add(q); } // (3 holes 2 off his west wall, his walk goes east)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 16)); // (dirt to fill them, no meal)
+            c.getFoodData().setFoodLevel(10); c.getFoodData().setSaturation(0f); c.setHealth(20);
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.commandActive = false;
+            c.teleportTo(level, b[2] + 2.5, o.getY(), o.getZ() + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), o.getZ()), 1.5));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2229: {}, holes {}, him at {} hunger 10 no food, off to {}", hb, s2229Holes, c.blockPosition().toShortString(), new BlockPos(b[2] + 34, o.getY(), o.getZ()).toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2229Holes.isEmpty() || t[0] % 5 != 0) return true;
+        int open = 0; for (BlockPos q : s2229Holes) if (level.getBlockState(q).canBeReplaced()) open++;
+        if (c.getBlockX() >= s2229Ex + 20) { check(open == s2229Holes.size(), (s2229Holes.size() - open) + " of the 3 holes by his house filled before his way to food (hunger " + c.getFoodData().getFoodLevel() + ", no meal on him): the fill not priced against what it put off"); pass(stage, t, "off for his food at once, the 3 holes by his house left for when he's back, him at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 30) check(false, "30 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of 3 holes open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
     // ---- stage 2228 (rehearsal s1-5c1c 12-17) ----
     private static final java.util.Set<BlockPos> s2228Cells = new java.util.HashSet<>(); private static BlockPos s2228Blast;
     /** Stage 2228 (rehearsal s1-5c1c 12-17, 13:40:46: a creeper's blast in his night fight by his way down to portal #7 at 537, -18, -213, a crater at 539-543, 68-69, -211..-214, on no list, left; the user 12-15: his portal is part of his base): grass ground, his portal 20 under it, a creeper's crater 6 off its column, him with cobblestone and no dirt walking past it by day. He fills it on his way, his walk on after. */

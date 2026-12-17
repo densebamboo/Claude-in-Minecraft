@@ -360,19 +360,32 @@ public final class BaseYard {
         int y0 = h.design != null ? h.corner.getY() : h.origin.getY();
         List<BlockPos> by = new ArrayList<>(); for (BlockPos p : walk(g, level, null).holes()) if (h.offBox(p) <= 3 && p.getY() >= y0 - 2) by.add(p); // (what his hands fill from the rim on his way out, a block of his in it made ground; a pit to climb into waits for a calm moment home: World 21's eave pit, 5 deep, dived into and dug back out of, stage 2210)
         for (BlockPos p : com.claudemod.entity.life.TempLedger.standing(g, level, p -> h.offBox(p) <= 3 && p.getY() <= y0 - 1 && p.getY() >= y0 - 2 && !h.touches(p))) if (!by.contains(p)) by.add(p); // his own blocks in the ground by his house made ground with it, never his ledger's take-up first and a hole after (Day to Day 12-17: his step over the pit came up, the cell under it gave up NO_FACE from a step out of his door)
-        List<Task> dirt = by.isEmpty() ? List.of() : dirtFromChest(g, level, by.size(), ClaudeLife.safehouseRun(g));
-        if (!dirt.isEmpty()) { Task cur0 = g.currentTask instanceof Task.GoTo ? g.currentTask : null; List<Task> rest0 = new ArrayList<>(g.tasks); g.tasks.clear(); if (cur0 != null) ClaudeLife.dropCurrent(g); g.tasks.addAll(dirt); if (cur0 != null) g.tasks.add(cur0); g.tasks.addAll(rest0); leftYardAt.put(g.getUUID(), g.tickCount + 20); return true; } // (his chest's dirt in his pack first, then this look again with it on him)
-        int can = by.isEmpty() ? 0 : fillHoles(g, level, by, true); if (can == 0) { leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; } // (priced on the cells his pack fills this round, never all he sees: rehearsal s1-f155 12-17 priced 34 and set 6 going)
-        boolean run = ClaudeLife.safehouseRun(g); double now = can * Weights.w("yard.fill_s", 1.0) * (run ? Weights.w("yard.run_time_x", 2) : 1), leave = can * Weights.w("yard.hole_cell_s", 20); // (1 s a cell: 2210's 10 cells and a take-up in 5-6 s, 38 passes)
-        var fix = Decide.Option.of("fill them now", now, can + " of the " + by.size() + " hole cell(s) by his house, with what he carries" + (run ? ", on a timed run" : "")); var later = Decide.Option.of("leave them", leave, "holes by his house he falls in coming home");
-        if (Decide.choose(g, "yard.leaving", "setting off for " + dest.toShortString() + " from his yard", true, List.of(fix, later)) != fix) { leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; }
+        if (by.isEmpty()) { leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; }
+        var held = leftYardHold.get(g.getUUID()); if (held != null && held.getKey().equals(dest) && g.tickCount < held.getValue()) return false; // (left for when he's back, on this walk: not asked again at each new leg of it; rehearsal s1-5c1c 13:31-13:34, 5 looks and fills in 3 min of his food trip)
+        // priced against what it puts off: his walk waits on it; a timed run's seconds count double, out of food his way to it waits too, at night it's longer out in the dark (rehearsal s1-5c1c 12-17: each round "~14-32 s" alone, ~3 min in all of a food trip at night, hunger 18 to 6)
+        boolean run = ClaudeLife.safehouseRun(g); int food = g.getFoodData().getFoodLevel(); boolean unfed = food < 20 && Kit.carried(g) < Weights.w("food.meal_points", 20.8); long tod = level.getDayTime() % 24000; boolean night = tod >= 12500 && tod < 23460 || level.isThundering();
+        double x = (run ? Weights.w("yard.run_time_x", 2) : 1) + (unfed ? Weights.w("yard.unfed_x", 2) : 0) + (night ? Weights.w("yard.night_x", 1) : 0), cells = by.size(), fs = Weights.w("yard.fill_s", 1.0);
+        var fix = Decide.Option.of("fill them now", cells * fs * x, by.size() + " hole cell(s) by his house" + (run ? ", on a timed run" : "") + (unfed ? ", his way to food put off (" + food + "/20, no meal on him)" : "") + (night ? ", longer out at night" : ""));
+        var later = Decide.Option.of("fill them when he's back", cells * (fs + Weights.w("yard.hole_wait_s", 1.5)), "the same fill at a calm moment home, the holes by his house meanwhile");
+        if (Decide.choose(g, "yard.leaving", "setting off for " + dest.toShortString() + " from his yard", true, List.of(fix, later)) != fix) { leftYardHold.put(g.getUUID(), Map.entry(dest.immutable(), g.tickCount + 20 * (int) Weights.w("yard.leave_hold_s", 120))); leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; }
+        List<Task> dirt = dirtFromChest(g, level, by.size(), run);
+        if (!dirt.isEmpty()) { inFront(g, () -> { for (Task k : dirt) g.tasks.add(k); return dirt.size(); }); leftYardAt.put(g.getUUID(), g.tickCount + 20); return true; } // (his chest's dirt in his pack first, then this look again with it on him)
+        int can = fillHoles(g, level, by, true); if (can == 0) { leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; } // (nothing on him fills them: they wait)
         g.tasks.removeIf(k -> k instanceof Task.Break b0 && by.contains(b0.pos())); // (the fill has those cells now: a take-up of his queued behind his walk would dig the ground back out)
-        Task cur = g.currentTask instanceof Task.GoTo ? g.currentTask : null; List<Task> rest = new ArrayList<>(g.tasks); g.tasks.clear(); if (cur != null) ClaudeLife.dropCurrent(g);
-        boolean set = fillHoles(g, level, by, false) > 0;
-        if (cur != null) g.tasks.add(cur); g.tasks.addAll(rest);
+        boolean set = inFront(g, () -> fillHoles(g, level, by, false)) > 0;
         if (set) ClaudeMod.LOGGER.info("[Claude life] setting off for {} from his yard: {} of the {} hole cell(s) by his house filled first ({}) (BaseYard.leavingYard)", dest.toShortString(), can, by.size(), by.get(0).toShortString());
         leftYardAt.put(g.getUUID(), g.tickCount + (set ? 20 : 20 * 30)); // (a fill set going: its own puts at the head of his queue hold the next look till it's done)
         return set;
+    }
+    private static final Map<UUID, Map.Entry<BlockPos, Integer>> leftYardHold = new HashMap<>();
+    /** What queue queues (at his queue's end) put in front of it instead, his walk in hand next after them: nothing off his queue (a clear and re-add read as his queue dropped and his walk lost: rehearsal s1-5c1c 12-17). What queue returned. */
+    static int inFront(ClaudeEntity g, java.util.function.IntSupplier queue) {
+        Task cur = g.currentTask instanceof Task.GoTo ? g.currentTask : null; int before = g.tasks.size(), r = queue.getAsInt();
+        List<Task> added = new ArrayList<>(); while (g.tasks.size() > before) added.add(0, g.tasks.pollLast());
+        if (added.isEmpty()) return r;
+        if (cur != null) { ClaudeLife.dropCurrent(g); g.tasks.addFirst(cur); }
+        for (int i = added.size() - 1; i >= 0; i--) g.tasks.addFirst(added.get(i));
+        return r;
     }
     /** The stray blocks in his house up, a dozen a round, from the bottom (what stands on them first is above). */
     static boolean takeUp(ClaudeEntity g, ServerLevel level, List<BlockPos> strays) {

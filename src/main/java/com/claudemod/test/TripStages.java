@@ -25,8 +25,9 @@ final class TripStages {
             case 2465: return st2465(stage, t, c, h, level, mock);
             case 2468: return st2468(stage, t, c, h, level, mock);
             case 2469: return st2469(stage, t, c, h, level, mock);
-            case 2470: return st2470(stage, t, c, h, level, mock, false);
-            case 2471: return st2470(stage, t, c, h, level, mock, true);
+            case 2470: return st2470(stage, t, c, h, level, mock, false, false);
+            case 2471: return st2470(stage, t, c, h, level, mock, true, false);
+            case 2561: return st2470(stage, t, c, h, level, mock, true, true);
             case 2474: return st2474(stage, t, c, h, level, mock);
             case 2560: return st2560(stage, t, c, h, level, mock);
             default: return false;
@@ -383,7 +384,8 @@ final class TripStages {
     private static int s69T0 = -1, s69On = -1; private static long s69Max; private static String s69At = "";
     /** Stage 2470 (Day to Day 12-16, rehearsal wip/reh-r9e-1.log 12:19:46-12:21:39; World 21 live 12-14 21:22 the same): World 21's own Nether, the save's blocks round portal #8 (x 30..130, z -45..100), and his own Nether trail from the save. Out of the portal at 58, 35, -35 with his diamond set on its clock at 110, 37, 73, 110 s left. His trail ends on his bridge at 85, 35, 52, 29 off it across a lava sea: every search there stopped part way, each in a new direction (512 nodes in 211 ms), none crossed the lava (6 blocks counted a lava block, 52 on him), and the set was gone. Here: the set in his hands with 10 s or more to spare on its clock, never by falls over the lava (14+ HP). */
     /** Stage 2471 (Day to Day 12-16, rehearsal r6f-1 on 6f03e3ff, wip/reh-r6f-1.log 14:14:21-14:19:23): 2470 with his highways on record as the save holds them, the lava crossings he laid as highway pieces, one at his set itself (104-107, 34, 73). His walk's road asked his trail and a search onto that highway together; the search a slice a tick, the road waited on it and dropped his trail (~52 s, 17 legs): the straight line through the rock 5 cells at a time, ~0.9 blocks a second, 22 off when the clock ran out. */
-    private static boolean st2470(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, boolean record) {
+    /** Stage 2561 (Day to Day 12-16, rehearsal s1-2370 on 2370ff02: out of #8 at 19:07:51 the trip plan priced the leg to his big pile 54 s [32-84]; it took 91 s of the clock. Past his trail's end at 85, 35, 52 the 29 blocks to it were priced as rock to dig, ~24 s (NetherRoute.offRoad); they are a lava lake he had seen, crossed in ~38 s with the 2-wide line, the search's own price ~46 s): 2471, and the trip plan's price of the rest from 32 off (the lake in his view) against the walk it took, within 80-125%. From the portal it is unseen (FarSight's memory is gone over a relaunch): rock is the guess there. */
+    private static boolean st2470(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, boolean record, boolean price) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
         BlockPos out = new BlockPos(58, 35, -35), pile = new BlockPos(110, 37, 73); var box = new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); var pm = com.claudemod.entity.life.PortalMap.net(c); pm.portals.clear(); pm.edges.clear(); pm.segments.clear(); com.claudemod.entity.life.TempLedger.reset(c); s70T0 = -1; s70Built = -1; s70Near = 1e9; }
@@ -408,9 +410,11 @@ final class TripStages {
             var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
             for (var it0 : new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.SHIELD}) { var e = new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new ItemStack(it0)); e.setDeltaMovement(0, 0, 0); e.lifespan = 110 * 20; nl.addFreshEntity(e); fell.add(e); }
             com.claudemod.entity.life.DeathLog.died(c, nl, pile, fell); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 110 * 20;
+            s70PriceT = -1;
             c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s70T0 = t[0]; return true; }
         if (s70T0 < 0) return true;
         double d = Math.sqrt(c.blockPosition().distSqr(pile)); if (c.level() == nl && d < s70Near) { s70Near = d; s70NearAt = (t[0] - s70T0) / 20.0; }
+        if (price && s70PriceT < 0 && c.level() == nl && d <= 32) { var lg = com.claudemod.entity.life.TripPlan.leg(c, com.claudemod.entity.life.PortalMap.NETHER, c.blockPosition(), com.claudemod.entity.life.PortalMap.NETHER, pile); s70Price = lg.s(); s70How = c.blockPosition().toShortString() + ": " + lg.how(); s70PriceT = t[0]; } // (32 off, the lake in his view: the price of the rest)
         boolean got = c.getInventory().contains(new ItemStack(Items.DIAMOND_CHESTPLATE)) || c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE);
         if (got || !c.isAlive() || t[0] > s70T0 + 20 * 115) {
             String why = String.format("%s at %.1f s; nearest the pile %d at %.1f s; at %s, health %.0f; last %s", got ? "his set in hand" : !c.isAlive() ? "dead" : "the clock out", (t[0] - s70T0) / 20.0, (int) s70Near, s70NearAt, c.blockPosition().toShortString(), c.getHealth(), c.lastSkillLine);
@@ -419,11 +423,12 @@ final class TripStages {
             check(got, "his diamond set across the lava, 110 s on its clock, not in his hands: " + why);
             check(t[0] - s70T0 <= 20 * 100, "his set with under 10 s to spare on its 110 s clock: " + why);
             check(c.getHealth() >= 14, "his set by falls over the lava sea (main: pillared to the crimson top at y 65 and dropped 11, 8, then 4 and 2 HP more): " + why);
+            if (price) { double took = s70PriceT < 0 ? -1 : (t[0] - s70PriceT) / 20.0; why = String.format("the plan priced the leg ~%.0f s (%s), it took %.1f s; ", s70Price, s70How, took) + why; check(got && took > 0 && s70Price >= 0.8 * took && s70Price <= 1.25 * took, "the trip plan's price of the rest from 32 off, the lake in view, off the walk by more than 80-125%: " + why); }
             pass(stage, t, why);
         }
         return true;
     }
-    private static int s70T0 = -1, s70Built = -1; private static double s70Near, s70NearAt;
+    private static int s70T0 = -1, s70Built = -1; private static double s70Near, s70NearAt, s70Price; private static int s70PriceT = -1; private static String s70How = "";
     /** Stage 2474 (Day to Day 12-16, rehearsal r6f-1 14:16-14:18 on 6f03e3ff): his pile C in the Nether, its record as the save holds it (a diamond set and pick among 34 kinds), on the ground only the junk left of it (7 stacks), him 16 off with his pack as it was (5 free slots). recover_drops priced it ~615 s (what lay there, as he could carry it) and left it; DeathLog.reprice priced it ~4074 s (the record) and set it pending again: abandoned and re-adopted four times in 2 min. Here, him by it 10 s: the record what lies there, and the one figure DeathLog decides by the price recover_drops puts on what lies there. */
     private static boolean st2474(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);

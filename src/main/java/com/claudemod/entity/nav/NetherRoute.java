@@ -63,7 +63,7 @@ public final class NetherRoute {
         Plan sp = search(g, level, from, to, false);
         if (sp == PENDING) return tp != null && pileClockAt(g, level, to) ? ownNow(from, to, tp) : PENDING; // (the cheapest way he knows: Day to Day 12-16, rehearsal r9e-1; stage 2470)
         if (tp == null) return sp;
-        double est = sp == null ? Double.MAX_VALUE : sp.partial() && !sp.legs().isEmpty() ? sp.seconds() + h(sp.legs().get(sp.legs().size() - 1).getX(), sp.legs().get(sp.legs().size() - 1).getY(), sp.legs().get(sp.legs().size() - 1).getZ(), to) * offRoad(g) : sp.seconds(); // (the rest past what it read, priced as the highway's way off is: ground with no way of his yet)
+        double est = sp == null ? Double.MAX_VALUE : sp.partial() && !sp.legs().isEmpty() ? sp.seconds() + offS(g, reader(g), sp.legs().get(sp.legs().size() - 1), to) : sp.seconds(); // (the rest past what it read, priced as the highway's way off is: ground with no way of his yet)
         if (tp.seconds() < est) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his own way, ~{} s, over the search's ~{} s{} (NetherRoute.plan)", from.toShortString(), to.toShortString(), (int) tp.seconds(), sp == null ? "-" : String.valueOf((int) est), sp != null && sp.partial() ? " (part way, the rest at a sprint)" : ""); return tp; }
         return sp;
         } finally { quiet = q0; }
@@ -77,7 +77,7 @@ public final class NetherRoute {
         boolean p0 = pricing; pricing = true;
         try { Plan sp = searchOnce(g, level, from, to, false); if (sp == null || sp == RETRY) return null;
             if (!sp.partial() || sp.legs().isEmpty()) return new double[] {sp.seconds(), 0};
-            BlockPos e = sp.legs().get(sp.legs().size() - 1); return new double[] {sp.seconds() + h(e.getX(), e.getY(), e.getZ(), to) * offRoad(g), 1}; }
+            BlockPos e = sp.legs().get(sp.legs().size() - 1); return new double[] {sp.seconds() + offS(g, reader(g), e, to), 1}; }
         finally { pricing = p0; }
     }
     /** His highways' way from a to b in seconds (onto any of his roads), or infinity: none. */
@@ -107,7 +107,7 @@ public final class NetherRoute {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his trail comes within {} of the goal at {}, not by his own steps from here: {}; along it as far as {} (NetherRoute.trail)", from.toShortString(), to.toShortString(), (int) Math.sqrt(db), tr.get(ib).toShortString(), q == null ? "no step of his joins the two walks" : "the walk that reaches it comes nearest at " + q.toShortString() + ", " + (int) Math.sqrt(qd) + " from " + e0.toShortString() + " (a death, a portal or ground he never walked between them)", end == null || end.equals(tr.get(ia)) ? "nowhere: no nearer by it" : end.toShortString() + ", " + (int) Math.sqrt(end.distSqr(to)) + " off the goal"); }
         if (end == null || end.equals(tr.get(ia))) return null;
         List<BlockPos> path = new ArrayList<>(); for (BlockPos q = end; ; q = prev.get(q)) { path.add(q); if (q.equals(tr.get(ia))) break; } java.util.Collections.reverse(path);
-        int climb = 0, since = 0; double s = Math.sqrt(da) * WALK + dist.get(end) + (whole ? 0 : h(end.getX(), end.getY(), end.getZ(), to) * off); List<BlockPos> legs = new ArrayList<>(); BlockPos at = path.get(0), lastEnd = at;
+        int climb = 0, since = 0; double s = Math.sqrt(da) * WALK + dist.get(end) + (whole ? 0 : offS(g, reader(g), end, to)); List<BlockPos> legs = new ArrayList<>(); BlockPos at = path.get(0), lastEnd = at;
         for (int i = 1; i < path.size(); i++) { BlockPos q = path.get(i); climb += Math.max(0, q.getY() - at.getY());
             if (++since >= 8 || i == path.size() - 1 || Math.abs(q.getY() - lastEnd.getY()) >= 2) { legs.add(q); lastEnd = q; since = 0; }
             at = q; }
@@ -127,7 +127,7 @@ public final class NetherRoute {
         Plan s = search(g, level, from, best, true); if (s == PENDING) return PENDING; boolean q1 = quiet; quiet |= sliced && fromMemory; try { // (answered from memory, the plan made again a tick later: said when it was made; "3 times in 0 s", stage 2469)
         if (s == null) { if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: onto his highway at {}: the search found no way (NetherRoute.ontoHighway)", from.toShortString(), to.toShortString(), best.toShortString()); return null; }
         if (s.partial()) { // into rock he hasn't seen: the rest to the highway priced as Nether ground, the plan walked as far as it goes and made again from there (Loops' sink 3, live 17:00:19 11-09: the whole highway dropped, a 1566-dig bore priced and his pile abandoned; stage 1315)
-            BlockPos end = s.legs().isEmpty() ? from : s.legs().get(s.legs().size() - 1); double rest = h(end.getX(), end.getY(), end.getZ(), best) * offRoad(g);
+            BlockPos end = s.legs().isEmpty() ? from : s.legs().get(s.legs().size() - 1); double rest = offS(g, reader(g), end, best);
             if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: onto his highway at {}: the search got only part way, to {} (~{} s), the rest to it ~{} s as Nether ground, then along it ({} legs, ~{} s) (NetherRoute.ontoHighway)", from.toShortString(), to.toShortString(), best.toShortString(), end.toShortString(), (int) s.seconds(), (int) rest, bh.legs().size(), (int) bh.seconds());
             return new Plan(new ArrayList<>(s.legs()), true, s.seconds() + rest + bh.seconds(), s.digs(), s.puts(), s.climb() + bh.climb(), s.nodes(), s.ms() + bh.ms()); }
         List<BlockPos> legs = new ArrayList<>(s.legs()); legs.addAll(bh.legs());
@@ -138,7 +138,7 @@ public final class NetherRoute {
 
     /** The way from {@code from} to {@code to} in the Nether priced off his records alone (no search: the far side of a portal isn't loaded): onto the highway segment nearest, as Nether ground, then along his highways, or straight as Nether ground, the cheaper; recover_drops prices the Nether run with it from the Overworld side (stage 1315). */
     public static double priceS(ClaudeEntity g, BlockPos from, BlockPos to) {
-        double best = h(from.getX(), from.getY(), from.getZ(), to) * offRoad(g);
+        double best = offS(g, reader(g), from, to);
         Plan hw = highway(g, from, to, false, true); if (hw != null) best = Math.min(best, hw.seconds()); // (onto any road of his as Nether ground, all in one search: one search per road froze the server ~1.5 s every 10 s with 120 on record, live 08:44-10:02 11-29; stage 1816)
         return best;
     }
@@ -146,7 +146,7 @@ public final class NetherRoute {
     static Plan highway(ClaudeEntity g, BlockPos from, BlockPos to, boolean log) { return highway(g, from, to, log, false); }
     /** anyEntry: onto any segment from {@code from} as Nether ground (h x offRoad), not only one within 4 of him. */
     static Plan highway(ClaudeEntity g, BlockPos from, BlockPos to, boolean log, boolean anyEntry) {
-        long t0 = System.nanoTime(); List<com.claudemod.entity.life.PortalMap.Segment> segs = new ArrayList<>(); double off = offRoad(g);
+        long t0 = System.nanoTime(); List<com.claudemod.entity.life.PortalMap.Segment> segs = new ArrayList<>(); Reader rd = reader(g);
         for (var sg : com.claudemod.entity.life.PortalMap.net(g).segments) if (com.claudemod.entity.life.PortalMap.NETHER.equals(sg.dim)) segs.add(sg);
         if (segs.isEmpty()) return null;
         List<BlockPos> pt = new ArrayList<>(); List<Integer> on = new ArrayList<>(); // nodes: 0 him, 1 the goal, then points on segments (which segment)
@@ -166,8 +166,8 @@ public final class NetherRoute {
                 else if (on.get(u) <= -10 && on.get(u).equals(on.get(v))) c = (Math.abs(b.getX() - a.getX()) + Math.abs(b.getZ() - a.getZ())) * WALK + Math.max(0, b.getY() - a.getY()) * 0.5; // down or up his staircase
                 else if ((on.get(u) <= -10 && on.get(v) >= 0 || on.get(v) <= -10 && on.get(u) >= 0) && d <= 2) c = d * WALK; // off the staircase onto the run it joins
                 else if (u == 0 && on.get(v) >= 0 && d <= 4 || v == 1 && on.get(u) >= 0 && d <= 8) c = d * WALK + Math.max(0, b.getY() - a.getY()) * 0.5; // onto it by him, off it by the goal
-                else if (anyEntry && u == 0 && on.get(v) >= 0) c = h(a.getX(), a.getY(), a.getZ(), b) * off; // onto it anywhere, the way to it as Nether ground (priceS)
-                else if (v == 1 && on.get(u) >= 0) c = h(a.getX(), a.getY(), a.getZ(), b) * off; // off it anywhere: the rest priced as Nether ground with no way of his yet (the straight line alone is never dearer than the road: every plan left it at his feet), and planned from there (D2D 11-08: off only within 8 of the goal, a goal past the road's end got no highway at all; stage 1192)
+                else if (anyEntry && u == 0 && on.get(v) >= 0) c = offS(g, rd, a, b); // onto it anywhere, the way to it as Nether ground (priceS)
+                else if (v == 1 && on.get(u) >= 0) c = offS(g, rd, a, b); // off it anywhere: the rest priced as Nether ground with no way of his yet (the straight line alone is never dearer than the road: every plan left it at his feet), and planned from there (D2D 11-08: off only within 8 of the goal, a goal past the road's end got no highway at all; stage 1192)
                 else if (on.get(u) >= 0 && on.get(v) >= 0 && d <= 6) c = d * WALK + Math.max(0, b.getY() - a.getY()) * 0.5; // a join: the turn, a staircase between two runs
                 else c = -1;
                 if (c >= 0 && dist[u] + c < dist[v]) { dist[v] = dist[u] + c; prev[v] = u; } } }
@@ -403,6 +403,25 @@ public final class NetherRoute {
         double dig = (speed <= 0 ? 1.0 / (1.0 / 0.4 / 100 * 20) : Math.min(10, 1.0 / (speed / 0.4 / 30 * 20))) + 0.25; // (by hand: vanilla's wrong-tool 1/100, 2 s a netherrack; it was 10 s, a portal 80 off priced ~1600 s each way, stage 1458) // (Reader.dig's sum: hardness 0.4, + aiming and the pickup)
         return Math.max(com.claudemod.entity.life.PortalMap.NETHER_OFF_ROAD, (WALK + 2 * dig) / WALK);
     }
+    /**
+     * Ground with no way of his yet, a to b: the straight line at offRoad's rate, and each block of it he has seen open over
+     * lava (within 6 under) the 2-wide crossing on top, as the search's move prices one; rock or land he hasn't seen stays
+     * offRoad's guess. It was offRoad's alone, rock to dig: past his trail's end a lava lake he had seen, 29 blocks, ~24 s,
+     * crossed in ~38 s with the 2-wide line (rehearsal s1-2370 19:08:27-19:09:25; stage 2561). Past nether.line_read_blocks,
+     * or with no Reader (he isn't in the Nether), offRoad's alone.
+     */
+    static double offS(ClaudeEntity g, Reader r, BlockPos a, BlockPos b) {
+        double s = h(a.getX(), a.getY(), a.getZ(), b) * offRoad(g);
+        int dx = b.getX() - a.getX(), dy = b.getY() - a.getY(), dz = b.getZ() - a.getZ(), n = Math.max(Math.abs(dy), Math.max(Math.abs(dx), Math.abs(dz)));
+        if (r == null || n == 0 || n > com.claudemod.entity.life.Weights.w("nether.line_read_blocks", 96)) return s;
+        double cross = 2 * com.claudemod.entity.life.Weights.w("netherroute.cross_put_s", 0.5) + com.claudemod.entity.life.Weights.w("netherroute.cross_fall_per_block", 0.0002) * r.lavaDeathS();
+        for (int k = 1; k <= n; k++) { int x = a.getX() + dx * k / n, y = a.getY() + dy * k / n, z = a.getZ() + dz * k / n;
+            if (!r.loaded(x, z) || r.solid(x, y, z) || r.solid(x, y + 1, z)) continue; // (rock, or a cell he hasn't seen: read as netherrack, offRoad's)
+            for (int u = 1; u <= 6 && !r.solid(x, y - u, z); u++) if (r.lava(r.bs(x, y - u, z))) { s += cross; break; } }
+        return s;
+    }
+    /** A cell reader for offS while he is in the Nether (his eye's sight is this level's), else null. */
+    static Reader reader(ClaudeEntity g) { return g.level() instanceof ServerLevel sl && com.claudemod.entity.life.PortalMap.NETHER.equals(com.claudemod.entity.life.PortalMap.dim(sl)) ? new Reader(g, sl) : null; }
     static double h(int x, int y, int z, BlockPos to) { double dx = Math.abs(x - to.getX()), dz = Math.abs(z - to.getZ()); return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * WALK + Math.max(0, to.getY() - y) * 0.5 + Math.max(0, y - to.getY()) * 0.15; }
 
     /** The world as the plan reads it: loaded chunks only, each column's standing heights and each block's dig time kept for the plan. */

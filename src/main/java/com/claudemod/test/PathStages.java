@@ -22,6 +22,7 @@ final class PathStages {
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
             case 2590: return st2590(stage, t, c, h, level, mock);
+            case 2595: return st2595(stage, t, c, h, level, mock);
             case 2547: return st2547(stage, t, c, h, level, mock);
             default: return false;
         }
@@ -275,6 +276,43 @@ final class PathStages {
         check(held == null || !held.startsWith("setup"), how);
         check(flee.startsWith("fight"), "a lone creeper, a diamond sword and the shield in hand, his record of them in it: the fight priced over the run: " + how);
         check(held == null, "behind his plug for one creeper, a diamond sword and the shield in hand: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.Creeper s2595C;
+    /** Stage 2595 (D2D 12-17: his creeper record lived in each world's combat.jsonl, so a new world started him back on the 11-05..11-09 weights, 0.45 armed). Here: 2590's scene with no record of his own (none in this world either): the weights his record over Worlds 19-21 gives (a sword and the shield 4 blasts in 129) price the fight under the run; and a record of his own kept outside the world is read over this world's. */
+    static boolean st2595(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(55200, 80, 47400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2595C != null) s2595C.discard(); s2595C = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2595C)) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.CombatLog.forgetHitsForTest(c);
+            try { com.claudemod.entity.life.CombatLog.class.getMethod("blastsForTest", ClaudeEntity.class, boolean.class, int.class, int.class, double.class).invoke(null, c, true, 0, 0, 0.0); } catch (ReflectiveOperationException e) { } // (no record of his own: the weights)
+            return true; }
+        if (t[0] == 30) { s2595C = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2595C.moveTo(o.getX() + 5.5, o.getY(), o.getZ() + 0.5, 90, 0); s2595C.setNoAi(true); s2595C.setPersistenceRequired(); level.addFreshEntity(s2595C); s2595C.setTarget(c); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < 32) return true;
+        String flee = c.work.fleeOddsForTest(s2595C), own;
+        java.nio.file.Path tmp = null; // his own record outside the world: a file of 20 creeper fights with the shield, half blasts, read over this world's
+        try { tmp = java.nio.file.Files.createTempDirectory("claude-records"); com.claudemod.entity.life.LearnedStore.rootOverride = tmp;
+            var flag = com.claudemod.entity.life.CombatLog.class.getField("ownRecordForTest"); flag.setBoolean(null, true);
+            var f = (java.nio.file.Path) com.claudemod.entity.life.CombatLog.class.getMethod("botLogForTest", ClaudeEntity.class).invoke(null, c); java.nio.file.Files.createDirectories(f.getParent());
+            StringBuilder sb = new StringBuilder(); for (int i = 0; i < 20; i++) sb.append("{\"n\":").append(i).append(",\"outcome\":\"won\",\"hp0\":20.0,\"offhand\":\"shield\",\"blastHp\":").append(i % 2 == 0 ? "1.0" : "0.0").append(",\"foes\":[{\"type\":\"creeper\"}]}\n"); java.nio.file.Files.writeString(f, sb);
+            com.claudemod.entity.life.CombatLog.forgetHitsForTest(c); double p = (double) com.claudemod.entity.life.CombatLog.class.getMethod("blastChance", ClaudeEntity.class, boolean.class).invoke(null, c, true);
+            own = String.format("%.3f", p);
+        } catch (ReflectiveOperationException | java.io.IOException e) { own = "none (" + e + ")"; }
+        finally { com.claudemod.entity.life.LearnedStore.rootOverride = null; try { com.claudemod.entity.life.CombatLog.class.getField("ownRecordForTest").setBoolean(null, false); } catch (ReflectiveOperationException e) { } com.claudemod.entity.life.CombatLog.forgetHitsForTest(c);
+            if (tmp != null) try (var w = java.nio.file.Files.walk(tmp)) { w.sorted(java.util.Comparator.reverseOrder()).forEach(q -> q.toFile().delete()); } catch (java.io.IOException e) { } }
+        String how = "a lone creeper 5 off, health 20, armor 0, a diamond sword and the shield, no record of his own: fight.flee " + flee + "; his own record outside the world (10 blasts in 20 with the shield): blast chance " + own;
+        s2595C.discard(); s2595C = null; c.work.forgetFight(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(flee.startsWith("fight"), "a lone creeper, a diamond sword and the shield, no record of his own: the fight priced over the run: " + how);
+        check(own.equals("0.500"), "his own record outside the world not what was read: " + how);
         pass(stage, t, how); return true;
     }
     /** Stage 2579 (rehearsal s1-8bb4 on 8bb45866 05:27:13-40, the waterfall at 580, 13..20, -241: his way up the fall, then "Place 580, 19, -242", a flat bridge beside the column with only water under his feet and no block round the cell: "couldn't place at 580, 19, -242: nothing to place it against", NO_FACE; D2D 12-17). The planner's flat put took "the block he stands on" as its face, and swimming he stands on nothing. Here: him at the top of a water column walled in glass on three sides, his goal over a 2-wide gap on a stone ledge; every put in his plan has a real face: a solid block beside it in the world, or a put of the plan's own before it. */

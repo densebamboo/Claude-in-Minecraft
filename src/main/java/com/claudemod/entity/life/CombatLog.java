@@ -192,13 +192,23 @@ public final class CombatLog {
         return out;
     }
 
+    /** (tests) his own record kept as out of a test, under LearnedStore.rootOverride */
+    public static boolean ownRecordForTest;
+    public static java.nio.file.Path botLogForTest(ClaudeEntity g) { return botLog(g); }
+    /** His fight record kept per bot outside the world (config/claude/learned/<bot>/records/combat.jsonl), as what he learns is, so a new world starts on what his fights have taught him (D2D 12-17: a new world started his creepers back on the 11-05 weights); null under the game-test server, where the run's own world keeps it, so each run starts clean. */
+    static java.nio.file.Path botLog(ClaudeEntity g) { return g.getServer() == null || g.getServer() instanceof net.minecraft.gametest.framework.GameTestServer && !ownRecordForTest ? null : LearnedStore.dir(g.getGameProfile().getName(), LearnedStore.Kind.RECORD).resolve("combat.jsonl"); }
+    /** His recorded fights, oldest first: his own record once he has one, else this world's (combat.jsonl). */
+    static List<String> recordLines(ClaudeEntity g) throws java.io.IOException {
+        for (var p : new java.nio.file.Path[] {botLog(g), g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl")}) if (p != null && java.nio.file.Files.exists(p)) return java.nio.file.Files.readAllLines(p);
+        return List.of();
+    }
     private static final Map<UUID, Double> PACE = new HashMap<>(); // his seconds of attacking per swing, as his fights have gone (a running mean; seeded from combat.jsonl)
     /** His own seconds per swing in a fight, from his recorded fights: the attack time over the swings (the walk in, the chase, the cover breaks), a running mean over fights of 3+ swings, seeded at the first ask from the last 30 in combat.jsonl. NaN: none on record. The fight's price runs at this pace (WorkGoal.fleePriced): at the sword's ideal 0.6 s it priced every fight 3-7x too short, and the hits he'd take with it (live World 18 12-06: 13 magma cubes "~6 HP of hits" at 19 health, 17.9 taken, dead; 4 archers "~7 HP", 28.8 taken, dead; a wither skeleton "~5 HP", 17.5 taken, dead). Stage 1935. */
     public static double secsPerSwing(ClaudeEntity g) {
         Double v = PACE.get(g.getUUID()); if (v != null) return v;
         double sum = 0; int n = 0;
-        try { var p = g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
-            if (p != null && java.nio.file.Files.exists(p)) { var lines = java.nio.file.Files.readAllLines(p); for (int i = Math.max(0, lines.size() - 30); i < lines.size(); i++) { String l = lines.get(i);
+        try { var lines = recordLines(g);
+            if (!lines.isEmpty()) { for (int i = Math.max(0, lines.size() - 30); i < lines.size(); i++) { String l = lines.get(i);
                 var ma = java.util.regex.Pattern.compile("\"attackS\":([0-9.]+)").matcher(l); var ms = java.util.regex.Pattern.compile("\"swings\":([0-9]+)").matcher(l);
                 if (ma.find() && ms.find()) { double a = Double.parseDouble(ma.group(1)); int s = Integer.parseInt(ms.group(1)); if (s >= 3 && a > 0) { sum += Math.min(8, a / s); n++; } } } } }
         catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his pace from combat.jsonl: {}", e.toString()); }
@@ -216,8 +226,8 @@ public final class CombatLog {
     }
     private static Map<String, int[]> seedHits(ClaudeEntity g) {
         Map<String, int[]> m = new HashMap<>();
-        try { var p = g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
-            if (p != null && java.nio.file.Files.exists(p)) { var lines = java.nio.file.Files.readAllLines(p);
+        try { var lines = recordLines(g);
+            if (!lines.isEmpty()) {
                 var off = java.util.regex.Pattern.compile("\"offhand\":\"([a-z0-9_]+)\""); var foe = java.util.regex.Pattern.compile("\"type\":\"([a-z0-9_]+)\"[^{}]*?\"hitsOnHim\":([0-9]+)[^{}]*?\"hitsTaken\":([0-9]+)");
                 for (int i = Math.max(0, lines.size() - 200); i < lines.size(); i++) { var mo = off.matcher(lines.get(i)); String sh = mo.find() && mo.group(1).equals("shield") ? "|shield" : "|bare";
                     var mf = foe.matcher(lines.get(i)); while (mf.find()) addHits(m, mf.group(1) + sh, Integer.parseInt(mf.group(2)), Integer.parseInt(mf.group(3))); } } }
@@ -241,8 +251,8 @@ public final class CombatLog {
     public static void blastsForTest(ClaudeEntity g, boolean shield, int fights, int blasts, double hp) { BLASTS.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(shield ? "shield" : "bare", new int[] {fights, blasts, (int) Math.round(hp * 100)}); }
     private static Map<String, int[]> seedBlasts(ClaudeEntity g) {
         Map<String, int[]> m = new HashMap<>();
-        try { var p = g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
-            if (p != null && java.nio.file.Files.exists(p)) { var lines = java.nio.file.Files.readAllLines(p); java.util.regex.Pattern bl = java.util.regex.Pattern.compile("\"blastHp\":([0-9.]+)"), h0 = java.util.regex.Pattern.compile("\"hp0\":([0-9.]+)");
+        try { var lines = recordLines(g);
+            if (!lines.isEmpty()) { java.util.regex.Pattern bl = java.util.regex.Pattern.compile("\"blastHp\":([0-9.]+)"), h0 = java.util.regex.Pattern.compile("\"hp0\":([0-9.]+)");
                 for (int i = Math.max(0, lines.size() - 200); i < lines.size(); i++) { String l = lines.get(i); if (!l.contains("\"type\":\"creeper\"")) continue; var mb = bl.matcher(l); var mh = h0.matcher(l); double hp = mb.find() ? Double.parseDouble(mb.group(1)) : 0;
                     if (l.contains("died to explosion") && mh.find()) hp = Math.max(hp, Double.parseDouble(mh.group(1))); addBlast(m, l.contains("\"offhand\":\"shield\"") ? "shield" : "bare", hp); } } }
         catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his creeper record from combat.jsonl: {}", e.toString()); }
@@ -302,6 +312,7 @@ public final class CombatLog {
             }
             j.append("]}\n");
             java.nio.file.Files.writeString(p, j, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            var own = botLog(g); if (own != null) { java.nio.file.Files.createDirectories(own.getParent()); if (java.nio.file.Files.exists(own)) java.nio.file.Files.writeString(own, j, java.nio.file.StandardOpenOption.APPEND); else { java.nio.file.Files.copy(p, own); ClaudeMod.LOGGER.info("[Claude combat] his own fight record begun at {} from this world's {} fight(s) (CombatLog.close)", own, java.nio.file.Files.readAllLines(p).size()); } } // (his own record, outside the world: begun from this world's, this fight with it)
         } catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't write combat.jsonl: {}", e.toString()); }
     }
     private static String q(String s) { return "\"" + s.replace("\\", "\\\\").replace("\"", "'") + "\""; }

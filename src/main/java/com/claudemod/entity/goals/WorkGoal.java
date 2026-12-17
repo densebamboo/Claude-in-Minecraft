@@ -5837,7 +5837,7 @@ public class WorkGoal extends Goal {
         double hp = g.getHealth(), want = Math.max(0, w("cover.leave_hp", 14) - hp), perHit = 0; for (var m : near) perHit = Math.max(perHit, mobHit(m));
         boolean regen = g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null; // (nothing to eat and food under 18: the hold heals nothing; Food.regenS's no-food price is the trip to find food, not a wait)
         double heal = regen && want > 0 ? com.claudemod.entity.life.Food.regenS(g, want) : Double.POSITIVE_INFINITY /* (healed already: a hold only waits the camper out) */, wait = w("cover.camper_leaves_s", 300);
-        BlockPos cage = null; if (near.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Blaze)) for (BlockPos q : com.claudemod.entity.life.Atlas.spots(g, lv, "blaze_spawner")) if (q.distSqr(feet) <= 16 * 16) cage = q; // (a spawner he knows of within 16 of him: its blazes keep coming while he's by it; none leave, the wait never ends)
+        BlockPos cage = null; for (BlockPos q : com.claudemod.entity.life.Atlas.spots(g, lv, "blaze_spawner")) if (q.distSqr(feet) <= 16 * 16) cage = q; // (its blazes come while he's within 16, seen from his box or not: boxed, none in view, the hold was priced a camper's 300 s wait, stage 2541) // (a spawner he knows of within 16 of him: its blazes keep coming while he's by it; none leave, the wait never ends)
         if (cage != null) wait = Double.POSITIVE_INFINITY;
         var way = dest == null || !shutIn() ? null : com.claudemod.entity.nav.WaysOut.quickest(g, dest); double perBlock = w("cover.trip_block_s", 1.5), far = dest == null ? 0 : Math.sqrt(feet.distSqr(dest)), on = way == null ? far * perBlock : way.opt().s(); // (on from here as campHold and his trip have it: by the straight line a tunnel with the whole rock left to go read "~12 s" next to a shaft's 400, stage 2429)
         java.util.List<com.claudemod.entity.life.Decide.Option> opts = new java.util.ArrayList<>();
@@ -5869,6 +5869,7 @@ public class WorkGoal extends Goal {
             }
             if (no != null || n == 0) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, no == null ? "goes nowhere nearer" : no)); continue; }
             BlockPos end = base.relative(d, n); lens.put(name, n);
+            if (leaveAway && cage != null && cage.distSqr(end) < 16 * 16) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, "ends " + (int) Math.sqrt(cage.distSqr(end)) + " from the spawner at " + cage.toShortString() + ": still in its reach")); lens.remove(name); continue; } // (the spawner's blazes are 'them' too, in view or not: boxed with none seen, a tunnel toward it was open, stage 2541)
             if (leaveAway) { net.minecraft.world.entity.Mob by = null; for (var m : near) if (m.blockPosition().distSqr(end) < 16 * 16) by = m; if (by != null) { opts.add(com.claudemod.entity.life.Decide.Option.out(name, "ends " + (int) Math.sqrt(by.blockPosition().distSqr(end)) + " from the " + by.getType().getDescription().getString().toLowerCase() + ": still by them")); lens.remove(name); continue; } }
             double rest = dest == null ? 0 : onward ? onRock + com.claudemod.entity.nav.WaysOut.tunnel(g, end, dest)[0] - rock0 + onRisk : on + (Math.sqrt(end.distSqr(dest)) - far) * perBlock; // (its end leaves that same way on through the rock, at the health he has: with the rock left by the straight line and nothing for what it hides, "tunnel west ~66 s (14 blocks, 37 left)" beat the steps down "~550 s" from 36 over the place, and he dug west, east and west again, nine tunnels in 150 s at 3 HP; stage 2495, 12-16 06:35:27)
             double hits = seen * w("cover.seen_cell_hits", 0.5);
@@ -8324,6 +8325,7 @@ public class WorkGoal extends Goal {
     }
 
     // ---- fortress fights from cover (FortressFight; patch_blaze_loot.py) ----
+    private int blazeHoldTick = -100000; // (the hold-or-dig-off choice from his box in a blaze fight, once in 30 s; asked the first tick he holds)
     private int blazeRetreatTick = -1000; // ponytail: 10 s window from the retreat's start; fields added live start 0, which only matters in the first 10 s of a world
     private String cfMode = ""; private int cfPeekTick = -100, cfHopTick = -100, cfIdle; private boolean cfHealing; private java.util.UUID cfTarget;
     private int cfEmptyPeeks; // steps out to draw a lit blaze's shots that drew none
@@ -8745,6 +8747,9 @@ public class WorkGoal extends Goal {
             g.getNavigation().stop(); g.setSprinting(false); shieldDown(); g.getLookControl().setLookAt(mob);
             net.minecraft.world.item.Item food = g.getFoodData().getFoodLevel() < 20 ? com.claudemod.director.ClaudeLife.foodToEat(g, g.getHealth() <= 6) : null;
             if (food != null) { g.tasks.addFirst(new Task.Attack(t.target(), Math.max(200, t.maxTicks() - ticks))); g.tasks.addFirst(new Task.Eat(food)); cfSay("eating out of their sight", "health " + (int) g.getHealth() + ", hunger " + g.getFoodData().getFoodLevel() + ", no blaze sees " + feet.toShortString() + ": " + BuiltInRegistries.ITEM.getKey(food).getPath()); return true; }
+            if (g.getFoodData().getFoodLevel() < 18 && g.tickCount - blazeHoldTick > 20 * 30) { // nothing to eat and under 18: the hold heals nothing, and a spawner's blazes never run out; cover's own priced choice, hold or a tunnel off that ends clear of them, once in 30 s (rehearsal s1-2370 12-16 19:10:50-19:36:40: boxed at 7 HP, food 15, the blaze spawner 6 off, "healing out of their sight" for 26 min; stage 2541)
+                blazeHoldTick = g.tickCount; boolean off; leaveAway = true; try { off = leaveCover(600); } finally { leaveAway = false; }
+                if (off) { cfBoxAt = null; cfSay("dug off out of their sight", "health " + (int) g.getHealth() + ", food " + g.getFoodData().getFoodLevel() + " and nothing to eat at " + feet.toShortString() + ": the hold heals nothing"); return true; } }
             cfSay("healing out of their sight", "health " + (int) g.getHealth() + " at " + feet.toShortString() + ", no blaze sees it");
             if (ticks >= t.maxTicks() - 1) ticks = 2; // (the fight's clock waits while he heals)
             return false;

@@ -784,6 +784,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null && mine.contains("signs")) com.claudemod.entity.life.Perception.loadSigns(this, mine.getCompound("signs"));
         if (mine != null && mine.contains("sightings")) com.claudemod.entity.life.Perception.loadSightings(this, mine.getList("sightings", 10));
         if (mine != null && mine.contains("lava")) ClaudeLife.loadLavaMemory(this, mine.getLongArray("lava"));
+        if (mine != null && mine.contains("lavaN")) ClaudeLife.loadLavaSizes(this, mine.getLongArray("lavaN"));
         if (mine != null && mine.contains("lavaNether")) ClaudeLife.loadLavaList(this, net.minecraft.world.level.Level.NETHER, mine.getLongArray("lavaNether"));
         if (mine != null && mine.contains("netherPortal")) ClaudeLife.netherPortal.put(getUUID(), BlockPos.of(mine.getLong("netherPortal")));
         if (mine != null && mine.contains("portalMap")) com.claudemod.entity.life.PortalMap.load(this, mine.getCompound("portalMap")); else if (mine != null) com.claudemod.entity.life.PortalMap.adopt(this, ClaudeLife.hisPortal.get(getUUID()), ClaudeLife.netherPortal.get(getUUID())); // (a world saved before the portal map: the stopgap's two spots)
@@ -876,6 +877,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.putLongArray("spine", mineSpine.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("landings", landingCells.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("lava", ClaudeLife.lavaMemory(this));
+        mine.putLongArray("lavaN", ClaudeLife.lavaSizes(this)); // (how many sources he saw at each of those pools)
         mine.putLongArray("lavaNether", ClaudeLife.lavaList(this, net.minecraft.world.level.Level.NETHER));
         { BlockPos np = ClaudeLife.netherPortal.get(getUUID()); if (np != null) mine.putLong("netherPortal", np.asLong()); } mine.put("portalMap", com.claudemod.entity.life.PortalMap.save(this)); // the lava he saw and his portal: the dragon run's memory across a relaunch
         mine.put("atlas", com.claudemod.entity.life.Atlas.save(this)); // the biomes he has seen, the ground he has covered

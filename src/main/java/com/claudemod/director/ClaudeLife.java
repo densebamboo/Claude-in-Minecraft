@@ -12732,6 +12732,25 @@ public final class ClaudeLife {
         if (a[a.length - 1] != 0L) hisPortal.put(g.getUUID(), BlockPos.of(a[a.length - 1]));
     }
     public static java.util.ArrayDeque<BlockPos> lavaSeen(ClaudeEntity g) { return lavaSeen(g, g.level().dimension()); } // (the world he's in)
+    private static final java.util.Map<java.util.UUID, java.util.Map<BlockPos, Integer>> lavaN = new java.util.HashMap<>(); // the sources he saw at each pool on his overworld list, saved with it (his fluid record doesn't outlive a relaunch)
+    /**
+     * The lava sources he has seen at a pool on his overworld list: his fluid record within 8 of its entry (the list keeps one per pool), counted
+     * again whenever he has seen some of it, else as last counted; 1 when never counted (the one he knows). Rehearsal r2e-1 12-16 16:33:26: one
+     * source ("the pool at 397 11 -245 (top y 11, 1 cells)") priced as a frame's 10 obsidian: 17 down a cave for 1, then back to #7.
+     */
+    public static int lavaSources(ClaudeEntity g, ServerLevel level, BlockPos q) {
+        var m = lavaN.computeIfAbsent(g.getUUID(), k -> new java.util.HashMap<>()); int n = 0;
+        if (g.level() == level && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && level.isLoaded(q)) for (BlockPos c : com.claudemod.entity.life.Perception.knownLava(g)) if (c.distSqr(q) <= 8 * 8 && level.isLoaded(c) && lavaSrc(level, c)) n++;
+        if (n > 0) m.put(q.immutable(), n);
+        return n > 0 ? n : Math.max(1, m.getOrDefault(q, 1));
+    }
+    /** His overworld pools' source counts for his save: [pool, count] pairs, each counted again first where he's seen some of it. */
+    public static long[] lavaSizes(ClaudeEntity g) {
+        var seen = lavaSeen(g, net.minecraft.world.level.Level.OVERWORLD); var m = lavaN.computeIfAbsent(g.getUUID(), k -> new java.util.HashMap<>()); java.util.List<Long> out = new java.util.ArrayList<>();
+        for (BlockPos q : seen) { if (g.level() instanceof ServerLevel sl) lavaSources(g, sl, q); Integer n = m.get(q); if (n != null) { out.add(q.asLong()); out.add((long) n); } }
+        return out.stream().mapToLong(Long::longValue).toArray();
+    }
+    public static void loadLavaSizes(ClaudeEntity g, long[] a) { var m = lavaN.computeIfAbsent(g.getUUID(), k -> new java.util.HashMap<>()); m.clear(); for (int i = 0; i + 1 < a.length; i += 2) m.put(BlockPos.of(a[i]), (int) a[i + 1]); }
     public static java.util.ArrayDeque<BlockPos> lavaSeen(ClaudeEntity g, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim) { return lavaSeen.computeIfAbsent(g.getUUID(), k -> new java.util.HashMap<>()).computeIfAbsent(dim, k -> new java.util.ArrayDeque<>()); }
     /** One world's lava list for his save (the Overworld's goes with his portal in lavaMemory). */
     public static long[] lavaList(ClaudeEntity g, net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim) { return lavaSeen(g, dim).stream().mapToLong(BlockPos::asLong).toArray(); }

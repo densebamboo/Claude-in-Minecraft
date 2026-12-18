@@ -41,6 +41,7 @@ final class KitPlugStages {
             case 2651: return st2651(stage, t, c, h, level, mock);
             case 2653: case 2656: return st2653(stage, t, c, h, level, mock);
             case 2657: return st2657(stage, t, c, h, level, mock);
+            case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
             case 2648: return st2648(stage, t, c, h, level, mock);
             case 2644: return st2644(stage, t, c, h, level, mock);
@@ -378,6 +379,29 @@ final class KitPlugStages {
         pass(stage, t, "dug out of the gravel, lowest " + low); return true;
     }
     private static float s2644Low = 20;
+    /** Stage 2662 (rehearsal s1-595a 09:06:13 on 595a6015: pile C abandoned ("looked: worth ~4074 s, the run ~5710 s"), then "going to get my stuff back (41 stacks at 110, 37, 73), keeping it (4m39s left on them ...)": pile B's 36 stacks and C's, read as B's with C's younger clock; he went for C's things and B's diamond set and sword despawned on their own 2m00s). Two piles 20 apart, the younger given up: the older one's things are its own, never the other's. */
+    private static boolean st2662(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pb = me.offset(2, 0, 2), pc = me.offset(12, 0, 12);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> b = new java.util.ArrayList<>(), cc = new java.util.ArrayList<>();
+            for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.DIAMOND_SWORD, Items.DIAMOND_BOOTS}) b.add(new net.minecraft.world.entity.item.ItemEntity(level, pb.getX() + 0.5, pb.getY(), pb.getZ() + 0.5, new ItemStack(it)));
+            for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.SNOWBALL, Items.CHARCOAL, Items.STONE_SWORD}) cc.add(new net.minecraft.world.entity.item.ItemEntity(level, pc.getX() + 0.5, pc.getY(), pc.getZ() + 0.5, new ItemStack(it)));
+            for (var e : b) { e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(32767); level.addFreshEntity(e); } for (var e : cc) { e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(32767); level.addFreshEntity(e); }
+            com.claudemod.entity.life.DeathLog.died(c, level, pb, b); com.claudemod.entity.life.DeathLog.died(c, level, pc, cc);
+            var dl = com.claudemod.entity.life.DeathLog.of(c); com.claudemod.entity.life.DeathLog.abandon(c, dl.get(dl.size() - 1), "looked: worth ~0 s, the run ~41 s"); // (pile C given up, its junk lying)
+            return true;
+        }
+        if (t[0] < 20) return true;
+        var dl = com.claudemod.entity.life.DeathLog.of(c); var dB = dl.get(dl.size() - 2); var its = com.claudemod.entity.life.DeathLog.itemsOf(c, level, dB);
+        String what = String.valueOf(its.stream().map(i -> i.getItem().getItem().toString()).toList()); boolean mixed = its.stream().anyMatch(i -> i.getItem().is(Items.SNOWBALL) || i.getItem().is(Items.CHARCOAL) || i.getItem().is(Items.STONE_SWORD));
+        com.claudemod.entity.life.DeathLog.reset(c); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+        check(!mixed, "pile B 14 from pile C, C given up: B's things read with C's (" + what + ")");
+        pass(stage, t, "pile B's own: " + what); return true;
+    }
     /** Stage 2657 (rehearsal s1-2a37 06:38:21 on 2a37adc3: "off to collect: 9 of his temporary blocks round him back up first: [... cobblestone (nerd-pole) at 390, 70, -262 ...]", 390, 70 and 390, 69 taken, the top at 390, 71, -262 not on the list (out of his sight from where he stood) and left floating by his house to the run's end). His 3-high nerd-pole 5 off, its top out of his sight: never its lower blocks taken from under it. */
     private static boolean st2657(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(3, 2, 6)), col = me.offset(5, 0, 0), wall = me.offset(3, 2, 0);

@@ -118,7 +118,8 @@ public final class DeathLog {
     /** The list less n of id ("cooked_cod 16, bow" less cooked_cod 16 = "bow"); "nothing left" when empty. */
     static String less(String what, String id, int n) {
         StringBuilder sb = new StringBuilder();
-        for (String part : what.split(", ")) { String[] kv = part.split(" "); int c = kv.length > 1 ? Integer.parseInt(kv[kv.length - 1]) : 1; String k = kv.length > 1 ? part.substring(0, part.lastIndexOf(' ')) : part;
+        if (what.equals("nothing left")) return what; // ("nothing left" read as a stack of "nothing" times "left": a NumberFormatException out of the leave event, stage 2662's cleanup)
+        for (String part : what.split(", ")) { String[] kv = part.split(" "); boolean n0 = kv.length > 1 && kv[kv.length - 1].chars().allMatch(Character::isDigit); int c = n0 ? Integer.parseInt(kv[kv.length - 1]) : 1; String k = n0 ? part.substring(0, part.lastIndexOf(' ')) : part;
             if (k.equals(id)) { c -= n; n = 0; } if (c > 0) sb.append(sb.length() == 0 ? "" : ", ").append(k).append(c > 1 ? " " + c : ""); }
         return sb.length() == 0 ? "nothing left" : sb.toString();
     }
@@ -184,7 +185,7 @@ public final class DeathLog {
     public static List<ItemEntity> itemsOf(ClaudeEntity g, ServerLevel level, Death d) {
         List<ItemEntity> out = new ArrayList<>(); String dim = level.dimension().location().getPath(); if (!d.dim.equals(dim)) return out;
         for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), i -> i.isAlive() && !g.isGift(i) && com.claudemod.director.ClaudeLife.ownDrop(g, i))) {
-            Death best = null; for (Death o : of(g)) if ((o.pending() || o == d) && o.dim.equals(dim) && (best == null || o.at.distSqr(i.blockPosition()) < best.at.distSqr(i.blockPosition()))) best = o;
+            Death best = null; for (Death o : of(g)) if (o.dim.equals(dim) && (o.pending() || o.status.startsWith("abandoned") || o == d) && /* (every pile of his here still lying, pending or given up: pile C abandoned, its younger things read as pile B's, "41 stacks ... 4m39s left on them" for B's 2m00s, B's diamond set gone while he took C's, rehearsal s1-595a 09:06:13; stage 2662) */ (best == null || o.at.distSqr(i.blockPosition()) < best.at.distSqr(i.blockPosition()))) best = o;
             if (best == d) out.add(i); }
         return out;
     }

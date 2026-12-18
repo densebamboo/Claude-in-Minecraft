@@ -53,6 +53,8 @@ final class HouseStages {
             case 2236: return st2236(stage, t, c, h, level, mock);
             case 2237: return st2237(stage, t, c, h, level, mock);
             case 2238: return st2238(stage, t, c, h, level, mock);
+            case 2239: return st2239(stage, t, c, h, level, mock);
+            case 2246: return st2246(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -298,6 +300,59 @@ final class HouseStages {
         if (t[0] % 5 != 0) return true;
         if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
+    // ---- stages 2239, 2246 (rehearsal s1-d732 12-18) ----
+    private static BlockPos s2239Top; private static int s2239Ex;
+    /** Stage 2239 (rehearsal s1-d732 on d7328414 12-18, 00:38:08-00:40:20: off from his yard with the snowy crater by his house half filled, 10 of its cells "gave up (queued by BaseYard.fillHoles)" NO_FACE with no spot at all, 394, 67, -249 with nothing round it but a snow layer under it, on the crater's floor: the face doPlace picked, no face to click): his house, a room 2 high under the ground by its west wall, one hole through its crust 2 out of his wall, a snow layer on the room's floor under it; dirt on him, a walk off. The hole is filled, dirt at the face, none of its cells given up. */
+    static boolean st2239(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49600, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2239Ex = b[2]; int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = z0 - 3; z <= z0 + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); } // (his way on out past the platform)
+            for (int x = b[0] - 6; x <= b[0]; x++) for (int z = z0 - 4; z <= z0 + 4; z++) for (int y = gy - 2; y <= gy; y++) { BlockPos q = new BlockPos(x, y, z); if (hb.touches(q)) continue; boolean room = x >= b[0] - 4 && x <= b[0] - 1 && Math.abs(z - z0) <= 2 && y < gy; level.setBlock(q, room ? Blocks.AIR.defaultBlockState() : y == gy ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(), 2 | 16); } // (a hollow 2 high under his yard, as the creeper's crater ran in under the grass)
+            s2239Top = new BlockPos(b[0] - 2, gy, z0); level.setBlock(s2239Top, Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(s2239Top.below(2), Blocks.SNOW.defaultBlockState(), 2 | 16); // (the snow fallen in on the floor under it)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.teleportTo(level, b[2] + 5.5, o.getY(), z0 + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), z0), 1.5));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2239: {}, a hollow under his yard at {}..{} with a hole through its crust at {}, him at {} with 64 dirt, off to {}", hb, new BlockPos(b[0] - 4, gy - 2, z0 - 2).toShortString(), new BlockPos(b[0] - 1, gy - 1, z0 + 2).toShortString(), s2239Top.toShortString(), c.blockPosition().toShortString(), new BlockPos(b[2] + 34, o.getY(), z0).toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2239Top == null || t[0] % 5 != 0) return true;
+        for (BlockPos q : c.attempts.of(com.claudemod.entity.life.Attempts.Kind.PLACE).keySet()) if (Math.abs(q.getX() - s2239Top.getX()) <= 3 && Math.abs(q.getZ() - s2239Top.getZ()) <= 3) { var w = c.attempts.why(com.claudemod.entity.life.Attempts.Kind.PLACE, q); check(false, "the put at " + q.toShortString() + " given up (" + (w == null ? "?" : w.reason() + " " + w.detail()) + "), him at " + c.blockPosition().toShortString()); return true; }
+        var top = level.getBlockState(s2239Top);
+        if (!top.canBeReplaced() && !top.is(net.minecraft.tags.BlockTags.DIRT)) { check(false, top.getBlock().getName().getString() + " at his grass yard's face at " + s2239Top.toShortString()); return true; }
+        if (c.getBlockX() >= s2239Ex + 20) { check(top.is(net.minecraft.tags.BlockTags.DIRT), "off with the hole in his yard's crust at " + s2239Top.toShortString() + " open (" + top.getBlock().getName().getString() + ")"); pass(stage, t, "the hole through his yard's crust over the snow filled, dirt at the face before he's off, none of its cells given up (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    private static BlockPos s2246P;
+    /** Stage 2246 (rehearsal s1-d732 on d7328414 12-18, 00:38:58-00:38:59: his yard's fill at 385, 67, -249, its faces a block east and south of it, the spot that sees one his own cell 386, 69, -250; the 2838 nudge onto it held till he was on it, at its edge, "the right block, the wrong edge of it: into the middle", a wanted position that drives one tick, a wait, "can't see a face ... moved since the last step: false" at eye 386.77 -249.48, given up): the ground round the cell block for block as the log's NO_FACE round has it, him just in from the edge where the nudge left him, dirt on him, the put his. He steps into the middle of his block and it goes in. */
+    static boolean st2246(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49700, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            int gy = o.getY() - 1;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -6, -8), o.offset(8, 6, 8))) level.setBlock(q, q.getY() > gy ? Blocks.AIR.defaultBlockState() : q.getY() == gy ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(), 2 | 16);
+            s2246P = new BlockPos(o.getX(), gy - 1, o.getZ());
+            String[] round = {"##.##|#..##|#..##|#####|#####", "#####|#..##|..P##|#####|#####", "#####|#####|...##|.####|.####"}; // (y66, y67, y68 round 385, 67, -249: x across, z down)
+            for (int ly = 0; ly < 3; ly++) { String[] rows = round[ly].split("\\|"); for (int dz = 0; dz < 5; dz++) for (int dx = 0; dx < 5; dx++) { BlockPos q = s2246P.offset(dx - 2, ly - 1, dz - 2); level.setBlock(q, rows[dz].charAt(dx) == '#' ? (ly == 2 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState()) : Blocks.AIR.defaultBlockState(), 2 | 16); } }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.teleportTo(level, s2246P.getX() + 1.9, gy + 1, s2246P.getZ() - 0.48, 90f, 40f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.Place(s2246P, Items.DIRT));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2246: dirt into {} from the edge of his block at {} {} (eye {})", s2246P.toShortString(), c.getX(), c.getZ(), c.getEyePosition());
+            return true;
+        }
+        if (t[0] < 12 || s2246P == null) return true;
+        if (c.attempts.of(com.claudemod.entity.life.Attempts.Kind.PLACE).containsKey(s2246P)) { var w = c.attempts.why(com.claudemod.entity.life.Attempts.Kind.PLACE, s2246P); check(false, "the put at " + s2246P.toShortString() + " given up (" + (w == null ? "?" : w.reason() + " " + w.detail()) + "), him at " + c.getX() + " " + c.getZ()); return true; }
+        if (level.getBlockState(s2246P).is(Blocks.DIRT)) { pass(stage, t, "into the middle of his block and the dirt in at " + s2246P.toShortString() + ", him at " + String.format("%.2f %.2f", c.getX(), c.getZ()) + " (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 20) check(false, "20 s and the dirt not in at " + s2246P.toShortString() + ": him at " + c.getX() + " " + c.getZ() + ", tasks " + c.tasks + " now " + c.currentTask);
         return true;
     }
 

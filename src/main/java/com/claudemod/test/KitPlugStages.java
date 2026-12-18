@@ -40,6 +40,7 @@ final class KitPlugStages {
             case 2636: return st2636(stage, t, c, h, level, mock);
             case 2651: return st2651(stage, t, c, h, level, mock);
             case 2653: case 2656: return st2653(stage, t, c, h, level, mock);
+            case 2657: return st2657(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
             case 2648: return st2648(stage, t, c, h, level, mock);
             case 2644: return st2644(stage, t, c, h, level, mock);
@@ -377,6 +378,28 @@ final class KitPlugStages {
         pass(stage, t, "dug out of the gravel, lowest " + low); return true;
     }
     private static float s2644Low = 20;
+    /** Stage 2657 (rehearsal s1-2a37 06:38:21 on 2a37adc3: "off to collect: 9 of his temporary blocks round him back up first: [... cobblestone (nerd-pole) at 390, 70, -262 ...]", 390, 70 and 390, 69 taken, the top at 390, 71, -262 not on the list (out of his sight from where he stood) and left floating by his house to the run's end). His 3-high nerd-pole 5 off, its top out of his sight: never its lower blocks taken from under it. */
+    private static boolean st2657(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(3, 2, 6)), col = me.offset(5, 0, 0), wall = me.offset(3, 2, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90);
+            level.setBlock(wall, Blocks.STONE.defaultBlockState(), 3); // (his house's eave between him and the pole's top, as live)
+            c.lastStep = new com.claudemod.entity.life.Skills.Step("smelt", "iron_ingot", 6); c.currentTask = new Task.Pillar(3);
+            for (int dy = 0; dy <= 2; dy++) { level.setBlock(col.above(dy), Blocks.COBBLESTONE.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.placed(c, level, col.above(dy), Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
+            c.currentTask = null; c.dropCurrent = true; return true;
+        }
+        if (t[0] == 10 + 20 * 3) { c.lastStep = new com.claudemod.entity.life.Skills.Step("collect", "logs", 4); com.claudemod.entity.life.TempLedger.stepStart(c, level, "collect"); return true; } // (off to collect: his blocks round him back up first)
+        if (t[0] < 10 + 20 * 15) return true;
+        boolean floating = !level.getBlockState(col.above(2)).isAir() && level.getBlockState(col.above(1)).isAir() || !level.getBlockState(col.above(1)).isAir() && level.getBlockState(col).isAir();
+        String cells = level.getBlockState(col).getBlock().getName().getString() + " / " + level.getBlockState(col.above()).getBlock().getName().getString() + " / " + level.getBlockState(col.above(2)).getBlock().getName().getString();
+        for (int dy = 0; dy <= 2; dy++) level.setBlock(col.above(dy), Blocks.AIR.defaultBlockState(), 3); level.setBlock(wall, Blocks.AIR.defaultBlockState(), 3);
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); com.claudemod.entity.life.TempLedger.reset(c);
+        check(!floating, "his nerd-pole 5 off, its top out of his sight: taken from under it, a block of his left floating (bottom up: " + cells + ")");
+        pass(stage, t, "the pole: " + cells); return true;
+    }
     /** Stage 2653 (World 21's start save: pile C's diamond chestplate mid-fall at 85.4, 47.7, 45.5 from the pile's spot at 89, 51, 47, to come to rest at 83, 35, 44 on nylium over lava, 16 under the spot; the pile read "collected" with it down there, rehearsals s1-ea95 to s1-1ede). His pile's chestplate gone down the slope from its spot, lava beside it: still his pile, gone for, and the pile not "collected" till it's in his pack. */
     private static boolean st2653(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 1)), spot = me.offset(-3, 0, 0), cp = spot.offset(14, 0, 13), lava = cp.offset(-1, -1, 0); // (14 off the spot each way: past the 12 round it a run gathered, the 8 its line counted)

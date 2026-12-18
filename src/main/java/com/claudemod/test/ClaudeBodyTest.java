@@ -10141,7 +10141,7 @@ public final class ClaudeBodyTest {
                     }
                     case 480, 481, 482, 483, 484, 485, 486, 487, 488, 489 -> { // hazards, one each (the reflex layer's scenarios)
                         int sn = stage[0];
-                        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.clearFire(); c.setAirSupply(c.getMaxAirSupply()); hzLow = 20f; hzFlag = false; if (hzMob != null) hzMob.discard(); hzMob = null;
+                        if (t[0] == 1) { scenarioReset(c); c.getInventory().clearContent(); c.clearFire(); c.setAirSupply(c.getMaxAirSupply()); hzLow = 20f; hzFlag = false;  if (hzMob != null) hzMob.discard(); hzMob = null;
                             for (int x = 1; x <= 14; x++) for (int z = 1; z <= 14; z++) for (int y = 2; y <= 40; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 2);
                             for (int x = 1; x <= 14; x++) for (int z = 1; z <= 14; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.STONE.defaultBlockState(), 2); }
                         if (t[0] > 10) hzLow = Math.min(hzLow, c.getHealth());
@@ -10160,7 +10160,7 @@ public final class ClaudeBodyTest {
                                 case 487 -> { var cr = EntityType.CREEPER.create(level); if (cr != null) { BlockPos cp = me.offset(2, 0, 0); cr.moveTo(cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, 90, 0); level.addFreshEntity(cr); cr.ignite(); hzMob = cr; } }
                                 case 488 -> { c.prefs.put("stay_close", "no"); /* (no follow walk left over from the stage before it: 2482's mock player, "keeping up with them", walked him into walk.blocked, D2D 12-16) */ c.setHealth(6f); c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.IRON_SWORD));
                                     for (int y = 2; y <= 4; y++) for (int x = 3; x <= 5; x++) level.setBlock(h.absolutePos(new BlockPos(x, y, 9)), Blocks.STONE.defaultBlockState(), 2);
-                                    var sk = EntityType.SKELETON.create(level); if (sk != null) { BlockPos sp = me.offset(0, 0, -6); sk.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 0, 0); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); sk.setPersistenceRequired(); level.addFreshEntity(sk); sk.setTarget(c); hzMob = sk; } }
+                                    var sk = EntityType.SKELETON.create(level); if (sk != null) { BlockPos sp = me.offset(0, 0, -6); sk.moveTo(sp.getX() + 0.5, sp.getY(), sp.getZ() + 0.5, 0, 0); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); sk.setPersistenceRequired(); sk.setNoAi(true); level.addFreshEntity(sk); sk.setTarget(c); hzMob = sk; } } // (held a second while he knows of it, then loosed: it spawned drawing on him, its first arrow 0.23 s after he first heard it, 6 -> 1, before any move of his; D2D 12-17)
                             }
                         }
                         if (t[0] > 10 && !c.isAlive()) { check(false, "hazard " + sn + ": he died (low " + hzLow + ")"); }
@@ -10174,8 +10174,8 @@ public final class ClaudeBodyTest {
                             case 485 -> { if (t[0] == 160) { boolean water = BlockPos.betweenClosedStream(me.offset(-3, -1, -3), me.offset(3, 2, 3)).anyMatch(p -> level.getFluidState(p).isSource()); check(hzLow >= 16 && c.inventory.count(x -> x.is(Items.WATER_BUCKET)) == 1 && !water, "fall: low " + hzLow + ", bucket " + c.inventory.count(x -> x.is(Items.WATER_BUCKET)) + ", water left " + water); pass(stage, t, "MLG, low " + hzLow); } }
                             case 486 -> { if (t[0] == 120) { check(hzLow >= 14, "ghast fireball: low " + hzLow); if (hzMob != null) hzMob.discard(); pass(stage, t, "fireball, low " + hzLow); } }
                             case 487 -> { if (t[0] == 100) { check(hzLow >= 12, "creeper: low " + hzLow); pass(stage, t, "creeper, low " + hzLow); } }
-                            case 488 -> { if (t[0] > 20 && hzMob instanceof net.minecraft.world.entity.LivingEntity sk && sk.isAlive() && !sk.hasLineOfSight(c)) hzFlag = true;
-                                if (t[0] == 200) { check(c.isAlive() && hzFlag, "under fire at 6: line of sight broken " + hzFlag + ", low " + hzLow); if (hzMob != null) hzMob.discard(); pass(stage, t, "out of its sight, low " + hzLow); } }
+                            case 488 -> { if (t[0] > 10 && t[0] <= 30 && hzMob != null) com.claudemod.entity.life.Perception.noteHeardTest(c, hzMob); if (t[0] == 30 && hzMob instanceof net.minecraft.world.entity.Mob sm) sm.setNoAi(false); if (t[0] > 20 && hzMob instanceof net.minecraft.world.entity.LivingEntity sk && sk.isAlive() && !sk.hasLineOfSight(c)) hzFlag = true;
+                                if (t[0] == 200) { check(c.isAlive() && hzFlag && hzLow > 4, "under fire at 6: line of sight broken " + hzFlag + ", low " + hzLow + " (a skeleton he knows of drawing on him at 6 HP with no armor: never down to danger.min_hp_left, 4; D2D 12-17, the user's near-death ruling)"); if (hzMob != null) hzMob.discard(); pass(stage, t, "out of its sight, low " + hzLow); } }
                         }
                     }
                     case 473 -> { // say-do: an acknowledgment isn't an order; a rule ahead of their order is said up front and once while held; a failed report never claims success
@@ -11456,6 +11456,7 @@ public final class ClaudeBodyTest {
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);
+            case 2628: return PathStages.run(stage, t, c, h, level, mock);
             case 2627: return PathStages.run(stage, t, c, h, level, mock);
             case 2623: return PathStages.run(stage, t, c, h, level, mock);
             case 2624: return PathStages.run(stage, t, c, h, level, mock);

@@ -22,6 +22,7 @@ final class PathStages {
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
             case 2590: return st2590(stage, t, c, h, level, mock);
+            case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
             case 2604: return st2604(stage, t, c, h, level, mock);
             case 2603: return st2603(stage, t, c, h, level, mock);
@@ -409,6 +410,41 @@ final class PathStages {
         check(said.contains("4 on him") && hp >= 0, "setup: the four not priced together: " + how);
         check(said.contains("counted Witch"), "the witch killed last, her throws over the whole fight (~" + hp + " HP of hits): " + how);
         check(said.startsWith("fight"), "the fight with the witch first not priced under the run: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.Mob s2609Z, s2609C; private static int s2609Fled, s2609From;
+    /** Stage 2609 (D2D 12-17, rehearsal s1-2812 on 28129b98, wip/reh-s1-2812.log 15:39:44, under the ground at night: "fight.flee (2 on him (Zombie 6 (asked for), Creeper 8 ...), health 20, armor 8, underground): fight ~40 s (6 swings, ~1 HP of hits); run ~284 s: fight", then 0.45 s on "a creeper close while he fights something else: away from the creeper first, the fight waits" and a 2.8 s run, at its end "the fight ... is the better way again" with all three, 20 -> 13). The fight's price had the creeper in it; a rule ran him off it anyway. Here: a zombie on him, fought, a creeper 5.5 off in sight and not lit, 20 HP, armor 8, a diamond sword and the shield: no run off the fight while the creeper's unlit and the fight's price holds. */
+    static boolean st2609(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57200, 80, 49400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (var m : new net.minecraft.world.entity.Mob[] {s2609Z, s2609C}) if (m != null) m.discard(); s2609Z = s2609C = null; s2609Fled = -1; s2609From = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2609Z && m != s2609C)) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -1, -12), o.offset(12, 4, 12))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); // (armor 8, as live)
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.setYRot(-90); c.setYHeadRot(-90); // (facing east: both in sight)
+            return true; }
+        if (t[0] == 30) {
+            s2609Z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); s2609Z.moveTo(o.getX() + 2.5, o.getY(), o.getZ() + 0.5, 90, 0); s2609Z.setNoAi(true); s2609Z.setPersistenceRequired(); level.addFreshEntity(s2609Z); s2609Z.setTarget(c);
+            s2609Z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(80); s2609Z.setHealth(80); com.claudemod.entity.life.Perception.noteHeardTest(c, s2609Z); // (a fight that lasts: live it was still on when the creeper came)
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.urgentAttacker = s2609Z.getUUID(); return true; } // (the zombie's hit: he squares up to it)
+        if (t[0] == 50) { // a second into the fight, as live (fighting back 15:39:44.165, the creeper rule at .613): the creeper 5.5 off in sight, not lit
+            s2609C = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2609C.moveTo(o.getX() + 5.5, o.getY(), o.getZ() + 1.5, 90, 0); s2609C.setNoAi(true); s2609C.setPersistenceRequired(); level.addFreshEntity(s2609C); s2609C.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, s2609C);
+            s2609From = t[0]; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2609: the creeper in at {} s of the fight, him doing {}", (t[0] - 30) / 20.0, c.currentTask); return true; }
+        if (s2609From < 0) return true;
+        if (s2609Fled < 0 && c.currentTask instanceof com.claudemod.entity.life.Task.Flee) s2609Fled = t[0];
+        boolean zUp = s2609Z != null && s2609Z.isAlive();
+        if (zUp && s2609Fled < 0 && t[0] - s2609From < 20 * 8) return true;
+        String how = (t[0] - s2609From) / 20.0 + " s from the creeper coming, the zombie " + (zUp ? "up" : "dead") + ", " + (s2609Fled < 0 ? "no run" : "a run at " + (s2609Fled - s2609From) / 20.0 + " s") + ", doing " + c.currentTask + "; " + com.claudemod.entity.life.MindLog.lastAbout("creeper") + " | " + com.claudemod.entity.life.MindLog.lastAbout("[Claude decide] fight.flee");
+        for (var m : new net.minecraft.world.entity.Mob[] {s2609Z, s2609C}) if (m != null) m.discard(); s2609Z = s2609C = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -1, -12), o.offset(12, 4, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(s2609Fled < 0, "off the fight he chose for a creeper that wasn't lit: " + how);
+        check(how.contains("doing Attack") || s2609Fled >= 0 || !zUp, "setup: not in the zombie's fight when the creeper came: " + how);
         pass(stage, t, how); return true;
     }
     /** Stage 2579 (rehearsal s1-8bb4 on 8bb45866 05:27:13-40, the waterfall at 580, 13..20, -241: his way up the fall, then "Place 580, 19, -242", a flat bridge beside the column with only water under his feet and no block round the cell: "couldn't place at 580, 19, -242: nothing to place it against", NO_FACE; D2D 12-17). The planner's flat put took "the block he stands on" as its face, and swimming he stands on nothing. Here: him at the top of a water column walled in glass on three sides, his goal over a 2-wide gap on a stone ledge; every put in his plan has a real face: a solid block beside it in the world, or a put of the plan's own before it. */

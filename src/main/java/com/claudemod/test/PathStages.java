@@ -30,6 +30,7 @@ final class PathStages {
             case 2628: return st2628(stage, t, c, h, level, mock);
             case 2638: return st2638(stage, t, c, h, level, mock);
             case 2640: return st2640(stage, t, c, h, level, mock);
+            case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
@@ -598,6 +599,37 @@ final class PathStages {
             check(r2.startsWith("fighting") && onIt, "the piglin alone in his chestplate and no fight for it: " + how);
             pass(stage, t, how); }
         return true;
+    }
+    private static net.minecraft.world.entity.Mob s2642Z; private static int s2642First, s2642Dropped, s2642Armed;
+    /** Stage 2642 (D2D 12-18, rehearsal s1-d732 on d7328414, wip/reh-s1-d732.log 00:49:41-43: "fighting back: Spider" armed at 41.467, the next tick he was on his dig again, and the Spider's bite 15 ticks on: "hit by the Spider again 15 ticks after squaring up to it, doing Break: no new fight armed this tick", 3 bites in 2.4 s before his first fight move). On a walk, a zombie bites him and its fight is armed; that fight dropped (as the live one ended, why still for its log line to prove), the zombie bites again 12 ticks later: its fight armed again at once, not his walk on for the rest of 20 ticks. */
+    static boolean st2642(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61800, 100, 54000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2642Z != null) s2642Z.discard(); s2642Z = null; s2642First = s2642Dropped = s2642Armed = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2642Z)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(50, 6, 8))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            var z = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() - 0.7, o.getY(), o.getZ() + 0.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); z.setInvulnerable(true); level.addFreshEntity(z); s2642Z = z; return true; }
+        if (t[0] == 20) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(45, 0, 0), 1.0)); } /* (his walk) */
+        var z = s2642Z; if (z == null) return true;
+        if (t[0] >= 40) { z.moveTo(c.getX() - 1.2, c.getY(), c.getZ(), 0, 0); z.setTarget(c); } else z.moveTo(o.getX() - 40.5, o.getY() + 30, o.getZ() + 0.5, 0, 0); /* (out of his ken till its first bite, on him from then on) */
+        boolean onZ = c.currentTask instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(z.getUUID());
+        if (t[0] == 40) { c.setHealth(20); c.hurt(level.damageSources().mobAttack(z), 1f); } /* (the first bite) */
+        if (s2642First < 0 && t[0] > 40 && onZ) s2642First = t[0];
+        if (s2642First > 0 && t[0] == s2642First + 1) c.dropCurrent = true; /* (its fight dropped) */
+        if (s2642First > 0 && s2642Dropped < 0 && t[0] > s2642First + 1 && c.currentTask instanceof com.claudemod.entity.life.Task.GoTo) s2642Dropped = t[0];
+        if (s2642First > 0 && t[0] == s2642First + 12) { c.invulnerableTime = 0; c.setHealth(20); c.hurt(level.damageSources().mobAttack(z), 1f); } /* (its next bite, 12 ticks after the fight was armed) */
+        if (s2642First > 0 && t[0] > s2642First + 12 && s2642Armed < 0 && onZ) s2642Armed = t[0] - s2642First - 12;
+        if (s2642Armed < 0 && (s2642First < 0 ? t[0] < 80 : t[0] < s2642First + 19)) return true;
+        String how = "the first bite's fight armed " + (s2642First < 0 ? "never" : (s2642First - 40) + " tick(s) after it") + ", dropped " + (s2642Dropped < 0 ? "never" : "at once, his walk on") + "; the next bite 12 ticks after the fight was armed: " + (s2642Armed < 0 ? "no fight armed in the 6 ticks after it, doing " + c.currentTask : "its fight armed " + s2642Armed + " tick(s) after it");
+        z.discard(); s2642Z = null; c.tasks.clear(); c.work.forgetFight(); c.urgentAttacker = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(50, 6, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(s2642First > 0 && s2642Dropped > 0, "setup: " + how);
+        check(s2642Armed >= 0, "bitten 12 ticks after a fight on it was armed and dropped, the guard against re-arming it kept him on his walk: " + how);
+        pass(stage, t, how); return true;
     }
     /** Stage 2640 (D2D 12-18, rehearsal s1-d732 on d7328414, wip/reh-s1-d732.log 00:45:49-00:46:07: stepped off at 578, 73, -243 and fell 4 into his own shaft past its mouth; "to 578, 67, -241 (1 blocks off): 3 legs, over the land to his own way down at 578, 74, -243, 3 cells of his trail down to it", the mouth above him, and the walk's made way dug a staircase up to it, 14 cells of hillside; then he leapt back down the same shaft). His own way down: a mouth on the land, a shaft 10 down, a stair on 20 to a spot 30 down; him at the shaft's foot: the way on is his trail from there, never up to its mouth. */
     static boolean st2640(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

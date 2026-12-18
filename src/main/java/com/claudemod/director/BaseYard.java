@@ -370,9 +370,11 @@ public final class BaseYard {
         if (Decide.choose(g, "yard.leaving", "setting off for " + dest.toShortString() + " from his yard", true, List.of(fix, later)) != fix) { leftYardHold.put(g.getUUID(), Map.entry(dest.immutable(), g.tickCount + 20 * (int) Weights.w("yard.leave_hold_s", 120))); leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; }
         List<Task> dirt = dirtFromChest(g, level, by.size(), run);
         if (!dirt.isEmpty()) { inFront(g, () -> { for (Task k : dirt) g.tasks.add(k); return dirt.size(); }); leftYardAt.put(g.getUUID(), g.tickCount + 20); return true; } // (his chest's dirt in his pack first, then this look again with it on him)
-        int can = fillHoles(g, level, by, true); if (can == 0) { leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; } // (nothing on him fills them: they wait)
-        g.tasks.removeIf(k -> k instanceof Task.Break b0 && by.contains(b0.pos())); // (the fill has those cells now: a take-up of his queued behind his walk would dig the ground back out)
-        boolean set = inFront(g, () -> fillHoles(g, level, by, false)) > 0;
+        int can = fillHoles(g, level, by, true, (int) Weights.w("yard.leave_fill_max", 48)); if (can == 0) { leftYardAt.put(g.getUUID(), g.tickCount + 20 * 30); return false; } // (nothing on him fills them: they wait)
+        g.tasks.removeIf(k -> k instanceof Task.Break b0 && by.contains(b0.pos()) || k instanceof Task.GoTo go0 && by.contains(go0.pos())); // (the fill has those cells now: a take-up of his queued behind his walk would dig the ground back out, and a leg of his walk planned through a hole would stand in his fill, dug out to walk on: rehearsal s1-2812 15:33:40, 393, 68, -258; stage 2233)
+        Task stale = g.currentTask instanceof Task.GoTo c0 && by.contains(c0.pos()) ? g.currentTask : null;
+        boolean set = inFront(g, () -> fillHoles(g, level, by, false, (int) Weights.w("yard.leave_fill_max", 48))) > 0; // (all of it in one go: 16 a round had him off and back for the rest, his walk dropped and its route expanded again each time)
+        if (stale != null) g.tasks.removeIf(k -> k == stale);
         if (set) ClaudeMod.LOGGER.info("[Claude life] setting off for {} from his yard: {} of the {} hole cell(s) by his house filled first ({}) (BaseYard.leavingYard)", dest.toShortString(), can, by.size(), by.get(0).toShortString());
         leftYardAt.put(g.getUUID(), g.tickCount + (set ? 20 : 20 * 30)); // (a fill set going: its own puts at the head of his queue hold the next look till it's done)
         return set;
@@ -400,8 +402,9 @@ public final class BaseYard {
     }
     /** The holes in his yard filled, bottom up, with what the ground round them is (dirt for a grass yard), from what he carries; a torch or flower in one comes out first. */
     static boolean fillHoles(ClaudeEntity g, ServerLevel level, List<BlockPos> holes) { return fillHoles(g, level, holes, false) > 0; }
+    static int fillHoles(ClaudeEntity g, ServerLevel level, List<BlockPos> holes, boolean dry) { return fillHoles(g, level, holes, dry, 16); }
     /** dry: nothing queued, only how many cells he'd fill now with what's on him (his price on leaving). Else what it set going. */
-    static int fillHoles(ClaudeEntity g, ServerLevel level, List<BlockPos> holes, boolean dry) {
+    static int fillHoles(ClaudeEntity g, ServerLevel level, List<BlockPos> holes, boolean dry, int most) {
         if (holes.isEmpty()) return 0;
         List<BlockPos> l = new ArrayList<>(holes); BlockPos me = g.blockPosition(); Set<BlockPos> inL = new HashSet<>(l); java.util.function.Predicate<BlockPos> overHollow = p -> !inL.contains(p.below()) && level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty();
         l.sort(Comparator.comparingInt((BlockPos p) -> overHollow.test(p) ? 0 : 1).thenComparingDouble((BlockPos p) -> (overHollow.test(p) ? -1 : 1) * ((double) (p.getX() - me.getX()) * (p.getX() - me.getX()) + (double) (p.getZ() - me.getZ()) * (p.getZ() - me.getZ()))).thenComparingLong(p -> BlockPos.asLong(p.getX(), 0, p.getZ())).thenComparingInt(BlockPos::getY)); // column by column, each bottom up: a cell that doesn't go in drops the ones over it with it (WorkGoal.dropStepsOn), never a block over a hole left under it (2158, 2171); a cover over a hollow first, all of it, from its far end toward him: it has no floor to go on, only a side face, the one his last put made on the far side, seen from his side (nearest first, the cell by his door went in with its neighbours still open, every face turned from him: Day to Day 12-17, stage 2213) (the last of a trench by his wall, its neighbours full, was a 1x1 over air with no face in sight from the rim: stage 2211)
@@ -409,7 +412,7 @@ public final class BaseYard {
         List<BlockPos> brk = new ArrayList<>(); for (BlockPos p : l) { BlockState now = level.getBlockState(p); if (!now.isAir() && !now.canBeReplaced() && !p.equals(me.below()) && inL.contains(p.below())) brk.add(p); } // a block standing over a cell to fill comes out first, top down, then the fill bottom up (a block of his over a pit: the cell under it was filled first, its face out of sight under it, the block over air for good; rehearsal 091b9554 12-16, 389, 68, -258)
         brk.sort(Comparator.comparingInt((BlockPos p) -> -p.getY())); if (!dry) { for (BlockPos p : brk) g.tasks.add(new Task.Break(p)); if (!brk.isEmpty()) g.tasks.add(new Task.Pickup(20)); }
         for (BlockPos p : l) {
-            if (n >= 16) break;
+            if (n >= most) break;
             String why = p.equals(me) || p.equals(me.above()) ? "he stands there" : g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.PLACE, p, g.tickCount, 20 * 60) ? "its place failed under a minute ago" : com.claudemod.entity.life.Watchdog.off(g, new Task.Place(p, Items.DIRT)) ? "written off" : null;
             if (why != null) { skip.add(p.toShortString() + " (" + why + ")"); capped.add(BlockPos.asLong(p.getX(), 0, p.getZ())); continue; }
             BlockState like = Blocks.DIRT.defaultBlockState(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockState n0 = level.getBlockState(p.relative(d)); if (ground(n0)) { like = n0; break; } } // (as the ground beside it: dirt in a grass yard, never the stone at a pit's floor)

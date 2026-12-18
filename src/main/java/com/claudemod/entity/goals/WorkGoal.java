@@ -7045,14 +7045,16 @@ public class WorkGoal extends Goal {
         if (hp0 == null || !hp0.canReach() || walksPast(hp0, mobs) != null) return false;
         setEscape("hide", hide, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: out of the shooters' sight at {} ({} off on foot), held there, from {} (WorkGoal.pickEscape)", hide.toShortString(), hp0.getNodeCount(), from); return true;
     }
-    private int houseCoverSaid = -100000;
+    private int houseCoverSaid = -100000, houseNoSaid = -100000;
+    private BlockPos houseNo(String why) { if (g.tickCount - houseNoSaid > 100) { houseNoSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his house no cover from here: {} (WorkGoal.houseCover)", why); } return null; }
     /** In his yard (12 round his house, its shell up): a cell inside it 2 or 3 in from his door and 1 aside, out of the doorway's line, if he gets in without walking past them and it's priced over the cover he'd make out here (a hole or a tower in his yard, put back after); null else. Its walls and roof are his cover (rehearsal s1-2812 15:28:35: a skeleton by his house, "two down and a lid" dug in his yard 10 off his door). */
     private BlockPos houseCover(ServerLevel lv, BlockPos feet, java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
         var h = g.house; if (h == null || lv.dimension() != net.minecraft.world.level.Level.OVERWORLD || h.offBox(feet) > 12 || !h.shellStands(lv)) return null;
         BlockPos d = h.doorCell(), in = null; var f = h.facing;
         for (int k = 2; k <= 3 && in == null; k++) for (Direction s : new Direction[] {f.getClockWise(), f.getCounterClockWise()}) { BlockPos q = d.relative(f.getOpposite(), k).relative(s); if (in == null && h.roleAt(q) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && standable(lv, q)) in = q.immutable(); }
-        if (in == null) return null; if (h.roleAt(feet) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) return in;
-        var p = g.getNavigation().createPath(in, 0); if (p == null || !p.canReach() || walksPast(p, mobs) != null) return null;
+        if (in == null) return houseNo("no cell inside it 2-3 in from his door to hold in"); if (h.roleAt(feet) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) return in;
+        var p = g.getNavigation().createPath(in, 0); if (p == null || !p.canReach()) return houseNo("no walk from " + feet.toShortString() + " in by his door to " + in.toShortString());
+        java.util.List<net.minecraft.world.entity.Mob> hit = new java.util.ArrayList<>(); for (var m : mobs) if (!shoots(m)) hit.add(m); var past = walksPast(p, hit); if (past != null) return houseNo("his way in walks past the " + past.getType().getDescription().getString() + " " + (int) past.distanceTo(g) + " off"); // (a shooter's arrows are on him in or out: only a hitter's reach bars the way; rehearsal s1-2812 15:23:16, the skeleton on the pit's rim barred his way in, and he dug in in his yard's pit; stage 2232)
         var house = com.claudemod.entity.life.Decide.Option.of("into his house", p.getNodeCount() / com.claudemod.entity.life.Decide.sprint() + w("cover.house_door_s", 1), p.getNodeCount() + " off on foot, in by his door to " + in.toShortString());
         var here = com.claudemod.entity.life.Decide.Option.of("cover out here", w("cover.build_s", 4) + 2 * w("route.yard_dig_s", 6), "a hole or a tower in his yard, put back after");
         boolean say = g.tickCount - houseCoverSaid > 100; if (say) houseCoverSaid = g.tickCount;

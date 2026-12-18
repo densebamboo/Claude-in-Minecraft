@@ -46,6 +46,8 @@ final class HouseStages {
             case 2229: return st2229(stage, t, c, h, level, mock);
             case 2230: return st2230(stage, t, c, h, level, mock);
             case 2231: return st2231(stage, t, c, h, level, mock);
+            case 2232: return st2232(stage, t, c, h, level, mock);
+            case 2233: return st2233(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -204,6 +206,63 @@ final class HouseStages {
     }
     private static BlockPos s2175Dug; private static boolean s2175Seen;
     /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    // ---- stages 2232, 2233 (rehearsal s1-2812 12-17) ----
+    private static final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> s2232Yard = new java.util.HashMap<>(); private static net.minecraft.world.entity.monster.Skeleton s2232Skel;
+    /** Stage 2232 (rehearsal s1-2812 12-17, 15:23:16: off a spider and a skeleton by his house at night, "escape: out of the shooters' sight at 397, 65, -251" in the pit 5 east of his house, then "two down and a lid" dug into its floor, held 136 s, left open): his house, a pit 3 deep 3 east of it with a step out on its far side, him on its floor unarmed with blocks on him, a skeleton on its north rim. His house is his cover from here too: out and in by his door, the pit as it was. */
+    static boolean st2232(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48900, 140, 41000);
+        if (t[0] % 20 != 0 || t[0] < 12) s215Tick(t, c, level, mock, o); // (its mob sweep spares his skeleton)
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+            int[] b = hb.box(); int ex = b[2], gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = ex + 3; x <= ex + 7; x++) for (int z = z0 - 2; z <= z0 + 2; z++) for (int y = gy - 2; y <= gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); // (a pit 3 deep, 5 across, his yard's)
+            level.setBlock(new BlockPos(ex + 7, gy - 2, z0), Blocks.DIRT.defaultBlockState(), 2 | 16); level.setBlock(new BlockPos(ex + 7, gy - 1, z0 + 1), Blocks.DIRT.defaultBlockState(), 2 | 16); level.setBlock(new BlockPos(ex + 7, gy - 2, z0 + 1), Blocks.DIRT.defaultBlockState(), 2 | 16); // (its way out: steps up its far side)
+            BlockPos at = new BlockPos(ex + 5, gy - 2, z0), sk = new BlockPos(ex + 5, o.getY(), z0 - 6);
+            s2232Yard.clear(); for (BlockPos q : BlockPos.betweenClosed(ex + 1, gy - 6, z0 - 5, ex + 10, gy + 4, z0 + 5)) if (!hb.touches(q)) s2232Yard.put(q.immutable(), level.getBlockState(q).getBlock());
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.setHealth(20);
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear();
+            c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2232Skel = net.minecraft.world.entity.EntityType.SKELETON.create(level); s2232Skel.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); s2232Skel.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+            s2232Skel.moveTo(sk.getX() + 0.5, sk.getY(), sk.getZ() + 0.5, 0f, 0f); level.addFreshEntity(s2232Skel); s2232Skel.setTarget(c);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2232: {}, a pit {}..{} 3 deep, him on its floor at {} unarmed, a skeleton at {}", hb, new BlockPos(ex + 3, gy - 2, z0 - 2).toShortString(), new BlockPos(ex + 7, gy, z0 + 2).toShortString(), at.toShortString(), sk.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2232Skel == null || t[0] % 5 != 0) return true;
+        c.setHealth(Math.max(c.getHealth(), 12)); if (s2232Skel.isAlive()) s2232Skel.setTarget(c);
+        for (var e : s2232Yard.entrySet()) if (level.getBlockState(e.getKey()).getBlock() != e.getValue()) { s2232Skel.discard(); check(false, "his yard's " + e.getValue().getName().getString() + " at " + e.getKey().toShortString() + " is " + level.getBlockState(e.getKey()).getBlock().getName().getString() + " now: cover made in his yard's pit with his house right there (him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + "); last: " + c.lastSkillLine); return true; }
+        if (c.house != null && c.house.roleAt(c.blockPosition()) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) { s2232Skel.discard(); pass(stage, t, "out of his yard's pit and in his house at " + c.blockPosition().toShortString() + " from the skeleton, the pit as it was (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 25) { s2232Skel.discard(); check(false, "25 s and not in his house: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine); }
+        return true;
+    }
+
+    private static final java.util.List<BlockPos> s2233Holes = new java.util.ArrayList<>(); private static final java.util.Set<BlockPos> s2233Filled = new java.util.HashSet<>(); private static int s2233Ex;
+    /** Stage 2233 (rehearsal s1-2812 12-17, 15:33:30-15:34:57: off for #7 with 30 holes by his house, "16 of the 30 ... filled first", then his walk's first leg, planned through the holes, at 393, 68, -258: "Dirt in the leg's cell: breaking it and walking on", his fill dug out, more grass dug; a second round, the dirt fetched again (REPEAT_FETCH), spins, a walk 10 out and back, his route to #7 expanded 3 times in 34 s): his house, a trench along its east wall and on past it (20 cells), dirt and food on him, by day, his walk off queued with its first leg in the trench. All of it filled in one go before he's off, none of it dug back out by his walk. */
+    static boolean st2233(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49000, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2233Ex = b[2]; int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = z0 - 3; z <= z0 + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); } // (his way on out past the platform)
+            s2233Holes.clear(); s2233Filled.clear(); for (int z = b[1] - 3; z <= b[3] + 3; z++) { BlockPos q = new BlockPos(b[2] + 2, gy, z); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2233Holes.add(q); } // (a trench along his east wall and on past it, 20 cells: more than a round of 16)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.commandActive = false;
+            c.teleportTo(level, b[2] + 5.5, o.getY(), z0 + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 2, gy, z0), 0.9)); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), z0), 1.5)); // (his route's first leg planned through the trench, as the run's to #7)
+            ClaudeMod.LOGGER.info("[Claude test] stage 2233: {}, a trench of {} cells at x {}, him at {} with 64 dirt, off to {} by a leg at {}", hb, s2233Holes.size(), b[2] + 2, c.blockPosition().toShortString(), new BlockPos(b[2] + 34, o.getY(), z0).toShortString(), new BlockPos(b[2] + 2, gy, z0).toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2233Holes.isEmpty()) return true;
+        int open = 0; for (BlockPos q : s2233Holes) { boolean solid = !level.getBlockState(q).canBeReplaced(); if (solid) s2233Filled.add(q); else { open++; if (s2233Filled.contains(q)) { check(false, "his fill at " + q.toShortString() + " dug back out (him at " + c.blockPosition().toShortString() + ", doing " + c.currentTask + ", tasks " + c.tasks + "); last: " + c.lastSkillLine); return true; } } }
+        if (t[0] % 5 != 0) return true;
+        if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
     // ---- stages 2230, 2231 (rehearsal s1-2812 12-17) ----
     private static BlockPos s2230Top;
     /** Stage 2230 (rehearsal s1-2812 12-17, 15:28:35-40: "he dug Grass Block at 399, 70, -261 in his yard (by WorkGoal.queueCover)", the hole's way out a pillar, cobblestone up it: 399, 68-70, -261 cobble, its top in the grass, off his list as filled): his house, a column of his yard dug (grass, dirt) and stood back up in cobblestone, on his list; dirt on him. His yard's tidy puts dirt back at its face. */

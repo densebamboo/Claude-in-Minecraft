@@ -1686,9 +1686,13 @@ public final class ClaudeLife {
         if (herd == null) return;
         BlockPos at = herd.get(0).blockPosition(), old = animalsSeen().get(g.getUUID());
         if (old != null && old.distSqr(at) <= 16 * 16) return;
-        animalsSeen().put(g.getUUID(), at.immutable());
+        animalsSeen().put(g.getUUID(), at.immutable()); animalsKind().put(g.getUUID(), new Object[] {herd.get(0).getType(), herd.size()}); // (what they were, how many: 2 rabbits priced as 3 cooked beef sent him 71 back and up top for nothing, rehearsal s1-595a 08:54:11; stage 2664)
         ClaudeMod.LOGGER.info("[Claude life] {} {}(s) seen at {}, {} off: he knows where animals are (ClaudeLife.noteAnimals)", herd.size(), BuiltInRegistries.ENTITY_TYPE.getKey(herd.get(0).getType()).getPath(), at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())));
     }
+    private static java.util.Map<java.util.UUID, Object[]> animalsKind; // (static: fields added live start null)
+    private static java.util.Map<java.util.UUID, Object[]> animalsKind() { if (animalsKind == null) animalsKind = new java.util.HashMap<>(); return animalsKind; }
+    /** The herd he saw last: {its EntityType, how many}, or null. */
+    public static Object[] knownAnimalsKind(ClaudeEntity g) { return animalsKind().get(g.getUUID()); }
     private static java.util.Map<java.util.UUID, BlockPos> animalsSeen() { if (animalsSeen == null) animalsSeen = new java.util.HashMap<>(); return animalsSeen; }
     private static java.util.Map<java.util.UUID, Integer> animalsTripTick; // when he last set off for that spot
     private static java.util.Map<java.util.UUID, Integer> animalsTripTick() { if (animalsTripTick == null) animalsTripTick = new java.util.HashMap<>(); return animalsTripTick; }
@@ -3677,7 +3681,7 @@ public final class ClaudeLife {
                 }
                 boolean hasFuel = !g.inventory.find(t -> (t.is(Items.COAL) || t.is(Items.CHARCOAL) || t.is(ItemTags.LOGS) || t.is(ItemTags.PLANKS) || t.is(Items.STICK)) && !t.is(ItemTags.NON_FLAMMABLE_WOOD)).isEmpty() /* ponytail: crimson/warped wood is no fuel */;
                 if (!hasFuel && g.inventory.count(t -> t.is(ItemTags.NON_FLAMMABLE_WOOD)) > 0) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", "stick", Math.min(64, Math.max(4, g.inventory.count(t -> t.is(input)) * 2)))); return "no fuel but nether wood: sticks out of it first (they burn, the wood doesn't)"; } // the user 16:50
-                if (!hasFuel) return "failed: no fuel (coal, charcoal, logs or planks)";
+                if (!hasFuel) return fuelFromChests(g, level, st);
                 // no coal: a few logs into charcoal first (8 items a piece, against 1.5 for a log burnt as is), then the real batch
                 if (input == Items.RAW_IRON || input == Items.RAW_GOLD || input == Items.RAW_COPPER) { // far from all his furnaces: the raws ride home (live 12:06 World 15: 9 raw iron, a furnace's cobble dug out of a hole 165 from his nook's 6)
                     BlockPos homeF = rawRidesHome(g, level);
@@ -15113,6 +15117,19 @@ public final class ClaudeLife {
         var r = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(raw)), level);
         if (r.isEmpty()) return null; ItemStack out = r.get().value().getResultItem(level.registryAccess());
         return out.get(net.minecraft.core.component.DataComponents.FOOD) != null ? out.getItem() : null;
+    }
+    /** No fuel on him and some in his chests (the plan counted it: "fetching from my chests: 2 spruce_log at 384, 69, -250, 4 blocks off"): that fetched first, then the smelt again; with none in his chests (or fetched once already), the smelt's failure line. (One call in runSkill0: the method is at its size limit.) "smelt cooked_salmon x2 -> failed: no fuel" three times with logs in his chest 4 off, off with 0 meals, rehearsal s1-595a 08:50:39; stage 2663. */
+    static String fuelFromChests(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        if (st.where() != null && st.where().startsWith("fuelfetched")) return "failed: no fuel (coal, charcoal, logs or planks)";
+        java.util.function.Predicate<ItemStack> fuel = s -> (s.is(Items.COAL) || s.is(Items.CHARCOAL) || s.is(ItemTags.LOGS) || s.is(ItemTags.PLANKS)) && !s.is(ItemTags.NON_FLAMMABLE_WOOD);
+        for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, fuel)) {
+            if (!com.claudemod.entity.life.BaseChoice.mayTake(g, sp.pos(), sp.item())) continue;
+            int take = Math.min(sp.count(), Math.max(2, (int) Math.ceil(st.count() / 1.5)));
+            g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target(), st.count(), "fuelfetched")); g.skillQueue.addFirst(new Skills.Step("take_from_chest", Crafting.name(sp.item()), take));
+            ClaudeMod.LOGGER.info("[Claude smelt] no fuel on him: {} {} from his chest at {} ({} off) first, then the smelt (ClaudeLife.fuelFromChests)", take, Crafting.name(sp.item()), sp.pos().toShortString(), sp.dist());
+            return "no fuel on me: " + take + " " + Crafting.name(sp.item()) + " from my chest at " + sp.pos().toShortString() + " first, then the " + st.target();
+        }
+        return "failed: no fuel (coal, charcoal, logs or planks)";
     }
     /** The food's one stop, before the walk to the furnace: raw food in his chests near him (smelt.raw_chest_blocks by his way, 16) comes along, once a step. Null: none to fetch. (Out of runSkill0: at the method size limit.) */
     static String rawFoodFromChests(ClaudeEntity g, ServerLevel level, Skills.Step st, Item out) {

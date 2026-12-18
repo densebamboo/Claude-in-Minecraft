@@ -41,6 +41,8 @@ final class KitPlugStages {
             case 2651: return st2651(stage, t, c, h, level, mock);
             case 2653: case 2656: return st2653(stage, t, c, h, level, mock);
             case 2657: return st2657(stage, t, c, h, level, mock);
+            case 2664: return st2664(stage, t, c, h, level, mock);
+            case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
             case 2648: return st2648(stage, t, c, h, level, mock);
@@ -379,6 +381,50 @@ final class KitPlugStages {
         pass(stage, t, "dug out of the gravel, lowest " + low); return true;
     }
     private static float s2644Low = 20;
+    /** Stage 2663 (rehearsal s1-595a 08:49:56-08:50:40 on 595a6015: "obtain cooked_salmon x2 -> to get 2 cooked_salmon: collect salmon 2, smelt cooked_salmon 2 (fetching from my chests: 2 spruce_log at 384, 69, -250, 4 blocks off)", then "smelt cooked_salmon x2 -> failed: no fuel (coal, charcoal, logs or planks)" three times, and off on his run with 0 meals). Raw salmon on him, no fuel, 2 logs in his chest 4 off and his furnace by it: the salmon cooked. */
+    private static boolean st2663(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 6)), chest = me.offset(4, 0, 0), fur = me.offset(4, 0, 2);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; com.claudemod.entity.life.ChestLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.SALMON, 2)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(chest) instanceof net.minecraft.world.Container box) box.setItem(0, new ItemStack(Items.SPRUCE_LOG, 2));
+            level.setBlock(fur, Blocks.FURNACE.defaultBlockState(), 3); c.storageChests.clear(); c.storageChests.add(chest.immutable()); c.myStations.add(fur.immutable()); c.myStations.add(chest.immutable());
+            com.claudemod.entity.life.ChestLedger.look(c, level, chest); com.claudemod.entity.life.ChestLedger.look(c, level, fur);
+            return true;
+        }
+        if (t[0] == 20) { s2663Said = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "smelt", "cooked_salmon", 2); return true; }
+        if (t[0] < 20 + 20 * 40 && c.getInventory().countItem(Items.COOKED_SALMON) < 2) return true;
+        int cooked = c.getInventory().countItem(Items.COOKED_SALMON); String said = s2663Said;
+        level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3); level.setBlock(fur, Blocks.AIR.defaultBlockState(), 3); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); c.storageChests.clear(); c.myStations.clear(); com.claudemod.entity.life.ChestLedger.reset(c);
+        check(cooked >= 2, "2 raw salmon on him, no fuel, 2 logs in his chest 4 off: " + cooked + " cooked in 40 s (\"" + said + "\")");
+        pass(stage, t, cooked + " cooked salmon: " + said); return true;
+    }
+    private static String s2663Said;
+    /** Stage 2664 (rehearsal s1-595a 08:52:05-08:58:20 on 595a6015: "2 rabbit(s) seen at 540, 71, -218", then kit.food "the animals I saw at 540, 71, -218 ~165 s (2 of the herd seen there, 71 off) -> 3 cooked_beef": 71 back and up top, "collect beef x3 -> failed: no cow within 48", ~4 min of his run for nothing). The herd he saw last was 2 rabbits 70 off, his kit short of food: never cooked beef asked of them. */
+    private static boolean st2664(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 6));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(48), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getFoodData().setFoodLevel(6); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            var rb = EntityType.RABBIT.create(level); rb.moveTo(me.getX() + 3.5, me.getY(), me.getZ() + 0.5, 0, 0); var rb2 = EntityType.RABBIT.create(level); rb2.moveTo(me.getX() + 4.5, me.getY(), me.getZ() + 1.5, 0, 0); rb.setNoAi(true); rb2.setNoAi(true); level.addFreshEntity(rb); level.addFreshEntity(rb2);
+            return true;
+        }
+        if (t[0] >= 12 && t[0] < 50) { c.setYRot(-90); c.setYHeadRot(-90); c.setXRot(10); if (t[0] % 10 == 0) { com.claudemod.entity.life.Perception.lookNow(c); com.claudemod.director.ClaudeLife.noteAnimals(c, level); } return true; } // (he sees the 2 rabbits: the herd he knows of)
+        if (t[0] == 50) { for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.animal.Rabbit.class, new net.minecraft.world.phys.AABB(me).inflate(48))) e.discard(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5 - 70 + 70); c.teleportTo(me.getX() + 70.5, me.getY(), me.getZ() + 0.5); return true; } // (70 off them now, out of sight)
+        if (t[0] < 60) return true;
+        c.getInventory().add(new ItemStack(Items.COOKED_COD, 6)); c.tickCount += 100; var ask = com.claudemod.director.Kit.foodAsk(c); /* (past the ask's 2 s memo) */ BlockPos ka = com.claudemod.director.ClaudeLife.knownAnimals(c); // (6 cod on him: a few meals short, as live, the herd an option)
+        c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); c.getFoodData().setFoodLevel(20);
+        check(ka != null, "setup: the 2 rabbits not remembered");
+        String said = com.claudemod.director.Kit.foodSaidTest(c); int i0 = said.indexOf("the animals I saw"); String opt = i0 < 0 ? "(none)" : said.substring(i0, Math.min(said.length(), said.indexOf(";", i0) < 0 ? said.length() : said.indexOf(";", i0)));
+        check(!opt.matches("(?s).*the animals I saw at [^;]*~[0-9]+ s.*") || !said.contains("the animals I saw") || opt.contains(" out "), "the herd he saw was 2 rabbits 70 off: priced as meat to be had (" + opt + "; " + (said.length() > 200 ? said.substring(said.length() - 200) : said) + ")");
+        pass(stage, t, "the animals he saw: " + opt + " | " + (said.length() > 400 ? said.substring(0, 400) : said)); return true;
+    }
     /** Stage 2662 (rehearsal s1-595a 09:06:13 on 595a6015: pile C abandoned ("looked: worth ~4074 s, the run ~5710 s"), then "going to get my stuff back (41 stacks at 110, 37, 73), keeping it (4m39s left on them ...)": pile B's 36 stacks and C's, read as B's with C's younger clock; he went for C's things and B's diamond set and sword despawned on their own 2m00s). Two piles 20 apart, the younger given up: the older one's things are its own, never the other's. */
     private static boolean st2662(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pb = me.offset(2, 0, 2), pc = me.offset(12, 0, 12);

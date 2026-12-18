@@ -249,6 +249,33 @@ public class HouseBlueprint {
     }
     /** Its shell up but for a few blocks (a design grown since he built it: World 21's chimney carried up its roof on every load, its house work waiting on his piles; a creeper's bite): his house to its yard, its own upkeep mends the rest. Rehearsal 091b9554 12-16: shellStands false all run, his yard's upkeep and his fill on leaving off. */
     public boolean shellMostly(ServerLevel level) { int n = 0, wrong = 0; for (var e : cells().entrySet()) { Role r = e.getValue(); if (r == Role.POST || r == Role.WALL || r == Role.ROOF || r == Role.DOOR) { n++; if (!rightBlock(level, e.getKey(), r)) wrong++; } } return n > 0 && wrong <= Math.max(4, n / 10); }
+    private long coverAt = -1000; private String coverWhy; // (its last reading, a second old at most)
+    /**
+     * It shuts him in as it stands, short of its design or not: a door in its doorway, no way out of its rooms at their own heights
+     * but through a door (its walls round, its floor under: nothing that walks gets in), and a block over every room column (its
+     * roof over). His cover and his house; its upkeep mends the rest (a stair gone at its eave, over a wall, lets nothing in: World
+     * 21's front eave). Rehearsal s1-2a37 12-18: World 21's house, walls, roof and door up, read as a design all run (its
+     * chimney grown on load, short of it), "my own house out" at 06:35:32 and a nerd pole in his yard 4 from his door at 06:36:17.
+     */
+    public boolean coverStands(ServerLevel level) { return coverGap(level) == null; }
+    /** What keeps it from shutting him in as it stands (the door gone, the cell open to past its walls, under its floor or to the sky over a room), or null: it does. */
+    public String coverGap(ServerLevel level) {
+        if (level.getGameTime() - coverAt < 20) return coverWhy;
+        coverAt = level.getGameTime(); coverWhy = coverRead(level); return coverWhy;
+    }
+    private String coverRead(ServerLevel level) {
+        if (!(level.getBlockState(doorCell()).getBlock() instanceof DoorBlock)) return "no door in its doorway at " + doorCell().toShortString();
+        int[] b = box(); int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, top = Integer.MIN_VALUE; Deque<BlockPos> q = new ArrayDeque<>(); Set<BlockPos> seen = new HashSet<>(); Map<Long, Integer> cols = new HashMap<>();
+        for (var e : cells().entrySet()) { BlockPos p = e.getKey(); lo = Math.min(lo, p.getY()); hi = Math.max(hi, p.getY()); if (e.getValue() != Role.INTERIOR) continue; top = Math.max(top, p.getY()); cols.merge(BlockPos.asLong(p.getX(), 0, p.getZ()), p.getY(), Math::max); if (level.getBlockState(p).getCollisionShape(level, p).isEmpty() && seen.add(p)) q.add(p); }
+        if (q.isEmpty()) return "no open cell in its rooms";
+        while (!q.isEmpty()) { BlockPos p = q.poll();
+            for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (seen.contains(n) || n.getY() > top) continue; BlockState s = level.getBlockState(n); // (over its rooms: the roof's, below)
+                if (s.getBlock() instanceof DoorBlock || !s.getCollisionShape(level, n).isEmpty()) continue;
+                if (n.getX() < b[0] || n.getX() > b[2] || n.getZ() < b[1] || n.getZ() > b[3] || n.getY() < lo) return "open at " + p.toShortString() + " to " + n.toShortString() + ", past its walls or under its floor";
+                seen.add(n); q.add(n); } }
+        for (var c : cols.entrySet()) { int x = BlockPos.getX(c.getKey()), z = BlockPos.getZ(c.getKey()), y0 = c.getValue(); boolean over = false; for (int y = y0 + 1; y <= hi && !over; y++) { BlockPos r = new BlockPos(x, y, z); over = !level.getBlockState(r).getCollisionShape(level, r).isEmpty(); } if (!over) return "open to the sky over its room at " + x + ", " + y0 + ", " + z; } // (over each column of its rooms from that column's own top: World 21's ridge under its grown chimney's cells, stage 2247)
+        return null;
+    }
     public boolean shellStands(ServerLevel level) {
         for (var e : cells().entrySet()) { Role r = e.getValue(); if ((r == Role.POST || r == Role.WALL || r == Role.ROOF || r == Role.DOOR) && !rightBlock(level, e.getKey(), r)) return false; }
         return true;

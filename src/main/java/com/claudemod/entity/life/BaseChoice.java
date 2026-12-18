@@ -227,7 +227,7 @@ public final class BaseChoice {
         boolean stoneAge = g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.SwordItem && !x.is(Items.WOODEN_SWORD)) > 0 && Kit.food(g) >= 2;
         Integer failed = noSite.get(g.getUUID());
         HouseBlueprint h = g.house;
-        if (h != null && level.isLoaded(h.centre()) && h.complete(level)) opts.add(Decide.Option.of("my own house", "shared".equals(role) ? word : 0, "it stands at " + h.centre().toShortString() + ("shared".equals(role) ? "; they said we base together" : "")));
+        if (h != null && level.isLoaded(h.centre()) && (h.complete(level) || h.coverStands(level))) opts.add(Decide.Option.of("my own house", "shared".equals(role) ? word : 0, "it stands at " + h.centre().toShortString() + (h.complete(level) ? "" : ", walls, roof and door, short of its design: its upkeep mends the rest") + ("shared".equals(role) ? "; they said we base together" : ""))); // (a house that shuts him in is his house: World 21's, its chimney grown on load, was "my own house out (no stone sword ...)" all run, rehearsal s1-2a37 12-18; stage 2248)
         else if (!overworld) opts.add(Decide.Option.out("my own house", "not in the overworld"));
         else if (!stoneAge) opts.add(Decide.Option.out("my own house", "no stone sword and two meals yet: wood, food and stone tools come first"));
         else if (h == null && failed != null && g.tickCount - failed < 20 * w("base.no_site_wait_s", 1200)) opts.add(Decide.Option.out("my own house", "no flat spot for it near my mine at my last look, " + (g.tickCount - failed) / 20 + " s ago"));

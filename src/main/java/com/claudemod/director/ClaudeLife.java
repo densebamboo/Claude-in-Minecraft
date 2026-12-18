@@ -16907,8 +16907,16 @@ public final class ClaudeLife {
         if (unfit == null && g.work != null) { String off = g.work.breaksOff(prey); if (off != null) unfit = "the fight he'd break off at once: " + off; } // the fight on sight is the fight doAttack prices: one it breaks off is not started (death 496, live 03:28:23-49 11-14: "after it", 3 s on "breaking off the fight with the Witch (fight ~669 s, run ~263 s)", clear, "after it" again, four rounds in her potion range, 20 -> 7; stage 1341)
         if (onSightSaid == null) onSightSaid = new java.util.HashSet<>();
         if (unfit != null) { if (onSightSaid.add(prey.getUUID())) ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: let be, not fit for it ({}) (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd), unfit); return; }
+        String priced = g.work == null || Double.isNaN(g.work.lastFightS()) ? "no price" : "fight ~" + Math.round(g.work.lastFightS()) + " s: " + g.work.lastFightOdds();
+        if (g.work != null && prey.getTarget() == g && !com.claudemod.entity.goals.WorkGoal.shoots(prey) && !Double.isNaN(g.work.lastFightS())) { // one after him on foot comes to him: chasing it is the same fight and the walk out to it besides, into its first swing (rehearsal s1-2a37 06:35:20: at night by his base, "a Zombie 12 blocks off in sight: after it", its price never said, 20 -> 17; stage 2658)
+            double fightS = g.work.lastFightS(), walkS = Math.max(0, prey.distanceTo(g) - com.claudemod.entity.life.Weights.w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint();
+            var pick = com.claudemod.entity.life.Decide.choose(g, "clear.sight", prey.getType().getDescription().getString() + " " + (int) Math.sqrt(pd) + " off in sight and after him, health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(
+                com.claudemod.entity.life.Decide.Option.of("after it", walkS + fightS, "~" + Math.round(walkS) + " s out to it, then " + priced),
+                com.claudemod.entity.life.Decide.Option.of("let it come", fightS, "the same fight where he stands, his shield up for its first swing; on him, fight.flee prices it again (his house, if it stands by, its run's way in)")));
+            if (pick != null && !pick.name().equals("after it")) { if (onSightSaid.add(prey.getUUID())) ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight and after him: let it come (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd)); return; }
+        }
         g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Attack(prey.getUUID(), 300));
-        ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: after it (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd));
+        ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: after it ({}) (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd), priced);
     }
 
     private static String unfitForDrops(ClaudeEntity g, ServerLevel level) {

@@ -46,6 +46,7 @@ final class HouseStages {
             case 2229: return st2229(stage, t, c, h, level, mock);
             case 2230: return st2230(stage, t, c, h, level, mock);
             case 2231: return st2231(stage, t, c, h, level, mock);
+            case 2659: return st2659(stage, t, c, h, level, mock);
             case 2232: return st2232(stage, t, c, h, level, mock);
             case 2233: return st2233(stage, t, c, h, level, mock);
             case 2234: return st2234(stage, t, c, h, level, mock);
@@ -547,6 +548,36 @@ final class HouseStages {
         if (c.house != null && c.house.roleAt(c.blockPosition()) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) { s2231Skel.discard(); pass(stage, t, "in his house at " + c.blockPosition().toShortString() + " from the skeleton, his yard as it was (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 25) { s2231Skel.discard(); check(false, "25 s and not in his house: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine); }
         return true;
+    }
+
+    private static net.minecraft.world.entity.monster.Creeper s2659Cr; private static int s2659Pillar;
+    /** Stage 2659 (D2D 12-18, rehearsal s1-2a37 on 2a37adc3, wip/reh-s1-2a37.log 06:36:17-45: at night in his yard, 4 from his door, armor 6, no shield: "creeper 6 blocks off, no tunnel to shut it out of: 3 up out of its reach" twice, a nerd pole in his yard each time, the second's cobble left floating). His house, him 4 out in front of its door at night with a diamond sword and no shield, his bare creeper record as read live (blasted in 4 of 19, 20.3 HP), a creeper 6 further out after him: in by his door, no pillar in his yard. */
+    static boolean st2659(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49000, 140, 41000);
+        if (t[0] % 20 != 0 || t[0] < 12) s215Tick(t, c, level, mock, o); // (its mob sweep spares his creeper)
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+            var f = hb.facing; BlockPos d = hb.doorCell(), at = d.relative(f, 4), cr = d.relative(f, 10);
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.blastsForTest(c, false, 19, 4, 20.3); com.claudemod.entity.life.CombatLog.hitsForTest(c, "creeper|bare", 5, 83); /* (his record as the rehearsal read it) */
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); level.setDayTime(18000);
+            c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, f.toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2659Cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2659Cr.moveTo(cr.getX() + 0.5, cr.getY(), cr.getZ() + 0.5, f.getOpposite().toYRot(), 0f); s2659Cr.setNoAi(true); s2659Cr.setPersistenceRequired(); level.addFreshEntity(s2659Cr); s2659Cr.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2659Cr); s2659Pillar = 0;
+            ClaudeMod.LOGGER.info("[Claude test] stage 2659: {} facing {}, door {}, him at {} at night, a creeper at {}", hb, f.getName(), d.toShortString(), at.toShortString(), cr.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2659Cr == null) return true;
+        c.setHealth(Math.max(c.getHealth(), 12)); if (s2659Cr.isAlive()) { s2659Cr.setTarget(c); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.felt(c, s2659Cr); }
+        if (c.currentTask instanceof com.claudemod.entity.life.Task.Pillar) s2659Pillar++;
+        boolean in = c.house != null && c.house.roleAt(c.blockPosition()) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR;
+        if (!in && s2659Pillar == 0 && t[0] < 20 * 15) return true;
+        String how = (in ? "in his house at " + c.blockPosition().toShortString() : "not in his house, at " + c.blockPosition().toShortString()) + ", " + (s2659Pillar > 0 ? "a pillar up in his yard (" + s2659Pillar + " ticks of it)" : "no pillar") + " (" + t[0] + " ticks), doing " + c.currentTask;
+        s2659Cr.discard(); s2659Cr = null; com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); level.setDayTime(6000); c.tasks.clear(); c.currentTask = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(s2659Pillar == 0, "a creeper 6 off in his yard at night, his house 4 behind him: up a pillar in his yard: " + how);
+        check(in, "15 s with a creeper after him in his yard and not in his house: " + how);
+        pass(stage, t, how); return true;
     }
 
     // ---- stage 2229 (rehearsal s1-5c1c 12-17) ----

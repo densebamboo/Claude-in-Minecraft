@@ -34,6 +34,7 @@ final class PathStages {
             case 2647: return st2647(stage, t, c, h, level, mock);
             case 2649: return st2649(stage, t, c, h, level, mock);
             case 2654: return st2654(stage, t, c, h, level, mock);
+            case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
@@ -707,6 +708,22 @@ final class PathStages {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -8), o.offset(20, 12, 30))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(!after, "a fight on sight queued in front of the way out his cover chose: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2658 (D2D 12-18, rehearsal s1-2a37 on 2a37adc3, wip/reh-s1-2a37.log 06:35:20: at night by his base in armor 6, "a Zombie 12 blocks off in sight: after it (ClaudeLife.clearOnSight)", no price said, the zombie after him already (it hit him twice on his creeper run), 20 -> 17). Night, open ground, armor 6, a diamond sword and food, a zombie 12 off after him in sight: the reflex lets it come to him, the fight where he stands, never the walk out into its first swing. */
+    static boolean st2658(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 12000;
+            for (int x = 0; x <= 24; x++) for (int z = 0; z <= 24; z++) for (int y = 1; y <= 14; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), y == 1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+            BlockPos me = h.absolutePos(new BlockPos(6, 2, 12)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.dropCurrent = true;
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); level.setDayTime(18000); }
+        if (t[0] != 10) return true;
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 12));
+        var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(me.getX() + 12.5, me.getY(), me.getZ() + 0.5, 90, 0); z.setBaby(false); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); com.claudemod.entity.life.Perception.felt(c, z);
+        com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]);
+        boolean after = c.tasks.stream().anyMatch(x -> x instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(z.getUUID()));
+        String how = "night, armor " + c.getArmorValue() + ", a Zombie 12 off after him in sight: " + (after ? "after it on sight" : "let it come") + "; " + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("clear.sight"));
+        z.discard(); c.tasks.clear(); c.dropCurrent = true; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        check(!after, "walked out into the swing of a zombie on its way to him already: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2645Pos = -1; private static double s2645Top; private static String s2645Changed = "";

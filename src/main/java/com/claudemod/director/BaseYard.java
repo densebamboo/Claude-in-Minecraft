@@ -69,7 +69,7 @@ public final class BaseYard {
      * any goal, a timed dragon run's too, priced; never ahead of his things in a pile, at night out, or with mobs about. Whether he set off.
      */
     static boolean tidy(ClaudeEntity g, ServerLevel level, Walk w) {
-        var h = g.house; int scars = 0; for (BlockPos p : craters(g).keySet()) if (level.isLoaded(p) && h.offBox(p) <= Weights.w("base.crater_r", 32) && level.getBlockState(p).canBeReplaced()) scars++; // (as far out as a blast goes on his list: one 15 off his house counted only its cells inside 12, the rest left for good once those were in; rehearsal s1-904b 12-17)
+        var h = g.house; int scars = 0; for (var e : craters(g).entrySet()) { BlockPos p = e.getKey(); if (level.isLoaded(p) && h.offBox(p) <= Weights.w("base.crater_r", 32) && (level.getBlockState(p).canBeReplaced() || wrongFace(level, p, e.getValue()))) scars++; } // (as far out as a blast goes on his list: one 15 off his house counted only its cells inside 12, the rest left for good once those were in; rehearsal s1-904b 12-17)
         int fill = scars + w.holes().size(), take = w.strays().size() + w.litter().size(), st = w.stations().size(), n = fill + take + st;
         if (n == 0) return false;
         var pile = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath());
@@ -523,6 +523,12 @@ public final class BaseYard {
         for (Item i : like) if (g.inventory.count(s -> s.is(i)) > 0) return i;
         return null;
     }
+    /** p was ground of the dirt kind (grass, dirt) and shows another block at the face now, open over it: the climb out of his cover set cobblestone there (rehearsal s1-2812 15:28:40, 399, 68-70, -261, cobble in his grass yard). Its own kind goes back at the face; under it, any block is ground. */
+    static boolean wrongFace(ServerLevel level, BlockPos p, BlockState was) {
+        if (!was.is(BlockTags.DIRT) || !level.isLoaded(p)) return false;
+        BlockState now = level.getBlockState(p); if (now.canBeReplaced() || now.is(BlockTags.DIRT) || now.hasBlockEntity()) return false;
+        return level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty();
+    }
     private static boolean falls(Item i) { return i instanceof net.minecraft.world.item.BlockItem b && b.getBlock() instanceof net.minecraft.world.level.block.FallingBlock; }
 
     /** By one of his base's other points, and which (null: none): his mine's way in, or a portal of his in this world (his own, or one he has walked through), within base.point_r across: an underground portal's way down comes up over it (rehearsal s1-5c1c: #7 at -18, its shaft 3 off its column). shortcut: across only, its way down taken as near its column; a way down that comes up far off it needs its mouth on record. */
@@ -565,7 +571,7 @@ public final class BaseYard {
     /** orStone: a cell short of its own kind (dirt in a grass crater) takes the stone he carries: away from his house, a patch over a hole. */
     static boolean fillCraters(ClaudeEntity g, ServerLevel level, boolean orStone) {
         var m = craters(g); if (m.isEmpty()) return false;
-        m.entrySet().removeIf(e -> level.isLoaded(e.getKey()) && !level.getBlockState(e.getKey()).canBeReplaced()); // (filled: by him, by them, by anything)
+        m.entrySet().removeIf(e -> level.isLoaded(e.getKey()) && !level.getBlockState(e.getKey()).canBeReplaced() && !wrongFace(level, e.getKey(), e.getValue())); // (filled: by him, by them, by anything; a face of his grass yard showing another block stays, its own put back: rehearsal s1-2812)
         Vec3 eye = g.getEyePosition(); List<BlockPos> open = new ArrayList<>(); boolean seen = false;
         for (BlockPos p : m.keySet()) {
             if (!level.isLoaded(p) || p.distSqr(g.blockPosition()) > 32 * 32 || g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.PLACE, p, g.tickCount, 20 * 60)) continue;
@@ -583,6 +589,7 @@ public final class BaseYard {
             Item it = fillFor(g, m.get(p)); if (it == null && orStone) for (Item s0 : List.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.STONE, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF)) if (it == null && left.computeIfAbsent(s0, k -> g.inventory.count(s -> s.is(k))) > 0) it = s0;
             if (it == null || left.computeIfAbsent(it, k -> g.inventory.count(s -> s.is(k))) <= 0) { none++; capped.add(col); continue; }
             left.merge(it, -1, Integer::sum);
+            if (!level.getBlockState(p).canBeReplaced()) { if (it == level.getBlockState(p).getBlock().asItem() || BaseYard.falls(it)) { capped.add(col); continue; } g.tasks.add(new Task.Break(p)); g.tasks.add(new Task.Pickup(20)); } // (the wrong block at its face: out, its own in)
             int q0 = g.tasks.size(); g.tasks.add(new Task.Place(p, it)); if (g.tasks.size() > q0) n++; else capped.add(col); // (one the queue's gate turned away is no work set going: else his round stuck on it, "going back in" with nothing queued)
         }
         if (n == 0) { if (g.tickCount - craterSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600) { craterSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] a crater by his {} ({} cell(s) open): nothing on him to fill it with (dirt, cobble or what was there); it waits for him to carry some (BaseYard.fillCraters)", orStone ? "base" : "house", none); } return false; }

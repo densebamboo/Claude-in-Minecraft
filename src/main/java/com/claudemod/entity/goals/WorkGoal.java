@@ -7042,12 +7042,26 @@ public class WorkGoal extends Goal {
         if (hp0 == null || !hp0.canReach() || walksPast(hp0, mobs) != null) return false;
         setEscape("hide", hide, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: out of the shooters' sight at {} ({} off on foot), held there, from {} (WorkGoal.pickEscape)", hide.toShortString(), hp0.getNodeCount(), from); return true;
     }
+    private int houseCoverSaid = -100000;
+    /** In his yard (12 round his house, its shell up): a cell inside it 2 or 3 in from his door and 1 aside, out of the doorway's line, if he gets in without walking past them and it's priced over the cover he'd make out here (a hole or a tower in his yard, put back after); null else. Its walls and roof are his cover (rehearsal s1-2812 15:28:35: a skeleton by his house, "two down and a lid" dug in his yard 10 off his door). */
+    private BlockPos houseCover(ServerLevel lv, BlockPos feet, java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
+        var h = g.house; if (h == null || lv.dimension() != net.minecraft.world.level.Level.OVERWORLD || h.offBox(feet) > 12 || !h.shellStands(lv)) return null;
+        BlockPos d = h.doorCell(), in = null; var f = h.facing;
+        for (int k = 2; k <= 3 && in == null; k++) for (Direction s : new Direction[] {f.getClockWise(), f.getCounterClockWise()}) { BlockPos q = d.relative(f.getOpposite(), k).relative(s); if (in == null && h.roleAt(q) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && standable(lv, q)) in = q.immutable(); }
+        if (in == null) return null; if (h.roleAt(feet) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) return in;
+        var p = g.getNavigation().createPath(in, 0); if (p == null || !p.canReach() || walksPast(p, mobs) != null) return null;
+        var house = com.claudemod.entity.life.Decide.Option.of("into his house", p.getNodeCount() / com.claudemod.entity.life.Decide.sprint() + w("cover.house_door_s", 1), p.getNodeCount() + " off on foot, in by his door to " + in.toShortString());
+        var here = com.claudemod.entity.life.Decide.Option.of("cover out here", w("cover.build_s", 4) + 2 * w("route.yard_dig_s", 6), "a hole or a tower in his yard, put back after");
+        boolean say = g.tickCount - houseCoverSaid > 100; if (say) houseCoverSaid = g.tickCount;
+        return com.claudemod.entity.life.Decide.choose(g, "cover.house", mobs.size() + " hostile(s) on him in his yard", say, java.util.List.of(house, here)) == house ? in : null;
+    }
     private void pickEscape(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
         ServerLevel lv = level(); BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Vec3 eye = g.getEyePosition(); int now = g.tickCount;
         String from = mobs.stream().map(m -> m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + " " + com.claudemod.entity.life.Perception.compassOf(m.position().subtract(g.position()))).toList().toString(); // (with the bearing: which run went through which mob)
         java.util.List<net.minecraft.world.entity.Mob> ahead = new java.util.ArrayList<>(mobs); for (var m : enemiesNear(32)) if (!ahead.contains(m)) ahead.add(m); /* (a run's way goes by every hostile he knows of, not only the ones on him: D2D death 00:41:25 11-13, the two wither skeletons he'd fled 3 s before, ~22 off and past their follow range, weren't on the blaze run's list; it ran south 16 into them, 8 -> 4; stage 1704) */
         if (ahead.size() > mobs.size()) from = from + " (and known about: " + ahead.stream().skip(mobs.size()).map(m -> m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + " " + com.claudemod.entity.life.Perception.compassOf(m.position().subtract(g.position()))).toList() + ")";
         Vec3 crowd = Vec3.ZERO; for (var m : mobs) crowd = crowd.add(m.position()); crowd = mobs.isEmpty() ? g.position() : crowd.scale(1.0 / mobs.size());
+        { BlockPos in = houseCover(lv, feet, mobs); if (in != null) { setEscape("hide", in, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: into his house at {}: its walls and roof his cover, held there, from {} (WorkGoal.pickEscape)", in.toShortString(), from); return; } } // 0 in his yard: his house (rehearsal s1-2812)
         // 1 a portal he can see, with time for its 4 s in it (they come at ~2.3 a second, he sprints ~5)
         BlockPos portal = null; double pd = 1e9;
         for (BlockPos q : BlockPos.betweenClosed(feet.offset(-24, -6, -24), feet.offset(24, 6, 24))) {
@@ -7892,6 +7906,8 @@ public class WorkGoal extends Goal {
         boolean desperate = g.getHealth() <= 4 && com.claudemod.director.ClaudeLife.foodToEat(g, true) == null && !enemiesNear(24).isEmpty(); // no health to spare and no way to get it back: cover first
         boolean cave = caveHere(feet), hurtRun = cave && current instanceof Task.Flee && crowd > 0 && g.getHealth() < w("cover.hurt_run_hp", 10); // (hurt on a run through a cave: every bend wakes another; rehearsed 12-15: one zombie at 5 HP was three and two skeletons 20 s on)
         if ((shooters.isEmpty() && !swarmed && phantoms.isEmpty() && !desperate && !desperateNow && !hurtRun) || g.isInWater() && !cave) return noCover(g.isInWater() ? "in the water" : "nothing calls for it (no shooter on him, " + crowd + " hostile(s) within 14, no phantoms)");
+        { java.util.List<net.minecraft.world.entity.Mob> on = new java.util.ArrayList<>(shooters); for (var m : hostilesNear(14)) if (!on.contains(m)) on.add(m); BlockPos in = houseCover(level, feet, on); // his house in his yard: its walls and roof are his cover, never a hole or a tower in his yard (rehearsal s1-2812 15:28:35)
+          if (in != null) return g.house.roleAt(feet) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR ? noCover("in his house: its walls and roof are his cover") : noCoverGap("his house is right there, in by his door to " + in.toShortString() + ": that's his cover"); }
         if (!desperate && !desperateNow && !diggingIn()) { // (a cover is a wait, and on the run to his pile with its clock running the wait has that price: cover.pile, stage 1875)
             double waitS = w("cover.wait_out_s", 60), lostS = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level, waitS);
             if (lostS > 0) { int n = Math.max(1, Math.max(crowd, shooters.size()) + phantoms.size()); double on = backAmongS(n);

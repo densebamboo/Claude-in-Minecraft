@@ -11709,7 +11709,7 @@ public final class ClaudeBodyTest {
             case 2103: return st2103(stage, t, c, h, level, mock);
             case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
-            case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: case 2615: case 2616: case 2617: case 2618: case 2620: case 2621: case 2622: case 2625: case 2626: case 2629: case 2630: case 2633: case 2636: case 2637: case 2639: case 2643: case 2644: case 2648: case 2651: case 2652: case 2653: case 2656: case 2657: case 2662: case 2663: case 2664: case 2665: case 2666: case 2667: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: case 2615: case 2616: case 2617: case 2618: case 2620: case 2621: case 2622: case 2625: case 2626: case 2629: case 2630: case 2633: case 2636: case 2637: case 2639: case 2643: case 2644: case 2648: case 2651: case 2652: case 2653: case 2656: case 2657: case 2662: case 2663: case 2664: case 2665: case 2666: case 2667: case 2668: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);

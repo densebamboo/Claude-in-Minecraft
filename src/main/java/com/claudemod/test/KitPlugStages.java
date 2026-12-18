@@ -44,6 +44,7 @@ final class KitPlugStages {
             case 2664: return st2664(stage, t, c, h, level, mock);
             case 2666: return st2666(stage, t, c, h, level, mock);
             case 2667: return st2667(stage, t, c, h, level, mock);
+            case 2668: return st2668(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -646,6 +647,39 @@ final class KitPlugStages {
         check(st.startsWith("taken by a mob") && st.contains("Piglin"), "a piglin wears his pile's diamond leggings, its rotten flesh lying: the pile reads \"" + st + "\"");
         pass(stage, t, st); return true;
     }
+    /** Stage 2668 (rehearsal s1-ffd4 10:57:02 on ffd42054: off from pile B to pile C, his cobblestone put down 8 s before at 108, 35, 72, "1 of his temporary blocks left standing for now, his things at 89, 51, 47 with 195 s on their clock, ~25 s off: ~37 s of them for these ~2 s, against ~15 s of litter"; never weighed again, LITTER at 10:57:34). His pile 195 s on its clock and a few seconds off: his block 2 off comes back up before he sets off, ~2 s against minutes to spare. */
+    private static boolean st2668(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(3, 2, 3)), bp = me.offset(2, 0, 0), pp = h.absolutePos(new BlockPos(13, 2, 13)), dest = me.offset(40, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); s2668Left = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.skillQueue.clear(); if (t[0] > 10 && t[0] != 40) { c.tasks.clear(); c.currentTask = null; }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setChunkForced((me.getX() >> 4) + dx, (me.getZ() >> 4) + dz, true); // (his pile's clock running, as by pile C)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 30)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20);
+            level.setBlock(bp.above(3), Blocks.STONE.defaultBlockState(), 3); // (no sky over it, as in the Nether: not up in the open; 30 ticks before for the light)
+            return true;
+        }
+        if (t[0] < 40) return true;
+        if (t[0] == 40) {
+            level.setBlock(bp, Blocks.COBBLESTONE.defaultBlockState(), 3); c.currentTask = new Task.Pillar(1); com.claudemod.entity.life.TempLedger.placed(c, level, bp, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = null; c.tasks.clear(); // (his pillar's block, just put down)
+            var fell = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            for (var st : new ItemStack[] {new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.FURNACE), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.ROTTEN_FLESH, 64), new ItemStack(Items.SNOWBALL, 31), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD)}) { var e = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, st); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); fell.add(e); } // (pile C as it lay: "leave them ~3546 s")
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, fell); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 195 * 20; // (195 s on its clock, as live)
+            c.tasks.add(new Task.GoTo(dest, 1.5)); // (setting off, 40 on)
+            { var sb = new StringBuilder(); double ck = com.claudemod.entity.life.TempLedger.pileClockS(c, level, 1.75, sb, true); var lg = com.claudemod.entity.life.TripPlan.leg(c, level.dimension().location().getPath(), c.blockPosition(), level.dimension().location().getPath(), pp); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2668: the pile's ticking {}, its clock's price of ~2 s {}{}, the run {}", level.isPositionEntityTicking(pp), ck, sb, lg == null ? "none" : lg.s() + " [" + lg.lo() + "-" + lg.hi() + "]"); }
+            boolean r; try { var m = com.claudemod.entity.life.TempLedger.class.getDeclaredMethod("leaving", ClaudeEntity.class, ServerLevel.class); m.setAccessible(true); r = (boolean) m.invoke(null, c, level); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); return true; }
+            s2668Up = r && c.tasks.contains(new Task.Break(bp)); s2668Left = r + " / " + c.tasks + " / " + com.claudemod.entity.life.DeathLog.worthS(dl.get(dl.size() - 1).what) + " s the pile"; return true;
+        }
+        boolean up = s2668Up;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+        level.setBlock(bp, Blocks.AIR.defaultBlockState(), 3); level.setBlock(bp.above(3), Blocks.AIR.defaultBlockState(), 3); for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setChunkForced((me.getX() >> 4) + dx, (me.getZ() >> 4) + dz, false);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent();
+        check(up, "his pile 195 s on its clock and a few seconds off, his pillar's block 2 off as he sets off: left standing (" + s2668Left + ")");
+        pass(stage, t, s2668Left); return true;
+    }
+    private static String s2668Left; private static boolean s2668Up;
     private static String s2636By(Object d) { try { return String.valueOf(d.getClass().getField("byMob").get(d)); } catch (ReflectiveOperationException ex) { return ""; } } // (main has no such field)
     /** Stage 2637 (rehearsal s1-34fe 23:01:50-23:03:05 on 34fedb18: pile B's clock at 1m53s when he came through, a piglin by it took its diamond chestplate, leggings, helmet and shield 40-56 s later). A piglin he sees 4 off his chestplate, as far as he is: (a) the pile's clock is the piglin's, a wait costs the pile; (b) at the pile the chestplate the piglin wants comes before the junk nearer him. */
     private static boolean st2637(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

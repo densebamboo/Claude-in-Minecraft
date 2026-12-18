@@ -535,6 +535,7 @@ public final class BaseYard {
         List<BlockPos> l = new ArrayList<>(holes); BlockPos me = g.blockPosition(); Set<BlockPos> inL = new HashSet<>(l); java.util.function.Predicate<BlockPos> overHollow = p -> !inL.contains(p.below()) && level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty();
         l.sort(Comparator.comparingInt((BlockPos p) -> overHollow.test(p) ? 0 : 1).thenComparingDouble((BlockPos p) -> (overHollow.test(p) ? -1 : 1) * ((double) (p.getX() - me.getX()) * (p.getX() - me.getX()) + (double) (p.getZ() - me.getZ()) * (p.getZ() - me.getZ()))).thenComparingLong(p -> BlockPos.asLong(p.getX(), 0, p.getZ())).thenComparingInt(BlockPos::getY)); // column by column, each bottom up: a cell that doesn't go in drops the ones over it with it (WorkGoal.dropStepsOn), never a block over a hole left under it (2158, 2171); a cover over a hollow first, all of it, from its far end toward him: it has no floor to go on, only a side face, the one his last put made on the far side, seen from his side (nearest first, the cell by his door went in with its neighbours still open, every face turned from him: Day to Day 12-17, stage 2213) (the last of a trench by his wall, its neighbours full, was a 1x1 over air with no face in sight from the rim: stage 2211)
         Map<Item, Integer> left = new HashMap<>(); int n = 0, none = 0; List<String> skip = new ArrayList<>(); Set<Long> capped = new HashSet<>();
+        left.put(Items.DIRT, g.inventory.count(s -> s.is(Items.DIRT))); int faces = 0; for (BlockPos p : l) if (!inL.contains(p.above()) && dirtFace(g, level, p)) faces++; // (dirt kept for the faces: under them any block is ground; spent on the cells under them first, a face went short and its hole stayed open, stage 2250)
         List<BlockPos> brk = new ArrayList<>(); for (BlockPos p : l) { BlockState now = level.getBlockState(p); if (!now.isAir() && !now.canBeReplaced() && !p.equals(me.below()) && inL.contains(p.below())) brk.add(p); } // a block standing over a cell to fill comes out first, top down, then the fill bottom up (a block of his over a pit: the cell under it was filled first, its face out of sight under it, the block over air for good; rehearsal 091b9554 12-16, 389, 68, -258)
         brk.sort(Comparator.comparingInt((BlockPos p) -> -p.getY())); if (!dry) { for (BlockPos p : brk) g.tasks.add(new Task.Break(p)); if (!brk.isEmpty()) g.tasks.add(new Task.Pickup(20)); }
         for (BlockPos p : l) {
@@ -543,7 +544,7 @@ public final class BaseYard {
             if (why != null) { skip.add(p.toShortString() + " (" + why + ")"); capped.add(BlockPos.asLong(p.getX(), 0, p.getZ())); continue; }
             BlockState like = Blocks.DIRT.defaultBlockState(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockState n0 = level.getBlockState(p.relative(d)); if (ground(n0)) { like = n0; break; } } // (as the ground beside it: dirt in a grass yard, never the stone at a pit's floor)
             boolean face = !inL.contains(p.above()) && dirtFace(g, level, p); // (his grass yard's face: dirt only, a face short of it waits for dirt; under it any block is ground)
-            Item it = left.computeIfAbsent(Items.DIRT, k -> g.inventory.count(s -> s.is(k))) > 0 ? Items.DIRT : face ? null : fillFor(g, like, overHollow.test(p)); long col = BlockPos.asLong(p.getX(), 0, p.getZ()); // (open under it: never sand or gravel, they fall)
+            int dl = left.get(Items.DIRT); Item it; if (face) { faces--; it = dl > 0 ? Items.DIRT : null; } else { it = dl > faces ? Items.DIRT : fillFor(g, like, overHollow.test(p)); if (it == Items.DIRT && dl <= faces) it = null; if (it == null) for (Item f0 : FILL_UNDER) if (left.computeIfAbsent(f0, k -> g.inventory.count(s -> s.is(k))) > 0) { it = f0; break; } } long col = BlockPos.asLong(p.getX(), 0, p.getZ()); // (open under it: never sand or gravel, they fall)
             if (it == null || capped.contains(col) || left.computeIfAbsent(it, k -> g.inventory.count(s -> s.is(k))) <= 0) { none++; capped.add(col); continue; } // (a cell he can't fill now: none over it in its column either, a block on top hides the hole under it for good: 2158)
             left.merge(it, -1, Integer::sum);
             BlockState now = level.getBlockState(p); if (!now.isAir() && !now.canBeReplaced() && !brk.contains(p)) { if (inL.contains(p.below()) || p.equals(me.below())) { skip.add(p.toShortString() + " (he stands on it)"); capped.add(col); left.merge(it, 1, Integer::sum); continue; } if (!dry) { g.tasks.add(new Task.Break(p)); g.tasks.add(new Task.Pickup(20)); } }
@@ -558,6 +559,35 @@ public final class BaseYard {
         return n + brk.size();
     }
     private static final Map<UUID, Integer> holeSaid = new HashMap<>();
+    private static final List<Item> FILL_UNDER = List.of(Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.STONE, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF, Items.DEEPSLATE); // (under his yard's face any of these is ground, the user's "cobble below the face (fine)")
+    /** Ground by his mine's door (PitGuard's span round it, none of his mine's own cells): his base's ground, as his yard is (the user). */
+    public static boolean byMineDoor(ClaudeEntity g, BlockPos p) { BlockPos d = com.claudemod.entity.life.PitGuard.door(g); return d != null && Math.max(Math.abs(p.getX() - d.getX()), Math.abs(p.getZ() - d.getZ())) <= 12 && Math.abs(p.getY() - d.getY()) <= 9 && !ClaudeLife.isMineCell(g, p) && !(g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p)); }
+    /**
+     * A hole by his mine's door filled as his yard fills one (PitGuard.close; the user: by his mine's door is his base's ground), the
+     * ground's own block at its face, never a cobble cap. Down in a small one (6 cells across at most), as a player fills a hole he's in:
+     * the cells round him at his feet, a step up his own column (its block his fill too), and again, the faces last, dirt kept for them.
+     * From its rim: what his hands fill from there, 2 down, bottom up (fillHoles), the hollow under it shut in, as his fill on leaving his
+     * yard. None of it his ledger's to take up or a cap of PitGuard's to judge. Rehearsal s1-d195 12-18, 390, 66, -294: a cobble cap,
+     * "his build", its first block over his own head before his tower up, then "a cap the rule wouldn't make" to his litter. The puts.
+     */
+    public static int fillByDoor(ClaudeEntity g, ServerLevel level, Collection<BlockPos> mouth, int faceY) {
+        BlockPos f = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); var m = wayFilled.computeIfAbsent(g.getUUID(), u -> new HashMap<>()); if (m.size() > 256) m.clear();
+        boolean in = f.getY() < faceY && mouth.size() <= 6 && mouth.stream().anyMatch(c -> c.getX() == f.getX() && c.getZ() == f.getZ());
+        if (!in) { List<BlockPos> cells = new ArrayList<>(); for (BlockPos c : mouth) for (BlockPos q = c.atY(faceY); faceY - q.getY() <= 2 && level.getBlockState(q).canBeReplaced() && level.getFluidState(q).isEmpty(); q = q.below()) cells.add(q.immutable());
+            return cells.isEmpty() ? 0 : inFront(g, () -> fillHoles(g, level, cells, false, 64)); }
+        int dirt = g.inventory.count(s -> s.is(Items.DIRT)), up = faceY - f.getY() + 1, faces = 0; for (BlockPos c : mouth) if (!(c.getX() == f.getX() && c.getZ() == f.getZ()) && dirtFace(g, level, c.atY(faceY))) faces++;
+        Map<Item, Integer> left = new HashMap<>(); left.put(Items.DIRT, Math.max(0, dirt - up)); List<Task> out = new ArrayList<>(); // (his own column's steps take dirt first, out under the sky: WorkGoal.scaffoldBlock)
+        for (int y = f.getY(); y <= faceY; y++) {
+            for (BlockPos c : mouth) { BlockPos q = new BlockPos(c.getX(), y, c.getZ()); if (q.getX() == f.getX() && q.getZ() == f.getZ() || !level.getBlockState(q).canBeReplaced() || !level.getFluidState(q).isEmpty()) continue;
+                boolean face = y == faceY && dirtFace(g, level, q); int dl = left.get(Items.DIRT); Item it = null;
+                if (face) { faces--; if (dl > 0) it = Items.DIRT; } else if (dl > faces) it = Items.DIRT; else for (Item f0 : FILL_UNDER) if (left.computeIfAbsent(f0, k -> g.inventory.count(s -> s.is(k))) > 0) { it = f0; break; }
+                if (it == null) continue; left.merge(it, -1, Integer::sum); out.add(new Task.Place(q.immutable(), it)); m.put(q.immutable(), g.tickCount); }
+            if (y == faceY && dirt < up && dirtFace(g, level, new BlockPos(f.getX(), faceY, f.getZ()))) break; // (his own column's face short of dirt: left open for dirt, a step up out of it; never a filler at his base's face)
+            out.add(new Task.Pillar(1)); m.put(new BlockPos(f.getX(), y, f.getZ()), g.tickCount); }
+        inFront(g, () -> fillQueue(g, out)); return out.size();
+    }
+    /** His fill's puts on his queue, from his yard's fill (TempLedger reads them as the ground made good, not his build or his ledger's). */
+    static int fillQueue(ClaudeEntity g, List<Task> out) { int n0 = g.tasks.size(); for (Task k : out) g.tasks.add(k); return g.tasks.size() - n0; }
     /**
      * Dirt out of his chest by his house when his yard's fill wants more than he carries (storage is inventory: rehearsal s1-904b 12-17, 57 dirt
      * in his chest 5 off, the holes by his house filled with cobblestone, a patch in his grass yard, and the creeper's craters waiting for dirt
@@ -607,7 +637,8 @@ public final class BaseYard {
     public static boolean wantsDirt(ClaudeEntity g) { return g.tickCount < wantDirt.getOrDefault(g.getUUID(), -1) || g.tasks.stream().anyMatch(k -> k instanceof Task.Place p && p.item() == Items.DIRT); }
     /** p is at his grass yard's face (open over it, 12 round his house), the ground by it of the dirt kind (grass, dirt, snowy grass): it takes dirt, never a filler (rehearsal s2-ea95 12-17, 396, 67, -249: cobblestone at the face of his grass yard, his last dirt gone into his way's steps). */
     public static boolean dirtFace(ClaudeEntity g, Level level, BlockPos p) {
-        var h = g.house; if (h == null || level.dimension() != Level.OVERWORLD || h.offBox(p) > 12 || h.touches(p) || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) return false;
+        var h = g.house; boolean yard = h != null && h.offBox(p) <= 12 && !h.touches(p); // (or his base's ground by his mine's door: stage 2250)
+        if (level.dimension() != Level.OVERWORLD || !(yard || byMineDoor(g, p)) || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) return false;
         if (level.getBlockState(p.below()).is(BlockTags.DIRT)) return true;
         for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos q = p.relative(d); BlockState s = level.getBlockState(q); if (s.is(BlockTags.DIRT) || s.is(Blocks.SNOW) && level.getBlockState(q.below()).is(BlockTags.DIRT)) return true; }
         return false;

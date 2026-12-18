@@ -59,6 +59,7 @@ final class HouseStages {
             case 2247: case 2660: case 2661: return st2247(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
             case 2249: return st2249(stage, t, c, h, level, mock);
+            case 2250: return st2250(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -305,6 +306,42 @@ final class HouseStages {
         if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
         return true;
+    }
+
+    // ---- stage 2250 (rehearsal s1-d195 12-18: the hole by his mine's door) ----
+    private static BlockPos s2250Rim; private static final java.util.List<BlockPos> s2250Cells = new java.util.ArrayList<>(), s2250Faces = new java.util.ArrayList<>(); private static int s2250Step, s2250At, s2250Gy;
+    /** Stage 2250 (rehearsal s1-d195 on d195d619 12-18, 09:53:16-09:55:08: a hole 2 by 2 and 4 deep by his mine's door, snow on its floor; he fell into it; PitGuard capped its mouth with cobble, "his build (it stays)", its first block over his own head before his tower up, dug back out to climb; then cleanup read three of its caps "a cap the rule wouldn't make", litter; cobbled deepslate in the snow on its floor): that hole by his mine's door in grass, him falling into it with 11 dirt, 21 cobblestone and 25 cobbled deepslate on him. By his mine's door is his base's ground: the hole filled as his yard fills one, dirt at its face, none of it on his ledger or a cap of his for cleanup to judge, him out of it. */
+    static boolean st2250(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.lnReset(c); c.nextPlanTick = c.tickCount + 12000; c.commandActive = false; c.prefs.put("stay_close", "no"); com.claudemod.entity.life.PitGuard.reset(c); com.claudemod.entity.life.TempLedger.reset(c); level.setDayTime(1000); }
+        if (t[0] == 10) {
+            var b = ClaudeBodyTest.lnMine(h, level, c); BlockPos door = com.claudemod.entity.life.PitGuard.door(c); int gy = door.getY() - 1; s2250Gy = gy; s2250Rim = null; s2250Cells.clear(); s2250Faces.clear();
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { if (s2250Rim != null) break; var side = d.getClockWise();
+                java.util.List<BlockPos> top = new java.util.ArrayList<>(); for (int a = 2; a <= 3; a++) for (int k = 0; k <= 1; k++) top.add(new BlockPos(door.getX(), gy, door.getZ()).relative(d, a).relative(side, k));
+                boolean free = true; for (BlockPos q : top) for (int dy = -5; dy <= 3; dy++) if (b.touches(q.above(dy)) || com.claudemod.director.ClaudeLife.isMineCell(c, q.above(dy))) free = false;
+                BlockPos rim = new BlockPos(door.getX(), gy + 1, door.getZ()).relative(d, 1); if (b.touches(rim) || b.touches(rim.below())) free = false;
+                if (!free) continue; s2250Rim = rim.immutable();
+                for (BlockPos q0 : BlockPos.betweenClosed(new BlockPos(door.getX(), gy, door.getZ()).relative(d, 1).relative(side, -2), new BlockPos(door.getX(), gy, door.getZ()).relative(d, 5).relative(side, 3))) for (int dy = -2; dy <= 3; dy++) { BlockPos x = q0.above(dy); if (b.touches(x) || com.claudemod.director.ClaudeLife.isMineCell(c, x)) continue; level.setBlock(x, dy > 0 ? Blocks.AIR.defaultBlockState() : dy == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(), 2); } // (his door's apron: grass at his door's ground level, as World 21's by his mine)
+                for (BlockPos q : top) { s2250Faces.add(q.immutable()); for (int dy = 0; dy >= -3; dy--) { BlockPos x = q.above(dy); level.setBlock(x, dy == -3 ? Blocks.SNOW.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); s2250Cells.add(x.immutable()); } level.setBlock(q.below(4), Blocks.STONE.defaultBlockState(), 2); } }
+            check(s2250Rim != null, "setup: no 2 by 2 of ground by his door off his mine"); if (s2250Rim == null) return true;
+            check(level.getBlockState(s2250Rim.below()).is(Blocks.GRASS_BLOCK), "setup: his door's ground at " + s2250Rim.below().toShortString() + " is " + level.getBlockState(s2250Rim.below()).getBlock().getName().getString() + ", not grass");
+            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.IRON_PICKAXE)); inv.add(new ItemStack(Items.DIRT, 11)); inv.add(new ItemStack(Items.COBBLESTONE, 21)); inv.add(new ItemStack(Items.COBBLED_DEEPSLATE, 25)); inv.add(new ItemStack(Items.TORCH, 14)); inv.add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.attempts.clear(); ClaudeBodyTest.lnStand(c, mock, s2250Rim, door); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            s2250Step = 0; s2250At = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2250: his mine's door {}, a hole 2 by 2 and 4 deep in grass at {}, him on its rim at {}", door.toShortString(), s2250Faces, s2250Rim.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2250Rim == null) return true;
+        if (s2250Step == 0) { if (t[0] - s2250At < 10) return true; BlockPos a = s2250Faces.get(0); c.teleportTo(a.getX() + 0.5, a.getY() + 1, a.getZ() + 0.5); s2250Step = 1; s2250At = t[0]; return true; } // (a step off his rim into it: he falls 4)
+        if (t[0] % 5 != 0) return true;
+        java.util.List<BlockPos> open = new java.util.ArrayList<>(); for (BlockPos q : s2250Cells) if (level.getBlockState(q).canBeReplaced()) open.add(q);
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null;
+        if (!(open.isEmpty() && idle) && t[0] - s2250At < 20 * 60) return true;
+        check(open.isEmpty(), "the hole by his mine's door left open at " + open + " (him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "); last: " + c.lastSkillLine);
+        for (BlockPos q : s2250Faces) { var st0 = level.getBlockState(q); if (!st0.canBeReplaced() && !st0.is(net.minecraft.tags.BlockTags.DIRT)) { check(false, st0.getBlock().getName().getString() + " at the face of the hole by his mine's door at " + q.toShortString() + (com.claudemod.entity.life.PitGuard.isCap(c, q) ? " (a cap of his)" : "")); return true; } }
+        com.claudemod.entity.life.PitGuard.cleanup(c, level);
+        for (BlockPos q : s2250Cells) { if (com.claudemod.entity.life.TempLedger.has(c, q)) { check(false, "the hole's cell at " + q.toShortString() + " on his ledger for taking up (" + com.claudemod.entity.life.TempLedger.entry(c, q).why + ")"); return true; } if (com.claudemod.entity.life.PitGuard.isCap(c, q)) { check(false, "the hole's cell at " + q.toShortString() + " a cap of his, PitGuard's to judge"); return true; } }
+        check(c.getBlockY() > s2250Gy, "down in the hole still at " + c.blockPosition().toShortString());
+        pass(stage, t, "the hole by his mine's door filled as his yard fills one: dirt at its face, nothing on his ledger or capped (" + t[0] + " ticks)"); return true;
     }
 
     // ---- stage 2249 (D2D 12-18: his way down to his portal lit as he walks it) ----

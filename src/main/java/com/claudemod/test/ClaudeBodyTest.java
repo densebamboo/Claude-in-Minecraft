@@ -6733,9 +6733,9 @@ public final class ClaudeBodyTest {
 
     // ---------------------------------------------------------------- one nook per branch level (stages 219-223)
     private static com.claudemod.entity.life.BaseNook lnUp, lnLow; private static boolean lnDone;
-    private static void lnReset(ClaudeEntity c) { scenarioReset(c); c.nookOld = null; c.nooks.clear(); c.skillQueue.clear(); c.mineShape = null; c.mineCells.clear(); c.mineSpine.clear(); c.landingCells.clear(); c.notches.clear(); c.mineFace = null; c.stairStart = null; c.pastMineEntrances.clear(); c.pastMineDirs.clear(); c.prefs.put("junk_chests", ""); c.planning = false; c.nextPlanTick = c.tickCount + 20 * 600; lnUp = null; lnLow = null; lnDone = false; }
+    static void lnReset(ClaudeEntity c) { scenarioReset(c); c.nookOld = null; c.nooks.clear(); c.skillQueue.clear(); c.mineShape = null; c.mineCells.clear(); c.mineSpine.clear(); c.landingCells.clear(); c.notches.clear(); c.mineFace = null; c.stairStart = null; c.pastMineEntrances.clear(); c.pastMineDirs.clear(); c.prefs.put("junk_chests", ""); c.planning = false; c.nextPlanTick = c.tickCount + 20 * 600; lnUp = null; lnLow = null; lnDone = false; }
     /** Two flat levels: stairs east from (0, 12, 8), the upper level east at y 9 (12 rows, x 4-15), a landing, 6 stairs south, a landing, the lower level west at y 3 (16 rows, x 15-0). Torches left: the nooks go in the right-hand walls, the upper one's chests over the lower level's rows (nearer through the rock than by the stairs). */
-    private static com.claudemod.entity.life.MineBlueprint lnMine(GameTestHelper h, ServerLevel level, ClaudeEntity c) {
+    static com.claudemod.entity.life.MineBlueprint lnMine(GameTestHelper h, ServerLevel level, ClaudeEntity c) {
         for (int x = -4; x <= 26; x++) for (int z = -2; z <= 27; z++) { for (int yy = -3; yy <= 12; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), Blocks.STONE.defaultBlockState(), 2); level.setBlock(h.absolutePos(new BlockPos(x, 13, z)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); }
         var FLAT = com.claudemod.entity.life.MineBlueprint.Kind.FLAT; var STAIRS = com.claudemod.entity.life.MineBlueprint.Kind.STAIRS;
         var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(new BlockPos(0, 12, 8)), net.minecraft.core.Direction.EAST, 2, 4); // (4 tall, as his mines are)
@@ -6772,7 +6772,7 @@ public final class ClaudeBodyTest {
         c.myStations.add(n.tableCell());
     }
     private static int lnCount(ServerLevel level, com.claudemod.entity.life.BaseNook n, net.minecraft.world.item.Item it) { int k = 0; for (BlockPos q : n.allChestCells()) if (level.getBlockEntity(q) instanceof net.minecraft.world.Container ct) for (int i = 0; i < ct.getContainerSize(); i++) if (ct.getItem(i).is(it)) k += ct.getItem(i).getCount(); return k; }
-    private static void lnStand(ClaudeEntity c, ServerPlayer[] mock, BlockPos me, BlockPos you) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); if (mock[0] != null) mock[0].teleportTo(you.getX() + 0.5, you.getY(), you.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.level().getServer().overworld().setDayTime(1000); c.tasks.clear(); c.attempts.clear(); c.dropCurrent = true; }
+    static void lnStand(ClaudeEntity c, ServerPlayer[] mock, BlockPos me, BlockPos you) { c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); if (mock[0] != null) mock[0].teleportTo(you.getX() + 0.5, you.getY(), you.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.level().getServer().overworld().setDayTime(1000); c.tasks.clear(); c.attempts.clear(); c.dropCurrent = true; }
     /** The blueprint's patching and his way in leave the nook alone: no reconcile task at its cells or its mouth rows, and a walk from the level's first row in to its chests with nothing to dig or set. Null: all good. */
     private static String lnClear(ClaudeEntity c, ServerLevel level, com.claudemod.entity.life.MineBlueprint b, com.claudemod.entity.life.BaseNook n, int seg, int upTo) {
         c.tasks.clear(); c.dropCurrent = true;
@@ -10871,7 +10871,7 @@ public final class ClaudeBodyTest {
             case 2168: return st2168(stage, t, c, h, level, mock);
             case 2169: return st2169(stage, t, c, h, level, mock);
             case 2170: return st2170(stage, t, c, h, level, mock);
-            case 2166: case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: case 2178: case 2179: case 2184: case 2185: case 2186: case 2187: case 2188: case 2189: case 2193: case 2196: case 2197: case 2198: case 2199: case 2210: case 2211: case 2212: case 2213: case 2214: case 2215: case 2216: case 2217: case 2218: case 2219: case 2226: case 2227: case 2228: case 2229: case 2230: case 2231: case 2232: case 2233: case 2234: case 2235: case 2236: case 2237: case 2238: case 2239: case 2246: case 2247: case 2248: case 2249: case 2659: case 2660: case 2661: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2166: case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: case 2178: case 2179: case 2184: case 2185: case 2186: case 2187: case 2188: case 2189: case 2193: case 2196: case 2197: case 2198: case 2199: case 2210: case 2211: case 2212: case 2213: case 2214: case 2215: case 2216: case 2217: case 2218: case 2219: case 2226: case 2227: case 2228: case 2229: case 2230: case 2231: case 2232: case 2233: case 2234: case 2235: case 2236: case 2237: case 2238: case 2239: case 2246: case 2247: case 2248: case 2249: case 2250: case 2659: case 2660: case 2661: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
@@ -17683,7 +17683,7 @@ public final class ClaudeBodyTest {
             check(s1236H != null, "setup: no cell beside his door off his mine");
             level.setBlock(s1236H, Blocks.AIR.defaultBlockState(), 2); level.setBlock(s1236H.below(), Blocks.AIR.defaultBlockState(), 2); level.setBlock(s1236H.below(2), Blocks.STONE.defaultBlockState(), 2);
             level.setBlock(stand.below(), Blocks.STONE.defaultBlockState(), 2); level.setBlock(stand, Blocks.AIR.defaultBlockState(), 2); level.setBlock(stand.above(), Blocks.AIR.defaultBlockState(), 2);
-            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.COBBLESTONE, 16));
+            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.COBBLESTONE, 16)); inv.add(new ItemStack(Items.DIRT, 4)); // (dirt for its face: by his mine's door is his base's ground, filled as his yard is, stage 2250)
             lnStand(c, mock, stand, door); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
             java.util.List<long[]> path = new java.util.ArrayList<>(); path.add(new long[] {stand.getX(), stand.getZ(), stand.getY()});
             com.claudemod.entity.life.PitGuard.planned(c, level, path);
@@ -17692,7 +17692,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 130) {
             java.util.List<long[]> path = new java.util.ArrayList<>(); path.add(new long[] {c.attempts.counters.get("s1236X"), c.attempts.counters.get("s1236Z"), c.attempts.counters.get("s1236Y")});
             com.claudemod.entity.life.PitGuard.planned(c, level, path); // (skirted again: the close)
-            boolean capped = com.claudemod.entity.life.PitGuard.caps(c).contains(s1236H) && c.tasks.stream().anyMatch(q -> q instanceof Task.Place p && p.pos().equals(s1236H));
+            boolean capped = c.tasks.stream().anyMatch(q -> q instanceof Task.Place p && p.pos().equals(s1236H)); // (filled as his yard fills a hole, its face dirt: stage 2250)
             // his cap in: cleanup (idle, by day) keeps it
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.PitGuard.reset(c);
             level.setBlock(s1236H, Blocks.COBBLESTONE.defaultBlockState(), 2); var bc = com.claudemod.entity.life.TempLedger.builtCells(c); bc.put(s1236H, "PitGuard.close:308");
@@ -17701,7 +17701,7 @@ public final class ClaudeBodyTest {
             boolean taken = c.tasks.stream().anyMatch(q -> q instanceof Task.Break k && k.pos().equals(s1236H));
             bc.remove(s1236H); c.tasks.clear(); c.getInventory().clearContent(); c.blueprint = null; c.prefs.put("mine_model", "legacy");
             for (String k : new String[] {"s1236X", "s1236Y", "s1236Z"}) c.attempts.counters.remove(k);
-            check(capped, "the 1-wide hole 2 deep a block off his door, skirted twice: not capped (caps " + com.claudemod.entity.life.PitGuard.caps(c) + ")");
+            check(capped, "the 1-wide hole 2 deep a block off his door, skirted twice: not filled (caps " + com.claudemod.entity.life.PitGuard.caps(c) + ")");
             check(!taken, "cleanup took back his cap of the hole by his door");
             check(kept, "his cap by his door (on his ledger as PitGuard's) not his cap once his PitGuard state is gone: a dig would take it");
             pass(stage, t, "the hole by his door capped, the cap kept");
@@ -48104,6 +48104,7 @@ public final class ClaudeBodyTest {
             lnStand(c, mock, s2318H.above(), door); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; // over the mouth: he drops 3 into the hollow, PitGuard.fell runs for real
         }
         if (t[0] == 40) { BlockPos f = s2318H.below(2);
+            if (!c.blockPosition().equals(f) && c.getBlockY() >= s2318H.getY()) { for (int dy = 0; dy <= 2; dy++) level.setBlock(s2318H.below(dy), Blocks.AIR.defaultBlockState(), 2); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5); } // (he towers up his own column out of a hole by his door now, filling it as his base's ground is filled, stage 2250: put back down in the hollow for this stage's own question)
             check(c.blockPosition().equals(f), "setup: not down in the hollow under the mouth (at " + c.blockPosition().toShortString() + ", want " + f.toShortString() + ")");
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) for (int dy = 0; dy <= 1; dy++) level.setBlock(f.offset(dx, dy, dz), Blocks.NETHERRACK.defaultBlockState(), 2); // his walls round him in the hollow's cells (live: his bed's)
             level.setBlock(s2318H, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.builtCells(c).put(s2318H.immutable(), "PitGuard.close:310"); // the mouth capped, on his ledger as PitGuard's (live: a cap from before a restart)

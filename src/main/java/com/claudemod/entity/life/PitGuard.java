@@ -312,6 +312,15 @@ public final class PitGuard {
             ClaudeMod.LOGGER.info("[Claude life] the drop at {} ({}): a mouth of {} cells, {} deep{}: natural ground, walked round, not capped (PitGuard.close)", seed.toShortString(), why, mouth.size(), depth, low ? ", a walk back up out of it" : ""); return; }
         List<BlockPos> cells = new ArrayList<>(mouth); String part = "its whole mouth (" + mouth.size() + " cells, " + depth + " deep)";
         if (low || cells.size() > MAX_CAP) { cells.removeIf(c -> capRule(level, c, door, mouth.size(), deep0, low, downIn, nearDoor, byRoute(s, c)) != null); part = "the apron within 3 of his door and the strip his routes cross where it is shallow (" + cells.size() + " of a mouth of " + mouth.size() + " cells" + (low ? "; low ground, " + (int) back + " blocks' walk back up from its bottom at " + bottom.toShortString() + ", but a hazard by his door" : "") + ")"; }
+        if (!low && mouth.size() <= MAX_CAP && com.claudemod.director.BaseYard.byMineDoor(g, seed)) { // by his mine's door is his base's ground (the user): the hole filled as his yard fills one, the ground's own block at its face, never a cobble cap; one answer with his litter's (rehearsal s1-d195 12-18, 390, 66, -294: capped "his build (it stays)", its first cap over his own head, dug back out by his way up, and the rest read "a cap the rule wouldn't make" by cleanup; stage 2250)
+            List<BlockPos> ores0 = oreInWalls(g, level, mouth, door, s.hole);
+            int set = com.claudemod.director.BaseYard.fillByDoor(g, level, mouth, seed.getY());
+            if (!ores0.isEmpty()) { g.tasks.addFirst(new Task.Pickup(60)); for (int i = ores0.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Break(ores0.get(i))); }
+            s.lastClose = g.tickCount;
+            ClaudeMod.LOGGER.info("[Claude life] the hole at {} by his mine's door ({}): his base's ground, filled as his yard fills one, the ground's own block at its face ({} put(s) and step(s), a mouth of {}, {} deep){} (PitGuard.close)", seed.toShortString(), why, set, mouth.size(), depth, ores0.isEmpty() ? "" : "; the ore in its walls first: " + ores0.stream().map(BlockPos::toShortString).toList());
+            if (set == 0) ClaudeMod.LOGGER.info("[Claude life] the hole at {} by his mine's door: nothing on him to fill it with (dirt for its face, a block of the ground's kind or a filler under it): it waits (PitGuard.close)", seed.toShortString());
+            return;
+        }
         int have = stone(g);
         if (!cells.isEmpty() && have == 0) { ClaudeMod.LOGGER.info("[Claude life] the hole at {} ({}): no cobble on him for its {} cells, left for when he has some; the light goes in (PitGuard.close)", seed.toShortString(), why, cells.size()); cells.clear(); }
         cells.sort(Comparator.comparingDouble(c -> c.distSqr(door)));

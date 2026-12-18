@@ -33,6 +33,7 @@ final class PathStages {
             case 2645: return st2645(stage, t, c, h, level, mock);
             case 2647: return st2647(stage, t, c, h, level, mock);
             case 2649: return st2649(stage, t, c, h, level, mock);
+            case 2654: return st2654(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
@@ -680,6 +681,32 @@ final class PathStages {
             through = close < 1.0; how = "the run to " + end.subtract(me).toShortString() + " of him, its way " + String.format("%.1f", close) + " at its nearest from the zombie 0.8 off in its way"; }
         for (var z : zs) z.discard(); c.tasks.clear(); c.dropCurrent = true;
         check(!through, "a run through the zombie 0.8 off, right in its way: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.Mob s2654Z; private static int s2654T;
+    /** Stage 2654 (D2D 12-18, rehearsal s1-1ede on 1edee0d7, wip/reh-s1-1ede.log 05:29:18-20: "cover.leave (health 20, 6 about ...): ... tunnel south ~174 s ...", "hurt in his cover with 6 about: tunnel south, 25 blocks", then 2 s on "a Zombie 11 blocks off in sight: after it (ClaudeLife.clearOnSight)", 13 HP). In a cave hall, his tunnel out of his cover on his queue, a zombie 11 off in sight after him: the fight on sight waits on the choice his cover made, never queued in front of his way out. */
+    static boolean st2654(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(62800, 40, 55000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2654Z != null) s2654Z.discard(); s2654Z = null; s2654T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m != s2654Z)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -8), o.offset(20, 12, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-18, 0, -2), o.offset(18, 3, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); /* (a cave hall, rock south of it) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().items.set(2, new ItemStack(Items.COOKED_BEEF, 16)); c.getInventory().items.set(3, new ItemStack(Items.COBBLESTONE, 34)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            var z = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 11.5, o.getY(), o.getZ() + 0.5, 90, 0); ((net.minecraft.world.entity.monster.Zombie) z).setBaby(false); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s2654Z = z; return true; }
+        if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); if (s2654Z != null) { s2654Z.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2654Z); } return true; }
+        if (t[0] == 30) { c.work.tunnelFromCoverForTest(0, net.minecraft.core.Direction.SOUTH, 25); s2654T = t[0]; return true; } /* (his cover's choice: tunnel south, 25 blocks) */
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { if (s2654Z != null) { s2654Z.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2654Z); } com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); }
+        var z = s2654Z; boolean after = z != null && (c.currentTask instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(z.getUUID()) || c.tasks.stream().anyMatch(x -> x instanceof com.claudemod.entity.life.Task.Attack a2 && a2.target().equals(z.getUUID())));
+        String how = "his tunnel south from his cover on his queue (doing " + c.currentTask + ", " + c.tasks.size() + " queued), a Zombie 11 off in sight: " + (after ? "after it on sight" : "let be on sight");
+        if (z != null) z.discard(); s2654Z = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -8), o.offset(20, 12, 30))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(!after, "a fight on sight queued in front of the way out his cover chose: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2645Pos = -1; private static double s2645Top; private static String s2645Changed = "";

@@ -57,6 +57,7 @@ final class HouseStages {
             case 2239: return st2239(stage, t, c, h, level, mock);
             case 2246: return st2246(stage, t, c, h, level, mock);
             case 2247: case 2660: case 2661: return st2247(stage, t, c, h, level, mock);
+            case 2671: return st2671(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
             case 2249: return st2249(stage, t, c, h, level, mock);
             case 2250: return st2250(stage, t, c, h, level, mock);
@@ -486,6 +487,26 @@ final class HouseStages {
         if (stage[0] == 2660) { var pit = level.getBlockState(o.offset(10, -1, 0)); check(pit.is(Blocks.DIRT) || pit.is(Blocks.GRASS_BLOCK), "his way in put into the pit in front of his door a " + pit.getBlock().getName().getString() + ", not the yard's dirt: " + how); }
         pass(stage, t, how); return true;
     }
+    /** Stage 2671 (D2D 12-18, rehearsal s1-ffd4 on ffd42054, 10:46:23: "his house no cover from here: no walk from 382, 68, -248 in by his door to 390, 69, -255, nor one made", its made way "the search budget ran out (1501 of 1500 nodes ... nearest 393, 69, -255, 3.0 off)"). World 21's house with its door front as the save has it (his table over the open pit), him at 382, 68, -248, 9 off round the house from his door, at night: his house is his cover, its way in made. */
+    static boolean st2671(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50000, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s2247House(c, level, o); c.myStations.add(o.offset(10, 0, 0).immutable()); com.claudemod.director.BaseYard.craters(c).clear();
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIRT, 6)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); level.setDayTime(18000);
+            BlockPos at = o.offset(3, -1, 10); c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2671: World 21's house at {}, door {}, him at {} (382, 68, -248 as live)", o.toShortString(), hb.doorCell().toShortString(), at.toShortString());
+            return true;
+        }
+        if (t[0] != 20) return true;
+        BlockPos in = c.work.houseNight(level);
+        String how = "9 off round World 21's house from its door, its front as the save has it: " + (in == null ? "no cover in it (" + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("his house no cover")) + ")" : "in by his door to " + in.toShortString() + ", " + c.tasks.size() + " step(s) queued");
+        c.tasks.clear(); c.currentTask = null; level.setDayTime(6000); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(in != null, "his house no cover from 9 off round it: " + how);
+        pass(stage, t, how); return true;
+    }
+
     /** Stage 2248 (rehearsal s1-2a37 on 2a37adc3, 06:35:32 and on all run: "base (role auto): my own house out (no stone sword and two meals yet: wood, food and stone tools come first) ... my mine nook for now"): World 21's house as it stands, him by it by day with a wooden sword and one meal, as he was. The house stands: it is his base, its upkeep after the rest of its design. */
     static boolean st2248(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(49900, 140, 41000);

@@ -34,6 +34,8 @@ final class PathStages {
             case 2647: return st2647(stage, t, c, h, level, mock);
             case 2649: return st2649(stage, t, c, h, level, mock);
             case 2654: return st2654(stage, t, c, h, level, mock);
+            case 2669: return st2669(stage, t, c, h, level, mock);
+            case 2670: return st2670(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -724,6 +726,56 @@ final class PathStages {
         String how = "night, armor " + c.getArmorValue() + ", a Zombie 12 off after him in sight: " + (after ? "after it on sight" : "let it come") + "; " + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("clear.sight"));
         z.discard(); c.tasks.clear(); c.dropCurrent = true; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
         check(!after, "walked out into the swing of a zombie on its way to him already: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.MagmaCube s2669Cube; private static int s2669Held;
+    /** Stage 2669 (D2D 12-18, rehearsal s1-ffd4 on ffd42054, wip/reh-s1-ffd4.log 10:57:14-46: "a Magma Cube 14.4 off is coming for him (heard, on him in ~0.5 s ...)", "fight.flee ... fight ~183 s ... run ~1926 s (... his pile's clock runs out on it)", then 28 s of an Attack with it 18-23 off below, "its way to him false", "can hit false", 0 swings; his pile's leggings taken by a piglin meanwhile). Him on a ledge, a size-4 magma cube 14 off and 3 down in a walled basin after him, heard: no fight armed on it (it hops at ~0.6 a second and has no way up), never an Attack held on one he can't hit. */
+    static boolean st2669(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(63200, 60, 55400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2669Cube != null) s2669Cube.discard(); s2669Cube = null; s2669Held = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m instanceof net.minecraft.world.entity.monster.Enemy && m != s2669Cube)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -12, -8), o.offset(24, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -1, -3), o.offset(3, -1, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); /* (his ledge) */
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(9, -4, -5), o.offset(19, 1, 5))) level.setBlock(q, (q.getY() == o.getY() - 4 || q.getX() == o.getX() + 9 || q.getX() == o.getX() + 19 || q.getZ() == o.getZ() - 5 || q.getZ() == o.getZ() + 5 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16); /* (its walled basin below, the gap between open to the floor far down) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s2669Cube = net.minecraft.world.entity.EntityType.MAGMA_CUBE.create(level); s2669Cube.setSize(4, true); s2669Cube.moveTo(o.getX() + 14.5, o.getY() - 3, o.getZ() + 0.5, 90, 0); s2669Cube.setNoAi(true); s2669Cube.setPersistenceRequired(); level.addFreshEntity(s2669Cube); s2669Cube.setTarget(c); return true; }
+        if (t[0] < 20 || s2669Cube == null) { if (t[0] > 10 && t[0] < 20) { c.tasks.clear(); c.currentTask = null; c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); } return true; }
+        s2669Cube.setTarget(c); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.felt(c, s2669Cube); c.setHealth(20);
+        if (c.currentTask instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(s2669Cube.getUUID())) s2669Held++;
+        if (t[0] < 20 + 20 * 8) return true;
+        String how = "8 s with a magma cube 14 off below after him, no way up to him: " + s2669Held + " tick(s) in a fight on it, doing " + c.currentTask;
+        s2669Cube.discard(); s2669Cube = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -12, -8), o.offset(24, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(s2669Held <= 30, "held in a fight on a magma cube he can't reach and that can't reach him: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static final java.util.List<net.minecraft.world.entity.Mob> s2670M = new java.util.ArrayList<>();
+    /** Stage 2670 (D2D 12-18, rehearsal s1-ffd4 on ffd42054, fight #9 10:53:49-54:40, 31 flips in 51 s: run from 3-4 zombies in a cave ("fight ~299 s ... run ~203 s"), "got clear", "flee.clear (Zombie 15 off still after him): back to his job ~6 s (it follows him there); run on ~7 s (21 blocks to its follow range 36): back to his job", his walk back into them and the same run again, 5 times in 20 s). Three zombies after him 15-17 off in a cave hall: going back while they're after him is meeting the fight he ran from, so he runs on till they lose him. */
+    static boolean st2670(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(63600, 40, 55800);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2670M.forEach(m -> m.discard()); s2670M.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m instanceof net.minecraft.world.entity.monster.Enemy && !s2670M.contains(m))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -2, -8), o.offset(24, 12, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-22, 0, -3), o.offset(22, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); /* (a dark cave hall) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (int k : new int[] {15, 16, 17}) { var m = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.ZOMBIE.create(level); m.moveTo(o.getX() - k + 0.5, o.getY(), o.getZ() + 0.5 + (k - 16), -90, 0); ((net.minecraft.world.entity.monster.Zombie) m).setBaby(false); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); s2670M.add(m); }
+            return true; }
+        if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); for (var m : s2670M) { m.setTarget(c); com.claudemod.entity.life.Perception.felt(c, m); } c.setHealth(20); return true; }
+        boolean back = c.work.clearOfHuntersForTest(s2670M.get(0));
+        String how = "got clear of three zombies 15-17 off still after him in a cave: " + (back ? "back to his job" : "runs on") + "; " + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("flee.clear"));
+        s2670M.forEach(m -> m.discard()); s2670M.clear(); c.tasks.clear(); c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -2, -8), o.offset(24, 12, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(!back, "back to his job among three zombies still after him, the fight he ran from priced as 2 hits: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2645Pos = -1; private static double s2645Top; private static String s2645Changed = "";

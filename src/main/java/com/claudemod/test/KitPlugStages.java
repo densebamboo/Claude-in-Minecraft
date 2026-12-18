@@ -32,6 +32,7 @@ final class KitPlugStages {
             case 2606: return st2606(stage, t, c, h, level, mock);
             case 2607: return st2607(stage, t, c, h, level, mock);
             case 2611: return st2611(stage, t, c, h, level, mock);
+            case 2615: case 2616: return stage[0] == 2616 && t[0] > 15 ? st2616End(stage, t, c, h, level) : st2614(stage, t, c, h, level, mock);
             case 2612: return st2612(stage, t, c, h, level, mock);
             case 2594: return st2594(stage, t, c, h, level, mock);
             default: return false;
@@ -197,6 +198,65 @@ final class KitPlugStages {
             check(high >= 10, "by day, fed, no run on: his old pillar not taken down (" + high + " up at most)");
             pass(stage, t, s2612Night + "; by day his tower went " + high + " up for it"); }
         return true;
+    }
+    /** Stages 2615, 2616 (rehearsal s1-d779 17:06:41-17:08:50 on d7793198, by his house: a 2-block walk to his chest got "the made way": his table at 389, 69, -258 dug, 389, 68, -258 bridged; "his block at 389, 68, -258: his build at 388, 69, -257 between, left for a way round", then left as litter; the table "stays where it is: not one set down for now" by repocketTable and "stands in none of his builds" by doBreak). (2614, the walker pricing his yard's puts, not made: no way round existed there, the hole in front of his door under his door table, and his yard's digs and every put are priced already: route.yard_dig_s, path.put_bridge.) 2615: setting off, his block put down for now at the surface past his chest: it comes up. 2616: his table set down for now by him is his to take up for both readers; one of his base's stations stays when a dig asks for it. */
+    private static boolean st2614(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            c.setTarget(null); // (no owner's build round him: the stage reads his own rules)
+            ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-8, 0, -8), me.offset(14, 6, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(32))) e.discard();
+            c.house = null; c.projectOrigin = me.immutable(); // (no house going up: its scaffold rule aside)
+            com.claudemod.entity.life.TempLedger.reset(c); c.storageChests.clear(); c.myStations.clear(); c.tempStations.clear(); c.notches.clear();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SHOVEL)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; return true;
+        }
+        if (t[0] != 15) return true;
+        String out;
+        if (stage[0] == 2615) {
+            BlockPos chest = me.offset(1, 0, 0), x = me.offset(3, -1, 0); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); c.storageChests.add(chest.immutable());
+            for (int k = 0; k <= 2; k++) level.setBlock(x.below(k), Blocks.AIR.defaultBlockState(), 2); level.setBlock(x.below(3), Blocks.GRASS_BLOCK.defaultBlockState(), 2); // a hole 3 deep in his yard, bridged at its top, as by his door
+            level.setBlock(x.above(3), Blocks.SPRUCE_STAIRS.defaultBlockState(), 2); // an eave over it, as over his door: no sky, still the surface
+            level.setBlock(x, Blocks.COBBLESTONE.defaultBlockState(), 2); c.currentTask = new Task.Place(x, Items.COBBLESTONE); com.claudemod.entity.life.TempLedger.placed(c, level, x, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = null;
+            var e0 = com.claudemod.entity.life.TempLedger.entry(c, x); if (e0 != null) e0.triedAt = -1;
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(me.offset(-60, 0, 0), 1.5)); boolean took = false;
+            try { var m = com.claudemod.entity.life.TempLedger.class.getDeclaredMethod("leaving", ClaudeEntity.class, ServerLevel.class); m.setAccessible(true); took = (boolean) m.invoke(null, c, level); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); }
+            boolean queued = c.tasks.contains(new Task.Break(x)); String q = String.valueOf(c.tasks);
+            try { var e1 = com.claudemod.entity.life.TempLedger.entry(c, x); String dbg = "ground " + c.onGround() + ", why " + (e1 == null ? "-" : e1.why);
+                for (String mn : new String[] {"handy", "doneWith", "takeable"}) for (var m : com.claudemod.entity.life.TempLedger.class.getDeclaredMethods()) if (m.getName().equals(mn) && (m.getParameterCount() == 5 && mn.equals("handy") || m.getParameterCount() == 4 && mn.equals("doneWith") || m.getParameterCount() == 3 && mn.equals("takeable"))) { m.setAccessible(true);
+                    Object r = mn.equals("handy") ? m.invoke(null, c, level, e1, c.blockPosition(), c.getEyePosition()) : mn.equals("doneWith") ? m.invoke(null, c, level, e1, false) : m.invoke(null, c, level, e1); dbg += ", " + mn + " " + r; }
+                q += " [" + dbg + (e1 == null ? "" : ", blocked " + e1.blocked) + "]"; } catch (ReflectiveOperationException ex) { q += " [" + ex + "]"; }
+            level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3); c.storageChests.clear();
+            check(com.claudemod.entity.life.TempLedger.has(c, x), "setup: his block not on his ledger");
+            check(queued, "setting off, his block put down for now at the surface 3 off, his chest between: left standing (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+            out = "his block comes up as he sets off";
+        } else {
+            BlockPos tbl = me.offset(2, 0, 0), base = me.offset(-2, 0, 0), other = me.offset(-6, 0, 3); level.setBlock(other, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.myStations.add(other.immutable()); // his base's own table
+            level.setBlock(tbl, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.currentTask = new Task.Place(tbl, Items.CRAFTING_TABLE); com.claudemod.entity.life.TempLedger.placed(c, level, tbl, Blocks.CRAFTING_TABLE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = null; // his table set down for now
+            boolean booked = c.tempStations.contains(tbl);
+            boolean asked = false; try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("repocketTable", ClaudeEntity.class, ServerLevel.class); m.setAccessible(true); m.invoke(null, c, level); asked = c.tasks.contains(new Task.Break(tbl)); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); }
+            level.setBlock(base, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.currentTask = new Task.Place(base, Items.CRAFTING_TABLE); com.claudemod.entity.life.TempLedger.placed(c, level, base, Blocks.CRAFTING_TABLE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = null;
+            c.tempStations.remove(base); // (as live: set down for now by his base, then off his for-now list as his base's (pickUpTempStations), still on his ledger)
+            String p1 = placeOf(c, level, tbl), p2 = placeOf(c, level, base); check(booked && com.claudemod.entity.life.TempLedger.has(c, base), "setup: his tables not booked for now");
+            c.tasks.clear(); c.dropCurrent = true; c.tasks.add(new Task.Break(base)); // a dig asks for it
+            out = p1 + "/" + p2 + "/" + asked;
+            s2616 = new Object[] {p1, p2, asked};
+        }
+        if (stage[0] != 2616) { c.tasks.clear(); c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c); c.house = null; c.projectOrigin = null; pass(stage, t, out); }
+        return true;
+    }
+    private static Object[] s2616;
+    private static String placeOf(ClaudeEntity c, ServerLevel level, BlockPos p) { try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("stationPlace", ClaudeEntity.class, ServerLevel.class, BlockPos.class); return String.valueOf(m.invoke(null, c, level, p)); } catch (ReflectiveOperationException e) { return "none (main)"; } } // (main has no stationPlace: read by reflection)
+    static boolean st2616End(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), tbl = me.offset(2, 0, 0), base = me.offset(-2, 0, 0);
+        if (t[0] < 15 + 60) return true;
+        boolean standing = level.getBlockState(base).is(Blocks.CRAFTING_TABLE) && !com.claudemod.director.ClaudeLife.stationPickup(base); Object[] s = s2616; // (taken up: doBreak's own word, whatever a build of the owner's round it says after)
+        c.tasks.clear(); c.dropCurrent = true; level.setBlock(tbl, Blocks.AIR.defaultBlockState(), 3); level.setBlock(base, Blocks.AIR.defaultBlockState(), 3); level.setBlock(me.offset(-6, 0, 3), Blocks.AIR.defaultBlockState(), 3); c.myStations.clear(); c.tempStations.clear(); com.claudemod.entity.life.TempLedger.reset(c); c.house = null; c.projectOrigin = null;
+        check((boolean) s[2], "his table set down for now 2 off, him by it: repocketTable left it (" + s[0] + ")");
+        check(standing, "a dig asked for his table by his base, off his for-now list and his base's now (" + s[1] + "): taken up as \"in none of his builds\"");
+        pass(stage, t, "his for-now table taken up, the one his base kept stays (" + s[0] + "/" + s[1] + ")"); return true;
     }
     /** Stage 2611 (rehearsal s1-2812 15:36:41-15:41:03 on 28129b98: on a floor over a cave on his way to portal #7, "on toward 537, -18, -213 through the rock from 571, 10, -247: 3 down under the floor", then "not digging the block under his feet at 571, 7, -247 out: a 6-block drop under it", "up out of the way he was digging ...: dropped, the way on asked again", 5 times). Here: shut in his box on a floor one block thick over a cave 6 deep, the spot he wants under the rock 30 east: the dug way he's handed isn't one whose first dig under his feet is refused. */
     private static String s2611Plan;

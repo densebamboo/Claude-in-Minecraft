@@ -11698,7 +11698,7 @@ public final class ClaudeBodyTest {
             case 2103: return st2103(stage, t, c, h, level, mock);
             case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
-            case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: case 2615: case 2616: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);
@@ -31386,6 +31386,7 @@ public final class ClaudeBodyTest {
             BlockPos me = h.absolutePos(new BlockPos(5, 2, 4)).immutable(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
             st761Wall = me.south(2).immutable(); st761Tmp = me.south(4).immutable();
             for (int z = 1; z <= 32; z++) for (int x = -1; x <= 1; x++) { level.setBlock(me.offset(x, -1, -z), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 2; y++) level.setBlock(me.offset(x, y, -z), Blocks.AIR.defaultBlockState(), 2); } // a floor out to where he sets off for
+            for (int z = -8; z <= 33; z++) for (int x = -4; x <= 4; x++) for (int y = 3; y <= 9; y++) level.setBlock(me.offset(x, y, -z), Blocks.STONE.defaultBlockState(), 2); // (rock over it, as over his mine live: under the ground, where his wall between is no walk round (TempLedger.handy, stage 2615))
             for (int x = -3; x <= 3; x++) for (int y = 0; y <= 2; y++) { BlockPos q = st761Wall.offset(x, y, 0); com.claudemod.entity.life.TempLedger.planBuild(c, q, "test wall"); level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); check(com.claudemod.entity.life.TempLedger.built(c, q), "setup: the wall cell " + q.toShortString() + " not booked as his build"); } // a wall of his build between
             level.setBlock(st761Tmp, Blocks.COBBLESTONE.defaultBlockState(), 2); Task was = c.currentTask; c.currentTask = new Task.Pillar(1); com.claudemod.entity.life.TempLedger.placed(c, level, st761Tmp, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = was; // his temporary block, behind it
         }

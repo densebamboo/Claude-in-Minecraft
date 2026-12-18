@@ -1595,7 +1595,7 @@ public final class ClaudeLife {
     static void repocketTable(ClaudeEntity g, ServerLevel level) {
         if ("no".equals(g.pref("pick_up_stations", "yes"))) return; // (no 30-second limit: a chain of crafts ran past it and the table stayed out, litter at -194, 68, 110; the temp-station check below is what makes it his)
         BlockPos table = findNear(level, g.blockPosition(), 5, b -> b.is(Blocks.CRAFTING_TABLE));
-        if (table == null || !g.tempStations.contains(table)) { if (table != null) nookSay(g, "tableStays", "[Claude life] the table at " + table.toShortString() + " stays where it is: not one set down for now (his station " + g.myStations.contains(table) + ", a notch " + g.notches.contains(table) + ", his base " + baseArea(g, table) + ", his mine " + (inHisMine(g, table) || touchesMine(g, table)) + ") (ClaudeLife.repocketTable)"); return; }
+        if (table == null || !"temp".equals(stationPlace(g, level, table))) { if (table != null) nookSay(g, "tableStays", "[Claude life] the table at " + table.toShortString() + " stays where it is: " + stationPlace(g, level, table) + ", not one set down for now (his station " + g.myStations.contains(table) + ", a notch " + g.notches.contains(table) + ", his base " + baseArea(g, table) + ", his mine " + (inHisMine(g, table) || touchesMine(g, table)) + ") (ClaudeLife.repocketTable)"); return; }
         if (com.claudemod.entity.life.Watchdog.off(g, new Task.Break(table))) return; // (written off: no way to it; not queued again)
         if (g.skillQueue.stream().anyMatch(st -> st.skill().equals("craft"))) return; // more crafting queued: it stays till that's done
         com.claudemod.entity.life.Gate.ownToggle(g, table); // set down for the craft and taken back up after it: one job's own cycle, not two of his systems undoing each other (the next craft's table into the same notch was refused as a flip, "leave it dug out", and the craft failed; stage 2572)
@@ -10007,6 +10007,15 @@ public final class ClaudeLife {
     }
 
     /** True if pos is at a base (his place, theirs, by their bed, his current build): workstations there are dedicated. */
+    /** Where a station of his belongs, one answer for every reader (doBreak's take-up, repocketTable, the walker's dig price): "base" in one of his builds (house, nook, storage, mine) or one of his stations in his base's area; "temp" set down for now (his for-now stations, his temporary blocks); "world" his and out in the world; null: not his. A table of his set down for now in his yard read "not one set down for now" in repocketTable (only its own list) and "in none of his builds" in doBreak, which took it up as a made way dug through it, rehearsal s1-d779 17:06:44; stage 2616. */
+    public static String stationPlace(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        if (g.tempStations.contains(p)) return "temp"; // (his for-now list first: a notch's table set into his tunnel wall is for now, his build only while it stands)
+        if (com.claudemod.entity.life.TempLedger.hisBuild(g, level, p)) return "base";
+        boolean ledger = com.claudemod.entity.life.TempLedger.has(g, p);
+        if (!(ledger || g.myStations.contains(p) || g.notches.contains(p))) return null;
+        if (baseArea(g, p) || inHisMine(g, p) || touchesMine(g, p)) return "base"; // (a for-now one in his base's area is his base's now, as pickUpTempStations takes it off his for-now list)
+        return ledger ? "temp" : "world";
+    }
     public static boolean baseArea(ClaudeEntity g, BlockPos pos) {
         // his mine is a base while he works it: its table/furnace stay put (picked up only if he abandons the mine)
         if (g.mineFace != null && (pos.distSqr(g.mineFace) <= 12 * 12 || (g.stairStart != null && pos.distSqr(g.stairStart) <= 12 * 12))) return true;

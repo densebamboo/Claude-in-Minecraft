@@ -92,7 +92,7 @@ public final class DeathLog {
             if (!(d.pending() || reopenable(d)) || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at)) continue; // (an abandoned pile's clock runs on while it's loaded: abandoned is not gone)
             String st0 = d.status;
             d.loadedTicks += 100;
-            var lost = new ArrayList<>(level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i) && d.what.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath()))); for (ItemEntity i : itemsOf(g, level, d)) if (!lost.contains(i)) lost.add(i); // (and his things off it wherever they lie: stage 2653) // (what the death on file says fell there)
+            var lost = itemsOf(g, level, d); // (his things off it wherever they lie, by his marks or by the kinds his record has: stages 2653, 2665) // (what the death on file says fell there)
             int again = com.claudemod.director.ClaudeLife.ownAgain(g, lost);
             if (again > 0) { Clocks.Pile p = Clocks.read(g, level, lost); ClaudeMod.LOGGER.info("[Claude deaths] {} stack(s) lying where he died at {} are what he lost there: his own again, {} left on their clock, his to read (which things were his wasn't kept over a restart; DeathLog.tick)", again, d.at.toShortString(), Clocks.fmt(p.left())); }
             boolean near = g.blockPosition().distSqr(d.at) <= 10 * 10;
@@ -184,8 +184,9 @@ public final class DeathLog {
     /** His pile's things wherever they lie: his own drops within 48 of its spot that no nearer pile of his claims (a pile spreads down a slope, slides, floats; pile C's diamond chestplate came to rest 16 under its spot, rehearsal s1-1ede; stage 2653). */
     public static List<ItemEntity> itemsOf(ClaudeEntity g, ServerLevel level, Death d) {
         List<ItemEntity> out = new ArrayList<>(); String dim = level.dimension().location().getPath(); if (!d.dim.equals(dim)) return out;
-        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), i -> i.isAlive() && !g.isGift(i) && com.claudemod.director.ClaudeLife.ownDrop(g, i))) {
-            Death best = null; for (Death o : of(g)) if (o.dim.equals(dim) && (o.pending() || o.status.startsWith("abandoned") || o == d) && /* (every pile of his here still lying, pending or given up: pile C abandoned, its younger things read as pile B's, "41 stacks ... 4m39s left on them" for B's 2m00s, B's diamond set gone while he took C's, rehearsal s1-595a 09:06:13; stage 2662) */ (best == null || o.at.distSqr(i.blockPosition()) < best.at.distSqr(i.blockPosition()))) best = o;
+        java.util.Set<String> kinds = new java.util.HashSet<>(); for (String s : (d.what + ", " + d.took).split(", ")) if (!s.isEmpty()) kinds.add(s.split(" ")[0]);
+        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), i -> i.isAlive() && !g.isGift(i) && (com.claudemod.director.ClaudeLife.ownDrop(g, i) || kinds.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath())))) { // (his, or the kind his record has: after a restart which things were his isn't kept, and pile C's things 16 under its spot were never his again, rehearsal s1-d195 10:00:16; stage 2665)
+            Death best = null; for (Death o : of(g)) if (o.dim.equals(dim) && (best == null || o.at.distSqr(i.blockPosition()) < best.at.distSqr(i.blockPosition()))) best = o; // (the nearest death of his, whatever its status: pile B collected, its leftover junk was told as pile C's; pile C given up, its things read as B's, rehearsal s1-595a 09:06:13; stages 2662, 2665)
             if (best == d) out.add(i); }
         return out;
     }

@@ -39,7 +39,7 @@ final class KitPlugStages {
             case 2637: return st2637(stage, t, c, h, level, mock);
             case 2636: return st2636(stage, t, c, h, level, mock);
             case 2651: return st2651(stage, t, c, h, level, mock);
-            case 2653: case 2656: return st2653(stage, t, c, h, level, mock);
+            case 2653: case 2656: case 2665: return st2653(stage, t, c, h, level, mock);
             case 2657: return st2657(stage, t, c, h, level, mock);
             case 2664: return st2664(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
@@ -485,6 +485,7 @@ final class KitPlugStages {
             pile.add(new net.minecraft.world.entity.item.ItemEntity(level, cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)));
             if (stage[0] == 2656) for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.NETHERRACK, Items.DIRT}) pile.add(new net.minecraft.world.entity.item.ItemEntity(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 14.5, new ItemStack(it, 64))); // (2656: its junk 14 down the other way, as pile C's below its spot: not worth his walk with 32 cobble on him)
             for (var e : pile) { e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(40); level.addFreshEntity(e); } com.claudemod.entity.life.DeathLog.died(c, level, spot, pile); // (his pile lying as he comes to it: its spot's things there when his run is planned)
+            if (stage[0] == 2665) com.claudemod.director.ClaudeLife.forgetOwnDropsForTest(); // (2665: after a restart, as the rehearsals start: which things were his isn't kept, his record is)
             return true;
         }
         if (t[0] == 20) { com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); return true; }

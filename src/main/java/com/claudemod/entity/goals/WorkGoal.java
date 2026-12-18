@@ -508,6 +508,7 @@ public class WorkGoal extends Goal {
                 creepers = java.util.List.of();
             }
             if (!creepers.isEmpty() && diggingIn() && inDigInHole()) { BlockPos lid0 = BlockPos.containing(g.getEyePosition()).above(); if (!g.level().getBlockState(lid0).getCollisionShape(g.level(), lid0).isEmpty()) { if (g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] creeper {} blocks off: staying down in his covered hole (the rock takes the blast; out in the open it took him in one)", (int) creepers.get(0).distanceTo(g)); creepers = java.util.List.of(); } } // (he climbed out of a lidded hole at dawn to run from a creeper 6 off, and it blew him up, 20 damage, no armor)
+            if (!creepers.isEmpty() && (houseWayOn() || houseCover((ServerLevel) g.level(), BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()), creepers) != null && houseWayOn())) { com.claudemod.director.ClaudeLife.nookSay(g, "houseWayCreeper", "[Claude life] creeper " + (int) creepers.get(0).distanceTo(g) + " blocks off: his way into his house is his run from it (WorkGoal.tick)"); creepers = java.util.List.of(); } // (no flee over his way in: rehearsal s1-2a37 06:36:17; stage 2660)
             if (!creepers.isEmpty()) {
                 if (current != null) { clearCrack(); var cr0 = creepers.get(0); boolean backToIt = current instanceof Task.GoTo cg && cr0.distanceToSqr(Vec3.atCenterOf(cg.pos())) < g.distanceToSqr(Vec3.atCenterOf(cg.pos())); if (!backToIt) g.tasks.addFirst(current); else g.tasks.removeIf(t -> t instanceof Task.GoTo gg && cr0.distanceToSqr(Vec3.atCenterOf(gg.pos())) < 8 * 8); } // a walk that leads back past the creeper is dropped, not resumed: he fled it and walked straight back to it for two minutes, sprinting his food away, till it blew
                 current = new Task.Flee(160); // (8 s: 4 s had it back on him before he'd made any distance)
@@ -7168,7 +7169,9 @@ public class WorkGoal extends Goal {
         if (hp0 == null || !hp0.canReach() || walksPast(hp0, mobs) != null) return false;
         setEscape("hide", hide, null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: out of the shooters' sight at {} ({} off on foot), held there, from {} (WorkGoal.pickEscape)", hide.toShortString(), hp0.getNodeCount(), from); return true;
     }
-    private int houseCoverSaid = -100000, houseNoSaid = -100000;
+    private int houseCoverSaid = -100000, houseNoSaid = -100000, houseWayQueued = -100000; private double houseWayS; private java.util.List<Task> houseWay = java.util.List.of();
+    /** His way into his house by his door, queued by houseCover, still his to walk: it is his run from them (doFlee and the creeper rule give way to it). */
+    private boolean houseWayOn() { return houseWay.stream().anyMatch(this::queued); }
     private BlockPos houseNo(String why) { if (g.tickCount - houseNoSaid > 100) { houseNoSaid = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his house no cover from here: {} (WorkGoal.houseCover)", why); } return null; }
     /** In his yard (12 round his house, its shell up): a cell inside it 2 or 3 in from his door and 1 aside, out of the doorway's line, if he gets in without walking past them and it's priced over the cover he'd make out here (a hole or a tower in his yard, put back after); null else. Its walls and roof are his cover (rehearsal s1-2812 15:28:35: a skeleton by his house, "two down and a lid" dug in his yard 10 off his door). */
     /** His house as his night's cover, by the same reading as a fight's (no mob on him): the cell inside to hold in, or null. ClaudeLife.shelterHome. */
@@ -7178,12 +7181,20 @@ public class WorkGoal extends Goal {
         BlockPos d = h.doorCell(), in = null; var f = h.facing;
         for (int k = 2; k <= 3 && in == null; k++) for (Direction s : new Direction[] {f.getClockWise(), f.getCounterClockWise()}) { BlockPos q = d.relative(f.getOpposite(), k).relative(s); if (in == null && h.roleAt(q) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR && standable(lv, q)) in = q.immutable(); }
         if (in == null) return houseNo("no cell inside it 2-3 in from his door to hold in"); if (h.roleAt(feet) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) return in;
-        var p = g.getNavigation().createPath(in, 0); if (p == null || !p.canReach()) return houseNo("no walk from " + feet.toShortString() + " in by his door to " + in.toShortString());
-        java.util.List<net.minecraft.world.entity.Mob> hit = new java.util.ArrayList<>(); for (var m : mobs) if (!shoots(m)) hit.add(m); var past = walksPast(p, hit); if (past != null) return houseNo("his way in walks past the " + past.getType().getDescription().getString() + " " + (int) past.distanceTo(g) + " off"); // (a shooter's arrows are on him in or out: only a hitter's reach bars the way; rehearsal s1-2812 15:23:16, the skeleton on the pit's rim barred his way in, and he dug in in his yard's pit; stage 2232)
-        var house = com.claudemod.entity.life.Decide.Option.of("into his house", p.getNodeCount() / com.claudemod.entity.life.Decide.sprint() + w("cover.house_door_s", 1), p.getNodeCount() + " off on foot, in by his door to " + in.toShortString());
+        var p = g.getNavigation().createPath(in, 0); java.util.List<Task> way = null; String wayDo = "";
+        if (p == null || !p.canReach()) { // no walk in as the ground lies: his way in made, a block put and what stands in it taken up, priced by what each act takes (rehearsal s1-2a37 06:36:17: World 21's pit in front of his door, his old table over it, "no walk in by his door"; stage 2660)
+            var plan = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, in, 0.5, true, 1500, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount);
+            if (plan == null || plan.digs() + plan.puts() > w("cover.house_way_acts", 3)) return houseNo("no walk from " + feet.toShortString() + " in by his door to " + in.toShortString() + (plan == null ? ", nor one made" : ", " + plan.digs() + " dig(s) and " + plan.puts() + " block(s) to make one"));
+            double actS = 0; for (var a : plan.acts()) { if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Dig dg) actS += digS(lv, dg.pos()); else if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Put) actS += w("cover.put_s", 0.5); }
+            way = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feet, scaffoldBlock().getItem(), in, 0.5, lv)); wayDo = ", his way in made: " + plan.digs() + " dig(s), " + plan.puts() + " block(s) put, ~" + Math.round(actS) + " s of it";
+            houseWayS = plan.walks() / com.claudemod.entity.life.Decide.sprint() + actS; }
+        java.util.List<net.minecraft.world.entity.Mob> hit = new java.util.ArrayList<>(); for (var m : mobs) if (!shoots(m)) hit.add(m); var past = way != null ? null : walksPast(p, hit); if (past != null) return houseNo("his way in walks past the " + past.getType().getDescription().getString() + " " + (int) past.distanceTo(g) + " off"); // (a shooter's arrows are on him in or out: only a hitter's reach bars the way; rehearsal s1-2812 15:23:16, the skeleton on the pit's rim barred his way in, and he dug in in his yard's pit; stage 2232)
+        var house = com.claudemod.entity.life.Decide.Option.of("into his house", (way != null ? houseWayS : p.getNodeCount() / com.claudemod.entity.life.Decide.sprint()) + w("cover.house_door_s", 1), (way != null ? "" : p.getNodeCount() + " off on foot, ") + "in by his door to " + in.toShortString() + wayDo);
         var here = com.claudemod.entity.life.Decide.Option.of("cover out here", w("cover.build_s", 4) + 2 * w("route.yard_dig_s", 6), "a hole or a tower in his yard, put back after");
         boolean say = g.tickCount - houseCoverSaid > 100; if (say) houseCoverSaid = g.tickCount;
-        return com.claudemod.entity.life.Decide.choose(g, "cover.house", mobs.size() + " hostile(s) on him in his yard", say, java.util.List.of(house, here)) == house ? in : null;
+        boolean inPick = com.claudemod.entity.life.Decide.choose(g, "cover.house", mobs.size() + " hostile(s) on him in his yard", say, java.util.List.of(house, here)) == house;
+        if (inPick && way != null && g.tickCount - houseWayQueued > 100) { if (current != null && !(current instanceof Task.Flee)) { clearCrack(); g.tasks.addFirst(current); current = null; g.currentTask = null; } for (int i = way.size() - 1; i >= 0; i--) g.tasks.addFirst(way.get(i)); houseWayQueued = g.tickCount; houseWay = way; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] into his house by his door: his way in made first, {} step(s){} (WorkGoal.houseCover)", way.size(), wayDo); } // (his walk does what the run can't: the flee yields to it, doFlee)
+        return inPick ? in : null;
     }
     private void pickEscape(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
         ServerLevel lv = level(); BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); Vec3 eye = g.getEyePosition(); int now = g.tickCount;
@@ -7592,6 +7603,7 @@ public class WorkGoal extends Goal {
         if (escapeAt != null && escapeDim != g.level().dimension()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape {} at {} was in {}: he's in {} now, picked fresh (WorkGoal.doFlee)", escapeKind, escapeAt.toShortString(), escapeDim == null ? "?" : escapeDim.location().getPath(), g.level().dimension().location().getPath()); clearEscape(); } // (live pair 1052 -> 765: a back-off held in the overworld, the next run in the Nether went for its coordinates)
         if (ticks == 1 && escapeAt != null && (!escapeHeld || "backoff".equals(escapeKind)) && g.tickCount - escapeSince > 100) clearEscape(); // (a back-off is from the last run's mobs, held only till that run's clock was out) // (a new run well after the last: from here, fresh; within 5 s it's the same run)
         if (escapeAt == null) pickEscape(mobs);
+        if (houseWayOn()) { clearEscape(); g.getNavigation().stop(); return true; } // (his way into his house queued by houseCover, a put and a dig in it: the run ends, his walk does it)
         else if (ticks % 10 == 1 && !escapeHeld) {
             String why = escapeBlocked(mobs);
             if (why != null) {

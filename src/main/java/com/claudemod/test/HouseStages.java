@@ -56,7 +56,7 @@ final class HouseStages {
             case 2238: return st2238(stage, t, c, h, level, mock);
             case 2239: return st2239(stage, t, c, h, level, mock);
             case 2246: return st2246(stage, t, c, h, level, mock);
-            case 2247: return st2247(stage, t, c, h, level, mock);
+            case 2247: case 2660: case 2661: return st2247(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
@@ -329,10 +329,10 @@ final class HouseStages {
         BlockPos o = new BlockPos(49800, 140, 41000);
         if (t[0] % 20 != 0 || t[0] < 12) s215Tick(t, c, level, mock, o); // (its mob sweep spares his creeper)
         if (t[0] == 10) {
-            var hb = s2247House(c, level, o); level.setBlock(o.offset(10, 0, 0), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(o.offset(10, -1, 0), Blocks.DIRT.defaultBlockState(), 2 | 16); // (his doorway's front as his yard had it from 06:39:25: the save's table at 389, 69, -258 over the open pit cell under it, taken up at 06:36:53 and the cell filled; at 06:36:17 they cut his way in, a second cause; the question here is his house)
+            var hb = s2247House(c, level, o); if (stage[0] == 2660 || stage[0] == 2661) { c.myStations.add(o.offset(10, 0, 0).immutable()); com.claudemod.director.BaseYard.craters(c).clear(); } /* (his own table, as the save has it: "his table at 389,69,-258 sealed his only door", ActionPath's doorStations) */ if (stage[0] != 2660 && stage[0] != 2661) { level.setBlock(o.offset(10, 0, 0), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(o.offset(10, -1, 0), Blocks.DIRT.defaultBlockState(), 2 | 16); } /* (2660: as the save has it, his table at 389, 69, -258 over the open pit cell under it, in front of his door: in by his door is one block put and the table taken up, priced like any act; rehearsal s1-2a37 06:36:17 found no walk in) */ // (his doorway's front as his yard had it from 06:39:25: the save's table at 389, 69, -258 over the open pit cell under it, taken up at 06:36:53 and the cell filled; at 06:36:17 they cut his way in, a second cause; the question here is his house)
             for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
             var f = hb.facing; BlockPos d = hb.doorCell(), at = d.relative(f, 4), cr = d.relative(f, 10);
-            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); if (stage[0] == 2660) c.getInventory().add(new ItemStack(Items.DIRT, 6)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
             com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.blastsForTest(c, false, 19, 4, 20.3); com.claudemod.entity.life.CombatLog.hitsForTest(c, "creeper|bare", 5, 83); /* (his record as the rehearsal read it) */
             c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); level.setDayTime(18000);
             c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, f.toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
@@ -349,6 +349,8 @@ final class HouseStages {
         s2247Cr.discard(); s2247Cr = null; com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); level.setDayTime(6000); c.tasks.clear(); c.currentTask = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
         check(s2247Pillar == 0, "a creeper 6 off in his yard at night, World 21's house 4 behind him: up a pillar in his yard: " + how);
         check(in, "15 s with a creeper after him in his yard and not in World 21's house: " + how);
+        if (stage[0] == 2661) { var pit = level.getBlockState(o.offset(10, -1, 0)); check(!pit.is(Blocks.DIRT) && com.claudemod.entity.life.TempLedger.has(c, o.offset(10, -1, 0)), "no dirt on him: the put into the pit in front of his door, a " + pit.getBlock().getName().getString() + ", should stay a block on his ledger to come back up when he leaves (2615), the yard's fill to do it after: on his ledger " + com.claudemod.entity.life.TempLedger.has(c, o.offset(10, -1, 0)) + ": " + how); }
+        if (stage[0] == 2660) { var pit = level.getBlockState(o.offset(10, -1, 0)); check(pit.is(Blocks.DIRT) || pit.is(Blocks.GRASS_BLOCK), "his way in put into the pit in front of his door a " + pit.getBlock().getName().getString() + ", not the yard's dirt: " + how); }
         pass(stage, t, how); return true;
     }
     /** Stage 2248 (rehearsal s1-2a37 on 2a37adc3, 06:35:32 and on all run: "base (role auto): my own house out (no stone sword and two meals yet: wood, food and stone tools come first) ... my mine nook for now"): World 21's house as it stands, him by it by day with a wooden sword and one meal, as he was. The house stands: it is his base, its upkeep after the rest of its design. */

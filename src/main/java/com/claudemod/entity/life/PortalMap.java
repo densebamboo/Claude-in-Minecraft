@@ -182,7 +182,7 @@ public final class PortalMap {
         Net n = net(g); Level lv = g.level();
         if (!(lv instanceof ServerLevel level) || !lv.getBlockState(g.blockPosition()).is(Blocks.NETHER_PORTAL)) { ClaudeMod.LOGGER.info("[Claude portal] changed world to {} not standing in a portal: nothing linked (PortalMap.arrived)", dim(lv)); return; }
         Portal to = note(g, dim(lv), lowest(level, g.blockPosition()), "unknown", "lit");
-        n.lastArrival = to.id;
+        n.lastArrival = to.id; if (OW.equals(to.dim)) com.claudemod.director.BaseYard.cameOut(g, level, to); // (his base portal from this one's frame, priced on his way in)
         if (n.lastIn != null && n.lastInDim != null && !n.lastInDim.equals(to.dim)) {
             Portal from = note(g, n.lastInDim, n.lastIn, "unknown", "lit");
             n.lastEntered = from.id;

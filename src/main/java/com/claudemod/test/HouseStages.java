@@ -67,6 +67,10 @@ final class HouseStages {
             case 2254: return st2254(stage, t, c, h, level, mock);
             case 2255: return st2255(stage, t, c, h, level, mock);
             case 2256: return st2256(stage, t, c, h, level, mock);
+            case 2257: return st2257(stage, t, c, h, level, mock);
+            case 2258: return st2258(stage, t, c, h, level, mock);
+            case 2259: return st2259(stage, t, c, h, level, mock);
+            case 2290: return st2290(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -1162,6 +1166,97 @@ final class HouseStages {
         return true;
     }
     /** A lit portal of 2 by 3 at `at` (its lowest west cell), along x, in its obsidian frame, on a floor of stone with room round it. */
+    /** Stages 2257-2259, 2290 (rehearsals 12-18: "portal.base" never once priced. BaseYard.portalFirst returned before it on "no diamond pick for its obsidian, nor 3 diamonds for one" (s1-fdc4, s1-ca26) or on "the lava for one at his base is by #7 itself ...: by #7 now, its obsidian on a trip through it" (s1-ffd4, s1-d195, s1-9b6d), a promise nothing kept; his walks from his house into #7 took 297-358 s (791 s once), 3-25 HP each; the user 12-15: break the one down there, build one up top). World 21's shape: his house, #7 148 east and 45 south of it (his house 389,-258, #7 537,-213), #8 in the Nether 9 east and 2 north of his house's own eighth (58,-34 against 48.6,-32.2: a portal at his house links to #8, vanilla's 16), the lava lake by #7 and none by his house, his things in a pile in the Nether on a dragon run. */
+    private static final java.util.List<String> s2257Said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean s2257Tap, s2257On;
+    private static com.claudemod.entity.life.PortalMap.Portal s2257P7, s2257P8; private static com.claudemod.entity.life.HouseBlueprint s2257Hb; private static BlockPos s2257Far; private static int s2257T;
+    private static void s2257Tap() { if (s2257Tap) return; s2257Tap = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2257", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2257On) return; String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude decide] portal.base") || m.contains("(BaseYard.portalFirst)") || m.contains("(BaseYard.cameOut)")) s2257Said.add(m); } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+    private static String s2257Line(String start) { for (String m : s2257Said) if (m.startsWith(start)) return m; return null; }
+    private static int s2257Priced(String line, String option) { var m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(option) + "[^~;]*~(\\d+) s").matcher(line == null ? "" : line); return m.find() ? Integer.parseInt(m.group(1)) : -1; }
+    private static String s2257Picked(String line) { return line == null ? "nothing asked" : line.substring(line.lastIndexOf(": ") + 2).replace(" (Decide.choose)", ""); }
+    private static void s2257Tick(int[] t, ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
+        s215Tick(t, c, level, mock, o); BlockPos far = o.offset(148, 0, 45);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(far), 3, far);
+        if (t[0] == 1) { com.claudemod.entity.life.DeathLog.reset(c); s2257Tap(); s2257Said.clear(); s2257On = true; s2257T = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+    }
+    /** His house, #7 and #8 on record and linked, #7's frame (obsidian, 14 with its corners) with the lava lake by it and none by his house, his pile in the Nether, one walk of his timed from his house into #7 (d195's: 297 s, 4 HP) unless {@code timed} is false, a dragon run. */
+    private static boolean s2257Setup(ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o, boolean pickOn, boolean pickInPile, boolean timed) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        s2257Hb = s216House(c, level, mock[0], o, "designed"); check(s2257Hb != null, "no house on the flat platform"); if (s2257Hb == null) return false;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -12, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); // (ground under the platform, as land has)
+        BlockPos far = o.offset(148, 0, 45); s2257Far = far;
+        for (int k = 0; k <= 2; k++) { for (int z = 20; z <= 46; z++) { level.setBlock(o.offset(24 + k, -1, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = 0; y <= 2; y++) level.setBlock(o.offset(24 + k, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); } // (his way between #7 and his house, the land World 21 has: from his platform south, then east to #7)
+            for (int x = 24; x <= 144; x++) { level.setBlock(o.offset(x, -1, 44 + k), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = 0; y <= 2; y++) level.setBlock(o.offset(x, y, 44 + k), Blocks.AIR.defaultBlockState(), 2 | 16); } }
+        s2179Frame(level, far);
+        for (BlockPos q : BlockPos.betweenClosed(far.offset(6, -3, -2), far.offset(11, -2, 2))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(far.offset(6, -1, -2), far.offset(11, 3, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (int x = 7; x <= 10; x++) for (int z = -1; z <= 1; z++) level.setBlock(far.offset(x, -2, z), Blocks.LAVA.defaultBlockState(), 2 | 16); // (the lake by #7: 12 sources)
+        com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).add(far.offset(7, -2, -1));
+        var pn = com.claudemod.entity.life.PortalMap.net(c); pn.portals.clear(); pn.edges.clear();
+        var p7 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, far, "him", "lit");
+        var p8 = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, new BlockPos(Math.floorDiv(o.getX(), 8) + 9, 70, Math.floorDiv(o.getZ(), 8) - 2), "him", "lit");
+        p7.link = p8.id; p7.linkWalked = true; p8.link = p7.id; p8.linkWalked = true; s2257P7 = p7; s2257P8 = p8;
+        BlockPos home = s2257Hb.outside(); if (timed) p7.trips.add(new double[] {297, 4, 16, home.getX(), home.getY(), home.getZ()});
+        java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, Math.floorDiv(o.getX(), 8) + 40.5, 63, Math.floorDiv(o.getZ(), 8) + 30.5, st0);
+        java.util.List<net.minecraft.world.entity.item.ItemEntity> pile = new java.util.ArrayList<>(java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)))); if (pickInPile) pile.add(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)));
+        com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(Math.floorDiv(o.getX(), 8) + 40, 63, Math.floorDiv(o.getZ(), 8) + 30), pile);
+        c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(pickOn ? Items.DIAMOND_PICKAXE : Items.IRON_PICKAXE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.TORCH, 14)}) c.getInventory().add(it);
+        c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.counters.put("tripStashAt", c.tickCount);
+        ClaudeMod.LOGGER.info("[Claude test] stage 2257 setup: his house by {}, #{} at {} ({} off), #{} at {} in the Nether, his pile {}, a diamond pick {}", home.toShortString(), p7.id, far.toShortString(), Math.round(Math.sqrt(far.distSqr(home))), p8.id, p8.at.toShortString(), pickInPile ? "with his diamond pick in it" : "of armor", pickOn ? "on him" : "not on him");
+        return true;
+    }
+    private static void s2257End(ClaudeEntity c) { s2257On = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); }
+    /** Stage 2257: his run sends him to #7 with a diamond pick on him and the lava only by #7 (s1-ffd4, s1-d195, s1-9b6d): the portal at his base priced, #7's frame taken on his way back the pick, as the user said 12-15. */
+    static boolean st2257(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(54000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, true)) return true; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1)); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 10 != 0) return true;
+        String d = s2257Line("[Claude decide] portal.base"), why = s2257Line("[Claude life] his portal #");
+        if (d != null) { boolean frame = s2257Picked(d).contains("frame"); int fr = s2257Priced(d, "frame"), keep = s2257Priced(d, "go by #");
+            check(frame && fr > 0 && keep > fr, "his portal at his base priced, not taken from #7's frame on his way back: " + d); if (frame) pass(stage, t, "his base portal priced on his way to #7: " + s2257Picked(d) + " ~" + fr + " s against going by #7 ~" + keep + " s (" + (t[0] - s2257T) / 20 + " s)"); s2257End(c); return true; }
+        if (t[0] - s2257T > 20 * 30) { check(false, "30 s on his way to #7 and his portal at his base never priced: " + (why == null ? "no line" : why)); s2257End(c); }
+        return true;
+    }
+    /** Stage 2258: the step. The portal at his base priced at a calm moment home, he comes out of #8 at #7 with his diamond pick and flint and steel: #7's frame taken, home with it, the portal up at his base where it links to #8. */
+    static boolean st2258(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(55000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, true)) return true; com.claudemod.director.BaseYard.portalFirst(c, level, s2257P7, null); return true; }
+        if (t[0] == 14) { BlockPos in = s2257Far; c.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setPortalCooldown(); com.claudemod.entity.life.PortalMap.arrived(c); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 20 != 0) return true;
+        BlockPos far = s2257Far; int standing = 0; for (int x = -1; x <= 2; x++) for (int y = -1; y <= 3; y++) { boolean corner = (x == -1 || x == 2) && (y == -1 || y == 3), edge = x == -1 || x == 2 || y == -1 || y == 3; if (edge && !corner && level.getBlockState(far.offset(x, y, 0)).is(Blocks.OBSIDIAN)) standing++; }
+        BlockPos centre = s2257Hb.centre(), lit = null; for (BlockPos q : BlockPos.betweenClosed(centre.offset(-24, -4, -24), centre.offset(24, 8, 24))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL)) { lit = q.immutable(); break; }
+        if (lit != null) { double nx = lit.getX() / 8.0 - s2257P8.at.getX(), nz = lit.getZ() / 8.0 - s2257P8.at.getZ();
+            check(Math.abs(nx) <= 16 && Math.abs(nz) <= 16, "his portal at his base at " + lit.toShortString() + " lands " + Math.round(Math.max(Math.abs(nx), Math.abs(nz))) + " off #" + s2257P8.id + " in the Nether: past vanilla's 16, a Nether portal of its own");
+            pass(stage, t, "out at #7 with his pick: its frame taken (" + standing + " of its 10 left), home with it, his portal lit at his base at " + lit.toShortString() + ", " + Math.round(Math.max(Math.abs(nx), Math.abs(nz))) + " off #" + s2257P8.id + " in the Nether (" + (t[0] - s2257T) / 20 + " s)"); s2257End(c); return true; }
+        if (t[0] - s2257T > 20 * 200) { String d = s2257Line("[Claude decide] portal.base"), why = s2257Line("[Claude life] his portal #");
+            check(false, "200 s out of #7 with his diamond pick and flint and steel: " + standing + " of #7's 10 frame blocks standing, no portal at his base; " + (d != null ? d : why != null ? why : "nothing said") + "; doing " + c.currentTask + ", step " + c.lastSkillLine); s2257End(c); }
+        return true;
+    }
+    /** Stage 2259: his diamond pick lies in his pile in the Nether, the pile his run is going for (s1-fdc4, s1-ca26: "can't be had yet: no diamond pick"): his pick all the same, the portal at his base priced on his way back with it. */
+    static boolean st2259(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(56000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, false, true, true)) return true; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1)); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 10 != 0) return true;
+        String d = s2257Line("[Claude decide] portal.base"), why = s2257Line("[Claude life] his portal #");
+        if (d != null) { boolean frame = s2257Picked(d).contains("frame"); check(frame && d.contains("pile"), "his diamond pick in his pile not counted for #7's frame: " + d); if (frame) pass(stage, t, "his pick in his pile counted: " + s2257Picked(d) + " ~" + s2257Priced(d, "frame") + " s against going by #7 ~" + s2257Priced(d, "go by #") + " s"); s2257End(c); return true; }
+        if (t[0] - s2257T > 20 * 30) { check(false, "30 s on his way to #7, his diamond pick in his pile, and his portal at his base never priced: " + (why == null ? "no line" : why)); s2257End(c); }
+        return true;
+    }
+    /** Stage 2290: the walk into #7 priced from his own timed walk, one set off from 90 out of his house (s1-fdc4's 206 s from 553, 79, -243), not the estimate (~108 s a way in every rehearsal against 297-358 s walked). */
+    static boolean st2290(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, false)) return true; BlockPos from = s2257Far.offset(-60, 0, -20); s2257P7.trips.add(new double[] {200, 9, 0, from.getX(), from.getY(), from.getZ()}); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10)); com.claudemod.director.BaseYard.portalFirst(c, level, s2257P7, null); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] != s2257T + 10) return true;
+        String d = s2257Line("[Claude decide] portal.base"); int keep = s2257Priced(d, "go by #");
+        check(d != null, "no portal.base line with 10 obsidian on him: " + s2257Said);
+        if (d != null) { var m = java.util.regex.Pattern.compile("~(\\d+) s each way \\(([^)]*)").matcher(d); boolean ok = m.find() && Integer.parseInt(m.group(1)) >= 200 && d.contains(" timed ");
+            check(ok, "the walk to #7 priced " + (m.find(0) ? "~" + m.group(1) + " s each way (" + m.group(2) + ")" : "?") + ", not from his walk into it timed from 90 out of his house (200 s, 9 HP, and his way to where it set off): " + d);
+            if (ok) pass(stage, t, "his way to #7 priced from his own timed walk: ~" + m.group(1) + " s each way (" + m.group(2) + "), going by #7 ~" + keep + " s"); }
+        s2257End(c); return true;
+    }
     static void s2179Frame(ServerLevel lv, BlockPos at) {
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-4, -2, -3), at.offset(5, -2, 3))) lv.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-4, -1, -3), at.offset(5, 5, 3))) lv.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);

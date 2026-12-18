@@ -24,6 +24,7 @@ final class PathStages {
             case 2590: return st2590(stage, t, c, h, level, mock);
             case 2623: return st2623(stage, t, c, h, level, mock);
             case 2624: return st2624(stage, t, c, h, level, mock);
+            case 2627: return st2627(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
@@ -459,6 +460,35 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
         check(!plan.equals("none"), "setup: no defuse move priced: " + how);
         check(!plan.startsWith("HIDE"), "hid round the bend in the stray's line: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static final net.minecraft.world.entity.Mob[] s2627M = new net.minecraft.world.entity.Mob[6];
+    /** Stage 2627 (D2D 12-17, rehearsal s1-2213 on 2213a8fe, wip/reh-s1-2213.log 22:14:49 at 555, 10, -252 under the ground: "fight.flee (6 on him (Zombie 2, Creeper 5 (asked for), Creeper 6, Creeper 8, Creeper 8, Creeper 12), health 20, armor 6, underground): fight ~24 s (16 swings, ~1 HP of hits); run ~456 s ...: fight", his creeper record bare 4 in 19 (20.3 HP), shield 0 in 40. Within 5 s a bite, a blast of 9.4 past his shield ("shield up 2t, not facing it or not warm") and two more bites, 20 -> 9. His shield's creeper record went on every creeper; it faces one. Here: the same six closing in on his east side, within 6 (noAi, on him, known), the same record, 20 HP, armor 6, a diamond sword and the shield, beef, under rock: the fight priced with the blasts his shield can't take, and he doesn't take it on. */
+    static boolean st2627(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(58800, 80, 51000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (int k = 0; k < 6; k++) { if (s2627M[k] != null) s2627M[k].discard(); s2627M[k] = null; } }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> java.util.Arrays.stream(s2627M).noneMatch(x -> x == m))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, (q.getY() == o.getY() - 1 || q.getY() == o.getY() + 4 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16); /* (rock over him: under the ground, as live) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); /* (armor 6 and the shield, as live) */
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.life.CombatLog.blastsForTest(c, true, 40, 0, 0); com.claudemod.entity.life.CombatLog.blastsForTest(c, false, 19, 4, 20.3); /* (his creeper record as the live log gave it) */
+            return true; }
+        if (t[0] > 10 && t[0] < 32) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.setDeltaMovement(0, c.getDeltaMovement().y, 0); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); }
+        if (t[0] == 30) { var types = new net.minecraft.world.entity.EntityType<?>[] {net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.CREEPER, net.minecraft.world.entity.EntityType.CREEPER, net.minecraft.world.entity.EntityType.CREEPER, net.minecraft.world.entity.EntityType.CREEPER, net.minecraft.world.entity.EntityType.CREEPER}; double[] d = {2, 4.5, 5, 5.5, 6, 6}, a = {0, -0.9, -0.4, 0.3, 0.8, 1.2}; /* (all on his east side within 6, the creepers closing in as live: his crowd counts creepers within 6, and his way out west is open, as the live run was priced) */
+            for (int k = 0; k < 6; k++) { var m = (net.minecraft.world.entity.Mob) types[k].create(level); m.moveTo(o.getX() + 0.5 + d[k] * Math.cos(a[k]), o.getY(), o.getZ() + 0.5 + d[k] * Math.sin(a[k]), 0, 0); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, m); s2627M[k] = m; }
+            return true; }
+        if (t[0] < 32) { for (var m : s2627M) if (m != null) com.claudemod.entity.life.Perception.noteHeardTest(c, m); return true; }
+        String said = c.work.fleeOddsForTest(s2627M[1]);
+        String how = "a zombie 2 off and five creepers 4.5 to 6 off on his east side, 20 HP, armor 6, a diamond sword and the shield, under rock, his creeper record bare 4/19 and shield 0/40: " + said;
+        for (int k = 0; k < 6; k++) { if (s2627M[k] != null) s2627M[k].discard(); s2627M[k] = null; } c.work.forgetFight(); com.claudemod.entity.life.CombatLog.forgetHitsForTest(c); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); c.getInventory().clearContent();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(said.contains("6 on him"), "setup: the six not priced together: " + how);
+        check(!said.startsWith("fight"), "took on five creepers and a zombie at his shield's record for every creeper: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2619S;

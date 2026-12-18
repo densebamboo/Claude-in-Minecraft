@@ -237,7 +237,9 @@ public final class MineBlueprint {
     public Item archBlock() { for (Row r : rows()) if (r.first().getY() <= -50) return Items.COBBLED_DEEPSLATE; return Items.COBBLESTONE; }
 
     /** The lowest feet y his mine works at: the world's floor + 6, y -58 in the overworld (the user: "he should stop at -58"; the bedrock lies from the floor to 4 up, -64 to -60). Rows under it are off his plan (dugMainRows), no step goes under it and no row goes on from under it. */
-    public static int floorY(ServerLevel level) { return level.getMinBuildHeight() + 6; }
+    public static int floorY(ServerLevel level) { return floorForTest != null ? floorForTest : level.getMinBuildHeight() + 6; }
+    /** (tests) the floor where a stage's own mine lies: the test arena's ground is the world's bottom, so a mine dug from it has every row under -58 (stage 1229 and the others on nightMine, red since this floor came in, bc9a0263 12-12); cleared by each stage's reset. */
+    public static Integer floorForTest;
 
     /** Can the stairs go on down from the cursor? The next step needs rock under it (a drop or a cave below means a flat run first). */
     public boolean canStepDown(ServerLevel level) {

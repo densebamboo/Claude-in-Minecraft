@@ -89,8 +89,8 @@ public final class WaysOut {
     public static double fromTopS(ClaudeEntity g, ServerLevel level, BlockPos top, BlockPos to) { return fromTop(g, level, top, to)[0]; }
     /** The land's height over it, or the sea's where it isn't loaded. */
     private static int landY(ClaudeEntity g, ServerLevel level, BlockPos p) { int y = Route.landY(g, level, p); return y == Integer.MIN_VALUE ? level.getSeaLevel() : y + 1; }
-    /** Cut steps down to it from the ground over it: two blocks dug for each block down, what he can't see with it. */
-    static double digDownS(ClaudeEntity g, ServerLevel level, BlockPos to) { double s = 0; int n = 0; for (int y = to.getY(), land = landY(g, level, to); y < land; y++) { s += 2 * rockS(g, y) + w("ways.trail_cell_s", 0.25) + w("ways.unseen_s", 0.2); n += 2; } return s + wearS(g, n); }
+    /** Cut steps down to it from the ground over it: three blocks dug for each block down (the step's two and its headroom: a 1x2 stair can't be walked down on two), what he can't see with it. */
+    static double digDownS(ClaudeEntity g, ServerLevel level, BlockPos to) { double s = 0; int n = 0; for (int y = to.getY(), land = landY(g, level, to); y < land; y++) { s += 3 * rockS(g, y) + w("ways.trail_cell_s", 0.25) + w("ways.unseen_s", 0.2); n += 3; } return s + wearS(g, n); }
     /**
      * HP he can expect to lose in the caves over those seconds, as seconds: the dark's own, and those he knows of, passed with their hits or fought
      * (fight.flee's price: one after another, with his sword and shield), the cheaper. Five of them on him for all 13 s of it, none ever falling,
@@ -112,6 +112,7 @@ public final class WaysOut {
     public static List<Task> plan(ClaudeEntity g, ServerLevel level, BlockPos to, double within) {
         Ways ws = ways(g, level, to); Decide.Option pick = Decide.choose(g, "ways.out", "to " + to.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(to)) + " off, health " + (int) g.getHealth() + ", food " + g.getFoodData().getFoodLevel(), true, ws.opts());
         if (pick == null) return null;
+        if (pick.name().startsWith("on down")) return null; // (his walker's own: the step cutter, on down from where he stands)
         if (pick.name().startsWith("on toward")) { if (!canGoUnder(g, level, to)) return null; // (his walker's way: no ground here to go down into)
             int n = Math.min(16, Math.abs(to.getX() - g.getBlockX()) + Math.abs(to.getZ() - g.getBlockZ())); double cell = 3 * rockS(g, g.getBlockY()) + w("ways.trail_cell_s", 0.25), caves = n * w("ways.cave_cell_s", 0.8); // (a walk through what's open, its digs between: 44 cells in 36 s, stage 2450's on 0e987a76)
             var how = Decide.choose(g, "ways.through", "the next " + n + " of it, health " + (int) g.getHealth() + ", food " + g.getFoodData().getFoodLevel() + ", " + Decide.hostilesKnown(g) + " hostile(s) he knows of", true, List.of(
@@ -193,8 +194,17 @@ public final class WaysOut {
         if (up == null && at != null) opts.add(Decide.Option.out("his trail up, then over the land", "no way up over his trail from " + at.toShortString() + " as he walked it, " + seenU + " of its cells reached"));
         if (shaft != null) { double[] r = fromTop(g, level, shaft.foot().atY(shaft.top()), to); time.put("a shaft straight up, then over the land", shaft.time() + r[2]); opts.add(Decide.Option.of("a shaft straight up, then over the land", shaft.s() + r[0], (shaft.top() - shaft.foot().getY()) + " up from " + shaft.foot().toShortString() + " ~" + Math.round(shaft.s()) + " s (" + shaft.digs() + " digs" + (shaft.theirs() > 0 ? ", " + shaft.theirs() + " of its dug cell(s) in their sight" : "") + "), then ~" + Math.round(r[0]) + " s over the land and " + (r[1] > 0 ? "down his own way" : "down"))); }
         else opts.add(Decide.Option.out("a shaft straight up, then over the land", shaftNo(g, level)));
-        time.put("on toward it through the rock", bore[3]); opts.add(Decide.Option.of("on toward it through the rock", bore[0] + (bore[2] > 0 ? caveS(g, level, bore[2] * w("ways.trail_cell_s", 0.25)) : 0), (int) bore[1] + " digs, " + (int) bore[2] + " cells of caves he has seen, picks " + (int) FortressScout.pickWear(g)[1] + " uses"));
+        double cave = bore[2] > 0 ? caveS(g, level, bore[2] * w("ways.trail_cell_s", 0.25)) : 0, start = boreStartS(g, level, me, to);
+        if (to.getY() <= me.getY() - 2 && Route.under(g, level, me) && level.getFluidState(me).isEmpty() && solid(level, me.below())) { time.put("on down his own stairs", bore[3]); double among = bore[2] == 0 && Decide.hostilesKnown(g) == 0 ? 0 : caveS(g, level, Math.min(16, Math.abs(to.getX() - me.getX()) + Math.abs(to.getZ() - me.getZ())) * w("ways.cave_cell_s", 0.8)); opts.add(Decide.Option.of("on down his own stairs", bore[0] + cave + among, (me.getY() - to.getY()) + " steps down from here toward it, cut as he goes (his step cutter), " + (int) bore[1] + " digs" + (among > 0 ? ", the caves on it as they come (" + (int) bore[2] + " cells of them he has seen, " + Decide.hostilesKnown(g) + " hostile(s) he knows of) ~" + Math.round(among) + " s" : ""))); } // (his walker's way takes the open caves on it as they come, as ways.through prices them: priced on the dig alone it won by 3 s and walked him into the open cave on his line, its skeletons met there, stage 2450) // (his walker's own way: no shut start, the steps from where he stands. Only up and over the land and down a new stair from it was there, "a shaft straight up, then over the land ~114 s" over the rock's "~120 s", and he went up out of his own stairs at a cave's roof; stage 2411)
+        else opts.add(Decide.Option.out("on down his own stairs", to.getY() > me.getY() - 2 ? "it's not below him" : !Route.under(g, level, me) ? "not under the ground" : "no dry ground under him to cut down from"));
+        time.put("on toward it through the rock", bore[3] + start); opts.add(Decide.Option.of("on toward it through the rock", bore[0] + cave + start, (int) bore[1] + " digs, " + (int) bore[2] + " cells of caves he has seen, picks " + (int) FortressScout.pickWear(g)[1] + " uses"));
         return new Ways(opts, time, known, up, shaft);
+    }
+    /** The dug way's own start (boreOn): 3 down under the floor he stands on and a block over his head after him, unless he's in a tunnel of rock on its line already. */
+    static double boreStartS(ClaudeEntity g, ServerLevel level, BlockPos me, BlockPos to) {
+        int dx = to.getX() - me.getX(), dz = to.getZ() - me.getZ(); Direction d = Math.abs(dx) >= Math.abs(dz) ? (dx > 0 ? Direction.EAST : Direction.WEST) : dz > 0 ? Direction.SOUTH : Direction.NORTH, c = d.getClockWise();
+        boolean in = solid(level, me.above(2)); for (BlockPos q : new BlockPos[] {me.relative(d), me.relative(c), me.relative(c.getOpposite())}) in &= solid(level, q) && solid(level, q.above()) && !TempLedger.built(g, q);
+        return in ? 0 : 3 * (rockS(g, me.getY() - 2) + w("ways.trail_cell_s", 0.25)) + w("ways.plug_s", 0.6);
     }
     /** Into the rock at the foot of it, the mouth plugged behind him, and up. */
     public static List<Task> intoShaft(ClaudeEntity g, Shaft s) {
@@ -250,11 +260,11 @@ public final class WaysOut {
         int st = Math.min(digs, stone); return st * w("travel.pick_replace_s.stone", 30) / 131 + (digs - st) * wear[0] + Math.max(0, digs - wear[1]) * w("travel.no_pick_dig_s", 4); }
     /** A tunnel from here to there, 1 x 2, as he'd reckon it: {the price, digs, cells he has seen open, the time alone}. Rock wherever he hasn't seen a cave, and a share of it for what he can't see coming (lava, water, a cave with its mobs). */
     public static double[] tunnel(ClaudeEntity g, BlockPos a, BlockPos b) {
-        int dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ(), dy = b.getY() - a.getY(), n = Math.max(1, Math.max(Math.abs(dy), Math.abs(dx) + Math.abs(dz))), digs = 0, seen = 0, x = a.getX(), z = a.getZ(); double s = 0;
+        int dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ(), dy = b.getY() - a.getY(), n = Math.max(1, Math.max(Math.abs(dy), Math.abs(dx) + Math.abs(dz))), digs = 0, seen = 0, x = a.getX(), z = a.getZ(), py = a.getY(); double s = 0;
         for (int k = 1; k <= n; k++) { if (Math.abs(dx) >= Math.abs(dz) ? x != b.getX() : z == b.getZ()) x += Integer.signum(dx); else z += Integer.signum(dz);
-            BlockPos c = new BlockPos(x, a.getY() + dy * k / n, z); s += w("ways.trail_cell_s", 0.25);
+            BlockPos c = new BlockPos(x, a.getY() + dy * k / n, z); s += w("ways.trail_cell_s", 0.25); int cut = c.getY() != py ? 3 : 2; py = c.getY(); // (a step up or down: its headroom a third block, as the step cutter cuts it; 2411)
             if (CaveMap.seenOpen(g, c) && CaveMap.seenOpen(g, c.above())) { seen++; continue; }
-            digs += 2; s += 2 * rockS(g, c.getY()) + w("ways.unseen_s", 0.2); }
+            digs += cut; s += cut * rockS(g, c.getY()) + w("ways.unseen_s", 0.2); }
         return new double[] {s + wearS(g, digs), digs, seen, s};
     }
 

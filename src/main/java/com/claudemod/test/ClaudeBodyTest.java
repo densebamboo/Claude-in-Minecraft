@@ -2221,6 +2221,7 @@ public final class ClaudeBodyTest {
         BlockPos m0 = h.absolutePos(new BlockPos(2, 2, 2)); mock.teleportTo(h.getLevel(), m0.getX() + 0.5, m0.getY(), m0.getZ() + 0.5, 0f, 0f);
     }
     static void scenarioReset(ClaudeEntity c) {
+        com.claudemod.entity.life.MineBlueprint.floorForTest = null; // (a stage's own mine floor, nightMine's, gone with its stage)
         com.claudemod.director.Undo.reset(c); // (the last stage's order is no job to undo here)
         com.claudemod.director.When.reset(c); // (nor its standing rules)
         c.work.forgetFight(); // (the last stage's wall-in spot: 1567's box read as his box in 1561)
@@ -2252,7 +2253,7 @@ public final class ClaudeBodyTest {
 
     /** His mine for the night stages: 6 stairs east from (3, 2, 8) down into the stone, its shell whole, torches on rows 2 and 4. */
     private static com.claudemod.entity.life.MineBlueprint nightMine(GameTestHelper h, ServerLevel level) {
-        flatBox(h);
+        flatBox(h); com.claudemod.entity.life.MineBlueprint.floorForTest = level.getMinBuildHeight(); // (its rows dug from the arena's ground at -58 down: under his mine's floor, every one read as undug, no shelter in it since bc9a0263; the floor where this mine lies)
         for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) h.setBlock(new BlockPos(x, -4, z), Blocks.STONE);
         var b = new com.claudemod.entity.life.MineBlueprint(h.absolutePos(new BlockPos(3, 2, 8)), net.minecraft.core.Direction.EAST, 2, 4);
         b.segments.get(0).n = 6; b.invalidate();

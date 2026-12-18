@@ -50,6 +50,7 @@ final class KitPlugStages {
             case 2677: return st2677(stage, t, c, h, level, mock);
             case 2678: return st2678(stage, t, c, h, level, mock);
             case 2681: return st2681(stage, t, c, h, level, mock);
+            case 2684: return st2684(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -970,6 +971,32 @@ final class KitPlugStages {
         }
         return true;
     }
+    /** Stage 2684 (stage 2681's first build on e521c58d: his table taken up from a pit 2 deep, the pickup's way out "MAY_DIG: 1 digs, 0 blocks put down, 2 walks", a step cut into the grass bank and walked up; the cell stayed open at the land's face). Out of a pit 2 deep onto the grass by a made way: whatever he opens in the land's face goes back with the ground's own block, or a block he steps up on comes back up; no hole left at the surface. */
+    private static boolean st2684(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 0, 8)), goal = h.absolutePos(new BlockPos(10, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.house = null; ClaudeBodyTest.flatBox(h); level.setDayTime(6000); s2684Out = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(40))) m.discard();
+            level.setBlock(me, Blocks.AIR.defaultBlockState(), 3); level.setBlock(me.above(), Blocks.AIR.defaultBlockState(), 3); // (a pit 2 deep in the grass)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); if (s2684Blocks) { c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIRT, 7)); } // (with blocks: a step put down and taken back is his to price; without: the step cut, and its fill)
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; com.claudemod.entity.life.TempLedger.reset(c);
+            return true; }
+        if (t[0] == 30) { c.tasks.clear(); c.tasks.add(new Task.GoTo(goal, 0.9)); c.dropCurrent = true; return true; }
+        if (t[0] < 30) return true;
+        if (s2684Out < 0 && c.blockPosition().distSqr(goal) <= 2 * 2) s2684Out = t[0];
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null;
+        if (!(s2684Out > 0 && idle) && t[0] < 30 + 20 * 25) return true;
+        java.util.List<String> holes = new java.util.ArrayList<>(), odd = new java.util.ArrayList<>();
+        for (int x = 4; x <= 11; x++) for (int z = 6; z <= 10; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 1, z)); if (q.equals(me.above())) continue; var st = level.getBlockState(q); if (st.isAir()) holes.add(q.subtract(me).toShortString()); else if (!st.is(Blocks.GRASS_BLOCK) && !st.is(Blocks.DIRT)) odd.add(q.subtract(me).toShortString() + " " + st.getBlock().getName().getString()); BlockPos up = q.above(); if (!level.getBlockState(up).isAir()) odd.add(up.subtract(me).toShortString() + " " + level.getBlockState(up).getBlock().getName().getString()); }
+        String at = c.blockPosition().subtract(me).toShortString(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent();
+        check(s2684Out > 0, "setup: not out of his pit to the goal in 25 s (at " + at + " of the pit)");
+        check(holes.isEmpty(), "out of his pit onto the grass: the land's face left open at " + holes + " (of the pit)");
+        check(odd.isEmpty(), "out of his pit onto the grass: blocks of his left at the land's face " + odd);
+        if (!s2684Blocks) { s2684Blocks = true; t[0] = 0; return true; } // (again, with blocks on him)
+        s2684Blocks = false; pass(stage, t, "out in " + (s2684Out - 30) / 20.0 + " s with blocks on him and without, the land's face whole both times"); return true;
+    }
+    private static int s2684Out = -1; private static boolean s2684Blocks;
     /** Stage 2681 (rehearsal s1-362d 14:06:31-37 on 362de223: his crafting table set on the grass by his house at 404, 70, -244, taken back up from below it through the grass at 402, 68, -243 and 403, 69, -243: "cobblestone at 404, 70, -244 put down by WorkGoal.doBreak:3018: his build, it stays", and at both grass cells; cobble at the land's face where grass and air were). His table on the grass, taken up from a hole through the grass in the way: the grass cell gets the ground's own block, the table's open-air cell stays open. */
     private static boolean st2681(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos tb = h.absolutePos(new BlockPos(8, 2, 8)), way = h.absolutePos(new BlockPos(7, 1, 8)), way1 = h.absolutePos(new BlockPos(6, 0, 8)), me = h.absolutePos(new BlockPos(5, -1, 8));

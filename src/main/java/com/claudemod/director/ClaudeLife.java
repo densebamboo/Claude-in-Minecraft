@@ -7473,9 +7473,9 @@ public final class ClaudeLife {
         // not geared for the open: priced, not refused (the audit, night family; World 17 22:07: respawned at night with nothing, 2 logs for a pick to get his gear back,
         // "collect logs -> failed: it's night", the night sat out in his mine): the trip's expected hits (Decide.danger over its length, as hpS) against the night waited out
         long tod = level.getDayTime() % 24000; double toDawn = (tod < 23460 ? 23460 - tod : 24000 - tod + 23460) / 20.0;
-        double tripS = outS >= 0 ? outS : 2 * Math.sqrt(at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30);
+        double tripS = nightTripS(g, at, outS);
         double hp = com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesOn(g, level, at, tripS));
-        var go = com.claudemod.entity.life.Decide.Option.of("go now", nightOutS(g, level, at, tripS, herePasses, job), "~" + Math.round(tripS) + " s out, ~" + String.format("%.1f", hp) + " HP of hits expected");
+        var go = com.claudemod.entity.life.Decide.Option.of("go now", nightOutS(g, level, at, tripS, herePasses, job, true), "~" + Math.round(tripS) + " s out, ~" + String.format("%.1f", hp) + " HP of hits expected");
         double pileS = pileGoneByDawnS(g, level, toDawn); // (the run for his pile is on and its clock runs out before dawn: the wait costs the pile. Live 20:20 12-04: 11 eyes and his diamond kit 285 off on a running clock, "diamond in his chest (11 off): not out to it tonight", "collect logs -> failed: it's night"; stage 1869)
         var wait = com.claudemod.entity.life.Decide.Option.of("wait for first light", toDawn * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileS, Math.round(toDawn) + " s to dawn" + (pileS > 0 ? ", his pile gone by then (~" + Math.round(pileS) + " s to get it again)" : ""));
         String k = "nightPrice:" + at.asLong(); Integer t0 = g.attempts.counters.get(k); boolean say = t0 == null || g.tickCount - t0 >= 20 * 30 || g.tickCount < t0; if (say) g.attempts.counters.put(k, g.tickCount);
@@ -7493,14 +7493,25 @@ public final class ClaudeLife {
      * against eating what he has), so the job's worth is weighed where it's known.
      */
     public static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) { return nightOutS(g, level, at, outS, true, false); }
-    static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job) {
+    static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job) { return nightOutS(g, level, at, outS, herePasses, job, false); }
+    /**
+     * His time out under the night sky on a trip to at: outS as given (a walk there, timed at a sprint; none given: there and back and
+     * night.job_s), its walking at his night pace (NightSky.pace: the fights, holds and detours of a night walk), never the sprint over
+     * the straight line (rehearsal s1-362d 13:45:54: 206 off priced ~37 s out, the stretch it led to 182 s, 10 HP; 43 HP that night).
+     */
+    static double nightTripS(ClaudeEntity g, BlockPos at, double outS) {
+        double d = Math.sqrt(at.distSqr(g.blockPosition())), sprint = com.claudemod.entity.life.Decide.sprint();
+        return (outS >= 0 ? outS : 2 * d / sprint + com.claudemod.entity.life.Weights.w("night.job_s", 30)) + (outS >= 0 ? 1 : 2) * d * Math.max(0, 1 / com.claudemod.entity.life.NightSky.pace(g) - 1 / sprint);
+    }
+    /** paced: night.out's own go, its outS nightTripS's already, priced whatever his gear. */
+    static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job, boolean paced) {
         long tod = level.getDayTime() % 24000, dark = com.claudemod.entity.life.Decide.darkAt(level, tod);
-        double tripS = outS >= 0 ? outS : 2 * Math.sqrt(at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30);
+        double tripS = paced ? outS : nightTripS(g, at, outS);
         boolean day = (tod < 12500 || tod > 23500) && !level.isThundering(), intoDark = day && tod < dark && tod + tripS * 20 > dark; // (begun by day, its end after dark: that part at the night's price; "fish with a rod ~676 s" priced with dusk ~2 min off as all day, out at night 100 s on and its logs fetched up top in the dark, rehearsal s1-fdc4 12:09:59; stage 2677)
         if (day && !intoDark) return 0;
-        if (nightGearNo(g, level, at, herePasses, job) == null) return 0;
+        if (!paced && nightGearNo(g, level, at, herePasses, job) == null) return 0; // (night.out's own go, paced, is priced whatever his gear: he passes its gear check or it's a long walk over the land, priced either way. Zeroed here, it read "go now ~0 s" beside ~4.5 HP of hits expected, nine times in rehearsal s1-362d)
         double hp = intoDark ? com.claudemod.entity.life.Decide.danger(g, level, dark, tripS - (dark - tod) / 20.0, 0) : com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesOn(g, level, at, tripS));
-        double go = com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.nightBurst(g)) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (a night out's hits come as encounters' bursts, NightSky.rate)
+        double go = com.claudemod.entity.life.Food.sPerHp(g, hp) * hp + com.claudemod.entity.life.Decide.nightRiskS(g, g.getHealth(), hp, com.claudemod.entity.life.Decide.nightBurst(g)) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (a night out's hits come as encounters' bursts, NightSky.rate, at a rate that differs night to night: their count a gamma-Poisson, Decide.nightRiskS)
         if (intoDark) { double toDawn = (23460 - tod) / 20.0; return Math.min(go, (23460 - dark) / 20.0 * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileGoneByDawnS(g, level, toDawn)); } // (its dark part on through the dark, or waited out till first light: night.out's two prices, the cheaper)
         return go; // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
     }

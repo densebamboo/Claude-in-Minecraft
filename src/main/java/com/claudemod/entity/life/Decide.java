@@ -81,6 +81,24 @@ public final class Decide {
         int kDie = (int) Math.ceil(health / ph), kFloor = (int) Math.ceil((health - floor) / ph);
         return dieP(health, hits, perHit, most) * deathS(g) + (kFloor > most ? 0 : atLeast(lam, kFloor)) * w("danger.under_floor_s", 300);
     }
+    /**
+     * riskS for the open night: its hits come as encounters (perHit each, NightSky.rate's burst) at a rate that differs night to night
+     * and is known from a thin record, so their count is a gamma-Poisson (negative binomial) of NightSky.spread's shape, not a Poisson:
+     * the chance of a bad night (s1-362d met 3x the record's rate, 43 HP in 644 s) in the death and floor tails.
+     */
+    public static double nightRiskS(ClaudeEntity g, double health, double hits, double perHit) {
+        if (health <= 0) return deathS(g);
+        double floor = w("danger.min_hp_left", 4), ph = Math.max(0.5, perHit), m = Math.max(0, hits) / ph, k = NightSky.spread(g);
+        int kDie = (int) Math.ceil(health / ph), kFloor = (int) Math.ceil((health - floor) / ph);
+        return atLeastNb(m, k, kDie) * deathS(g) + atLeastNb(m, k, kFloor) * w("danger.under_floor_s", 300);
+    }
+    /** P(N >= n), N negative binomial of mean m and shape k (a Poisson whose rate is gamma of that shape). */
+    public static double atLeastNb(double m, double k, int n) {
+        if (n <= 0) return 1; if (m <= 0) return 0;
+        double q = m / (k + m), p = Math.pow(k / (k + m), k), below = 0; // (p: P(N = 0); each next: p * (k + i) / (i + 1) * q)
+        for (int i = 0; i < n; i++) { below += p; p *= (k + i) / (i + 1) * q; }
+        return Math.max(0, 1 - below);
+    }
     /** riskS's chance of dying: hits HP expected at perHit each, at most `most` of them. */
     public static double dieP(double health, double hits, double perHit, int most) { double ph = Math.max(0.5, perHit); int kDie = (int) Math.ceil(health / ph); return kDie > most ? 0 : atLeast(Math.max(0, hits) / ph, kDie); }
     /**

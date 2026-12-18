@@ -41,6 +41,7 @@ final class PathStages {
             case 2635: return st2635(stage, t, c, h, level, mock);
             case 2682: return st2682(stage, t, c, h, level, mock);
             case 2683: return st2683(stage, t, c, h, level, mock);
+            case 2685: return st2685(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -862,6 +863,34 @@ final class PathStages {
         check(drawn, "setup: the skeleton never drew on him in 10 s: " + how);
         check(up && shield, "a skeleton drawing on him at his hide and his shield in hand, not raised: " + how);
         pass(stage, t, how); return true;
+    }
+    /** Stage 2685 (rehearsal s1-362d on 362de223, 13:45:54-14:07:54: night.out said "go now" 9 times at armor 6, priced 0.7-5.0 HP, each trip a sprint over the straight line (206 off ~37 s out); the stretches they led to ran 168-244 s, 43 HP in 644 s, lowest 11; the record's mean said cheaper still). Those moments again, his kit as it was (armor 6, a diamond sword and a shield, no meal or 2): the long walks in the dark wait for first light, the short one still goes. */
+    static boolean st2685(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(64800, 80, 57000);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int dx = 0; dx <= 240; dx += 48) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(dx, 0, 0)), 2, o.offset(dx, 0, 0));
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -1, -4), o.offset(4, 3, 4))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); return true; } // (armor counts from his next tick)
+        if (t[0] < 40) return true;
+        com.claudemod.entity.life.NightSky.recordForTest(c, 0, 0, 0); // (the seed alone: the s1 runs' record as it stood)
+        int[][] at = {{206, 181, 2, 20}, {203, 509, 0, 20}, {227, 500, 0, 20}, {127, 410, 0, 20}, {31, 270, 0, 20}, {176, 177, 1, 18}, {189, 165, 1, 18}, {100, 60, 1, 20}}; // (blocks off, seconds to dawn, meals on him, health: the night.out lines at 13:45:54, 14:00:25, 14:00:34, 14:02:04, 14:04:24, 14:05:57, 14:06:09, 14:07:54)
+        StringBuilder how = new StringBuilder(); java.util.List<String> wrong = new java.util.ArrayList<>();
+        for (int[] m : at) {
+            for (int i = 0; i < c.getInventory().items.size(); i++) c.getInventory().items.set(i, ItemStack.EMPTY); /* (his pack only: clearContent takes his chestplate and shield too) */ for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COBBLESTONE, 24)}) c.getInventory().add(it); if (m[2] > 0) c.getInventory().add(new ItemStack(Items.COOKED_COD, m[2]));
+            c.setHealth(m[3]); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5);
+            level.setDayTime(23460 - m[1] * 20L); c.attempts.counters.keySet().removeIf(k -> k.startsWith("nightPrice:") || k.startsWith("nightGo:"));
+            String no = com.claudemod.director.ClaudeLife.nightWalkNo(c, level, o.offset(m[0], 0, 0), m[0] / com.claudemod.entity.life.Decide.sprint()); boolean waits = no != null;
+            how.append(how.length() == 0 ? "" : "; ").append(m[0]).append(" off, ").append(m[1]).append(" s to dawn: ").append(waits ? "wait" : "go");
+            if (m[0] >= 150 && !waits || m[0] < 50 && waits) wrong.add(m[0] + " off " + (waits ? "waits" : "goes"));
+        }
+        String gear = "armor " + c.getArmorValue() + ", " + (com.claudemod.director.ClaudeLife.nightGearNo(c, level, o.offset(206, 0, 0), false) == null ? "in his gear" : "not in his gear");
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(6000);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -1, -4), o.offset(4, 3, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        String said = how + " (" + gear + ", night pace " + String.format("%.2f", com.claudemod.entity.life.NightSky.pace(c)) + " b/s, spread " + String.format("%.2f", com.claudemod.entity.life.NightSky.spread(c)) + ")";
+        check(wrong.isEmpty(), "s1-362d's night.out moments, 43 HP that night: " + wrong + ": " + said);
+        pass(stage, t, said); return true;
     }
     private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;
     /** Stage 2676 (D2D 12-18, rehearsal s1-fdc4 on fdc46b48, 12:27:58, fight #26: one fireball on the run to his pile, and in one tick "fight.flee ... fight ~794 s", "blaze.walk_on ...: fight back ~1010 s", "fight.pile ...: run on ~88 s", 4 flips). On the run to his pile, its clock running, a blaze 9 off hits him: the pile's choice is the one decision, the blaze rules never asked over it. */

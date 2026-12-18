@@ -29,7 +29,9 @@ final class CreeperDefuse {
     /** His best move: hits (from where he is if it's in reach, or from a spot round it he gets to in time, then a sprint away), a sprint away along an open line, out of its sight round a bend, or the shield; null with none (nothing open, no shield).
      *  charge: ticks till his weapon's swing is back (a swap to it resets it, vanilla); shieldWarm: ticks till his shield blocks (0: up and blocking; -1: none); delay: his weapon's swing time.
      *  (World 21 00:20:59-00:21:01, death 95: "in 0 ticks" priced with cobblestone in hand; the walls of his mine's bends uncounted, "defused" each time; the shield up at 16 ticks dropped at 5 for a hit, 24.2 on him; stages 2288, 2289) */
-    static Plan plan(ClaudeEntity g, Creeper c, LivingEntity them, Entity litFor, boolean sprint, boolean inReach, int charge, int shieldWarm, double delay) {
+    static Plan plan(ClaudeEntity g, Creeper c, LivingEntity them, Entity litFor, boolean sprint, boolean inReach, int charge, int shieldWarm, double delay) { return plan(g, c, them, litFor, sprint, inReach, charge, shieldWarm, delay, java.util.List.of()); }
+    /** shooters: the others on him with a bow or a crossbow; a spot in one's line is no hide (s1-171a 18:12:37-47: the bend "out of its sight" was in a stray's line, the creeper re-lit ~60 times in 10 s and the stray shot him there, 15 -> 5; stage 2624). */
+    static Plan plan(ClaudeEntity g, Creeper c, LivingEntity them, Entity litFor, boolean sprint, boolean inReach, int charge, int shieldWarm, double delay, java.util.List<? extends Entity> shooters) {
         int left = fuseLeft(c), every = (int) Math.ceil(0.9 * delay);
         double ground = c.onGround() ? c.getY() : floor(c.level(), c);
         double[] run = sprint ? RUN : WALK;
@@ -50,12 +52,12 @@ final class CreeperDefuse {
             best = better(best, judge(g, c, them, litFor, Kind.RUN, g.position(), true, 0, 0, dir, every, left, sprint, run, ground));
         }
         if (shieldWarm >= 0 && left > shieldWarm) best = better(best, judge(g, c, them, litFor, Kind.SHIELD, g.position(), true, 0, 0, Vec3.ZERO, every, left, sprint, run, ground)); // (5 ticks up before it blocks; up already, what's left of that: never lowered at the last ticks for a worse move)
-        if (litFor == g) best = better(best, hide(g, c, left, sprint));
+        if (litFor == g) best = better(best, hide(g, c, left, sprint, shooters));
         return best;
     }
 
     /** Out of its sight in time: the nearest spot his feet get to round a bend (or past its 7) before the bang. Vanilla's SwellGoal swells only while it sees the one it lit for; out of sight its swell runs back down. Its first step is `stand`. */
-    static Plan hide(ClaudeEntity g, Creeper c, int left, boolean sprint) {
+    static Plan hide(ClaudeEntity g, Creeper c, int left, boolean sprint, java.util.List<? extends Entity> shooters) {
         Level lv = g.level(); BlockPos start = g.blockPosition(); Vec3 eye = c.getEyePosition(); double speed = sprint ? 0.26 : 0.2;
         int maxSteps = (int) Math.min(12, (left - 3) * speed); if (maxSteps < 1) return null;
         java.util.Map<BlockPos, BlockPos> parent = new java.util.HashMap<>(); java.util.Map<BlockPos, Integer> dist = new java.util.HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
@@ -67,7 +69,7 @@ final class CreeperDefuse {
                 boolean hidden = lv.clip(new net.minecraft.world.level.ClipContext(eye, at, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, c)).getType() != net.minecraft.world.phys.HitResult.Type.MISS;
                 boolean far = c.position().distanceToSqr(p.getX() + 0.5, p.getY(), p.getZ() + 0.5) > 49;
                 int t = 2 + (int) Math.ceil(d / speed);
-                if ((hidden || far) && t < left - 1) { BlockPos s = p; while (!parent.get(s).equals(start)) s = parent.get(s); Vec3 to = Vec3.atBottomCenterOf(s);
+                if ((hidden || far) && t < left - 1 && shooters.stream().noneMatch(sh -> com.claudemod.entity.life.Perception.clear((net.minecraft.server.level.ServerLevel) lv, sh.getEyePosition(), at))) { BlockPos s = p; while (!parent.get(s).equals(start)) s = parent.get(s); Vec3 to = Vec3.atBottomCenterOf(s);
                     return new Plan(Kind.HIDE, to, false, 0, 0, to.subtract(g.position()).normalize(), true, t, 0, 0, 400 - t); }
             }
             if (d >= maxSteps) continue;

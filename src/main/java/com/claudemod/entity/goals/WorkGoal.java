@@ -6433,7 +6433,7 @@ public class WorkGoal extends Goal {
         int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (a swap to the sword resets its swing, vanilla: "in 0 ticks" with cobblestone in hand, live 00:20:59)
         boolean first = !litFor.containsKey(c.getUUID()); if (first) litFor.put(c.getUUID(), (c.getTarget() != null ? c.getTarget() : v != null ? v : g).getUUID());
         var lf = ((ServerLevel) g.level()).getEntity(litFor.get(c.getUUID()));
-        var p = CreeperDefuse.plan(g, c, v, lf == null ? g : lf, sprint, reach, charge, shieldWarm, delay);
+        var p = CreeperDefuse.plan(g, c, v, lf == null ? g : lf, sprint, reach, charge, shieldWarm, delay, shootersOnHim());
         if (p == null) { if (first) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off, {} ticks to the bang: no way open to run, none to hit it from, no shield (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), left); return false; }
         if (first || p.kind() != lastDefuse) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off him{}, {} ticks to the bang: {}: {} (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), v == null ? "" : String.format(", %.1f off them", c.distanceTo(v)), left,
                 p.kind() == CreeperDefuse.Kind.HIT ? p.hits() + (sprint ? " sprint-hit(s) " : " hit(s) (no sprint, hungry) ") + (p.here() ? "from where he is" : String.format("from %.1f %.1f", p.stand().x, p.stand().z)) + " in " + p.inTicks() + " ticks, then a sprint away" : p.kind() == CreeperDefuse.Kind.HIDE ? String.format("out of its sight round the bend, by %.1f %.1f first", p.stand().x, p.stand().z) : p.kind() == CreeperDefuse.Kind.RUN ? (sprint ? "a sprint" : "a run (hungry, no sprint)") + " away" : "shield up, facing it",
@@ -6453,6 +6453,11 @@ public class WorkGoal extends Goal {
         return true;
     }
     private CreeperDefuse.Kind lastDefuse;
+    /** The shooters on him he knows of within 24: a hide in one's line is no hide (CreeperDefuse.hide). */
+    private java.util.List<net.minecraft.world.entity.Mob> shootersOnHim() { return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && shoots(m) && m.getTarget() == g); }
+    /** Tests: his defuse move on this lit creeper as defuseCreeper picks it, nothing done: its kind and where it stands him. */
+    public String defusePlanForTest(net.minecraft.world.entity.monster.Creeper c) { boolean sprint = g.getFoodData().getFoodLevel() > 6, reach = c.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(c); ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(bw); int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (as defuseCreeper: a swap to the sword resets its swing)
+        var p = CreeperDefuse.plan(g, c, themBy(c), g, sprint, reach, charge, -1, delay, shootersOnHim()); return p == null ? "none" : p.kind() + " at " + String.format("%.1f %.1f", p.stand().x, p.stand().z); }
     /** A hostile heard or seen within 6: his best weapon out, unless his hand is at work (a dig, a block going in, a torch, a use); a swap later costs the swing's charge (Day to Day 12-14, World 21: cobblestone in hand when the creeper lit 1.1 off). */
     public static void drawFor(ClaudeEntity g, net.minecraft.world.entity.Entity m, double d) {
         if (d > 6 || g.isUsingItem()) return; ItemStack bw = bestWeapon(g); if (bw.isEmpty() || ItemStack.isSameItem(g.getMainHandItem(), bw)) return;

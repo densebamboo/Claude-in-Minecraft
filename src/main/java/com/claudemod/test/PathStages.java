@@ -22,6 +22,8 @@ final class PathStages {
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
             case 2590: return st2590(stage, t, c, h, level, mock);
+            case 2623: return st2623(stage, t, c, h, level, mock);
+            case 2624: return st2624(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
@@ -411,6 +413,52 @@ final class PathStages {
         check(said.contains("4 on him") && hp >= 0, "setup: the four not priced together: " + how);
         check(said.contains("counted Witch"), "the witch killed last, her throws over the whole fight (~" + hp + " HP of hits): " + how);
         check(said.startsWith("fight"), "the fight with the witch first not priced under the run: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.Mob s2623Z;
+    /** Stage 2623 (D2D 12-17: night.out and Decide.danger price the open night as a steady danger.hits_per_s_open_night; s1-171a's walk was priced ~0.12 HP/s and took 7 HP in its first 27 s, and how long he was out under the night sky was never logged, so the rate can't be measured). Him out under the night sky, a zombie's hit of 3, then walled in and roofed: one "[Claude night sky]" line for the stretch, its seconds, the 3 HP and the zombie that took them, ended under cover. */
+    static boolean st2623(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(58000, 80, 50200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2623Z != null) s2623Z.discard(); s2623Z = null; com.claudemod.entity.life.NightSky.lastSaid = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2623Z)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -6), o.offset(6, 4, 6))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(18000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); return true; }
+        if (t[0] > 10 && t[0] < 240) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.setDeltaMovement(0, c.getDeltaMovement().y, 0); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); } // (held where he stands: out, then walled in)
+        if (t[0] == 60) { var z = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 1.5, o.getY(), o.getZ() + 0.5, 90, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); s2623Z = z; c.hurt(level.damageSources().mobAttack(z), 3f); }
+        if (t[0] == 80) { if (s2623Z != null) s2623Z.discard(); s2623Z = null; for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(1, 2, 1))) if (q.getY() == o.getY() + 2 || q.getX() != o.getX() || q.getZ() != o.getZ()) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); } // (walls round him and a roof over his head: no sky light where he stands)
+        if (t[0] < 240) return true;
+        String said = com.claudemod.entity.life.NightSky.lastSaid, how = "out under the night sky, a zombie's hit of 3, then walled in: " + (said.isEmpty() ? "no night sky line" : said);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(said.contains("Zombie 1 hit(s)") && !said.contains(" 0.0 HP lost"), "the stretch's hit not on its line: " + how); // (its HP by the difficulty: a mob's hit on a player scales with it)
+        check(said.contains("ended by under cover"), "the stretch not ended by his cover: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.Mob s2624C, s2624S;
+    /** Stage 2624 (D2D 12-17, rehearsal s1-171a 18:12:37-47 at 452, 64, -258: "a creeper lit 2.4 off him, 30 ticks to the bang: out of its sight round the bend, by 452.5 -256.5 first: defused in 6 ticks", ~60 times in 10 s, while a stray with a line on that bend shot him 15 -> 5). Here: a creeper lit 2.5 east of him, a wall a step north that hides him from it, a stray to the west on him with a line on every cell behind that wall: his defuse never hides him in the stray's line (a hit or a run instead). */
+    static boolean st2624(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(58400, 80, 50600);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2624C != null) s2624C.discard(); if (s2624S != null) s2624S.discard(); s2624C = s2624S = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2624C && m != s2624S)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            for (int z = -3; z <= -1; z++) for (int y = 0; y <= 2; y++) level.setBlock(o.offset(1, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); // (between him and the creeper, north of his row: a step north and it can't see him)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(18000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            c.getInventory().items.set(0, new ItemStack(Items.COOKED_COD)); c.getInventory().items.set(1, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.setHealth(15); return true; } // (cod in his hand, as live: "the diamond_sword just came into his hand ... (cooked_cod before)", the swap costs the swing's charge)
+        if (t[0] > 10 && t[0] < 32) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.setDeltaMovement(0, c.getDeltaMovement().y, 0); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); }
+        if (t[0] == 30) { var cr = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.CREEPER.create(level); cr.moveTo(o.getX() + 3.0, o.getY(), o.getZ() + 0.5, 90, 0); cr.setNoAi(true); cr.setPersistenceRequired(); level.addFreshEntity(cr); cr.setTarget(c); s2624C = cr;
+            var st = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.STRAY.create(level); st.moveTo(o.getX() - 5.5, o.getY(), o.getZ() - 0.5, -90, 0); st.setNoAi(true); st.setPersistenceRequired(); st.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); level.addFreshEntity(st); st.setTarget(c); s2624S = st; }
+        if (t[0] < 32) { for (var m : new net.minecraft.world.entity.Mob[] {s2624C, s2624S}) if (m != null) com.claudemod.entity.life.Perception.noteHeardTest(c, m); return true; }
+        var cr = (net.minecraft.world.entity.monster.Creeper) s2624C; cr.setSwellDir(1); String plan = c.work.defusePlanForTest(cr); cr.setSwellDir(-1);
+        String how = "a creeper lit 2.5 east, the wall a step north hiding him from it, a stray 6 west on him with a line on all behind that wall: " + plan;
+        s2624C.discard(); s2624S.discard(); s2624C = s2624S = null; c.work.forgetFight(); c.getInventory().clearContent();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(10, 4, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(!plan.equals("none"), "setup: no defuse move priced: " + how);
+        check(!plan.startsWith("HIDE"), "hid round the bend in the stray's line: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2619S;

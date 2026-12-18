@@ -712,6 +712,7 @@ public class WorkGoal extends Goal {
         }
         if (!(current instanceof Task.Attack) && !(current instanceof Task.Flee) && !(current instanceof Task.Pocket) && !guardUp) shieldDown(); /* (arrowGuard's own, up for a shot coming, it lowers itself once the shot is past) */ /* (the pocket holds its own shield: lowered here each tick, it never stayed up the 5 ticks a block needs, stage 1714) */ // the shield is for fights: down again for mining, walking, eating (a run keeps its own: a lit creeper on it, 06:31)
         if (shaftRun != null && g.tickCount % 5 == 2) shaftOutCheck();
+        if (leaveWalk != null) leaveWalkGivesWay();
         if (g.dropCurrent) { // something was put in front of what he's doing (it was re-queued if it still matters)
             g.dropCurrent = false;
             clearCrack();
@@ -6594,6 +6595,16 @@ public class WorkGoal extends Goal {
      */
     /** In his cover, or on his way out of it (the way leaveBy queued, its last step still to come): the cover's own choice stands over a fight on sight (rehearsal s1-1ede 05:29:18-20: "tunnel south, 25 blocks" with 6 about, 2 s on "a Zombie 11 blocks off in sight: after it", 13 HP; stage 2654). */
     public String coverChoiceStands() { return diggingIn() ? "in his cover: its hold or its way out is his to choose" : leavingByRock() ? "on his way out of his cover, chosen over them" : null; }
+    /** The walk leaveBy put after his way out, with no step waiting then. */
+    private Task.GoTo leaveWalk;
+    /** His run's own step queued after it (the plan's start came a tick later): that walk gives way and the run plans its way with its prep, as leaveBy drops it when the run is queued first. Rehearsal s1-362d 13:44:28: the walk to 537, -18, -213 went in 8 ms before "the run back first", ran to the portal with no step, the run's food never asked at home, then back home for string from there; stage 2678. */
+    private void leaveWalkGivesWay() {
+        Task.GoTo w = leaveWalk; boolean queued = g.tasks.stream().anyMatch(x -> x == w), now = current == w;
+        if (!queued && !now) { leaveWalk = null; return; }
+        if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) return;
+        g.tasks.removeIf(x -> x == w); if (now) g.dropCurrent = true; leaveWalk = null;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] out of his box: the walk to {} not kept, his run's own step is queued now: it plans the way with its prep (WorkGoal.leaveWalkGivesWay)", w.pos().toShortString());
+    }
     private void leaveBy(java.util.List<Task> in) {
         { java.util.Set<BlockPos> st = new java.util.HashSet<>(); for (Task x : g.tasks) if (x instanceof Task.Place pl && g.notches.contains(pl.pos())) st.add(pl.pos()); // (a station he was setting into the rock here and not in yet stays with the place he leaves: the craft that wanted it asks again where he stands. Kept behind his way out, its notch took him back from the shaft's end, 36 off and 27 down through a flooded cave, under water past a breath: World 21's copy 12-16 08:21:11 and 08:24:25; stage 2509)
             if (!st.isEmpty()) { int n = g.tasks.size(); g.tasks.removeIf(x -> x instanceof Task.Place pl && st.contains(pl.pos()) || x instanceof Task.Break br && st.contains(br.pos())); g.notches.removeAll(st); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] leaving here: the station not yet in its notch at {} stays undone, its {} task(s) off his queue; one where he next needs it (WorkGoal.leaveBy)", st, n - g.tasks.size()); } }
@@ -6602,7 +6613,7 @@ public class WorkGoal extends Goal {
           java.util.List<Task> keep = new java.util.ArrayList<>(); for (Task x : g.tasks) if (x instanceof Task.Eat || x instanceof Task.Toss) keep.add(x); // (what's bound to no spot goes with him: a meal queued at 5 HP went with the rest, rehearsal s1-5c1c 13:22:40)
           if (g.tasks.size() > keep.size() + (end == null ? 0 : 1)) { String was = g.tasks.size() + " task(s), first " + g.tasks.peekFirst(); com.claudemod.director.ClaudeLife.clearTasks(g); g.tasks.addAll(keep); if (end != null) g.tasks.add(new Task.GoTo(end.pos(), end.within()));
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] out of his box by {}: his queue from before it ({}) was planned from where he stood, dropped; {} (WorkGoal.leaveBy)", in.get(in.size() - 1), was, end == null ? "nothing it went to kept" : "on to " + end.pos().toShortString() + " from where he comes out"); } }
-        if (dest != null && g.tasks.isEmpty() && g.skillQueue.isEmpty()) { g.tasks.add(new Task.GoTo(dest, 2)); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] out of his cover, then on to {} where he was going: no walk of his queued to take him there, no step waiting (WorkGoal.leaveBy)", dest.toShortString()); }
+        if (dest != null && g.tasks.isEmpty() && g.skillQueue.isEmpty()) { leaveWalk = new Task.GoTo(dest, 2); g.tasks.add(leaveWalk); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] out of his cover, then on to {} where he was going: no walk of his queued to take him there, no step waiting (WorkGoal.leaveBy)", dest.toShortString()); }
         for (int i = in.size() - 1; i >= 0; i--) g.tasks.addFirst(in.get(i));
     }
     /** A minute in his cover (or healed, shut in) with hostiles still about: out to them, or on up here while holding still gains him more than meeting them now costs: the healing he lacks, then them at full health; or them gone by themselves (cover.camper_leaves_s, as leaveCover's hold has it). Never the seconds he has sat (stage 2557). A creeper by his tower's foot at armor 0 is a blast, and he holds while that is the price of meeting it (live 11:39 11-28, death 23, stage 1802).

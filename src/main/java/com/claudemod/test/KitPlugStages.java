@@ -48,6 +48,7 @@ final class KitPlugStages {
             case 2673: return st2673(stage, t, c, h, level, mock);
             case 2672: return st2672(stage, t, c, h, level, mock);
             case 2677: return st2677(stage, t, c, h, level, mock);
+            case 2678: return st2678(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -968,6 +969,33 @@ final class KitPlugStages {
         }
         return true;
     }
+    /** Stage 2678 (rehearsal s1-362d 13:44:28.799-.808 on 362de223: "out of his cover, then on to 537, -18, -213 where he was going: no walk of his queued to take him there, no step waiting", then 8 ms on "the run back first, by the rules"; the walk, 45 legs, ran to his portal with "step: -", the run's prep never asked at home, and from the portal "craft fishing_rod -> my string is in my chest at 384, 69, -250"). Shut in with nothing queued, out by a tunnel, then his run's own step queued: the walk his way out put on goes, the tunnel stays. */
+    private static boolean st2678(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)); java.util.List<BlockPos> put = new java.util.ArrayList<>(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { put.add(o.relative(d)); put.add(o.relative(d).above()); } put.add(o.above(2));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); s2678Said = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 10) {
+            for (int x = -2; x <= 18; x++) for (int z = -2; z <= 18; z++) for (int y = -6; y <= 12; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), (y <= 6 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            for (int y = 0; y <= 1; y++) level.setBlock(o.above(y), Blocks.AIR.defaultBlockState(), 2 | 16); for (BlockPos q : put) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); level.setDayTime(6000);
+            com.claudemod.entity.life.DeathLog.reset(c); BlockPos pp = o.offset(10, 5, 0); var e = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e);
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(e)); // (his pile on file, up on the land over him: where he was going)
+            return true; }
+        if (t[0] < 30) return true;
+        if (t[0] == 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.work.shutInForTest(o, put); c.work.tunnelFromCoverForTest(3, net.minecraft.core.Direction.EAST, 4); s2678Said = String.valueOf(c.tasks); return true; } // shut in with nothing queued, then "down 3, tunnel east": his way out, and the walk on to where he was going after it
+        if (t[0] == 31) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); return true; } // (the plan's start, a tick on: the run back first)
+        if (t[0] < 40) return true;
+        String q = String.valueOf(c.tasks), cur = String.valueOf(c.currentTask); BlockPos pp = o.offset(10, 5, 0); boolean walk = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo go && go.pos().distSqr(pp) <= 3 * 3) || c.currentTask instanceof Task.GoTo cg && cg.pos().distSqr(pp) <= 3 * 3;
+        boolean tunnel = c.tasks.stream().anyMatch(x -> x instanceof Task.Bore || x instanceof Task.Break) || c.currentTask instanceof Task.Bore || c.currentTask instanceof Task.Break;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); com.claudemod.entity.life.DeathLog.reset(c); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+        check(String.valueOf(s2678Said).contains("GoTo"), "setup: his way out put no walk on to where he was going: " + s2678Said);
+        check(tunnel, "his way out of his box went with the walk: " + cur + " / " + q);
+        check(!walk, "his run's own step queued a tick after his way out: the walk on to where he was going still in front of it (" + cur + " / " + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+        pass(stage, t, "the walk gave way, his way out kept: " + cur); return true;
+    }
+    private static String s2678Said;
     /** Stage 2677 (rehearsal s1-fdc4 12:09:59-12:11:39 on fdc46b48: "kit.food ...: fish with a rod ~676 s (7 fish ...)" priced with dusk ~2 min off, as if all of it were day; 100 s on "fish with a rod out (it's night ...; the hunt waits for first light)", and its own steps, logs 76 off up top for the rod, ran in the dark). Stage 1908's pond and rod: the rod's price at dusk ~90 s off counts its part after dark at the night's price, dearer than the same at mid-morning. */
     private static boolean st2677(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); ClaudeBodyTest.flatBox(h); }

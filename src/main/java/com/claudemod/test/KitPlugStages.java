@@ -45,6 +45,8 @@ final class KitPlugStages {
             case 2666: return st2666(stage, t, c, h, level, mock);
             case 2667: return st2667(stage, t, c, h, level, mock);
             case 2668: return st2668(stage, t, c, h, level, mock);
+            case 2673: return st2673(stage, t, c, h, level, mock);
+            case 2672: return st2672(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -743,6 +745,35 @@ final class KitPlugStages {
         pass(stage, t, st + " / " + rr); return true;
     }
     private static int s2630Free(ClaudeEntity c) { int n = 0; for (var st : c.getInventory().items) if (st.isEmpty()) n++; return n; }
+    /** Stage 2672 (rehearsal s1-fdc4 12:28:11-12:29:16 on fdc46b48: a piglin wore pile C's diamond helmet, chestplate and leggings, the pile read "taken by a mob", and its junk still lay there: recover_drops goes after the mob only once nothing of his lies on the ground). A piglin wearing his pile's diamond chestplate, its rotten flesh lying: his chestplate on the piglin is priced against the rotten flesh, and goes first. */
+    private static boolean st2672(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pp = me.offset(7, 0, 4);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.skillQueue.clear(); if (t[0] > 10) { c.tasks.clear(); c.currentTask = null; }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); /* (as live at pile B: armor 8 and a diamond sword; his gold piece on, the piglin lets him be and goes for the chestplate) */
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == -1 || dy == 2) level.setBlock(me.offset(dx, dy, dz), Blocks.BEDROCK.defaultBlockState(), 3); // (shut in: the pile's clock is the piglin's)
+            var e = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e);
+            var junk = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() - 1.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.ROTTEN_FLESH, 63)); junk.setDeltaMovement(0, 0, 0); level.addFreshEntity(junk); // (its junk lying, as pile C's rotten flesh)
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(e, junk)); com.claudemod.entity.life.DeathLog.tookOff(c, pp, "diamond_pickaxe", 1); // (he took its pickaxe, as live)
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); var pg = EntityType.PIGLIN.create(level); pg.moveTo(pp.getX() + 1.2, pp.getY(), pp.getZ() + 0.5, 0, 0); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW)); /* (in reach of it: as live, the piglin at the pile) */ pg.setImmuneToZombification(true); pg.setPersistenceRequired(); level.addFreshEntity(pg);
+            return true;
+        }
+        var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.isEmpty() ? null : dl.get(dl.size() - 1);
+        if (d != null && d.pending() && t[0] < 10 + 20 * 30) return true;
+        String st = d == null ? "no pile" : d.status, by = d == null ? "" : s2636By(d), done = com.claudemod.entity.life.DeathLog.nothingLeft(c, level.dimension().location().getPath(), true);
+        boolean worn = !level.getEntitiesOfClass(net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(pp).inflate(12), p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)).isEmpty();
+        if (worn) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3); // (out of his cell for the run back)
+        String rr = worn ? com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1) : "-"; String tq = String.valueOf(c.tasks); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; // (his run back for them: the piglin wearing them is the recovery fight's, WorkGoal.recoverFrom)
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), dy == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(worn, "setup: the piglin didn't take the chestplate (" + st + ")");
+        check(rr.startsWith("fighting the Piglin") && tq.contains("Attack") || rr.startsWith("waiting for the Piglin"), "a piglin wearing his pile's diamond chestplate, its rotten flesh lying by him: recover_drops " + rr + " / " + (tq.length() > 200 ? tq.substring(0, 200) : tq));
+        pass(stage, t, st + " / " + rr); return true;
+    }
     /** Stage 2625 (rehearsal s1-2142 21:17:42-43 on 2142a514: his old furnace at the edge of his lake, on its water, ice beside it, snow on it, taken up: "hit water at 360, 63, -247: plugging 1 source block(s) around it", "cobblestone at 360, 62, -247 ... his build, it stays", a cobble left in his lake). The plug came from his own table, set down on the furnace a second before to make a pick for it, read as a roof over the water. Here the same column by a lake under the sky, his table on the furnace: taken up, nothing put down in the lake. */
     private static boolean st2625(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), fur = me.offset(3, 0, 0);
@@ -936,6 +967,28 @@ final class KitPlugStages {
         }
         return true;
     }
+    /** Stage 2673 (rehearsal s1-fdc4 12:18:53-59 on fdc46b48: up his shaft at 582, -259 from the cave, its last cells the land's dirt; each dirt he dug fell into the cell under him and was still lying there as his pillar's block went in ("the Dirt in 582, 71, -259 pops up onto the block when it goes in"), none on him yet, so cobble went in: the land's face at 71-72 cobble where it was dirt, 4 dirt on him a second later). The land there: rock to 70, dirt 71-74, the grass over it, the land at 76 (his shaft's 'the land at y 76'), so 71-72 were under the 3 cells his shaft gave the ground's own block. Here: the same, rock, 4 cells of dirt and the grass, no dirt on him: the land's dirt put back as dirt, never cobble. */
+    private static boolean st2673(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos foot = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2673Said = null; }
+        if (t[0] == 10) {
+            for (int x = -8; x <= 24; x++) for (int z = -8; z <= 24; z++) for (int y = -3; y <= 14; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), (y <= 4 ? Blocks.STONE : y <= 8 ? Blocks.DIRT : y == 9 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2); // rock, then the land's dirt and grass: the land at y 10
+            level.setBlock(foot, Blocks.AIR.defaultBlockState(), 2); level.setBlock(foot.above(), Blocks.AIR.defaultBlockState(), 2); // (the cave's end: him in the rock under the land)
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(foot).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            level.setDayTime(6000); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.TORCH, 13)); // (no dirt on him, his torches, as live)
+            c.teleportTo(foot.getX() + 0.5, foot.getY(), foot.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+        }
+        if (t[0] == 20) { c.tasks.clear(); c.tasks.add(new Task.Shaft(foot, h.absolutePos(new BlockPos(8, 10, 8)).getY())); c.dropCurrent = true; }
+        if (t[0] <= 20) return true;
+        boolean out = c.getBlockY() >= h.absolutePos(new BlockPos(8, 10, 8)).getY() && c.onGround() && c.tasks.stream().noneMatch(x -> x instanceof Task.Shaft) && !(c.currentTask instanceof Task.Shaft);
+        if (!out && t[0] < 20 + 20 * 40) return true;
+        String face = ""; boolean cob = false; for (int y = 5; y <= 9; y++) { var st = level.getBlockState(h.absolutePos(new BlockPos(8, y, 8))); face += (face.isEmpty() ? "" : ", ") + st.getBlock().getName().getString(); if (st.is(Blocks.COBBLESTONE) || st.getCollisionShape(level, h.absolutePos(new BlockPos(8, y, 8))).isEmpty()) cob = true; }
+        c.tasks.clear(); c.dropCurrent = true;
+        check(out, "setup: not up his shaft onto the land in 40 s (at " + c.blockPosition().subtract(foot).toShortString() + ", " + c.currentTask + ")");
+        check(!cob, "up his shaft through the land's dirt with none on him: the land's cells are " + face + " (its 4 dirt and the grass, bottom up)");
+        pass(stage, t, "the land's face: " + face); return true;
+    }
+    private static String s2673Said;
     /** Stage 2593 (rehearsal s1-ea5a 12:21:39-12:21:47 on ea5a8fad: his shaft 2 short of the land at 586, 72, -251, a spider and two zombies at its top; out of it by the fight, "out at 590, 73, -250 already (65 up in 85 s, the shaft for y 73): its 2 step(s) left dropped", and its top stayed open in the grass, 586, 72-73, -251). Here: a hill of rock, his shaft up it with his pillar to 3 short of the land, its top 2 cells open, him out on the land beside it by another job, the shaft still queued behind that job: the top closed at the land's face. In 20 s. */
     private static BlockPos s2593Col;
     private static boolean st2593(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

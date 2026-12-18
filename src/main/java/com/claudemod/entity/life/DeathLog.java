@@ -239,7 +239,7 @@ public final class DeathLog {
 
     /** What fell ("id n, id n"), as the seconds to get it again: ClaudeLife.dropsWorth's points at recovery.trip_s_per_point. */
     /** A record's list of what lies there: each item and its count, as died() files it. */
-    static String whatOf(List<ItemEntity> items) { Map<String, Integer> what = new TreeMap<>(); for (ItemEntity i : items) what.merge(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath(), i.getItem().getCount(), Integer::sum);
+    public static String whatOf(List<ItemEntity> items) { Map<String, Integer> what = new TreeMap<>(); for (ItemEntity i : items) what.merge(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath(), i.getItem().getCount(), Integer::sum);
         StringBuilder sb = new StringBuilder(); what.forEach((k, v) -> sb.append(sb.length() == 0 ? "" : ", ").append(k).append(v > 1 ? " " + v : "")); return sb.toString(); }
     /** A record's list as stacks (a count past a stack split into full ones). */
     static List<net.minecraft.world.item.ItemStack> stacksOf(String what) { List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();

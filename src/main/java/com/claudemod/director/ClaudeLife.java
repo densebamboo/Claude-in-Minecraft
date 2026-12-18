@@ -4532,7 +4532,7 @@ public final class ClaudeLife {
                 if (drops.isEmpty() && dn != null && level.isPositionEntityTicking(dn.at)) com.claudemod.entity.life.DeathLog.abandon(g, dn, "looked: nothing left there");
                 if (drops.isEmpty() && dn == null) for (var d0 : com.claudemod.entity.life.DeathLog.of(g)) if (d0.pending()) { String withJob = pileWithJob(g, d0); if (withJob != null) return withJob; // (stage 1691)
                     return "done: my things at " + d0.at.toShortString() + (d0.dim.equals(dimHere) ? "" : " in the " + d0.dim.replace("the_", "").replace('_', ' ')) + " (" + d0.what + ") aren't worth the run from here (~" + (int) com.claudemod.entity.life.DeathLog.worthS(d0.what) + " s to get them again, ~" + (int) com.claudemod.entity.life.DeathLog.tripS(g, d0.dim, d0.at) + " s there and back: " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): picked up if I pass them"; } // (a pile skipped as not worth its run is still there: never "despawned or someone took it")
-                if (drops.isEmpty()) { String rf = recoverFromHolder(g, level); if (rf != null) return rf; }
+                { String rf = recoverFromHolder(g, level, drops); if (rf != null) return rf; } // (his things on a mob against what lies on the ground: priced, not after it; stage 2672)
                 if (drops.isEmpty()) return com.claudemod.entity.life.DeathLog.nothingLeft(g, dimHere, death.isPresent()); // ponytail: live 15:06 the planner read the bare line as "my 40 stacks are already back in my pack"
                 // the run there priced (recovery.trip; was "nothing iron or better and over 12 off: abandoned"): what lies there, as the time to get it again, against the walk there and back and the hits on it (a stone-age pile 40 blocks down a cave once had him circling the cave mouth for ten minutes, then dead in it)
                 if (g.blockPosition().distSqr(spot) > 12 * 12) { // (one in reach is a pickup, not a run)
@@ -6624,13 +6624,17 @@ public final class ClaudeLife {
     }
     private static int toolRank(ItemStack st) { return st.isEmpty() ? -1 : (int) (st.getDestroySpeed(Blocks.STONE.defaultBlockState()) * 10) + (st.getItem() instanceof net.minecraft.world.item.SwordItem sw ? (int) sw.getTier().getAttackDamageBonus() : 0); }
     /** recover_drops with nothing of his left on the ground: a mob here wearing or holding what it took off his pile (DeathLog.onEquip) is fought for it, waited for, or left, as the fight side prices it (WorkGoal.recoverFrom). Fought, the pickup of what it drops (picked-up gear drops for sure) comes straight after; waited for, he asks again after the wait. Null: none, or he leaves them. Rehearsal s1-34fe: a piglin by pile B wore his diamond set; stage 2636. */
-    static String recoverFromHolder(ClaudeEntity g, ServerLevel level) {
+    static String recoverFromHolder(ClaudeEntity g, ServerLevel level, List<net.minecraft.world.entity.item.ItemEntity> ground) {
         String dim = level.dimension().location().getPath();
         for (var d : com.claudemod.entity.life.DeathLog.of(g)) {
             if (d.holder == null || !d.dim.equals(dim) || !(level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m) || !m.isAlive()) continue;
             List<ItemStack> his = new ArrayList<>(); java.util.Set<String> took = new java.util.HashSet<>(); for (String s : d.byMob.split(", ")) if (!s.isEmpty()) took.add(s.split(" ")[0]);
             for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { ItemStack st = m.getItemBySlot(sl); if (!st.isEmpty() && took.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) his.add(st.copy()); }
             if (his.isEmpty()) continue;
+            if (!ground.isEmpty()) { String on = his.stream().map(s0 -> BuiltInRegistries.ITEM.getKey(s0.getItem()).getPath() + (s0.getCount() > 1 ? " " + s0.getCount() : "")).collect(java.util.stream.Collectors.joining(", ")), lying = com.claudemod.entity.life.DeathLog.whatOf(ground); // (his things on the mob against his things on the ground, by what each costs to get again, as his pile's pickup takes the valuables first: C's junk held off the piglin wearing his diamond set, rehearsal s1-fdc4 12:29; stage 2672)
+                double onMob = com.claudemod.entity.life.DeathLog.worthS(on), there = com.claudemod.entity.life.DeathLog.worthS(lying); boolean first = onMob > there;
+                ClaudeMod.LOGGER.info("[Claude decide] his {} on a {} ~{} s to get again, against the {} stack(s) of his on the ground ({}) ~{} s: {} first (ClaudeLife.recoverFromHolder)", on, m.getType().getDescription().getString(), Math.round(onMob), ground.size(), lying.length() > 120 ? lying.substring(0, 120) + "..." : lying, Math.round(there), first ? "the " + m.getType().getDescription().getString() : "the ground");
+                if (!first) continue; }
             String r = g.work.recoverFrom(m, d.at, his); if (r.isEmpty()) return null;
             if (r.startsWith("fighting")) { var atk = g.tasks.pollFirst(); g.tasks.addFirst(new Task.Pickup(100)); g.tasks.addFirst(atk); }
             else if (r.startsWith("waiting")) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));

@@ -4371,10 +4371,12 @@ public class WorkGoal extends Goal {
         if (!open) { if (!lit && torch != null && (loose || shaftLoose || me.getY() >= land - w("shaft.torch_under", 12))) todo.add(new Task.Place(me.immutable(), net.minecraft.world.item.Items.TORCH)); // (what falls breaks on it: a beach's or a gravel patch's whole column, none of it on him)
             todo.add(new Task.Break(head.immutable())); if (loose) shaftLoose = true; return shaftNext(t, todo); }
         if (lit) todo.add(new Task.Break(me.immutable()));
-        com.claudemod.entity.life.TempLedger.planBuild(g, me, "WorkGoal.doShaft"); todo.add(new Task.Pillar(1)); shaftItem = me.getY() >= land - 3 ? groundLike(level, me) : null; // (the block under him is the rock put back: it stays)
+        com.claudemod.entity.life.TempLedger.planBuild(g, me, "WorkGoal.doShaft"); todo.add(new Task.Pillar(1)); shaftFace = me.getY() >= land - 3 || soilBeside(level, me) ? me.immutable() : null; // (the block under him is the rock put back: it stays; in the land's soil, its own kind, however deep the soil runs: 582, 71-72, -259 went cobble under the 3 cells over them, rehearsal s1-fdc4; stage 2673)
         return shaftNext(t, todo);
     }
-    private net.minecraft.world.item.Item shaftItem;
+    private BlockPos shaftFace;
+    /** The ground beside the cell is soil (dirt, sand, gravel): the land's skin, put back as itself. */
+    private static boolean soilBeside(ServerLevel level, BlockPos p) { for (Direction d : Direction.Plane.HORIZONTAL) { var s = level.getBlockState(p.relative(d)); if (s.is(net.minecraft.tags.BlockTags.DIRT) || s.is(net.minecraft.tags.BlockTags.SAND) || s.is(net.minecraft.world.level.block.Blocks.GRAVEL)) return true; } return false; }
     /** What the ground round him there is made of, off what he carries (dirt in a meadow, sand on a beach): the last blocks under him show, a spruce log and a cobblestone stood in the grass at the top of two shafts (rehearsed 12-15 13:32:39, 14:34:48). */
     private net.minecraft.world.item.Item groundLike(ServerLevel level, BlockPos me) { for (Direction d : Direction.Plane.HORIZONTAL) { var like = com.claudemod.director.BaseYard.fillFor(g, level.getBlockState(me.relative(d))); if (like != null) return like; } return null; }
     /** Water in over his head: the way on up through it on the air he has, against the block put back and aside in the rock. He sees up the water as far as the reflex that swims him does (breathingSpot, 16): to the air, or the ice on it. Aside and down again five times in 95 s, then 11 blocks swum in 3 s (rehearsed 12-15 20:12:58-20:14:32; stages 2441, 2442). */
@@ -10076,7 +10078,10 @@ public class WorkGoal extends Goal {
         }
         if (pillarDone >= t.steps()) return true;
         // the tower block is chosen once per tower (planks made for it count, even if that's all the planks he has)
-        if (ticks == 1) { pillarItem = shaftItem; shaftItem = null; }
+        if (ticks == 1) pillarItem = null;
+        if (shaftFace != null) { var it = groundLike(level, shaftFace); // (the soil he just dug lies at his feet till its pickup delay is out: in hand first, then the block in; "the Dirt in 582, 71, -259 pops up onto the block when it goes in", cobble went in, rehearsal s1-fdc4; stage 2673)
+            if (it == null && ticks < 15 && soilBeside(level, shaftFace) && !level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(1, 1, 1), i -> i.isAlive() && (i.getItem().is(net.minecraft.tags.ItemTags.DIRT) || i.getItem().is(net.minecraft.tags.ItemTags.SAND) || i.getItem().is(net.minecraft.world.item.Items.GRAVEL))).isEmpty()) return false;
+            pillarItem = it; shaftFace = null; }
         ItemStack block = pillarItem != null ? g.inventory.find(st -> st.is(pillarItem)) : scaffoldBlock(t.steps() - pillarDone); // (by the steps it takes: one step up a ledge with 4 dirt on him is dirt)
         if (block.isEmpty() && pillarItem != null) block = scaffoldBlock(t.steps() - pillarDone); // ran out of that block partway up: anything else he can tower with
         if (block.isEmpty()) block = getScaffold(t); // or make some (logs into planks), any time he runs out, not just at the start

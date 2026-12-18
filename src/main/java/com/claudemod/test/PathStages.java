@@ -29,6 +29,7 @@ final class PathStages {
             case 2634: return st2634(stage, t, c, h, level, mock);
             case 2628: return st2628(stage, t, c, h, level, mock);
             case 2638: return st2638(stage, t, c, h, level, mock);
+            case 2640: return st2640(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
@@ -597,6 +598,29 @@ final class PathStages {
             check(r2.startsWith("fighting") && onIt, "the piglin alone in his chestplate and no fight for it: " + how);
             pass(stage, t, how); }
         return true;
+    }
+    /** Stage 2640 (D2D 12-18, rehearsal s1-d732 on d7328414, wip/reh-s1-d732.log 00:45:49-00:46:07: stepped off at 578, 73, -243 and fell 4 into his own shaft past its mouth; "to 578, 67, -241 (1 blocks off): 3 legs, over the land to his own way down at 578, 74, -243, 3 cells of his trail down to it", the mouth above him, and the walk's made way dug a staircase up to it, 14 cells of hillside; then he leapt back down the same shaft). His own way down: a mouth on the land, a shaft 10 down, a stair on 20 to a spot 30 down; him at the shaft's foot: the way on is his trail from there, never up to its mouth. */
+    static boolean st2640(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61200, 100, 53400), me = o.offset(0, -10, 0), to = o.offset(20, -30, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -40, -8), o.offset(30, -1, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, 0, -8), o.offset(30, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            java.util.List<int[]> rows = new java.util.ArrayList<>(); int n = 0; rows.add(new int[] {-5000 + n++, o.getX(), o.getY(), o.getZ()}); /* (his trail: the mouth on the land) */
+            for (int k = 1; k <= 10; k++) { level.setBlock(o.offset(0, -k, 0), Blocks.AIR.defaultBlockState(), 2 | 16); rows.add(new int[] {-5000 + n++, o.getX(), o.getY() - k, o.getZ()}); } /* (his shaft, open to the sky, 10 down) */
+            for (int k = 1; k <= 20; k++) { BlockPos q = o.offset(k, -10 - k, 0); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(q.above(), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(q.above(2), Blocks.AIR.defaultBlockState(), 2 | 16); rows.add(new int[] {-5000 + n++, q.getX(), q.getY(), q.getZ()}); } /* (and the stair on from its foot) */
+            com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][]));
+            ClaudeBodyTest.hStart(c, h, level, mock, me); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); return true; }
+        if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); return true; }
+        var plan = com.claudemod.entity.nav.Route.expand(c, level, to, 1.0); BlockPos first = null; if (plan != null) for (var x : plan) if (x instanceof com.claudemod.entity.life.Task.GoTo go) { first = go.pos(); break; }
+        String how = "at his shaft's foot " + me.toShortString() + ", 10 under its mouth, the way to " + to.toShortString() + ": " + (plan == null ? "no legs" : plan.size() + " step(s), the first leg " + (first == null ? "none" : first.toShortString() + " (" + (first.getY() - me.getY()) + " up)"));
+        com.claudemod.entity.nav.Route.forgetTrail(c); c.tasks.clear(); c.getInventory().clearContent();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -40, -8), o.offset(30, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(plan != null && first != null, "setup: no route planned along his trail: " + how);
+        check(first.getY() <= me.getY() + 1, "a leg up to his shaft's mouth he has fallen past: " + how);
+        pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2619S;
     /** Stage 2619 (D2D 12-17, rehearsal s1-171a on 171abadc, wip/reh-s1-171a.log 18:12:20-18:12:53, on the land at night: "fight.flee (Stray (Stray 4 (asked for)), health 15, armor 6): fight ~284 s (3 swings, ~8 HP of hits); run ~79 s (~3 HP getting away (~3 of it arrows on the way out of their sight), then the fight at full health): run". Each hide was seen again 1-2 s after he got there ("the Stray 6 off sees him again at 465, 65, -243 (hide 1 in a row seen again)"), an arrow with it: a stray walks to a target it can't see, its bow drawn, so a hide heals him only for its walk round. Three hides, 9 arrows, 20 -> 0. Here: the same stray 4 off (noAi, on him), a wall beside him that breaks its sight a step away, 15 HP, armor 6, a diamond sword and the live kit (3 diamonds, an iron pick, a bow, one cooked cod), fed, its saturation spent on the run in, at night: the run is priced as the fight it comes back to, and he fights. */

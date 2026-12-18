@@ -15506,7 +15506,7 @@ public final class ClaudeLife {
         ServerLevel level = ((ServerLevel) g.level());
         if (houseMode(g)) { // their job first, the house after it, like a player (an 81-block roof in the middle of "beat the dragon" ate his morning); but the house he sleeps and respawns in is kept shut: walls, roof, floor and door come back even mid-job (the user 11-05: his bed sat in a creeper hole, the repair had been gated off by the goal, silently)
             boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
-            if (baseChoice(g, player, level)) return; // no house, or one not finished: where he bases is his own priced choice (it was "their job comes first: no new house", a lock: World 19's whole run out of mine nooks, the user 12-11)
+            if (baseChoice(g, player, level)) { if (g.house != null && !BaseYard.building(g, level)) BaseYard.yardOnly(g, player, level); return; } // (its yard put right all the same: his walk's way in and out; rehearsal s1-d779, stage 2234) // no house, or one not finished: where he bases is his own priced choice (it was "their job comes first: no new house", a lock: World 19's whole run out of mine nooks, the user 12-11)
             hbUpkeep(g, player, level, job); BaseYard.round(g, player, level); return; } // (and his grounds: a crater filled, the trees off his house, the grove, his storage room)
         BlockPos o = PlayerProfile.baseOrigin(player);
         BlockPos pbed = bed(player);

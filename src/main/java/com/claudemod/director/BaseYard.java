@@ -51,8 +51,7 @@ public final class BaseYard {
     /** One round of his grounds' upkeep: a crater, the trees in the margin, the grove, his storage room. Whether he set off. */
     public static boolean round(ClaudeEntity g, ServerPlayer owner, ServerLevel level) {
         var h = g.house;
-        if (h == null || level.dimension() != Level.OVERWORLD || !level.isLoaded(h.centre()) || !stands(g, level, h) || g.blockPosition().distSqr(h.centre()) > 24 * 24
-                || !g.tasks.isEmpty() || g.currentTask != null || g.isSleeping() || g.holdingCover() || g.commandActive) return false;
+        if (!free(g, level)) return false;
         boolean job = g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
         Walk w = walk(g, level, owner); w.say(g);
         if (tidy(g, level, w)) return true; // his yard put right on any goal, a timed dragon run's too (the user 12-15: "the area around his house should be solid ground"): priced, never ahead of a pile
@@ -61,6 +60,14 @@ public final class BaseYard {
         return clearYard(g, level, owner) || (ClaudeLife.dayHere(level) && ClaudeLife.plantGroves(g, level, 32) > 0) || tidyStorage(g, level, job) || (ClaudeLife.dayHere(level) && basePaths(g, level));
     }
 
+    /** Home with his hands free: his house standing for its grounds' upkeep, him within 24 of it, nothing queued or in hand, awake, out of cover, no command on. */
+    private static boolean free(ClaudeEntity g, ServerLevel level) {
+        var h = g.house;
+        return !(h == null || level.dimension() != Level.OVERWORLD || !level.isLoaded(h.centre()) || !stands(g, level, h) || g.blockPosition().distSqr(h.centre()) > 24 * 24
+                || !g.tasks.isEmpty() || g.currentTask != null || g.isSleeping() || g.holdingCover() || g.commandActive);
+    }
+    /** His yard put right alone, none of the grounds' extras: his house's work waits on his piles (ClaudeLife.baseChoice), but its yard is still his walk's way in and out (rehearsal s1-d779 17:06:37-41: holes by his door, his walker leapt and bridged them and dug his table to cross to his chest; a cobblestone left there failed the run). Whether he set off. */
+    public static boolean yardOnly(ClaudeEntity g, ServerPlayer owner, ServerLevel level) { return free(g, level) && tidy(g, level, walk(g, level, owner)); }
     private static final Map<UUID, Integer> tidyYardSaid = new HashMap<>(), tidyWaitSaid = new HashMap<>(); private static final Map<UUID, String> tidyYardPick = new HashMap<>();
     /**
      * His yard put right (the user 12-15, World 21: "the area around his house should be solid ground"; holes, a dirt pillar, a table in
@@ -72,8 +79,8 @@ public final class BaseYard {
         var h = g.house; int scars = 0; for (var e : craters(g).entrySet()) { BlockPos p = e.getKey(); if (level.isLoaded(p) && h.offBox(p) <= Weights.w("base.crater_r", 32) && (level.getBlockState(p).canBeReplaced() || wrongFace(level, p, e.getValue()))) scars++; } // (as far out as a blast goes on his list: one 15 off his house counted only its cells inside 12, the rest left for good once those were in; rehearsal s1-904b 12-17)
         int fill = scars + w.holes().size(), take = w.strays().size() + w.litter().size(), st = w.stations().size(), n = fill + take + st;
         if (n == 0) return false;
-        var pile = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath());
-        String no = pile != null ? "his things at " + pile.at.toShortString() + " wait for him first" : ClaudeLife.nightJobNo(g, level, h.centre());
+        var pile = com.claudemod.entity.life.DeathLog.ticking(g, level); // (a pile whose clock runs here: one in the other world is frozen while he's here, and the yard's minute costs it nothing; s1-d779's in the Nether held his yard all morning)
+        String no = pile != null ? "his things at " + pile.at.toShortString() + " wait for him first, their clock running" : ClaudeLife.nightJobNo(g, level, h.centre());
         boolean say = g.tickCount - tidyYardSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600 || g.tickCount < tidyYardSaid.getOrDefault(g.getUUID(), 0);
         if (no != null) { if (g.tickCount - tidyWaitSaid.getOrDefault(g.getUUID(), -100000) > 20 * 600 || g.tickCount < tidyWaitSaid.getOrDefault(g.getUUID(), 0)) { tidyWaitSaid.put(g.getUUID(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his yard: {} thing(s) to put right wait: {} (BaseYard.tidy)", n, no); } return false; }
         boolean run = ClaudeLife.safehouseRun(g); int doorSt = 0; for (BlockPos p : w.stations()) if (doorWalk(g, p)) doorSt++;

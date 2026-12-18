@@ -48,6 +48,7 @@ final class HouseStages {
             case 2231: return st2231(stage, t, c, h, level, mock);
             case 2232: return st2232(stage, t, c, h, level, mock);
             case 2233: return st2233(stage, t, c, h, level, mock);
+            case 2234: return st2234(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -78,9 +79,9 @@ final class HouseStages {
         for (BlockPos q : put) { level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState()); s2171Litter.add(q.immutable());
             check(com.claudemod.entity.life.TempLedger.has(c, q), "setup: his dirt at " + q.toShortString() + " isn't on his ledger"); }
     }
-    /** Stage 2171 (the user 12-15, World 21: "a bunch of holes around his house ... the area around his house should be solid ground", "a crafting table blocking his door, and a chest and furnace on the outside of his house", "a dirt pillar he littered right outside of his house"; his yard upkeep never ran on the dragon run, BaseYard.round was off for it): his designed house on a timed dragon run, its yard as World 21's: holes 1 to 3 deep two out of his door, a creeper's crater 3 deep on his list with 2 more dug under its middle, a shaft up out of the ground, his dirt pillar 4 high with a bridge off its top over the crater, his table in front of his door, his furnace against his front wall, his junk chest against his back wall with junk in it. A pile of his things pending: his yard waits. The pile picked up: his upkeep puts it right, every hole filled level, the pillar and bridge up, table, furnace and chest taken in, the junk in his house; his house as it was. */
+    /** Stage 2171 (the user 12-15, World 21: "a bunch of holes around his house ... the area around his house should be solid ground", "a crafting table blocking his door, and a chest and furnace on the outside of his house", "a dirt pillar he littered right outside of his house"; his yard upkeep never ran on the dragon run, BaseYard.round was off for it): his designed house on a timed dragon run, its yard as World 21's: holes 1 to 3 deep two out of his door, a creeper's crater 3 deep on his list with 2 more dug under its middle, a shaft up out of the ground, his dirt pillar 4 high with a bridge off its top over the crater, his table in front of his door, his furnace against his front wall, his junk chest against his back wall with junk in it. A pile of his things pending in his world, its clock running while he's here: his yard waits (one in the Nether is frozen and holds nothing: stage 2234; Day to Day 12-17). The pile picked up: his upkeep puts it right, every hole filled level, the pillar and bridge up, table, furnace and chest taken in, the junk in his house; his house as it was. */
     static boolean st2171(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(46800, 140, 41000); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pile = new BlockPos(14300, 63, 9280);
+        BlockPos o = new BlockPos(46800, 140, 41000); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pile = new BlockPos(46824, 140, 41008); // (in his world, 24 off, its spot entity-ticking: its clock runs while he's here; one in the Nether, or out of a player's range, is frozen and holds nothing, stage 2234)
         s215Tick(t, c, level, mock, o);
         if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
         if (t[0] == 10) {
@@ -104,8 +105,9 @@ final class HouseStages {
             s2171Stations.add(table); s2171Stations.add(furnace); s2171Stations.add(chest);
             for (var it : new net.minecraft.world.item.Item[] {Items.STONE_PICKAXE, Items.STONE_SHOVEL, Items.STONE_AXE, Items.STONE_SWORD}) c.getInventory().add(new ItemStack(it));
             c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
-            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st0);
-            com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.DIAMOND_SWORD))));
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st0);
+            var pileItems = java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)), at.apply(new ItemStack(Items.DIAMOND_SWORD))); for (var e : pileItems) { e.setNeverPickUp(); e.setUnlimitedLifetime(); level.addFreshEntity(e); } // (on the ground, as a pile is: a spot loaded with nothing there reads as gone)
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, pileItems);
             ClaudeMod.LOGGER.info("[Claude test] stage 2171: {} facing {}, door {}; {} hole cell(s), crater at {}, shaft at {}, pillar {}, table {}, furnace {}, junk chest {}", hb, f.getName(), d.toShortString(), s2171Holes.size(), cc.toShortString(), sh.toShortString(), s2171Litter.get(0).toShortString(), table.toShortString(), furnace.toShortString(), chest.toShortString());
             s2171T0 = 0; return true;
         }
@@ -115,11 +117,11 @@ final class HouseStages {
         if (t[0] % 20 != 0) return true;
         s215Intact(level, c, "2171");
         int open = s2171Open(level, s2171Holes), litter = s2171Standing(level, s2171Litter), stations = s2171Standing(level, s2171Stations);
-        if (s2171T0 == 0) { // his things in a pile: the yard waits for them
-            check(com.claudemod.entity.life.DeathLog.next(c, level.dimension().location().getPath()) != null, "setup: his Nether pile isn't the next to go for");
+        if (s2171T0 == 0) { // his things in a pile, its clock running here: the yard waits for them
+            check(t[0] < 60 || com.claudemod.entity.life.DeathLog.ticking(c, level) != null, "setup: his pile's clock isn't running in his world"); // (its chunk entity-ticking once the stage's ticket has spread)
             for (Task k : c.tasks) check(!(k instanceof Task.Place pl && s2171Crater.contains(pl.pos()) || k instanceof Task.Break br && s2171Stations.contains(br.pos())), "his pile pending and his yard's work went first: " + k);
             check(s2171Open(level, s2171Crater) == s2171Crater.size() && stations == 3, "his pile pending and his yard's crater or stations were seen to: " + s2171Open(level, s2171Crater) + " of " + s2171Crater.size() + " crater cells open, " + stations + " of 3 stations");
-            if (t[0] >= 400) { com.claudemod.entity.life.DeathLog.reset(c); s2171T0 = t[0]; ClaudeMod.LOGGER.info("[Claude test] stage 2171: his pile picked up at tick {}", t[0]); }
+            if (t[0] >= 400) { com.claudemod.entity.life.DeathLog.reset(c); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(new BlockPos(46824, 140, 41008)).inflate(4))) e.discard(); s2171T0 = t[0]; ClaudeMod.LOGGER.info("[Claude test] stage 2171: his pile picked up at tick {}", t[0]); }
             return true;
         }
         int flesh = s215Count(level, c.house.chestCells(), Items.ROTTEN_FLESH) + c.inventory.count(s -> s.is(Items.ROTTEN_FLESH));
@@ -206,6 +208,38 @@ final class HouseStages {
     }
     private static BlockPos s2175Dug; private static boolean s2175Seen;
     /** Stage 2175 (World 21 18:08 12-14: "the made way to 385, 68, -258: Dig 389, 66, -259, Dig 389, 67, -259 ... Dig 389, 68, -259", his walks digging his front yard, and the holes left there; the user 12-15: what he digs there goes back as it was, his jobs don't dig there when they can dig elsewhere): (a) a mound of dirt 2 high across his yard between him and where he walks to, a way round it: the walk goes round, digging none of his yard. (b) A block of his yard's ground two out of his door, under his eaves, dug by him: on his list, and his upkeep fills it back. */
+    // ---- stage 2234 (rehearsal s1-d779 12-17) ----
+    private static final java.util.List<BlockPos> s2234Holes = new java.util.ArrayList<>();
+    /** Stage 2234 (rehearsal s1-d779 12-17, 17:04-17:06: home by day with his things in a pile in the Nether, his house standing but short of its design (built 0), "his things at 110, 37, 73 in the_nether wait for him: his house after them, no house work meanwhile" every 90 s, no yard tidy all morning; at 17:06:37-41 the holes by his door still open, his walker leapt and bridged them and dug his table to cross to his chest, a cobblestone left in his yard failed the run): his house's shell up and its table gone, a pile of his in the Nether, 3 holes by its wall, him idle at home by day with dirt and food. His yard put right all the same. */
+    static boolean st2234(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49100, 140, 41000); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 1) com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            hb.built = false; BlockPos table = null; for (var e : hb.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.TABLE) table = e.getKey();
+            check(table != null, "setup: no table in his house's design"); if (table == null) return true; level.setBlock(table, Blocks.AIR.defaultBlockState(), 2 | 16); // (short of its design, its shell up: World 21's chimney grown on load)
+            check(hb.shellStands(level) && !hb.complete(level), "setup: his house's shell up and the house short of its design");
+            java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st0 -> new net.minecraft.world.entity.item.ItemEntity(nl, 14500.5, 63, 9280.5, st0);
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(14500, 63, 9280), java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.DIAMOND_LEGGINGS)))); // (his things in a pile in the Nether, frozen while he's here)
+            int[] b = hb.box(); int gy = o.getY() - 1; s2234Holes.clear(); for (int z = o.getZ() - 2; z <= o.getZ() + 2; z += 2) { BlockPos q = new BlockPos(b[0] - 2, gy, z); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2234Holes.add(q); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear();
+            c.teleportTo(level, b[0] - 4.5, o.getY(), o.getZ() + 4.5, 90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2234: {} short of its table at {}, a pile in the Nether, holes {}, him at {}", hb, table.toShortString(), s2234Holes, c.blockPosition().toShortString());
+            return true;
+        }
+        if (t[0] < 20 || s2234Holes.isEmpty()) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (idle && t[0] % 40 == 0) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (t[0] % 20 != 0) return true;
+        int open = 0; for (BlockPos q : s2234Holes) if (level.getBlockState(q).canBeReplaced()) open++;
+        if (open == 0) { com.claudemod.entity.life.DeathLog.reset(c); c.playerGoal = ""; pass(stage, t, "his yard's 3 holes filled with his house's work waiting on his pile in the Nether (" + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 60) { com.claudemod.entity.life.DeathLog.reset(c); c.playerGoal = ""; check(false, "60 s home by day and " + open + " of 3 holes by his house open, his pile in the Nether frozen; tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine); }
+        return true;
+    }
+
     // ---- stages 2232, 2233 (rehearsal s1-2812 12-17) ----
     private static final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> s2232Yard = new java.util.HashMap<>(); private static net.minecraft.world.entity.monster.Skeleton s2232Skel;
     /** Stage 2232 (rehearsal s1-2812 12-17, 15:23:16: off a spider and a skeleton by his house at night, "escape: out of the shooters' sight at 397, 65, -251" in the pit 5 east of his house, then "two down and a lid" dug into its floor, held 136 s, left open): his house, a pit 3 deep 3 east of it with a step out on its far side, him on its floor unarmed with blocks on him, a skeleton on its north rim. His house is his cover from here too: out and in by his door, the pit as it was. */

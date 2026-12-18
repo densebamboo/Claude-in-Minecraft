@@ -10871,7 +10871,7 @@ public final class ClaudeBodyTest {
             case 2168: return st2168(stage, t, c, h, level, mock);
             case 2169: return st2169(stage, t, c, h, level, mock);
             case 2170: return st2170(stage, t, c, h, level, mock);
-            case 2166: case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: case 2178: case 2179: case 2184: case 2185: case 2186: case 2187: case 2188: case 2189: case 2193: case 2196: case 2197: case 2198: case 2199: case 2210: case 2211: case 2212: case 2213: case 2214: case 2215: case 2216: case 2217: case 2218: case 2219: case 2226: case 2227: case 2228: case 2229: case 2230: case 2231: case 2232: case 2233: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2166: case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: case 2178: case 2179: case 2184: case 2185: case 2186: case 2187: case 2188: case 2189: case 2193: case 2196: case 2197: case 2198: case 2199: case 2210: case 2211: case 2212: case 2213: case 2214: case 2215: case 2216: case 2217: case 2218: case 2219: case 2226: case 2227: case 2228: case 2229: case 2230: case 2231: case 2232: case 2233: case 2234: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);

@@ -26,6 +26,7 @@ final class PathStages {
             case 2624: return st2624(stage, t, c, h, level, mock);
             case 2627: return st2627(stage, t, c, h, level, mock);
             case 2632: return st2632(stage, t, c, h, level, mock);
+            case 2634: return st2634(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
@@ -375,12 +376,12 @@ final class PathStages {
             for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); // (armor 8, as live)
             c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().selected = 0; c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 1)); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("collect", "salmon", 3)); // (his next step out on the land, as live: "collect salmon x3")
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.lastStep = new com.claudemod.entity.life.Skills.Step("fish", "", 2); for (var q : new com.claudemod.entity.life.Skills.Step[] {new com.claudemod.entity.life.Skills.Step("smelt", "cooked_cod", 1), new com.claudemod.entity.life.Skills.Step("collect", "salmon", 3), new com.claudemod.entity.life.Skills.Step("obtain", "cooked_cod", 3), new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1)}) c.skillQueue.add(q); /* (his chain as live: "fish x2" for the kit's food, 5 more queued, the food steps, a smelt and the run's portal: the jobs into the dark add up) */
             return true; }
         if (t[0] < 14) return true;
         java.util.List<String> said = new java.util.ArrayList<>(); Object[] pick = com.claudemod.entity.life.Decide.nightSpot(c, level, 11750, said, false);
         String how = "dusk (tick 11750), the open sky, armor " + c.getArmorValue() + ", 1 meal, collect salmon next, his bed 60 off: " + String.join("; ", said) + ": " + pick[0];
-        c.skillQueue.clear(); c.myStations.clear(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.skillQueue.clear(); c.lastStep = null; c.myStations.clear(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -1, -4), o.offset(64, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(String.join("; ", said).contains("his bed 60 off") || String.join("; ", said).contains("his bed 6"), "setup: his bed not among the night's spots: " + how);
@@ -512,6 +513,31 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
         check(String.join("; ", said).contains("carry on out here ~"), "setup: carrying on not priced: " + how);
         check("carry on out here".equals(pick[0]), "a walk of ~18 s before the spawns priced as the whole night out: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2634 (D2D 12-17, rehearsal s1-34fe on 34fedb18, wip/reh-s1-34fe.log 22:53:16-22:54: "dusk (tick 12550, the first spawns in 31 s ...): carry on out here ~2525 s (513 s of the night out under the sky ...); his lit mine 30 off ~5 s ...; fish  set aside till morning: his lit mine", then the shelter step ended in his mine before dark and "fish x2 -> fishing at 358, 62, -283" ran again: its own night check priced one job. Four rounds, a conflict 3 times in 25 s). One price, dusk's: (1) at dusk with "fish x2" his next step, carrying on is priced by those jobs past dark, not the whole night, and beats a hole; (2) a step dusk set aside is refused by its own night check till morning, even before the spawns, never priced again. */
+    static boolean st2634(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(60000, 80, 52200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.COOKED_COD, 4), new ItemStack(Items.SPRUCE_LOG, 35), new ItemStack(Items.COBBLESTONE, 28), new ItemStack(Items.TORCH, 14)}) c.getInventory().add(it); /* (armor 6 and the live kit) */
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] < 12) return true;
+        var fish = new com.claudemod.entity.life.Skills.Step("fish", "", 2);
+        level.setDayTime(12550); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.lastStep = fish; c.attempts.counters.remove("duskAside:fish ");
+        java.util.List<String> said = new java.util.ArrayList<>(); Object[] pick = com.claudemod.entity.life.Decide.nightSpot(c, level, 12550, said, false);
+        level.setDayTime(12330); c.attempts.counters.put("duskAside:fish ", c.tickCount); String gate = com.claudemod.director.ClaudeLife.nightOutsideNo(c, level, c.blockPosition()); /* (dusk set it aside a moment ago; 12330, before the spawns, his own check asked) */
+        String how = "dusk at tick 12550, armor 6, \"fish x2\" his next step: " + String.join("; ", said) + ": " + pick[0] + "; then set aside by dusk, his fish step's own night check at tick 12330: " + gate;
+        c.attempts.counters.remove("duskAside:fish "); c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(String.join("; ", said).contains("carry on out here ~"), "setup: carrying on not priced: " + how);
+        check("carry on out here".equals(pick[0]), "two fishing jobs at dusk priced as the whole night out: " + how);
+        check(gate != null, "a step dusk set aside till morning run by its own night check before the spawns: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2619S;

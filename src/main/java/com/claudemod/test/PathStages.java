@@ -36,6 +36,8 @@ final class PathStages {
             case 2654: return st2654(stage, t, c, h, level, mock);
             case 2669: return st2669(stage, t, c, h, level, mock);
             case 2670: return st2670(stage, t, c, h, level, mock);
+            case 2674: return st2674(stage, t, c, h, level, mock);
+            case 2676: return st2676(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -776,6 +778,65 @@ final class PathStages {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -2, -8), o.offset(24, 12, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(!back, "back to his job among three zombies still after him, the fight he ran from priced as 2 hits: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.Blaze s2674B; private static final java.util.Map<Integer, net.minecraft.world.phys.Vec3> s2674F = new java.util.HashMap<>(); private static String s2674Hit, s2674Was;
+    /** Stage 2674 (D2D 12-18, rehearsal s1-fdc4 on fdc46b48, wip/reh-s1-fdc4.log 12:27:49-58: by pile B's fortress, a blaze 9-13 off and up to 12 above, two fireballs on him "[shield down]" with his shield in his off hand, 20 -> 8 with the burning). On a walk, his shield in hand, a blaze 12 off and 6 up after him, its charge and volley as vanilla has them: its first fireball on him lands on his shield, no hurt and no burn. */
+    static boolean st2674(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(64000, 60, 56200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2674B != null) s2674B.discard(); s2674B = null; s2674F.clear(); s2674Hit = null; s2674Was = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("(Blaze, on him)")); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> m instanceof net.minecraft.world.entity.monster.Enemy && m != s2674B)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(48, 14, 8))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().items.set(1, new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            s2674B = net.minecraft.world.entity.EntityType.BLAZE.create(level); s2674B.moveTo(o.getX() + 12.5, o.getY() + 6, o.getZ() + 0.5, 90, 0); s2674B.setPersistenceRequired(); level.addFreshEntity(s2674B); s2674B.setTarget(c); return true; }
+        if (s2674B == null) return true;
+        if (t[0] == 20) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(12, 0, 0), 1.0)); } /* (his walk on, as to his pile) */
+        if (s2674B.isAlive()) s2674B.setTarget(c); /* (after him: its own flight and charge) */
+        if (s2674Hit == null) { String l = com.claudemod.entity.life.MindLog.lastAbout("(Blaze, on him)"); if (l != null && !l.equals(s2674Was)) s2674Hit = "its first hit on him at " + t[0] + " ticks: " + (l.contains("blocked by his shield") ? "blocked by his shield" : "taken (" + l.substring(Math.max(0, l.indexOf("health "))) + ")") + (c.isOnFire() ? ", burning" : ", not burning"); }
+        if (s2674Hit == null && t[0] < 20 + 20 * 20) return true;
+        String how = s2674Hit == null ? "no hit of the blaze's on him in 20 s" : s2674Hit; boolean bad = s2674Hit != null && !s2674Hit.contains("blocked by his shield");
+        s2674B.discard(); s2674B = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); c.clearFire(); c.setHealth(20); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(48, 14, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(s2674Hit != null, "setup: " + how);
+        check(!bad, "a blaze's fireball on him with his shield in hand and down: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;
+    /** Stage 2676 (D2D 12-18, rehearsal s1-fdc4 on fdc46b48, 12:27:58, fight #26: one fireball on the run to his pile, and in one tick "fight.flee ... fight ~794 s", "blaze.walk_on ...: fight back ~1010 s", "fight.pile ...: run on ~88 s", 4 flips). On the run to his pile, its clock running, a blaze 9 off hits him: the pile's choice is the one decision, the blaze rules never asked over it. */
+    static boolean st2676(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(64400, 140, 56600), at = o.offset(60, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(at), 3, at); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2676B != null) s2676B.discard(); s2676B = null; s2676Go = -1; s2676Hit = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(96), m -> m instanceof net.minecraft.world.entity.monster.Enemy && m != s2676B)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(70, 10, 8))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; c.prefs.put("stay_close", "no"); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); level.setDayTime(4000);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); return true; }
+        if (t[0] >= 60 && s2676Go < 0 && (level.isPositionEntityTicking(at) || t[0] >= 240)) {
+            c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); /* (where he died: what falls there this tick is his) */
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> fell = new java.util.ArrayList<>(); for (ItemStack it0 : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.ENDER_EYE, 6)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, it0); level.addFreshEntity(it); fell.add(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (var it : fell) it.lifespan = it.getAge() + 20 * 40;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); /* (no blocks on him: no blaze cover to be had, as live: "no cover from the blazes within 16") */ c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.tasks.clear(); c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s2676Go = t[0]; return true; }
+        if (s2676Go < 0) return true;
+        if (s2676B == null && t[0] - s2676Go >= 40 && c.currentTask instanceof com.claudemod.entity.life.Task.GoTo) { s2676B = net.minecraft.world.entity.EntityType.BLAZE.create(level); s2676B.moveTo(c.getX() + 7, c.getY() + 5, c.getZ() + 3, 90, 0); s2676B.setNoAi(true); s2676B.setPersistenceRequired(); level.addFreshEntity(s2676B); s2676B.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2676B); s2676Was = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("blaze.walk_on")) + "|" + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("blaze.high_work_on")); s2676Hit = t[0]; c.hurt(level.damageSources().mobAttack(s2676B), 1f); return true; } /* (a blaze 9 off, its hit on him on his walk to his pile) */
+        if (s2676B == null && t[0] - s2676Go < 20 * 20) return true;
+        if (s2676B != null && t[0] - s2676Hit < 20) return true;
+        String wl = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("blaze.walk_on")) + "|" + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("blaze.high_work_on")); boolean asked = s2676B != null && !wl.equals(s2676Was);
+        String how = s2676B == null ? "setup: never on his walk to his pile in 20 s (doing " + c.currentTask + ", steps " + c.skillQueue + ")" : "a blaze's hit on the run to his pile: blaze.walk_on " + (asked ? "asked (" + wl + ")" : "not asked") + "; " + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("fight.pile"));
+        if (s2676B != null) s2676B.discard(); s2676B = null; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(96))) it.discard();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(70, 10, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(s2676Hit > 0, how);
+        check(!asked, "on the run to his pile, a blaze's hit asked its own rules over the pile's choice: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2645Pos = -1; private static double s2645Top; private static String s2645Changed = "";

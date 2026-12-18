@@ -6350,6 +6350,7 @@ public class WorkGoal extends Goal {
      */
     /** Nothing solid on the straight line from his cell to {@code to} at his legs or head: a nudge gets there. */
     private boolean openStep(ServerLevel level, BlockPos from, BlockPos to) {
+        for (double s = 0.25; s < 1; s += 0.25) { BlockPos c = BlockPos.containing(from.getX() + 0.5 + (to.getX() - from.getX()) * s, from.getY() + 0.5, from.getZ() + 0.5 + (to.getZ() - from.getZ()) * s); if (!c.equals(from) && !c.equals(to) && level.getBlockState(c).getBlock() instanceof net.minecraft.world.level.block.DoorBlock) return false; } // (a door on the way: the walker's, square through its doorway; a straight push caught the open door's panel off his body's edge and slid along it, rehearsal s1-ffd4 10:47:34 at his house's door, DRAG; stage 2252)
         for (double hy : new double[] {0.5, 1.5}) { Vec3 a = new Vec3(from.getX() + 0.5, from.getY() + hy, from.getZ() + 0.5), b = new Vec3(to.getX() + 0.5, to.getY() + hy, to.getZ() + 0.5);
             if (level.clip(new net.minecraft.world.level.ClipContext(a, b, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) return false; }
         return true;

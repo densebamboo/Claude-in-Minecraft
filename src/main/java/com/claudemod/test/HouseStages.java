@@ -60,6 +60,8 @@ final class HouseStages {
             case 2248: return st2248(stage, t, c, h, level, mock);
             case 2249: return st2249(stage, t, c, h, level, mock);
             case 2250: return st2250(stage, t, c, h, level, mock);
+            case 2251: return st2251(stage, t, c, h, level, mock);
+            case 2252: return st2252(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -306,6 +308,62 @@ final class HouseStages {
         if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
         return true;
+    }
+
+    // ---- stages 2251, 2252 (rehearsal s1-ffd4 12-18) ----
+    private static final java.util.List<BlockPos> s2251Cells = new java.util.ArrayList<>(); private static int s2251Ex;
+    /** Stage 2251 (rehearsal s1-ffd4 on ffd42054 12-18, 10:48:07-10:52:19: "a creeper blew a crater at 398, 70, -258, 5 off his house: 47 block(s) to fill"; four looks on his way out filled the holes 3 out of his house, none the crater, and he set off for #7 with ~30 cells of it open; his yard's tidy never had its calm moment, his pile in the Nether waiting): his house, a creeper's crater 4 by 4 and 2 deep 4 to 7 off its side on his list (as s1-ffd4's, 68-70 by his floor at 69), dirt on him, his walk off. The ground round his house solid (the user): the crater filled before he's off, dirt at its face. */
+    static boolean st2251(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50100, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2251Ex = b[2]; int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = z0 - 3; z <= z0 + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); } // (his way on out past the platform)
+            var cr = com.claudemod.director.BaseYard.craters(c); cr.clear(); s2251Cells.clear(); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = b[2] - 4; x <= b[2] - 1; x++) for (int z = b[3] + 4; z <= b[3] + 7; z++) for (int dy = 0; dy >= -1; dy--) { BlockPos q = new BlockPos(x, gy + dy, z); var was = dy == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(); cr.put(q.immutable(), was); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2251Cells.add(q.immutable()); } // (the blast's cells, as onExplode lists them)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.teleportTo(level, b[2] + 5.5, o.getY(), z0 + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), z0), 1.5));
+            ClaudeMod.LOGGER.info("[Claude test] stage 2251: {}, a crater of {} cells on his list at x {}..{}, z {}..{}, him at {} with 64 dirt, off to {}", hb, s2251Cells.size(), b[2] - 4, b[2] - 1, b[3] + 4, b[3] + 7, c.blockPosition().toShortString(), new BlockPos(b[2] + 34, o.getY(), z0).toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2251Cells.isEmpty() || t[0] % 5 != 0) return true;
+        if (c.getBlockX() < s2251Ex + 20 && t[0] < 20 * 120) return true;
+        java.util.List<BlockPos> open = new java.util.ArrayList<>(); for (BlockPos q : s2251Cells) if (level.getBlockState(q).canBeReplaced()) open.add(q);
+        check(open.isEmpty(), "off with " + open.size() + " of the crater's " + s2251Cells.size() + " cells by his house open (" + open.subList(0, Math.min(6, open.size())) + "), him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + "; last: " + c.lastSkillLine);
+        for (BlockPos q : s2251Cells) { var st0 = level.getBlockState(q); if (q.getY() == o.getY() - 1 && !st0.canBeReplaced() && !st0.is(net.minecraft.tags.BlockTags.DIRT)) { check(false, st0.getBlock().getName().getString() + " at the crater's face at " + q.toShortString()); return true; } }
+        pass(stage, t, "the crater by his house filled before he set off, dirt at its face (" + t[0] + " ticks)"); return true;
+    }
+    private static BlockPos s2252F, s2252Door; private static int s2252Hit, s2252T0;
+    /** Stage 2252 (rehearsal s1-ffd4 on ffd42054 12-18, 10:47:34: back in at his door from the furnace out by his house for the one inside, 2.2 off: reachFor's straight push to the cell inside his door, the open door's panel on that line off his body's edge; "dragging along spruce_door at 389, 69, -257 for 1 s", DRAG): his house, its door open, him outside it on the panel's side of the doorway, his furnace inside done; its take. In by the walker, no push along the door. */
+    static boolean st2252(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50200, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            var f = hb.facing; s2252Door = hb.doorCell(); s2252F = null; double fd = 1e9;
+            for (var e : hb.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.FURNACE && level.getBlockEntity(e.getKey()) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity && e.getKey().distSqr(s2252Door) < fd) { fd = e.getKey().distSqr(s2252Door); s2252F = e.getKey().immutable(); }
+            check(s2252F != null, "setup: no furnace in his house"); if (s2252F == null) return true;
+            if (level.getBlockEntity(s2252F) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity fu) { fu.clearContent(); fu.setItem(2, new ItemStack(Items.IRON_INGOT, 3)); }
+            for (BlockPos q : new BlockPos[] {s2252Door, s2252Door.above()}) { var ds = level.getBlockState(q); if (ds.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) level.setBlock(q, ds.setValue(net.minecraft.world.level.block.DoorBlock.OPEN, true).setValue(net.minecraft.world.level.block.DoorBlock.FACING, f.getOpposite()).setValue(net.minecraft.world.level.block.DoorBlock.HINGE, net.minecraft.world.level.block.state.properties.DoorHingeSide.RIGHT), 2 | 16); } // (World 21's: spruce_door[facing=south,hinge=right,open=true] in his north-facing house, its panel on his furnace's side)
+            var panel = level.getBlockState(s2252Door).getCollisionShape(level, s2252Door).bounds(); var side = f.getClockWise(); double mid = side.getAxis() == net.minecraft.core.Direction.Axis.X ? (panel.minX + panel.maxX) / 2 : (panel.minZ + panel.maxZ) / 2; int sign = (mid < 0.5 ? -1 : 1) * (side.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE ? 1 : -1); // (the open door's panel: which side of the doorway)
+            BlockPos front = s2252Door.relative(f); double off = 0.26 * sign;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.teleportTo(level, front.getX() + 0.5 + side.getStepX() * off, front.getY(), front.getZ() + 0.5 + side.getStepZ() * off, f.getOpposite().toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.FurnaceTake(s2252F)); s2252Hit = 0; s2252T0 = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2252: his door {} open (its panel {}), him outside it at {} {}, his furnace at {} done", s2252Door.toShortString(), panel, c.getX(), c.getZ(), s2252F.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2252F == null) return true;
+        if (c.horizontalCollision && c.blockPosition().distSqr(s2252Door) <= 2) s2252Hit++;
+        boolean got = c.getInventory().countItem(Items.IRON_INGOT) >= 3;
+        if (!got && t[0] - s2252T0 < 20 * 8) return true;
+        check(got, "8 s and his furnace's iron not taken (him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + ")");
+        check(s2252Hit < 10, "pushed along his door for " + s2252Hit + " ticks on his way in to his furnace");
+        pass(stage, t, "in at his door to his furnace, its iron taken, " + s2252Hit + " tick(s) against his door (" + (t[0] - s2252T0) + " ticks)"); return true;
     }
 
     // ---- stage 2250 (rehearsal s1-d195 12-18: the hole by his mine's door) ----

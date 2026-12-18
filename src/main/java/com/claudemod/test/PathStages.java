@@ -31,6 +31,8 @@ final class PathStages {
             case 2638: return st2638(stage, t, c, h, level, mock);
             case 2640: case 2646: return st2640(stage, t, c, h, level, mock);
             case 2645: return st2645(stage, t, c, h, level, mock);
+            case 2647: return st2647(stage, t, c, h, level, mock);
+            case 2649: return st2649(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
@@ -630,6 +632,54 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(s2642First > 0 && s2642Dropped > 0, "setup: " + how);
         check(s2642Armed >= 0, "bitten 12 ticks after a fight on it was armed and dropped, the guard against re-arming it kept him on his walk: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static final java.util.List<net.minecraft.world.entity.Mob> s2647M = new java.util.ArrayList<>();
+    /** Stage 2647 (D2D 12-18, rehearsal s1-fc34 on fc345910, wip/reh-s1-fc34.log 04:03:14-18: "flee.cornered (20 HP, 6 on him, Zombie 13 off): fight ~8 s (his way out through them ...)", then 4 s on "fight.flee (5 on him (Zombie 0, Zombie 1, Zombie 2, Zombie 4, Zombie 4 ...)): fight ~1501 s (~19 HP of hits); run ~265 s: run", 20 -> 5 in the flips). Six zombies after him in a cave hall, 13-16 off: the fight he'd choose from his corner is priced on all six, as it is when they're on him, never on the nearest one alone. */
+    static boolean st2647(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(62400, 40, 54600);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2647M.forEach(m -> m.discard()); s2647M.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> !s2647M.contains(m))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -8), o.offset(20, 12, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-18, 0, -4), o.offset(18, 3, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); /* (a dark cave hall) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(18000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_COD, 3)); c.getInventory().items.set(2, new ItemStack(Items.COBBLESTONE, 34)); c.getInventory().selected = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            int[][] at = {{13, 0}, {14, 2}, {14, -2}, {15, 1}, {16, -1}, {16, 2}}; /* (as at 04:03:14: six after him, the nearest 13 off) */
+            for (int[] a : at) { var m = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.ZOMBIE.create(level); m.moveTo(o.getX() + 0.5 + a[0], o.getY(), o.getZ() + 0.5 + a[1], 90, 0); if (m instanceof net.minecraft.world.entity.monster.Zombie z) z.setBaby(false); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); s2647M.add(m); }
+            return true; }
+        if (t[0] < 40) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); for (var m : s2647M) { m.setTarget(c); com.claudemod.entity.life.Perception.felt(c, m); } c.setHealth(20); return true; }
+        if (s2647M.isEmpty()) return true;
+        String far = c.work.fleeOddsForTest(s2647M.get(0));
+        for (int k = 0; k < s2647M.size(); k++) { var m = s2647M.get(k); m.moveTo(o.getX() + 0.5 + (k < 3 ? 1 + k : 3 + k / 2.0), o.getY(), o.getZ() + 0.5 + (k % 2 == 0 ? 1 : -1), 90, 0); } /* (and as at 04:03:18, the same six on him) */
+        String near = c.work.fleeOddsForTest(s2647M.get(0));
+        java.util.function.Function<String, Integer> counted = x -> { int i0 = x.indexOf("counted "); if (i0 < 0) return 1; int e0 = x.indexOf("), run", i0); String cs = x.substring(i0, e0 < 0 ? x.length() : e0); return cs.split("Zombie").length - 1; };
+        int nf = counted.apply(far), nn = counted.apply(near);
+        String how = "six zombies after him 13-16 off: " + far + " || the same six on him: " + near;
+        s2647M.forEach(m -> m.discard()); s2647M.clear(); c.tasks.clear(); c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -8), o.offset(20, 12, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(nf == nn, "the fight from his corner priced on " + nf + " of the six after him, on " + nn + " once they're on him: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2649 (D2D 12-18, rehearsal s1-fc34 on fc345910, wip/reh-s1-fc34.log 04:03:18: "escape: run end 538, 11, -226 has a walk to it", then "escape run at 538, 11, -226 blocked: a Zombie right in the way, 0.8 off", SPIN, 20 -> 12 in a second). In a 1-wide passage, four zombies 1-5 north, one 0.8 off due south on the one way away from them: the run he picks doesn't go through it. */
+    static boolean st2649(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 12000;
+            for (int x = 0; x <= 20; x++) for (int z = 0; z <= 20; z++) for (int y = 1; y <= 14; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), y <= 4 && !(x == 10 && y >= 2 && y <= 3) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); /* (a 1-wide passage north-south under rock: the one way away from them is past the one in it) */
+            BlockPos me = h.absolutePos(new BlockPos(10, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.dropCurrent = true; }
+        if (t[0] != 5) return true;
+        BlockPos me = h.absolutePos(new BlockPos(10, 2, 10)); java.util.List<net.minecraft.world.entity.monster.Zombie> zs = new java.util.ArrayList<>();
+        double[][] at = {{0, -1.2}, {0, -2.4}, {0, -3.6}, {0, -4.8}, {0, 0.8}};
+        for (double[] a : at) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(me.getX() + 0.5 + a[0], me.getY(), me.getZ() + 0.5 + a[1], 0, 0); z.setBaby(false); z.setNoAi(true); level.addFreshEntity(z); z.setTarget(c); zs.add(z); }
+        BlockPos end = c.work.pickEscapeNow(zs); var inWay = zs.get(4);
+        String how; boolean through;
+        if (end == null) { how = "no run end picked"; through = false; }
+        else { var path = c.getNavigation().createPath(end, 1); double close = 99; if (path != null) for (int n = 1; n < path.getNodeCount(); n++) close = Math.min(close, net.minecraft.world.phys.Vec3.atBottomCenterOf(path.getNode(n).asBlockPos()).distanceTo(inWay.position()));
+            through = close < 1.0; how = "the run to " + end.subtract(me).toShortString() + " of him, its way " + String.format("%.1f", close) + " at its nearest from the zombie 0.8 off in its way"; }
+        for (var z : zs) z.discard(); c.tasks.clear(); c.dropCurrent = true;
+        check(!through, "a run through the zombie 0.8 off, right in its way: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2645Pos = -1; private static double s2645Top; private static String s2645Changed = "";

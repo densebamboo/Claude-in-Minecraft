@@ -1082,7 +1082,7 @@ final class HouseStages {
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -3, -8), o.offset(110, -1, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -8), o.offset(110, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); c.attempts.clear();
-            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_BEEF, 16)}) c.getInventory().add(it); c.setHealth(20);
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.COOKED_BEEF, 16)}) c.getInventory().add(it); c.setHealth(20); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); // (geared for the night: his walk off priced with the dark, "go"; an ungeared one is held by the night's price, Day to Day 12-17, stage 2622)
             c.playerGoal = "ONGOING until they say stop: beat the ender dragon";
             for (int k = 0; k <= 2; k++) level.setBlock(o.above(k), Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); // (his pillar, put back as his build after his walk dug down through it: World 21's 525, 66..68, -224)
             com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY() + 3, o.getZ() + 0.5, 0f, 0f); // (on its top, as he put his walls up)

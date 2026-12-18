@@ -32,6 +32,9 @@ final class KitPlugStages {
             case 2606: return st2606(stage, t, c, h, level, mock);
             case 2607: return st2607(stage, t, c, h, level, mock);
             case 2611: return st2611(stage, t, c, h, level, mock);
+            case 2617: case 2618: case 2622: return st2617(stage, t, c, h, level, mock);
+            case 2621: return st2621(stage, t, c, h, level, mock);
+            case 2620: return st2620(stage, t, c, h, level, mock);
             case 2615: case 2616: return stage[0] == 2616 && t[0] > 15 ? st2616End(stage, t, c, h, level) : st2614(stage, t, c, h, level, mock);
             case 2612: return st2612(stage, t, c, h, level, mock);
             case 2594: return st2594(stage, t, c, h, level, mock);
@@ -257,6 +260,66 @@ final class KitPlugStages {
         check((boolean) s[2], "his table set down for now 2 off, him by it: repocketTable left it (" + s[0] + ")");
         check(!standing && !"base".equals(s[1]), "a dig asked for his loose table in his yard, in none of his builds, off his for-now list (" + s[1] + "): it stays as his base's (the user 12-15: a table blocking his door is litter)");
         pass(stage, t, "his for-now table taken up, the loose one in his yard too (" + s[0] + "/" + s[1] + ")"); return true;
+    }
+    /** Stage 2620 (the coordinator 12-17: "if there's no bed, the house"). Night, no bed, his house built, him in his yard 6 off his door, ungeared: his shelter is his house, never a hole in his yard. */
+    private static boolean st2620(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48500, 140, 40600);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] != 10) return true;
+        var hb = HouseStages.s216House(c, level, mock[0], o, "designed"); check(hb != null, "setup: no house"); if (hb == null) return true;
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -12, -30), o.offset(30, 30, 30))) if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.BedBlock) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // no bed
+        BlockPos door = hb.doorCell(), at = door.relative(hb.facing, 6); level.setDayTime(18000);
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+        c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.playerGoal = "";
+        String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "shelter", "", 1); String q = c.skillQueue + " " + c.tasks;
+        boolean hole = c.tasks.stream().anyMatch(x -> x instanceof Task.Break br && br.pos().getY() < c.getBlockY() || x instanceof Task.Pillar), inside = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo gt && hb.roleAt(gt.pos()) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR) || c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("sleep"));
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; level.setDayTime(6000);
+        check(inside && !hole, "night, no bed, his house 6 off his door: his shelter not his house: " + r + " | " + (q.length() > 200 ? q.substring(0, 200) : q));
+        pass(stage, t, "into his house: " + r); return true;
+    }
+    /** Stage 2621 (the coordinator 12-17 on 2617: at night a bed of his in reach, his shelter digs a hole by it; a player at home sleeps and the night's gone in seconds). Night, ungeared, his bed 20 off on open ground: his shelter is the bed. */
+    private static boolean st2621(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), bed = me.offset(20, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] != 10) return true;
+        ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, 0, -4), me.offset(26, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        level.setDayTime(18000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(64))) e.discard();
+        var foot = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST); level.setBlock(bed, foot, 3); level.setBlock(bed.east(), foot.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3); c.myStations.add(bed.east().immutable());
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+        c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null;
+        String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "shelter", "", 1); boolean sleeps = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("sleep")); String q = c.skillQueue + " " + c.tasks;
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; level.setBlock(bed, Blocks.AIR.defaultBlockState(), 3); level.setBlock(bed.east(), Blocks.AIR.defaultBlockState(), 3); c.myStations.clear(); level.setDayTime(6000);
+        check(sleeps, "night, a bed of his 20 off: his shelter is no sleep in it: " + r + " | " + (q.length() > 200 ? q.substring(0, 200) : q));
+        pass(stage, t, "to bed: " + r); return true;
+    }
+    /** Stages 2617, 2618 (rehearsal s1-171a 18:11:51-18:12:53 on 171abadc: up out of the ground by his house at night, armor 6, a wooden sword, 5 diamonds on him; night.out "wait for first light" three times; "out of his box by ...: on to 537, -18, -213", the run's walk to portal #7 kept and walked 90 over the land, a spider and strays, dead; the run's own step never ran, so no sword was made at home). 2617: his run's walk queued at night near dawn, 90 over open land to his portal, ungeared: held, not walked. 2618: out of his box with his run's step still to come: the walk it had queued isn't kept, the step plans it with its prep. 2622 (the coordinator: by what was priced, never by the run's name): the same walk on a fishing step that priced no dark: held too. */
+    private static int s2617X;
+    private static boolean st2617(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), portal = me.offset(90, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, -1, -4), me.offset(94, -1, 4))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, 0, -4), me.offset(94, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            level.setDayTime(stage[0] != 2618 ? 20700 : 6000); // (138 s to dawn, as live) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(80))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.LEATHER_LEGGINGS)); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND, 5)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 3));
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, portal, "him", "lit");
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null;
+            if (stage[0] == 2622) c.lastStep = new com.claudemod.entity.life.Skills.Step("fish", "", 3); else c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s2617X = me.getX(); // (2622: a fishing walk, no run, nothing priced the dark for it)
+            if (stage[0] != 2618) { for (int k = 15; k <= 90; k += 15) c.tasks.add(new Task.GoTo(me.offset(k, 0, 0), 2)); return true; } // the run's walk, its legs, over the land
+            c.tasks.add(new Task.Break(me.offset(0, -1, 0).immutable())); c.tasks.add(new Task.GoTo(portal, 2)); // a box's queue: its way out, then the run's walk
+            try { var m = com.claudemod.entity.goals.WorkGoal.class.getDeclaredMethod("leaveBy", java.util.List.class); m.setAccessible(true); m.invoke(c.work, new java.util.ArrayList<Task>(java.util.List.of(new Task.Wait(2, false)))); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); }
+            boolean kept = c.tasks.contains(new Task.GoTo(portal, 2)); String q = String.valueOf(c.tasks);
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+            check(!kept, "out of his box, his run's step still to come: the walk to his portal it had queued kept, past its prep (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+            pass(stage, t, "the run's walk left to its step"); return true;
+        }
+        if (stage[0] == 2618 || t[0] < 10 + 20 * 20) return true;
+        int went = c.getBlockX() - s2617X; String q = String.valueOf(c.tasks) + " / " + c.skillQueue;
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.PortalMap.net(c).portals.clear(); level.setDayTime(6000);
+        check(went < 10, "at night, armor 3, a wooden sword: " + (stage[0] == 2622 ? "a fishing walk nobody priced the dark for" : "his run's walk") + " 90 over open land walked " + went + " blocks in 20 s (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+        pass(stage, t, "held: " + went + " blocks, " + (q.length() > 120 ? q.substring(0, 120) : q)); return true;
     }
     /** Stage 2611 (rehearsal s1-2812 15:36:41-15:41:03 on 28129b98: on a floor over a cave on his way to portal #7, "on toward 537, -18, -213 through the rock from 571, 10, -247: 3 down under the floor", then "not digging the block under his feet at 571, 7, -247 out: a 6-block drop under it", "up out of the way he was digging ...: dropped, the way on asked again", 5 times). Here: shut in his box on a floor one block thick over a cave 6 deep, the spot he wants under the rock 30 east: the dug way he's handed isn't one whose first dig under his feet is refused. */
     private static String s2611Plan;

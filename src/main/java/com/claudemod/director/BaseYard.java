@@ -313,6 +313,64 @@ public final class BaseYard {
     private static final Map<UUID, Integer> walkSaid = new HashMap<>();
     /** Ground a yard is made of (never a stray: the land itself). */
     private static boolean ground(BlockState s) { return s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(Blocks.GRAVEL) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || s.is(Blocks.FARMLAND) || s.is(Blocks.DIRT_PATH) || s.is(BlockTags.SNOW) || s.is(Blocks.CLAY); }
+    /** The top of the ground at x, z as his yard's hole finder reads it: his house's own wall and floor are ground level there, his temporary blocks no ground; MIN_VALUE: water. Nothing solid down to 6 under: a shaft's mouth or a deep pit, capped 3 deep from the top, the cells under it past his reach from the rim. */
+    static int groundTop(ClaudeEntity g, ServerLevel level, HouseBlueprint h, int y0, int x, int z) { for (int y = y0 + 4; y >= y0 - 6; y--) { BlockPos p = new BlockPos(x, y, z); if (h.touches(p) && y <= y0) return y0 - 1; /* (his house's wall and floor: ground level there, so a hole hugging his wall reads as one; r2e-1 12-16, his shaft beside his door) */ if (h.touches(p) || com.claudemod.entity.life.TempLedger.has(g, p)) continue; BlockState s = level.getBlockState(p); if (!s.getFluidState().isEmpty()) return Integer.MIN_VALUE; if (!s.getCollisionShape(level, p).isEmpty() && (ground(s) || !s.is(BlockTags.LEAVES))) { if (fillerAtFace(g, level, p, s)) continue; return y; } } return y0 - 1 - (int) Weights.w("yard.shaft_cap", 3); }
+    private static final Set<Block> FILLER = Set.of(Blocks.COBBLESTONE, Blocks.COBBLED_DEEPSLATE, Blocks.NETHERRACK);
+    /** A block of the kind his walks and stand-ins put down (cobblestone, its like) at his grass yard's face, open over it, put there by no player: no ground, the hole under it still open (rehearsal s1-2142 12-17, 389, 68, -258: his walk's cobblestone bridge kept at the face by the referee, his fill counting the hole filled). */
+    static boolean fillerAtFace(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState s) {
+        if (!FILLER.contains(s.getBlock()) || !dirtFace(g, level, p)) return false;
+        for (ServerPlayer pl : level.players()) if (!(pl instanceof ClaudeEntity) && PlayerProfile.placedBy(pl).contains(p)) return false; // (theirs: never his yard's to dig out)
+        return true;
+    }
+    /** The column x, z a hole of his yard: lower than most of the ground round it, by 8 at most, no higher than his floor. {its top, the ground's height round it}, the cells between a hole; null: none. */
+    static int[] holeSpan(ClaudeEntity g, ServerLevel level, HouseBlueprint h, int y0, int x, int z) {
+        int t = groundTop(g, level, h, y0, x, z); if (t == Integer.MIN_VALUE || t > y0) return null;
+        int[] ring = new int[8]; int k = 0, n = 0; for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; int rt = groundTop(g, level, h, y0, x + dx, z + dz); ring[k++] = rt; if (rt != Integer.MIN_VALUE) n++; }
+        if (n < 6) return null; java.util.Arrays.sort(ring); int med = ring[4]; // (the ground round it, most of it: its middle height)
+        if (med <= t || med - t > (int) Weights.w("yard.hole_depth", 8) || med > y0) return null; // (level with it, or past 8 deep: no yard hole)
+        return new int[] {t, med};
+    }
+    /** p in a hole of his yard (12 round his house, no build's column): {the hole's top, its face height}; null: none. */
+    static int[] yardHoleAt(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        var h = g.house; if (h == null || level == null || level.dimension() != Level.OVERWORLD || h.offBox(p) > 12 || h.touches(p)) return null;
+        int y0 = h.design != null ? h.corner.getY() : h.origin.getY(); if (h.touches(new BlockPos(p.getX(), y0 - 1, p.getZ())) || h.touches(new BlockPos(p.getX(), y0, p.getZ()))) return null;
+        for (BlockPos k : ClaudeLife.layoutKeep(g, level, h.centre(), "house")) if (k.getX() == p.getX() && k.getZ() == p.getZ()) return null; // (a column of another build of his)
+        int[] sp = holeSpan(g, level, h, y0, p.getX(), p.getZ()); return sp == null || p.getY() <= sp[0] || p.getY() > sp[1] ? null : sp;
+    }
+    private static final Map<UUID, Map<BlockPos, Integer>> wayFilled = new HashMap<>();
+    /** Put down by his walk as his yard's ground (BaseYard.wayFills), the last minute: no temporary block of his ledger's. */
+    public static boolean wayFilled(ClaudeEntity g, BlockPos p) { var m = wayFilled.get(g.getUUID()); Integer at = m == null ? null : m.get(p); return at != null && g.tickCount - at <= 20 * 60 && g.tickCount >= at; }
+    /**
+     * A walk's puts into a hole of his yard: the hole's column filled as his yard's fill would, bottom up, dirt at his grass yard's face, in
+     * place of a temporary bridge to take back up (rehearsal s1-2142 12-17, 389, 68, -258: his walk's cobblestone over the hole under his
+     * old table, taken up as he set off, put down again by the walk back, the take-up refused and the cobblestone left at the face). Short
+     * of the block a cell takes (dirt at the face): that put as it was. The tasks, his yard's puts in place.
+     */
+    public static List<Task> wayFills(ClaudeEntity g, List<Task> tasks) {
+        if (g.house == null || !(g.level() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD || tasks.stream().noneMatch(k -> k instanceof Task.Place)) return tasks;
+        List<Task> out = new ArrayList<>(); Map<Item, Integer> left = new HashMap<>(); Set<BlockPos> done = new HashSet<>(); int n = 0;
+        for (Task k : tasks) {
+            int[] sp = k instanceof Task.Place pl && pl.want() == null && level.getBlockState(pl.pos()).canBeReplaced() ? yardHoleAt(g, level, pl.pos()) : null; if (sp == null) { out.add(k); continue; }
+            BlockPos p = ((Task.Place) k).pos(); List<Task> col = new ArrayList<>(); Map<Item, Integer> use = new HashMap<>(left);
+            for (int y = sp[0] + 1; y <= p.getY(); y++) { BlockPos q = new BlockPos(p.getX(), y, p.getZ()); if (done.contains(q) || !level.getBlockState(q).canBeReplaced()) continue;
+                BlockState like = Blocks.DIRT.defaultBlockState(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockState n0 = level.getBlockState(q.relative(d)); if (ground(n0)) { like = n0; break; } }
+                Item it = use.computeIfAbsent(Items.DIRT, i -> g.inventory.count(s -> s.is(i))) > 0 ? Items.DIRT : y == sp[1] && dirtFace(g, level, q) ? null : fillFor(g, like, false);
+                if (it == null || use.computeIfAbsent(it, i -> g.inventory.count(s -> s.is(i))) <= 0) { col = null; break; }
+                use.merge(it, -1, Integer::sum); col.add(new Task.Place(q, it)); }
+            if (col == null || col.isEmpty()) { out.add(k); continue; }
+            left = use; var m = wayFilled.computeIfAbsent(g.getUUID(), u -> new HashMap<>()); if (m.size() > 256) m.clear();
+            for (Task c0 : col) { BlockPos q = ((Task.Place) c0).pos(); done.add(q); m.put(q.immutable(), g.tickCount); }
+            ClaudeLife.bridgeBlocks().remove(p); out.addAll(col); n += col.size();
+        }
+        if (n > 0) ClaudeMod.LOGGER.info("[Claude life] his walk crosses {} cell(s) of a hole in his yard: filled as his yard's fill would, the ground made good, no bridge to take back up (BaseYard.wayFills)", n);
+        return out;
+    }
+    /** For the referee: a cell in a hole of his yard, what his yard's fill wants of it now. True: solid as it stands (the ground made good); false: open (a block not of the ground's kind at his grass yard's face: out, its own in after); null: no hole of his yard. */
+    public static Boolean refereeWants(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        int[] sp = yardHoleAt(g, level, p); if (sp == null) return null;
+        BlockState s = level.getBlockState(p); if (s.canBeReplaced()) return true;
+        return !(p.getY() == sp[1] && dirtFace(g, level, p) && !s.is(BlockTags.DIRT));
+    }
     public static Walk walk(ClaudeEntity g, ServerLevel level, ServerPlayer owner) {
         var h = g.house; int[] b = h.box(); var cells = h.cells(); var planned = h.design != null ? h.plan().keySet() : null;
         Set<BlockPos> theirs = owner == null ? Set.of() : new HashSet<>(PlayerProfile.placedBy(owner));
@@ -327,15 +385,10 @@ public final class BaseYard {
         }
         // the yard: columns round his house (12 out) not under any build of his; a column lower than most of the ground round it is a hole he (or a creeper, a fall) left
         Set<Long> built = new HashSet<>(); for (BlockPos k : ClaudeLife.layoutKeep(g, level, h.centre(), "house")) /* (his other builds; his house's own cells are touches() above: its eaves blanked the ring against his walls, r2e-1's shaft by his door never read) */ built.add(BlockPos.asLong(k.getX(), 0, k.getZ()));
-        int deep = (int) Weights.w("yard.hole_depth", 8);
-        java.util.function.IntBinaryOperator topAt = (x, z) -> { for (int y = y0 + 4; y >= y0 - 6; y--) { BlockPos p = new BlockPos(x, y, z); if (h.touches(p) && y <= y0) return y0 - 1; /* (his house's wall and floor: ground level there, so a hole hugging his wall reads as one; r2e-1 12-16, his shaft beside his door) */ if (h.touches(p) || com.claudemod.entity.life.TempLedger.has(g, p)) continue; BlockState s = level.getBlockState(p); if (!s.getFluidState().isEmpty()) return Integer.MIN_VALUE; if (!s.getCollisionShape(level, p).isEmpty() && (ground(s) || !s.is(BlockTags.LEAVES))) return y; } return y0 - 1 - (int) Weights.w("yard.shaft_cap", 3); }; // (his house's own cells and his temporary blocks are no ground; nothing solid down to 6 under: a shaft's mouth or a deep pit, capped 3 deep from the top, the cells under it past his reach from the rim)
         if (!building) for (int x = b[0] - 12; x <= b[2] + 12; x++) for (int z = b[1] - 12; z <= b[3] + 12; z++) {
             if (h.touches(new BlockPos(x, y0 - 1, z)) || h.touches(new BlockPos(x, y0, z)) || built.contains(BlockPos.asLong(x, 0, z))) continue; // (his house's own floor and walls; under its eaves is yard: World 21's holes 2 out of his door were in the ring this used to skip)
-            int t = topAt.applyAsInt(x, z); if (t == Integer.MIN_VALUE || t > y0) continue;
-            int[] ring = new int[8]; int k = 0, n = 0; for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; int rt = topAt.applyAsInt(x + dx, z + dz); ring[k++] = rt; if (rt != Integer.MIN_VALUE) n++; }
-            if (n < 6) continue; java.util.Arrays.sort(ring); int med = ring[4]; // (the ground round it, most of it: its middle height)
-            if (med <= t || med - t > deep || med > y0) continue; // (level with it, or past 8 deep: no yard hole)
-            for (int y = t + 1; y <= med; y++) holes.add(new BlockPos(x, y, z));
+            int[] sp = holeSpan(g, level, h, y0, x, z); if (sp == null) continue;
+            for (int y = sp[0] + 1; y <= sp[1]; y++) holes.add(new BlockPos(x, y, z));
         }
         Set<BlockPos> his = new LinkedHashSet<>(g.myStations); his.addAll(g.storageChests); his.addAll(ClaudeLife.junkChests(g));
         for (BlockPos p : his) { // his stations out in his yard, outside his builds: a table, a furnace, a chest (his junk chest too), empty or not (the user 12-15: "a chest and furnace on the outside of his house"; World 21's from before the house went up)
@@ -437,7 +490,7 @@ public final class BaseYard {
         brk.sort(Comparator.comparingInt((BlockPos p) -> -p.getY())); if (!dry) { for (BlockPos p : brk) g.tasks.add(new Task.Break(p)); if (!brk.isEmpty()) g.tasks.add(new Task.Pickup(20)); }
         for (BlockPos p : l) {
             if (n >= most) break;
-            String why = p.equals(me) || p.equals(me.above()) ? "he stands there" : g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.PLACE, p, g.tickCount, 20 * 60) ? "its place failed under a minute ago" : com.claudemod.entity.life.Watchdog.off(g, new Task.Place(p, Items.DIRT)) ? "written off" : null;
+            String why = p.equals(me) || p.equals(me.above()) ? "he stands there" : g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.PLACE, p, g.tickCount, 20 * 60) ? "its place failed under a minute ago" : com.claudemod.entity.life.Watchdog.off(g, new Task.Place(p, Items.DIRT)) ? "written off" : !level.getBlockState(p).canBeReplaced() && com.claudemod.entity.life.Gate.ruledSolid(g, p) != null ? "the referee keeps what stands in it" : null; // (a block in it the referee won't let out: no fill of it to count, it stays open on his list; rehearsal s1-2142 21:18:03, "34 of the 34 ... filled" with his cobblestone kept at the face)
             if (why != null) { skip.add(p.toShortString() + " (" + why + ")"); capped.add(BlockPos.asLong(p.getX(), 0, p.getZ())); continue; }
             BlockState like = Blocks.DIRT.defaultBlockState(); for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockState n0 = level.getBlockState(p.relative(d)); if (ground(n0)) { like = n0; break; } } // (as the ground beside it: dirt in a grass yard, never the stone at a pit's floor)
             boolean face = !inL.contains(p.above()) && dirtFace(g, level, p); // (his grass yard's face: dirt only, a face short of it waits for dirt; under it any block is ground)

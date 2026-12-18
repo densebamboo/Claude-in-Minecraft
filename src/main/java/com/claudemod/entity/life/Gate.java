@@ -40,6 +40,8 @@ public final class Gate {
     record Verdict(boolean solid, String keep, long tick, boolean held, String why) {}
     private static final Map<UUID, Map<Long, Verdict>> VERDICT = new HashMap<>();
     private static final Map<UUID, Map<Long, Long>> VSAID = new HashMap<>();
+    /** The referee's ruling that keeps p solid (its why), or null. */
+    public static String ruledSolid(ClaudeEntity g, BlockPos p) { Verdict v = verdictAt(g, p); return v != null && v.solid() ? v.why() : null; }
     private static Verdict verdictAt(ClaudeEntity g, BlockPos p) {
         Map<Long, Verdict> m = VERDICT.get(g.getUUID()); if (m == null) return null; Verdict v = m.get(p.asLong()); if (v == null) return null;
         if (!v.held() && (now(g) - v.tick() > MEMORY || v.keep() != null && !snap(g, p).block().equals(v.keep()))) { m.remove(p.asLong()); return null; }
@@ -207,13 +209,14 @@ public final class Gate {
         if (t instanceof Task.Place && redoBy.equals(undoBy) && redoBy.equals(mine.origin())) return true; // one job's own set-down, its own dig, its own set-down again, all from the one line of it (his gravel broken over and over till the flint drops; asked as the next go is queued, its dig not queued yet): a cycle of one job, no flip between two systems (stage 1892)
         if (redoBy.startsWith("Primitives.") && undoBy.startsWith("Primitives.") && mine.origin().startsWith("Primitives.")) return true; // a plan's own dig_at and place_at on the cell, each a step written into it: one job's cycle (a job block broken and set down again till the villager's trade is the one wanted), no flip between two systems (request bench 15: the second round's place_at refused)
         boolean full = t instanceof Task.Place pl ? pl.item() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock().defaultBlockState().isCollisionShapeFullBlock(g.level(), p) : g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p);
-        Boolean wants = full ? planWants(g, p) : null; boolean redoSolid = t instanceof Task.Place; // (a torch in his walkway is no wall: the plan has no say on thin blocks)
+        Boolean wants = full ? planWants(g, p) : null; boolean redoSolid = t instanceof Task.Place; String plan = "his mine's plan";
+        if (wants == null && full && g.level() instanceof net.minecraft.server.level.ServerLevel sl) { wants = com.claudemod.director.BaseYard.refereeWants(g, sl, p); plan = "his yard's fill"; } // (a hole of his yard: its fill has the cell, the ground's own block at his grass yard's face; rehearsal s1-2142 21:18:03, "no plan for the cell" kept his cobblestone bridge at the face) // (a torch in his walkway is no wall: the plan has no say on thin blocks)
         { boolean undoLive = ClaudeEntity.originOf(g.currentTask).equals(undoBy) || g.tasks.stream().anyMatch(q -> q != t && ClaudeEntity.originOf(q).equals(undoBy));
           boolean wayDig = undo.task() instanceof Task.Break && (undoBy.startsWith("WorkGoal.walkTo") || undoBy.startsWith("WorkGoal.bendWay") || undoBy.startsWith("WorkGoal.approach")); /* (only a way's dig: it served that walk alone, gone with it; a fill or a job's dig stands for its purpose after its job is done, stage 1205) */
           if (wayDig && !undoLive && (wants == null || wants == redoSolid)) { ClaudeMod.LOGGER.info("[Claude referee] {} {} again by {}: {} had it {} {} s ago, but nothing of that job is left queued: no flip, let in (Gate.referee)", p.toShortString(), t instanceof Task.Place ? "filled" : "dug out", redoBy, undoBy, t instanceof Task.Place ? "dug out" : "filled", (now(g) - undo.tick()) / 20); return true; } } /* a flip is two live claims on the cell: the walk that dug it, dropped for his wall, has none left (live 17:45:37 11-12, D2D review 174651-160: the wall kept open, 14 -> 7 on fire; stage 1681) */
         double work = Weights.w("referee.work_s", 2), against = Weights.w("referee.against_plan_s", 60);
         String what = t instanceof Task.Place ? "filled" : "dug out", other = t instanceof Task.Place ? "dug out" : "filled";
-        var keep = Decide.Option.of("leave it " + other + " (" + undoBy + ")", wants == null ? 0 : wants == redoSolid ? against : 0, wants == null ? "no plan for the cell, it stands as it is" : "his mine's plan: " + (wants ? "solid" : "open"));
+        var keep = Decide.Option.of("leave it " + other + " (" + undoBy + ")", wants == null ? 0 : wants == redoSolid ? against : 0, wants == null ? "no plan for the cell, it stands as it is" : plan + ": " + (wants ? "solid" : "open"));
         var redo = Decide.Option.of(what + " again (" + redoBy + ")", work + (wants == null ? 0 : wants == redoSolid ? 0 : against), "");
         var pick = Decide.choose(g, "referee", p.toShortString() + " " + what + " by " + redoBy + ", then " + other + " by " + undoBy + ", now " + what + " again", true, java.util.List.of(keep, redo));
         REFEREED.merge(g.getUUID(), 1, Integer::sum);
@@ -225,7 +228,7 @@ public final class Gate {
             vs.put(p.asLong(), new Verdict(t instanceof Task.Break, here, now(g), false, why)); if (t instanceof Task.Break) Stuck.rule(g, p, "referee", why); MindLog.refused(g, p, "referee: " + why); REFUSED.merge(g.getUUID(), 1, Integer::sum); LAST_WHY.put(g.getUUID(), why);
             return false;
         }
-        String why = p.toShortString() + " " + other + " by " + undoBy + " undid " + redoBy + "; the referee gave it to " + redoBy + " (his mine's plan: " + (wants ? "solid" : "open") + ")";
+        String why = p.toShortString() + " " + other + " by " + undoBy + " undid " + redoBy + "; the referee gave it to " + redoBy + " (" + plan + ": " + (wants ? "solid" : "open") + ")";
         ClaudeMod.LOGGER.info("[Claude referee] {} (Gate.referee)", why);
         vs.put(p.asLong(), new Verdict(t instanceof Task.Place, null, now(g), false, why)); if (t instanceof Task.Place) Stuck.rule(g, p, "referee", why); // (the undoing job, told: not again for a while; the cell is the redo's now)
         return true;

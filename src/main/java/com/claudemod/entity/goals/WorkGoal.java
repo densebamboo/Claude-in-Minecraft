@@ -1195,7 +1195,7 @@ public class WorkGoal extends Goal {
         var bent = com.claudemod.entity.nav.ActionPath.lastBent;
         java.util.List<BlockPos> back = new java.util.ArrayList<>();
         for (var e : bent.entrySet()) { if (e.getValue().contains(com.claudemod.entity.nav.ActionPath.BY_HAND)) punchThrough().add(e.getKey().immutable()); /* (contains: a cell's reasons are joined, "his mine's shell; stone by hand ...", and a mark on "starts with" only left it to doBreak's re-tool, "just tried to re-tool: skip this block" for 20 min in his nook with no pick, rehearsal 12:05-12:27 12-06; stage 1939) */ String rest = e.getValue().replace(com.claudemod.entity.nav.ActionPath.BY_HAND, "").replace("; ", "").trim(); if (!rest.isEmpty() && !rest.startsWith("the tree rule")) back.add(e.getKey()); } /* (and patched back if it bent anything but the bare hands: his shell's cut stays refused without its put-back queued, "not digging through his mine's wall ... Places queued within 2 of it: []", rehearsal 12:36 12-06) */ // (a log isn't his work to put back; nor rock he punched his way out through, and the dig goes by hand: doBreak re-tools a pick block otherwise)
-        var tasks = new java.util.ArrayList<>(com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), pos, within, (ServerLevel) g.level()));
+        var tasks = new java.util.ArrayList<>(com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), pos, within, (ServerLevel) g.level())));
         net.minecraft.world.item.Item patch = scaff.isEmpty() || scaff.is(net.minecraft.world.item.Items.DIRT) ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem(); // shortcut: patched with his scaffold block, not the block's own kind; match it when a patch's look matters
         java.util.List<Task.Place> patches = new java.util.ArrayList<>();
         for (BlockPos b0 : back) { net.minecraft.world.level.block.state.BlockState was0 = g.level().getBlockState(b0); boolean own = !was0.isAir() && was0.getBlock().asItem() != net.minecraft.world.item.Items.AIR && !was0.hasBlockEntity() && !(was0.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) && !(was0.getBlock() instanceof net.minecraft.world.level.block.BedBlock) && com.claudemod.entity.life.TempLedger.hisBuild(g, (ServerLevel) g.level(), b0);
@@ -1462,7 +1462,7 @@ public class WorkGoal extends Goal {
                         plannedAt().put(pos.above(500).immutable(), g.tickCount); // (keyed apart from the ordinary plans for this spot)
                         var plan = com.claudemod.entity.nav.ActionPath.plan(g, (ServerLevel) g.level(), feetCell, pos, Math.max(within, 1.0), false, 3000, mayDig(pos) ? com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG : com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, threats); // (round them through the rock too, with a pick: from a hole the only way round is a tunnel, live 10:46 11-05 Nether, stage 672)
                         if (plan != null) {
-                            var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, net.minecraft.world.item.Items.COBBLESTONE, pos, within, (ServerLevel) g.level());
+                            var tasks = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, net.minecraft.world.item.Items.COBBLESTONE, pos, within, (ServerLevel) g.level()));
                             queueWay(tasks, "WorkGoal.walkTo");
                             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} hostile(s) on the way to {}: going round them ({} walks)", onRoute, pos.toShortString(), plan.walks());
                             return true;
@@ -1664,14 +1664,14 @@ public class WorkGoal extends Goal {
             if (plan != null && torchTooFar(plan.walks() + 2 * plan.digs() + plan.puts())) return false;
             if (plan != null && (plan.digs() > 0 || plan.puts() > 0 || plan.acts().stream().anyMatch(a -> a instanceof com.claudemod.entity.nav.ActionPath.Act.Door || a instanceof com.claudemod.entity.nav.ActionPath.Act.Leap))) { // (a drop or a jump: its own task, Task.Leap)
                 if (!nookCuts.isEmpty()) com.claudemod.director.ClaudeLife.nookCutsBack(g, nookCuts, scaff.isEmpty() || scaff.is(net.minecraft.world.item.Items.DIRT) ? net.minecraft.world.item.Items.COBBLESTONE : scaff.getItem()); // (queued first: the walk goes in front of them, so they run once he's through)
-                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, wayItem(scaff, plan), pos, within, (ServerLevel) g.level());
+                var tasks = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, wayItem(scaff, plan), pos, within, (ServerLevel) g.level()));
                 queueWay(tasks, "WorkGoal.walkTo");
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude route] the made way to {}: acts {} -> tasks {} (WorkGoal.walkTo)", pos.toShortString(), plan.acts(), tasks);
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no route to {}: made one ({}: {} digs, {} blocks put down{}, {} walks; {} ms)", pos.toShortString(), mode, plan.digs(), plan.puts(), plan.puts() > 0 && outside && !java.util.Set.of(net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.GRASS_BLOCK, net.minecraft.world.item.Items.COARSE_DIRT, net.minecraft.world.item.Items.ROOTED_DIRT).contains(wayItem(scaff, plan)) ? " of " + com.claudemod.entity.life.Crafting.name(wayItem(scaff, plan)) + ", to take back up" : "", plan.walks(), (System.nanoTime() - t0) / 1000000);
                 return true;
             }
             if (plan != null) { // a way on foot the vanilla path missed (over a ledge, through an open door): its waypoints
-                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, net.minecraft.world.item.Items.COBBLESTONE, pos, within);
+                var tasks = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feetCell, net.minecraft.world.item.Items.COBBLESTONE, pos, within));
                 if (tasks.size() > 1) { queueWay(tasks, "WorkGoal.walkTo"); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] route to {} found on foot ({} walks, {} waypoints): acts {} -> {} (WorkGoal.walkTo)", pos.toShortString(), plan.walks(), tasks.size() - 1, plan.acts(), tasks); return true; }
             } else if (pickFirst(pos, within)) { return true;
             } else if (stepsDown(pos, within, feetCell)) { return true;
@@ -2436,7 +2436,7 @@ public class WorkGoal extends Goal {
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude temp] his {} ({}) at {}: the way to it puts {} block(s) down, each one more to take up: left standing (WorkGoal.approach)", tmp.item, tmp.why, pos.toShortString(), plan.puts());
                     return true; } }
             if (plan != null) {
-                var tasks = com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), pos, 3.2, level);
+                var tasks = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), pos, 3.2, level));
                 if (plan.puts() > 0) { for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Put pt) g.pillarBlocks.addFirst(pt.pos().immutable()); g.tasks.addFirst(new Task.Pillar(-1)); } // every block the way puts down is his to take back (a tower under a block overhead comes down once it's out; the Pillar(-1) is kept while a Break in reach is queued)
                 Task.Break bk = new Task.Break(pos); g.tasks.addFirst(bk);
                 queueWay(tasks, "WorkGoal.approach"); backsAfter(bk); // (the way's dug cells put back once the block is out, D2D review 17, stage 1418)
@@ -4545,7 +4545,7 @@ public class WorkGoal extends Goal {
                         var rp = com.claudemod.entity.nav.ActionPath.plan(g, level, me, aim, 2.0, true, (int) com.claudemod.entity.life.Weights.w("bore.round_budget", 6000));
                         if (rp == null || rp == com.claudemod.entity.nav.ActionPath.PENDING || rp.acts().isEmpty()) { com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] lava at {}: no way round to {} ({} ahead) planned ({} ms) (WorkGoal.doBore)", loose == null ? f.toShortString() : loose.toShortString(), aim.toShortString(), ahead, (System.nanoTime() - t0) / 1_000_000); continue; }
                         var scaff = g.inventory.find(com.claudemod.entity.life.ClaudeInventory::isBuildingBlock);
-                        var rt = com.claudemod.entity.nav.ActionPath.tasks(rp, me, scaff.isEmpty() ? net.minecraft.world.item.Items.NETHERRACK : scaff.getItem(), aim, 2.0, level);
+                        var rt = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(rp, me, scaff.isEmpty() ? net.minecraft.world.item.Items.NETHERRACK : scaff.getItem(), aim, 2.0, level));
                         boreTries = 0; boreCol = null; g.tasks.addFirst(t); for (int i = rt.size() - 1; i >= 0; i--) g.tasks.addFirst(rt.get(i));
                         com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] lava at {}: round it as a walk to {} ({} ahead): {} digs, {} puts, {} steps ({} ms), then the bore on (WorkGoal.doBore)", loose == null ? f.toShortString() : loose.toShortString(), aim.toShortString(), ahead, rp.digs(), rp.puts(), rp.walks(), (System.nanoTime() - t0) / 1_000_000);
                         return true; } }
@@ -9443,7 +9443,7 @@ public class WorkGoal extends Goal {
                 return 1;
             }
         }
-        java.util.List<Task> steps = com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), to, 2.0, level);
+        java.util.List<Task> steps = com.claudemod.director.BaseYard.wayFills(g, com.claudemod.entity.nav.ActionPath.tasks(plan, feet, wayItem(scaff, plan), to, 2.0, level));
         java.util.List<Task> first = new java.util.ArrayList<>();
         for (Task s : steps) { if (first.size() >= 4) break; first.add(s); if (s instanceof Task.GoTo && first.size() > 1) break; } // up to the walk after the first dig or block: the fight re-plans from there
         if (first.isEmpty()) return 0;

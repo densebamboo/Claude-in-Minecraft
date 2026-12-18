@@ -51,6 +51,8 @@ final class HouseStages {
             case 2234: return st2234(stage, t, c, h, level, mock);
             case 2235: return st2235(stage, t, c, h, level, mock);
             case 2236: return st2236(stage, t, c, h, level, mock);
+            case 2237: return st2237(stage, t, c, h, level, mock);
+            case 2238: return st2238(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -296,6 +298,62 @@ final class HouseStages {
         if (t[0] % 5 != 0) return true;
         if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
+    // ---- stages 2237, 2238 (rehearsal s1-2142 12-17) ----
+    private static final java.util.List<BlockPos> s2237Faces = new java.util.ArrayList<>(); private static BlockPos s2237From, s2237To; private static int s2237Phase, s2237At;
+    /** His house with a trench 3 deep and 13 long 3 out in front of his door under a low eave, him just out of his door, his walk to 8 out across it. s2238: cobblestone on him and no dirt. */
+    static boolean s2237Set(ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o, boolean dirt) {
+        var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return false;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+        int y0 = hb.corner.getY(); var f = hb.facing; BlockPos d = hb.doorCell(); var along = f.getClockWise();
+        s2237Faces.clear(); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.director.BaseYard.craters(c).clear();
+        for (int s = -6; s <= 6; s++) for (int k = 1; k <= 3; k++) { BlockPos q = new BlockPos(d.getX(), y0 - k, d.getZ()).relative(f, 3).relative(along, s); check(!hb.touches(q), "setup: a pit cell in his house " + q.toShortString()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); if (k == 1) s2237Faces.add(q.immutable()); } // (a trench 1 wide, as the hole under his old table was)
+        for (int a = 1; a <= 6; a++) for (int s = -7; s <= 7; s++) { BlockPos q = new BlockPos(d.getX(), y0 + 2, d.getZ()).relative(f, a).relative(along, s); if (!hb.touches(q) && level.getBlockState(q).isAir()) level.setBlock(q, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 2 | 16); } // (a tree's low overhang over it: no jump across, a walk under it)
+        for (int a = 0; a <= 7; a++) for (int s = -7; s <= 7; s++) if (a == 0 || Math.abs(s) == 7) for (int y = 0; y <= 1; y++) { BlockPos q = new BlockPos(d.getX(), y0 + y, d.getZ()).relative(f, a).relative(along, s); if (!hb.touches(q)) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); } // (its ends walled off, as World 21's hole by his door was boxed in by his wall and his table: across is the way)
+        s2237From = new BlockPos(d.getX(), y0, d.getZ()).relative(f, 1); s2237To = new BlockPos(d.getX(), y0, d.getZ()).relative(f, 8);
+        c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); if (dirt) c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+        c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear();
+        c.teleportTo(level, s2237From.getX() + 0.5, s2237From.getY(), s2237From.getZ() + 0.5, f.toYRot(), 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+        c.tasks.add(new Task.GoTo(s2237To, 0.9)); s2237Phase = 0; s2237At = 0;
+        ClaudeMod.LOGGER.info("[Claude test] stage 2237/2238: {} facing {}, door {}, a pit 3 deep from {} to {}, him at {} {}, his walk to {} across it", hb, f.getName(), d.toShortString(), s2237Faces.get(0).toShortString(), s2237Faces.get(s2237Faces.size() - 1).toShortString(), s2237From.toShortString(), dirt ? "with 64 dirt" : "with cobblestone and no dirt", s2237To.toShortString());
+        return true;
+    }
+    /** Stage 2237 (rehearsal s1-2142 on 2142a514 12-17, 21:16:15: his walk to store crossed the 3-deep hole under his old table in front of his door at 389, 68, -258 on a cobblestone bridge, booked to come back up; it came up when he set off, the walk back put it down again, and it was left at the face): his walk across a pit in his yard with dirt on him. Where he crosses, the pit is filled as his yard's fill would fill it (dirt at the face, the cells under it filled too) in one act, no temporary bridge. */
+    static boolean st2237(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49400, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) { s2237Set(c, level, mock, o, true); return true; }
+        if (t[0] < 12 || s2237To == null || t[0] % 5 != 0) return true;
+        int crossed = 0; for (BlockPos q : s2237Faces) { var s = level.getBlockState(q); if (s.canBeReplaced()) continue; crossed++;
+            if (!s.is(net.minecraft.tags.BlockTags.DIRT)) { check(false, s.getBlock().getName().getString() + " at the face of his grass yard at " + q.toShortString() + (com.claudemod.entity.life.TempLedger.has(c, q) ? " (on his ledger: " + com.claudemod.entity.life.TempLedger.entry(c, q).why + ")" : "") + ", him at " + c.blockPosition().toShortString()); return true; }
+            if (com.claudemod.entity.life.TempLedger.has(c, q)) { check(false, "his yard's ground at " + q.toShortString() + " booked as a temporary block (" + com.claudemod.entity.life.TempLedger.entry(c, q).why + ")"); return true; } }
+        if (c.blockPosition().distSqr(s2237To) <= 2 && c.tasks.isEmpty()) {
+            check(crossed > 0, "setup: across the pit with none of it filled (a way round, or a jump)");
+            for (BlockPos q : s2237Faces) if (!level.getBlockState(q).canBeReplaced()) for (int k = 1; k <= 2; k++) if (level.getBlockState(q.below(k)).canBeReplaced()) { check(false, "the face at " + q.toShortString() + " filled over air at " + q.below(k).toShortString()); return true; }
+            pass(stage, t, "across the pit in his yard on its own ground: " + crossed + " column(s) filled with dirt to the face, none booked to come back up (" + t[0] + " ticks)"); return true;
+        }
+        if (t[0] > 20 * 60) check(false, "60 s and not across: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+    private static BlockPos s2238F; private static int s2238Step, s2238At;
+    private static void s2238Put(ClaudeEntity c) { c.tasks.add(new Task.Place(s2238F, Items.COBBLESTONE)); } // (one system: the bridge's put)
+    private static void s2238Dig(ClaudeEntity c) { c.tasks.add(new Task.Break(s2238F)); c.tasks.add(new Task.Pickup(20)); } // (another: the take-up)
+    /** Stage 2238 (rehearsal s1-2142 on 2142a514 12-17, 21:16:15-21:18:03: his walk's cobblestone bridge at the face of the hole under his old table at 389, 68, -258, taken up 61 s on, put down again by the walk back, the take-up asked again 4 s later: "referee ... leave it filled (WorkGoal.walkTo) ~0 s (no plan for the cell, it stands as it is)", the cobblestone left at his grass yard's face): 2237's trench, cobblestone and no dirt on him; one line of his puts cobblestone at its face, another takes it up a minute on, the first puts it back, the second asks again. The cell is his yard's: the wrong block at its face comes out, the referee lets the dig in. */
+    static boolean st2238(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(49500, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2237Set(c, level, mock, o, false)) return true; c.tasks.clear(); s2238F = s2237Faces.get(6); s2238Step = 0; s2238At = t[0]; return true; }
+        if (t[0] < 12 || s2238F == null || t[0] % 5 != 0) return true;
+        boolean idle = c.tasks.isEmpty() && c.currentTask == null, cob = level.getBlockState(s2238F).is(Blocks.COBBLESTONE), open = level.getBlockState(s2238F).canBeReplaced();
+        if (s2238Step == 0) { s2238Put(c); s2238Step = 1; s2238At = t[0]; return true; }
+        if (s2238Step == 1 && idle) { check(cob, "setup: no cobblestone put at " + s2238F.toShortString()); com.claudemod.entity.life.TempLedger.reset(c); s2238Step = 2; s2238At = t[0]; return true; } // (off his ledger: a block of his at the face, kept, as the referee's ruling kept s1's)
+        if (s2238Step == 2 && t[0] - s2238At >= 20 * 65) { s2238Dig(c); s2238Step = 3; s2238At = t[0]; return true; } // (a minute on, as s1's 61 s: the put back after it is let in)
+        if (s2238Step == 3 && idle) { check(open, "setup: the take-up left " + level.getBlockState(s2238F).getBlock().getName().getString() + " at " + s2238F.toShortString()); s2238Put(c); s2238Step = 4; s2238At = t[0]; return true; }
+        if (s2238Step == 4 && idle) { check(cob, "setup: the cobblestone not put back at " + s2238F.toShortString()); com.claudemod.entity.life.TempLedger.reset(c); s2238Dig(c); s2238Step = 5; s2238At = t[0]; ClaudeMod.LOGGER.info("[Claude test] stage 2238: put, taken up, put back; the take-up asked again at {}", s2238F.toShortString()); return true; }
+        if (s2238Step == 5 && t[0] - s2238At >= 20 * 10) { check(!cob, "cobblestone left at the face of his grass yard at " + s2238F.toShortString() + ": the take-up refused (tasks " + c.tasks + ")"); pass(stage, t, "the wrong block at his grass yard's face taken up again, his yard's fill on the referee's scale (" + level.getBlockState(s2238F).getBlock().getName().getString() + " there, " + t[0] + " ticks)"); return true; }
+        if (t[0] > 20 * 150) check(false, "150 s at step " + s2238Step + ": " + level.getBlockState(s2238F).getBlock().getName().getString() + " at " + s2238F.toShortString() + ", tasks " + c.tasks + " now " + c.currentTask);
         return true;
     }
 

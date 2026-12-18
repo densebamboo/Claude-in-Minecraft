@@ -29,7 +29,8 @@ final class PathStages {
             case 2634: return st2634(stage, t, c, h, level, mock);
             case 2628: return st2628(stage, t, c, h, level, mock);
             case 2638: return st2638(stage, t, c, h, level, mock);
-            case 2640: return st2640(stage, t, c, h, level, mock);
+            case 2640: case 2646: return st2640(stage, t, c, h, level, mock);
+            case 2645: return st2645(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
@@ -631,9 +632,32 @@ final class PathStages {
         check(s2642Armed >= 0, "bitten 12 ticks after a fight on it was armed and dropped, the guard against re-arming it kept him on his walk: " + how);
         pass(stage, t, how); return true;
     }
+    private static int s2645Pos = -1; private static double s2645Top; private static String s2645Changed = "";
+    /** Stage 2645 (D2D 12-18, rehearsal s1-ca26 on ca268ceb, wip/reh-s1-ca26.log 02:54:31-34: down his shaft, off the ledge at 578, 67, -241 to 578, 65, -242, the walk's next step, "GoTo 578, 67, -241" still his: "no route to 578, 67, -241: made one (MAY_DIG: 3 digs)", 578, 66, -241 and 578, 67-68, -240 dug to climb back up to it). His walk's steps queued [A on a ledge 2 up and 1 across, B where he stands], no step up between them: A is passed, never dug or pillared back up to. */
+    static boolean st2645(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(62000, 100, 54200), a = o.offset(0, 2, 1);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s2645Pos = -1; s2645Top = -1000; s2645Changed = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -2, -4), o.offset(4, 8, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : new BlockPos[] {o, o.above(), o.above(2), a, a.above()}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); /* (his shaft's foot, 3 high, and the ledge 2 up beside it he slid off) */
+            for (int k = 3; k <= 8; k++) { level.setBlock(o.above(k), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(a.above(k - 1), Blocks.AIR.defaultBlockState(), 2 | 16); } /* (the shaft on up to the sky) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 34)); return true; }
+        if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] == 30) { c.tasks.add(new com.claudemod.entity.life.Task.GoTo(a, 0.9)); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o, 0.9)); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o, 0.6)); return true; } /* (as live: the walk's steps, A then B twice) */
+        s2645Top = Math.max(s2645Top, c.getY() - o.getY());
+        if (t[0] < 30 + 20 * 6) return true;
+        StringBuilder ch = new StringBuilder(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -2, -4), o.offset(4, 8, 4))) { boolean open = q.equals(o) || q.equals(o.above()) || q.getX() == o.getX() && q.getZ() == o.getZ() && q.getY() > o.getY() || q.getX() == a.getX() && q.getZ() == a.getZ() && q.getY() >= a.getY(); if (open != level.getBlockState(q).isAir()) ch.append(q.subtract(o).toShortString()).append(open ? " filled; " : " dug; "); }
+        String how = "6 s on, highest " + String.format("%.1f", s2645Top) + " over where he stood, " + (ch.length() == 0 ? "no block of the shaft changed" : "changed: " + ch) + ", doing " + c.currentTask + ", queue " + c.tasks.size();
+        c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -2, -4), o.offset(4, 8, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(ch.length() == 0 && s2645Top < 1.5, "a step of his walk 2 up that he had fallen past, the next one where he stood: climbed or dug back up to it: " + how);
+        pass(stage, t, how); return true;
+    }
     /** Stage 2640 (D2D 12-18, rehearsal s1-d732 on d7328414, wip/reh-s1-d732.log 00:45:49-00:46:07: stepped off at 578, 73, -243 and fell 4 into his own shaft past its mouth; "to 578, 67, -241 (1 blocks off): 3 legs, over the land to his own way down at 578, 74, -243, 3 cells of his trail down to it", the mouth above him, and the walk's made way dug a staircase up to it, 14 cells of hillside; then he leapt back down the same shaft). His own way down: a mouth on the land, a shaft 10 down, a stair on 20 to a spot 30 down; him at the shaft's foot: the way on is his trail from there, never up to its mouth. */
     static boolean st2640(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(61200, 100, 53400), me = o.offset(0, -10, 0), to = o.offset(20, -30, 0);
+        BlockPos o = new BlockPos(61200, 100, 53400), me = o.offset(0, -10, 0), to = stage[0] == 2646 ? o.offset(1, -11, 0) : o.offset(20, -30, 0); /* (2646, s1-ca26 02:54:32: the walk to the first cell on past him, 1 off: "to 578, 67, -241 (1 blocks off): 1 legs, on his own way down already at 578, 67, -241", the one leg the walk itself, split again 4 times in 0.15 s as he slid off the ledge) */
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
         c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
@@ -646,11 +670,12 @@ final class PathStages {
             ClaudeBodyTest.hStart(c, h, level, mock, me); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); return true; }
         if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); return true; }
         var plan = com.claudemod.entity.nav.Route.expand(c, level, to, 1.0); BlockPos first = null; if (plan != null) for (var x : plan) if (x instanceof com.claudemod.entity.life.Task.GoTo go) { first = go.pos(); break; }
-        String how = "at his shaft's foot " + me.toShortString() + ", 10 under its mouth, the way to " + to.toShortString() + ": " + (plan == null ? "no legs" : plan.size() + " step(s), the first leg " + (first == null ? "none" : first.toShortString() + " (" + (first.getY() - me.getY()) + " up)"));
+        String how = (plan != null && com.claudemod.entity.nav.Route.walkerTakes(plan) ? "the walker's: " : "") + "at his shaft's foot " + me.toShortString() + ", 10 under its mouth, the way to " + to.toShortString() + ": " + (plan == null ? "no legs" : plan.size() + " step(s), the first leg " + (first == null ? "none" : first.toShortString() + " (" + (first.getY() - me.getY()) + " up)"));
         com.claudemod.entity.nav.Route.forgetTrail(c); c.tasks.clear(); c.getInventory().clearContent();
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -40, -8), o.offset(30, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
-        check(plan != null && first != null, "setup: no route planned along his trail: " + how);
+        check(plan != null && (first != null || stage[0] == 2646), "setup: no route planned along his trail: " + how);
+        if (stage[0] == 2646) { check(com.claudemod.entity.nav.Route.walkerTakes(plan) || !(plan.size() == 1 && to.equals(first)), "a walk 1 off along his own way down routed as one leg, the walk itself: " + how); pass(stage, t, how); return true; }
         check(first.getY() <= me.getY() + 1, "a leg up to his shaft's mouth he has fallen past: " + how);
         pass(stage, t, how); return true;
     }

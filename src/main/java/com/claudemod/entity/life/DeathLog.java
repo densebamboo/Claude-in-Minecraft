@@ -128,13 +128,17 @@ public final class DeathLog {
         if (it.getItem().isEmpty() && all != null) for (var en0 : all.values()) for (Death d0 : en0) if (d0.pending() && d0.dim.equals(level.dimension().location().getPath()) && d0.at.distSqr(it.blockPosition()) <= 8 * 8) d0.pickT = level.getGameTime(); // (picked up off it just now: a mob's gear change after it is what it took, onEquip)
         if (!com.claudemod.director.ClaudeLife.ownDropId(it)) return; // (only what fell there is off his pile: what he digs and picks up within 8 of it was told as the pile's, three at one block a CONFLICT; stage 1881)
         String dim = level.dimension().location().getPath(); BlockPos p = it.blockPosition();
-        if (all != null) for (var en : all.entrySet()) for (Death d : en.getValue()) if (d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= 8 * 8) {
+        java.util.Map.Entry<UUID, List<Death>> near = null; Death nd = null; // (his own drop, off the nearest pile of his within 48: a pile spreads down a slope, and one 16 under its spot went into the lava with no line, rehearsal s1-1ede pile C's diamond chestplate; stage 2652)
+        if (all != null) for (var en0 : all.entrySet()) for (Death d0 : en0.getValue()) if (d0.pending() && d0.dim.equals(dim) && d0.at.distSqr(p) <= 48 * 48 && (nd == null || d0.at.distSqr(p) < nd.at.distSqr(p))) { near = en0; nd = d0; }
+        if (nd != null) { var en = near; Death d = nd;
             String why = it.getItem().isEmpty() ? "picked up (or merged)" : r == net.minecraft.world.entity.Entity.RemovalReason.KILLED ? "destroyed (fire, lava, cactus, explosion)" : it.getAge() >= it.lifespan ? "despawned" : "discarded (" + r + ")"; /* (lifespan: NeoForge's, 6000 unless a mod set it) */
             var pl = level.getNearestPlayer(it, -1);
             ClaudeMod.LOGGER.info("[Claude deaths] an item off his pile at {} left the world: {} ({}), age {} ticks ({} s counted on the pile), at {} in {} on {}, nearest player {}", d.at.toShortString(), BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath(), why, it.getAge(), d.loadedTicks / 20, p.toShortString(), level.getBlockState(p).getBlock().getName().getString() + (level.getFluidState(p).isEmpty() ? "" : " / " + level.getFluidState(p).getType()), level.getBlockState(p.below()).getBlock().getName().getString(), pl == null ? "none" : pl.getName().getString() + " " + (int) pl.distanceTo(it) + " off");
             boolean lava = level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA), fire = level.getBlockState(p).is(net.minecraft.tags.BlockTags.FIRE);
             if (!it.getItem().isEmpty() && !why.startsWith("picked")) d.lost = plus(d.lost, BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath(), it.getItem().getCount());
             if (!it.getItem().isEmpty() && !why.startsWith("picked")) { d.what = less(d.what, BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath(), it.getItem().getCount()); for (ServerLevel lv0 : level.getServer().getAllLevels()) if (lv0.getEntity(en.getKey()) instanceof ClaudeEntity g0) save(g0); } // (off the list: the run's worth and his words read what is still there; live 07:46:01 12-06 the cod, bow and arrows burnt and the pile still listed them, stage 1937)
+            if (!it.getItem().isEmpty() && !why.startsWith("picked") && worthTrip(BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath())) for (ServerLevel lv : level.getServer().getAllLevels()) if (lv.getEntity(en.getKey()) instanceof ClaudeEntity g && !jobItem(g, BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath())) { // a valuable of his lost off his pile: never silent (stage 2652)
+                Watchdog.incident(g, "PILE_VALUABLE_LOST", it.getItem().getCount() + " " + BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath() + " off his pile at " + d.at.toShortString() + " " + why + " at " + p.toShortString() + " in " + level.getBlockState(p).getBlock().getName().getString() + (level.getFluidState(p).isEmpty() ? "" : " / " + level.getFluidState(p).getType()) + " (" + d.loadedTicks / 20 + " s counted on the pile), him " + (g.level() == level ? (int) Math.sqrt(g.blockPosition().distSqr(p)) + " off" : "in another world")); break; }
             if (!it.getItem().isEmpty() && !why.startsWith("picked")) { // a job item lost off his pile: an incident of its own (D2D pass 143457, live 14:21:24 11-12: 2 blaze rods despawned 11 off him on the rods job, logged here only, no review named them; stage 1673)
                 String id = BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath();
                 for (ServerLevel lv : level.getServer().getAllLevels()) if (lv.getEntity(en.getKey()) instanceof ClaudeEntity g && jobItem(g, id)) {
@@ -142,7 +146,7 @@ public final class DeathLog {
                     break; }
             }
             if (!it.getItem().isEmpty() && (lava || fire || r == net.minecraft.world.entity.Entity.RemovalReason.KILLED)) { // burned: once nothing worth a trip is left of the pile, it's gone, not waiting (live 01:57:13 11-12, review 015814-24: his diamond tools and iron set burned in the lava by his death spot, recover_drops still listed them "picked up if I pass them"; stage 1590)
-                boolean left = false; for (ItemEntity o : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), x -> x != it && x.isAlive())) if (worthTrip(BuiltInRegistries.ITEM.getKey(o.getItem().getItem()).getPath())) left = true;
+                boolean left = false; for (ItemEntity o : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), x -> x != it && x.isAlive() && com.claudemod.director.ClaudeLife.ownDropId(x))) if (worthTrip(BuiltInRegistries.ITEM.getKey(o.getItem().getItem()).getPath())) left = true;
                 if (!left) { d.status = "gone: burned in the " + (lava ? "lava" : "fire") + " at " + p.toShortString(); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {}", d.at.toShortString(), d.dim, d.status);
                     for (ServerLevel lv : level.getServer().getAllLevels()) if (lv.getEntity(en.getKey()) instanceof ClaudeEntity g) save(g); }
             }
@@ -173,6 +177,11 @@ public final class DeathLog {
     /** The mob wearing or holding what it took off his pile, if it's loaded and alive: the target for getting it back (picked-up gear drops for sure when the mob dies). */
     public static net.minecraft.world.entity.Mob holderOf(ClaudeEntity g, ServerLevel level) { String dim = level.dimension().location().getPath();
         for (Death d : of(g)) if (d.holder != null && d.dim.equals(dim) && level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m && m.isAlive()) return m; return null; }
+
+    /** The valuable stacks his pending piles still hold (what fell, less what he's taken off them since): the room his pack keeps for them. */
+    public static int valuablesDue(ClaudeEntity g) { int n = 0;
+        for (Death d : of(g)) if (d.pending()) { for (String s : d.what.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n++; for (String s : d.took.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n--; }
+        return Math.max(0, n); }
 
     /** The stages' reset. */
     public static void reset(ClaudeEntity g) { of(g).clear(); save(g); }

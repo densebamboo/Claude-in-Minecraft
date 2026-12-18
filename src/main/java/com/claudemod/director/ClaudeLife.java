@@ -11604,6 +11604,14 @@ public final class ClaudeLife {
     private static void faceAway(ClaudeEntity g, Vec3 forIt) { // away from the middle of what lies there (stood on it, away from the one stack was any way, back onto the pile: stage 2530), up a little, never down at his feet
         Vec3 mid = forIt; var lying = lyingAt(g, forIt); if (lying.size() > 1) { double x = 0, z = 0; for (var e : lying) { x += e.getX(); z += e.getZ(); } mid = new Vec3(x / lying.size(), forIt.y, z / lying.size()); }
         Vec3 away = g.position().subtract(mid).multiply(1, 0, 1); if (away.lengthSqr() > 1e-4) g.setYRot((float) Math.toDegrees(Math.atan2(away.z, away.x)) - 90f); g.setXRot(-25f); }
+    /** At his piles: his body takes what it walks over, a player's too, so the room his piles' valuables still need is kept by throwing out his junk, the cheapest first, as a player tosses junk for the diamonds. Pile B's crimson stem 38 and netherrack took it and pile C's things got "no room", rehearsal s1-1ede 05:37; stage 2651. */
+    public static void keepPileRoom(ClaudeEntity g, Vec3 pileAt) {
+        int due = com.claudemod.entity.life.DeathLog.valuablesDue(g), free = freeSlots(g); if (free >= due) return;
+        java.util.List<String> said = new ArrayList<>(); dumpJunk(g); // (his junk toss first, then what it gives up past it, the cheapest first, never his kit, logs or the last of his stone: makeRoom's own picks)
+        for (int n = 0; freeSlots(g) < due && n < 36; n++) { int k = extraPick(g, true); if (k < 0) break; var st = g.getInventory().items.get(k); said.add(st.getCount() + " " + BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()); throwFor(g, pileAt, k); }
+        if (said.isEmpty() && freeSlots(g) == free) return;
+        ClaudeMod.LOGGER.info("[Claude life] his piles still hold {} valuable stack(s) and {} free on him: {} thrown out for them (ClaudeLife.keepPileRoom)", due, free, String.join(", ", said));
+    }
     private static void throwFor(ClaudeEntity g, Vec3 forIt, int pick) { var inv = g.getInventory(); faceAway(g, forIt);
         var st = inv.items.get(pick); ClaudeMod.LOGGER.info("[Claude life] pack full for what he came for: {} {} thrown out for it, away from it (ClaudeLife.makeRoom)", st.getCount(), Crafting.name(st.getItem()));
         var e = g.drop(st.copy(), false, true); if (e != null) { g.markGift(e); e.setPickUpDelay(6000); } com.claudemod.entity.life.Watchdog.thrown(g, e); inv.items.set(pick, ItemStack.EMPTY); // (6000, as his junk toss's last resort: thrown out for good, his touch never takes it back while he works the pile)

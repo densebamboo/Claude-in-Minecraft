@@ -235,6 +235,9 @@ public final class CombatLog {
         ClaudeMod.LOGGER.info("[Claude combat] his hit record (its hits on him / his on it): {} (CombatLog.hitsPerSwing)", m.isEmpty() ? "none" : String.join(", ", m.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e -> e.getKey() + " " + e.getValue()[0] + "/" + e.getValue()[1]).toList()));
         return m;
     }
+    /** (tests) a foe type's record, and the cached records forgotten so the next ask reads the file again. */
+    public static void hitsForTest(ClaudeEntity g, String key, int its, int his) { HITS.computeIfAbsent(g.getUUID(), k -> seedHits(g)).put(key, new int[] {its, his}); }
+    public static void forgetRecordsForTest(ClaudeEntity g) { HITS.remove(g.getUUID()); PACE.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
     private static void addHits(Map<String, int[]> m, String key, int its, int his) { if (his > 0) { int[] v = m.computeIfAbsent(key, k -> new int[2]); v[0] += its; v[1] += his; } }
     private static final Map<UUID, Map<String, int[]>> BLASTS = new HashMap<>(); // his creeper fights, shield in hand or not: {fights with a creeper in them, ones he took its blast in, the HP those blasts took (a death: the health he had), in hundredths}
     /** The chance a fight with a creeper in it ends in its blast on him, as his fights have gone, the shield in his hand or not (the last 200 fights in combat.jsonl and each closed since; a blast: blast damage taken, or dead to one). NaN under fight.record_min_creeper_fights of them. Its weights (creeper.blast_chance_armed 0.45) are from 11-05..11-09, before his fuse-clock moves (CreeperDefuse, 12-12): Worlds 19-21 since, a sword and the shield 4 blasts in 125 fights and no death, a sword and no shield 10 in 36 and a death; a lone one at 20 HP with a diamond sword and shield read "fight ~814 s" (D2D 12-17). */

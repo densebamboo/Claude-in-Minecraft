@@ -38,6 +38,9 @@ final class KitPlugStages {
             case 2625: return st2625(stage, t, c, h, level, mock);
             case 2637: return st2637(stage, t, c, h, level, mock);
             case 2636: return st2636(stage, t, c, h, level, mock);
+            case 2648: return st2648(stage, t, c, h, level, mock);
+            case 2644: return st2644(stage, t, c, h, level, mock);
+            case 2643: return st2643(stage, t, c, h, level, mock);
             case 2639: return st2639(stage, t, c, h, level, mock);
             case 2630: return st2630(stage, t, c, h, level, mock);
             case 2626: return st2626(stage, t, c, h, level, mock);
@@ -320,6 +323,82 @@ final class KitPlugStages {
         return true;
     }
     private static String s2630Said;
+    /** Stage 2643 (rehearsal s1-ca26 02:41:05-02:42:39 on ca268ceb: "cover.dig_in (weak kit, 1 hostile(s), health 5, armor 6, night)", 23 s shut in to 18 HP with a wooden sword, 5 diamonds and 23 logs on him, out with the wooden sword, and "made a diamond_sword for the fight" 70 s later in the fight itself). Shut in for want of a weapon, with what makes one on him: the sword is made in the hole. */
+    private static boolean st2643(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 6));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); s2643Shut = -1; }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(18000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND, 5)); c.getInventory().add(new ItemStack(Items.SPRUCE_LOG, 23)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 5)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            c.setHealth(5); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90);
+            BlockPos zc = me.offset(7, 0, 0); for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == 2) level.setBlock(zc.offset(dx, dy, dz), Blocks.GLASS.defaultBlockState(), 3); // (a zombie 7 off that he sees and hears, as live, caged: the hold is the cover's own)
+            var z = EntityType.ZOMBIE.create(level); z.moveTo(zc.getX() + 0.5, zc.getY(), zc.getZ() + 0.5, 90, 0); z.setPersistenceRequired(); level.addFreshEntity(z);
+            return true;
+        }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        boolean proper = c.getInventory().contains(st0 -> st0.getItem() instanceof net.minecraft.world.item.SwordItem && !st0.is(Items.WOODEN_SWORD)), shut = c.getBlockY() <= me.getY() - 2; // (down in his cover's hole, two down and a lid)
+        if (shut && s2643Shut < 0) s2643Shut = t[0];
+        if (t[0] < 10 + 20 * 160 && !(s2643Shut > 0 && t[0] > s2643Shut + 20 * 12)) return true;
+        String inv = String.valueOf(c.getInventory().items.stream().filter(s0 -> !s0.isEmpty()).map(s0 -> s0.getItem().toString()).toList());
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(6000); for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) level.setBlock(me.offset(7 + dx, dy, dz), Blocks.AIR.defaultBlockState(), 3);
+        check(s2643Shut > 0, "setup: never shut in for want of a weapon (" + inv + ")");
+        check(proper, "shut in 12 s (from t " + s2643Shut + " to " + t[0] + ") for want of a weapon, a wooden sword, 5 diamonds and 23 logs on him: no better sword made in the hole, the one the fight made 70 s later live (" + inv + ")");
+        pass(stage, t, "the sword made in his cover: " + inv); return true;
+    }
+    private static int s2643Shut = -1;
+    /** Stage 2644 (rehearsal s1-ca26 02:44:09-13 on ca268ceb: up his shaft under a frozen lake, "sand over 364, 51, -257 comes down into it", then "gravel at 364, 49, -257 coming down by him: nowhere clear to step, holding still", 7 HP of inWall in 3 s). In a one-wide shaft, gravel comes down into him: dug out as it lands, never held still in it. */
+    private static boolean st2644(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); s2644Low = 20; }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(16), e -> !(e instanceof ServerPlayer))) e.discard();
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 20; dy++) level.setBlock(me.offset(dx, dy, dz), Blocks.STONE.defaultBlockState(), 2 | 16); // a one-wide shaft, rock all round
+            for (int dy = 0; dy <= 2; dy++) level.setBlock(me.above(dy), Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.TORCH, 14)); // (14 torches on him, as live)
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            return true;
+        }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) { for (int dy = 3; dy <= 8; dy++) level.setBlock(me.above(dy), dy % 3 == 0 ? Blocks.SAND.defaultBlockState() : Blocks.GRAVEL.defaultBlockState(), 3); return true; } // the gravel over his shaft comes down (its fall tick scheduled as it's set on air)
+        if (t[0] > 20) s2644Low = Math.min(s2644Low, c.getHealth());
+        if (t[0] < 20 + 20 * 14) return true;
+        boolean buried = !level.getBlockState(BlockPos.containing(c.getEyePosition())).getCollisionShape(level, BlockPos.containing(c.getEyePosition())).isEmpty(); float low = s2644Low;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 20; dy++) level.setBlock(me.offset(dx, dy, dz), dy == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(16), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); c.setHealth(20);
+        check(!buried && low >= 17, "a lake bed's sand and gravel, 6 deep, down his one-wide shaft onto him: " + (buried ? "still buried" : "out") + ", lowest health " + low + " (held still in it)");
+        pass(stage, t, "dug out of the gravel, lowest " + low); return true;
+    }
+    private static float s2644Low = 20;
+    /** Stage 2648 (rehearsal s1-ca26 02:44:01-08 on ca268ceb: his table set in a notch at 365, 47, -257, then from a cell up his shaft "stone at 365, 48, -257 is in the way of crafting table at 365, 47, -257: that first, then it", and "365, 48, -257 claimed by two of his systems: WorkGoal.doBreak wants it dug out, then WorkGoal.shaftNext wants it filled"). Up his shaft over his notch table, the rock in the way of it dug to take it: the same pickup patches it, one answer for the cell. */
+    private static boolean st2648(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 3, 6)), tb = me.offset(1, -1, 0), way = me.offset(1, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(16), e -> !(e instanceof ServerPlayer))) e.discard();
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -2; dy <= 3; dy++) level.setBlock(me.offset(dx, dy, dz), Blocks.STONE.defaultBlockState(), 2 | 16); // his shaft, rock all round (two thick: as in the ground, nothing open past the notch)
+            for (int dy = 0; dy <= 3; dy++) level.setBlock(me.above(dy), Blocks.AIR.defaultBlockState(), 2 | 16);
+            level.setBlock(tb, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.tempStations.add(tb.immutable()); // his table in its notch, a cell under his feet's level
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            return true;
+        }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) { c.tasks.addFirst(new Task.Break(tb.immutable())); return true; } // done at the table: back in his pack
+        if (t[0] < 20 + 20 * 10 && !(c.getInventory().countItem(Items.CRAFTING_TABLE) > 0 && c.tasks.isEmpty() && c.currentTask == null)) return true;
+        boolean got = c.getInventory().countItem(Items.CRAFTING_TABLE) > 0, open = level.getBlockState(way).getCollisionShape(level, way).isEmpty(); String at = level.getBlockState(way).getBlock().getName().getString();
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) for (int dy = -2; dy <= 3; dy++) level.setBlock(me.offset(dx, dy, dz), dy <= -2 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(16), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); c.tempStations.clear();
+        check(!open, "his notch table taken up through the rock over it: the cell he opened left open for another system to fill (" + at + ")");
+        check(got, "his notch table not taken up (" + at + " at the cell over it)");
+        pass(stage, t, "the table taken, the cell over it patched (" + at + ")"); return true;
+    }
     /** Stage 2639 (rehearsal s1-d732 00:44:45-00:45:01 on d7328414: "room for his piles' 27 stack(s) (2 free)", then at his house's blocks chest "5 of 19 stack(s) on him are its kind", the misc chest after it "stored 6", the ask spent: 5 free at the portal). 2630 in his designed house: the room for his piles made through each kind's own chest. */
     private static boolean st2639(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(47600, 140, 41000), np = new BlockPos(14800, 63, 9900); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);

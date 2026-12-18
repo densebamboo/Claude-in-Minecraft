@@ -11079,7 +11079,7 @@ public final class ClaudeLife {
     /** Armor comes a piece at a time as the ingots come in (a chestplate at 8, not a set at 24): the best piece he can afford, counting the ingots in his chests, goes on the queue. */
     public static void ironPiecemealNow(ClaudeEntity g, ServerLevel level) { boolean t0 = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; try { ironPiecemeal(g, level); } finally { com.claudemod.entity.ClaudeSpawner.testing = t0; } } // (tests: the rule is off while testing)
     private static void ironPiecemeal(ClaudeEntity g, ServerLevel level) {
-        if (!com.claudemod.entity.ClaudeSpawner.testing && !Kit.sword(g, false)) craftSwordIfCan(g, level);
+        if (!com.claudemod.entity.ClaudeSpawner.testing && !com.claudemod.entity.goals.WorkGoal.properWeapon(g)) craftSwordIfCan(g, level); // (a proper weapon, as his fights and covers read it: a wooden sword passed "a sword" here and he holed up for want of one, stage 2643)
         if (!com.claudemod.entity.ClaudeSpawner.testing) { // torches the moment there's coal or charcoal for them (a 2x2 craft, no table): 4 charcoal sat in his pocket while he went fishing with none
             int coalOn = 0, torchOn = 0;
             for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var st = g.inventory.items.getItem(i); if (st.is(Items.COAL) || st.is(Items.CHARCOAL)) coalOn += st.getCount(); else if (st.is(Items.TORCH)) torchOn += st.getCount(); }

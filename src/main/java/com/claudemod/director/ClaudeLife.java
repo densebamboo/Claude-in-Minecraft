@@ -12087,7 +12087,7 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] portal: no block of his to prop the frame with (its sides stand on them): {} dug from the ground beside him first (ClaudeLife.portalFillerDig)", got.size());
         return "nothing to prop the frame with: " + got.size() + " block(s) dug from the ground beside me first";
     }
-    static Item portalPropItem(ClaudeEntity g) { for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && !s.is(Items.OBSIDIAN) && !s.is(Items.CRYING_OBSIDIAN) && ClaudeInventory.isBuildingBlock(s)) return s.getItem(); return null; }
+    static Item portalPropItem(ClaudeEntity g) { ItemStack best = null; for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && !s.is(Items.OBSIDIAN) && !s.is(Items.CRYING_OBSIDIAN) && ClaudeInventory.isBuildingBlock(s) && (best == null || com.claudemod.entity.goals.WorkGoal.putPrice(s) < com.claudemod.entity.goals.WorkGoal.putPrice(best))) best = s; return best == null ? null : best.getItem(); } // (the cheapest put: rock before wood, a log last)
     /**
      * The frame at its site the way a player cuts one into rock (16:06 their wall) or sets one on the ground: the inside dug out
      * first from in front, the sides top-down, the top and bottom rows, the corners last (each through a cell already open), the

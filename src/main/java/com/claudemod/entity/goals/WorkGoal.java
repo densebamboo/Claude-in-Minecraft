@@ -2608,7 +2608,7 @@ public class WorkGoal extends Goal {
         ItemStack s = scaffoldBlock();
         if (!s.is(net.minecraft.world.item.Items.GRAVEL) && !s.is(net.minecraft.world.item.Items.SAND)) return s;
         // it falls where nothing holds it: the wood past what he keeps back, as ActionPath.moveBlocks counts it (gravel picked for the made way with 48 logs on him, doPlace refused it over air, the way made again every second, ~2 min, live 21:37 11-09, stage 1283)
-        return woodBlock(); // (the Nether with a pick: only wood no fire takes, stages 1748, 2111)
+        return woodBlock(6); // (the Nether with a pick: only wood no fire takes, stages 1748, 2111)
     }
 
     /** The biggest stack on him that fits. */
@@ -2661,9 +2661,9 @@ public class WorkGoal extends Goal {
     private ItemStack scaffoldBlock() { return scaffoldBlock(6); }
     /** need: the blocks the job in hand takes; 6 where they aren't counted (a cover, a bridge). */
     private ItemStack scaffoldBlock(int need) {
-        ItemStack s = scaffoldBlock0(); if (s.getCount() >= Math.max(1, Math.min(need, 6))) return s; // (enough of it for the job: that block. A step up a ledge takes one, and dirt may stay where the rest comes back up: 4 dirt beside 20 cobblestone gave the cobblestone, "cobblestone at 9962, 80, 9840 (pillar) back up", stage 1286 red on 2b637f69)
-        for (var tag : java.util.List.of(net.minecraft.tags.ItemTags.LOGS, net.minecraft.tags.ItemTags.PLANKS)) { ItemStack w0 = biggestStack(x -> x.is(tag) && com.claudemod.entity.nav.ActionPath.woodOk(g, x)); if (w0.getCount() > s.getCount() && g.inventory.count(x -> x.is(tag)) - com.claudemod.entity.life.Weights.w(tag == net.minecraft.tags.ItemTags.LOGS ? "scaffold.keep_logs" : "scaffold.keep_planks", tag == net.minecraft.tags.ItemTags.LOGS ? 4 : 8) >= 6) { if (!g.level().dimensionType().hasCeiling()) { ItemStack st0 = biggestStack(x -> x.is(net.minecraft.world.item.Items.DIRT) || x.is(net.minecraft.world.item.Items.COBBLESTONE) || x.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)); if (st0.getCount() >= 6) return st0; } /* (the dirt short for the job under the sky and his logs next: his stacks of stone first, never his logs. Spruce logs up his shaft at 386, 57..59, -236 and out of it to 62, with 4 dirt, 39 cobblestone and 63 cobbled deepslate on him: World 21's copy 12-16 21:08:45-21:10:09; stage 2539) */ return w0; } } // a few of the proper kind (1 wart block) beside a stack of logs: the logs (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
-        return s;
+        ItemStack s = scaffoldBlock0(); int n = Math.max(1, Math.min(need, 6)); if (s.getCount() >= n) return s; // (enough of it for the job: that block. A step up a ledge takes one, and dirt may stay where the rest comes back up: 4 dirt beside 20 cobblestone gave the cobblestone, "cobblestone at 9962, 80, 9840 (pillar) back up", stage 1286 red on 2b637f69)
+        ItemStack r = biggestStack(com.claudemod.entity.nav.ActionPath::moveBlock); if (r.getCount() >= n) return r; /* (short of the first kind for the job: a stack of rock or dirt enough for it before any wood, in either world (the user 12-18: stone, deepslate, andesite, diorite, netherrack "weighed MUCH MUCH higher than wood"). Spruce logs up his shaft at 386, 57..59, -236 with 4 dirt, 39 cobblestone and 63 cobbled deepslate on him: World 21's copy 12-16 21:08:45; stage 2539) */
+        ItemStack w0 = woodBlock(n); return s.isEmpty() || w0.getCount() > s.getCount() && com.claudemod.entity.nav.ActionPath.spareWood(g) >= n ? w0 : s; // a few of the proper kind (1 wart block) beside a stack of stems: the stems' planks (D2D death 11:33:46 11-12: "1 blocks" with 38 crimson stems on him, no box at 1 HP; stage 1661)
     }
     private ItemStack scaffoldBlock0() {
         if (g.level().dimensionType().hasCeiling()) { var wi = com.claudemod.entity.life.FortressFight.wallItem(g); if (wi != null && wi != net.minecraft.world.item.Items.SOUL_SAND && wi != net.minecraft.world.item.Items.SOUL_SOIL && wi != net.minecraft.world.item.Items.MAGMA_BLOCK) { ItemStack gp = biggestStack(s -> s.is(wi)); if (!gp.isEmpty()) return gp; } } /* (ghast-proof when he has 8+ of it, else the kind he has most of: one stack of 2 cobblestone with 112 netherrack read "underground with 2 blocks: no tower worth it" from the blazes, 20 -> 4, live 17:04:43 11-11, D2D review 170525-53; stage 1568) */ // the Nether: bridges and walls of cobblestone or cobbled deepslate, never netherrack or dirt while he has those (the user 16:30: "its not ghast proof. cobble is better")
@@ -2682,13 +2682,26 @@ public class WorkGoal extends Goal {
         s0 = g.inventory.find(s -> s.is(net.minecraft.world.item.Items.GRAVEL) || s.is(net.minecraft.world.item.Items.SAND));
         if (!s0.isEmpty()) return s0;
         // nothing else on him: planks will do to tower up (keeping 8 back for tools and a table); never in the Nether with a pick (stage 1748)
-        return woodBlock(); // logs tower just as well (16 logs on him and "nothing to build with" sent him running to the player's mob camp)
+        return ItemStack.EMPTY; // (wood: scaffoldBlock's woodBlock, priced) logs tower just as well (16 logs on him and "nothing to build with" sent him running to the player's mob camp)
     }
-    /** The wood he may put down past what he keeps back for tools and a table: planks, then logs; in the Nether with a pick only what no fire takes (ActionPath.woodOk). EMPTY: none. */
-    private ItemStack woodBlock() {
-        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_planks", 8)) { ItemStack p = g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.PLANKS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s)); if (!p.isEmpty()) return p; }
-        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) > com.claudemod.entity.life.Weights.w("scaffold.keep_logs", 4)) return g.inventory.find(s -> s.is(net.minecraft.tags.ItemTags.LOGS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s));
+    /** One block of this kind put down for a while (cover, a pillar, a bridge, a plug, a made way's put), in seconds of his time: rock and dirt nothing, he digs them in passing; planks their wood (scaffold.plank_s); a log its 4 planks and a player's etiquette on top (scaffold.log_etiquette_s). The user 12-18, watching him wall himself in with logs: "he should never use logs as scaffolding. if he needs to, make it into planks at least so its not as wasteful, but its bad etiquette nonetheless". */
+    public static double putPrice(ItemStack s) { return s.is(net.minecraft.tags.ItemTags.LOGS) ? 4 * w("scaffold.plank_s", 2) + w("scaffold.log_etiquette_s", 600) : s.is(net.minecraft.tags.ItemTags.PLANKS) ? w("scaffold.plank_s", 2) : 0; }
+    /** The wood for n puts past what he keeps back for tools and a table: his planks, short of them planks cut from his logs (cutPlanks), the logs themselves only where no planks can be cut; in the Nether with a pick only what no fire takes (ActionPath.woodOk). EMPTY: none. */
+    private ItemStack woodBlock(int n) {
+        int keep = (int) w("scaffold.keep_planks", 8); cutPlanks(keep + n);
+        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) > keep) { ItemStack p = biggestStack(s -> s.is(net.minecraft.tags.ItemTags.PLANKS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s)); if (!p.isEmpty()) return p; }
+        if (g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) > w("scaffold.keep_logs", 4)) return biggestStack(s -> s.is(net.minecraft.tags.ItemTags.LOGS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s));
         return ItemStack.EMPTY;
+    }
+    /** Planks cut in his own 2x2 from his logs past their keep (scaffold.keep_logs) till he holds want planks, when a plank put with its share of the cut (scaffold.cut_s a log) prices under a log put (putPrice); none where they won't fit in his pack. */
+    private void cutPlanks(int want) {
+        int have = g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.PLANKS)); if (have >= want) return;
+        ItemStack log = biggestStack(s -> s.is(net.minecraft.tags.ItemTags.LOGS) && com.claudemod.entity.nav.ActionPath.woodOk(g, s)); int spare = Math.min(log.getCount(), g.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)) - (int) w("scaffold.keep_logs", 4)); if (spare <= 0) return;
+        net.minecraft.world.item.Item pk = com.claudemod.entity.life.ClaudeInventory.planksFor(log.getItem()); int cut = Math.min(spare, (want - have + 3) / 4);
+        double plankS = putPrice(new ItemStack(pk)) + w("scaffold.cut_s", 1.5) / 4, logS = putPrice(log); String logName = itemName(log);
+        if (plankS >= logS || !g.inventory.hasRoomFor(new ItemStack(pk, 4 * cut))) return;
+        g.inventory.planksFrom(log, g.inventory.count(s -> s.is(pk)) + 4 * cut);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} {} cut into {} {} for his puts: ~{} s a put against ~{} s a log put (their 4 planks and a player's etiquette) (WorkGoal.cutPlanks)", cut, logName, 4 * cut, itemName(new ItemStack(pk)), Math.round(plankS * 10) / 10.0, Math.round(logS));
     }
 
     /**
@@ -7913,10 +7926,12 @@ public class WorkGoal extends Goal {
     /** Down in a cave of the overworld. shortcut: the Nether's covers have their own prices (FortressFight, blazeRetreat), this one there when a death asks for it. */
     private boolean caveHere(BlockPos feet) { return !g.level().dimensionType().hasCeiling() && underground((ServerLevel) g.level(), feet); }
     /** Every full block on him that stays put, one entry a block, the biggest stack first: a wall takes any mix. */
-    private java.util.List<net.minecraft.world.item.Item> wallItems() {
+    private java.util.List<net.minecraft.world.item.Item> wallItems() { return wallItems(true); }
+    private java.util.List<net.minecraft.world.item.Item> wallItems(boolean cut) {
         java.util.List<ItemStack> st = new java.util.ArrayList<>(); for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack x = g.inventory.items.getItem(i);
             if (com.claudemod.entity.life.ClaudeInventory.isBuildingBlock(x) && x.getItem() instanceof BlockItem b && !(b.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) && !x.is(net.minecraft.world.item.Items.CRAFTING_TABLE) && b.getBlock().defaultBlockState().isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) st.add(x); }
-        st.sort(java.util.Comparator.comparingInt(x -> -x.getCount()));
+        int bare = st.stream().filter(x -> !x.is(net.minecraft.tags.ItemTags.LOGS)).mapToInt(ItemStack::getCount).sum(); if (cut && bare < w("cover.shut_puts", 10) && bare < st.stream().mapToInt(ItemStack::getCount).sum()) { cutPlanks(g.inventory.count(x -> x.is(net.minecraft.tags.ItemTags.PLANKS)) + (int) w("cover.shut_puts", 10) - bare); return wallItems(false); } // (short for a cell shut on open ground, 4 sides 2 high, a lid and a floor: planks cut from his logs first)
+        st.sort(java.util.Comparator.comparingDouble((ItemStack x) -> putPrice(x)).thenComparingInt(x -> -x.getCount())); // (the cheapest put first, rock before wood, a log last: putPrice)
         java.util.List<net.minecraft.world.item.Item> l = new java.util.ArrayList<>(); for (ItemStack x : st) for (int k = 0; k < x.getCount() && l.size() < 64; k++) l.add(x.getItem()); return l;
     }
     /** The cell shut with him in it, worked from stand: its steps and their seconds. Null: rock his tools don't dig, water by it, a side with nothing to set a block against, too few blocks. */

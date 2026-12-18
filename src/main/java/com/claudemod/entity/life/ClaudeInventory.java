@@ -104,7 +104,7 @@ public final class ClaudeInventory {
         return find(s -> s.is(planks));
     }
 
-    private static Item planksFor(Item log) {
+    public static Item planksFor(Item log) {
         ResourceLocation id = BuiltInRegistries.ITEM.getKey(log);
         String path = id.getPath().replace("stripped_", "").replace("_log", "_planks").replace("_wood", "_planks")
                 .replace("_stem", "_planks").replace("_hyphae", "_planks");

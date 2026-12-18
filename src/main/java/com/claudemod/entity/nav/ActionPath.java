@@ -489,11 +489,13 @@ public final class ActionPath {
         return w >= 3 && w <= 7 ? w : 4;
     }
     /** Blocks he can put down to move on (a step, a tower, a bridge): plain stone or dirt (WorkGoal.scaffoldBlock's picks) and the wood past what he keeps back. The one count the planner and Decide.walkRefused use (audit 9). */
-    public static int moveBlocks(com.claudemod.entity.ClaudeEntity g) { return g.inventory.count(s -> s.is(net.minecraft.world.item.Items.DIRT) || s.is(net.minecraft.world.item.Items.GRASS_BLOCK) || s.is(net.minecraft.world.item.Items.COBBLESTONE)
+    public static int moveBlocks(com.claudemod.entity.ClaudeEntity g) { return g.inventory.count(ActionPath::moveBlock) + spareWood(g); } // (scaffoldBlock's tiers, the same list: stage 1283)
+    /** Rock or dirt he puts down and leaves or takes back without a thought: the blocks a player builds with for a while, ahead of any wood (WorkGoal.putPrice). */
+    public static boolean moveBlock(net.minecraft.world.item.ItemStack s) { return s.is(net.minecraft.world.item.Items.DIRT) || s.is(net.minecraft.world.item.Items.GRASS_BLOCK) || s.is(net.minecraft.world.item.Items.COBBLESTONE)
                     || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || s.is(net.minecraft.world.item.Items.ANDESITE) || s.is(net.minecraft.world.item.Items.DIORITE) || s.is(net.minecraft.world.item.Items.GRANITE)
                     || s.is(net.minecraft.world.item.Items.TUFF) || s.is(net.minecraft.world.item.Items.DEEPSLATE) || s.is(net.minecraft.world.item.Items.STONE) || s.is(net.minecraft.world.item.Items.CALCITE)
                     || s.is(net.minecraft.world.item.Items.NETHERRACK) || s.is(net.minecraft.world.item.Items.BLACKSTONE)
-                    || s.is(net.minecraft.world.item.Items.SOUL_SAND) || s.is(net.minecraft.world.item.Items.SOUL_SOIL) || s.is(net.minecraft.world.item.Items.BASALT) || s.is(net.minecraft.world.item.Items.SMOOTH_BASALT) || s.is(net.minecraft.world.item.Items.NETHER_WART_BLOCK) || s.is(net.minecraft.world.item.Items.WARPED_WART_BLOCK) || s.is(net.minecraft.world.item.Items.END_STONE)) + spareWood(g); } // (scaffoldBlock's tiers, the same list: stage 1283)
+                    || s.is(net.minecraft.world.item.Items.SOUL_SAND) || s.is(net.minecraft.world.item.Items.SOUL_SOIL) || s.is(net.minecraft.world.item.Items.BASALT) || s.is(net.minecraft.world.item.Items.SMOOTH_BASALT) || s.is(net.minecraft.world.item.Items.NETHER_WART_BLOCK) || s.is(net.minecraft.world.item.Items.WARPED_WART_BLOCK) || s.is(net.minecraft.world.item.Items.END_STONE); }
     /** Lava within a block of this cell (beside, under, over): lava sets wood there alight, so it burns away under him (death 77 11-10). */
     public static boolean byLava(net.minecraft.world.level.BlockGetter lv, BlockPos p) { for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true; return false; }
     /** Planks and logs past what he keeps back for tools and a table: what WorkGoal.scaffoldBlock towers on when nothing else is left. */

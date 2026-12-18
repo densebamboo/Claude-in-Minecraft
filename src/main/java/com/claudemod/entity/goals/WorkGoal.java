@@ -6718,6 +6718,33 @@ public class WorkGoal extends Goal {
         var plan = com.claudemod.entity.nav.ActionPath.plan(g, (ServerLevel) g.level(), g.blockPosition(), m.blockPosition(), w("fight.reach_blocks", 3.5) - 1, !scaffoldBlock().isEmpty(), 2000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount);
         reachMemo.put(m.getUUID(), new int[] {g.tickCount, plan != null ? 1 : 0}); return plan != null;
     }
+    /**
+     * recover_drops' hand-off: a mob carrying his things (worn or held), taken from his pile at pile; his: the stacks of his it carries.
+     * A mob's picked-up gear drops for sure when it dies (Mob.setGuaranteedDrop, drop chance 2.0), so killing it gets them back: priced as
+     * any fight (fleePriced), against leaving them (their worth, as recover_drops prices a pile). A piglin calls the others when hit:
+     * PiglinAi.wasHurtBy -> maybeRetaliate -> broadcastAngerTarget (1.21.1, lines 557-600 and 667) sends every adult piglin in its
+     * NEARBY_ADULT_PIGLINS (PiglinSpecificSensor, the living entities ~16 round it, no sight needed) after him. Fought among its friends,
+     * they come too; alone (none within 16 of it at the first hit), it is a fight with one. So: fight it now, with the ones it calls;
+     * wait for it alone (the fight with it alone, and the wait); or leave them. Queues the pick's task, returns its line ("" when he
+     * leaves them). Rehearsal s1-34fe pile B: a piglin at 106, 38, 81 wearing his diamond chestplate, leggings and helmet and his shield.
+     */
+    public String recoverFrom(net.minecraft.world.entity.Mob carrier, BlockPos pile, java.util.List<ItemStack> his) {
+        if (carrier == null || !carrier.isAlive() || his.isEmpty()) return "";
+        double worth = 0; for (var st : his) worth += com.claudemod.director.ClaudeLife.worthEach(st) * Math.max(1, st.getCount()); worth *= w("recovery.trip_s_per_point", 3);
+        java.util.List<net.minecraft.world.entity.Mob> friends = new java.util.ArrayList<>();
+        if (carrier instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin) for (var p : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.piglin.AbstractPiglin.class, carrier.getBoundingBox().inflate(w("recover.piglin_call_blocks", 16)), p -> p != carrier && p.isAlive() && p.isAdult())) friends.add(p);
+        boolean ug = underground(level(), g.blockPosition()); java.util.List<net.minecraft.world.entity.Mob> all = new java.util.ArrayList<>(friends); all.add(0, carrier);
+        fleePriced(carrier, all, ug, false); double now = pricedFightS, lone = now;
+        if (!friends.isEmpty()) { fleePriced(carrier, new java.util.ArrayList<>(java.util.List.of(carrier)), ug, false); lone = pricedFightS + w("recover.lone_wait_s", 60); }
+        String names = his.stream().map(st -> st.getHoverName().getString()).collect(java.util.stream.Collectors.joining(", "));
+        var fight = com.claudemod.entity.life.Decide.Option.of("fight it now", now, friends.isEmpty() ? "it alone" : friends.size() + " more come at the first hit (a piglin calls every adult piglin within 16 of it)");
+        var wait = friends.isEmpty() ? com.claudemod.entity.life.Decide.Option.out("wait for it alone", "it is alone already") : com.claudemod.entity.life.Decide.Option.of("wait for it alone", lone, "the fight with it alone, after a wait till none is within 16 of it");
+        var leave = com.claudemod.entity.life.Decide.Option.of("leave them", worth, "what they are worth to get again");
+        var pick = com.claudemod.entity.life.Decide.choose(g, "recover.fight", carrier.getType().getDescription().getString() + " " + (int) carrier.distanceTo(g) + " off carrying his " + names + " from his pile at " + pile.toShortString() + ", health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(fight, wait, leave));
+        if (pick == fight) { g.tasks.addFirst(new Task.Attack(carrier.getUUID(), 600)); return "fighting the " + carrier.getType().getDescription().getString() + " for my " + names; }
+        if (pick == wait) { g.tasks.addFirst(new Task.Wait(100, false)); return "waiting for the " + carrier.getType().getDescription().getString() + " with my " + names + " to be away from its friends"; }
+        return "";
+    }
     public String fleeOddsForTest(net.minecraft.world.entity.Entity foe) { boolean r = shouldFlee(foe, true); return (r ? "run" : "fight") + " | " + fightOdds + " | fight " + Math.round(pricedFightS) + " run " + Math.round(pricedRunS); } // (tests: the fight-or-run price on this foe)
     private boolean fleePriced(net.minecraft.world.entity.Entity foe, java.util.List<net.minecraft.world.entity.Mob> crowd, boolean underground, boolean say) {
         java.util.List<net.minecraft.world.entity.LivingEntity> them = new java.util.ArrayList<>(crowd);

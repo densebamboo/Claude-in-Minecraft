@@ -22,6 +22,7 @@ final class PathStages {
             case 2579: return st2579(stage, t, c, h, level, mock);
             case 2589: return st2589(stage, t, c, h, level, mock);
             case 2590: return st2590(stage, t, c, h, level, mock);
+            case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
             case 2604: return st2604(stage, t, c, h, level, mock);
@@ -410,6 +411,35 @@ final class PathStages {
         check(said.contains("4 on him") && hp >= 0, "setup: the four not priced together: " + how);
         check(said.contains("counted Witch"), "the witch killed last, her throws over the whole fight (~" + hp + " HP of hits): " + how);
         check(said.startsWith("fight"), "the fight with the witch first not priced under the run: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.Mob s2619S;
+    /** Stage 2619 (D2D 12-17, rehearsal s1-171a on 171abadc, wip/reh-s1-171a.log 18:12:20-18:12:53, on the land at night: "fight.flee (Stray (Stray 4 (asked for)), health 15, armor 6): fight ~284 s (3 swings, ~8 HP of hits); run ~79 s (~3 HP getting away (~3 of it arrows on the way out of their sight), then the fight at full health): run". Each hide was seen again 1-2 s after he got there ("the Stray 6 off sees him again at 465, 65, -243 (hide 1 in a row seen again)"), an arrow with it: a stray walks to a target it can't see, its bow drawn, so a hide heals him only for its walk round. Three hides, 9 arrows, 20 -> 0. Here: the same stray 4 off (noAi, on him), a wall beside him that breaks its sight a step away, 15 HP, armor 6, a diamond sword and the live kit (3 diamonds, an iron pick, a bow, one cooked cod), fed, its saturation spent on the run in, at night: the run is priced as the fight it comes back to, and he fights. */
+    static boolean st2619(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57600, 80, 49800);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2619S != null) s2619S.discard(); s2619S = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> m != s2619S)) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            for (int z = -8; z <= -1; z++) for (int y = 0; y <= 2; y++) level.setBlock(o.offset(1, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); // (a wall between him and the stray, its end by his row: a step north and he's behind it, as the live run's ~3 HP of arrows on the way out of its sight)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(18000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight();
+            c.getInventory().clearContent(); // (armor slots too: before the chestplate goes on)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); // (armor 6, no shield, as live)
+            c.getInventory().items.set(0, new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.COOKED_COD)); c.getInventory().selected = 0; for (var it : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.LAPIS_LAZULI, 8), new ItemStack(Items.TORCH, 14), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.COBBLESTONE, 25), new ItemStack(Items.COBBLED_DEEPSLATE, 24), new ItemStack(Items.DIRT, 5), new ItemStack(Items.PUFFERFISH), new ItemStack(Items.ROTTEN_FLESH, 9), new ItemStack(Items.SPIDER_EYE)}) c.getInventory().add(it); // (his kit at 18:12:20 as the death kit lists it: his death is priced with what it loses)
+            return true; }
+        if (t[0] > 10 && t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); }
+        if (t[0] == 30) { var m = (net.minecraft.world.entity.Mob) net.minecraft.world.entity.EntityType.STRAY.create(level); m.moveTo(o.getX() + 4.5, o.getY(), o.getZ() + 0.5, 90, 0); m.setNoAi(true); m.setPersistenceRequired(); m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); level.addFreshEntity(m); m.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, m); s2619S = m;
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < 32) { if (s2619S != null) com.claudemod.entity.life.Perception.noteHeardTest(c, s2619S); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.setDeltaMovement(0, c.getDeltaMovement().y, 0); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; } // (held on his spot till the price: at night a hold digs in)
+        c.setHealth(15); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0f); int armor = c.getArmorValue(); String said = c.work.fleeOddsForTest(s2619S); double[] arrows = c.work.runArrowsForTest(java.util.List.of(s2619S));
+        String how = String.format("a stray 4 off on him, a wall a step off to break its sight (~%.1f HP of arrows on the way out of it), 15 HP, armor 6, a diamond sword and the live kit, night: ", arrows[0]) + said;
+        if (s2619S != null) s2619S.discard(); s2619S = null; c.work.forgetFight(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(said.contains("Stray: fight") && armor == 6, "setup: the stray alone at armor 6 not priced (armor " + armor + "): " + how);
+        check(said.startsWith("fight"), "ran from a lone stray 4 off, as if a hide out of its sight heals him for the fight after: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2609Z, s2609C; private static int s2609Fled, s2609From;

@@ -63,6 +63,10 @@ final class HouseStages {
             case 2250: return st2250(stage, t, c, h, level, mock);
             case 2251: return st2251(stage, t, c, h, level, mock);
             case 2252: return st2252(stage, t, c, h, level, mock);
+            case 2253: return st2253(stage, t, c, h, level, mock);
+            case 2254: return st2254(stage, t, c, h, level, mock);
+            case 2255: return st2255(stage, t, c, h, level, mock);
+            case 2256: return st2256(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -308,6 +312,120 @@ final class HouseStages {
         if (t[0] % 5 != 0) return true;
         if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
+    // ---- stages 2255, 2256 (rehearsal s1-fdc4 12-18, Day to Day's pricing of his yard) ----
+    private static final java.util.List<BlockPos> s2255Far = new java.util.ArrayList<>(), s2255Door = new java.util.ArrayList<>(); private static int s2255Ex, s2255T0;
+    /** Stage 2255 (rehearsal s1-fdc4 on fdc46b48 12-18 and Day to Day 12-18: his door's way stays usable throughout, his old craters wait for home on a timed run): 2254's house, 60 old crater cells 5-9 off it and a step of his plan waiting, the dragon run, and a hole 2 deep in front of his door. The hole in his door's way filled, dirt at its face, before he's off; the craters left for home; off within 60 s. */
+    static boolean st2255(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50500, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2255Ex = b[2]; int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = z0 - 3; z <= z0 + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); }
+            var cr = com.claudemod.director.BaseYard.craters(c); cr.clear(); s2255Far.clear(); s2255Door.clear(); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = b[0] - 9; x <= b[0] - 5; x++) for (int z = z0 - 5; z <= z0 + 0; z++) for (int dy = 0; dy >= -1; dy--) { BlockPos q = new BlockPos(x, gy + dy, z); cr.put(q.immutable(), dy == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2255Far.add(q.immutable()); }
+            BlockPos front = hb.doorCell().relative(hb.facing).atY(gy); for (int dy = 0; dy >= -1; dy--) { BlockPos q = front.below(-dy); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2255Door.add(q.immutable()); } // (a hole 2 deep in front of his door, World 21's pit cell)
+            BlockPos chest = null; for (BlockPos q : hb.chestCells()) if (level.getBlockState(q).is(Blocks.CHEST)) { chest = q; break; }
+            if (chest != null && level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.clearContent(); box.setItem(0, new ItemStack(Items.DIRT, 64)); com.claudemod.entity.life.ChestLedger.look(c, level, chest); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 4)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("obtain", "cooked_salmon", 4)); // (his run's food, waiting behind his walk)
+            c.teleportTo(level, b[2] + 5.5, o.getY(), z0 + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), z0), 1.5)); s2255T0 = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2255: {}, a hole 2 deep in front of his door at {}, 60 old crater cells off his west side, the dragon run, a step waiting", hb, front.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2255Far.isEmpty() || t[0] % 5 != 0) return true;
+        int far = 0; for (BlockPos q : s2255Far) if (!level.getBlockState(q).canBeReplaced()) far++;
+        if (c.getBlockX() >= s2255Ex + 20) { c.skillQueue.clear();
+            for (BlockPos q : s2255Door) if (level.getBlockState(q).canBeReplaced()) { check(false, "off with the hole in his door's way open at " + q.toShortString() + " (" + far + " of the 60 crater cells filled)"); return true; }
+            var face = level.getBlockState(s2255Door.get(0)); if (!face.is(net.minecraft.tags.BlockTags.DIRT)) { check(false, face.getBlock().getName().getString() + " at the face in front of his door"); return true; }
+            if (far > 0) { check(false, "off with " + far + " of his yard's 60 old crater cells filled first, his run's food step put off for them (the craters wait for home on a timed run with a step waiting; his door's way goes now)"); return true; }
+            pass(stage, t, "his door's way filled, dirt at its face, " + far + " of his yard's 60 old crater cells filled, off in " + (t[0] - s2255T0) / 20 + " s"); return true; }
+        if (t[0] - s2255T0 > 20 * 60) { c.skillQueue.clear(); check(false, "60 s and not off: " + far + " of the 60 crater cells filled so far, the hole in his door's way " + (level.getBlockState(s2255Door.get(0)).canBeReplaced() ? "open" : "filled") + "; tasks " + c.tasks.size() + ", now " + c.currentTask); }
+        return true;
+    }
+    private static final java.util.List<BlockPos> s2256Cells = new java.util.ArrayList<>(); private static int s2256T0;
+    /** Stage 2256 (Day to Day 12-18: "make sure 'when he's back' really happens"; in the rehearsals 12-16..12-18 his yard's tidy never once ran, its one look every 30 s finding his queue full): his house, 20 old crater cells 5-8 off it on his list, no pile of his anywhere, him home by day with dirt and a step of his plan waiting that keeps him home (sticks to craft). His yard's turn comes at the step's start: the craters filled. */
+    static boolean st2256(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50600, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            var cr = com.claudemod.director.BaseYard.craters(c); cr.clear(); s2256Cells.clear(); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = b[0] - 8; x <= b[0] - 5; x++) for (int z = z0 - 2; z <= z0 + 2; z++) { BlockPos q = new BlockPos(x, gy, z); cr.put(q.immutable(), Blocks.GRASS_BLOCK.defaultBlockState()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2256Cells.add(q.immutable()); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear(); level.setDayTime(1000);
+            c.teleportTo(level, b[2] + 2.5, o.getY(), z0 + 0.5, 90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4)); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "stick", 4)); s2256T0 = t[0]; // (a step that keeps him home: his yard's craters 5-8 out are no look of his on leaving)
+            return true;
+        }
+        if (t[0] < 12 || s2256Cells.isEmpty() || t[0] % 5 != 0) return true;
+        int open = 0; for (BlockPos q : s2256Cells) if (level.getBlockState(q).canBeReplaced()) open++;
+        if (open == 0) { c.skillQueue.clear(); pass(stage, t, "home, his piles settled: his yard's craters filled before his step (" + (t[0] - s2256T0) / 20 + " s)"); return true; }
+        if (t[0] - s2256T0 > 20 * 45) { c.skillQueue.clear(); check(false, "45 s home with no pile of his and his yard's tidy never had its turn: " + open + " of the 20 crater cells open, his step " + c.lastStep + ", tasks " + c.tasks.size() + ", now " + c.currentTask); }
+        return true;
+    }
+
+    // ---- stages 2253, 2254 (rehearsal s1-fdc4 12-18) ----
+    private static BlockPos s2253Top; private static int s2253Ex, s2253Off;
+    /** Stage 2253 (rehearsal s1-fdc4 on fdc46b48 12-18, 11:58:57-12:04:47: his yard's fill put a cell with no face to set it against; doPlace's column up from the floor put the cells under it, queued by doPlace, and his ledger booked them "scaffold" and "bridge"; on his way out it took them back up through the fill's face, the fill put the face back, round and round at 395, 68, -249, 396, 68, -250 and 378, 67, -252): stage 2239's hole through his yard's crust over a hollow, its floor's snow. Its column filled from the floor is his yard's ground: none of it on his ledger, none of it dug back out after he's off. */
+    static boolean st2253(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50300, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2253Ex = b[2]; int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = z0 - 3; z <= z0 + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); }
+            for (int x = b[0] - 6; x <= b[0]; x++) for (int z = z0 - 4; z <= z0 + 4; z++) for (int y = gy - 2; y <= gy; y++) { BlockPos q = new BlockPos(x, y, z); if (hb.touches(q)) continue; boolean room = x >= b[0] - 4 && x <= b[0] - 1 && Math.abs(z - z0) <= 2 && y < gy; level.setBlock(q, room ? Blocks.AIR.defaultBlockState() : y == gy ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState(), 2 | 16); }
+            s2253Top = new BlockPos(b[0] - 2, gy, z0); level.setBlock(s2253Top, Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(s2253Top.below(2), Blocks.SNOW.defaultBlockState(), 2 | 16);
+            com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.director.BaseYard.craters(c).clear();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIRT, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.teleportTo(level, b[2] + 5.5, o.getY(), z0 + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), z0), 1.5)); s2253Off = -1;
+            return true;
+        }
+        if (t[0] < 12 || s2253Top == null || t[0] % 5 != 0) return true;
+        if (c.getBlockX() >= s2253Ex + 20 && s2253Off < 0) s2253Off = t[0];
+        if ((s2253Off < 0 || t[0] - s2253Off < 20 * 5) && t[0] < 20 * 120) return true; // (5 s on his way: his ledger's take-up on leaving has had its go)
+        for (int k = 0; k <= 2; k++) { BlockPos q = s2253Top.below(k); var st0 = level.getBlockState(q);
+            if (com.claudemod.entity.life.TempLedger.has(c, q)) { check(false, "his yard's fill under its face at " + q.toShortString() + " on his ledger (" + com.claudemod.entity.life.TempLedger.entry(c, q).why + ")"); return true; }
+            if (st0.canBeReplaced()) { check(false, "the hole's cell at " + q.toShortString() + " open after he's off (" + (s2253Off < 0 ? "not off in 120 s" : "off") + ", him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + ")"); return true; } }
+        pass(stage, t, "the hole through his yard's crust filled from its floor, none of it on his ledger or dug back out (" + t[0] + " ticks)"); return true;
+    }
+    private static final java.util.List<BlockPos> s2254Far = new java.util.ArrayList<>(); private static int s2254Ex, s2254T0;
+    /** Stage 2254 (rehearsal s1-fdc4 on fdc46b48 12-18, 11:56:56-12:06: "fill them now ~248 s (137 hole cell(s) by his house ...)", his old craters out in his yard with the holes by his door, 10 min of fill in rounds of 48 at ~1.75 s a cell, "step: -" throughout, his run's food never fished): his house, 60 open crater cells 5-9 off it on his list, dirt in his chest, the dragon run, a step of his plan waiting, his walk off. Priced at the fill's real rate and the step it puts off: off within 90 s, the craters out in his yard left for a calm moment home. */
+    static boolean st2254(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50400, 140, 41000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int[] b = hb.box(); s2254Ex = b[2]; int gy = o.getY() - 1, z0 = (b[1] + b[3]) / 2;
+            for (int x = o.getX() + 31; x <= b[2] + 36; x++) for (int z = z0 - 3; z <= z0 + 3; z++) { level.setBlock(new BlockPos(x, gy, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16); for (int y = gy - 3; y < gy; y++) level.setBlock(new BlockPos(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); for (int y = gy + 1; y <= gy + 4; y++) level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16); }
+            var cr = com.claudemod.director.BaseYard.craters(c); cr.clear(); s2254Far.clear(); com.claudemod.entity.life.TempLedger.reset(c);
+            for (int x = b[0] - 9; x <= b[0] - 5; x++) for (int z = z0 - 5; z <= z0 + 0; z++) for (int dy = 0; dy >= -1; dy--) { BlockPos q = new BlockPos(x, gy + dy, z); cr.put(q.immutable(), dy == 0 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState()); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); s2254Far.add(q.immutable()); } // (his old craters out in his yard: 60 cells on his list)
+            BlockPos chest = null; for (BlockPos q : hb.chestCells()) if (level.getBlockState(q).is(Blocks.CHEST)) { chest = q; break; }
+            if (chest != null && level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.clearContent(); box.setItem(0, new ItemStack(Items.DIRT, 64)); com.claudemod.entity.life.ChestLedger.look(c, level, chest); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.attempts.clear();
+            c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("obtain", "cooked_salmon", 4)); // (his run's food, waiting behind his walk)
+            c.teleportTo(level, b[2] + 5.5, o.getY(), z0 + 0.5, -90f, 10f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.tasks.clear(); c.tasks.add(new Task.GoTo(new BlockPos(b[2] + 34, o.getY(), z0), 1.5)); s2254T0 = t[0];
+            return true;
+        }
+        if (t[0] < 12 || s2254Far.isEmpty() || t[0] % 5 != 0) return true;
+        int filled = 0; for (BlockPos q : s2254Far) if (!level.getBlockState(q).canBeReplaced()) filled++;
+        if (c.getBlockX() >= s2254Ex + 20) { c.skillQueue.clear(); pass(stage, t, "off in " + (t[0] - s2254T0) / 20 + " s, " + filled + " of his yard's 60 crater cells filled first"); return true; }
+        if (t[0] - s2254T0 > 20 * 90) { c.skillQueue.clear(); check(false, "90 s and not off: " + filled + " of his yard's 60 crater cells filled so far, his run's food step waiting; tasks " + c.tasks.size() + ", now " + c.currentTask); }
         return true;
     }
 

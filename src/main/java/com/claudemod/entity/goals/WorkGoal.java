@@ -5372,6 +5372,7 @@ public class WorkGoal extends Goal {
                       if (inCell != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] nothing to set {} against at {}: a column up to it from {} would fill his pocket's own cell at {}; left out, its walls go up from inside (WorkGoal.doPlace)", itemName(new ItemStack(t.item())), pos.toShortString(), b.toShortString(), inCell.toShortString()); g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.PLACE, pos, g.tickCount, null, com.claudemod.entity.life.Attempts.Reason.NO_FACE, "a column through his pocket's cell"); return exit("the column through his pocket cell (doPlace)"); } }
                     g.tasks.addFirst(t);
                     for (BlockPos q = b; q.getY() < pos.getY(); q = q.above()) g.tasks.addFirst(new Task.Place(q.immutable(), t.item())); // (lowest first)
+                    if (com.claudemod.entity.ClaudeEntity.originOf(t).startsWith("BaseYard.fill")) for (BlockPos q = b; q.getY() < pos.getY(); q = q.above()) com.claudemod.director.BaseYard.markFill(g, q); // (under a put of his yard's fill: its column is that fill, never his ledger's scaffold to take back up through its face; rehearsal s1-fdc4 11:58:57, 396, 67, -249 booked scaffold, dug back out through the face, round and round; stage 2253)
                     return exit("doPlace line 2674");
                 }
             }

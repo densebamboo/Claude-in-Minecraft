@@ -10871,7 +10871,7 @@ public final class ClaudeBodyTest {
             case 2168: return st2168(stage, t, c, h, level, mock);
             case 2169: return st2169(stage, t, c, h, level, mock);
             case 2170: return st2170(stage, t, c, h, level, mock);
-            case 2166: case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: case 2178: case 2179: case 2184: case 2185: case 2186: case 2187: case 2188: case 2189: case 2193: case 2196: case 2197: case 2198: case 2199: case 2210: case 2211: case 2212: case 2213: case 2214: case 2215: case 2216: case 2217: case 2218: case 2219: case 2226: case 2227: case 2228: case 2229: case 2230: case 2231: case 2232: case 2233: case 2234: case 2235: case 2236: case 2237: case 2238: case 2239: case 2246: case 2247: case 2248: case 2249: case 2250: case 2251: case 2252: case 2659: case 2660: case 2661: case 2671: case 2675: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2166: case 2171: case 2172: case 2173: case 2174: case 2175: case 2176: case 2177: case 2178: case 2179: case 2184: case 2185: case 2186: case 2187: case 2188: case 2189: case 2193: case 2196: case 2197: case 2198: case 2199: case 2210: case 2211: case 2212: case 2213: case 2214: case 2215: case 2216: case 2217: case 2218: case 2219: case 2226: case 2227: case 2228: case 2229: case 2230: case 2231: case 2232: case 2233: case 2234: case 2235: case 2236: case 2237: case 2238: case 2239: case 2246: case 2247: case 2248: case 2249: case 2250: case 2251: case 2252: case 2253: case 2254: case 2255: case 2256: case 2659: case 2660: case 2661: case 2671: case 2675: return HouseStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2165: return st2165(stage, t, c, h, level, mock);
             case 1991: return st1991(stage, t, c, h, level, mock);
             case 1198: return st1198(stage, t, c, h, level, mock);
@@ -48188,7 +48188,7 @@ public final class ClaudeBodyTest {
             s2320Set = t[0];
         }
         if (s2320Set == 0) return true;
-        if (t[0] == s2320Set + 20) { // the job's take-down, as WatchBuild.verify queues it: his scaffold top down, then the pickup
+        if (t[0] == s2320Set) { /* the job's take-down, as WatchBuild.verify queues it: his scaffold top down, then the pickup; in the tick it's set (20 ticks on, his ledger's idle tidy every 5 s of his clock could take the pillar down first and this clear wiped its Pillar mid-way: a range's phase, red in 2317-2321 and 2319-2321 12-18) */
             check(com.claudemod.entity.life.TempLedger.has(c, col.above(19)) && com.claudemod.entity.life.TempLedger.has(c, col), "setup: his pillar isn't on his ledger");
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
             for (int y = 19; y >= 0; y--) { c.attempts.of(com.claudemod.entity.life.Attempts.Kind.BREAK).remove(col.above(y)); c.tasks.add(new Task.Break(col.above(y))); }

@@ -47,7 +47,7 @@ final class KitPlugStages {
             case 2668: return st2668(stage, t, c, h, level, mock);
             case 2673: return st2673(stage, t, c, h, level, mock);
             case 2672: return st2672(stage, t, c, h, level, mock);
-            case 2674: return st2674(stage, t, c, h, level, mock);
+            case 2677: return st2677(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -968,8 +968,8 @@ final class KitPlugStages {
         }
         return true;
     }
-    /** Stage 2674 (rehearsal s1-fdc4 12:09:59-12:11:39 on fdc46b48: "kit.food ...: fish with a rod ~676 s (7 fish ...)" priced with dusk ~2 min off, as if all of it were day; 100 s on "fish with a rod out (it's night ...; the hunt waits for first light)", and its own steps, logs 76 off up top for the rod, ran in the dark). Stage 1908's pond and rod: the rod's price at dusk ~90 s off counts its part after dark at the night's price, dearer than the same at mid-morning. */
-    private static boolean st2674(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+    /** Stage 2677 (rehearsal s1-fdc4 12:09:59-12:11:39 on fdc46b48: "kit.food ...: fish with a rod ~676 s (7 fish ...)" priced with dusk ~2 min off, as if all of it were day; 100 s on "fish with a rod out (it's night ...; the hunt waits for first light)", and its own steps, logs 76 off up top for the rod, ran in the dark). Stage 1908's pond and rod: the rod's price at dusk ~90 s off counts its part after dark at the night's price, dearer than the same at mid-morning. */
+    private static boolean st2677(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); ClaudeBodyTest.flatBox(h); }
         if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 10) {

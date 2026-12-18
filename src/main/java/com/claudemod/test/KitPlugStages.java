@@ -39,7 +39,7 @@ final class KitPlugStages {
             case 2637: return st2637(stage, t, c, h, level, mock);
             case 2636: return st2636(stage, t, c, h, level, mock);
             case 2651: return st2651(stage, t, c, h, level, mock);
-            case 2653: return st2653(stage, t, c, h, level, mock);
+            case 2653: case 2656: return st2653(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
             case 2648: return st2648(stage, t, c, h, level, mock);
             case 2644: return st2644(stage, t, c, h, level, mock);
@@ -390,6 +390,7 @@ final class KitPlugStages {
             java.util.List<net.minecraft.world.entity.item.ItemEntity> pile = new java.util.ArrayList<>();
             for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.STICK, Items.BOW}) pile.add(new net.minecraft.world.entity.item.ItemEntity(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, new ItemStack(it)));
             pile.add(new net.minecraft.world.entity.item.ItemEntity(level, cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            if (stage[0] == 2656) for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.NETHERRACK, Items.DIRT}) pile.add(new net.minecraft.world.entity.item.ItemEntity(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 14.5, new ItemStack(it, 64))); // (2656: its junk 14 down the other way, as pile C's below its spot: not worth his walk with 32 cobble on him)
             for (var e : pile) { e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(40); level.addFreshEntity(e); } com.claudemod.entity.life.DeathLog.died(c, level, spot, pile); // (his pile lying as he comes to it: its spot's things there when his run is planned)
             return true;
         }
@@ -397,14 +398,16 @@ final class KitPlugStages {
         var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.isEmpty() ? null : dl.get(dl.size() - 1); boolean got = c.getInventory().countItem(Items.DIAMOND_CHESTPLATE) > 0, lying = !level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(cp).inflate(3), i -> i.getItem().is(Items.DIAMOND_CHESTPLATE)).isEmpty();
         if (d != null && d.status.equals("collected") && lying) { s2653Said = d.status + " with the chestplate still lying"; }
         if (t[0] < 20 + 20 * 40 && !got) return true;
+        if (stage[0] == 2656) { if (s2656Got < 0) s2656Got = t[0]; if (t[0] < s2656Got + 20 * 15 && !(d != null && d.status.equals("collected"))) return true; } // (2656: the pile's line once he's done there)
         String st = d == null ? "no pile" : d.status, said = s2653Said;
         level.setBlock(lava, Blocks.STONE.defaultBlockState(), 3); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
         c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c); s2653Said = null;
+        if (stage[0] == 2656) { s2656Got = -1; check(st.equals("collected"), "his pile's valuables all taken, only its netherrack and dirt lying 14 off its spot: it reads \"" + st + "\", not collected"); pass(stage, t, "the pile " + st); return true; }
         check(said == null, "his pile read \"" + said + "\" 14 off its spot");
         check(got, "his pile's diamond chestplate 14 off its spot by the lava, not gone for in 40 s (pile " + st + ")");
         pass(stage, t, "the chestplate taken, the pile " + st); return true;
     }
-    private static String s2653Said;
+    private static String s2653Said; private static int s2656Got = -1;
     /** Stage 2651 (rehearsal s1-1ede 05:37 on 1edee0d7: at pile B he took its crimson_stem 38, netherrack 64 and the rest, 2 free at pile C, where "not going for ... no room for it in his pack"). At a pile with another pending: its valuables first, its junk only with room to spare for the valuables still lying in his piles. */
     private static boolean st2651(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 6)), pc = me.offset(10, 0, 0);

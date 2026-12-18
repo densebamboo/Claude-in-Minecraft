@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -98,6 +99,7 @@ public final class DeathLog {
             if (!lost.isEmpty() && g.blockPosition().distSqr(d.at) <= 24 * 24) { String there = whatOf(lost); if (!there.equals(d.what) && worthS(there) < worthS(d.what)) { ClaudeMod.LOGGER.info("[Claude deaths] his pile at {}: what lies there now is {}, his record had {}: the record is what lies there (DeathLog.tick)", d.at.toShortString(), there, d.what); d.what = there; save(g); } } // (by it, he sees what's left: a record that still lists what's gone priced the pile ~4074 s against ~615 s of what lay there, rehearsal r6f-1 14:16, stage 2474)
             int left = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).size() + (int) itemsOf(g, level, d).stream().filter(i -> !new AABB(d.at).inflate(8).contains(i.position())).count(); // (a pile is its items wherever they lie: one fallen 16 under the spot left the line "collected" with his diamond chestplate still down there, rehearsal s1-1ede pile C; stage 2653)
             if (left == 0 && mobTook(d)) d.status = takenSaid(d); else if (d.loadedTicks >= 6000 + 200 && mobTook(d)) d.status = takenSaid(d); else
+            if (left > 0 && Arrays.stream(d.took.split(", ")).anyMatch(s -> !s.isEmpty() && worthTrip(s.split(" ")[0])) && lost.stream().noneMatch(i -> worthTrip(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath()))) d.status = "collected"; else // (every valuable of it taken, only its junk lying off its spot: collected, not "abandoned: looked: worth ~0" re-priced every 5 s, rehearsal s1-2a37 pile C 06:55; stage 2656)
             if (left == 0) d.status = !d.took.isEmpty() ? "collected" /* (he took off it what he came for, the rest gone after: every valuable of pile B picked up, then its junk despawned and it read "gone (none of it picked up)", rehearsal s1-5c1c 13:46:20; stage 2598) */ : d.what.equals("nothing left") ? "gone (none of it picked up)" /* (every stack on its list left the world unpicked, onLeave: 36 despawned 12-17 off him, then "collected (300 s loaded)" as he stood on the spot 2 s on, counted run 1 12-16 21:37:19; stage 2538) */ : near || d.wasNear ? "collected" : d.loadedTicks >= 6000 ? "gone (despawned)" : "gone (nothing left there)";
             else if (d.loadedTicks >= 6000 + 200) d.status = !d.took.isEmpty() && worthS(d.took) >= worthS(whatOf(lost)) ? "collected" : "gone (despawned)"; // (what he came for taken, the junk left lying when its clock ran out: collected, not gone; pile B's diamond set taken and its line "gone (despawned)", rehearsal s1-2812 15:47:48; stage 2607)
             d.wasNear = near;

@@ -11454,6 +11454,7 @@ public final class ClaudeBodyTest {
             case 2590: return PathStages.run(stage, t, c, h, level, mock);
             case 2609: return PathStages.run(stage, t, c, h, level, mock);
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
+            case 2632: return PathStages.run(stage, t, c, h, level, mock);
             case 2627: return PathStages.run(stage, t, c, h, level, mock);
             case 2623: return PathStages.run(stage, t, c, h, level, mock);
             case 2624: return PathStages.run(stage, t, c, h, level, mock);

@@ -25,6 +25,7 @@ final class PathStages {
             case 2623: return st2623(stage, t, c, h, level, mock);
             case 2624: return st2624(stage, t, c, h, level, mock);
             case 2627: return st2627(stage, t, c, h, level, mock);
+            case 2632: return st2632(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
             case 2609: return st2609(stage, t, c, h, level, mock);
             case 2605: return st2605(stage, t, c, h, level, mock);
@@ -489,6 +490,28 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(said.contains("6 on him"), "setup: the six not priced together: " + how);
         check(!said.startsWith("fight"), "took on five creepers and a zombie at his shield's record for every creeper: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2632 (D2D 12-17, rehearsal s1-34fe on 34fedb18, wip/reh-s1-34fe.log 22:52:49 at 487, 68, -241: "dusk (tick 11750, the first spawns in 71 s, 0 hostile(s) known, armor 6): carry on out here ~2404 s (513 s of the night out under the sky ...); his lit mine 106 off ~18 s; a hole here ~555 s: ... his lit mine", his step enter_portal by his way down ~90 off, 18 s of walking before the spawns; he walked 106 back). Here: dusk at the same tick, armor 6, the live kit, his step enter_portal and its walk queued ~100 off over open ground: carrying on is priced by the walk's time after dark (none), not the whole night, and it wins over a hole here. */
+    static boolean st2632(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(59600, 80, 51800);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, (q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.work.forgetFight(); c.getInventory().clearContent();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_AXE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COOKED_COD, 4), new ItemStack(Items.SPRUCE_LOG, 35), new ItemStack(Items.COBBLESTONE, 28), new ItemStack(Items.TORCH, 14)}) c.getInventory().add(it); /* (armor 6 and the live kit) */
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] < 12) return true;
+        level.setDayTime(11750); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.lastStep = new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(90, 0, 40), 2.0)); /* (his step and its walk off, ~100 over the land) */
+        java.util.List<String> said = new java.util.ArrayList<>(); Object[] pick = com.claudemod.entity.life.Decide.nightSpot(c, level, 11750, said, false);
+        String how = "dusk at tick 11750, armor 6, his step enter_portal and its walk ~100 off: " + String.join("; ", said) + ": " + pick[0];
+        c.tasks.clear(); c.lastStep = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -1, -14), o.offset(14, 4, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level);
+        check(String.join("; ", said).contains("carry on out here ~"), "setup: carrying on not priced: " + how);
+        check("carry on out here".equals(pick[0]), "a walk of ~18 s before the spawns priced as the whole night out: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2619S;

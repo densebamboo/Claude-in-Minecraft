@@ -47,6 +47,7 @@ final class KitPlugStages {
             case 2668: return st2668(stage, t, c, h, level, mock);
             case 2673: return st2673(stage, t, c, h, level, mock);
             case 2672: return st2672(stage, t, c, h, level, mock);
+            case 2674: return st2674(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -964,6 +965,31 @@ final class KitPlugStages {
             c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.Watchdog.reset(c);
             check(!walk, "his walk to his portal written off (rung " + 2 + "), enter_portal queued it again: " + r);
             pass(stage, t, "the walk to his portal written off: " + r); return true;
+        }
+        return true;
+    }
+    /** Stage 2674 (rehearsal s1-fdc4 12:09:59-12:11:39 on fdc46b48: "kit.food ...: fish with a rod ~676 s (7 fish ...)" priced with dusk ~2 min off, as if all of it were day; 100 s on "fish with a rod out (it's night ...; the hunt waits for first light)", and its own steps, logs 76 off up top for the rod, ran in the dark). Stage 1908's pond and rod: the rod's price at dusk ~90 s off counts its part after dark at the night's price, dearer than the same at mid-morning. */
+    private static boolean st2674(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); ClaudeBodyTest.flatBox(h); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 2); // a pond, one deep
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); // (a few fish short: a job of a minute or two, all of it by day mid-morning)
+            BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.attempts.counters.put("searchT", 20 * 360); // (his search for animals empty already)
+        }
+        if (t[0] > 10 && t[0] < 70) { c.tasks.clear(); c.skillQueue.clear(); level.setDayTime(3000); }
+        if (t[0] == 70) {
+            var rod = java.util.regex.Pattern.compile("fish with a rod ~(\\d+) s");
+            level.setDayTime(3000); com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String day = com.claudemod.director.Kit.foodSaidTest(c); var md = rod.matcher(day); int dayS = md.find() ? Integer.parseInt(md.group(1)) : -1;
+            level.setDayTime(13188 - 20 * 90); com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String dusk = com.claudemod.director.Kit.foodSaidTest(c); var mk = rod.matcher(dusk); int duskS = mk.find() ? Integer.parseInt(mk.group(1)) : -1;
+            level.setDayTime(6000); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close"); com.claudemod.director.Kit.forgetFoodAsk(c);
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.DIRT.defaultBlockState(), 2);
+            check(dayS > 90 && dayS < 400, "set up: the rod priced mid-morning, a job longer than the 90 s to dusk, all by day: " + day);
+            check(duskS > dayS, "the rod's ~" + dayS + " s job priced with dusk 90 s off at ~" + duskS + " s, as if all of it were day (" + dusk + ")");
+            pass(stage, t, "the rod ~" + dayS + " s mid-morning, ~" + duskS + " s with dusk 90 s off");
         }
         return true;
     }

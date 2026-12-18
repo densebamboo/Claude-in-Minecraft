@@ -7493,12 +7493,15 @@ public final class ClaudeLife {
      */
     public static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) { return nightOutS(g, level, at, outS, true, false); }
     static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job) {
-        { long tod9 = level.getDayTime() % 24000; if ((tod9 < 12500 || tod9 > 23500) && !level.isThundering()) return 0; }
-        if (nightGearNo(g, level, at, herePasses, job) == null) return 0;
-        long tod = level.getDayTime() % 24000;
+        long tod = level.getDayTime() % 24000, dark = com.claudemod.entity.life.Decide.darkAt(level, tod);
         double tripS = outS >= 0 ? outS : 2 * Math.sqrt(at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30);
-        double hp = com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesOn(g, level, at, tripS));
-        return com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp())) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
+        boolean day = (tod < 12500 || tod > 23500) && !level.isThundering(), intoDark = day && tod < dark && tod + tripS * 20 > dark; // (begun by day, its end after dark: that part at the night's price; "fish with a rod ~676 s" priced with dusk ~2 min off as all day, out at night 100 s on and its logs fetched up top in the dark, rehearsal s1-fdc4 12:09:59; stage 2674)
+        if (day && !intoDark) return 0;
+        if (nightGearNo(g, level, at, herePasses, job) == null) return 0;
+        double hp = intoDark ? com.claudemod.entity.life.Decide.danger(g, level, dark, tripS - (dark - tod) / 20.0, 0) : com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesOn(g, level, at, tripS));
+        double go = com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp())) + com.claudemod.entity.life.Decide.creeperTailS(g, hp);
+        if (intoDark) { double toDawn = (23460 - tod) / 20.0; return Math.min(go, (23460 - dark) / 20.0 * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileGoneByDawnS(g, level, toDawn)); } // (its dark part on through the dark, or waited out till first light: night.out's two prices, the cheaper)
+        return go; // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
     }
     /** recover_drops' hold for a pile whose run is priced at first light (DeathLog.waitsForLight): under cover first, then waits there till dawn; null: no hold. Rehearsal 19:25 12-07: that run went out at once, naked, 35 s before dawn, and died to the night 36 s in; stage 1948. */
     static String lightHold(ClaudeEntity g, ServerLevel level, Skills.Step st, com.claudemod.entity.life.DeathLog.Death dn) {

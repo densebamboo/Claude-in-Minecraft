@@ -39,6 +39,7 @@ final class KitPlugStages {
             case 2637: return st2637(stage, t, c, h, level, mock);
             case 2636: return st2636(stage, t, c, h, level, mock);
             case 2651: return st2651(stage, t, c, h, level, mock);
+            case 2653: return st2653(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
             case 2648: return st2648(stage, t, c, h, level, mock);
             case 2644: return st2644(stage, t, c, h, level, mock);
@@ -376,6 +377,34 @@ final class KitPlugStages {
         pass(stage, t, "dug out of the gravel, lowest " + low); return true;
     }
     private static float s2644Low = 20;
+    /** Stage 2653 (World 21's start save: pile C's diamond chestplate mid-fall at 85.4, 47.7, 45.5 from the pile's spot at 89, 51, 47, to come to rest at 83, 35, 44 on nylium over lava, 16 under the spot; the pile read "collected" with it down there, rehearsals s1-ea95 to s1-1ede). His pile's chestplate gone down the slope from its spot, lava beside it: still his pile, gone for, and the pile not "collected" till it's in his pack. */
+    private static boolean st2653(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 1)), spot = me.offset(-3, 0, 0), cp = spot.offset(14, 0, 13), lava = cp.offset(-1, -1, 0); // (14 off the spot each way: past the 12 round it a run gathered, the 8 its line counted)
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+            level.setBlock(lava, Blocks.LAVA.defaultBlockState(), 3); // (lava a block down beside where it lies, its own pool)
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> pile = new java.util.ArrayList<>();
+            for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.STICK, Items.BOW}) pile.add(new net.minecraft.world.entity.item.ItemEntity(level, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, new ItemStack(it)));
+            pile.add(new net.minecraft.world.entity.item.ItemEntity(level, cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            for (var e : pile) { e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(40); level.addFreshEntity(e); } com.claudemod.entity.life.DeathLog.died(c, level, spot, pile); // (his pile lying as he comes to it: its spot's things there when his run is planned)
+            return true;
+        }
+        if (t[0] == 20) { com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); return true; }
+        var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.isEmpty() ? null : dl.get(dl.size() - 1); boolean got = c.getInventory().countItem(Items.DIAMOND_CHESTPLATE) > 0, lying = !level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(cp).inflate(3), i -> i.getItem().is(Items.DIAMOND_CHESTPLATE)).isEmpty();
+        if (d != null && d.status.equals("collected") && lying) { s2653Said = d.status + " with the chestplate still lying"; }
+        if (t[0] < 20 + 20 * 40 && !got) return true;
+        String st = d == null ? "no pile" : d.status, said = s2653Said;
+        level.setBlock(lava, Blocks.STONE.defaultBlockState(), 3); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c); s2653Said = null;
+        check(said == null, "his pile read \"" + said + "\" 14 off its spot");
+        check(got, "his pile's diamond chestplate 14 off its spot by the lava, not gone for in 40 s (pile " + st + ")");
+        pass(stage, t, "the chestplate taken, the pile " + st); return true;
+    }
+    private static String s2653Said;
     /** Stage 2651 (rehearsal s1-1ede 05:37 on 1edee0d7: at pile B he took its crimson_stem 38, netherrack 64 and the rest, 2 free at pile C, where "not going for ... no room for it in his pack"). At a pile with another pending: its valuables first, its junk only with room to spare for the valuables still lying in his piles. */
     private static boolean st2651(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 6)), pc = me.offset(10, 0, 0);

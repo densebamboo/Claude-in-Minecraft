@@ -91,12 +91,12 @@ public final class DeathLog {
             if (!(d.pending() || reopenable(d)) || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at)) continue; // (an abandoned pile's clock runs on while it's loaded: abandoned is not gone)
             String st0 = d.status;
             d.loadedTicks += 100;
-            var lost = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i) && d.what.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath())); // (what the death on file says fell there)
+            var lost = new ArrayList<>(level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i) && d.what.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath()))); for (ItemEntity i : itemsOf(g, level, d)) if (!lost.contains(i)) lost.add(i); // (and his things off it wherever they lie: stage 2653) // (what the death on file says fell there)
             int again = com.claudemod.director.ClaudeLife.ownAgain(g, lost);
             if (again > 0) { Clocks.Pile p = Clocks.read(g, level, lost); ClaudeMod.LOGGER.info("[Claude deaths] {} stack(s) lying where he died at {} are what he lost there: his own again, {} left on their clock, his to read (which things were his wasn't kept over a restart; DeathLog.tick)", again, d.at.toShortString(), Clocks.fmt(p.left())); }
             boolean near = g.blockPosition().distSqr(d.at) <= 10 * 10;
             if (!lost.isEmpty() && g.blockPosition().distSqr(d.at) <= 24 * 24) { String there = whatOf(lost); if (!there.equals(d.what) && worthS(there) < worthS(d.what)) { ClaudeMod.LOGGER.info("[Claude deaths] his pile at {}: what lies there now is {}, his record had {}: the record is what lies there (DeathLog.tick)", d.at.toShortString(), there, d.what); d.what = there; save(g); } } // (by it, he sees what's left: a record that still lists what's gone priced the pile ~4074 s against ~615 s of what lay there, rehearsal r6f-1 14:16, stage 2474)
-            int left = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).size();
+            int left = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).size() + (int) itemsOf(g, level, d).stream().filter(i -> !new AABB(d.at).inflate(8).contains(i.position())).count(); // (a pile is its items wherever they lie: one fallen 16 under the spot left the line "collected" with his diamond chestplate still down there, rehearsal s1-1ede pile C; stage 2653)
             if (left == 0 && mobTook(d)) d.status = takenSaid(d); else if (d.loadedTicks >= 6000 + 200 && mobTook(d)) d.status = takenSaid(d); else
             if (left == 0) d.status = !d.took.isEmpty() ? "collected" /* (he took off it what he came for, the rest gone after: every valuable of pile B picked up, then its junk despawned and it read "gone (none of it picked up)", rehearsal s1-5c1c 13:46:20; stage 2598) */ : d.what.equals("nothing left") ? "gone (none of it picked up)" /* (every stack on its list left the world unpicked, onLeave: 36 despawned 12-17 off him, then "collected (300 s loaded)" as he stood on the spot 2 s on, counted run 1 12-16 21:37:19; stage 2538) */ : near || d.wasNear ? "collected" : d.loadedTicks >= 6000 ? "gone (despawned)" : "gone (nothing left there)";
             else if (d.loadedTicks >= 6000 + 200) d.status = !d.took.isEmpty() && worthS(d.took) >= worthS(whatOf(lost)) ? "collected" : "gone (despawned)"; // (what he came for taken, the junk left lying when its clock ran out: collected, not gone; pile B's diamond set taken and its line "gone (despawned)", rehearsal s1-2812 15:47:48; stage 2607)
@@ -178,6 +178,14 @@ public final class DeathLog {
     public static net.minecraft.world.entity.Mob holderOf(ClaudeEntity g, ServerLevel level) { String dim = level.dimension().location().getPath();
         for (Death d : of(g)) if (d.holder != null && d.dim.equals(dim) && level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m && m.isAlive()) return m; return null; }
 
+    /** His pile's things wherever they lie: his own drops within 48 of its spot that no nearer pile of his claims (a pile spreads down a slope, slides, floats; pile C's diamond chestplate came to rest 16 under its spot, rehearsal s1-1ede; stage 2653). */
+    public static List<ItemEntity> itemsOf(ClaudeEntity g, ServerLevel level, Death d) {
+        List<ItemEntity> out = new ArrayList<>(); String dim = level.dimension().location().getPath(); if (!d.dim.equals(dim)) return out;
+        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), i -> i.isAlive() && !g.isGift(i) && com.claudemod.director.ClaudeLife.ownDrop(g, i))) {
+            Death best = null; for (Death o : of(g)) if ((o.pending() || o == d) && o.dim.equals(dim) && (best == null || o.at.distSqr(i.blockPosition()) < best.at.distSqr(i.blockPosition()))) best = o;
+            if (best == d) out.add(i); }
+        return out;
+    }
     /** The valuable stacks his pending piles still hold (what fell, less what he's taken off them since): the room his pack keeps for them. */
     public static int valuablesDue(ClaudeEntity g) { int n = 0;
         for (Death d : of(g)) if (d.pending()) { for (String s : d.what.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n++; for (String s : d.took.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n--; }

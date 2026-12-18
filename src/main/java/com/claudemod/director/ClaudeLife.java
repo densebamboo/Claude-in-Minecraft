@@ -7500,7 +7500,7 @@ public final class ClaudeLife {
         if (day && !intoDark) return 0;
         if (nightGearNo(g, level, at, herePasses, job) == null) return 0;
         double hp = intoDark ? com.claudemod.entity.life.Decide.danger(g, level, dark, tripS - (dark - tod) / 20.0, 0) : com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesOn(g, level, at, tripS));
-        double go = com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp())) + com.claudemod.entity.life.Decide.creeperTailS(g, hp);
+        double go = com.claudemod.entity.life.Decide.hpS(g, 0, hp, com.claudemod.entity.life.Decide.nightBurst(g)) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (a night out's hits come as encounters' bursts, NightSky.rate)
         if (intoDark) { double toDawn = (23460 - tod) / 20.0; return Math.min(go, (23460 - dark) / 20.0 * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileGoneByDawnS(g, level, toDawn)); } // (its dark part on through the dark, or waited out till first light: night.out's two prices, the cheaper)
         return go; // (the user's night rule: no chopping or hunting out in the dark ungeared; a blast at armor 0 kills from full, review 126-128)
     }

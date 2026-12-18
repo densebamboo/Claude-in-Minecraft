@@ -124,8 +124,12 @@ public final class CombatLog {
         f.swings++; if (g.getAttackStrengthScale(0.5f) < w("combat.review.charged", 0.9)) f.weakSwings++;
     }
     /** A fight/flee/cover decision (Decide.choose): the pick, its price, the weights read since the last one; a flip when the pick changes. */
+    private static final java.util.Set<java.util.UUID> PROBING = new java.util.HashSet<>();
+    /** A decision asked for its prices only, its pick not acted on (WorkGoal.clearOfHunters reads fight.flee's): kept off his record while on. */
+    public static void probing(ClaudeEntity g, boolean on) { if (on) PROBING.add(g.getUUID()); else PROBING.remove(g.getUUID()); }
+    public static int flipsForTest(ClaudeEntity g) { Fight f = OPEN.get(g.getUUID()); return f == null ? -1 : f.flips; }
     public static void decision(ClaudeEntity g, String area, String pick, double s) {
-        if (g == null || g.level().isClientSide) return;
+        if (g == null || g.level().isClientSide || PROBING.contains(g.getUUID())) return;
         boolean opens = area.startsWith("fight") || area.startsWith("flee");
         Fight f = opens ? open(g) : OPEN.get(g.getUUID()); // cover/escape/blaze/... only counted inside a fight (cover.leave runs at night too)
         if (f == null || !(opens || area.startsWith("cover") || area.startsWith("escape") || area.startsWith("blaze") || area.startsWith("enderman") || area.startsWith("walk.mob"))) return;

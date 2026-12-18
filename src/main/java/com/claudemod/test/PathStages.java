@@ -38,6 +38,9 @@ final class PathStages {
             case 2670: return st2670(stage, t, c, h, level, mock);
             case 2674: return st2674(stage, t, c, h, level, mock);
             case 2676: return st2676(stage, t, c, h, level, mock);
+            case 2635: return st2635(stage, t, c, h, level, mock);
+            case 2682: return st2682(stage, t, c, h, level, mock);
+            case 2683: return st2683(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -804,6 +807,60 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(s2674Hit != null, "setup: " + how);
         check(!bad, "a blaze's fireball on him with his shield in hand and down: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2635 (D2D 12-17, 12-18: night.out priced the open night as a steady 0.05 hits a second whatever he had met out there. The s1 runs' 36 NightSky stretches to 12-18 hold 14 encounters in 3311 s, ~6.3 raw HP each (wip/nightsky-fit.py); s1-362d alone 8 in 644 s, 43 HP). The open night is priced from his night-sky record, encounters over his time out, each a burst: a minute out costs far more on a record like s1-362d's than on a clean one. */
+    static boolean st2635(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] < 10) return true;
+        com.claudemod.entity.life.NightSky.recordForTest(c, 20000, 0, 0); double clean = com.claudemod.entity.life.Decide.danger(c, level, 18000, 60, 0);
+        com.claudemod.entity.life.NightSky.recordForTest(c, 644, 8, 50); double bad = com.claudemod.entity.life.Decide.danger(c, level, 18000, 60, 0);
+        com.claudemod.entity.life.NightSky.recordForTest(c, 0, 0, 0); double seed = com.claudemod.entity.life.Decide.danger(c, level, 18000, 60, 0);
+        String how = String.format("a minute out under the night sky at armor %d: a clean record (0 in 20000 s) ~%.2f HP, s1-362d's (8 in 644 s) ~%.2f HP, the s1 runs' seed alone (14 in 3311 s) ~%.2f HP", c.getArmorValue(), clean, bad, seed);
+        check(bad > clean * 3, "the night's price doesn't follow his night record: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.Zombie s2682Z;
+    /** Stage 2682 (rehearsal s1-362d fight #11 on 362de223, 13:53:27: on the run from a zombie 10 off still after him, clearOfHunters asked fight.flee for its prices each tick and that pick, "fight ~111", went on his record between each of flee.clear's "run on ~8": 20 flips in a second, 145 in the fight). A price read is no pick: ten asks of flee.clear with a zombie after him put no flip on his record. */
+    static boolean st2682(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(64000, 60, 57000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2682Z = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -1, -8), o.offset(20, 4, 8))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent();
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(19); return true; }
+        if (t[0] == 20) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.currentTask = null;
+            s2682Z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); s2682Z.moveTo(o.getX() + 10.5, o.getY(), o.getZ() + 0.5, 90, 0); s2682Z.setNoAi(true); s2682Z.setPersistenceRequired(); level.addFreshEntity(s2682Z); s2682Z.setTarget(c); return true; }
+        if (t[0] < 22) return true;
+        s2682Z.setTarget(c); int before = Math.max(0, com.claudemod.entity.life.CombatLog.flipsForTest(c)); int backs = 0; for (int k = 0; k < 10; k++) if (c.work.clearOfHuntersForTest(s2682Z)) backs++;
+        int flips = com.claudemod.entity.life.CombatLog.flipsForTest(c) - before;
+        String how = "ten asks of flee.clear, the Zombie " + String.format("%.1f", s2682Z.distanceTo(c)) + " off after him: back to his job " + backs + " time(s), run on " + (10 - backs) + "; " + flips + " flip(s) on his record";
+        s2682Z.discard(); s2682Z = null; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -1, -8), o.offset(20, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(flips <= 1, "his record flips on prices read, not picks of his: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.Skeleton s2683Sk; private static int s2683T;
+    /** Stage 2683 (rehearsal s1-362d fight #13 on 362de223, 14:02:44-14:03:04: at night on the run from strays and a skeleton, held at hide after hide out of their sight, five arrows on him "[shield down]" with his shield in hand, 20 -> 11: arrowGuard stood down for the whole run, the hold at a hide with it). Held at his hide, a skeleton drawing on him 8 off: the shield up toward it. */
+    static boolean st2683(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(64400, 60, 57000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2683Sk = null; s2683T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -1, -8), o.offset(20, 4, 8))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent();
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); return true; }
+        if (t[0] == 20) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.currentTask = null;
+            s2683Sk = net.minecraft.world.entity.EntityType.SKELETON.create(level); s2683Sk.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5, 90, 0); s2683Sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); s2683Sk.setPersistenceRequired(); level.addFreshEntity(s2683Sk); s2683Sk.setTarget(c); s2683T = t[0]; return true; }
+        if (s2683T < 0) return true;
+        if (t[0] % 10 == 0) s2683Sk.setTarget(c); c.setYRot(-90); c.setYHeadRot(-90); c.getLookControl().setLookAt(s2683Sk); boolean drawn = s2683Sk.isUsingItem() && s2683Sk.getTicksUsingItem() >= 12; if (!drawn && t[0] - s2683T < 200) return true; // (a draw he'd block: 10 ticks into it, shotAt's own, the skeleton in his sight)
+        boolean up = drawn && c.work.arrowGuardForTest(new com.claudemod.entity.life.Task.Flee(200), c.blockPosition()); boolean shield = c.isUsingItem() && c.getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND;
+        String how = "held at his hide, the skeleton " + String.format("%.1f", s2683Sk.distanceTo(c)) + " off " + (drawn ? "drawing on him" : "never drawing") + ": the guard " + (up ? "on" : "off") + ", his shield " + (shield ? "up" : "down");
+        s2683Sk.discard(); s2683Sk = null; for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(24))) a.discard(); c.stopUsingItem(); c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -1, -8), o.offset(20, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(drawn, "setup: the skeleton never drew on him in 10 s: " + how);
+        check(up && shield, "a skeleton drawing on him at his hide and his shield in hand, not raised: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;

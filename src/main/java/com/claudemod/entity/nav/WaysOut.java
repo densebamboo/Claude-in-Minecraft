@@ -99,8 +99,8 @@ public final class WaysOut {
     public static double caveS(ClaudeEntity g, ServerLevel level, double s) { return caveS(g, level, s, true); }
     /** {@code fight} false: up a shaft's pole or past its bare side there's no fighting them, only their hits. Priced as the fight with the one skeleton he knew of, the way up through the cave over his lid read "~153 s" against hold's 300: the lid opened, shot off the pole (stage 2439 in a batch, 12-15 23:53:15; stage 2459). */
     private static double caveS(ClaudeEntity g, ServerLevel level, double s, boolean fight) {
-        double per = Decide.throughArmor(g, Decide.hitHp()), dark = Decide.hpS(g, 0, Decide.danger(g, level, 18000, Math.min(60, s), 0), per); List<net.minecraft.world.entity.Mob> them = new ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive()));
-        if (them.isEmpty()) return dark; double pass = Decide.hpS(g, 0, Decide.danger(g, level, 18000, Math.min(60, s), them.size()), per);
+        double per = Decide.throughArmor(g, Decide.hitHp()), span = Math.min(60, s), cave = w("ways.cave_hits_per_s", 0.05), dark = Decide.hpS(g, 0, per * cave * span, per); /* (a dark cave's own spawns at a steady rate: it was the open night's, a midnight stretch, and that is his night-sky record now, NightSky.rate) */ List<net.minecraft.world.entity.Mob> them = new ArrayList<>(Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive()));
+        if (them.isEmpty()) return dark; double pass = Decide.hpS(g, 0, per * (w("danger.hits_per_s_per_hostile", 0.15) * them.size() + cave) * span, per);
         return fight ? Math.min(pass, dark + g.fightAloneS(them)) : pass;
     }
 

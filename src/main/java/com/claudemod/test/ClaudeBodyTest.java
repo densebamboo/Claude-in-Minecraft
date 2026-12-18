@@ -11456,7 +11456,7 @@ public final class ClaudeBodyTest {
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
             case 2640: return PathStages.run(stage, t, c, h, level, mock);
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
-            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: return PathStages.run(stage, t, c, h, level, mock);
+            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);
@@ -38336,9 +38336,9 @@ public final class ClaudeBodyTest {
             for (var it : new ItemStack[] {new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_AXE), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.OAK_LOG, 28), new ItemStack(Items.COBBLESTONE, 36), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_BEEF, 24)}) c.getInventory().add(it);
             c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
             c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
-            level.setDayTime(13300);
+            level.setDayTime(22800); // (the night's last minute: dawn 33 s off, the wait for first light cheap; at 13300 his night-sky record prices the 31-off tree as go now (~1.1 HP), no refusal to loop on, 12-18)
         }
-        if (t[0] > 10) level.setDayTime(13300);
+        if (t[0] > 10) level.setDayTime(22800);
         if (t[0] > 10 && t[0] < 40 && c.blockPosition().distSqr(at) > 1) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); }
         if (t[0] == 40) {
             int lit = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, c.blockPosition());

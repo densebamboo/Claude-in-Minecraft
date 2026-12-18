@@ -10,15 +10,35 @@ import net.minecraft.world.level.LightLayer;
 
 /**
  * His stretches out under the night sky, one "[Claude night sky]" line each: how long, when, where, his health over it, the HP
- * lost and what took it. night.out and Decide.danger price the open night as a steady danger.hits_per_s_open_night; these lines
- * are what that rate is measured from (D2D 12-17: s1-171a's walk was priced ~0.12 HP/s and took 7 HP in its first 27 s; the 22
+ * lost and what took it. night.out and Decide.danger price the open night from them (rate: his record, seeded with the s1 runs'
+ * stretches); they were a steady danger.hits_per_s_open_night before, and these lines are what it is measured from (D2D 12-17: s1-171a's walk was priced ~0.12 HP/s and took 7 HP in its first 27 s; the 22
  * night fights on the land over the s1 rehearsals came as bursts, 5.4 HP each, and how long he was out was never logged).
  * Out: the Overworld, from dark (Decide.darkAt) to dawn, sky light 4+ where he stands (Decide.nightOut's own test). A stretch
  * closes after night_sky.gap_s out of it, at dawn, or at his death.
  */
 public final class NightSky {
     private NightSky() {}
-    private static final class Stretch { int start, last; long todStart, todLast; BlockPos from, to; float hpStart, hpLow; double lost; final java.util.Map<String, double[]> by = new java.util.TreeMap<>(); }
+    private static final class Stretch { int start, last; long todStart, todLast; BlockPos from, to; float hpStart, hpLow; double lost, raw; final java.util.Map<String, double[]> by = new java.util.TreeMap<>(); final java.util.Set<java.util.UUID> foes = new java.util.HashSet<>(); }
+    /** His night-sky record, summed: seconds out, encounters (each mob that hurt him on a stretch), raw HP (his armor taken back out). */
+    private static final class Rec { double s, enc, raw; }
+    private static final java.util.Map<java.util.UUID, Rec> REC = new java.util.HashMap<>();
+    /** Tests: his record set by hand (null: read again from his file). */
+    public static void recordForTest(ClaudeEntity g, double s, double enc, double raw) { Rec r = new Rec(); r.s = s; r.enc = enc; r.raw = raw; REC.put(g.getUUID(), r); }
+    private static java.nio.file.Path recFile(ClaudeEntity g) { var p = CombatLog.botLog(g); return p == null ? null : p.resolveSibling("nightsky.jsonl"); }
+    private static Rec rec(ClaudeEntity g) {
+        Rec r = REC.get(g.getUUID()); if (r != null) return r; r = new Rec(); var f = recFile(g);
+        if (f != null && java.nio.file.Files.exists(f)) try { for (String l : java.nio.file.Files.readAllLines(f)) { var m = java.util.regex.Pattern.compile("\"(s|enc|raw)\":([0-9.]+)").matcher(l); while (m.find()) { double v = Double.parseDouble(m.group(2)); switch (m.group(1)) { case "s" -> r.s += v; case "enc" -> r.enc += v; default -> r.raw += v; } } } } catch (java.io.IOException e) { ClaudeMod.LOGGER.warn("[Claude night sky] his record unread: {}", e.toString()); }
+        REC.put(g.getUUID(), r); said(g, "read"); return r;
+    }
+    /**
+     * The open night as he has met it: {encounters a second out under the night sky, raw HP an encounter}. Seeded with every
+     * stretch the s1 rehearsals logged by 12-18 (D2D 12-18, wip/nightsky-fit.py over reh-s*.log): 36 stretches, 3311 s out, 14
+     * encounters (each kind of mob that hurt him on a stretch), 88.6 raw HP: one each ~236 s, ~6.3 raw (~5.6 HP at armor 6); his own
+     * stretches add to both. Each encounter is a burst (a skeleton's 2-3 arrows, a zombie's bites), never a steady drip.
+     */
+    public static double[] rate(ClaudeEntity g) { Rec r = rec(g); double e0 = Weights.w("night_sky.seed_encounters", 14); return new double[] {(r.enc + e0) / (r.s + Weights.w("night_sky.seed_s", 3311)), (r.raw + Weights.w("night_sky.seed_raw_hp", 88.6)) / (r.enc + e0)}; }
+    private static void said(ClaudeEntity g, String why) { Rec r = REC.get(g.getUUID()); double[] k = rate(g); ClaudeMod.LOGGER.info("[Claude night sky] his night record ({}): {} encounter(s) in {} s out, with the seed 14 in 3311 s: one each ~{} s, ~{} HP raw each (~{} through his armor {} now) (NightSky.rate)", why, (int) r.enc, (int) r.s, Math.round(1 / k[0]), String.format("%.1f", k[1]), String.format("%.1f", Decide.throughArmor(g, k[1])), g.getArmorValue()); }
+
     private static final java.util.Map<java.util.UUID, Stretch> open = new java.util.HashMap<>();
     /** The last line written (tests). */
     public static String lastSaid = "";
@@ -44,6 +64,7 @@ public final class NightSky {
     /** A hit taken: on the stretch he's out in, closed if it killed him. */
     public static void hit(ClaudeEntity g, DamageSource src, float lost) {
         Stretch s = open.get(g.getUUID()); if (s == null) return;
+        if (lost > 0 && src.getEntity() instanceof net.minecraft.world.entity.Mob mob) { s.foes.add(mob.getUUID()); s.raw += lost / Math.max(0.05, Decide.throughArmor(g, 1)); }
         if (lost > 0) { String k = src.getEntity() != null ? src.getEntity().getType().getDescription().getString() + (src.getMsgId().equals("arrow") ? " (arrow)" : "") : src.getMsgId();
             double[] v = s.by.computeIfAbsent(k, x -> new double[2]); v[0]++; v[1] += lost; s.lost += lost; s.hpLow = Math.min(s.hpLow, g.getHealth()); }
         if (g.getHealth() <= 0) close(g, "his death");
@@ -55,5 +76,8 @@ public final class NightSky {
         lastSaid = String.format("out under the night sky %d s (day time %d-%d), %s to %s, health %.0f -> %.0f (lowest %.0f), %.1f HP lost%s; armor %d; ended by %s (NightSky)",
                 Math.max(1, (s.last - s.start) / 20), s.todStart, s.todLast, s.from.toShortString(), s.to.toShortString(), s.hpStart, g.getHealth(), s.hpLow, s.lost, by, g.getArmorValue(), why);
         ClaudeMod.LOGGER.info("[Claude night sky] {}", lastSaid);
+        int secs = Math.max(1, (s.last - s.start) / 20); Rec r = rec(g); r.s += secs; r.enc += s.foes.size(); r.raw += s.raw; var f = recFile(g);
+        if (f != null) try { java.nio.file.Files.createDirectories(f.getParent()); java.nio.file.Files.writeString(f, String.format(java.util.Locale.ROOT, "{\"s\":%d,\"enc\":%d,\"raw\":%.2f,\"armor\":%d}%n", secs, s.foes.size(), s.raw, g.getArmorValue()), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND); } catch (java.io.IOException e) { ClaudeMod.LOGGER.warn("[Claude night sky] his record not written: {}", e.toString()); }
+        said(g, "a stretch added");
     }
 }

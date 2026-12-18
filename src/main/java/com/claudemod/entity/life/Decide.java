@@ -51,9 +51,12 @@ public final class Decide {
     public static double danger(ClaudeEntity g, ServerLevel level, long tod, double s, int hostiles) {
         double rate = w("danger.hits_per_s_per_hostile", 0.15) * hostiles * s;
         if (level.dimension() == net.minecraft.world.level.Level.NETHER) rate += w("danger.hits_per_s_nether", 0.02) * s;
-        else if (!level.dimensionType().hasFixedTime()) { double toDark = Math.max(0, darkAt(level, tod) - tod) / 20.0, toDawn = tod > 23460 ? 0 : (23460 - tod) / 20.0; rate += Math.max(0, Math.min(s, toDawn) - toDark) * w("danger.hits_per_s_open_night", 0.05); }
-        return throughArmor(g, hitHp()) * rate;
+        double night = 0; // (the open night from his night-sky record: encounters over his time out, each a burst of an encounter's HP, NightSky.rate; was a steady danger.hits_per_s_open_night of 0.05 whatever he had met, D2D 12-17)
+        if (level.dimension() != net.minecraft.world.level.Level.NETHER && !level.dimensionType().hasFixedTime()) { double toDark = Math.max(0, darkAt(level, tod) - tod) / 20.0, toDawn = tod > 23460 ? 0 : (23460 - tod) / 20.0; double[] k = NightSky.rate(g); night = Math.max(0, Math.min(s, toDawn) - toDark) * k[0] * throughArmor(g, k[1]); }
+        return throughArmor(g, hitHp()) * rate + night;
     }
+    /** One encounter of the open night through his armor now (NightSky.rate): the size of a night's hit in a risk, a skeleton's arrows or a zombie's bites together. */
+    public static double nightBurst(ClaudeEntity g) { return Math.max(throughArmor(g, hitHp()), throughArmor(g, NightSky.rate(g)[1])); }
     /**
      * HP lost, as seconds of his time. Sure damage (fire left, a fall) comes off his health first; the hits are a chance, each
      * perHit HP (through his armor), expected hits/perHit of them. Every HP costs what Food.sPerHp says it takes to win back
@@ -285,7 +288,7 @@ public final class Decide {
         if (roamsOut(g) && !OPEN_ROAM.contains((!g.skillQueue.isEmpty() ? g.skillQueue.peekFirst() : g.lastStep).skill())) { double jobs = 0, far = 0; java.util.List<Skills.Step> q = new java.util.ArrayList<>(g.skillQueue); if (g.lastStep != null && !q.contains(g.lastStep)) q.add(0, g.lastStep); for (Skills.Step st : q) { if (OPEN_ROAM.contains(st.skill())) { jobs = Double.MAX_VALUE / 4; break; } if (ROAM.contains(st.skill())) jobs += w("night.job_s", 30) * Math.max(1, st.count()); } for (Task t : g.tasks) if (t instanceof Task.GoTo go) far = Math.max(far, Math.sqrt(go.pos().distSqr(me))); outS = Math.min(outS, Math.max(0, jobs + far / sprint() - Math.max(0, darkAt(level, tod) - tod) / 20.0)); } /* (the roaming work still queued, its jobs as the step's own night check prices one, night.job_s an item, and the walk: out past dark only for what of it runs past dark. One price with the step's check: dusk priced "fish x2" as the whole night, 513 s, set it aside, and the fish step's own check priced one job and ran it, four rounds, rehearsal s1-34fe 22:53:16; a chain of jobs into the dark still adds up, stage 2604; stage 2634) */
         if (!roamsOut(g) && walksOff(g)) { double far = 0; for (Task t : g.tasks) if (t instanceof Task.GoTo go) far = Math.max(far, Math.sqrt(go.pos().distSqr(me))); if (g.currentTask instanceof Task.GoTo cg) far = Math.max(far, Math.sqrt(cg.pos().distSqr(me))); outS = Math.min(outS, Math.max(0, far / sprint() - Math.max(0, darkAt(level, tod) - tod) / 20.0)); } /* (a walk off with no roaming step: out under the sky only while the walk runs past dark; the place it ends at prices its own night. Rehearsal s1-34fe 22:52:49: his way down ~90 off priced as the 513 s of the night, "carry on out here ~2404 s" against his lit mine 106 back ~18 s, and he walked back; stage 2632) */
         if (outS <= 0) return new double[] {0, 0};
-        double look = w("cover.look_ahead_s", 10), per = throughArmor(g, hitHp()); int n = hostilesKnown(g);
+        double look = w("cover.look_ahead_s", 10), per = nightBurst(g); int n = hostilesKnown(g); // (the night's hits come as an encounter's burst: its chance of a bad stretch at that size)
         double stretch = danger(g, level, 18000, look, 0), night = stretch * outS / look, known = n == 0 ? 0 : hpS(g, 0, danger(g, level, 6000, look, n), per); // (a stretch at midnight: the night's own spawns; the known ones at noon's rate: them alone)
         return new double[] {Food.sPerHp(g, night) * night + outS / look * riskS(g, g.getHealth(), stretch, per, Integer.MAX_VALUE) + known, outS}; // (priced stretch by stretch, his food read afresh each time, the night out at armor 8 and 1 meal came to ~28 s: ~60 HP of healing his one meal never had)
     }

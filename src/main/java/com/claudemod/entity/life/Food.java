@@ -28,12 +28,18 @@ public final class Food {
         return ex / 4.0;
     }
 
+    /** What a food adds eaten at hunger h with saturation sat: his hunger up to 20, his saturation up to the hunger it reaches; the rest is lost. */
+    public static double eaten(FoodProperties f, double h, double sat) { double h2 = Math.min(20, h + f.nutrition()); return (h2 - h) + Math.max(0, Math.min(h2, sat + f.saturation()) - sat); }
+    /** An item as he eats it: at the hunger his rule eats at (food.eat_at, 19: the moment he's under full, eat-below-full is the user's rule), his saturation gone by then. The one value of a food: Kit.pts, his kit's meals, the run's food and its re-ask read it (a cooked cod 7, not 11: 3 fish counted as 31 covered 21, rehearsal s1-2812; stage 2613). */
+    public static double worth(net.minecraft.world.item.Item i) { var f = new ItemStack(i).get(DataComponents.FOOD); return f == null ? 0 : eaten(f, w("food.eat_at", 19), 0); }
+    /** A meal: a cooked beef as he eats it (13.8). */
+    public static double mealPts() { return w("food.meal_points", worth(net.minecraft.world.item.Items.COOKED_BEEF)); }
     /** The food in a stack (null: not food). */
     public static FoodProperties props(ItemStack s) { return s.isEmpty() ? null : s.get(DataComponents.FOOD); }
-    /** A meal of his best food on him as food points (hunger + saturation); food.meal_points when he has none (a cooked beef's 20.8). */
+    /** A meal of his best food on him as food points, as he eats it (worth); a cooked beef's when he has none. */
     public static double perMeal(ClaudeEntity g) {
-        double best = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var f = props(g.getInventory().getItem(i)); if (f != null && !bad(g.getInventory().getItem(i))) best = Math.max(best, f.nutrition() + f.saturation()); }
-        return best > 0 ? best : w("food.meal_points", 20.8);
+        double best = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var f = props(g.getInventory().getItem(i)); if (f != null && !bad(g.getInventory().getItem(i))) best = Math.max(best, worth(g.getInventory().getItem(i).getItem())); }
+        return best > 0 ? best : mealPts();
     }
     /** Food he'd rather not eat: rotten flesh, spider eyes, raw chicken, pufferfish, poisonous potatoes (the stomach's or the poison's price). */
     static boolean bad(ItemStack s) { var i = s.getItem(); return i == net.minecraft.world.item.Items.ROTTEN_FLESH || i == net.minecraft.world.item.Items.SPIDER_EYE || i == net.minecraft.world.item.Items.CHICKEN || i == net.minecraft.world.item.Items.PUFFERFISH || i == net.minecraft.world.item.Items.POISONOUS_POTATO; }

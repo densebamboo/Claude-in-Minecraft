@@ -124,6 +124,7 @@ public final class PlayerActivityListener {
         ItemStack stack = e.getItem();
         if (stack.isEmpty()) return;
         if (stack.getItem().getFoodProperties(stack, p) == null) return;
+        if (p instanceof com.claudemod.entity.ClaudeEntity g) com.claudemod.director.ClaudeLife.ate(g, stack);
         String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
         log(p, new ActivityEvent.Ate(id, 1, System.currentTimeMillis()));
     }

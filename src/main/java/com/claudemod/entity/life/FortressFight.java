@@ -657,7 +657,7 @@ public final class FortressFight {
           // "ready" is what gear_up's own kit makes of him, read off the same list (D2D 13:03-13:31 11-10: priced at armor 15 and 16 meals, gear_up stopped at 12-13 meals and no armor: 3 trips home for nothing, stage 1461)
           var kit = com.claudemod.director.Kit.ready(g); boolean inVain = HuntPatrol.readiedInVain(g); double readyArmor = inVain ? g.getArmorValue() : kit.armor(); boolean readyShield = shield || kit.shield() && !inVain;
           // HP past his meals out here is a trip home for a kit of food, not 60 s an HP found from nothing (that priced 3 meals at ~2000 s and the trip won every time)
-          int kitMeals = Math.max((int) Weights.w("trip.food_back_meals", 6), com.claudemod.director.Kit.food(g) + kit.meals()); double hpPerMeal = Weights.w("food.meal_points", 20.8) / 1.5;
+          int kitMeals = Math.max((int) Weights.w("trip.food_back_meals", 6), com.claudemod.director.Kit.food(g) + kit.meals()); double hpPerMeal = Food.mealPts() / 1.5;
           Double wasNf = Food.noFoodHpWhatIf; int wasM = Food.mealsWhatIf; double now, ready, healHere = Double.NaN;
           try { Food.noFoodHpWhatIf = (trip + Weights.w("blaze.ready_s", 240)) / (kitMeals * hpPerMeal) + 4;
             now = fightS(g, g.getHealth(), g.getArmorValue(), tough, shield, false, left, -1, together);

@@ -11698,7 +11698,7 @@ public final class ClaudeBodyTest {
             case 2103: return st2103(stage, t, c, h, level, mock);
             case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
-            case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);
@@ -26342,7 +26342,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 1) { scenarioReset(c); c.tasks.clear(); c.skillQueue.clear(); c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(1000);
             for (int x = -10; x <= 50; x++) for (int z = -10; z <= 10; z++) { level.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int y = 0; y <= 4; y++) level.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
             for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) { level.setBlock(pool.offset(x, -2, z), Blocks.SAND.defaultBlockState(), 2); for (int y = -1; y <= 0; y++) level.setBlock(pool.offset(x, y, z), Blocks.WATER.defaultBlockState(), 2); }
-            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 15)); c.getInventory().add(new ItemStack(Items.BREAD, 3)); // (15, not 13: the kit's fish range is 48 since stage 1235, the pool's fish 40 off are in it when they've loaded, and at 13 it rightly asked for 2 of them; enough on him that it asks nothing)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 22)); c.getInventory().add(new ItemStack(Items.BREAD, 3)); // (22 as he eats them: under a meal short, as 15 were at nutrition + saturation; at 20, 23 short, the 3 salmon in the pool beat going as he is: stage 2613) (15, not 13: the kit's fish range is 48 since stage 1235, the pool's fish 40 off are in it when they've loaded, and at 13 it rightly asked for 2 of them; enough on him that it asks nothing)
             c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5);
             com.claudemod.entity.life.Watchdog.teleported(c); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); }
         if (t[0] == 5) { for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard();
@@ -38758,7 +38758,8 @@ public final class ClaudeBodyTest {
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close");
             for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.DIRT.defaultBlockState(), 2);
             check(p > 0 && k > 0, "set up: the kit short and the rod priced: " + said);
-            check(k <= Math.ceil(p / 11.0), "the rod asked " + k + " fish for " + p + " food points: at a cooked cod's 11 (5 hunger, 6 saturation) " + (int) Math.ceil(p / 11.0) + " cover it (" + said + ")");
+            double cod = com.claudemod.entity.life.Food.worth(Items.COOKED_COD); // (a cooked cod as he eats it, 7: stage 2613)
+            check(k <= Math.ceil(p / cod), "the rod asked " + k + " fish for " + p + " food points: at a cooked cod's " + cod + " as he eats it " + (int) Math.ceil(p / cod) + " cover it (" + said + ")");
             check("fish with a rod".equals(pick), "his search for animals 8 min empty, a rod on him and a pond by him: the pick is " + pick + " (" + said + ")");
             pass(stage, t, "the rod priced by what a fish feeds him: " + k + " fish for " + p + " points, the pick over a search 8 min empty");
         }
@@ -39140,7 +39141,7 @@ public final class ClaudeBodyTest {
         }
         if (t[0] == 20) { // one meal short of the trip: the trip's food with none on him, less a meal, in cooked beef
             c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); com.claudemod.director.Kit.forgetFoodAsk(c);
-            double need = com.claudemod.director.Kit.foodShort(c); int beef = (int) Math.floor((need - 1) / 20.8);
+            double need = com.claudemod.director.Kit.foodShort(c); int beef = (int) Math.floor((need - 1) / com.claudemod.entity.life.Food.worth(Items.COOKED_BEEF)); // (a beef as he eats it: stage 2613)
             c.getInventory().add(new ItemStack(Items.COOKED_BEEF, beef)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 19));
         }
         if (t[0] == 30) {

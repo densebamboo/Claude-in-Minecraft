@@ -31,12 +31,12 @@ public final class Kit {
     static final Item[] IRON_ARMOR = {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS};
 
     /**
-     * Good food on him (nothing raw, rotten or poisonous), in meals by food value: nutrition + saturation over food.meal_points
-     * (a cooked steak's 20.8), the same points the kit's food is priced in. Was a count of items: 8 dried kelp read as 8 meals
+     * Good food on him (nothing raw, rotten or poisonous), in meals by food value: each as he eats it (Food.worth) over a meal (Food.mealPts)
+     * (a cooked steak as he eats it, 13.8), the same points the kit's food is priced in. Was a count of items: 8 dried kelp read as 8 meals
      * and "6+ meals down the mine: food waits" let him work on with nothing (audit "the food targets disagree", stage 843).
      */
     public static int food(ClaudeEntity g) {
-        return (int) Math.round(carried(g) / w("food.meal_points", 20.8));
+        return (int) Math.round(carried(g) / com.claudemod.entity.life.Food.mealPts());
     }
     /** The same in food points. */
     public static double carried(ClaudeEntity g) {
@@ -54,7 +54,7 @@ public final class Kit {
             if (!in.isEmpty()) { var rec = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(in), level);
                 if (rec.isPresent()) { ItemStack res = rec.get().value().getResultItem(level.registryAccess()); if (res.has(DataComponents.FOOD)) p += pts(res.getItem()) * in.getCount(); } }
         }
-        return (int) Math.round(p / w("food.meal_points", 20.8));
+        return (int) Math.round(p / com.claudemod.entity.life.Food.mealPts());
     }
 
     /** The cave kit is the overworld's (its iron, its cows, his chests): through the portal on his own run with 4+ meals on him, it's behind him till he's home, nothing of it to do where he is. What gear_up, the dragon roadmap and the rules all go by. */
@@ -85,7 +85,7 @@ public final class Kit {
     public static Ready ready(ClaudeEntity g) {
         var m = missing(g, true); double armor = g.getArmorValue();
         for (Item it : m.keySet()) if (it instanceof ArmorItem a) { ItemStack worn = g.getItemBySlot(a.getEquipmentSlot()); armor += Math.max(0, a.getDefense() - (worn.getItem() instanceof ArmorItem w0 ? w0.getDefense() : 0)); }
-        FoodAsk fa = foodAsk(g); int meals = fa == null ? 0 : (int) Math.round(fa.count() * pts(fa.item()) / w("food.meal_points", 20.8));
+        FoodAsk fa = foodAsk(g); int meals = fa == null ? 0 : (int) Math.round(fa.count() * pts(fa.item()) / com.claudemod.entity.life.Food.mealPts());
         return new Ready(armor, meals, m.containsKey(Items.SHIELD) && !shield(g));
     }
 
@@ -287,7 +287,14 @@ public final class Kit {
     public static void forgetFoodAsk(ClaudeEntity g) { foodAskMemo.remove(g.getUUID()); foodPick.remove(g.getUUID()); }
     private static double w(String name, double def) { return com.claudemod.entity.life.Weights.w(name, def); }
     /** Food points (nutrition + saturation) in one of the item. */
-    public static double pts(Item i) { var f = new ItemStack(i).get(DataComponents.FOOD); return f == null ? 0 : f.nutrition() + f.saturation(); }
+    /** Food got in the Nether after, so many points short there: his cheaper of the two ways the Nether's own food prices are made of (no new figure): hoglins (kit.hoglin_search_s to find them, kit.hoglin_kill_s and kit.hoglin_hp each, a furnace there kit.nether_furnace_s, kit.cook_s a porkchop) or home through his portal for it (nether.home_food_s, the way back and in again, highway.portal_s each side, as nether.food prices it); 0 at 0 short. Decide's run food prices what his kit's short of at its pile in the Nether by it (stage 2613). */
+    public static double netherFoodS(ClaudeEntity g, double shortPts, double wayBackS) {
+        if (shortPts <= 0) return 0; double porkPts = pts(Items.COOKED_PORKCHOP); int pork = (int) Math.ceil(shortPts / porkPts), hogs = (int) Math.ceil(pork / w("kit.hoglin_pork", 3));
+        double hunt = w("kit.hoglin_search_s", 60) + hogs * (w("kit.hoglin_kill_s", 12) + com.claudemod.entity.life.Decide.hpS(g, w("kit.hoglin_hp", 2))) + w("kit.nether_furnace_s", 45) + pork * w("kit.cook_s", 5);
+        double home = 2 * (wayBackS + w("highway.portal_s", 8)) + w("nether.home_food_s", 120);
+        return Math.min(hunt, home);
+    }
+    public static double pts(Item i) { return com.claudemod.entity.life.Food.worth(i); } // (as he eats it: Food.worth)
     /**
      * The kit's food (the user 11-05: every fixed rule a weighed decision; review 105 / 384: salmon chased 6+ deep as a fixed
      * 16-item target, a furnace of cooked salmon left for more). How much: the trip's food points (Food: a stretch on kit.trip_*,
@@ -367,11 +374,11 @@ public final class Kit {
             else for (Item[] rc : rawToCooked) if (st.is(rc[0])) rawBy.merge(rc[1], st.getCount(), Integer::sum); }
         for (var e : rawBy.entrySet()) if (rawCooked == null || e.getValue() * pts(e.getKey()) > rawN * pts(rawCooked)) { rawCooked = e.getKey(); rawN = e.getValue(); } // the raw kind he has most food in, its own count (1 raw pork and 4 beef asked "4 cooked_porkchop": a pork errand from nothing, D2D live 14:16; stage 912)
         var pileNext = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // (his things in a pile worth the run: the run back is his next trip, what that run takes (Decide.runTrip), not the whole kit's; World 21 16:11-20:15 12-14 "263 short of the trip's 263" read as the Nether run's need, 22 cod fished for an hour with his diamond kit ~21 s from his portal; stage 2391)
-        double need = pileNext != null ? com.claudemod.entity.life.Decide.runTrip(g, level, pileNext).need() - fd.getFoodLevel() - fd.getSaturationLevel() : com.claudemod.entity.life.Food.points(trip) + w("kit.reserve_points", 42) - inHim, shortP = need - carried;
+        double need = pileNext != null ? com.claudemod.entity.life.Decide.runTrip(g, level, pileNext).need() - (com.claudemod.entity.life.Decide.runOn(g) - carried(g)) : com.claudemod.entity.life.Food.points(trip) + w("kit.reserve_points", 42) - inHim, shortP = need - carried;
         String tripName = pileNext != null ? "the run to his pile at " + pileNext.at.toShortString() + " in " + pileNext.dim : "the trip";
         foodShortP.put(g.getUUID(), Math.max(0, shortP));
         if (shortP <= 0) return null;
-        double meal = w("food.meal_points", 20.8), shortS = w("kit.short_meal_s", 90), sprint = com.claudemod.entity.life.Decide.sprint(), cook = w("kit.cook_s", 5), kill = w("kit.kill_s", 6);
+        double meal = com.claudemod.entity.life.Food.mealPts(), shortS = w("kit.short_meal_s", 90), sprint = com.claudemod.entity.life.Decide.sprint(), cook = w("kit.cook_s", 5), kill = w("kit.kill_s", 6);
         boolean nether = level.dimensionType().ultraWarm();
         double home = 0; if (nether) { var pt = com.claudemod.entity.life.PortalMap.net(g).portals.stream().filter(p0 -> com.claudemod.entity.life.PortalMap.NETHER.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
             home = pt == null ? w("kit.no_portal_s", 1800) : 2 * (com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), pt.at) + w("highway.portal_s", 8)) /* (his way to it as NetherRoute prices it: his highway, or ground with no way of his at offRoad; was 1.6x a sprint, D2D 51964bd7) */; } // (no animals in the Nether: through his portal for them, and back)
@@ -453,7 +460,7 @@ public final class Kit {
                 if (spot == null) opts.add(com.claudemod.entity.life.Decide.Option.out("fish with a rod", "no water to fish in within " + (int) w("kit.rod_water_range", 48) + ClaudeLife.fishNo));
                 else { boolean sky = level.canSeeSky(spot[0].above()); double share = w("kit.rod_food_share", 0.72), perPt = (60 * pts(Items.COOKED_COD) + 25 * pts(Items.COOKED_SALMON)) / 85; // (a fish caught, cooked, in the kit's own points, hunger and saturation as the need is counted: cod 11, salmon 15.6, 60:25. Was 5.3, their hunger alone: 24 fish asked where 13 feed him, the rod at twice its time, never the pick. Live 19:21 12-05 "157 food points short ... fish with a rod ~830 s (24 fish"; stage 1908)
                     int dry = g.attempts.counters.getOrDefault(rodKey(spot[0]), 0); double perCatch = w("kit.rod_catch_s", 20) * (sky ? 1 : 2) / share * (1 + dry); // (what came of his tries there prices the next: each one with nothing caught, a bite as far off again; "fish with a rod ~102 s" read the same after two blocked casts, World 21 rehearsal 12-16 05:03:51, stage 2494)
-                    int k = (int) Math.min(w("kit.rod_max_fish", 24), Math.ceil(shortP / perPt)); double left = Math.max(0, shortP - k * perPt);
+                    int k = (int) Math.min(w("kit.rod_max_fish", 24), Math.ceil(shortP / pts(Items.COOKED_COD))); double left = Math.max(0, shortP - k * perPt); // (asked as cooked cod: enough cod to cover it as he eats them, a salmon among them over; 4 by the catch's mix read 28 of 31, stage 2613)
                     double walk = Math.sqrt(spot[1].distSqr(g.blockPosition())) / sprint;
                     opts.add(com.claudemod.entity.life.Decide.Option.of("fish with a rod", walk + upS + Math.max(0, fetch) + (rod ? 0 : w("kit.rod_craft_s", 5)) + k * (perCatch + cook) + rest.applyAsDouble(left) + ClaudeLife.nightOutS(g, level, spot[1], -1),
                         k + " fish at " + spot[0].toShortString() + ", " + (int) Math.sqrt(spot[1].distSqr(g.blockPosition())) + " off" + (sky ? "" : " (no sky over it: slower bites)") + (dry > 0 ? ", " + dry + " try(ies) at that water with nothing caught: its bites priced x" + (1 + dry) : "") + (upS > 0 ? ", up from under ground and back ~" + Math.round(upS) + " s" : "") + (rod ? "" : string >= 2 ? ", a rod made from my string" : ", a rod from the string in my chest " + strSpots.get(0).dist() + " off")));

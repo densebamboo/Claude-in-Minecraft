@@ -9705,7 +9705,7 @@ public final class ClaudeLife {
         for (Skills.Step s1 : order) { Item it1 = item(s1.target()); (s1.skill().equals("fish") || it1 != null && it1.components().has(net.minecraft.core.component.DataComponents.FOOD) ? fd : rest0).add(s1); }
         if (fd.isEmpty() || rest0.isEmpty()) return order;
         // a step ahead of the food that takes him down his mine: the walk there and back up burns food, and under the come-back line the mine sends him up again. The food waits past it only with twice that walk's food to spare over the line: more of it worked on than walked on (live 21:27 and 21:43 12-05: down to y -58 on 6 and 7 meals with the kit's own pick the food, one minute at his face, "5 meal(s) left partway through strip_mine: the food first", up again; 12 of 30 min on food trips; stage 1916)
-        double back = com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6), meal = com.claudemod.entity.life.Weights.w("food.meal_points", 20.8), walk = 0; Skills.Step trip = null;
+        double back = com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6), meal = com.claudemod.entity.life.Food.mealPts(), walk = 0; Skills.Step trip = null;
         for (Skills.Step s1 : rest0) if (s1.skill().equals("strip_mine") || s1.skill().equals("dig_down")) { double p1 = mineWalkPts(g, s1.target()); if (p1 > walk) { walk = p1; trip = s1; } }
         double spare = (Kit.food(g) - back) * meal;
         if (trip != null && spare < 2 * walk) { nookSay(g, "foodBeforeTrip", "[Claude life] the kit's food before " + trip.skill() + " " + trip.target() + ": " + Kit.food(g) + " meal(s) on him, " + (int) spare + " food point(s) over the " + (int) back + " that send him back up from his mine, and the walk down it and back up burns ~" + (int) Math.round(walk) + ": under twice that to work on, the food first (ClaudeLife.foodLast)"); return order; }
@@ -9750,7 +9750,7 @@ public final class ClaudeLife {
         return out;
     }
     /** The meals on him over the come-back line don't cover twice that walk's food: more of it would be walked on than worked on (foodLast's rule). */
-    static boolean walkUncovered(ClaudeEntity g, double walkPts) { return (Kit.food(g) - com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6)) * com.claudemod.entity.life.Weights.w("food.meal_points", 20.8) < 2 * walkPts; }
+    static boolean walkUncovered(ClaudeEntity g, double walkPts) { return (Kit.food(g) - com.claudemod.entity.life.Weights.w("trip.food_back_meals", 6)) * com.claudemod.entity.life.Food.mealPts() < 2 * walkPts; }
     /** The food points the walk to the farthest chest a plan draws on and back burns, as Food prices the sprint and the climb back up. Under trip.fetch_min_points it is right here: 0. */
     static double fetchWalkPts(ClaudeEntity g, java.util.Map<Item, Integer> draw) {
         if (draw == null || draw.isEmpty() || !(g.level() instanceof ServerLevel level)) return 0;
@@ -10069,6 +10069,17 @@ public final class ClaudeLife {
     /** Moving on (his next walk takes him away): pick up the temporary workstations he's leaving behind. */
     /** A furnace with its own load or take still in his queue: he comes back to it, whatever he walks off to meanwhile. */
     private static boolean furnaceJobQueued(ClaudeEntity g, BlockPos p) { java.util.function.Predicate<Task> its = t -> t instanceof Task.FurnaceLoad fl && fl.pos().equals(p) || t instanceof Task.FurnaceTake ft && ft.pos().equals(p); return g.currentTask != null && its.test(g.currentTask) || g.tasks.stream().anyMatch(its); }
+    /** His pillar's take-down now against later, when he's by it again: the climb to its top and the blocks, on a run that time is the run's, in the dark with no meal on him the hits and the food it burns too; later it's the same work and a short way back to it. Null: now. (An old pillar 37 over him taken down mid-run, at night, 0 meals: a tower of 34 up to it and down, ~90 s, rehearsal s1-2812 15:38:07-15:39:46; stage 2612.) */
+    public static String pillarLater(ClaudeEntity g, ServerLevel level, BlockPos top, int n, int up) {
+        double w = com.claudemod.entity.life.Weights.w("tidy.pillar_block_s", 0.5), doS = up * (0.45 + w) + n * w;
+        boolean run = g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")) || g.lastStep != null && (g.lastStep.skill().equals("recover_drops") || g.lastStep.skill().equals("enter_portal"));
+        boolean dark = !(dayHere(level) && level.canSeeSky(g.blockPosition())); int meals = Kit.food(g);
+        double nowS = doS * (run ? 2 : 1) + (dark && meals == 0 ? com.claudemod.entity.life.Weights.w("tidy.dark_no_meal_s", 60) : 0), laterS = doS + com.claudemod.entity.life.Weights.w("tidy.later_back_s", 20);
+        var pick = com.claudemod.entity.life.Decide.choose(g, "tidy.pillar", n + " block(s) of his pillar at " + top.toShortString() + ", its top " + (top.getY() - g.getBlockY()) + " up", false, List.of(
+            com.claudemod.entity.life.Decide.Option.of("take it down now", nowS, "~" + Math.round(doS) + " s" + (up > 0 ? " (a tower " + up + " up to it and down)" : "") + (run ? ", out of his run's time" : "") + (dark && meals == 0 ? ", in the dark with no meal on him" : "")),
+            com.claudemod.entity.life.Decide.Option.of("on his list for later", laterS, "the same work when he's by it again, ~" + Math.round(com.claudemod.entity.life.Weights.w("tidy.later_back_s", 20)) + " s back to it")));
+        return pick == null || pick.name().equals("take it down now") ? null : "later ~" + Math.round(laterS) + " s against now ~" + Math.round(nowS) + " s" + (run ? " on his run" : "") + (dark && meals == 0 ? ", dark, no meal" : "");
+    }
     private static void pickUpTempStations(ClaudeEntity g, ServerLevel level) {
         g.tempStations.removeIf(p -> {
             if (!level.isLoaded(p)) return false; // (far off, its chunk not loaded: left unread, still his to pick up when he is by it; reading it loads the chunk on the server thread, the freeze of 12:09 12-02, stage 1828)
@@ -10164,6 +10175,7 @@ public final class ClaudeLife {
             else if (g.distanceToSqr(Vec3.atCenterOf(top)) < 12 * 12 && headed.distSqr(top) > 16 * 16
                     && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12)), m -> m.isAlive()).isEmpty() // (his cover's blocks with mobs about: they wait, as its own teardown has them; out of it and back among them for 5 cobblestone, rehearsed 12-15 12:31:51 and 12:49:08)
                     && !new Task.Break(top).equals(g.currentTask) && !g.tasks.contains(new Task.Break(top)) && !(g.attempts.any.get(top) != null && g.tickCount - g.attempts.any.get(top) < 20 * 300)) { // (already on it: re-queueing it each pass burned the three tries in 2 s and left the block standing)
+                { int n = 0; for (BlockPos q : g.pillarBlocks) if (q.getX() == top.getX() && q.getZ() == top.getZ()) n++; String later = pillarLater(g, level, top, n, Math.max(0, top.getY() - g.getBlockY() - 4)); if (later != null) { g.attempts.any.put(top.immutable(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his pillar at {} stays on his list for now: {} (ClaudeLife.pickUpTempStations)", top.toShortString(), later); return; } }
                 int tries = pillarTries().merge(top.immutable(), 1, Integer::sum);
                 if (tries > 3) { // three goes and it's still up (he isn't on it, or can't get at it): not now, not a 2-a-second loop; it stays on his list and the clean-up comes back for it (forgetting it left towers standing for good)
                     ClaudeMod.LOGGER.info("[Claude life] can't take his pillar at {} down from here: later", top.toShortString());
@@ -10715,7 +10727,7 @@ public final class ClaudeLife {
         if (pt == null) return false;
         double dx = Math.abs(pt.at.getX() - g.getX()), dz = Math.abs(pt.at.getZ() - g.getZ()), blocks = (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * com.claudemod.entity.life.PortalMap.NETHER_OFF_ROAD; // (the blocks a Nether walk winds over: its digs cost time, next to no food)
         double walk = com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), pt.at), walkPts = com.claudemod.entity.life.Food.points(com.claudemod.entity.life.Food.Stretch.of(blocks / com.claudemod.entity.life.Decide.sprint(), 0, 0, 0));
-        double meal = com.claudemod.entity.life.Weights.w("food.meal_points", 20.8), carried = meals * meal, line = walkPts + com.claudemod.entity.life.Weights.w("kit.reserve_points", 42);
+        double meal = com.claudemod.entity.life.Food.mealPts(), carried = meals * meal, line = walkPts + com.claudemod.entity.life.Weights.w("kit.reserve_points", 42);
         double home = 2 * (walk + com.claudemod.entity.life.Weights.w("highway.portal_s", 8)) + com.claudemod.entity.life.Weights.w("nether.home_food_s", 120);
         int far = (int) Math.round(Math.sqrt(pt.at.distSqr(g.blockPosition())) / 50) * 50; String job = g.lastStep == null ? "the job" : (g.lastStep.skill() + " " + g.lastStep.target()).trim();
         var pick = com.claudemod.entity.life.Decide.choose(g, "nether.food", "", false, List.of(
@@ -10833,9 +10845,10 @@ public final class ClaudeLife {
     /** The run's needs asked for: each once in 10 min, then the run on with what came of it, never held up by a lake with no fish or a pick with no wood. Its food with where and when it was asked (runFoodNo). */
     private static void runAsked(ClaudeEntity g, List<Skills.Step> first) { ServerLevel level = (ServerLevel) g.level();
         for (var s : first) { if (runKitStep(s)) { Integer a0 = g.attempts.counters.get(runAskKey(g, s)); if (a0 != null && serverT(g) >= a0 && serverT(g) - a0 <= 20 * 600) g.attempts.counters.merge("runKitLost", Math.max(serverT(g) - a0, (int) (20 * com.claudemod.entity.life.Weights.w("recovery.run_dig_s", 180))), Integer::sum); else g.attempts.counters.remove("runKitLost"); } // (a try not got counts its time, never less than the dig's flat price: one that failed at once still makes the next dearer)
-            g.attempts.counters.put(runAskKey(g, s), serverT(g)); if (runFoodStep(s)) { g.attempts.counters.put("runFoodAsk", serverT(g)); g.attempts.counters.put("runFoodAskUnder", (upTop(g, level) ? 0 : 1) + (dayHere(level) ? 0 : 2)); g.attempts.counters.put("runFoodAskPick", java.util.Objects.hashCode(Kit.foodSig(g))); g.attempts.counters.put("runFoodAskHad", (int) Math.round(foodHeld(g))); } } }
-    /** The food on him and in him, in food points: what came of an ask is what this rose by. */
-    private static double foodHeld(ClaudeEntity g) { return Kit.carried(g) + g.getFoodData().getFoodLevel() + g.getFoodData().getSaturationLevel(); }
+            g.attempts.counters.put(runAskKey(g, s), serverT(g)); if (runFoodStep(s)) { g.attempts.counters.put("runFoodAsk", serverT(g)); g.attempts.counters.put("runFoodAskUnder", (upTop(g, level) ? 0 : 1) + (dayHere(level) ? 0 : 2)); g.attempts.counters.put("runFoodAskPick", java.util.Objects.hashCode(Kit.foodSig(g))); g.attempts.counters.put("runFoodAskHad", (int) Math.round(Kit.carried(g))); g.attempts.counters.put("runFoodAte", 0); } } }
+    /** A meal of his eaten: said, and counted toward what came of the run's food ask (got and eaten is got). */
+    public static void ate(ClaudeEntity g, ItemStack st) { var fd = g.getFoodData(); int p = (int) Math.round(Kit.pts(st.getItem())); g.attempts.counters.merge("runFoodAte", p, Integer::sum);
+        ClaudeMod.LOGGER.info("[Claude eat] ate {} (hunger {}, saturation {}, {} meal(s) left on him) (ClaudeLife.ate)", Crafting.name(st.getItem()), fd.getFoodLevel(), String.format("%.1f", fd.getSaturationLevel()), Kit.food(g)); }
     /** The run's asks forgotten: thrown out of his queue before he got to them. */
     /** A step of his still ahead of the run's recover_drops in his queue (the run's prep, a store, his pillar coming down): no pile is walked to yet, the plan's turn is recover_drops' own when it starts. */
     public static boolean runPrepAhead(ClaudeEntity g) {
@@ -10859,7 +10872,7 @@ public final class ClaudeLife {
     public static String runFoodNo(ClaudeEntity g, ServerLevel level) {
         Integer at = g.attempts.counters.get("runFoodAsk"); int now = serverT(g), was = g.attempts.counters.getOrDefault("runFoodAskUnder", 0);
         if (at == null || now < at || now - at >= 20 * 600 || (was & 1) != 0 && upTop(g, level) || (was & 2) != 0 && dayHere(level)) return null;
-        Integer had = g.attempts.counters.get("runFoodAskHad"); if (had != null && foodHeld(g) >= had + com.claudemod.entity.life.Weights.w("recovery.run_food_got", 6)) return null; // (that ask got food and he's still short, the food gone to his hunger on the way: the trip isn't done, asked again at its price. Rehearsal s1-5c1c 13:30:51-13:43:05: 3 fish got and eaten, "37 short" at the portal, the run on with 0 meals; stage 2600)
+        Integer had = g.attempts.counters.get("runFoodAskHad"); if (had != null && Kit.carried(g) - had + g.attempts.counters.getOrDefault("runFoodAte", 0) >= com.claudemod.entity.life.Weights.w("recovery.run_food_got", 6)) return null; // (that ask got food, on his pack or eaten, and his kit's still short: the trip isn't done, asked again at its price. Rehearsal s1-5c1c 13:30:51-13:43:05: 3 fish got and eaten, "37 short" at the portal, the run on with 0 meals; stage 2600)
         Integer then = g.attempts.counters.get("runFoodAskPick"); String sig = Kit.foodSig(g); // (what came of that try prices that source: another bank, another water or another source is another ask at its own price, never food struck out for one bank his line stopped at; World 21 rehearsal 12-16 05:03:40, stage 2494)
         return then != null && sig != null && sig.hashCode() != then ? null : "asked for " + (now - at) / 20 + " s ago, this is what came of it" + (sig == null ? "" : " (the same again: " + sig + ")");
     }
@@ -15827,7 +15840,7 @@ public final class ClaudeLife {
     public static Item foodToEat(ClaudeEntity g, boolean starving) {
         ServerLevel level = g.serverLevel();
         Item best = null, fallback = null, raw = null;
-        int bestN = -1, fallbackN = -1, rawN = -1;
+        int bestN = -1, fallbackN = -1, rawN = -1; double bestS = Double.MAX_VALUE; var fd0 = g.getFoodData(); double ptS = com.claudemod.entity.life.Weights.w("food.point_s", 6), biteS = com.claudemod.entity.life.Weights.w("food.bite_s", 1.6);
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
             ItemStack s = g.inventory.items.getItem(i);
             var food = s.get(net.minecraft.core.component.DataComponents.FOOD);
@@ -15838,7 +15851,8 @@ public final class ClaudeLife {
             boolean bad = s.is(Items.ROTTEN_FLESH) || s.is(Items.SPIDER_EYE) || s.is(Items.POISONOUS_POTATO) || s.is(Items.CHICKEN); // (sick-making: only when starving)
             if (bad) { if (food.nutrition() > fallbackN) { fallbackN = food.nutrition(); fallback = s.getItem(); } }
             else if (rawOrBad(level, s)) { if (food.nutrition() > rawN) { rawN = food.nutrition(); raw = s.getItem(); } } // raw beef, pork, fish: fine, cooked is just better
-            else if (food.nutrition() > bestN) { bestN = food.nutrition(); best = s.getItem(); }
+            else { double got = com.claudemod.entity.life.Food.eaten(food, fd0.getFoodLevel(), fd0.getSaturationLevel()), per = ((food.nutrition() + food.saturation() - got) * ptS + biteS) / Math.max(0.5, got); // (each priced by what it wastes eaten now and its bite's time, per point it adds: at 19 the cod or the salmon before the steak, hungry the steak; the coordinator 12-17)
+                if (per < bestS) { bestS = per; bestN = food.nutrition(); best = s.getItem(); } }
         }
         // cooked first; raw meat once he's properly hungry (a player doesn't starve waiting for a furnace); the bad stuff only when starving
         boolean hungry = starving || g.getFoodData().getFoodLevel() <= 10 || g.getHealth() < 10 || (g.getHealth() <= 14 && g.getFoodData().getFoodLevel() < 18); // (12 health with 9 raw cod on him hovered at hunger 8-10 for 15 minutes: no regen ever) // (hurt: raw is fine now, health only comes back on a full stomach; half a heart sat 2 minutes beside raw salmon waiting for a furnace)

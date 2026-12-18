@@ -49,6 +49,7 @@ final class KitPlugStages {
             case 2672: return st2672(stage, t, c, h, level, mock);
             case 2677: return st2677(stage, t, c, h, level, mock);
             case 2678: return st2678(stage, t, c, h, level, mock);
+            case 2681: return st2681(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -968,6 +969,29 @@ final class KitPlugStages {
             pass(stage, t, "the walk to his portal written off: " + r); return true;
         }
         return true;
+    }
+    /** Stage 2681 (rehearsal s1-362d 14:06:31-37 on 362de223: his crafting table set on the grass by his house at 404, 70, -244, taken back up from below it through the grass at 402, 68, -243 and 403, 69, -243: "cobblestone at 404, 70, -244 put down by WorkGoal.doBreak:3018: his build, it stays", and at both grass cells; cobble at the land's face where grass and air were). His table on the grass, taken up from a hole through the grass in the way: the grass cell gets the ground's own block, the table's open-air cell stays open. */
+    private static boolean st2681(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos tb = h.absolutePos(new BlockPos(8, 2, 8)), way = h.absolutePos(new BlockPos(7, 1, 8)), way1 = h.absolutePos(new BlockPos(6, 0, 8)), me = h.absolutePos(new BlockPos(5, -1, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.house = null; ClaudeBodyTest.flatBox(h); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(tb).inflate(40))) m.discard();
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { int top = x <= 5 ? -2 : x == 6 ? 0 : 1; for (int y = -3; y <= 13; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), (y > top ? Blocks.AIR : y == top ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 3); } // (a bank of grass rising a block a step to the grass his table stands on, him at its foot in the low ground: every line to it through the bank's grass, as live from 401, 67, -242 through 402, 68 and 403, 69)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIRT, 7)); // (as live: cobble and some dirt on him)
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
+            level.setBlock(tb, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.currentTask = new Task.Place(tb, Items.CRAFTING_TABLE); com.claudemod.entity.life.TempLedger.placed(c, level, tb, Blocks.CRAFTING_TABLE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = null; if (!c.tempStations.contains(tb)) c.tempStations.add(tb); // (his for-now table, put down on the grass)
+            return true; }
+        if (t[0] == 30) { c.tasks.clear(); c.tasks.add(new Task.Break(tb)); c.dropCurrent = true; return true; }
+        if (t[0] < 30) return true;
+        boolean done = !level.getBlockState(tb).is(Blocks.CRAFTING_TABLE) && c.tasks.isEmpty() && c.currentTask == null;
+        if (!done && t[0] < 30 + 20 * 20) return true;
+        String tbNow = level.getBlockState(tb).getBlock().getName().getString(), wayNow = level.getBlockState(way).getBlock().getName().getString(); boolean got = c.getInventory().countItem(Items.CRAFTING_TABLE) > 0;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.tempStations.remove(tb); com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent();
+        check(!level.getBlockState(tb).is(Blocks.CRAFTING_TABLE) && got, "setup: his table not taken back up in 20 s (" + tbNow + ", in his pack " + got + ")");
+        String way1Now = level.getBlockState(way1).getBlock().getName().getString(); check(!level.getBlockState(way).is(Blocks.COBBLESTONE) && !level.getBlockState(way).isAir() && !level.getBlockState(way1).is(Blocks.COBBLESTONE) && !level.getBlockState(way1).isAir(), "the grass dug to reach his table: " + way1Now + ", " + wayNow + " there now, never cobble or a hole at the land's face");
+        check(level.getBlockState(tb).isAir(), "his table's cell, open air on the grass before it: " + tbNow + " there now");
+        pass(stage, t, "the grass cells " + level.getBlockState(way1).getBlock().getName().getString() + ", " + wayNow + ", the table's cell " + tbNow); return true;
     }
     /** Stage 2678 (rehearsal s1-362d 13:44:28.799-.808 on 362de223: "out of his cover, then on to 537, -18, -213 where he was going: no walk of his queued to take him there, no step waiting", then 8 ms on "the run back first, by the rules"; the walk, 45 legs, ran to his portal with "step: -", the run's prep never asked at home, and from the portal "craft fishing_rod -> my string is in my chest at 384, 69, -250"). Shut in with nothing queued, out by a tunnel, then his run's own step queued: the walk his way out put on goes, the tunnel stays. */
     private static boolean st2678(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

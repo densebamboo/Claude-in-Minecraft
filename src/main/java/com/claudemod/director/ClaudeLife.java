@@ -10700,6 +10700,7 @@ public final class ClaudeLife {
             if (utility && (inHisNook(g, p) || (g.farm != null && g.farm.touches(p)) || (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p)))) continue; // nor his base nook's plan, his farm, his mine's rows
             final BlockPos pp = p;
             if (g.tasks.stream().anyMatch(t -> t instanceof Task.Place pl && pl.pos().equals(pp))) continue; // a hole he's about to patch
+            if (g.currentTask instanceof Task.Break b0 && b0.pos().equals(pp.below()) || g.tasks.stream().anyMatch(t -> t instanceof Task.Break b1 && b1.pos().equals(pp.below()))) continue; // never on a block he's about to break: it floats once that's gone (his table set on the lakeside furnace he was taking up, rehearsal s1-2142 21:17:42; stage 2626)
             // never in the walking path: straight ahead of or behind him along the tunnel
             int dx = p.getX() - g.getBlockX(), dz = p.getZ() - g.getBlockZ();
             boolean inPath = ahead.getAxis() == Direction.Axis.X ? dz == 0 : dx == 0;

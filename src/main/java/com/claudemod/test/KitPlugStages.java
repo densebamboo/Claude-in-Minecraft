@@ -36,6 +36,7 @@ final class KitPlugStages {
             case 2621: return st2621(stage, t, c, h, level, mock);
             case 2620: return st2620(stage, t, c, h, level, mock);
             case 2625: return st2625(stage, t, c, h, level, mock);
+            case 2626: return st2626(stage, t, c, h, level, mock);
             case 2615: case 2616: return stage[0] == 2616 && t[0] > 15 ? st2616End(stage, t, c, h, level) : st2614(stage, t, c, h, level, mock);
             case 2612: return st2612(stage, t, c, h, level, mock);
             case 2594: return st2594(stage, t, c, h, level, mock);
@@ -261,6 +262,19 @@ final class KitPlugStages {
         check((boolean) s[2], "his table set down for now 2 off, him by it: repocketTable left it (" + s[0] + ")");
         check(!standing && !"base".equals(s[1]), "a dig asked for his loose table in his yard, in none of his builds, off his for-now list (" + s[1] + "): it stays as his base's (the user 12-15: a table blocking his door is litter)");
         pass(stage, t, "his for-now table taken up, the loose one in his yard too (" + s[0] + "/" + s[1] + ")"); return true;
+    }
+    /** Stage 2626 (rehearsal s1-2142 21:17:42 on 2142a514: "put down crafting_table at 360, 64, -247 (craft table): ... task Break[pos=360,63,-247]", his table set down on the furnace he was about to break, floating once it was gone). Here him on a block in a hole, his furnace beside him on another, its top the only dry cell in reach, its break his task: no table on it. */
+    private static boolean st2626(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), fur = me.offset(1, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] != 10) return true;
+        ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-5, -3, -5), me.offset(5, 3, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        level.setBlock(me.below(), Blocks.STONE.defaultBlockState(), 2); level.setBlock(fur.below(), Blocks.STONE.defaultBlockState(), 2); level.setBlock(fur, Blocks.FURNACE.defaultBlockState(), 3);
+        c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE));
+        c.currentTask = new Task.Break(fur.immutable()); BlockPos at = com.claudemod.director.ClaudeLife.testPlaceNextTo(c, level, Items.CRAFTING_TABLE); c.currentTask = null;
+        boolean onIt = fur.above().equals(at); for (BlockPos q : new BlockPos[] {fur, fur.above(), me.below(), fur.below()}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); c.getInventory().clearContent();
+        check(!onIt, "his table set down on the furnace he's about to break, at " + at);
+        pass(stage, t, "no table on the block he's breaking: " + at); return true;
     }
     /** Stage 2625 (rehearsal s1-2142 21:17:42-43 on 2142a514: his old furnace at the edge of his lake, on its water, ice beside it, snow on it, taken up: "hit water at 360, 63, -247: plugging 1 source block(s) around it", "cobblestone at 360, 62, -247 ... his build, it stays", a cobble left in his lake). The plug came from his own table, set down on the furnace a second before to make a pick for it, read as a roof over the water. Here the same column by a lake under the sky, his table on the furnace: taken up, nothing put down in the lake. */
     private static boolean st2625(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -38,6 +38,7 @@ final class KitPlugStages {
             case 2625: return st2625(stage, t, c, h, level, mock);
             case 2637: return st2637(stage, t, c, h, level, mock);
             case 2636: return st2636(stage, t, c, h, level, mock);
+            case 2639: return st2639(stage, t, c, h, level, mock);
             case 2630: return st2630(stage, t, c, h, level, mock);
             case 2626: return st2626(stage, t, c, h, level, mock);
             case 2615: case 2616: return stage[0] == 2616 && t[0] > 15 ? st2616End(stage, t, c, h, level) : st2614(stage, t, c, h, level, mock);
@@ -319,6 +320,26 @@ final class KitPlugStages {
         return true;
     }
     private static String s2630Said;
+    /** Stage 2639 (rehearsal s1-d732 00:44:45-00:45:01 on d7328414: "room for his piles' 27 stack(s) (2 free)", then at his house's blocks chest "5 of 19 stack(s) on him are its kind", the misc chest after it "stored 6", the ask spent: 5 free at the portal). 2630 in his designed house: the room for his piles made through each kind's own chest. */
+    private static boolean st2639(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47600, 140, 41000), np = new BlockPos(14800, 63, 9900); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { try { var m = ClaudeBodyTest.class.getDeclaredMethod("baseStageReset", ClaudeEntity.class); m.setAccessible(true); m.invoke(null, c); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); } com.claudemod.entity.life.DeathLog.reset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 30, o.getZ() + 0.5, 0f, 0f); level.setDayTime(1000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            var hb = ClaudeBodyTest.s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            s2630Pack(c); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null;
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> drops = new java.util.ArrayList<>(); for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS, Items.SHIELD, Items.BUCKET, Items.ARROW, Items.COAL, Items.QUARTZ, Items.NETHERRACK, Items.CRIMSON_STEM, Items.TORCH, Items.BOW, Items.FLINT_AND_STEEL, Items.WARPED_FUNGUS, Items.SHROOMLIGHT, Items.BLACKSTONE, Items.MAGMA_BLOCK, Items.GOLD_INGOT, Items.OBSIDIAN}) drops.add(new net.minecraft.world.entity.item.ItemEntity(nl, np.getX() + 0.5, np.getY(), np.getZ() + 0.5, new ItemStack(it)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, np, drops); // his pile in the Nether, 20 stacks, its clock stopped there
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("stashForTrip", ClaudeEntity.class, ServerLevel.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true); s2630Said = String.valueOf(m.invoke(null, c, level, new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1))); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); }
+            c.skillQueue.removeIf(s0 -> s0.skill().equals("enter_portal")); com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "store", "", 1); return true;
+        }
+        if (t[0] < 10 + 20 * 40 && !(t[0] > 10 + 20 * 5 && c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty())) return true;
+        int free = s2630Free(c); String inv = String.valueOf(c.getInventory().items.stream().filter(s0 -> !s0.isEmpty()).map(s0 -> s0.getItem().toString() + " " + s0.getCount()).toList());
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.DeathLog.reset(c); c.storageChests.clear(); c.house = null;
+        check(free >= 15, "off to his piles' 20 stacks from his house, his pack full of logs, planks, spares and odds: " + free + " free after the store through his sorted chests (" + s2630Said + "; " + (inv.length() > 220 ? inv.substring(0, 220) : inv) + ")");
+        pass(stage, t, free + " free for his piles"); return true;
+    }
     private static String s2636By(Object d) { try { return String.valueOf(d.getClass().getField("byMob").get(d)); } catch (ReflectiveOperationException ex) { return ""; } } // (main has no such field)
     /** Stage 2637 (rehearsal s1-34fe 23:01:50-23:03:05 on 34fedb18: pile B's clock at 1m53s when he came through, a piglin by it took its diamond chestplate, leggings, helmet and shield 40-56 s later). A piglin he sees 4 off his chestplate, as far as he is: (a) the pile's clock is the piglin's, a wait costs the pile; (b) at the pile the chestplate the piglin wants comes before the junk nearer him. */
     private static boolean st2637(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

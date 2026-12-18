@@ -6085,7 +6085,7 @@ public class WorkGoal extends Goal {
         { Integer tr = g.attempts.counters.get("tripRoom"), trAt = g.attempts.counters.get("tripRoomAt"); // (room for his piles before a run to them: what the run doesn't need goes in too, the least worth first, ClaudeLife.tripRoomPicks; stage 2630)
           if (tr != null && trAt != null && g.tickCount >= trAt && g.tickCount - trAt < 20 * 180 && !guest) { int free1 = free0 + slots.size();
             if (free1 < tr) { var extra = com.claudemod.director.ClaudeLife.tripRoomPicks(g, slots, tr - free1); slots.addAll(extra); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] room for his piles' {} stack(s) before the run: {} more stack(s) of what the run doesn't need in too ({} free after) (WorkGoal.doDeposit)", tr, extra.size(), free1 + extra.size()); }
-            g.attempts.counters.remove("tripRoom"); } }
+            } } // (the ask stays for the chests after this one: his sorted chests take its stacks kind by kind, stage 2639)
         if (junkBox) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] junk chest at {}: {} stacks in, cobble stacks kept {}", t.pos().toShortString(), slots.size(), kept);
         if (!spareIn.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his pack full at his junk chest {}: the spare gear in too, taken back out when a craft or a trip wants it: {} (WorkGoal.doDeposit)", t.pos().toShortString(), String.join(", ", spareIn));
         if (sortHere != null) { int all = slots.size(); slots.removeIf(i -> com.claudemod.entity.life.HouseBlueprint.sortOf(g.inventory.items.getItem(i)) != sortHere); com.claudemod.ClaudeMod.LOGGER.info("[Claude chest] his {} chest at {}: {} of {} stack(s) on him are its kind (WorkGoal.doDeposit)", sortHere.name().toLowerCase(), t.pos().toShortString(), slots.size(), all); }
@@ -6111,16 +6111,17 @@ public class WorkGoal extends Goal {
         }
         for (Container c : storeTargets) c.setChanged();
         if (g.storageChests.contains(t.pos())) { // more than this chest took: on to the next of his chests with room, like a player with a row of them
+            final java.util.Set<Integer> roomLeft = tripRoomLeft();
             boolean left = false; int cobbleLeft = 0; int leftSlots = 0, leftWorth = 0; String leftWhat = "";
             for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
                 ItemStack s = g.inventory.items.getItem(i);
-                if (s.isEmpty() || keeps(s)) continue;
-                if (s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)) continue; /* (cobble is never for his other chests, only the junk chest: a third stack of it sent him chest to chest, open-close, at 01:58) */ if (s.is(net.minecraft.tags.ItemTags.LOGS) || com.claudemod.director.ClaudeLife.junkItem(s)) continue; /* (left over means what his other chests take: never cobble, logs or junk; each one sent him chest to chest) */
+                if (s.isEmpty()) continue; final boolean rm = roomLeft.contains(i); if (!rm && keeps(s)) continue; // (rm: a stack his piles' room wants stored, his chests of its kind take it, stage 2639)
+                if (!rm && (s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE))) continue; /* (cobble is never for his other chests, only the junk chest: a third stack of it sent him chest to chest, open-close, at 01:58) */ if (!rm && (s.is(net.minecraft.tags.ItemTags.LOGS) || com.claudemod.director.ClaudeLife.junkItem(s))) continue; /* (left over means what his other chests take: never cobble, logs or junk; each one sent him chest to chest) */
                 if (com.claudemod.director.ClaudeLife.neededByPlan(g, s.getItem()) && !com.claudemod.director.ClaudeLife.bankedOutput(g, s.getItem())) continue; // (kept for a queued step, as the store above keeps it: counted here it sent him chest to chest with 10 iron, 63 trips in 18 min, reviews 35/38, stage 1227)
                 left = true; leftSlots++; leftWorth += com.claudemod.director.ClaudeLife.lootValue(s); if (leftWhat.isEmpty()) leftWhat = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath() + " x" + s.getCount();
             }
             if (left) com.claudemod.ClaudeMod.LOGGER.info("[Claude chest] {} stack(s) still on him after {} ({}{}, worth {}): his next chest with room?", leftSlots, t.pos().toShortString(), leftWhat, leftSlots > 1 ? " and more" : "", leftWorth);
-            if (left && sortHere != null) { BlockPos sn = nextSortedChest(level, sortHere); if (sn != null) { g.tasks.addFirst(new Task.Deposit(sn.immutable())); g.tasks.addFirst(new Task.GoTo(sn.immutable(), 2)); } left = false; } // (his sorted storage: each kind to its own chest; a kind whose chest is full stays on him, never into another kind's)
+            if (left && sortHere != null) { BlockPos sn = nextSortedChest(level, sortHere, roomLeft); if (sn != null) { g.tasks.addFirst(new Task.Deposit(sn.immutable())); g.tasks.addFirst(new Task.GoTo(sn.immutable(), 2)); } left = false; } // (his sorted storage: each kind to its own chest; a kind whose chest is full stays on him, never into another kind's)
             if (left) {
                 BlockPos partner = chestState.getBlock() instanceof net.minecraft.world.level.block.ChestBlock && chestState.getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE
                         ? t.pos().relative(net.minecraft.world.level.block.ChestBlock.getConnectedDirection(chestState)) : null;
@@ -6149,10 +6150,13 @@ public class WorkGoal extends Goal {
         return true;
     }
     /** At his house's sorted chests with things still on him: the chest of the first kind left that has room (never the one he's at). */
-    private BlockPos nextSortedChest(ServerLevel level, com.claudemod.entity.life.HouseBlueprint.Sort here) {
+    /** The stacks his piles' room still wants stored (ClaudeLife.tripRoomPicks), while stashForTrip's ask runs: none without it. */
+    private java.util.Set<Integer> tripRoomLeft() { Integer tr = g.attempts.counters.get("tripRoom"), trAt = g.attempts.counters.get("tripRoomAt"); if (tr == null || trAt == null || g.tickCount < trAt || g.tickCount - trAt >= 20 * 180) return java.util.Set.of();
+        int free = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).isEmpty()) free++; return free >= tr ? java.util.Set.of() : new java.util.HashSet<>(com.claudemod.director.ClaudeLife.tripRoomPicks(g, java.util.List.of(), tr - free)); }
+    private BlockPos nextSortedChest(ServerLevel level, com.claudemod.entity.life.HouseBlueprint.Sort here, java.util.Set<Integer> room) {
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
             ItemStack s = g.inventory.items.getItem(i);
-            if (s.isEmpty() || keeps(s) || s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || s.is(net.minecraft.tags.ItemTags.LOGS) || com.claudemod.director.ClaudeLife.junkItem(s)) continue;
+            if (s.isEmpty() || !room.contains(i) && (keeps(s) || s.is(net.minecraft.world.item.Items.COBBLESTONE) || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || s.is(net.minecraft.tags.ItemTags.LOGS) || com.claudemod.director.ClaudeLife.junkItem(s))) continue;
             if (com.claudemod.director.ClaudeLife.neededByPlan(g, s.getItem()) && !com.claudemod.director.ClaudeLife.bankedOutput(g, s.getItem())) continue;
             var k = com.claudemod.entity.life.HouseBlueprint.sortOf(s); if (k == here) continue;
             BlockPos c = g.house.chestFor(k); if (c == null) continue;

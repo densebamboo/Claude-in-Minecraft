@@ -42,6 +42,7 @@ final class KitPlugStages {
             case 2653: case 2656: case 2665: return st2653(stage, t, c, h, level, mock);
             case 2657: return st2657(stage, t, c, h, level, mock);
             case 2664: return st2664(stage, t, c, h, level, mock);
+            case 2666: return st2666(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -404,6 +405,28 @@ final class KitPlugStages {
         pass(stage, t, cooked + " cooked salmon: " + said); return true;
     }
     private static String s2663Said;
+    /** Stage 2666 (rehearsal s1-d195 09:50:28-31 on d195d619: his for-now table at 358, 63, -292 set down for a craft, taken back up by ClaudeLife.repocketTable, set down there again by WorkGoal.doBoat for a boat, then "Break 358, 63, -292 asked by ClaudeLife.repocketTable:1617: refused, the cell is ruled solid", left by the lake, LITTER). The same table cell set down, taken up, set down by another of his systems for a craft, and taken up again: let in, for a table and for a furnace. */
+    private static boolean st2666(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 6)), p = me.offset(1, 0, 0), q = me.offset(-1, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Gate.reset(c); c.tempStations.clear(); }
+        if (t[0] < 10) return true;
+        c.nextPlanTick = c.tickCount + 20 * 600; c.tasks.clear(); c.skillQueue.clear();
+        if (t[0] == 10) { ClaudeBodyTest.flatBox(h); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); return true; }
+        java.util.function.BiFunction<BlockPos, net.minecraft.world.level.block.Block, String> cycle = (cell, blk) -> {
+            String[][] steps = {{"put", "ClaudeLife.ensureCraftingTable:10630"}, {"dig", "ClaudeLife.repocketTable:1617"}, {"put", "WorkGoal.doBoat:9792"}};
+            for (String[] s : steps) { Task task = s[0].equals("put") ? new Task.Place(cell.immutable(), blk.asItem()) : new Task.Break(cell.immutable()); com.claudemod.entity.ClaudeEntity.ORIGIN.put(task, s[1]);
+                if (!com.claudemod.entity.life.Gate.admits(c, task)) return "refused at " + s[0] + " by " + s[1];
+                com.claudemod.entity.life.Gate.started(c, task, null); level.setBlock(cell, s[0].equals("put") ? blk.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, task, "done");
+                if (s[0].equals("put") && !c.tempStations.contains(cell)) c.tempStations.add(cell.immutable()); }
+            var take = new Task.Break(cell.immutable()); com.claudemod.entity.ClaudeEntity.ORIGIN.put(take, "ClaudeLife.repocketTable:1617");
+            return com.claudemod.entity.life.Gate.admits(c, take) ? "let in" : "refused: " + com.claudemod.entity.life.Gate.ruledSolid(c, cell); };
+        if (t[0] == 20) { String a = cycle.apply(p, Blocks.CRAFTING_TABLE), b = cycle.apply(q, Blocks.FURNACE);
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 3); level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); c.tempStations.clear(); com.claudemod.entity.life.Gate.reset(c);
+            check(a.equals("let in"), "his for-now table set down, taken up, set down for a boat, its take-up: " + a);
+            check(b.equals("let in"), "his for-now furnace the same: " + b);
+            pass(stage, t, "table " + a + ", furnace " + b); return true; }
+        return true;
+    }
     /** Stage 2664 (rehearsal s1-595a 08:52:05-08:58:20 on 595a6015: "2 rabbit(s) seen at 540, 71, -218", then kit.food "the animals I saw at 540, 71, -218 ~165 s (2 of the herd seen there, 71 off) -> 3 cooked_beef": 71 back and up top, "collect beef x3 -> failed: no cow within 48", ~4 min of his run for nothing). The herd he saw last was 2 rabbits 70 off, his kit short of food: never cooked beef asked of them. */
     private static boolean st2664(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(4, 2, 6));

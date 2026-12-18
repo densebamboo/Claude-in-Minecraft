@@ -186,9 +186,16 @@ public final class Gate {
      * what his mine's plan wants there (a cell with no plan: the cell stays as it stands, no work); the loser is told
      * and its job is refused while the cell stays as the winner left it (2 min at most).
      */
+    /** A craft-site station of his (table, furnace, smoker, blast furnace, smithing table, stonecutter) set down for a craft, or his for-now one taken back up: the set-down and the take-up are one job's cycle, not two systems at odds. His for-now table at 358, 63, -292 taken up by repocketTable, set down there again by doBoat for a boat, then its take-up refused, "the cell is ruled solid", and left by the lake (rehearsal s1-d195 09:50:31). */
+    static boolean stationCycle(ClaudeEntity g, Task t, BlockPos p) {
+        java.util.function.Predicate<net.minecraft.world.level.block.Block> st = b -> b == net.minecraft.world.level.block.Blocks.CRAFTING_TABLE || b == net.minecraft.world.level.block.Blocks.FURNACE || b == net.minecraft.world.level.block.Blocks.SMOKER || b == net.minecraft.world.level.block.Blocks.BLAST_FURNACE || b == net.minecraft.world.level.block.Blocks.SMITHING_TABLE || b == net.minecraft.world.level.block.Blocks.STONECUTTER;
+        if (t instanceof Task.Place pl) return pl.item() instanceof net.minecraft.world.item.BlockItem bi && st.test(bi.getBlock());
+        return t instanceof Task.Break && g.tempStations.contains(p) && st.test(g.level().getBlockState(p).getBlock());
+    }
     private static boolean referee(ClaudeEntity g, Task t) {
         BlockPos p = Watchdog.target(t); if (p == null) return true;
         if (t instanceof Task.Break && Stuck.permit(g, p) != null) return true; // (his head's decision to bend his rules at this cell, the referee's ruling among them: once, used up by the dig)
+        if (stationCycle(g, t, p)) { Map<Long, Verdict> vs0 = VERDICT.get(g.getUUID()); if (vs0 != null) vs0.remove(p.asLong()); return true; } // (a craft-site station set down for a craft and taken back up: his own cycle, whichever of his systems sets it down; stage 2666)
         { Verdict v = verdictAt(g, p); // (a ruling on the cell: any job against it is told, whichever it is; audit 1)
           if (v != null && (t instanceof Task.Break && v.solid() || fullFill(g, t, p) && !v.solid())) {
             Map<Long, Long> said = VSAID.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); Long last = said.get(p.asLong());

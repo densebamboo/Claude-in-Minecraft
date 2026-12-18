@@ -397,6 +397,35 @@ final class CoverTest {
         ClaudeBodyTest.check(in, "still not through his own door: " + how); ClaudeBodyTest.check(t[0] - s2440T <= 20 * 4, "through it, but not in 4 s: " + how); ClaudeBodyTest.pass(stage, t, how); return true;
     }
 
+    private static int s2680T; private static float s2680Low;
+    /** Stage 2680 (s1-362d on 362de223, 13:54:19 and 13:55:09-21: up his shafts, the gaps beside them patched from wallItems, biggest stack first: his 20 spruce logs over cobblestone 23, cobbled deepslate 19, andesite 13, diorite 17, granite 6 and dirt 7; 16 logs in rings at 512-514, 13, -305..-307 and 533-535, 33-41, -284..-286, booked "his build, it stays". The user: "he made this weird pattern encasing himself with logs? he should never use logs as scaffolding"; rock "weighed MUCH MUCH higher than wood").
+     *  His shaft's foot at a tunnel's end, its mouth two gaps beside him, that pack with the cobblestone in two stacks: up and out, no log put anywhere. */
+    static boolean st2680(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int top = 67; BlockPos o = new BlockPos(58012, top - 12, 53812);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2680T = -1; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -4, -10), o.offset(12, 20, 10))) level.setBlock(q, (q.getY() > top ? Blocks.AIR : q.getY() == top ? Blocks.GRASS_BLOCK : q.getY() >= top - 3 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, 0), o)) { level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); level.setBlock(q.above(), Blocks.AIR.defaultBlockState(), 2); } // (the tunnel he came in by, his shaft's foot at its end)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(3000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            var in = c.getInventory(); ItemStack[] pack = {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.SPRUCE_LOG, 20), new ItemStack(Items.COBBLESTONE, 12), new ItemStack(Items.COBBLESTONE, 11), new ItemStack(Items.COBBLED_DEEPSLATE, 19), new ItemStack(Items.DIORITE, 17), new ItemStack(Items.ANDESITE, 13), new ItemStack(Items.GRANITE, 6), new ItemStack(Items.DIRT, 7), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_COD, 8)};
+            for (int k = 0; k < pack.length; k++) in.items.set(k, pack[k]); in.selected = 0;
+            return true; }
+        if (t[0] == 40) {
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            c.tasks.add(new Task.Shaft(o, top + 1)); s2680T = t[0]; s2680Low = 20; return true; }
+        if (s2680T < 0) return true;
+        s2680Low = Math.min(s2680Low, c.isAlive() ? c.getHealth() : 0); if (c.isAlive() && c.getY() < top - 1.2 && t[0] - s2680T < 20 * 60) return true;
+        int logs = 0; java.util.Map<String, Integer> put = new java.util.TreeMap<>(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -4, -10), o.offset(12, 20, 10))) { var b = level.getBlockState(q); if (b.is(net.minecraft.tags.BlockTags.LOGS)) logs++; if (!b.isAir() && !b.is(Blocks.STONE) && !b.is(Blocks.DIRT) && !b.is(Blocks.GRASS_BLOCK)) put.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b.getBlock()).getPath(), 1, Integer::sum); } // (stone, dirt and grass the stage's own: anything else is his)
+        String how = (t[0] - s2680T) / 20.0 + " s, at " + c.blockPosition().subtract(o).toShortString() + " of 12 up, health " + c.getHealth() + " (lowest " + s2680Low + "), put: " + put + ", doing " + c.currentTask; boolean alive = c.isAlive(), up = c.getY() >= top - 1.2;
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); ClaudeBodyTest.hEnd(c, level, o); com.claudemod.entity.nav.Route.forgetTrail(c);
+        ClaudeBodyTest.check(alive && up, "not up his shaft in 60 s: " + how);
+        ClaudeBodyTest.check(logs == 0, logs + " spruce log(s) put round his shaft with 78 rock and 7 dirt on him: " + how);
+        ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+
     private static int s2441T; private static float s2441Hp; private static BlockPos s2441Dry;
     /** Stages 2441, 2442 (World 21 rehearsed 12-15 20:12:27-20:14:32, wip/reh-live-1.log): his shaft came up under the lake by his house, "4 cell(s) aside in the rock, 4 lower to under the land he walked at 366, 63, -250": that land was the ice on it, he'd walked over it. Five goes in 95 s, then 11 blocks swum in 3 s. 2441: the lake under ice, his tracks over the ice and, farther, on the land. 2442: no ice, 10 of water up to the air. Both: out within a player's time, the swim up taken, no land seen in the ice. */
     static boolean st2441(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

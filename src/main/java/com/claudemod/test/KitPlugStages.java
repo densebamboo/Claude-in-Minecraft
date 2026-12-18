@@ -43,6 +43,7 @@ final class KitPlugStages {
             case 2657: return st2657(stage, t, c, h, level, mock);
             case 2664: return st2664(stage, t, c, h, level, mock);
             case 2666: return st2666(stage, t, c, h, level, mock);
+            case 2667: return st2667(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -616,6 +617,34 @@ final class KitPlugStages {
         c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.DeathLog.reset(c); c.storageChests.clear(); c.house = null;
         check(free >= 15, "off to his piles' 20 stacks from his house, his pack full of logs, planks, spares and odds: " + free + " free after the store through his sorted chests (" + s2630Said + "; " + (inv.length() > 220 ? inv.substring(0, 220) : inv) + ")");
         pass(stage, t, free + " free for his piles"); return true;
+    }
+    /** Stage 2667 (rehearsal s1-ffd4 10:57:46 on ffd42054: pile C's diamond leggings had fallen to 79, 41, 42, 15 off its death spot at 89, 51, 47; a piglin there picked them up and wore them (the save after the run has it), no line said so, and C read "collected (... he took ... diamond_pickaxe ...)" with its junk lying). A piglin 18 off his pile's spot puts on its diamond leggings, its rotten flesh still lying: the pile's line names the mob and reads "taken by a mob", never "collected". */
+    private static boolean st2667(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(3, 2, 8)), pp = h.absolutePos(new BlockPos(0, 2, 0)), lp = h.absolutePos(new BlockPos(13, 2, 13));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.skillQueue.clear(); if (t[0] > 10) { c.tasks.clear(); c.currentTask = null; }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); /* (his gold piece on: the piglin lets him be) */
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == -1 || dy == 2) level.setBlock(me.offset(dx, dy, dz), Blocks.BEDROCK.defaultBlockState(), 3); // (shut in: the pile is the piglin's to take)
+            var legs = new net.minecraft.world.entity.item.ItemEntity(level, lp.getX() + 0.5, lp.getY(), lp.getZ() + 0.5, new ItemStack(Items.DIAMOND_LEGGINGS)); legs.setDeltaMovement(0, 0, 0); level.addFreshEntity(legs); // (fallen 18 off the spot, as live 15)
+            var flesh = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.ROTTEN_FLESH, 63)); flesh.setDeltaMovement(0, 0, 0); level.addFreshEntity(flesh); // (its junk, lying at the spot)
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(legs, flesh)); com.claudemod.entity.life.DeathLog.tookOff(c, pp, "diamond_pickaxe", 1); // (he took its diamond pickaxe off it, as live)
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); var pg = EntityType.PIGLIN.create(level); pg.moveTo(lp.getX() + 1.7, lp.getY(), lp.getZ() + 0.5, 90, 0); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW)); pg.setImmuneToZombification(true); pg.setPersistenceRequired(); level.addFreshEntity(pg);
+            return true;
+        }
+        var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.isEmpty() ? null : dl.get(dl.size() - 1);
+        boolean worn = !level.getEntitiesOfClass(net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(lp).inflate(12), p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS).is(Items.DIAMOND_LEGGINGS)).isEmpty();
+        if (!(worn && d != null && !d.pending()) && t[0] < 10 + 20 * 30) return true;
+        String st = d == null ? "no pile" : d.status, by = d == null ? "" : s2636By(d);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), dy == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(worn, "setup: the piglin didn't put on the leggings (" + st + ")");
+        check(by.contains("diamond_leggings"), "a piglin 18 off his pile's spot put on its diamond leggings: nothing names it (" + by + ", the pile reads \"" + st + "\")");
+        check(st.startsWith("taken by a mob") && st.contains("Piglin"), "a piglin wears his pile's diamond leggings, its rotten flesh lying: the pile reads \"" + st + "\"");
+        pass(stage, t, st); return true;
     }
     private static String s2636By(Object d) { try { return String.valueOf(d.getClass().getField("byMob").get(d)); } catch (ReflectiveOperationException ex) { return ""; } } // (main has no such field)
     /** Stage 2637 (rehearsal s1-34fe 23:01:50-23:03:05 on 34fedb18: pile B's clock at 1m53s when he came through, a piglin by it took its diamond chestplate, leggings, helmet and shield 40-56 s later). A piglin he sees 4 off his chestplate, as far as he is: (a) the pile's clock is the piglin's, a wait costs the pile; (b) at the pile the chestplate the piglin wants comes before the junk nearer him. */

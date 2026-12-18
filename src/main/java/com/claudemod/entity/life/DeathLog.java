@@ -32,6 +32,7 @@ public final class DeathLog {
     public static final class Death {
         public final String dim; public final BlockPos at; public final long time; public String what; // (what fell, less what was lost off it since: onLeave)
         public String took = "", lost = ""; // (off it this session: what he picked up, what left the world unpicked; the line says both, stage 2598)
+        public String byMob = ""; public UUID holder; public BlockPos holderAt; public String holderKind; long settledT = -1000, pickT = -1000; // (off it to a mob: what, which mob, where last; settledT: when its line was last settled, onEquip re-settles one the 5 s check settled between a mob's pickup and its putting it on; pickT: the last item picked up off it; stage 2636)
         public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; public boolean checked; String repriceKey; /* (checked: its threat columns came through knownAt, filed or seen since; repriceKey: the inputs an abandoned pile was last priced at, DeathLog.reprice) */ /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
         public boolean pending() { return status.equals("pending"); }
@@ -96,6 +97,7 @@ public final class DeathLog {
             boolean near = g.blockPosition().distSqr(d.at) <= 10 * 10;
             if (!lost.isEmpty() && g.blockPosition().distSqr(d.at) <= 24 * 24) { String there = whatOf(lost); if (!there.equals(d.what) && worthS(there) < worthS(d.what)) { ClaudeMod.LOGGER.info("[Claude deaths] his pile at {}: what lies there now is {}, his record had {}: the record is what lies there (DeathLog.tick)", d.at.toShortString(), there, d.what); d.what = there; save(g); } } // (by it, he sees what's left: a record that still lists what's gone priced the pile ~4074 s against ~615 s of what lay there, rehearsal r6f-1 14:16, stage 2474)
             int left = level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(8), i -> i.isAlive() && !g.isGift(i)).size();
+            if (left == 0 && mobTook(d)) d.status = takenSaid(d); else if (d.loadedTicks >= 6000 + 200 && mobTook(d)) d.status = takenSaid(d); else
             if (left == 0) d.status = !d.took.isEmpty() ? "collected" /* (he took off it what he came for, the rest gone after: every valuable of pile B picked up, then its junk despawned and it read "gone (none of it picked up)", rehearsal s1-5c1c 13:46:20; stage 2598) */ : d.what.equals("nothing left") ? "gone (none of it picked up)" /* (every stack on its list left the world unpicked, onLeave: 36 despawned 12-17 off him, then "collected (300 s loaded)" as he stood on the spot 2 s on, counted run 1 12-16 21:37:19; stage 2538) */ : near || d.wasNear ? "collected" : d.loadedTicks >= 6000 ? "gone (despawned)" : "gone (nothing left there)";
             else if (d.loadedTicks >= 6000 + 200) d.status = !d.took.isEmpty() && worthS(d.took) >= worthS(whatOf(lost)) ? "collected" : "gone (despawned)"; // (what he came for taken, the junk left lying when its clock ran out: collected, not gone; pile B's diamond set taken and its line "gone (despawned)", rehearsal s1-2812 15:47:48; stage 2607)
             d.wasNear = near;
@@ -103,7 +105,7 @@ public final class DeathLog {
                 backForTick = g.tickCount; g.tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(g); g.skillQueue.removeIf(s0 -> s0.skill().equals("recover_drops")); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); // (the work round it waits: a strip-mine's 168 queued tasks ran past the clock live)
                 ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} is loaded, its clock running ({} s counted of 300), he's {} off: back for it now, before {} (DeathLog.tick)", d.at.toShortString(), d.loadedTicks / 20, (int) Math.sqrt(g.blockPosition().distSqr(d.at)), g.lastStep == null ? "anything else" : g.lastStep.skill()); }
             if (g.blockPosition().distSqr(d.at) <= 24 * 24) { int[] th = threatsAt(g, d.at, false); double hit = hitAt(g, d.at, false); if (th[0] != d.threat || th[1] != d.creepers || th[2] != d.dayGone || Math.abs(hit - d.hit) > 0.5) { d.threat = th[0]; d.creepers = th[1]; d.dayGone = th[2]; d.hit = hit; changed = true; } if (!d.checked) { d.checked = true; changed = true; } } // (seen there now: what's there now, not what was)
-            if (!d.status.equals(st0)) { changed = true; ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}{})", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took, d.lost.isEmpty() ? "" : "; left the world unpicked: " + d.lost); }
+            if (!d.status.equals(st0)) { changed = true; d.settledT = level.getGameTime(); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}{})", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took, d.lost.isEmpty() ? "" : "; left the world unpicked: " + d.lost); }
         }
         if (changed) save(g);
     }
@@ -123,6 +125,7 @@ public final class DeathLog {
         if (!(e.getEntity() instanceof ItemEntity it) || !(e.getLevel() instanceof ServerLevel level)) return;
         var r = it.getRemovalReason();
         if (r == null || r == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK || r == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER || r == net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION) return;
+        if (it.getItem().isEmpty() && all != null) for (var en0 : all.values()) for (Death d0 : en0) if (d0.pending() && d0.dim.equals(level.dimension().location().getPath()) && d0.at.distSqr(it.blockPosition()) <= 8 * 8) d0.pickT = level.getGameTime(); // (picked up off it just now: a mob's gear change after it is what it took, onEquip)
         if (!com.claudemod.director.ClaudeLife.ownDropId(it)) return; // (only what fell there is off his pile: what he digs and picks up within 8 of it was told as the pile's, three at one block a CONFLICT; stage 1881)
         String dim = level.dimension().location().getPath(); BlockPos p = it.blockPosition();
         if (all != null) for (var en : all.entrySet()) for (Death d : en.getValue()) if (d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= 8 * 8) {
@@ -152,6 +155,24 @@ public final class DeathLog {
             Watchdog.incident(g, "JOB_ITEM_LOST", it.getItem().getCount() + " " + id + " on the ground by him (no pile of his) " + why + " at " + p.toShortString() + " in " + level.getBlockState(p).getBlock().getName().getString() + (level.getFluidState(p).isEmpty() ? "" : " / " + level.getFluidState(p).getType()) + " on " + level.getBlockState(p.below()).getBlock().getName().getString() + ", age " + it.getAge() + " ticks, him " + (int) Math.sqrt(g.blockPosition().distSqr(p)) + " off, step " + (g.lastStep == null ? "-" : g.lastStep.skill() + " " + g.lastStep.target()));
             return; }
     }
+
+    /** A mob put on or took in hand what was just picked up off his pile (vanilla: piglins take gold and any armor better than theirs, zombies that can pick up loot take gear): who has it, for the pile's line and the run's target. Rehearsal s1-34fe 23:02:30-46: a piglin by pile B took its diamond chestplate, leggings, helmet and shield and the line read "collected"; stage 2636. */
+    public static void onEquip(net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent e) {
+        if (!(e.getEntity() instanceof net.minecraft.world.entity.Mob m) || !(m.level() instanceof ServerLevel level) || e.getTo().isEmpty() || net.minecraft.world.item.ItemStack.isSameItem(e.getFrom(), e.getTo()) || all == null) return;
+        String id = BuiltInRegistries.ITEM.getKey(e.getTo().getItem()).getPath(), dim = level.dimension().location().getPath(); long now = level.getGameTime();
+        for (var en : all.entrySet()) for (Death d : en.getValue()) if (d.dim.equals(dim) && (d.pending() || now - d.settledT <= 40) && (m.tickCount > 5 || now - d.pickT <= 40) /* (not its spawn gear, told on its first tick, unless something was just picked up off his pile) */ && m.blockPosition().distSqr(d.at) <= 12 * 12 && java.util.Arrays.stream(d.what.split(", ")).anyMatch(s -> s.equals(id) || s.startsWith(id + " "))) {
+            d.byMob = plus(d.byMob, id, e.getTo().getCount()); d.what = less(d.what, id, e.getTo().getCount()); d.holder = m.getUUID(); d.holderAt = m.blockPosition().immutable(); d.holderKind = m.getType().getDescription().getString();
+            ClaudeMod.LOGGER.info("[Claude deaths] off his pile at {}: {} picked up by a {} at {}, now {} it (DeathLog.onEquip)", d.at.toShortString(), id, d.holderKind, d.holderAt.toShortString(), e.getSlot().isArmor() ? "wearing" : "holding");
+            if (!d.pending() && !d.status.startsWith("taken by a mob") && mobTook(d)) { d.status = takenSaid(d); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}) (settled the tick before the mob put it on)", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took); } /* (the 5 s check can land between the pickup and the equip: it read "collected", batch run of stage 2636) */
+            for (ServerLevel lv : level.getServer().getAllLevels()) if (lv.getEntity(en.getKey()) instanceof ClaudeEntity g) save(g);
+            return; }
+    }
+    /** Something worth a run of its own went off his pile to a mob. */
+    static boolean mobTook(Death d) { return java.util.Arrays.stream(d.byMob.split(", ")).anyMatch(s -> !s.isEmpty() && worthTrip(s.split(" ")[0])); }
+    static String takenSaid(Death d) { return "taken by a mob: " + d.byMob + " on a " + d.holderKind + " last at " + d.holderAt.toShortString(); }
+    /** The mob wearing or holding what it took off his pile, if it's loaded and alive: the target for getting it back (picked-up gear drops for sure when the mob dies). */
+    public static net.minecraft.world.entity.Mob holderOf(ClaudeEntity g, ServerLevel level) { String dim = level.dimension().location().getPath();
+        for (Death d : of(g)) if (d.holder != null && d.dim.equals(dim) && level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m && m.isAlive()) return m; return null; }
 
     /** The stages' reset. */
     public static void reset(ClaudeEntity g) { of(g).clear(); save(g); }
@@ -330,6 +351,7 @@ public final class DeathLog {
     public static String nothingLeft(ClaudeEntity g, String dim, boolean died) {
         Death got = null; for (Death d : of(g)) if (d.dim.equals(dim) && d.at.distSqr(g.blockPosition()) <= 16 * 16) got = d; // (the latest death here)
         if (got != null && got.status.equals("collected")) return "done: my things at " + got.at.toShortString() + " are back in my pack, nothing of them left on the ground";
+        if (got != null && got.status.startsWith("taken by a mob")) return "done on the ground: " + got.byMob + " of mine went to a " + got.holderKind + " (last at " + got.holderAt.toShortString() + ", it wears or holds them now)" + (got.took.isEmpty() ? "" : "; the rest is back in my pack");
         return "done: nothing of yours left on the ground" + (died ? " where you died" : "") + ": it despawned or someone took it, none of it came back to my pack";
     }
     public static Death next(ClaudeEntity g, String dim) {

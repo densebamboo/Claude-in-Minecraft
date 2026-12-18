@@ -98,7 +98,15 @@ public final class Clocks {
     /** Seconds his pile's running clock spares once he has got to it (reachS and MARGIN off what's left): what a detour before the run may cost. A clock that isn't running (no pile of his, or its chunk not ticking) spares all he likes. */
     public static double spare(ClaudeEntity g, ServerLevel level, BlockPos spot) {
         Pile p = pile(g, level);
-        return p == null || p.stacks() == 0 || !p.ticking() ? Double.MAX_VALUE : p.left() / 20.0 - reachS(g, level, spot, new StringBuilder()) - MARGIN;
+        return p == null || p.stacks() == 0 || !p.ticking() ? Double.MAX_VALUE : Math.min(p.left() / 20.0, takerS(g, level, p.at())) - reachS(g, level, spot, new StringBuilder()) - MARGIN;
+    }
+    /** The pile's second clock: a piglin he knows of near it takes gold and any armor or weapon better than what it wears (vanilla's own rule, Piglin.wantsToPickUp, read off what it visibly wears); the seconds till the nearest one gets to a stack of his it wants, MAX_VALUE with none. Rehearsal s1-34fe 23:02:30-46: a piglin took pile B's diamond chestplate, leggings, helmet and shield with him 19-31 off; stage 2637. */
+    public static double takerS(ClaudeEntity g, ServerLevel level, BlockPos at) {
+        List<ItemEntity> own = level.getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(16), i -> i.isAlive() && ClaudeLife.ownDrop(g, i)); if (own.isEmpty()) return Double.MAX_VALUE; // (16: the pile as pileLostToWaitS reads it, spread down a slope)
+        double best = Double.MAX_VALUE;
+        for (var p : Perception.known(g, net.minecraft.world.entity.monster.piglin.Piglin.class, new AABB(at).inflate(32), net.minecraft.world.entity.LivingEntity::isAlive))
+            for (var i : own) if (p.wantsToPickUp(i.getItem())) best = Math.min(best, p.distanceTo(i) / Weights.w("piglin.walk_bps", 3.0));
+        return best;
     }
 
     /** A pile of his he can get to before it despawns (the idle pickup and the hole's break-out read this, as recover_drops does). */

@@ -4488,7 +4488,7 @@ public final class ClaudeLife {
                 }
                 if (dn != null && !dn.dim.equals(dimHere)) {
                     if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { var pt = com.claudemod.entity.life.PortalMap.net(g).portals.stream().filter(p0 -> com.claudemod.entity.life.PortalMap.OW.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
-                        if (pt != null && pt.at.distSqr(g.blockPosition()) > 24 * 24) { String dark = nightOutsideNo(g, level, pt.at, Math.sqrt(pt.at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint(), false); if (dark != null) return dark; } } // (its pile's clock stopped in the other world: the way over the land to his portal waits on the night, priced, as a pile here does; s1-171a 18:11-18:12, stage 2617)
+                        if (pt != null && pt.at.distSqr(g.blockPosition()) > 24 * 24) { String dark = nightWalkNo(g, level, pt.at, Math.sqrt(pt.at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint()); if (dark != null) return dark; } } // (its pile's clock stopped in the other world: the way over the land to his portal waits on the night, priced, as a pile here does; s1-171a 18:11-18:12, stage 2617)
                     g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
                     ClaudeMod.LOGGER.info("[Claude life] recover_drops: his pending pile is in {} at {}: through his portal for it (ClaudeLife recover_drops)", dn.dim, dn.at.toShortString());
                     return "my things from dying in the " + dn.dim.replace("the_", "").replace('_', ' ') + " are still at " + dn.at.toShortString() + ": through my portal for them"; }
@@ -4526,6 +4526,7 @@ public final class ClaudeLife {
                 if (drops.isEmpty() && dn != null && level.isPositionEntityTicking(dn.at)) com.claudemod.entity.life.DeathLog.abandon(g, dn, "looked: nothing left there");
                 if (drops.isEmpty() && dn == null) for (var d0 : com.claudemod.entity.life.DeathLog.of(g)) if (d0.pending()) { String withJob = pileWithJob(g, d0); if (withJob != null) return withJob; // (stage 1691)
                     return "done: my things at " + d0.at.toShortString() + (d0.dim.equals(dimHere) ? "" : " in the " + d0.dim.replace("the_", "").replace('_', ' ')) + " (" + d0.what + ") aren't worth the run from here (~" + (int) com.claudemod.entity.life.DeathLog.worthS(d0.what) + " s to get them again, ~" + (int) com.claudemod.entity.life.DeathLog.tripS(g, d0.dim, d0.at) + " s there and back: " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): picked up if I pass them"; } // (a pile skipped as not worth its run is still there: never "despawned or someone took it")
+                if (drops.isEmpty()) { String rf = recoverFromHolder(g, level); if (rf != null) return rf; }
                 if (drops.isEmpty()) return com.claudemod.entity.life.DeathLog.nothingLeft(g, dimHere, death.isPresent()); // ponytail: live 15:06 the planner read the bare line as "my 40 stacks are already back in my pack"
                 // the run there priced (recovery.trip; was "nothing iron or better and over 12 off: abandoned"): what lies there, as the time to get it again, against the walk there and back and the hits on it (a stone-age pile 40 blocks down a cave once had him circling the cave mouth for ten minutes, then dead in it)
                 if (g.blockPosition().distSqr(spot) > 12 * 12) { // (one in reach is a pickup, not a run)
@@ -6594,22 +6595,60 @@ public final class ClaudeLife {
     /** That chest is up on the land well over {@code from}, under the ground off his mine: a climb out through the rock, not a walk (rehearsed World 21 12-16 16:35: 61 up through the rock for 3 valuables, ~107 s, his pile's clock running; stage 2524). Under a roof or a ledge at the chest's own level it's a walk (stage 679). */
     static boolean climbTo(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos sc) { return sc.getY() - from.getY() > com.claudemod.entity.life.Weights.w("walk.out_depth", 8) && com.claudemod.entity.nav.Route.under(g, level, from) && !inHisMine(g, from) && !com.claudemod.entity.nav.Route.under(g, level, sc); }
     public static String stashForTripTest(ClaudeEntity g, ServerLevel level) { return stashForTrip(g, level, null); }
+    /** The room his pack wants for a run to his piles in another world: their stacks, all but the slots his run's kit keeps (trip.kit_slots), 0 with no such pile. A full pack at pile B took its junk and left its diamond chestplate, leggings, helmet and shield to despawn, rehearsal s1-34fe 23:03:07; stage 2630. */
+    static int tripRoomWanted(ClaudeEntity g, ServerLevel level, Skills.Step then) {
+        if (then == null || !"enter_portal".equals(then.skill()) && !"recover_drops".equals(then.skill())) return 0; String here = com.claudemod.entity.life.PortalMap.dim(level); int stacks = 0;
+        for (var d : com.claudemod.entity.life.DeathLog.of(g)) if (d.pending() && !d.dim.equals(here)) stacks += d.what.split(", ").length;
+        return Math.min(stacks, g.inventory.items.getContainerSize() - (int) com.claudemod.entity.life.Weights.w("trip.kit_slots", 9));
+    }
+    /** For room before a pile run: what of his pack the run doesn't need, the least worth first: never what he's holding, his best tool of each kind, his shield, buckets, flint and steel, bow and arrows, cooked food, a stack of torches, two of stone, a table and a furnace, gold, pearls, eyes, blaze rods, obsidian, nor what a queued step needs. */
+    public static java.util.List<Integer> tripRoomPicks(ClaudeEntity g, java.util.Collection<Integer> already, int n) {
+        var inv = g.getInventory(); ServerLevel level = (ServerLevel) g.level(); java.util.Map<String, Integer> kept = new java.util.HashMap<>(); java.util.List<Integer> cand = new ArrayList<>();
+        java.util.Map<String, Integer> best = new java.util.HashMap<>(); java.util.function.Function<ItemStack, String> kind = st -> st.getItem() instanceof net.minecraft.world.item.PickaxeItem ? "pick" : st.getItem() instanceof net.minecraft.world.item.SwordItem ? "sword" : st.getItem() instanceof net.minecraft.world.item.AxeItem ? "axe" : st.getItem() instanceof net.minecraft.world.item.ShovelItem ? "shovel" : null;
+        for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); String k = kind.apply(st); if (k != null && (best.get(k) == null || toolRank(st) > toolRank(inv.items.get(best.get(k))))) best.put(k, i); }
+        for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (st.isEmpty() || already.contains(i) || i == inv.selected || neededByPlan(g, st.getItem())) continue;
+            String k = kind.apply(st); if (k != null && best.get(k) == i) continue;
+            if (st.is(Items.SHIELD) || st.getItem() instanceof net.minecraft.world.item.BucketItem || st.is(Items.FLINT_AND_STEEL) || st.is(Items.BOW) || st.is(Items.ARROW) || st.is(Items.ENDER_PEARL) || st.is(Items.ENDER_EYE) || st.is(Items.BLAZE_ROD) || st.is(Items.OBSIDIAN) || st.is(Items.GOLD_INGOT) || st.is(Items.GOLD_NUGGET) || st.getItem() instanceof net.minecraft.world.item.ArmorItem && BuiltInRegistries.ITEM.getKey(st.getItem()).getPath().startsWith("golden")) continue;
+            if (st.has(net.minecraft.core.component.DataComponents.FOOD) && !rawOrBad(level, st)) continue;
+            String lim = st.is(Items.TORCH) ? "torch" : stoneItem(st) ? "stone" : st.is(Items.CRAFTING_TABLE) ? "table" : st.is(Items.FURNACE) ? "furnace" : null;
+            if (lim != null && kept.merge(lim, 1, Integer::sum) <= (lim.equals("stone") ? 2 : 1)) continue;
+            cand.add(i); }
+        cand.sort(Comparator.comparingDouble(i -> packWorth(inv.items.get(i))));
+        return cand.subList(0, Math.min(n, cand.size()));
+    }
+    private static int toolRank(ItemStack st) { return st.isEmpty() ? -1 : (int) (st.getDestroySpeed(Blocks.STONE.defaultBlockState()) * 10) + (st.getItem() instanceof net.minecraft.world.item.SwordItem sw ? (int) sw.getTier().getAttackDamageBonus() : 0); }
+    /** recover_drops with nothing of his left on the ground: a mob here wearing or holding what it took off his pile (DeathLog.onEquip) is fought for it, waited for, or left, as the fight side prices it (WorkGoal.recoverFrom). Fought, the pickup of what it drops (picked-up gear drops for sure) comes straight after; waited for, he asks again after the wait. Null: none, or he leaves them. Rehearsal s1-34fe: a piglin by pile B wore his diamond set; stage 2636. */
+    static String recoverFromHolder(ClaudeEntity g, ServerLevel level) {
+        String dim = level.dimension().location().getPath();
+        for (var d : com.claudemod.entity.life.DeathLog.of(g)) {
+            if (d.holder == null || !d.dim.equals(dim) || !(level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m) || !m.isAlive()) continue;
+            List<ItemStack> his = new ArrayList<>(); java.util.Set<String> took = new java.util.HashSet<>(); for (String s : d.byMob.split(", ")) if (!s.isEmpty()) took.add(s.split(" ")[0]);
+            for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { ItemStack st = m.getItemBySlot(sl); if (!st.isEmpty() && took.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) his.add(st.copy()); }
+            if (his.isEmpty()) continue;
+            String r = g.work.recoverFrom(m, d.at, his); if (r.isEmpty()) return null;
+            if (r.startsWith("fighting")) { var atk = g.tasks.pollFirst(); g.tasks.addFirst(new Task.Pickup(100)); g.tasks.addFirst(atk); }
+            else if (r.startsWith("waiting")) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
+            return r;
+        }
+        return null;
+    }
     static String stashForTrip(ClaudeEntity g, ServerLevel level, Skills.Step then) {
         if (then != null && "enter_portal".equals(then.skill()) && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && !g.commandActive && (then.target() == null || then.target().isBlank())) { // which portal first: one at his base by his price, before what goes into storage for the trip (his diamonds are its pick's; World 21's start, stage 2189)
             var fp = com.claudemod.entity.life.PortalMap.resolve(g, ""); if (fp != null && "lit".equals(fp.state) && fp.at.distSqr(g.blockPosition()) > 24 * 24) { String bf = BaseYard.portalFirst(g, level, fp, then); if (bf != null) return bf; } }
         if (g.commandActive || level.dimension() == net.minecraft.world.level.Level.END || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("store")) || (g.lastStep != null && g.lastStep.skill().equals("store"))) return null; // (once per departure: the store just ran) (the Nether too: off his piles, on to the blazes, stashFar)
         { Integer at = g.attempts.counters.get("tripStashAt"); if (at != null && g.tickCount >= at && g.tickCount - at < 20 * com.claudemod.entity.life.Weights.w("trip.stash_again_s", 120)) return null; } // (the store this stash queued has run: lastStep is the trip's step again by then, so the check above never held; what it left stays on him. D2D 173153-102, the store queued 3 times in 11 s; stage 1636)
         java.util.function.Predicate<ItemStack> val = x -> bankedOutput(g, x.getItem()) || !com.claudemod.entity.goals.WorkGoal.keeps(x) && !neededByPlan(g, x.getItem()) /* (what a queued step needs the Deposit keeps: counted here, store and enter_portal went round in circles, D2D 135245-16, stage 1631) */ && (x.is(Items.DIAMOND) || x.is(Items.EMERALD) || x.is(Items.GOLD_INGOT) || x.is(Items.RAW_GOLD) || x.is(Items.ANCIENT_DEBRIS) || x.is(Items.NETHERITE_SCRAP) || x.is(Items.IRON_INGOT) || x.is(Items.RAW_IRON) || x.is(Items.LAPIS_LAZULI) || x.is(Items.REDSTONE) || x.is(Items.RAW_COPPER) || x.is(Items.COPPER_INGOT));
-        int n = g.inventory.count(val);
+        int n = g.inventory.count(val); int room = tripRoomWanted(g, level, then);
         { var inv0 = g.inventory.items; for (int i = 0; i < inv0.getContainerSize(); i++) { var s0 = inv0.getItem(i); if (!s0.isEmpty() && (s0.getItem() instanceof net.minecraft.world.item.ArmorItem || s0.isDamageableItem() || s0.is(Items.WATER_BUCKET)) && spareGear(g, s0, i) != null) n++; } } // (spare gear banked before the trip too, one of each kept: D2D review 124227-17, into the Nether with 3 iron boots and 0 free slots, live 12:36 11-12; stage 1623)
-        if (n == 0) return null;
         int free = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) if (g.inventory.items.getItem(i).isEmpty()) free++;
+        if (room > free) { g.attempts.counters.put("tripRoom", room); g.attempts.counters.put("tripRoomAt", g.tickCount); } // (his piles' stacks want room: the store makes it of what the run doesn't need, WorkGoal.doDeposit)
+        if (n == 0 && room <= free) return null;
         final boolean packFull = free <= com.claudemod.entity.life.Weights.w("junk.spare_gear_free_max", 3); // (his junk chest takes no ore, and gear only with his pack full, as the Deposit reads it: "stored 0" there, D2D 173153-102)
         BlockPos chest = null; for (BlockPos sc : byRoute(g, g.storageChests)) if (level.isLoaded(sc) && level.getBlockState(sc).is(Blocks.CHEST) && (packFull || !isJunkChest(g, sc)) && sc.distSqr(g.blockPosition()) <= 64 * 64 && !climbTo(g, level, g.blockPosition(), sc) && !g.attempts.any.containsKey(sc)) { chest = sc; break; } // (the store skill's reach; one he just failed to walk to is not it; one that is a climb out of the ground is priced with the far ones)
         if (chest == null) { Integer lg = g.attempts.counters.get("tripStashSaid"); if (lg != null && g.tickCount - lg < 20 * 300) return null; String far = stashFar(g, level, then, val); if (far != null) return far; g.attempts.counters.put("tripStashSaid", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} valuables on him for the trip, and none of his storage in reach to leave them in{}: they go with him (ClaudeLife.stashForTrip)", n, g.storageChests.stream().anyMatch(sc -> sc.distSqr(g.blockPosition()) <= 64 * 64 && climbTo(g, level, g.blockPosition(), sc)) ? " (he's under the ground off his mine, his storage up on the land over him: a climb out, not worth it for these)" : ""); return null; }
         if (then != null) g.skillQueue.addFirst(then);
         g.skillQueue.addFirst(new Skills.Step("store", "", 1)); g.attempts.counters.put("tripStashAt", g.tickCount);
-        ClaudeMod.LOGGER.info("[Claude life] {} valuables on him he won't use on the trip: into his storage at {} first (ClaudeLife.stashForTrip)", n, chest.toShortString());
+        ClaudeMod.LOGGER.info("[Claude life] {} valuables on him he won't use on the trip{}: into his storage at {} first (ClaudeLife.stashForTrip)", n, room > free ? ", and room for his piles' " + room + " stack(s) (" + free + " free)" : "", chest.toShortString());
         return "first my valuables into my storage at " + chest.toShortString() + ", then the trip";
     }
 
@@ -7328,7 +7367,8 @@ public final class ClaudeLife {
         if (left < 0) for (var d : com.claudemod.entity.life.DeathLog.of(g)) if (d.pending() && d.dim.equals(dim) && d.at.closerThan(spot, 8)) left = Math.max(left, 6000 - d.loadedTicks); // (none of his in sight there: the pile's clock as his death log has counted it)
         if (left < 0) return "";
         var lg = com.claudemod.entity.life.TripPlan.leg(g, dim, g.blockPosition(), dim, spot);
-        return " (" + com.claudemod.entity.life.Clocks.fmt(left) + " left on them" + (level.isPositionEntityTicking(spot) ? "" : ", frozen while unloaded") + ", ~" + (int) Math.ceil(lg == null ? com.claudemod.entity.life.Clocks.eta(g.blockPosition(), spot) : lg.s()) + "s away)";
+        double pig = level.isPositionEntityTicking(spot) ? com.claudemod.entity.life.Clocks.takerS(g, level, spot) : Double.MAX_VALUE;
+        return " (" + com.claudemod.entity.life.Clocks.fmt(left) + " left on them" + (level.isPositionEntityTicking(spot) ? "" : ", frozen while unloaded") + (pig < left / 20.0 ? ", a piglin ~" + Math.round(pig) + " s from what it would take of them" : "") + ", ~" + (int) Math.ceil(lg == null ? com.claudemod.entity.life.Clocks.eta(g.blockPosition(), spot) : lg.s()) + "s away)";
     }
     /** His pile's despawn clock is running (him within its ticking range): the run to it comes before a food trip; hunger never kills on Normal, the pile goes in 5 min and often holds food itself (rehearsal 22:16 12-09: hunger 6, two beef walks of 55 blocks, 11 eyes back at ~285 s of 300; stage 1990). */
     static boolean pileOnItsClock(ClaudeEntity g) {
@@ -7411,11 +7451,14 @@ public final class ClaudeLife {
     public static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses) { return nightOutsideNo(g, level, at, outS, herePasses, false); }
     /** They said to keep going in the dark (standing night_work yes) and their job stands: their word beats his night habit (the dusk cover, the night-out price, his rules' shelter); a mob on him is still fought or dug in from. Request bench 35 by chat: in cover 3 s after "if it gets dark, light it up and keep going", then held till dawn. */
     public static boolean theirNightWork(ClaudeEntity g) { return "yes".equals(g.prefs.get("night_work")) && g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done"); }
-    static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job) {
+    static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job) { return nightOutsideNo(g, level, at, outS, herePasses, job, false); }
+    /** A long walk over the land at night: the night's price asked whatever his gear, his gear in it (a diamond sword and armor 6 passed the gear check and strays took 11 HP on the walk, rehearsal s1-34fe 22:55:53; stage 2633). */
+    public static String nightWalkNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) { return nightOutsideNo(g, level, at, outS, false, false, true); }
+    static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job, boolean always) {
         if (theirNightWork(g)) return null; // (their word: on through the dark)
         { Skills.Step st = g.lastStep; Integer aside = st == null ? null : g.attempts.counters.get("duskAside:" + st.skill() + " " + st.target()); long tod8 = level.getDayTime() % 24000; if (aside != null && g.tickCount >= aside && g.tickCount - aside < 20 * 660 && tod8 >= 11000 && tod8 < 23460) return "failed: set aside till morning at dusk, the night's price said so: shelter till first light"; } // (dusk's verdict on this step stands till morning, one price: rehearsal s1-34fe 22:53:16, dusk set "fish x2" aside, its own check priced one job and ran it once the shelter step ended, four rounds; stage 2634)
         { long tod9 = level.getDayTime() % 24000; if ((tod9 < 12500 || tod9 >= 23460) && !level.isThundering()) return null; } // (23460: dawn, as the game and his clocks have it; at 23460-23500 "time to dawn" wrapped to a whole day and he dug in at sunrise, live 13:30 11-09, review 127, stage 1270) // by the clock: rain darkens the sky and isDay() said "night" at noon, so he sat in his hole through a rainy midday (a thunderstorm does spawn mobs: that one still counts)
-        String no = nightGearNo(g, level, at, herePasses, job); if (no == null) return null;
+        String no = nightGearNo(g, level, at, herePasses, job); if (no == null) { if (!always) return null; no = "it's night and he'd be out in the open (armor " + g.getArmorValue() + ", in his gear)"; }
         // not geared for the open: priced, not refused (the audit, night family; World 17 22:07: respawned at night with nothing, 2 logs for a pick to get his gear back,
         // "collect logs -> failed: it's night", the night sat out in his mine): the trip's expected hits (Decide.danger over its length, as hpS) against the night waited out
         long tod = level.getDayTime() % 24000; double toDawn = (tod < 23460 ? 23460 - tod : 24000 - tod + 23460) / 20.0;

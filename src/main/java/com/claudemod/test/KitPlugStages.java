@@ -26,16 +26,19 @@ final class KitPlugStages {
             case 2596: return st2596(stage, t, c, h, level, mock);
             case 2598: return st2598(stage, t, c, h, level, mock);
             case 2599: return st2599(stage, t, c, h, level, mock);
-            case 2600: case 2613: return st2600(stage, t, c, h, level, mock); // (2613: 2600's run and its food ask, the ask's size read)
+            case 2600: case 2613: case 2629: return st2600(stage, t, c, h, level, mock); // (2613: 2600's run and its food ask, the ask's size read; 2629: a few points short, no food trip)
             case 2601: return st2601(stage, t, c, h, level, mock);
             case 2602: return st2602(stage, t, c, h, level, mock);
             case 2606: return st2606(stage, t, c, h, level, mock);
             case 2607: return st2607(stage, t, c, h, level, mock);
             case 2611: return st2611(stage, t, c, h, level, mock);
-            case 2617: case 2618: case 2622: return st2617(stage, t, c, h, level, mock);
+            case 2617: case 2618: case 2622: case 2633: return st2617(stage, t, c, h, level, mock);
             case 2621: return st2621(stage, t, c, h, level, mock);
             case 2620: return st2620(stage, t, c, h, level, mock);
             case 2625: return st2625(stage, t, c, h, level, mock);
+            case 2637: return st2637(stage, t, c, h, level, mock);
+            case 2636: return st2636(stage, t, c, h, level, mock);
+            case 2630: return st2630(stage, t, c, h, level, mock);
             case 2626: return st2626(stage, t, c, h, level, mock);
             case 2615: case 2616: return stage[0] == 2616 && t[0] > 15 ? st2616End(stage, t, c, h, level) : st2614(stage, t, c, h, level, mock);
             case 2612: return st2612(stage, t, c, h, level, mock);
@@ -132,7 +135,7 @@ final class KitPlugStages {
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
             c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
-            com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5));
+            if (stage[0] != 2629) com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5)); // (2629: no fortress by it, as pile B live)
             java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
             com.claudemod.entity.life.DeathLog.died(c, nl, pile, java.util.List.of(at.apply(new ItemStack(Items.DIAMOND_PICKAXE)), at.apply(new ItemStack(Items.DIAMOND_CHESTPLATE)), at.apply(new ItemStack(Items.BLAZE_ROD, 1))));
             var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.get(dl.size() - 1); d.threat = 3; d.hit = 8;
@@ -148,6 +151,15 @@ final class KitPlugStages {
         }
         if (t[0] == 60) for (BlockPos q : BlockPos.betweenClosed(roof.offset(-2, 0, -2), roof.offset(2, 0, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); // and out of it
         if (t[0] > 60 && t[0] < 160 && s2600Ate < 0 && (eats.test(c.lastStep) || c.skillQueue.stream().anyMatch(eats))) s2600Ate = t[0] - 60;
+        if (stage[0] == 2629 && t[0] == 61) { // Stage 2629 (rehearsal s1-34fe 22:53:18 on 34fedb18: "46 food points toward it ..., the run takes 49": "on as he is ~139 s (... then ~3 food points got in the Nether ~125 s)", food first ~50 s, a fishing trip at dusk that looped with his shelter). Up out of the ground on his run, less than a meal short of it: on with the run, no food trip for it
+            var dl = com.claudemod.entity.life.DeathLog.of(c); double need = com.claudemod.entity.life.Decide.runTrip(c, level, dl.get(dl.size() - 1)).need(); double cod = 1 + 6; // (a cooked cod eaten at 19: 1 + its saturation; Food.worth on the fix)
+            int k = (int) Math.max(0, Math.floor((need - 18 - 1) / cod)); c.getInventory().add(new ItemStack(Items.COOKED_COD, k)); level.setDayTime(12600); // (as live: 22:53:18, tick 12550, the first spawns 31 s off) c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.skillQueue.clear(); c.tasks.clear(); c.lastStep = null; c.attempts.counters.remove("recoverGear"); for (String k0 : new String[] {"runFoodAsk", "runUnder"}) c.attempts.counters.remove(k0);
+            double shortP = need - 18 - k * cod; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); String q = c.skillQueue.toString(); boolean food = c.skillQueue.stream().anyMatch(eats);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; c.ironSetMade = false; com.claudemod.entity.life.DeathLog.reset(c); for (String k0 : new String[] {"recoverGear", "runFoodAsk", "runUnder"}) c.attempts.counters.remove(k0); level.setDayTime(6000);
+            for (int x = 3; x <= 9; x++) for (int z = 3; z <= 6; z++) for (int y = 0; y <= 1; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 2);
+            check(shortP > 0 && shortP <= cod, "setup: not under a meal short (" + shortP + ")");
+            check(!food, Math.round(shortP) + " food points short of the run, under a cooked cod: a food trip first (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+            pass(stage, t, Math.round(shortP) + " short: on with the run: " + (r.length() > 120 ? r.substring(0, 120) : r)); return true; }
         if (stage[0] == 2613 && (s2600Ate >= 0 || t[0] == 160)) { // Stage 2613 (rehearsal s1-5c1c 13:30:51 / s1-2812 15:28:16: "kit.food (31 food points short ...): fish with a rod -> 3 cooked_cod", the 3 eaten at 19 as he eats, each adding 1 + its 6 saturation: 21 of the 31). The ask's food, eaten as he eats it (at 19, his saturation gone), covers what the run's short of
             double shortP = com.claudemod.director.Kit.foodShort(c); var ask = c.skillQueue.stream().filter(eats).findFirst().orElse(eats.test(c.lastStep) ? c.lastStep : null);
             var it = ask == null ? null : net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(ask.target())); var f = it == null ? null : new ItemStack(it).get(net.minecraft.core.component.DataComponents.FOOD);
@@ -276,6 +288,100 @@ final class KitPlugStages {
         check(!onIt, "his table set down on the furnace he's about to break, at " + at);
         pass(stage, t, "no table on the block he's breaking: " + at); return true;
     }
+    /** Stage 2630 (rehearsal s1-34fe 23:03:05-43 on 34fedb18: off to his piles with 35 logs, fish, two rods, three furnaces and three stone picks on him, only his valuables stored ("first my valuables into my storage"), 5 free slots at pile B; there "pack full for what he came for: 2 dirt ... 1 fishing_rod thrown out", his body took the pile's junk, and its diamond chestplate, leggings, helmet and shield despawned). 2630: before the portal on a pile run, the pack's store makes room for the piles' stacks of what the run doesn't need. */
+    private static void s2630Pack(ClaudeEntity c) {
+        c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.TORCH, 14));
+        for (int k = 0; k < 3; k++) { c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.FURNACE)); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); } c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64));
+        c.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 22)); c.getInventory().add(new ItemStack(Items.PUFFERFISH, 3)); c.getInventory().add(new ItemStack(Items.COD, 4)); c.getInventory().add(new ItemStack(Items.SALMON, 4)); // (what his pack held live, all of it what his pack keeps: logs, planks, food, tools, stations, stone)
+        boolean logs = true; while (s2630Free(c) > 2) { c.getInventory().add(new ItemStack(logs ? Items.SPRUCE_LOG : Items.SPRUCE_PLANKS, 64)); logs = !logs; }
+    }
+    private static boolean st2630(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), chest = me.offset(2, 0, 0), np = new BlockPos(14600, 63, 9900);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, 0, -4), me.offset(6, 3, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(16), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; s2630Pack(c);
+            {
+                level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); c.storageChests.clear(); c.storageChests.add(chest.immutable());
+                java.util.List<net.minecraft.world.entity.item.ItemEntity> drops = new java.util.ArrayList<>(); for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS, Items.SHIELD, Items.BUCKET, Items.ARROW, Items.COAL, Items.QUARTZ, Items.NETHERRACK, Items.CRIMSON_STEM, Items.TORCH, Items.BOW, Items.FLINT_AND_STEEL, Items.WARPED_FUNGUS, Items.SHROOMLIGHT, Items.BLACKSTONE, Items.MAGMA_BLOCK, Items.GOLD_INGOT, Items.OBSIDIAN}) drops.add(new net.minecraft.world.entity.item.ItemEntity(nl, np.getX() + 0.5, np.getY(), np.getZ() + 0.5, new ItemStack(it)));
+                com.claudemod.entity.life.DeathLog.died(c, nl, np, drops); // his pile in the Nether, 20 stacks, its clock stopped there
+                try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("stashForTrip", ClaudeEntity.class, ServerLevel.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true); m.invoke(null, c, level, new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1)); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); }
+                c.skillQueue.removeIf(s0 -> s0.skill().equals("enter_portal")); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "store", "", 1); s2630Said = r; return true;
+            }
+        }
+        if (t[0] < 10 + 20 * 12) return true;
+        int free = s2630Free(c);
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.DeathLog.reset(c); c.storageChests.clear(); level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(16))) e.discard();
+        check(free >= 15, "off to his piles' 20 stacks with his pack full of logs, planks, spares and odds: " + free + " free after the store (" + s2630Said + ")"); pass(stage, t, free + " free for his piles");
+        return true;
+    }
+    private static String s2630Said;
+    private static String s2636By(Object d) { try { return String.valueOf(d.getClass().getField("byMob").get(d)); } catch (ReflectiveOperationException ex) { return ""; } } // (main has no such field)
+    /** Stage 2637 (rehearsal s1-34fe 23:01:50-23:03:05 on 34fedb18: pile B's clock at 1m53s when he came through, a piglin by it took its diamond chestplate, leggings, helmet and shield 40-56 s later). A piglin he sees 4 off his chestplate, as far as he is: (a) the pile's clock is the piglin's, a wait costs the pile; (b) at the pile the chestplate the piglin wants comes before the junk nearer him. */
+    private static boolean st2637(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(4, 2, 6)), cp = me.offset(4, 0, 0), pg0 = me.offset(8, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); s2637Wait = -1; s2637First = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.skillQueue.clear(); if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setChunkForced((me.getX() >> 4) + dx, (me.getZ() >> 4) + dz, true); // (the arena entity-ticking, as a pile by him is: its clock running)
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.tasks.clear(); c.dropCurrent = true; c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90); // (his gold piece on, as live: the piglin lets him be)
+            c.setYHeadRot(-90); c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> drops = new java.util.ArrayList<>();
+            net.minecraft.world.item.Item[] junk = {Items.NETHERRACK, Items.CRIMSON_STEM, Items.COBBLESTONE, Items.DIRT, Items.CRIMSON_ROOTS, Items.WEEPING_VINES};
+            for (int k = 0; k < junk.length; k++) drops.add(new net.minecraft.world.entity.item.ItemEntity(level, me.getX() - 2.5 - (k % 3), me.getY(), me.getZ() + (k < 3 ? -1.5 : 2.5), new ItemStack(junk[k], 8)));
+            drops.add(new net.minecraft.world.entity.item.ItemEntity(level, cp.getX() + 0.5, cp.getY(), cp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            for (var e : drops) { e.setDeltaMovement(0, 0, 0); try { var f = net.minecraft.world.entity.item.ItemEntity.class.getDeclaredField("age"); f.setAccessible(true); f.setInt(e, 6000 - 20 * 113); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); } level.addFreshEntity(e); } // (1m53s on the clock, as live)
+            com.claudemod.entity.life.DeathLog.died(c, level, me, drops);
+            var pg = EntityType.PIGLIN.create(level); pg.moveTo(pg0.getX() + 0.5, pg0.getY(), pg0.getZ() + 0.5, 90, 0); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW)); pg.setImmuneToZombification(true); pg.setPersistenceRequired(); pg.setNoAi(true); /* (a crossbow in hand, as the piglins by pile B had) */ level.addFreshEntity(pg); // (still till he has seen it)
+            return true;
+        }
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { for (var p0 : level.getEntitiesOfClass(net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(me).inflate(20))) { p0.setNoAi(false); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2637: the piglin at {}, known to him {}, wants the chestplate {}", p0.blockPosition().toShortString(), com.claudemod.entity.life.Perception.aware(c, p0), p0.wantsToPickUp(new ItemStack(Items.DIAMOND_CHESTPLATE))); } s2637Wait = com.claudemod.director.ClaudeLife.pileLostToWaitS(c, level, 20); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2637: pile {}, spare {} s, wait {}", com.claudemod.entity.life.Clocks.pile(c, level), com.claudemod.entity.life.Clocks.spare(c, level, me), s2637Wait); c.tasks.add(new Task.Pickup(200)); return true; }
+        if (t[0] > 40 && s2637First == null) { var f0 = c.getInventory().items.stream().filter(s0 -> !s0.isEmpty()).findFirst(); if (f0.isPresent()) s2637First = f0.get().getItem().toString(); else if (c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)) s2637First = "diamond_chestplate"; }
+        if (t[0] < 40 + 20 * 8) return true;
+        boolean got = c.getInventory().countItem(Items.DIAMOND_CHESTPLATE) > 0; String inv = String.valueOf(c.getInventory().items.stream().filter(s0 -> !s0.isEmpty()).map(s0 -> s0.getItem().toString()).toList());
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c); for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) level.setChunkForced((me.getX() >> 4) + dx, (me.getZ() >> 4) + dz, false);
+        check(s2637Wait > 0, "a piglin he sees 4 off his pile's diamond chestplate: a 20 s wait priced as costing none of the pile (" + s2637Wait + ")");
+        check(got && String.valueOf(s2637First).contains("diamond_chestplate"), "a piglin 4 off his diamond chestplate, he as near: the junk behind him first (" + s2637First + ", then " + inv + ")");
+        pass(stage, t, "the wait costs the pile (" + Math.round(s2637Wait) + "), the chestplate first"); return true;
+    }
+    private static double s2637Wait = -1; private static String s2637First;
+    /** Stage 2636 (rehearsal s1-34fe 23:02:30-46 on 34fedb18: a piglin by pile B picked up its diamond chestplate, leggings, helmet and shield while he was 19-31 off, the save after the run has it wearing them; the pile's line read "collected (... he took diamond_boots, ...)" and nothing said where the set went). A piglin by his pile takes its diamond chestplate: the pile's line names the mob and reads "taken by a mob", never "collected". */
+    private static boolean st2636(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pp = me.offset(7, 0, 4);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.skillQueue.clear(); if (t[0] > 10) { c.tasks.clear(); c.currentTask = null; }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); /* (as live at pile B: armor 8 and a diamond sword; his gold piece on, the piglin lets him be and goes for the chestplate) */
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == -1 || dy == 2) level.setBlock(me.offset(dx, dy, dz), Blocks.BEDROCK.defaultBlockState(), 3); // (shut in: the pile's clock is the piglin's)
+            var e = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e);
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(e)); com.claudemod.entity.life.DeathLog.tookOff(c, pp, "torch", 3); // (he took his torches off it, as live his boots and sword)
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); var pg = EntityType.PIGLIN.create(level); pg.moveTo(pp.getX() + 1.2, pp.getY(), pp.getZ() + 0.5, 0, 0); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW)); /* (in reach of it: as live, the piglin at the pile) */ pg.setImmuneToZombification(true); pg.setPersistenceRequired(); level.addFreshEntity(pg);
+            return true;
+        }
+        var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.isEmpty() ? null : dl.get(dl.size() - 1);
+        if (d != null && d.pending() && t[0] < 10 + 20 * 30) return true;
+        String st = d == null ? "no pile" : d.status, by = d == null ? "" : s2636By(d), done = com.claudemod.entity.life.DeathLog.nothingLeft(c, level.dimension().location().getPath(), true);
+        boolean worn = !level.getEntitiesOfClass(net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(pp).inflate(12), p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)).isEmpty();
+        if (worn) for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3); // (out of his cell for the run back)
+        String rr = worn ? com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1) : "-"; String tq = String.valueOf(c.tasks); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; // (his run back for them: the piglin wearing them is the recovery fight's, WorkGoal.recoverFrom)
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), dy == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(worn, "setup: the piglin didn't take the chestplate (" + st + ")");
+        check(st.startsWith("taken by a mob") && st.contains("Piglin") && by.contains("diamond_chestplate"), "a piglin by his pile put on its diamond chestplate: the pile reads \"" + st + "\"");
+        check(!done.contains("back in my pack") || done.contains("Piglin"), "his last word on the pile says it's back: " + done);
+        check(rr.startsWith("fighting the Piglin") && tq.contains("Attack") && tq.contains("Pickup") || rr.startsWith("waiting for the Piglin"), "recover_drops with the piglin wearing his chestplate: no recovery fight priced (" + rr + " / " + tq + ")");
+        pass(stage, t, st + " / " + rr); return true;
+    }
+    private static int s2630Free(ClaudeEntity c) { int n = 0; for (var st : c.getInventory().items) if (st.isEmpty()) n++; return n; }
     /** Stage 2625 (rehearsal s1-2142 21:17:42-43 on 2142a514: his old furnace at the edge of his lake, on its water, ice beside it, snow on it, taken up: "hit water at 360, 63, -247: plugging 1 source block(s) around it", "cobblestone at 360, 62, -247 ... his build, it stays", a cobble left in his lake). The plug came from his own table, set down on the furnace a second before to make a pick for it, read as a roof over the water. Here the same column by a lake under the sky, his table on the furnace: taken up, nothing put down in the lake. */
     private static boolean st2625(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), fur = me.offset(3, 0, 0);
@@ -341,11 +447,12 @@ final class KitPlugStages {
         c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
         if (t[0] == 10) {
             ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, -1, -4), me.offset(94, -1, 4))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, 0, -4), me.offset(94, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
-            level.setDayTime(stage[0] != 2618 ? 20700 : 6000); // (138 s to dawn, as live) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(80))) e.discard();
+            level.setDayTime(stage[0] == 2633 ? 16000 : stage[0] != 2618 ? 20700 : 6000); // (138 s to dawn, as live; 2633: mid-night, as s1-34fe 22:55) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(80))) e.discard();
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.LEATHER_LEGGINGS)); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND, 5)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 3));
             com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, portal, "him", "lit");
             c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null;
+            if (stage[0] == 2633) { c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); } // (2633: armor 6, a diamond sword and a shield, as s1-34fe)
             if (stage[0] == 2622) c.lastStep = new com.claudemod.entity.life.Skills.Step("fish", "", 3); else c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); s2617X = me.getX(); // (2622: a fishing walk, no run, nothing priced the dark for it)
             if (stage[0] != 2618) { for (int k = 15; k <= 90; k += 15) c.tasks.add(new Task.GoTo(me.offset(k, 0, 0), 2)); return true; } // the run's walk, its legs, over the land
             c.tasks.add(new Task.Break(me.offset(0, -1, 0).immutable())); c.tasks.add(new Task.GoTo(portal, 2)); // a box's queue: its way out, then the run's walk
@@ -355,7 +462,11 @@ final class KitPlugStages {
             check(!kept, "out of his box, his run's step still to come: the walk to his portal it had queued kept, past its prep (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
             pass(stage, t, "the run's walk left to its step"); return true;
         }
-        if (stage[0] == 2618 || t[0] < 10 + 20 * 20) return true;
+        if (stage[0] == 2633 && t[0] == 10 + 20 * 3) { BlockPos land = me.offset(90, 0, 0); boolean asked = c.attempts.counters.containsKey("nightPrice:" + land.asLong()); String q = String.valueOf(c.tasks) + " / " + c.skillQueue;
+            c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.PortalMap.net(c).portals.clear(); level.setDayTime(6000);
+            check(asked, "at night, armor 6 with a diamond sword and a shield: the walk 90 over the land to his portal started with no night price asked (" + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
+            pass(stage, t, "the night's price asked for the walk, his gear in it"); return true; }
+        if (stage[0] == 2618 || stage[0] == 2633 || t[0] < 10 + 20 * 20) return true;
         int went = c.getBlockX() - s2617X; String q = String.valueOf(c.tasks) + " / " + c.skillQueue;
         c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; com.claudemod.entity.life.PortalMap.net(c).portals.clear(); level.setDayTime(6000);
         check(went < 10, "at night, armor 3, a wooden sword: " + (stage[0] == 2622 ? "a fishing walk nobody priced the dark for" : "his run's walk") + " 90 over open land walked " + went + " blocks in 20 s (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");

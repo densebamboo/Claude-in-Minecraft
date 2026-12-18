@@ -289,8 +289,8 @@ public final class Kit {
     /** Food points (nutrition + saturation) in one of the item. */
     /** Food got in the Nether after, so many points short there: his cheaper of the two ways the Nether's own food prices are made of (no new figure): hoglins (kit.hoglin_search_s to find them, kit.hoglin_kill_s and kit.hoglin_hp each, a furnace there kit.nether_furnace_s, kit.cook_s a porkchop) or home through his portal for it (nether.home_food_s, the way back and in again, highway.portal_s each side, as nether.food prices it); 0 at 0 short. Decide's run food prices what his kit's short of at its pile in the Nether by it (stage 2613). */
     public static double netherFoodS(ClaudeEntity g, double shortPts, double wayBackS) {
-        if (shortPts <= 0) return 0; double porkPts = pts(Items.COOKED_PORKCHOP); int pork = (int) Math.ceil(shortPts / porkPts), hogs = (int) Math.ceil(pork / w("kit.hoglin_pork", 3));
-        double hunt = w("kit.hoglin_search_s", 60) + hogs * (w("kit.hoglin_kill_s", 12) + com.claudemod.entity.life.Decide.hpS(g, w("kit.hoglin_hp", 2))) + w("kit.nether_furnace_s", 45) + pork * w("kit.cook_s", 5);
+        if (shortPts <= 0) return 0; double hogPts = w("kit.hoglin_pork", 3) * pts(Items.COOKED_PORKCHOP);
+        double perPt = (w("kit.hoglin_search_s", 60) + w("kit.hoglin_kill_s", 12) + com.claudemod.entity.life.Decide.hpS(g, w("kit.hoglin_hp", 2)) + w("kit.nether_furnace_s", 45) + w("kit.hoglin_pork", 3) * w("kit.cook_s", 5)) / hogPts, hunt = shortPts * perPt; // (his Nether food is got once for the stay: these points its share of a hoglin's, never a hunt of its own for 3; "~3 food points got in the Nether ~125 s" sent him fishing at dusk, rehearsal s1-34fe 22:53:18; stage 2629)
         double home = 2 * (wayBackS + w("highway.portal_s", 8)) + w("nether.home_food_s", 120);
         return Math.min(hunt, home);
     }

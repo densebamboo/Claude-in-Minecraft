@@ -103,6 +103,10 @@ public final class PortalMap {
     private static final Map<java.util.UUID, double[]> walkClock = new HashMap<>(); // the walk he's on to a portal of his: {its id, server tick set off, from x, y, z, HP lost, ticks in cover, health last}
     /** His walk to a portal begun (enter_portal sets off for it): timed from here, in server ticks (his own restart at 0 in each dimension), till he steps into it. The same portal again: the same walk, its clock running on. */
     static void clockWalk(ClaudeEntity g, Portal p) { double[] c = walkClock.get(g.getUUID()); if (g.getServer() == null || c != null && (int) c[0] == p.id) return; BlockPos f = g.blockPosition(); walkClock.put(g.getUUID(), new double[] {p.id, g.getServer().getTickCount(), f.getX(), f.getY(), f.getZ(), 0, 0, g.getHealth()}); }
+    /** The portal of his he's walking to (enter_portal's clock on), or null. */
+    public static Portal walkingTo(ClaudeEntity g) { double[] c = walkClock.get(g.getUUID()); if (c == null) return null; for (Portal q : net(g).portals) if (q.id == (int) c[0]) return q; return null; }
+    /** The server tick that walk set off at; -1: none. */
+    public static long walkSetOff(ClaudeEntity g) { double[] c = walkClock.get(g.getUUID()); return c == null ? -1 : (long) c[1]; }
     /** In the portal his clock runs to: the walk's time, the HP it cost him and the time in cover kept with it, his own price of that way from now on (BaseYard.portalWayS). */
     static void timedIn(ClaudeEntity g, BlockPos cell) {
         double[] wc = walkClock.get(g.getUUID()); if (wc == null || g.getServer() == null) return; Portal p = null; for (Portal q : net(g).portals) if (q.id == (int) wc[0]) p = q;

@@ -58,6 +58,7 @@ final class HouseStages {
             case 2246: return st2246(stage, t, c, h, level, mock);
             case 2247: case 2660: case 2661: return st2247(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
+            case 2249: return st2249(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -303,6 +304,43 @@ final class HouseStages {
         if (t[0] % 5 != 0) return true;
         if (c.getBlockX() >= s2233Ex + 20) { check(open == 0, open + " of the trench's " + s2233Holes.size() + " cells open and him off, " + (c.getBlockX() - s2233Ex) + " out"); pass(stage, t, "the trench by his house filled in one go (" + s2233Holes.size() + " cells), none dug back out, him off at " + c.blockPosition().toShortString() + " (" + t[0] + " ticks)"); return true; }
         if (t[0] > 20 * 90) check(false, "90 s and not off: him at " + c.blockPosition().toShortString() + ", " + open + " of " + s2233Holes.size() + " open, tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
+    // ---- stage 2249 (D2D 12-18: his way down to his portal lit as he walks it) ----
+    private static BlockPos s2249End; private static final java.util.List<BlockPos> s2249Cells = new java.util.ArrayList<>(); private static int s2249T0;
+    /** Stage 2249 (D2D 12-18; rehearsals s1-fc34, s1-9b6d, s1-1ede, s1-595a: crowds fought in the dark cave on his way down to #7, 519-580, -24..13, -213..-253, every run, 10+ HP more than once): a dark tunnel 40 long, 3 wide and 3 high, 12 under the ground, a room 9 by 9 off its side half way, his lit portal at its end; his walk to it on (enter_portal's clock), his last walk of it 8 HP lost, 32 torches on him. He lights it as he goes, no trip for it: no ground at block light 0 left along it or in the room beside it. */
+    static boolean st2249(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50000, 140, 42000);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            int fy = o.getY() - 12;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -20, -16), o.offset(48, -1, 16))) level.setBlock(q, q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -16), o.offset(48, 6, 16))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            s2249Cells.clear();
+            for (int x = 0; x <= 40; x++) for (int dz = -1; dz <= 10; dz++) { if (dz >= 2 && (x < 16 || x > 24)) continue; for (int y = 0; y <= 2; y++) { BlockPos q = new BlockPos(o.getX() + x, fy + y, o.getZ() + dz); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); if (y == 0) s2249Cells.add(q.immutable()); } } // (the tunnel, and the room off its side)
+            int px = o.getX() + 41; for (int dz = -1; dz <= 2; dz++) for (int y = -1; y <= 3; y++) { BlockPos q = new BlockPos(px, fy + y, o.getZ() + dz); boolean in = dz >= 0 && dz <= 1 && y >= 0 && y <= 2; level.setBlock(q, in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.Z) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+            var p = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, new BlockPos(px, fy, o.getZ()), "him", "lit");
+            p.trips.clear(); p.trips.add(new double[] {90, 8, 0, o.getX(), fy, o.getZ()}); // (his last walk of it: 8 HP lost in its dark)
+            c.house = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); c.attempts.clear();
+            c.teleportTo(level, o.getX() + 0.5, fy, o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            try { var cw = com.claudemod.entity.life.PortalMap.class.getDeclaredMethod("clockWalk", ClaudeEntity.class, com.claudemod.entity.life.PortalMap.Portal.class); cw.setAccessible(true); cw.invoke(null, c, p); } catch (ReflectiveOperationException e) { throw new AssertionError("PortalMap.clockWalk: " + e); } // (his walk to it set off, as enter_portal sets it)
+            int[][] trail = new int[41][]; for (int x = 0; x <= 40; x++) trail[x] = new int[] {-4000 + x * 10, o.getX() + x, fy, o.getZ()}; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.nav.Route.trailForTest(c, trail); // (his own way down it, walked before)
+            s2249End = new BlockPos(o.getX() + 38, fy, o.getZ()); c.tasks.add(new Task.GoTo(s2249End, 1.0)); s2249T0 = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2249: a dark tunnel from {} to his portal #{} at {}, a room off it at x+16..24, z+2..10; {} cells of ground in them; him with 32 torches, his walk to it on", c.blockPosition().toShortString(), p.id, p.at.toShortString(), s2249Cells.size());
+            return true;
+        }
+        if (t[0] < 12 || s2249End == null || t[0] % 5 != 0) return true;
+        if (c.blockPosition().distSqr(s2249End) <= 4 && c.tasks.isEmpty() && !(c.currentTask instanceof Task.Place)) {
+            java.util.List<BlockPos> dark = new java.util.ArrayList<>(); for (BlockPos q : s2249Cells) if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) == 0) dark.add(q);
+            int put = 32 - c.getInventory().countItem(Items.TORCH); double s = (t[0] - s2249T0) / 20.0;
+            check(dark.isEmpty(), dark.size() + " of the " + s2249Cells.size() + " cells of ground along his way to his portal and in the room beside it left at block light 0 (" + dark.subList(0, Math.min(6, dark.size())) + "), " + put + " torch(es) put down, " + s + " s");
+            check(s <= 30, "his walk down the tunnel with its torches took " + s + " s (" + put + " torches)");
+            pass(stage, t, "his way to his portal lit as he walked it: " + put + " torch(es), no ground at block light 0 along it or in the room beside it, " + s + " s"); return true;
+        }
+        if (t[0] > 20 * 60) check(false, "60 s and not at the end of the tunnel: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
         return true;
     }
 

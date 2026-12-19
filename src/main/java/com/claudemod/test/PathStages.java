@@ -1192,27 +1192,31 @@ final class PathStages {
         check(!s2731Blew, "the lit creeper blew: " + how);
         pass(stage, t, how); return true;
     }
-    private static int s2736T = -1; private static String s2736Booked = "";
+    private static String s2736Both = ""; private static int s2736T = -1, s2736UnderGone = -1, s2736Downs = 0; private static final java.util.Set<Object> s2736Down = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()); private static String s2736Booked = "";
     /** Stage 2736 (rehearsal s1-c12f on c12f0854, 09:01:29-33: his walk put a bridge block at 581, 19, -243 over the cave's 10-block drop; 4 s on, "taking down his pillar at 581, 19, -243 before moving on", him on it, a Pillar(-1) dug it, "claimed by two of his systems", and left him one block of bridge in the water; stage 2737 the fall off it). On the bridge his walk put down, two blocks over a 10-deep pit, a Pillar(-1) queued: his walk's blocks stay, him on them. */
     static boolean st2736(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(71200, 80, 58200);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2736T = -1; c.pillarBlocks.clear(); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2736T = -1; s2736UnderGone = -1; s2736Downs = 0; s2736Down.clear(); c.pillarBlocks.clear(); }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -12, -6), o.offset(6, 4, 6))) level.setBlock(q, (q.getY() == o.getY() - 12 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
             ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
             for (int x = 0; x <= 1; x++) level.setBlock(o.offset(x, -1, 0), Blocks.COBBLESTONE.defaultBlockState(), 3);
             c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); return true; }
         if (t[0] == 30) { for (int x = 0; x <= 1; x++) { BlockPos b = o.offset(x, -1, 0); BlockPos at = o.offset(1 - x, 0, 0); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.TempLedger.placed(c, level, b, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.pillarBlocks.addFirst(b.immutable()); } c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); s2736Booked = ""; for (int x = 0; x <= 1; x++) { var eb = com.claudemod.entity.life.TempLedger.entry(c, o.offset(x, -1, 0)); s2736Booked += (eb == null ? "nothing" : eb.why) + " "; } /* (his walk's puts, each booked as he stood on the other, "bridge" as live: then on the one his walk took him to, as the pickup did live) */
-            c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Pillar(-1)); s2736T = t[0]; return true; }
+            c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Pillar(-1)); c.tasks.add(new com.claudemod.entity.life.Task.Wait(80, false)); s2736T = t[0]; s2736Both = ""; return true; } /* (the take-down with a job after it on the queue, as his walk was live: no idle tidy in the first 4 s) */
         if (s2736T < 0) return true;
-        if (t[0] - s2736T < 20 * 4) return true;
+        if (s2736UnderGone < 0 && level.getBlockState(o.below()).isAir()) s2736UnderGone = t[0] - s2736T;
+        if (t[0] == s2736T + 1 || t[0] - s2736T == 20 * 8) { String lg = com.claudemod.entity.life.MindLog.recent(); int n = 0; for (int k = lg.indexOf("cleaning up: taking down his pillar"); k >= 0; k = lg.indexOf("cleaning up: taking down his pillar", k + 1)) n++; s2736Downs = t[0] == s2736T + 1 ? -n : s2736Downs + n; } /* (his idle clean-up's take-downs asked over his walk's blocks in the 8 s: each one finishes in his own tick, so his log counts them) */
+        if (t[0] - s2736T == 20 * 4) s2736Both = (level.getBlockState(o.below()).isAir() ? "under him dug" : "under him there") + ", " + (level.getBlockState(o.offset(1, -1, 0)).isAir() ? "the other dug" : "the other there"); /* (4 s in, his job still on: both are his walk's) */
+        if (t[0] - s2736T < 20 * 8) return true;
         var e = com.claudemod.entity.life.TempLedger.entry(c, o.below()); boolean under = !level.getBlockState(o.below()).isAir(), on = c.getY() >= o.getY() - 0.1, other = !level.getBlockState(o.offset(1, -1, 0)).isAir();
-        String how = String.format("4 s after the Pillar(-1): his bridge block under him %s (booked %s), the other %s (booked at the start: " + s2736Booked.trim() + "), him at %.2f (the bridge's top %d), doing %s, queue %s", under ? "there" : "dug", e == null ? "nothing" : e.why, level.getBlockState(o.offset(1, -1, 0)).isAir() ? "dug" : "there", c.getY(), o.getY(), c.currentTask, c.tasks);
+        String how = String.format("4 s after the Pillar(-1), a job on: " + s2736Both + "; 8 s after: " + s2736Downs + " clean-up take-down(s) asked, the block under him " + (s2736UnderGone < 0 ? "never dug" : "dug at " + s2736UnderGone / 20.0 + " s") + ", now %s (booked %s), the other %s (booked at the start: " + s2736Booked.trim() + "), him at %.2f (the bridge's top %d), doing %s, queue %s", under ? "there" : "dug", e == null ? "nothing" : e.why, level.getBlockState(o.offset(1, -1, 0)).isAir() ? "dug" : "there", c.getY(), o.getY(), c.currentTask, c.tasks);
         c.tasks.clear(); c.currentTask = null; c.pillarBlocks.clear(); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
         ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -12, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(s2736Booked.equals("bridge bridge "), "setup: his walk's blocks not booked as bridge: " + how);
-        check(under && on && other, "his walk's bridge taken down over the drop: " + how);
+        check(s2736Both.equals("under him there, the other there") && on, "his walk's bridge taken down by the take-down over the drop: " + how);
+        check(s2736Downs <= 0, "the take-down asked again and again over his walk's blocks: " + how); /* (the other may go: the ledger's tidy takes a bridge block he is off) */
         pass(stage, t, how); return true;
     }
     private static int s2737T = -1; private static String s2737Fall; private static double s2737Low;

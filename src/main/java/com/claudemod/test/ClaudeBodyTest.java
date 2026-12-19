@@ -34477,7 +34477,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 1507 (D2D review 134, live 07:36:52-07:38:34 11-11 at his junk chest -148,16,-412): shut in a one-cell pocket by his own water plugs, the water long gone from them (the tunnel past the plug open and dry), every walk "no way" and even the bent search "no way ... even with his own rules bent: the world or a hard rule blocks it", 90 s stuck and the job dropped. A plug with no water he knows of on it is a rule his last-resort way may bend (dug, walked through, patched back behind him); his water plug in the plain search stays kept (stage 1055). */
+    /** Stage 1507 (D2D review 134, live 07:36:52-07:38:34 11-11 at his junk chest -148,16,-412): shut in a one-cell pocket by his own water plugs, the water long gone from them (the tunnel past the plug open and dry), every walk "no way" and even the bent search "no way ... even with his own rules bent: the world or a hard rule blocks it", 90 s stuck and the job dropped. A plug with no water he knows of on it is a rule his last-resort way may bend (dug, walked through, patched back behind him); his water plug in his mine's wall stays kept (stage 1055). Since 12-18 (stage 2704, D2D: "price the plug like any act") a dry plug of his outside his mine is dug like any block in the plain search too. */
     private static boolean st1507(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); c.planning = false; c.prefs.put("stay_close", "no"); c.prefs.remove("mine_model"); c.nextPlanTick = c.tickCount + 20 * 600; }
         if (t[0] == 10) {
@@ -34498,10 +34498,10 @@ public final class ClaudeBodyTest {
             var wet = com.claudemod.entity.nav.ActionPath.plan(c, level, me, goal, 1.0, true, 3000, com.claudemod.entity.nav.ActionPath.Mode.MAY_BEND, c.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), c.tickCount);
             boolean wetCut = wet != null && wet.acts().stream().anyMatch(a -> a instanceof com.claudemod.entity.nav.ActionPath.Act.Dig d && d.pos().equals(plug));
             h.setBlock(new BlockPos(5, 2, 2), Blocks.STONE);
-            check(!keptCut, "the plain search dug his plug: " + (kept == null ? "-" : kept.acts()));
+            check(keptCut, "shut in by his own plugs with no water behind them, the plain search didn't dig them like any block (stage 2704): " + (kept == null ? "-" : kept.acts()));
             check(bentCut, "shut in by his own dry plug, the bent search found no way out: " + (bentPlan == null ? "none" : bentPlan.acts()));
             check(!wetCut, "the bent way dug his plug with water he knows of on it: " + (wet == null ? "-" : wet.acts()));
-            pass(stage, t, "out of his pocket through his dry plug on the bent way (" + (bentPlan == null ? 0 : bentPlan.acts().size()) + " acts), the plug kept in the plain search and with water on it"); return true;
+            pass(stage, t, "out of his pocket through his dry plug on the bent way (" + (bentPlan == null ? 0 : bentPlan.acts().size()) + " acts), dug like any block in the plain search, kept on the bent way with water on it"); return true;
         }
         return true;
     }

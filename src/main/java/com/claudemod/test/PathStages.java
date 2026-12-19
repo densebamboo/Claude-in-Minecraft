@@ -48,6 +48,7 @@ final class PathStages {
             case 2696: return st2696(stage, t, c, h, level, mock);
             case 2710: return st2710(stage, t, c, h, level, mock);
             case 2713: return st2713(stage, t, c, h, level, mock);
+            case 2716: return st2716(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1023,12 +1024,12 @@ final class PathStages {
         check(hp >= 12, "four hoglins on him priced at ~" + hp + " HP of hits: " + how);
         pass(stage, t, how); return true;
     }
-    private static boolean s2713Tower; private static int s2713T; private static float s2713Low; private static double s2713Top; private static String s2713Was; private static java.util.List<net.minecraft.world.entity.monster.hoglin.Hoglin> s2713H = java.util.List.of();
+    private static String s2713Kind; private static boolean s2713Tower; private static int s2713T; private static float s2713Low; private static double s2713Top; private static String s2713Was; private static java.util.List<net.minecraft.world.entity.monster.hoglin.Hoglin> s2713H = java.util.List.of();
     /** Stage 2713 (rehearsal s1-8b87 on 8b87fe65, 01:42:49-01:43:05: on his walk to the hunt's ground, its 2-up tower queued behind the walk, a herd of four hoglins came at him: fight.flee had fight, run and a shut-in, no tower; "fight ~37 s (17 swings, ~7 HP of hits)", fought on foot, 20 -> 2 in 14 s). The Nether, flat netherrack, four hoglins after him, armor 18, a diamond sword, a shield and 14 crimson planks: up a tower out of their reach, no lower than 14 HP. */
     static boolean st2713(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(18400, 64, 10400);
         if (t[0] == 1 || t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (var hg : s2713H) hg.discard(); s2713H = new java.util.ArrayList<>(); s2713T = -1; s2713Low = 20; s2713Top = 0; s2713Tower = false; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (var hg : s2713H) hg.discard(); s2713H = new java.util.ArrayList<>(); s2713T = -1; s2713Low = 20; s2713Top = 0; s2713Tower = false; s2713Kind = null; }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] > 1) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64), m -> !s2713H.contains(m))) m.discard();
         if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-13, -2, -13), o.offset(13, 9, 13))) nl.setBlock(q, (q.getY() < o.getY() || q.getY() == o.getY() + 9 || Math.abs(q.getX() - o.getX()) == 13 || Math.abs(q.getZ() - o.getZ()) == 13 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2 | 16); /* (walled and roofed: the Nether's lava round it flowed in, in a batch) */
@@ -1041,16 +1042,38 @@ final class PathStages {
             for (int[] d : new int[][] {{6, 1}, {-5, 3}, {2, -6}, {-3, -5}}) { var hg = net.minecraft.world.entity.EntityType.HOGLIN.create(nl); hg.moveTo(o.getX() + 0.5 + d[0], o.getY(), o.getZ() + 0.5 + d[1], 0, 0); hg.setPersistenceRequired(); nl.addFreshEntity(hg); hg.setTarget(c); hg.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET, (net.minecraft.world.entity.LivingEntity) c); s2713H.add(hg); }
             s2713Was = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("fight.flee")); s2713T = t[0]; return true; }
         if (s2713T < 0) return true;
-        s2713Low = Math.min(s2713Low, c.getHealth()); s2713Top = Math.max(s2713Top, c.getY() - o.getY()); if (nl.getBlockState(c.blockPosition().below()).is(Blocks.CRIMSON_PLANKS) && c.getY() - o.getY() >= 1.9) s2713Tower = true; if (c.getHealth() < 4) c.setHealth(4); /* (no death: the stage reads how low) */
+        s2713Low = Math.min(s2713Low, c.getHealth()); s2713Top = Math.max(s2713Top, c.getY() - o.getY()); if (c.getY() - o.getY() >= 1.9 && c.onGround() && (c.pillarBlocks.contains(c.blockPosition().below()) || nl.getBlockState(c.blockPosition().below()).is(Blocks.CRIMSON_PLANKS))) { s2713Tower = true; s2713Kind = nl.getBlockState(c.blockPosition().below()).getBlock().getName().getString(); } if (c.getHealth() < 4) c.setHealth(4); /* (no death: the stage reads how low) */
         boolean alive = s2713H.stream().anyMatch(net.minecraft.world.entity.LivingEntity::isAlive), down = c.currentTask == null && c.tasks.isEmpty(); if ((alive || !down) && t[0] - s2713T < 20 * 60) return true; /* (his way down after them) */
-        int dead = (int) s2713H.stream().filter(x -> !x.isAlive()).count(), planks = c.getInventory().countItem(Items.CRIMSON_PLANKS) + (int) nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(32), i -> i.getItem().is(Items.CRIMSON_PLANKS)).stream().mapToInt(i -> i.getItem().getCount()).sum(); int placed = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -12), o.offset(12, 8, 12))) if (nl.getBlockState(q).is(Blocks.CRIMSON_PLANKS)) placed++;
-        String how = String.format("%.1f s, %d of 4 hoglins dead, his lowest %.1f HP (live 2), at most %.1f up, %d of his 14 planks on him or dropped, %d standing, doing %s, queue %s; fight.flee: %s", (t[0] - s2713T) / 20.0, dead, s2713Low, s2713Top, planks, placed, c.currentTask, c.tasks, String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("fight.flee")));
+        int dead = (int) s2713H.stream().filter(x -> !x.isAlive()).count(), planks = c.getInventory().countItem(Items.CRIMSON_PLANKS) + (int) nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(32), i -> i.getItem().is(Items.CRIMSON_PLANKS)).stream().mapToInt(i -> i.getItem().getCount()).sum(); int placed = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -12), o.offset(12, 8, 12))) if (nl.getBlockState(q).is(Blocks.CRIMSON_PLANKS) || nl.getBlockState(q).is(Blocks.NETHERRACK)) placed++;
+        String how = String.format("%.1f s, %d of 4 hoglins dead, his lowest %.1f HP (live 2), at most %.1f up, %d of his 14 planks on him or dropped, %d of his blocks standing, his tower of %s, doing %s, queue %s; fight.flee: %s", (t[0] - s2713T) / 20.0, dead, s2713Low, s2713Top, planks, placed, s2713Kind, c.currentTask, c.tasks, String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("fight.flee")));
         for (var hg : s2713H) hg.discard(); s2713H = new java.util.ArrayList<>(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.work.forgetFight(); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); c.stopUsingItem(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.pillarBlocks.clear();
         for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(32))) it.discard();
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -2, -12), o.offset(12, 8, 12))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(s2713Tower, "four hoglins after him, 14 planks on him: no tower, the fight on foot: " + how); check(placed == 0, "his tower left standing: " + how);
         check(s2713Low >= 14, "four hoglins after him: down to " + s2713Low + " HP: " + how);
         check(dead == 4, "four hoglins after him: " + dead + " of them dead in 60 s: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static int s2716T = -1;
+    /** Stage 2716 (stage 2713 on 3126e3e6: his tower's 2 crimson planks taken down with a crafting table set down and a wooden axe made on the spot, ~9 planks for 2; equipBestTool makes an axe for any block an axe cuts). Two planks of his tower, 20 more and a diamond pickaxe on him, no axe: down by hand, no axe made, the 22 planks on him after. */
+    static boolean st2716(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(67600, 80, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2716T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -6), o.offset(6, 4, 6))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 1.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.CRIMSON_PLANKS, 20)); level.setBlock(o, Blocks.CRIMSON_PLANKS.defaultBlockState(), 3); level.setBlock(o.above(), Blocks.CRIMSON_PLANKS.defaultBlockState(), 3); c.pillarBlocks.addFirst(o.above().immutable()); c.pillarBlocks.addFirst(o.immutable()); return true; }
+        if (t[0] == 40) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Break(o.above())); c.tasks.add(new com.claudemod.entity.life.Task.Break(o)); c.tasks.add(new com.claudemod.entity.life.Task.Pickup(60)); s2716T = t[0]; return true; } /* (what his Pillar(-2) queues for it) */
+        if (s2716T < 0) return true;
+        boolean down = level.getBlockState(o).isAir() && level.getBlockState(o.above()).isAir() && c.currentTask == null && c.tasks.isEmpty(); if (!down && t[0] - s2716T < 20 * 30) return true;
+        int planks = c.getInventory().countItem(Items.CRIMSON_PLANKS), axes = c.getInventory().countItem(Items.WOODEN_AXE), tables = c.getInventory().countItem(Items.CRAFTING_TABLE); for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -6), o.offset(6, 4, 6))) if (level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) tables++;
+        String how = String.format("%.1f s, his tower %s, %d planks on him (22 with the tower's), %d wooden axe(s), %d table(s), doing %s, queue %s", (t[0] - s2716T) / 20.0, down ? "down" : "standing", planks, axes, tables, c.currentTask, c.tasks);
+        c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.pillarBlocks.clear();
+        for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(16))) it.discard();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(down, "his tower's 2 planks not down in 30 s: " + how);
+        check(axes == 0 && tables == 0 && planks >= 22, "a table and an axe made for 2 planks: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;

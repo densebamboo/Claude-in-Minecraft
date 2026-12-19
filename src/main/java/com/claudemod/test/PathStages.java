@@ -57,6 +57,7 @@ final class PathStages {
             case 2731: return st2731(stage, t, c, h, level, mock);
             case 2736: return st2736(stage, t, c, h, level, mock);
             case 2739: return st2739(stage, t, c, h, level, mock);
+            case 2740: return st2740(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
@@ -1296,6 +1297,30 @@ final class PathStages {
         for (BlockPos q : BlockPos.betweenClosed(B.offset(90, 40, 38), B.offset(122, 68, 80))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.setHealth(20);
         check("him".equals(s2739Killer), "the hunt never done under the blaze's fireballs: " + how);
         check(s2739OnBlaze < 20 * 3, "stood on an Attack on the blaze he won't go in after: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static int s2740T = -1; private static float s2740Low;
+    /** Stage 2740 (D2D 12-19, link 1 of the s1-c12f fall at 09:01:39: "Route gave no legs, the walker's alone", and the walker's lip guard let him off a drop the planner had turned down: one answer for drops). A ledge 3 over the floor, a lava trench in the floor by every landing off its west edge, the floor beyond it: the planner turns each drop down (lava beside where he'd land); the walker alone toward the floor beyond never takes one either. */
+    static boolean st2740(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(72000, 80, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2740T = -1; s2740Low = 20; c.pillarBlocks.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -8, -6), o.offset(8, 6, 6))) { int x = q.getX() - o.getX(), y = q.getY() - o.getY();
+                level.setBlock(q, (y == -4 && (x == -3 || x == -2) ? Blocks.LAVA : y <= -4 || y == -1 && x >= 0 && x <= 4 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16); } /* (his ledge at his feet, x 0..4; the floor 3 under it; a lava trench in the floor at x -3..-2 the width of the cave, by every landing off the ledge's west edge) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); return true; }
+        if (t[0] == 40) { c.tasks.clear(); c.currentTask = null; c.getNavigation().moveTo(o.getX() - 6.5, o.getY() - 3, o.getZ() + 0.5, 1.0); s2740T = t[0]; return true; } /* (the walker alone to the floor beyond the trench, as at 09:01:39) */
+        if (s2740T < 0) return true;
+        s2740Low = Math.min(s2740Low, c.getHealth()); if (c.getY() >= o.getY() - 0.5 && t[0] - s2740T < 20 * 8) { if (t[0] % 20 == 0 && c.getNavigation().isDone()) c.getNavigation().moveTo(o.getX() - 6.5, o.getY() - 3, o.getZ() + 0.5, 1.0); return true; }
+        var f = com.claudemod.entity.nav.Leaps.fall(c, level, o.offset(-1, 0, 0), o.getY(), 0);
+        String how = String.format("the drop off his ledge: %s (%s); %.1f s on, him at %.2f, %.2f, %.2f (the ledge's top %d), his lowest %.1f HP, on fire %s", com.claudemod.entity.nav.Leaps.cost(f), f.why(), (t[0] - s2740T) / 20.0, c.getX(), c.getY(), c.getZ(), o.getY(), s2740Low, c.isOnFire());
+        boolean off = c.getY() < o.getY() - 0.5;
+        c.tasks.clear(); c.currentTask = null; c.getNavigation().stop(); c.clearFire(); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+        ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -8, -6), o.offset(8, 6, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(!f.ok(), "setup: the planner takes the drop by the lava: " + how);
+        check(!off, "the walker alone off a drop the planner turns down: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2716T = -1;

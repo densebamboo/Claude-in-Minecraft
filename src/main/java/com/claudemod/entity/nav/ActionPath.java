@@ -584,6 +584,22 @@ public final class ActionPath {
     /** A block with no tool for it on him that a player still punches through as an ordinary, slower dig: by hand (hardness x 5 over his best speed) no worse than magma's 2.5 s; netherrack is 2 s, stone 7.5 s stays the bend's. */
     public static boolean quickByHand(float hard, float speed) { return hard * 5 / speed <= 2.5f; }
     private static final BlockState AIR = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+    private static final java.util.Map<java.util.UUID, Object[]> WALK_OFF = new java.util.HashMap<>();
+    /**
+     * The planner's answer for a walk off {@code feet} into the open column {@code ahead}: null when it would take it (no drop, a step
+     * down of 3 or less that lands fine, a swim, a drop it prices), else "N down ...: why". The walker's lip guard asks it (Controls):
+     * a drop the planner turns down for any reason (lava by the landing, mobs at it, a landing he can't see, his margin) the walker
+     * never takes. Rehearsal s1-c12f 09:01:39: "Route gave no legs, the walker's alone", off his bridge into a drop the planner had
+     * turned down; stage 2740. Asked again for the same lip within half a second: the last answer.
+     */
+    public static String walkOffWhy(ClaudeEntity g, ServerLevel level, BlockPos feet, BlockPos ahead) {
+        long key = feet.asLong() * 31 + ahead.asLong(); Object[] m = WALK_OFF.get(g.getUUID());
+        if (m != null && (long) m[0] == key && g.tickCount - (int) m[1] >= 0 && g.tickCount - (int) m[1] < 10) return (String) m[2];
+        Costs c = new Costs(g, level, false, Mode.NO_DIG, java.util.Map.of(), g.tickCount);
+        String why = null;
+        if (!c.water(ahead) && !c.water(ahead.below()) && !c.climbable(ahead) && !c.climbable(ahead.below()) && !c.floor(ahead)) { Leaps.Fall f = c.fallAt(ahead); if (!(f.down() <= 3 && f.ok())) { why = c.dropWhy(feet, ahead, f); if (why != null) why = Leaps.cost(f) + ": " + why; } }
+        WALK_OFF.put(g.getUUID(), new Object[] {key, g.tickCount, why}); return why;
+    }
     private static final class Costs {
         // the world as this plan reads it, each cell once (it doesn't change while he plans): block lookups were most of a plan's time (JFR on stage 637: chunk and palette reads under passable/door/water/solid), the 500 ms cap hit at 512-1024 nodes live (reviews 536, 689)
         private static final class Sec { final BlockState[] s = new BlockState[4096]; final int[] dug = new int[4096], f = new int[4096]; }
@@ -697,6 +713,22 @@ public final class ActionPath {
             boolean t = placed.contains(p) || madeBlock(s); if (t) THEIRS.put(p.immutable(), level.getGameTime()); return t;
         } // (bricks he put down himself aside)
         final java.util.Map<Long, Boolean> sight = new java.util.HashMap<>();
+        /**
+         * The walk off the lip {@code feet} into the open column {@code ahead}, its fall {@code f} (more than an ordinary step down):
+         * why he turns it down, or null (taken, priced). The planner's one answer for drops: its move loop and the walker's lip guard
+         * (Controls, through walkOffWhy) both ask it.
+         */
+        String dropWhy(BlockPos feet, BlockPos ahead, Leaps.Fall f) {
+            String why = f.why();
+            if (why == null && bs(f.land()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) why = "powder snow where he'd land (no damage, but it freezes him and holds him)";
+            if (why == null && !water(f.land()) && hurts(f.land())) why = "the landing hurts (" + bs(f.land()).getBlock().getName().getString() + " on " + bs(f.land().below()).getBlock().getName().getString() + ")";
+            if (why == null && !sight.computeIfAbsent(feet.asLong() * 31 + f.land().asLong() * 7 + ahead.asLong() * 3, kk -> Leaps.seesOver(level, feet, ahead, f.land()))) why = "he can't see the landing from the lip";
+            if (why == null) why = crowd(f.land());
+            boolean clutched = clutch && f.down() >= 6 && !water(f.land()) && bs(f.land().below()).isFaceSturdy(level, f.land().below(), Direction.UP);
+            float left = hp - hurtNow - (clutched ? 0f : f.hp());
+            if (why == null && left < margin) why = (hurtNow > 0 ? Leaps.fmt(hp - hurtNow) + " HP by then" : "he's at " + Leaps.fmt(hp)) + ": " + (int) Math.max(0, left) + " after, under the " + (int) margin + " he keeps";
+            return why;
+        }
         /** From the lip, looking over it: the landing in plain view (Perception.clear). */
         boolean seesLanding(BlockPos lip, Direction d, BlockPos land) {
             long k = lip.asLong() * 31 + land.asLong() * 7 + d.ordinal();
@@ -958,15 +990,9 @@ public final class ActionPath {
                 Leaps.Fall f = fallAt(ahead);
                 if (f.down() <= 3 && f.ok()) continue; // (up to three down: the ordinary step down above)
                 String what = "drop off " + feet.toShortString() + " " + d.getName();
-                String why = f.why();
-                if (why == null && bs(f.land()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) why = "powder snow where he'd land (no damage, but it freezes him and holds him)";
-                if (why == null && !water(f.land()) && hurts(f.land())) why = "the landing hurts (" + bs(f.land()).getBlock().getName().getString() + " on " + bs(f.land().below()).getBlock().getName().getString() + ")";
-                if (why == null && !seesLanding(feet, d, f.land())) why = "he can't see the landing from the lip";
-                if (why == null) why = crowd(f.land());
+                String why = dropWhy(feet, ahead, f); // (the planner's answer, the walker's lip guard's too: walkOffWhy)
                 boolean clutched = clutch && f.down() >= 6 && !water(f.land()) && bs(f.land().below()).isFaceSturdy(level, f.land().below(), Direction.UP); // (water placed on the landing's top as he comes down: the fall does nothing; live 17:13-17:28 12-12 World 20 he stood on his own floating block 35 up with a water bucket, every drop "0 after, under the 6 he keeps", 15 min; stage 2312)
                 float fhp0 = clutched ? 0f : f.hp();
-                float left = hp - hurtNow - fhp0;
-                if (why == null && left < margin) why = (hurtNow > 0 ? Leaps.fmt(hp - hurtNow) + " HP by then" : "he's at " + Leaps.fmt(hp)) + ": " + (int) Math.max(0, left) + " after, under the " + (int) margin + " he keeps";
                 if (why != null) { refuse(what, Leaps.cost(f) + ": " + why); continue; }
                 double cost = 1.2 + f.down() * 0.05 + hpCost(fhp0) + (clutched ? w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? w("path.trample", 40) : 0);
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutched);

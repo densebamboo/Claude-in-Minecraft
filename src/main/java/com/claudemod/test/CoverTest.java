@@ -454,6 +454,31 @@ final class CoverTest {
         ClaudeBodyTest.check(up && took <= 120, "not out of the ground in 2 min: " + how);
         ClaudeBodyTest.pass(stage, t, how); return true;
     }
+    private static int s2700T, s2700Dry;
+    /** Stage 2700 (rehearsal s1-dd23 on dd239e24, 21:51:49-21:55:20: afloat in a water pocket at 505, 19, -196, 44 under the land, on his way home with the obsidian; ways.out "his own way there out ...; a shaft straight up, then over the land out (in the water: no rock to dig up from here ...); on toward it through the rock out (he's in Water ...): none he can take", "Route gave no legs, the walker's alone", walk after walk written off, 203 s in the water till a walk east cut the andesite beside him and he stepped into the wall). A pocket 3 deep, him at its east edge in the water, the rock beside him, his walk west over it to the land: out of the water into the rock within 30 s (a batch's server 27 s, alone 13 s; main never in 40). */
+    static boolean st2700(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int top = 74; BlockPos o = new BlockPos(58812, top - 44, 54412), goal = o.offset(-50, 45, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) { level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(goal), 2, goal); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2700T = -1; s2700Dry = -1; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.nav.WaysOut.forgetStopsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60, 60, 60))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-56, -4, -10), o.offset(10, 48, 10))) level.setBlock(q, (q.getY() > top ? Blocks.AIR : q.getY() == top ? Blocks.GRASS_BLOCK : q.getY() >= top - 3 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -2), o.offset(0, 2, 2))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); // (the pocket, 3 deep, him at its east edge)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(3000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.COBBLESTONE, 30), new ItemStack(Items.OBSIDIAN, 10), new ItemStack(Items.TORCH, 29)}) c.getInventory().add(x);
+            return true; }
+        if (t[0] == 40) {
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            c.tasks.add(new Task.GoTo(goal, 2)); s2700T = t[0]; return true; }
+        if (s2700T < 0) return true;
+        boolean dry = level.getFluidState(BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ())).isEmpty() && c.onGround(); if (dry && s2700Dry < 0) s2700Dry = t[0];
+        if (s2700Dry < 0 && c.isAlive() && t[0] - s2700T < 20 * 40) return true;
+        String how = (s2700Dry < 0 ? "still in the water" : "out of the water at " + (s2700Dry - s2700T) / 20.0 + " s") + ", at " + c.blockPosition().subtract(o).toShortString() + ", air " + c.getAirSupply() + ", doing " + c.currentTask + ", queue " + c.tasks.size();
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, o); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.nav.WaysOut.forgetStopsForTest(c); c.getInventory().clearContent();
+        ClaudeBodyTest.check(s2700Dry > 0 && s2700Dry - s2700T <= 20 * 30, "afloat in a pocket under the ground, the rock beside him: not out of the water in 30 s: " + how);
+        ClaudeBodyTest.pass(stage, t, how); return true;
+    }
     private static int s2441T; private static float s2441Hp; private static BlockPos s2441Dry;
     /** Stages 2441, 2442 (World 21 rehearsed 12-15 20:12:27-20:14:32, wip/reh-live-1.log): his shaft came up under the lake by his house, "4 cell(s) aside in the rock, 4 lower to under the land he walked at 366, 63, -250": that land was the ice on it, he'd walked over it. Five goes in 95 s, then 11 blocks swum in 3 s. 2441: the lake under ice, his tracks over the ice and, farther, on the land. 2442: no ice, 10 of water up to the air. Both: out within a player's time, the swim up taken, no land seen in the ice. */
     static boolean st2441(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

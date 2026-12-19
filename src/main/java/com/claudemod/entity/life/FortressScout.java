@@ -53,6 +53,7 @@ public final class FortressScout {
         int phase; Direction dir, said; String why = ""; BlockPos legFrom, legTo; int legTick;
         final List<Leg> legs = new ArrayList<>(); final Set<Long> regionsDone = new HashSet<>(); final Set<String> seenBefore = new HashSet<>(); final List<BlockPos> blocked = new ArrayList<>(); // (leg ends his walk couldn't reach: not tried again)
         BlockPos found; String foundHow = "";
+        final List<double[]> heardSpots = new ArrayList<>(); // {x, y, z, tick}: where he heard a blaze or wither skeleton, a fortress's mobs, kept fortress.heard_keep_s after his ear lets the mob go (knownPlaces)
         Vec3 heardAt; int heardTick = -100000; String heardWhat; // the last blaze or wither skeleton he heard (through rock too: only a fortress has them)
     }
     /** From his ears (Perception.heard): a blaze's or a wither skeleton's sound, placed by its estimate. */
@@ -60,11 +61,20 @@ public final class FortressScout {
         if (type != net.minecraft.world.entity.EntityType.BLAZE && type != net.minecraft.world.entity.EntityType.WITHER_SKELETON) return;
         State s = state(g); boolean news = g.tickCount - s.heardTick > 20 * 30;
         s.heardAt = est; s.heardTick = g.tickCount; s.heardWhat = type.getDescription().getString().toLowerCase();
+        { double[] near = null; for (double[] h : s.heardSpots) if ((h[0] - est.x) * (h[0] - est.x) + (h[2] - est.z) * (h[2] - est.z) <= 64) near = h; if (near != null) { near[0] = est.x; near[1] = est.y; near[2] = est.z; near[3] = g.tickCount; } else { s.heardSpots.add(new double[] {est.x, est.y, est.z, g.tickCount}); while (s.heardSpots.size() > 32) s.heardSpots.remove(0); } }
         if (news) ClaudeMod.LOGGER.info("[Claude scout] heard a {} {} blocks off, about {}: blazes and wither skeletons are a fortress's (FortressScout.heard)", s.heardWhat, (int) d, BlockPos.containing(est).toShortString());
     }
     private static Map<UUID, State> states; // (static: fields added live start null)
     static State state(ClaudeEntity g) { if (states == null) states = new HashMap<>(); return states.computeIfAbsent(g.getUUID(), k -> new State()); }
     public static void reset(ClaudeEntity g) { if (states != null) states.remove(g.getUUID()); }
+    /** Where he knows a fortress's mobs live, within r of near: its bricks he has seen (a cell an 8-block bucket), the fortress spots on his atlas, and a blaze or wither skeleton heard within fortress.heard_keep_s (only a fortress has them: his ear lets the mob go in 5 s, the fortress stays his to know). Rehearsal s1-c12f 09:04:52: a wither skeleton heard at 95, 51, 59 34 s before, his way home went up over its deck; stage 2735. shortcut: a heard spot keeps no world; blazes and wither skeletons are the Nether's alone. */
+    public static List<BlockPos> knownPlaces(ClaudeEntity g, net.minecraft.server.level.ServerLevel level, BlockPos near, int r) {
+        List<BlockPos> out = new ArrayList<>(); Set<Long> bucket = new HashSet<>(); long r2 = (long) r * r;
+        for (var s : Perception.sightings(g)) if (s.dim() == level.dimension() && "fortress".equals(com.claudemod.director.Structures.key(s.id()))) for (BlockPos q : s.cells()) if (q.distSqr(near) <= r2 && bucket.add(BlockPos.asLong(q.getX() >> 3, q.getY() >> 3, q.getZ() >> 3))) out.add(q);
+        for (BlockPos q : Atlas.spots(g, level, "fortress")) if (q.distSqr(near) <= r2) out.add(q);
+        if (level.dimension() == net.minecraft.world.level.Level.NETHER) { int keep = (int) (20 * Weights.w("fortress.heard_keep_s", 600)); for (double[] h : state(g).heardSpots) if (g.tickCount >= (int) h[3] && g.tickCount - (int) h[3] <= keep) { BlockPos q = BlockPos.containing(h[0], h[1], h[2]); if (q.distSqr(near) <= r2) out.add(q); } }
+        return out;
+    }
     public static List<Leg> legs(ClaudeEntity g) { return state(g).legs; }
     public static BlockPos found(ClaudeEntity g) { // (this run's, else the one on his atlas: World 15, seen 3 times in a day and scouted for again after each restart)
         BlockPos f = state(g).found; if (g.level() instanceof ServerLevel sl) { BlockPos a0 = Atlas.find(g, sl, "fortress"); if (a0 != null && (f == null || a0.distSqr(g.blockPosition()) < f.distSqr(g.blockPosition()))) f = a0; } // (the nearest he knows: World 15 23:55 one 94 off and him bound for one 200 off)

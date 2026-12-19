@@ -70,6 +70,7 @@ final class KitPlugStages {
             case 2724: return st2724(stage, t, c, h, level, mock);
             case 2727: return st2727(stage, t, c, h, level, mock);
             case 2734: return st2734(stage, t, c, h, level, mock);
+            case 2735: return st2735(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1892,5 +1893,31 @@ final class KitPlugStages {
         com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY);
         check(tr.hp() >= 13, "his walks into his portal lost 15 and 14 HP: the run to his pile through it priced ~" + Math.round(tr.hp()) + " HP of hits (" + tr.said() + ")");
         pass(stage, t, "the run's hits: " + tr.said()); return true;
+    }
+    /** Stage 2735 (rehearsal s1-c12f 09:04:52 on c12f0854: his way home from 110, 37, 73 to his portal at 58, 35, -34, "11 legs, across the Nether (59 s: 7 dug, 18 put down, 22 up)", its nodes 110,42,77 114,45,73 114,44,65 110,55,61 110,55,57 106,55,53 110,55,49 114,49,45: up over the fortress he knew, 1863 of its cells seen and a wither skeleton heard at 95, 51, 59 34 s before; two wither skeletons and four blazes on him there, 20 -> 6 HP, then pinned 3.5 min. The way's price had the land's biome and a blaze or two, no wither skeleton). Flat ground, his portal 60 off, a wither skeleton heard half a minute ago 30 along the straight line (a fortress's mob: its ground, though his ear has let it go), armor 18 and no food on him as live: his way goes round that ground. */
+    private static boolean st2735(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(17600, 64, 10600), to = o.offset(60, 0, 0);
+        if (t[0] < 12 || t[0] % 10 == 0) for (int k = -16; k <= 80; k += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, 0)), 3, o.offset(k, 0, 0));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.FarSight.forgetSurfaces(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (int x = -10; x <= 72; x++) for (int z = -30; z <= 30; z++) { for (int y = -6; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 12; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(100), e -> !(e instanceof ServerPlayer))) if (e != c) e.discard();
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 46)); c.setHealth(20); c.getFoodData().setFoodLevel(20); // (no food on him, as live)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); // (armor 18, as live: the set off his piles)
+            return true;
+        }
+        if (t[0] == 14) com.claudemod.entity.life.FortressScout.heard(c, net.minecraft.world.phys.Vec3.atCenterOf(o.offset(30, 1, 2)), net.minecraft.world.entity.EntityType.WITHER_SKELETON, 30); // heard on its deck, as live
+        if (t[0] != 14 + 20 * 30) return true; // half a minute on: out of his ear's memory, its fortress still his to know
+        for (int x = -10; x <= 72; x += 2) for (int z = -30; z <= 30; z += 2) { com.claudemod.entity.life.FarSight.sawCell(c, o.getX() + x, o.getY() - 1, o.getZ() + z); com.claudemod.entity.life.FarSight.sawCell(c, o.getX() + x, o.getY() + 2, o.getZ() + z); } // (the ground about him seen, as live: he had walked it)
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2735 scene: biome {}, atlas fortress {}, blaze spawners {}, sightings {}, health {}, armor {}", nl.getBiome(o.offset(30, 0, 0)).unwrapKey().map(k -> k.location().getPath()).orElse("?"), com.claudemod.entity.life.Atlas.spots(c, nl, "fortress"), com.claudemod.entity.life.Atlas.spots(c, nl, "blaze_spawner"), com.claudemod.entity.life.Perception.sightings(c).size(), c.getHealth(), c.getArmorValue());
+        var p = com.claudemod.entity.nav.NetherRoute.plan(c, nl, o, to); String legs = p == null ? "none" : String.valueOf(p.legs());
+        int on = 0; if (p != null) { BlockPos prev = o; for (BlockPos q : p.legs()) { for (int k = 1; k <= 8; k++) { int x = prev.getX() + (q.getX() - prev.getX()) * k / 8 - o.getX(), z = prev.getZ() + (q.getZ() - prev.getZ()) * k / 8 - o.getZ(); if ((x - 30) * (x - 30) + (z - 2) * (z - 2) <= 10 * 10) on++; } prev = q; } }
+        for (int x = -10; x <= 72; x++) for (int z = -30; z <= 30; z++) for (int y = -6; y <= -1; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+        BlockPos back = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.FortressScout.reset(c); for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(p != null, "no way home at all");
+        check(on == 0, "his way home across the ground where he heard a wither skeleton half a minute ago, no food on him: " + on + " of its points within 10 of it (" + legs + ", " + Math.round(p.seconds()) + " s)");
+        pass(stage, t, "round the fortress: " + legs + ", " + Math.round(p.seconds()) + " s"); return true;
     }
 }

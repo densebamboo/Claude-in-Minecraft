@@ -551,6 +551,16 @@ public final class NetherRoute {
                 perBlazeHpS = com.claudemod.entity.life.Weights.w("blaze.shots_per_s", 0.6) * com.claudemod.entity.life.Weights.w("blaze.shot_hit_chance", 0.5) * com.claudemod.entity.life.Decide.hpS(g, 0, perB, perB); }
             return perBlazeHpS;
         }
+        java.util.List<BlockPos> fortPlaces; final Map<Long, Boolean> fortGroundMemo = new HashMap<>(); double fortMeet = -1;
+        /** One meeting with a fortress's mobs on its ground, as his time: netherroute.fortress_meet_hits of a wither skeleton's hits (recovery.fortress_hits' 4) through his armor in one burst, at his health and food now: a few seconds fed and whole, a near death at no food. */
+        double fortMeetS() { if (fortMeet < 0) { double per = com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Weights.w("netherroute.fortress_hit_hp", 8)); fortMeet = com.claudemod.entity.life.Decide.hpS(g, 0, com.claudemod.entity.life.Weights.w("netherroute.fortress_meet_hits", 4) * per, per); } return fortMeet; }
+        /** Ground within netherroute.fortress_r across and netherroute.fortress_dy up or down of a fortress he knows (FortressScout.knownPlaces: its bricks seen, his atlas, a blaze or wither skeleton heard), where its mobs walk. */
+        boolean fortGround(int x, int y, int z) {
+            if (fortPlaces == null) { fortPlaces = com.claudemod.entity.life.FortressScout.knownPlaces(g, level, g.blockPosition(), 192); if (to != null && !fortPlaces.isEmpty() && fortGround(to.getX(), to.getY(), to.getZ())) fortPlaces = java.util.List.of(); } // (going to it, its ground is the trip's: his blaze hunt walking the fortress, a pile by it; its fights priced where they're chosen, stage 1329)
+            if (fortPlaces.isEmpty()) return false;
+            return fortGroundMemo.computeIfAbsent(key(x >> 2, y >> 2, z >> 2), k -> { double r = com.claudemod.entity.life.Weights.w("netherroute.fortress_r", 16), vy = com.claudemod.entity.life.Weights.w("netherroute.fortress_dy", 10);
+                for (BlockPos q : fortPlaces) { double dx = q.getX() - x, dz = q.getZ() - z; if (dx * dx + dz * dz <= r * r && Math.abs(q.getY() - y) <= vy) return true; } return false; });
+        }
         double minRate() { return Math.min(com.claudemod.entity.life.Weights.w("netherroute.hits_s_warped", 0.001), com.claudemod.entity.life.Weights.w("netherroute.hits_s_wastes", 0.003)); }
         /** One expected hit (a hoglin's, through his armor) at his health and food now, the rods and pearls on him in its death price: a few seconds fed and whole, most of an hour at 5 HP with nothing to eat. */
         double lavaDeath = -1; double lavaDeathS() { if (lavaDeath < 0) lavaDeath = com.claudemod.entity.life.Decide.lavaDeathS(g); return lavaDeath; } // (his death in lava with all he has, once a search)
@@ -604,7 +614,7 @@ public final class NetherRoute {
             if (dy > 1) sec += (dy - 1) * CLIMB; // steps cut up or a pillar
             if (dy < -3) sec += (-dy - 3) * DESCEND; // steps dug down, or a drop he can take
             boolean flat = Math.abs(dy) <= 3;
-            int prevPy = y; double hits = 0, blazeS = 0, stepS = len * WALK / Math.max(1, steps);
+            int prevPy = y; double hits = 0, blazeS = 0, fortS = 0, stepS = len * WALK / Math.max(1, steps);
             for (int i = 1; i <= steps; i++) {
                 boolean dugHere = false, crossed = false;
                 double f = (double) i / steps;
@@ -616,7 +626,7 @@ public final class NetherRoute {
                     if (d0 > 0) { sec += d0 + com.claudemod.entity.life.Weights.w("netherroute.dig_extra_s", 1.0); digs++; dugHere = true; } // (the swing, the pickup and the hole left: the user 11-06, "digging way too much unnecessarily")
                 }
                 prevPy = py;
-                if (!dugHere) { hits += stepS * rate(px, py, pz); blazeS += stepS * blazesSee(px, py, pz); } // (out in the land: what lives there, the blazes that see the step; a tunnel's step is out of it)
+                if (!dugHere) { hits += stepS * rate(px, py, pz); blazeS += stepS * blazesSee(px, py, pz); if (fortGround(px, py, pz)) fortS += stepS; } // (a fortress's ground he knows: its mobs meet him there, each meeting a burst of their hits, besides its blazes' fireballs; s1-c12f 09:05:14, two wither skeletons' 8s on the deck his way home went over, then its blazes and hoglins, 20 -> 6; stage 2735) // (out in the land: what lives there, the blazes that see the step; a tunnel's step is out of it)
                 if (dy > 0 && i == 1) { double d2 = dig(x, y + 2, z); if (d2 < 0 && solid(x, y + 2, z)) { why = "no head room"; return null; } } // (head room over him to step or pillar up)
                 if (flat || i == steps) { // what's under him on the way
                     if (!solid(px, py - 1, pz)) {
@@ -638,7 +648,7 @@ public final class NetherRoute {
                 boolean sheer = true; for (int yy = ny + 1; yy <= y; yy++) if (solid(cx, yy, cz)) { sheer = false; break; }
                 if (sheer) { float hp = -dy - 3; if (Leaps.health(g) - hp < Leaps.margin(g)) { why = "a sheer fall of " + (-dy) + " past his HP margin"; return null; } sec += 1 + hp * 1.5 * Leaps.hpPrice(g); why = "a sheer fall of " + (-dy) + ", " + (int) hp + " HP at x" + String.format("%.1f", Leaps.hpPrice(g)); }
             }
-            sec += hits * hitS() + (blazeS > 0 ? blazeS * blazeSecS() : 0);
+            sec += hits * hitS() + (blazeS > 0 ? blazeS * blazeSecS() : 0) + (fortS > 0 ? fortS * com.claudemod.entity.life.Weights.w("netherroute.fortress_meet_s", 0.05) * fortMeetS() : 0);
             return new double[] {sec, digs, puts};
         }
     }

@@ -560,13 +560,13 @@ final class RunStages {
             if (k == 1) c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 16)); com.claudemod.director.Kit.forgetFoodAsk(c);
             var down = com.claudemod.entity.nav.WaysOut.downTo(c, level, ow); if (down == null) { done(c, level, o); ClaudeBodyTest.check(false, "setup: no way down of his own read off his trail"); return true; }
             own[k] = com.claudemod.entity.nav.WaysOut.downPays(c, level, c.blockPosition(), ow) != null; var rt = com.claudemod.entity.life.Decide.runTrip(c, level, dn); said[k] = rt.said();
-            var m = java.util.regex.Pattern.compile("~(\\d+) under the ground").matcher(rt.said()); trip[k] = m.find() ? Double.parseDouble(m.group(1)) : -1;
+            var m = java.util.regex.Pattern.compile("~(\\d+) (?:under the ground )?on the way to").matcher(rt.said()); trip[k] = m.find() ? Double.parseDouble(m.group(1)) : -1;
             double per = com.claudemod.entity.life.Decide.throughArmor(c, com.claudemod.entity.life.Decide.hitHp()); hp[k] = com.claudemod.entity.nav.WaysOut.wayS(down) * com.claudemod.entity.life.Weights.w("danger.hits_per_s_dark_cave", 0.05) * per; }
         String how = "nothing to eat at hunger 13: " + (own[0] ? "his own way" : "the rock") + ", the run's food reads " + said[0] + "; fed: " + (own[1] ? "his own way" : "the rock") + ", " + said[1];
         done(c, level, o); for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); TripStages.home(c, h, level);
         ClaudeBodyTest.check(!own[0], "his own way down through 160 cells of cave picked by its time alone, the hits in it nothing on him heals: " + how);
         ClaudeBodyTest.check(own[1], "fed, and the rock dug where his own way is twice as quick: " + how);
-        for (int k = 0; k < 2; k++) ClaudeBodyTest.check(Math.abs(trip[k] - hp[k]) <= 1, "the run's food reads ~" + trip[k] + " HP under the ground, his own way down has ~" + String.format("%.1f", hp[k]) + ": " + how);
+        for (int k = 0; k < 2; k++) ClaudeBodyTest.check(trip[k] >= hp[k] - 1, "the run's food reads ~" + trip[k] + " HP on his way down, his own way down has ~" + String.format("%.1f", hp[k]) + ": " + how); // (at least his own way's hits: his record of his walks to the portal is more where it says so, stage 2734)
         ClaudeBodyTest.pass(stage, t, how); return true;
     }
     /** Stage 2494 (run 1 of the three, 05:02:55-05:03:57): "food first ~132 s (3 cooked_cod ...)", at the bank 370, 63, -253 "the line stops 2 blocks out every cast, whatever the aim (something in the way): not fishing from here", the same water again from one cell over, the same end; then "food first out (asked for 44 s ago, this is what came of it)" and down to the portal at hunger 13, while his kit still read "fish with a rod ~102 s (3 fish at 366, 61, -255, 19 off)". Here: a pond by him, a rod, hunger 14 and nothing to eat. The food asked; the cast from the bank it names blocked: asked again from another bank, never that one; blocked there too: that water's bites dearer each time, till its price passes going on as he is or another food (8 asked here). */

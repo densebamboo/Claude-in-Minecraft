@@ -103,6 +103,8 @@ public final class PortalMap {
     private static final Map<java.util.UUID, double[]> walkClock = new HashMap<>(); // the walk he's on to a portal of his: {its id, server tick set off, from x, y, z, HP lost, ticks in cover, health last}
     /** His walk to a portal begun (enter_portal sets off for it): timed from here, in server ticks (his own restart at 0 in each dimension), till he steps into it. The same portal again: the same walk, its clock running on. */
     static void clockWalk(ClaudeEntity g, Portal p) { double[] c = walkClock.get(g.getUUID()); if (g.getServer() == null || c != null && (int) c[0] == p.id) return; BlockPos f = g.blockPosition(); walkClock.put(g.getUUID(), new double[] {p.id, g.getServer().getTickCount(), f.getX(), f.getY(), f.getZ(), 0, 0, g.getHealth()}); }
+    /** The HP a walk into p costs him, his record of that same walk: his timed walks into it (trips, the last 6), with the walks into a portal of his the rehearsals logged before them (35 walks into World 21's #7 by 12-19, wip/reh-*.log "his walk into #7": 15.5 HP lost a walk, 1-46) as many walks again as he has of it, at least 1. */
+    public static double walkHp(Portal p) { double seedHp = Weights.w("portal.walk_hp_seed", 15.5), sum = 0; for (double[] t : p.trips) sum += t[1]; int n = p.trips.size(), seedN = Math.max(1, n); return (sum + seedHp * seedN) / (n + seedN); }
     /** The portal of his he's walking to (enter_portal's clock on), or null. */
     public static Portal walkingTo(ClaudeEntity g) { double[] c = walkClock.get(g.getUUID()); if (c == null) return null; for (Portal q : net(g).portals) if (q.id == (int) c[0]) return q; return null; }
     /** The server tick that walk set off at; -1: none. */

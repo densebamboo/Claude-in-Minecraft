@@ -69,6 +69,7 @@ final class KitPlugStages {
             case 2719: return st2719(stage, t, c, h, level, mock);
             case 2724: return st2724(stage, t, c, h, level, mock);
             case 2727: return st2727(stage, t, c, h, level, mock);
+            case 2734: return st2734(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1870,5 +1871,26 @@ final class KitPlugStages {
         level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3); c.storageChests.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
         check(blocks, "his run through his portal for his pile in the Nether, 0 blocks on him, 170 in his chest 30 off: no blocks in his run's kit (" + first + "; " + kit.why() + ")");
         pass(stage, t, "his run's kit: " + first); return true;
+    }
+    /** Stage 2734 (rehearsal s1-c12f 09:00:28 on c12f0854: recovery.run_food read "~11 HP of hits: ~4 under the ground on the way to 537, -18, -213" (the dark's rate over his way down), on as he is with 2 meals; the walk into #7 took an 8 HP fall and a 6.5 creeper blast, 15 HP in all, and both meals before the portal. 35 walks into #7 over the rehearsals lost 15.5 HP each on average). His portal at the surface 40 off with two timed walks into it, 15 and 14 HP lost, his pile in the Nether: the run's hits on the way to it are his walks' of it, not the dark's flat rate. */
+    private static boolean st2734(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), portal = me.offset(40, 0, 0); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            c.setTarget(null); ClaudeBodyTest.flatBox(h); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(40))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); // (a gold piece on him, as live: the piglins let him be)
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.commandActive = false;
+            var p = com.claudemod.entity.life.PortalMap.note(c, "overworld", portal, "him", "lit"); p.trips.clear(); p.trips.add(new double[] {152, 15, 0, me.getX(), me.getY(), me.getZ()}); p.trips.add(new double[] {300, 14, 0, me.getX(), me.getY(), me.getZ()}); // his two walks into it, as live
+            BlockPos pile = new BlockPos(17289, 51, 10247); java.util.List<net.minecraft.world.entity.item.ItemEntity> it = new java.util.ArrayList<>(); it.add(new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX(), pile.getY(), pile.getZ(), new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, it); return true;
+        }
+        if (t[0] != 15) return true;
+        var dn = com.claudemod.entity.life.DeathLog.of(c).stream().filter(com.claudemod.entity.life.DeathLog.Death::pending).findFirst().orElse(null);
+        check(dn != null, "setup: no pile of his pending in the Nether");
+        var tr = com.claudemod.entity.life.Decide.runTrip(c, level, dn);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY);
+        check(tr.hp() >= 13, "his walks into his portal lost 15 and 14 HP: the run to his pile through it priced ~" + Math.round(tr.hp()) + " HP of hits (" + tr.said() + ")");
+        pass(stage, t, "the run's hits: " + tr.said()); return true;
     }
 }

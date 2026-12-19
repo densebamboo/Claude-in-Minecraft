@@ -7867,10 +7867,22 @@ public class WorkGoal extends Goal {
     /**
      * Rock over him, by the surface heightmap that leaves don't count in: two blocks of it over his head or more, or a ceiling
      * higher up. Under a tree in the open is the open (live 04:42: "underground" at y 69 under a birch, from !canSeeSky: a box
-     * where the expert fights).
+     * where the expert fights). Rock, not a roof: the ground's own blocks (stone, dirt, sand, ore, the Nether's rock, bedrock) or
+     * water somewhere over him; planks, stairs and a house's other blocks are no cave (rehearsal s1-e403 16:23: "underground" in
+     * his house under its roof, a cave's joiners and its run in the creeper fight at his door).
      */
     public static boolean underground(ServerLevel level, BlockPos feet) {
-        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ()) >= feet.getY() + 4;
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, feet.getX(), feet.getZ());
+        if (top < feet.getY() + 4) return false;
+        for (int y = feet.getY() + 2; y < top; y++) { BlockPos q = new BlockPos(feet.getX(), y, feet.getZ()); BlockState s = level.getBlockState(q); if (!level.getFluidState(q).isEmpty() || rockOver(s)) return true; }
+        return false;
+    }
+    /** A block of the ground itself, as a cave's ceiling has it: never a builder's planks, logs, stairs, glass or bricks. */
+    static boolean rockOver(BlockState s) {
+        return s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || s.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER) || s.is(net.minecraft.tags.BlockTags.DIRT) || s.is(net.minecraft.tags.BlockTags.SAND) || s.is(net.minecraft.tags.BlockTags.TERRACOTTA)
+            || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || s.is(net.minecraft.world.level.block.Blocks.GRAVEL) || s.is(net.minecraft.world.level.block.Blocks.CLAY) || s.is(net.minecraft.world.level.block.Blocks.SANDSTONE) || s.is(net.minecraft.world.level.block.Blocks.RED_SANDSTONE)
+            || s.is(net.minecraft.world.level.block.Blocks.CALCITE) || s.is(net.minecraft.world.level.block.Blocks.DRIPSTONE_BLOCK) || s.is(net.minecraft.world.level.block.Blocks.OBSIDIAN) || s.is(net.minecraft.world.level.block.Blocks.BEDROCK) || s.is(net.minecraft.world.level.block.Blocks.END_STONE)
+            || s.is(net.minecraft.world.level.block.Blocks.SOUL_SAND) || s.is(net.minecraft.world.level.block.Blocks.SOUL_SOIL) || s.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || s.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK) || s.is(net.minecraft.world.level.block.Blocks.PACKED_ICE) || s.is(net.minecraft.world.level.block.Blocks.ICE);
     }
     /** Ready for a crowd (the combat rule): an iron or better chestplate on, an iron or better sword or axe, 4+ real food for regen. */
     private boolean prepared() {
@@ -8526,6 +8538,7 @@ public class WorkGoal extends Goal {
         // Close but something's between them (a chicken under a tree, behind a block): clear it, like a player
         // knocking the leaves away to get at it. Never their builds.
         if (g.distanceTo(mob) < 5.5 && !canHit(mob)) { /* (can't hit it from here: leaves, glass or a fence between; seeing it is not reaching it) */
+            { BlockPos spot = hitSpot(mob); if (spot != null) { g.tasks.addFirst(new Task.Attack(t.target(), Math.max(100, t.maxTicks() - ticks))); g.tasks.addFirst(new Task.GoTo(spot, 0.3)); com.claudemod.director.ClaudeLife.nookSay(g, "hitSpot" + mob.getUUID() + spot.asLong(), "[Claude fight] the " + mob.getType().getDescription().getString() + " " + String.format("%.1f", mob.distanceTo(g)) + " off, a corner or a frame between: to " + spot.toShortString() + " first, square on to it, then the swing (WorkGoal.hitSpot)"); return true; } } // (a player steps where his swing gets through before he breaks or leaves anything)
             BlockPos inWay = blockInTheWay((ServerLevel) g.level(), BlockPos.containing(mob.getBoundingBox().getCenter()));
             if (inWay != null) {
                 BlockState w = g.level().getBlockState(inWay);
@@ -10254,6 +10267,25 @@ public class WorkGoal extends Goal {
      * it, as they stop a player's crosshair and his arrows). Seeing (hasLineOfSight, Perception.clear since 7345d37) looks past them;
      * hitting doesn't: he drew at a skeleton behind a fence and hit the fence.
      */
+    /**
+     * A cell a step or two off from which his swing gets to it: its body in reach of his eye there, a clear line to a part of it,
+     * firm floor and room for his head, a walk there; the nearest. Null: none. Rehearsal s1-e403 16:23-16:30: a creeper in his open
+     * doorway at 389, 69, -257, him diagonal inside at 388, 69, -256, the door's frame between, no swing in 7 min, fought again
+     * every half second; the cell square inside the door had the line.
+     */
+    private BlockPos hitSpot(net.minecraft.world.entity.LivingEntity mob) {
+        ServerLevel lv = (ServerLevel) g.level(); BlockPos feet = g.blockPosition(); java.util.List<BlockPos> ok = new java.util.ArrayList<>();
+        for (BlockPos q : BlockPos.betweenClosed(feet.offset(-2, -1, -2), feet.offset(2, 1, 2))) {
+            if (q.equals(feet) || !firmFloor(lv, q.below()) || !lv.getBlockState(q).getCollisionShape(lv, q).isEmpty() || !lv.getBlockState(q.above()).getCollisionShape(lv, q.above()).isEmpty()) continue;
+            if (mob.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(q).expandTowards(0, 1, 0))) continue; // (not its own cell)
+            Vec3 eye = Vec3.atBottomCenterOf(q).add(0, g.getEyeHeight(), 0); if (mob.getBoundingBox().distanceToSqr(eye) > 8.0) continue;
+            boolean line = false; for (Vec3 to : new Vec3[] {mob.getBoundingBox().getCenter(), mob.getEyePosition(), mob.position().add(0, 0.4, 0)}) if (lv.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == net.minecraft.world.phys.HitResult.Type.MISS) line = true;
+            if (line) ok.add(q.immutable());
+        }
+        ok.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(feet)));
+        for (BlockPos q : ok) { var p = g.getNavigation().createPath(q, 0); if (p != null && p.canReach()) return q; }
+        return null;
+    }
     private boolean canHit(net.minecraft.world.entity.LivingEntity mob) {
         Vec3 eye = g.getEyePosition();
         for (Vec3 to : new Vec3[] {mob.getBoundingBox().getCenter(), mob.getEyePosition(), mob.position().add(0, 0.4, 0)}) { // ponytail: a player hits any part of it; its legs too (live 20:12:06: an enderman hitting him under a wart block "behind rock, let be", 3 hits in 1 s)

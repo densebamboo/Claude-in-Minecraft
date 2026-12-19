@@ -57,6 +57,8 @@ final class HouseStages {
             case 2239: return st2239(stage, t, c, h, level, mock);
             case 2246: return st2246(stage, t, c, h, level, mock);
             case 2247: case 2660: case 2661: case 2675: return st2247(stage, t, c, h, level, mock);
+            case 2687: return st2687(stage, t, c, h, level, mock);
+            case 2688: return st2688(stage, t, c, h, level, mock);
             case 2671: return st2671(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
             case 2249: return st2249(stage, t, c, h, level, mock);
@@ -578,6 +580,48 @@ final class HouseStages {
         java.util.List<String> off = new java.util.ArrayList<>(); for (var e : hb.cells().entrySet()) if (!hb.rightBlock(level, e.getKey(), e.getValue())) off.add(e.getValue() + " " + e.getKey().subtract(o).toShortString());
         ClaudeMod.LOGGER.info("[Claude test] World 21's house at {}: {}; {} cell(s) of its design not as planned (from its corner): {}", o.toShortString(), hb, off.size(), off);
         return hb;
+    }
+    private static net.minecraft.world.entity.monster.Creeper s2687Cr; private static int s2687T;
+    /** Stage 2687 (rehearsal s1-e403 on e40389f2, 16:23-16:30: a creeper in his open doorway at 389, 69, -257, him inside beside it, diagonal, at 388, 69, -256: "in sight false ... can hit false", no swing; it lit, he stepped out of its sight round the bend, it calmed, fight.flee "fight ~3 s" again every half second, 1,300 lines in 7 min). World 21's house, its door open, a creeper standing in the doorway after him, him inside diagonal to it, a diamond sword: it takes his hit within 10 s. */
+    static boolean st2687(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50200, 140, 41000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2687Cr = null; s2687T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 10 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48), m -> m != s2687Cr)) m.discard();
+        if (t[0] == 10) {
+            ClaudeBodyTest.hStart(c, h, level, mock, o); var hb = s2247House(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+            var f = hb.facing; BlockPos d = hb.doorCell(), in = d.relative(f.getOpposite()).relative(f.getClockWise()); // (inside, beside the doorway: the corner of the frame between)
+            for (BlockPos q : new BlockPos[] {d, d.above()}) { var s = level.getBlockState(q); if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock) level.setBlock(q, s.setValue(net.minecraft.world.level.block.DoorBlock.OPEN, true), 2 | 16); }
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 28)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = ""; c.lastStep = null; c.tasks.clear(); c.currentTask = null; level.setDayTime(18000);
+            c.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, f.toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2687Cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2687Cr.moveTo(d.getX() + 0.5, d.getY(), d.getZ() + 0.5, f.getOpposite().toYRot(), 0f); s2687Cr.setNoAi(true); s2687Cr.setPersistenceRequired(); level.addFreshEntity(s2687Cr); s2687Cr.setTarget(c);
+            ClaudeMod.LOGGER.info("[Claude test] stage 2687: World 21's house, its door {} open, a creeper in the doorway, him inside at {}", d.toShortString(), in.toShortString()); return true; }
+        if (t[0] == 30) { s2687T = t[0]; c.tasks.clear(); c.currentTask = null; c.tasks.add(new Task.Attack(s2687Cr.getUUID(), 400)); } // (the fight as live picked it, "fight ~3 s": what the Attack makes of the doorway)
+        if (s2687T < 0) return true;
+        if (t[0] % 10 == 0 && s2687Cr.isAlive()) s2687Cr.setTarget(c);
+        boolean hit = !s2687Cr.isAlive() || s2687Cr.getHealth() < s2687Cr.getMaxHealth(); if (!hit && t[0] - s2687T < 20 * 10) return true;
+        String how = (t[0] - s2687T) / 20.0 + " s, him at " + c.blockPosition().subtract(o).toShortString() + " of its corner, the creeper " + (s2687Cr.isAlive() ? s2687Cr.getHealth() + " HP at " + s2687Cr.blockPosition().subtract(o).toShortString() : "dead") + ", doing " + c.currentTask;
+        s2687Cr.discard(); s2687Cr = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.house = null;
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        ClaudeBodyTest.check(hit, "a creeper in his open doorway, him inside beside it with a diamond sword: no hit in 10 s: " + how);
+        ClaudeBodyTest.pass(stage, t, how); return true;
+    }
+    /** Stage 2688 (rehearsal s1-e403 on e40389f2, 16:23: fight.flee "... armor 6, underground" in his house, a cave's joiners and run in the price: WorkGoal.underground was any 4 blocks over him, and his roof is 4 up). In World 21's house: not underground; in a cave under stone: underground. */
+    static boolean st2688(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50600, 140, 41000), cave = o.offset(0, -10, 20);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] == 10) { var hb = s2247House(c, level, o); for (BlockPos q : BlockPos.betweenClosed(cave.offset(-2, -1, -2), cave.offset(2, 9, 2))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(cave, Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(cave.above(), Blocks.AIR.defaultBlockState(), 2 | 16); return true; } // (a cell in the stone under the yard, 10 down)
+        if (t[0] < 20) return true;
+        var hb = c.house; BlockPos in = hb.doorCell().relative(hb.facing.getOpposite(), 2);
+        boolean house = com.claudemod.entity.goals.WorkGoal.underground(level, in), rock = com.claudemod.entity.goals.WorkGoal.underground(level, cave);
+        String how = "in his house at " + in.subtract(o).toShortString() + " (the roof over him " + (level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, in.getX(), in.getZ()) - in.getY()) + " up): " + (house ? "underground" : "not underground") + "; in a cell in the stone: " + (rock ? "underground" : "not underground");
+        c.house = null; for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -12, -30), o.offset(30, 14, 30))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.check(!house, "his house read as a cave: " + how); ClaudeBodyTest.check(rock, "a cell in the stone not underground: " + how);
+        ClaudeBodyTest.pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.monster.Creeper s2247Cr; private static int s2247Pillar, s2247Way = -1; private static String s2247WayWas = "", s2247WayPrice = "?";
     /** Stage 2247 (D2D 12-18, rehearsal s1-2a37 on 2a37adc3, 06:35:32 "my own house out", 06:36:17 a nerd pole in his yard 4 from his door from a creeper; f4ab1f97's houseCover first gets nothing in World 21: its house read as a design, short of its chimney grown on load): stage 2659 with World 21's house as it stands, walls, roof and door (its doorway's front as his yard had it from 06:39:25: the table the save has there taken up, the pit cell under it filled). In by his door, no pillar in his yard. */

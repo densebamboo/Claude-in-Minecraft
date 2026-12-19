@@ -218,7 +218,7 @@ final class CoverTest {
             ClaudeBodyTest.flatBox(h); level.setDayTime(6000);
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); /* (the blocks he always carries: a furnace is 8 of them, priced since stage 2692) */ c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
             com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5));
             java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);

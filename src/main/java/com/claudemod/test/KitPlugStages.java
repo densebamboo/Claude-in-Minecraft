@@ -52,6 +52,7 @@ final class KitPlugStages {
             case 2681: return st2681(stage, t, c, h, level, mock);
             case 2684: return st2684(stage, t, c, h, level, mock);
             case 2689: return st2689(stage, t, c, h, level, mock);
+            case 2692: return st2692(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -154,7 +155,7 @@ final class KitPlugStages {
             ClaudeBodyTest.flatBox(h); level.setDayTime(6000);
             c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); /* (the blocks he always carries: a furnace is 8 of them, priced since stage 2692) */ c.playerGoal = "beat the ender dragon"; c.ironSetMade = true;
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null;
             if (stage[0] != 2629) com.claudemod.entity.life.Atlas.note(c, nl, "fortress", pile.offset(10, -3, 5)); // (2629: no fortress by it, as pile B live)
             java.util.function.Function<ItemStack, net.minecraft.world.entity.item.ItemEntity> at = st -> new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, st);
@@ -750,6 +751,35 @@ final class KitPlugStages {
         pass(stage, t, st + " / " + rr); return true;
     }
     private static int s2630Free(ClaudeEntity c) { int n = 0; for (var st : c.getInventory().items) if (st.isEmpty()) n++; return n; }
+    /** Stage 2692 (rehearsal s1-9f30 17:36:15 on 9f30f779: "fish with a rod ~222 s (5 fish ...)", its cooking at 5 s a fish, then "obtain cooked_cod x8 -> to get 8 cooked_cod: craft furnace 1, collect cod 6, collect logs 4, smelt cooked_cod 6": no furnace near or on him, 2 planks for 6 fish). Stage 1908's pond and rod: priced with his furnace by him and coal on him, then with neither: the second costs the furnace made and the fuel fetched. */
+    private static boolean st2692(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 10)), fur = h.absolutePos(new BlockPos(5, 2, 12));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(3000); ClaudeBodyTest.flatBox(h); }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.WATER.defaultBlockState(), 2); // a pond, one deep
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.attempts.counters.put("searchT", 20 * 360); // (his search for animals empty already)
+        }
+        if (t[0] > 10 && t[0] < 70) { c.tasks.clear(); c.skillQueue.clear(); level.setDayTime(3000); }
+        if (t[0] == 70) {
+            var rod = java.util.regex.Pattern.compile("fish with a rod ~(\\d+) s");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5)); c.getInventory().add(new ItemStack(Items.COAL, 8));
+            level.setBlock(fur, Blocks.FURNACE.defaultBlockState(), 3); c.myStations.add(fur.immutable());
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String with = com.claudemod.director.Kit.foodSaidTest(c); var m1 = rod.matcher(with); int withS = m1.find() ? Integer.parseInt(m1.group(1)) : -1;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 5)); c.getInventory().add(new ItemStack(Items.SPRUCE_PLANKS, 2)); // (2 planks: fuel for 3, as live)
+            level.setBlock(fur, Blocks.AIR.defaultBlockState(), 3); c.myStations.remove(fur);
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); String without = com.claudemod.director.Kit.foodSaidTest(c); var m2 = rod.matcher(without); int withoutS = m2.find() ? Integer.parseInt(m2.group(1)) : -1;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.attempts.clear(); c.prefs.remove("stay_close"); com.claudemod.director.Kit.forgetFoodAsk(c);
+            for (int x = 10; x <= 14; x++) for (int z = 8; z <= 12; z++) level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.DIRT.defaultBlockState(), 2);
+            check(withS > 0 && withoutS > 0, "setup: the rod not priced both times: " + with + " // " + without);
+            check(withoutS >= withS + 30, "the rod with his furnace by him and coal on him ~" + withS + " s, with no furnace and 2 planks ~" + withoutS + " s: the furnace made and the fuel fetched not in it (" + without + ")");
+            pass(stage, t, "the rod ~" + withS + " s by his furnace with coal, ~" + withoutS + " s with neither");
+        }
+        return true;
+    }
     /** Stage 2689 (rehearsal s1-9f30 17:50:07-17:51:42 on 9f30f779: a piglin wore pile C's diamond leggings; recover_drops priced "the ground first" twice, then C read "taken by a mob: diamond_leggings on a Piglin" and nothing came back for it: once not pending, no run for it again). His pile read "taken by a mob", the piglin wearing his diamond chestplate in sight, nothing queued: his recovery comes back for it, priced. */
     private static boolean st2689(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pp = me.offset(7, 0, 4);

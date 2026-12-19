@@ -11456,7 +11456,7 @@ public final class ClaudeBodyTest {
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
             case 2640: return PathStages.run(stage, t, c, h, level, mock);
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
-            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: return PathStages.run(stage, t, c, h, level, mock);
+            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);

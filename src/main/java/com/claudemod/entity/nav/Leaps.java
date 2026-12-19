@@ -131,6 +131,17 @@ public final class Leaps {
 
     static boolean solid(ServerLevel l, BlockPos p) { return !l.getBlockState(p).getCollisionShape(l, p).isEmpty() && !l.getBlockState(p).is(BlockTags.CLIMBABLE) && !l.getBlockState(p).is(Blocks.POWDER_SNOW); }
     static boolean water(ServerLevel l, BlockPos p) { return l.getFluidState(p).is(FluidTags.WATER); }
+    /**
+     * A fall of {@code down} blocks into the water at c catches him: a short one (under leap.water_drift_from), or water as wide as his drift,
+     * every cell beside it at its level water too, so a walk or a leap off the lip that carries him a block aside still comes down in it.
+     * One answer for drops: the plan's fall (fall) and his lip guard (Controls) both ask it. One water cell under a 10-block fall passed in
+     * both; he drifted and came down beside it, 20 -> 12, rehearsal s1-c12f 09:01:41; stage 2737.
+     */
+    public static boolean waterCatches(ServerLevel l, BlockPos c, int down) {
+        if (down < com.claudemod.entity.life.Weights.w("leap.water_drift_from", 4)) return true;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if ((dx != 0 || dz != 0) && !water(l, c.offset(dx, 0, dz))) return false;
+        return true;
+    }
     static boolean lava(ServerLevel l, BlockPos p) { return l.getFluidState(p).is(FluidTags.LAVA); }
     /** Lava in any cell his box would touch standing at p, with 0.1 to spare for his steering's overshoot. */
     static boolean lavaByBox(ServerLevel l, Vec3 p) { double r = 0.3 + 0.1; for (int x = Mth.floor(p.x - r); x <= Mth.floor(p.x + r); x++) for (int z = Mth.floor(p.z - r); z <= Mth.floor(p.z + r); z++) for (int y = Mth.floor(p.y); y <= Mth.floor(p.y + 1.8); y++) if (lava(l, new BlockPos(x, y, z))) return true; return false; }
@@ -154,7 +165,7 @@ public final class Leaps {
                 BlockState cs = l.getBlockState(c);
                 if (lava(l, c)) return new Fall(c, (int) Math.round(y0 - cy), 99, "lava", "lava at " + c.toShortString(), 0);
                 if (cs.is(BlockTags.FIRE)) return new Fall(c, (int) Math.round(y0 - cy), 99, "fire", "fire at " + c.toShortString(), 0);
-                if (water(l, c) && cy + 0.9 > ny) { // Entity.checkFallDamage: in water the fall is forgotten (one block is enough)
+                if (water(l, c) && cy + 0.9 > ny && waterCatches(l, c, (int) Math.round(y0 - cy))) { // Entity.checkFallDamage: in water the fall is forgotten (one block is enough, landed in; past 4 down only water he can't miss: waterCatches)
                     return new Fall(c, (int) Math.round(y0 - cy), 0, "water", null, extra);
                 }
                 if (cs.is(Blocks.COBWEB)) { fd = 0; extra += 12; y = cy; vy = 0; ny = cy - 0.01; break; } // Entity.makeStuckInBlock: the fall is forgotten, then the slow sink through it

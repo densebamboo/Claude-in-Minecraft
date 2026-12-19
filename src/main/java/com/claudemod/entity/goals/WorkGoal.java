@@ -10168,6 +10168,8 @@ public class WorkGoal extends Goal {
     private BlockPos pillarFeet;
 
     /** Towering up like a player: jump, and place a block under himself while in the air. Or mine the pillar back down. */
+    /** A block his walk put down to cross or climb by (his ledger: a bridge or a step): the walk's, never a tower's to take down; his tidy takes it once he's off it. */
+    public static boolean walkBlock(ClaudeEntity g, BlockPos p) { var e = com.claudemod.entity.life.TempLedger.entry(g, p); return e != null && ("bridge".equals(e.why) || "step".equals(e.why)); }
     private boolean doPillar(Task.Pillar t) {
         ServerLevel level = (ServerLevel) g.level();
         if (ticks == 1) { pillarDone = 0; pillarPhase = 0; pillarStepTick = 0; }
@@ -10199,12 +10201,13 @@ public class WorkGoal extends Goal {
                 return true;
             }
             java.util.List<BlockPos> down = new java.util.ArrayList<>(); // the tower he's at, not every one on record (Fable: a Pillar(-1) for a mine patch walked him back to an old tree's tower 30 blocks off); the others are their own jobs' to take down
-            for (var it = g.pillarBlocks.iterator(); it.hasNext(); ) { BlockPos p = it.next(); if (Math.abs(p.getX() - g.getBlockX()) <= 3 && Math.abs(p.getZ() - g.getBlockZ()) <= 3) { down.add(p); it.remove(); } }
+            for (var it = g.pillarBlocks.iterator(); it.hasNext(); ) { BlockPos p = it.next(); if (Math.abs(p.getX() - g.getBlockX()) <= 3 && Math.abs(p.getZ() - g.getBlockZ()) <= 3 && !walkBlock(g, p)) { down.add(p); it.remove(); } } // (never a bridge or a step of his walk's: "taking down his pillar at 581, 19, -243", the bridge block put 4 s before under his feet, dug out over a 10-block drop, rehearsal s1-c12f 09:01:33; stage 2736)
             if (down.isEmpty()) for (BlockPos b = standingOn(); down.size() < 12; b = b.below()) { // none on record here (a tower built before the take-down was asked for): the free-standing column he's on is his tower, a player knows what he just built
                 BlockState bs = level.getBlockState(b);
                 if (bs.getCollisionShape(level, b).isEmpty() || bs.hasBlockEntity() || bs.getDestroySpeed(level, b) < 0) break;
                 boolean free = true; for (Direction d : Direction.Plane.HORIZONTAL) if (!level.getBlockState(b.relative(d)).getCollisionShape(level, b.relative(d)).isEmpty()) free = false;
                 if (!free) break; // the ground (or a wall beside it): not tower
+                if (walkBlock(g, b)) break; // (a bridge or step of his walk's under him: not tower, stage 2736)
                 down.add(b.immutable());
             }
             if (down.isEmpty()) return true;

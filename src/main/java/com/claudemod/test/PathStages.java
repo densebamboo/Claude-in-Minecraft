@@ -55,6 +55,8 @@ final class PathStages {
             case 2729: return st2729(stage, t, c, h, level, mock);
             case 2730: return st2730(stage, t, c, h, level, mock);
             case 2731: return st2731(stage, t, c, h, level, mock);
+            case 2736: return st2736(stage, t, c, h, level, mock);
+            case 2737: return st2737(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1186,6 +1188,51 @@ final class PathStages {
         String how = String.format("%.1f s, the creeper %s, his lowest %.1f HP, him at %.1f off his start", (t[0] - s2731T) / 20.0, s2731Blew ? "blew" : s2731C.isAlive() ? "alive, " + (s2731C.getSwellDir() > 0 ? "swelling" : "not swelling") : "killed by him", s2731Low, Math.sqrt(c.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(o))));
         if (s2731C != null) s2731C.discard(); s2731C = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -2, -14), o.offset(14, 6, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.setHealth(20);
         check(!s2731Blew, "the lit creeper blew: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static int s2736T = -1;
+    /** Stage 2736 (rehearsal s1-c12f on c12f0854, 09:01:29-33: his walk put a bridge block at 581, 19, -243 over the cave's 10-block drop; 4 s on, "taking down his pillar at 581, 19, -243 before moving on", him on it, a Pillar(-1) dug it, "claimed by two of his systems", and left him one block of bridge in the water; stage 2737 the fall off it). On the bridge his walk put down, two blocks over a 10-deep pit, a Pillar(-1) queued: his walk's blocks stay, him on them. */
+    static boolean st2736(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(71200, 80, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2736T = -1; c.pillarBlocks.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -12, -6), o.offset(6, 4, 6))) level.setBlock(q, (q.getY() == o.getY() - 12 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            for (int x = 0; x <= 1; x++) level.setBlock(o.offset(x, -1, 0), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); return true; }
+        if (t[0] == 30) { for (int x = 1; x >= 0; x--) { BlockPos b = o.offset(x, -1, 0); com.claudemod.entity.life.TempLedger.placed(c, level, b, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.pillarBlocks.addFirst(b.immutable()); } /* (his walk's puts: booked by the ledger as he stands on them, on his take-down list as walkTo puts them) */
+            c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Pillar(-1)); s2736T = t[0]; return true; }
+        if (s2736T < 0) return true;
+        if (t[0] - s2736T < 20 * 4) return true;
+        var e = com.claudemod.entity.life.TempLedger.entry(c, o.below()); boolean under = !level.getBlockState(o.below()).isAir(), on = c.getY() >= o.getY() - 0.1, other = !level.getBlockState(o.offset(1, -1, 0)).isAir();
+        String how = String.format("4 s after the Pillar(-1): his bridge block under him %s (booked %s), the other %s, him at %.2f (the bridge's top %d), doing %s, queue %s", under ? "there" : "dug", e == null ? "nothing" : e.why, level.getBlockState(o.offset(1, -1, 0)).isAir() ? "dug" : "there", c.getY(), o.getY(), c.currentTask, c.tasks);
+        c.tasks.clear(); c.currentTask = null; c.pillarBlocks.clear(); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+        ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -12, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(under && on && other, "his walk's bridge taken down over the drop: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static int s2737T = -1; private static String s2737Fall; private static double s2737Low;
+    /** Stage 2737 (rehearsal s1-c12f on c12f0854, 09:01:39-41, the cave at 576-581, 9-19, -241..-243: on his bridge block at 580, 19, -243, "Route gave no legs, the walker's alone", its walk off the bridge's end into a column with water 10 down at 577, 9, one cell of it, rock beside; he drifted and came down at 576, 11 beside it, 20 -> 12). A bridge block over a cave 10 deep, under the column beside it one cell of water in the rock: the fall into it priced as the miss it can be, and his walk to the floor beyond never off the lip into it. */
+    static boolean st2737(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(71600, 80, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2737T = -1; s2737Low = 20; c.pillarBlocks.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -14, -6), o.offset(6, 4, 6))) level.setBlock(q, (q.getY() <= o.getY() - 11 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16); /* (the cave's floor: its top 10 under his feet) */
+            level.setBlock(o.offset(0, -1, 0), Blocks.COBBLESTONE.defaultBlockState(), 3); level.setBlock(o.offset(1, -1, 0), Blocks.COBBLESTONE.defaultBlockState(), 3); level.setBlock(o.offset(-1, -11, 0), Blocks.WATER.defaultBlockState(), 3); /* (his bridge, and one cell of water in the floor under the column west of it, as at 577, 9) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); return true; }
+        if (t[0] == 40) { var f = com.claudemod.entity.nav.Leaps.fall(c, level, o.offset(-1, 0, 0), c.getY(), 0); s2737Fall = f.down() + " down onto " + f.onto() + ", " + f.hp() + " HP"; c.tasks.clear(); c.currentTask = null; c.getNavigation().moveTo(o.getX() - 6.5, o.getY() - 10, o.getZ() + 0.5, 1.0); s2737T = t[0]; return true; } /* (the plan's read of that drop, then a walk to the floor beyond, as the walker alone) */
+        if (s2737T < 0) return true;
+        s2737Low = Math.min(s2737Low, c.getHealth()); if (c.getY() >= o.getY() - 0.5 && t[0] - s2737T < 20 * 6) { if (t[0] % 20 == 0 && c.getNavigation().isDone()) c.getNavigation().moveTo(o.getX() - 6.5, o.getY() - 10, o.getZ() + 0.5, 1.0); return true; }
+        String how = String.format("the plan's fall into the column beside his bridge: %s; %.1f s on, him at %.2f, %.2f (the bridge's top %d), his lowest %.1f HP", s2737Fall, (t[0] - s2737T) / 20.0, c.getX(), c.getY(), o.getY(), s2737Low);
+        boolean off = c.getY() < o.getY() - 0.5; boolean priced = !s2737Fall.contains("onto water");
+        c.tasks.clear(); c.currentTask = null; c.getNavigation().stop(); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+        ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -14, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(priced, "one cell of water 11 down read as a landing he can't miss: " + how);
+        check(!off, "walked off his bridge into the drop: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2716T = -1;

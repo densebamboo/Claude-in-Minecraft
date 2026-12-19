@@ -52,11 +52,11 @@ public final class Decide {
         double rate = w("danger.hits_per_s_per_hostile", 0.15) * hostiles * s;
         if (level.dimension() == net.minecraft.world.level.Level.NETHER) rate += w("danger.hits_per_s_nether", 0.02) * s;
         double night = 0; // (the open night from his night-sky record: encounters over his time out, each a burst of an encounter's HP, NightSky.rate; was a steady danger.hits_per_s_open_night of 0.05 whatever he had met, D2D 12-17)
-        if (level.dimension() != net.minecraft.world.level.Level.NETHER && !level.dimensionType().hasFixedTime()) { double toDark = Math.max(0, darkAt(level, tod) - tod) / 20.0, toDawn = tod > 23460 ? 0 : (23460 - tod) / 20.0; double[] k = NightSky.rate(g); night = Math.max(0, Math.min(s, toDawn) - toDark) * k[0] * throughArmor(g, k[1]); }
+        if (level.dimension() != net.minecraft.world.level.Level.NETHER && !level.dimensionType().hasFixedTime()) { double toDark = Math.max(0, darkAt(level, tod) - tod) / 20.0, toDawn = tod > 23460 ? 0 : (23460 - tod) / 20.0; double[] k = NightSky.rate(g); night = Math.max(0, Math.min(s, toDawn) - toDark) * k[0] * throughArmor(g, NightSky.rawNow(g)); }
         return throughArmor(g, hitHp()) * rate + night;
     }
     /** One encounter of the open night through his armor now (NightSky.rate): the size of a night's hit in a risk, a skeleton's arrows or a zombie's bites together. */
-    public static double nightBurst(ClaudeEntity g) { return Math.max(throughArmor(g, hitHp()), throughArmor(g, NightSky.rate(g)[1])); }
+    public static double nightBurst(ClaudeEntity g) { return Math.max(throughArmor(g, hitHp()), throughArmor(g, NightSky.rawNow(g))); }
     /**
      * HP lost, as seconds of his time. Sure damage (fire left, a fall) comes off his health first; the hits are a chance, each
      * perHit HP (through his armor), expected hits/perHit of them. Every HP costs what Food.sPerHp says it takes to win back

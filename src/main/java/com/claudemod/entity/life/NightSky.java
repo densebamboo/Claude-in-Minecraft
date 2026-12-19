@@ -50,6 +50,8 @@ public final class NightSky {
      * Small: a bad night likely, the chance of one priced (Decide.nightRiskS); it tightens as his record grows.
      */
     public static double spread(ClaudeEntity g) { Rec r = rec(g); return 1 / (1 / Weights.w("night_sky.spread_k", 1.0) + 1 / Math.max(1, r.enc + Weights.w("night_sky.seed_encounters", 14))); }
+    /** An encounter's raw HP as he is armed now: the record's (rate) were fought with a diamond sword, 3 swings to a kill (night_sky.ref_kill_s), and its hits run as long as the fight; his own kill of a 20-HP mob, i-frames 0.5 s, over that. Bare hands, ~20 swings: ~5x. Stage 2363, naked on the grass at night with no pile on: the record's 5.6 HP an encounter priced the night as go. */
+    public static double rawNow(ClaudeEntity g) { double[] m = HuntPatrol.melee(g); double kill = Math.ceil(20 / m[0]) * Math.max(m[1], 0.5); return rate(g)[1] * Math.max(1, kill / Weights.w("night_sky.ref_kill_s", 1.875)); }
     private static void said(ClaudeEntity g, String why) { Rec r = REC.get(g.getUUID()); double[] k = rate(g); ClaudeMod.LOGGER.info("[Claude night sky] his night record ({}): {} encounter(s) in {} s out, with the seed 14 in 3311 s: one each ~{} s, ~{} HP raw each (~{} through his armor {} now) (NightSky.rate)", why, (int) r.enc, (int) r.s, Math.round(1 / k[0]), String.format("%.1f", k[1]), String.format("%.1f", Decide.throughArmor(g, k[1])), g.getArmorValue()); }
 
     private static final java.util.Map<java.util.UUID, Stretch> open = new java.util.HashMap<>();

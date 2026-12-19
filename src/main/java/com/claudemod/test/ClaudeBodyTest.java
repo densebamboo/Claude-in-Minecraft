@@ -11456,7 +11456,7 @@ public final class ClaudeBodyTest {
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
             case 2640: return PathStages.run(stage, t, c, h, level, mock);
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
-            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: return PathStages.run(stage, t, c, h, level, mock);
+            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);
@@ -11783,6 +11783,7 @@ public final class ClaudeBodyTest {
             case 2433: case 2436: return CoverTest.st2433(stage, t, c, h, level, mock);
             case 2413: case 2414: case 2416: case 2417: case 2418: case 2425: case 2426: case 2427: case 2428: case 2430: case 2431: case 2475: case 2482: case 2679: return CoverTest.st2413(stage, t, c, h, level, mock);
             case 2680: return CoverTest.st2680(stage, t, c, h, level, mock);
+            case 2691: return CoverTest.st2691(stage, t, c, h, level, mock);
             case 2434: case 2435: return CoverTest.st2434(stage, t, c, h, level, mock);
             case 2400: return st2400(stage, t, c, h, level, mock);
             case 2401: return st2401(stage, t, c, h, level, mock);

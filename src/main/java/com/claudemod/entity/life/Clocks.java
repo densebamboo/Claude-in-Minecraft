@@ -80,7 +80,7 @@ public final class Clocks {
 
     /** Seconds to get to a loaded pile of his: the run, and what the run needs on the same clock: a pick to make when he has none and it lies under ground, and the way down to it (needs: those, for his line). Live 20:53 12-04: 124 s left, 327 off and 33 under ground, no pick: "can make it" by the ~78 s run alone (stage 1870). */
     public static double reachS(ClaudeEntity g, ServerLevel level, BlockPos spot, StringBuilder needs) {
-        double eta = eta(g.blockPosition(), spot); lastWooden = false;
+        String dim = level.dimension().location().getPath(); var lg = TripPlan.leg(g, dim, g.blockPosition(), dim, spot); double eta = lg != null ? lg.s() : eta(g.blockPosition(), spot); lastWooden = false; // (the way there as his trip planner has it, the same "~N s away" his step says: the line at a sprint read ~8 s to pile B 33 off across 13 rows of lava, ~62 s by the way, so a fight read as spared by its clock, three magma cube fights, the pile gone with him 22 off; rehearsal s1-9f30 17:49:34-17:50:20)
         if (level.dimensionType().hasCeiling() || !Decide.underGround(level, spot)) return eta;
         boolean pick = g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0;
         if (!pick && Decide.walksTo(g, level, spot)) return eta; // (an open way down, his own tunnel: the walk, no pick to make; stage 2362)

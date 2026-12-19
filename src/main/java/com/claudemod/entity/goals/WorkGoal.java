@@ -6519,6 +6519,7 @@ public class WorkGoal extends Goal {
     private final java.util.Map<java.util.UUID, java.util.UUID> litFor = new java.util.HashMap<>(); // a lit creeper -> the one its swell follows (its target when it lit)
     /** A lit creeper by him (heard: the hiss) or seen by them: his move priced on its fuse clock (CreeperDefuse): sprint-hits that carry it off, a sprint away past 7 (its fuse runs down when it lit for him), or the shield; never a walk backwards.
      *  Every tick: the guard's look is once a second, the fuse 1.5 s (Day to Day 12-12: it blew 2 off them, him 3 off in iron, not a swing; 12-13 World 20 01:34 and 02:12, a hit then a walk backwards, it blew on him; stages 2271-2273). */
+    private java.util.UUID defuseFor; private CreeperDefuse.Plan defusePlanned; private int defuseHitsDone; // (the lit creeper his plan is for, its plan of hits, the hits in)
     private boolean defuseCreeper(boolean inCover) {
         if (!litFor.isEmpty()) litFor.keySet().removeIf(k -> !(((ServerLevel) g.level()).getEntity(k) instanceof net.minecraft.world.entity.monster.Creeper cr) || !cr.isAlive() || cr.getSwellDir() <= 0);
         if (g.isInWater() || g.isInLava()) return false;
@@ -6535,13 +6536,17 @@ public class WorkGoal extends Goal {
         ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(bw);
         int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (a swap to the sword resets its swing, vanilla: "in 0 ticks" with cobblestone in hand, live 00:20:59)
         boolean first = !litFor.containsKey(c.getUUID()); if (first) litFor.put(c.getUUID(), (c.getTarget() != null ? c.getTarget() : v != null ? v : g).getUUID());
+        if (first || !c.getUUID().equals(defuseFor)) { defuseFor = c.getUUID(); defusePlanned = null; defuseHitsDone = 0; }
         var lf = ((ServerLevel) g.level()).getEntity(litFor.get(c.getUUID()));
         var p = CreeperDefuse.plan(g, c, v, lf == null ? g : lf, sprint, reach, charge, shieldWarm, delay, shootersOnHim());
         if (p == null) { if (first) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off, {} ticks to the bang: no way open to run, none to hit it from, no shield (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), left); return false; }
+        if (defusePlanned != null && defusePlanned.kind() == CreeperDefuse.Kind.HIT && defuseHitsDone >= defusePlanned.hits() && p.kind() == CreeperDefuse.Kind.HIT) { // its hits in: the sprint away the plan has after them, never a fresh plan of more hits (a shield or a hide asked again stands: one he can't outrun gets the shield, stage 699) (after "1 sprint-hit then a sprint away: defused in 9 ticks" the plan asked again went for a second hit, a chase toward it between, then the sprint with 8 ticks left: it blew, a crater 7 off his house, rehearsal s1-2248 07:21:29-30; stage 2731)
+            g.getNavigation().stop(); if (g.isUsingItem()) g.stopUsingItem(); g.setSprinting(g.getFoodData().getFoodLevel() > 6); Vec3 to = g.position().add(defusePlanned.dir().scale(6)); g.getLookControl().faceNow(to.add(0, g.getEyeHeight(), 0)); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3);
+            if (lastDefuse != CreeperDefuse.Kind.RUN) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the lit creeper {} off, {} ticks to the bang: its {} hit(s) in, the sprint away its plan has after them (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), left, defuseHitsDone); lastDefuse = CreeperDefuse.Kind.RUN; return true; }
         if (first || p.kind() != lastDefuse) com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a creeper lit {} off him{}, {} ticks to the bang: {}: {} (WorkGoal.defuseCreeper)", String.format("%.1f", c.distanceTo(g)), v == null ? "" : String.format(", %.1f off them", c.distanceTo(v)), left,
                 p.kind() == CreeperDefuse.Kind.HIT ? p.hits() + (sprint ? " sprint-hit(s) " : " hit(s) (no sprint, hungry) ") + (p.here() ? "from where he is" : String.format("from %.1f %.1f", p.stand().x, p.stand().z)) + " in " + p.inTicks() + " ticks, then a sprint away" : p.kind() == CreeperDefuse.Kind.HIDE ? String.format("out of its sight round the bend, by %.1f %.1f first", p.stand().x, p.stand().z) : p.kind() == CreeperDefuse.Kind.RUN ? (sprint ? "a sprint" : "a run (hungry, no sprint)") + " away" : "shield up, facing it",
                 p.defused() ? "defused in " + p.endTick() + " ticks" : String.format("it goes: ~%.0f on him, ~%.0f on them", p.hurtHim(), p.hurtThem()));
-        lastDefuse = p.kind();
+        lastDefuse = p.kind(); if (p.kind() == CreeperDefuse.Kind.HIT && defusePlanned == null) defusePlanned = p; // (the first plan of hits is the one followed: its count, then its way away)
         if (v != null && p.hurtThem() > 0 && first && v instanceof net.minecraft.server.level.ServerPlayer sp) com.claudemod.director.ClaudeChat.say(sp, "creeper hissing right by you, run!", "a creeper lit by them, no move of his keeps it off them");
         g.getNavigation().stop();
         if (p.kind() == CreeperDefuse.Kind.SHIELD) { g.setSprinting(false); shieldUp(c); g.getMoveControl().setWantedPosition(g.getX(), g.getY(), g.getZ(), 0); return true; }
@@ -6550,7 +6555,7 @@ public class WorkGoal extends Goal {
         if (p.kind() == CreeperDefuse.Kind.HIDE) { Vec3 to = p.stand(); g.getLookControl().faceNow(to.add(0, g.getEyeHeight(), 0)); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3); return true; }
         if (p.kind() == CreeperDefuse.Kind.RUN) { Vec3 to = g.position().add(p.dir().scale(6)); g.getLookControl().faceNow(to.add(0, g.getEyeHeight(), 0)); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3); return true; }
         equipWeapon();
-        if (p.here() && canHitNow(c)) { g.getLookControl().faceNow(c.position().add(0, c.getBbHeight() / 2, 0)); g.attack(c); g.swing(InteractionHand.MAIN_HAND);
+        if (p.here() && canHitNow(c)) { g.getLookControl().faceNow(c.position().add(0, c.getBbHeight() / 2, 0)); g.attack(c); g.swing(InteractionHand.MAIN_HAND); defuseHitsDone++;
             com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] {} the lit creeper {} off{}, {} ticks to the bang (WorkGoal.defuseCreeper)", sprint ? "sprint-hit" : "hit", String.format("%.1f", c.distanceTo(g)), v == null ? "" : String.format(", %.1f off them", c.distanceTo(v)), left); return true; }
         Vec3 to = p.here() ? c.position() : p.stand(); g.getLookControl().setLookAt(c); g.getMoveControl().setWantedPosition(to.x, to.y, to.z, 1.3);
         return true;

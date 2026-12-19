@@ -54,6 +54,7 @@ final class PathStages {
             case 2728: return st2728(stage, t, c, h, level, mock);
             case 2729: return st2729(stage, t, c, h, level, mock);
             case 2730: return st2730(stage, t, c, h, level, mock);
+            case 2731: return st2731(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1167,6 +1168,26 @@ final class PathStages {
         pass(stage, t, how); return true;
     }
     private static int s2729T = -1;
+    private static int s2731T = -1; private static net.minecraft.world.entity.monster.Creeper s2731C; private static boolean s2731Blew; private static float s2731Low;
+    /** Stage 2731 (rehearsal s1-2248 on 224821c5, 07:21:29-30, by his house at night: "a creeper lit 2.7 off him, 30 ticks to the bang: 1 sprint-hit(s) from where he is in 1 ticks, then a sprint away: defused in 9 ticks"; after the hit the plan asked again went for a second hit at 3.3 off with 17 ticks left, a chase toward it between, then "lit 4.2 off him, 8 ticks to the bang: a sprint away", and it blew, a crater 7 off his house). A creeper after him 2.7 off on open ground, a diamond sword, iron, fed: it never blows. */
+    static boolean st2731(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(70800, 80, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2731C != null) s2731C.discard(); s2731C = null; s2731T = -1; s2731Blew = false; s2731Low = 20; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1 && t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40), m -> m != s2731C)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -2, -14), o.offset(14, 6, 14))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] == 40) { s2731C = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2731C.moveTo(o.getX() + 3.2, o.getY(), o.getZ() + 0.5, 90, 0); s2731C.setPersistenceRequired(); level.addFreshEntity(s2731C); s2731C.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2731C); s2731T = t[0]; return true; } /* (2.7 off his middle: it lights at once, under 3) */
+        if (s2731T < 0) return true;
+        s2731Low = Math.min(s2731Low, c.getHealth()); if (!s2731C.isAlive() && s2731C.getHealth() > 0) s2731Blew = true; /* (gone with its health: the bang, not his sword) */
+        if (s2731C.isAlive() && t[0] - s2731T < 20 * 6) return true;
+        String how = String.format("%.1f s, the creeper %s, his lowest %.1f HP, him at %.1f off his start", (t[0] - s2731T) / 20.0, s2731Blew ? "blew" : s2731C.isAlive() ? "alive, " + (s2731C.getSwellDir() > 0 ? "swelling" : "not swelling") : "killed by him", s2731Low, Math.sqrt(c.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(o))));
+        if (s2731C != null) s2731C.discard(); s2731C = null; c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-14, -2, -14), o.offset(14, 6, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.setHealth(20);
+        check(!s2731Blew, "the lit creeper blew: " + how);
+        pass(stage, t, how); return true;
+    }
     private static int s2716T = -1;
     /** Stage 2716 (stage 2713 on 3126e3e6: his tower's 2 crimson planks taken down with a crafting table set down and a wooden axe made on the spot, ~9 planks for 2; equipBestTool makes an axe for any block an axe cuts). Two planks of his tower, 20 more and a diamond pickaxe on him, no axe: down by hand, no axe made, the 22 planks on him after. */
     static boolean st2716(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

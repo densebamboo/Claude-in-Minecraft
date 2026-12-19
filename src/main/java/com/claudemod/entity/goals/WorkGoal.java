@@ -672,6 +672,8 @@ public class WorkGoal extends Goal {
                 healUp();
                 return;
             }
+            if (g.tickCount < pinJobUntil && (shoots(foe) || foe instanceof net.minecraft.world.entity.monster.Blaze) && (current instanceof Task.Attack pja && ((ServerLevel) g.level()).getEntity(pja.target()) instanceof net.minecraft.world.entity.animal.Animal || g.tasks.stream().anyMatch(x -> x instanceof Task.Attack qa && ((ServerLevel) g.level()).getEntity(qa.target()) instanceof net.minecraft.world.entity.animal.Animal))) { // (the hunt priced first against its shots, fight.pinned: a shot is no swap off it or off its steps down to it, stage 2739)
+                sdSay("pinjob", "[Claude fight] hit by a {} {} off on the hunt he priced first: on with it (fight.pinned; WorkGoal.tick)", foe.getType().getDescription().getString(), (int) foe.distanceTo(g)); g.urgentAttacker = null; return; }
             if (g.tickCount - wsDugTick < 100 && !(current instanceof Task.Attack) && wsDug != null && (current instanceof Task.Place || current instanceof Task.Break || current instanceof Task.GoTo go0 && go0.pos().equals(wsDug))) { // making cover (WorkGoal.tallCover): a hit doesn't turn him back to the open fight (stage 555: the re-arm cleared the build mid-way, the next hit knocked him off it)
                 sdSay("coverbuild", "[Claude fight] hit by a {} while making cover (health {}): still at it, the fight from it after (WorkGoal.tick)", foe.getType().getDescription().getString(), (int) g.getHealth()); g.urgentAttacker = null; return;
             }
@@ -8601,6 +8603,11 @@ public class WorkGoal extends Goal {
         if (ticks % 8 != 1) return false; // re-think the chase a few times a second (it moves)
         if (mob instanceof net.minecraft.world.entity.animal.Animal || mob instanceof net.minecraft.world.entity.animal.AbstractFish) { // (a fish is no Animal: a salmon 5-7 off chased 15 s with no hit till the no-effect watchdog, live 11:18 11-09, D2D reviews 212/213) // a chase goes on while he's closing in: 5 s with no new closest approach (it keeps its distance up a slope, across water, behind a fence) and it's not to be had on foot as things stand; the next one (the hunt's choice skips it for a while)
             double dNow = g.distanceTo(mob);
+            { BlockPos ft = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()), un = ft.below(); boolean free = g.onGround() && !g.level().getBlockState(un).isAir() && g.level().getBlockState(un).getDestroySpeed(g.level(), un) >= 0 && g.level().getBlockState(un).getDestroySpeed(g.level(), un) < 5 && !g.level().getBlockState(un.below()).getCollisionShape(g.level(), un.below()).isEmpty(); for (Direction d : Direction.Plane.HORIZONTAL) if (!g.level().getBlockState(un.relative(d)).getCollisionShape(g.level(), un.relative(d)).isEmpty()) free = false; // (a free-standing column under him: his tower, as doPillar reads one)
+              if (free && mob.getBoundingBox().distanceToSqr(g.getEyePosition()) > 9.0 && g.getY() - mob.getY() >= 3 - 1e-3 && Math.abs(mob.getX() - g.getX()) < 2.5 && Math.abs(mob.getZ() - g.getZ()) < 2.5) { // up his tower over it, out of his reach: a block of it down (2 over its feet stays out of its reach, the hunt's height), not 5 s of no closer and "the next one", the same one again (rehearsal s1-c12f 09:09:35-09:11:28, 4 up over a hoglin: six times; stage 2739)
+                g.tasks.addFirst(new Task.Attack(mob.getUUID(), Math.max(100, t.maxTicks() - ticks))); g.tasks.addFirst(new Task.Break(un.immutable()));
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the {} {} under his tower's top, out of his reach: a block of it down to hit it from {} up (WorkGoal.doAttack)", mob.getType().getDescription().getString(), String.format("%.1f", g.getY() - mob.getY()), (int) Math.floor(g.getY() - mob.getY()) - 1);
+                return true; } }
             if (ticks <= 1 || mob.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0) { chaseBest = Double.MAX_VALUE; chaseBestTick = ticks; } // (in his reach it's no chase: the leaves or the ledge in the way are the code below's; "within 4" let a salmon 3.4 ahead of his paddle, out of reach, run 15 s to the no-effect watchdog, live 15:49 11-10, D2D review 154950-35, stage 1469)
             else if (dNow < chaseBest - 0.5) { chaseBest = dNow; chaseBestTick = ticks; }
             else if (ticks - chaseBestTick > 100) {
@@ -8689,6 +8696,7 @@ public class WorkGoal extends Goal {
                 }
             }
             g.getNavigation().stop();
+            if (shoots && mob.hasLineOfSight(g)) { Boolean pk = pinned(mob); if (pk != null) return pk; } // (in its sight with nowhere better: a stand there is no choice, fight.pinned prices the ones there are)
             if (shoots) return false; // out of its sight (or nowhere better): wait for it to come round, the fight's clock ends it
             if (mob instanceof net.minecraft.world.entity.monster.EnderMan) { // the dig down and the fight, priced against his health (World 17 20:41:00: dug down 17 to one at 11 HP with 300 fire ticks, no water, dead 16 s later)
                 double fire = g.isOnFire() && !g.isInWater() && !g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? g.getRemainingFireTicks() / 20.0 : 0; // (1 HP a second while it burns)
@@ -9625,6 +9633,45 @@ public class WorkGoal extends Goal {
     /** (tests) the cornered choice's run price: fight.flee's run, or the flat flee.run_s, plus the corner's own. */
     public double cornerRunTest(net.minecraft.world.entity.Mob near, java.util.List<? extends net.minecraft.world.entity.Mob> mobs) { cornerPrices(near, mobs); return (Double.isNaN(pricedRunS) ? w("flee.run_s", 20) : pricedRunS) + w("flee.cornered_run_s", 30); }
     public String coverPaysForTest(String why, int n) { pricedFightS = Double.NaN; boolean c = coverPays(why, n); return (c ? "cover" : "no cover") + ", fight " + String.format("%.1f", pricedFightS) + " s (" + fightOdds + "), carry on " + String.format("%.1f", backAmongS(n)) + " s, armed " + armed(); } // (tests)
+    private int pinTick = -1000, pinJobUntil = -1; private java.util.UUID pinFoe; private String pinPick = "";
+    /**
+     * fight.pinned: a shooter in sight he won't go in after (closeOnShooter: no food to heal on, or no way in worth it) and no cover
+     * from it at hand: the stand in its sight that followed is no option. The job he was on first, its shots on him the while (a hunt
+     * queued: it's the food that makes the fight one), out of their sight by a way on foot (a cell none of them sees, then the job),
+     * or a hole dug down here (his cover: it going up, its wait, then the job): the cheapest. Rehearsal s1-c12f 09:07:55-09:11:24:
+     * on his pillar over a hoglin, 0 meals, every fireball swapped the hunt for a blaze 19 off and a stand, 4 min; stage 2739.
+     * Null: nothing taken (the stand as before).
+     */
+    private Boolean pinned(net.minecraft.world.entity.LivingEntity mob) {
+        if (mob.getUUID().equals(pinFoe) && g.tickCount - pinTick < 40) return pinPick.isEmpty() ? null : pinPick.equals("a hole dug down") ? (diggingIn() ? Boolean.TRUE : null) : Boolean.TRUE; // (decided within 2 s: the same pick)
+        ServerLevel lv = (ServerLevel) g.level();
+        java.util.List<net.minecraft.world.entity.LivingEntity> foes = new java.util.ArrayList<>(); if (mob instanceof net.minecraft.world.entity.monster.Blaze) foes.addAll(knownBlazes()); if (!foes.contains(mob)) foes.add(mob);
+        boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD);
+        double armor = g.getArmorValue(), tough = g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
+        double fb = w("blaze.fireball_hp", 5), perB = fb * (1 - Math.min(20, Math.max(armor / 5.0, armor - fb / (2 + tough / 4))) / 25) + w("blaze.fire_hp", 3); // shortcut: a blaze's fireball for any shooter's shot; upgrade if skeletons pin him
+        double perS = foes.size() * w("blaze.shots_per_s", 0.6) * w("blaze.shot_hit_chance", 0.5) * perB * (shield ? w("blaze.shield_factor", 0.4) : 1);
+        double burn = g.isOnFire() && !g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? Math.ceil(g.getRemainingFireTicks() / 20.0) : 0;
+        net.minecraft.world.entity.LivingEntity prey = null; for (Task x : g.tasks) if (x instanceof Task.Attack qa && lv.getEntity(qa.target()) instanceof net.minecraft.world.entity.animal.Animal a && a.isAlive() && a.distanceTo(g) < 16) { prey = a; break; } // (the hunt the fireball swapped out: queued behind this fight)
+        double jobS = prey == null ? 0 : Math.max(0, prey.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint() + hitsToKill(prey) * w("fight.swing_s", 0.6);
+        String who = mob.getType().getDescription().getString(), preyName = prey == null ? "" : prey.getType().getDescription().getString();
+        java.util.List<com.claudemod.entity.life.Decide.Option> opts = new java.util.ArrayList<>();
+        opts.add(com.claudemod.entity.life.Decide.Option.out("go in after it", "no way in he'd take (closeOnShooter)"));
+        if (prey != null) opts.add(com.claudemod.entity.life.Decide.Option.of("the hunt first", jobS + com.claudemod.entity.life.Decide.hpS(g, burn, perS * jobS, perB), String.format("the %s %.0f off: ~%.0f s on it in their sight, ~%.1f HP of their shots%s", preyName, prey.distanceTo(g), jobS, perS * jobS, shield ? " through his shield" : "")));
+        java.util.function.Predicate<BlockPos> hidden = c0 -> { for (var f : foes) if (com.claudemod.entity.life.FortressFight.sees(lv, f, c0)) return false; return true; };
+        BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); java.util.Map<BlockPos, Integer> steps = new java.util.HashMap<>(); BlockPos hide = blazeHideCell(lv, feet, hidden, steps);
+        double walk = hide == null ? 0 : steps.getOrDefault(hide, 0) / com.claudemod.entity.life.Decide.sprint();
+        opts.add(hide == null ? com.claudemod.entity.life.Decide.Option.out("out of their sight", "no cell on foot within 24 steps that none of them sees") : com.claudemod.entity.life.Decide.Option.of("out of their sight", walk + com.claudemod.entity.life.Decide.hpS(g, burn, perS * walk, perB) + jobS, String.format("to %s, %d steps on foot, ~%.1f HP on the way%s", hide.toShortString(), steps.getOrDefault(hide, 0), perS * walk, prey == null ? "" : ", then the " + preyName + " there")));
+        double build = w("cover.build_s", 2.5);
+        opts.add(com.claudemod.entity.life.Decide.Option.of("a hole dug down", build + com.claudemod.entity.life.Decide.hpS(g, burn, perS * build, perB) + w("cover.wait_out_s", 60) + jobS, String.format("dug or walled in here, ~%.1f HP while it goes up, its wait%s", perS * build, prey == null ? "" : ", then the " + preyName)));
+        var pick = com.claudemod.entity.life.Decide.choose(g, "fight.pinned", foes.size() + " " + who + "(s) in sight he won't go in after, health " + (int) g.getHealth() + ", armor " + (int) armor + (shield ? ", a shield" : "") + (prey == null ? ", no job in hand" : ", hunting a " + preyName), true, opts);
+        pinTick = g.tickCount; pinFoe = mob.getUUID(); pinPick = pick == null ? "" : pick.name();
+        if (pick == null) return null;
+        if (pick.name().equals("the hunt first")) { pinJobUntil = g.tickCount + (int) (jobS * 20) + 200; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} first, the {} shooting the while: its fight later, fed (fight.pinned; WorkGoal.pinned)", preyName, who); return true; } // (this fight ends: the hunt queued behind it goes on, and its shots no longer swap it out: the guard in tick)
+        if (pick.name().equals("out of their sight")) { g.tasks.addFirst(new Task.GoTo(hide, 0.5)); blazeRetreatTick = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] out of their sight to {} ({} steps on foot), the {} after (fight.pinned; WorkGoal.pinned)", hide.toShortString(), steps.getOrDefault(hide, 0), prey == null ? "job" : preyName); return true; }
+        desperateNow = true; boolean dug = digInFromArrows(); desperateNow = false; // (his cover's own shape for here: a hole, or walled in on a tower)
+        if (dug) return true;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] a hole dug down picked, and his cover refused it here: {} (fight.pinned; WorkGoal.pinned)", lastNoCoverWhy); pinPick = ""; return null;
+    }
     public int closeOnShooterTest(net.minecraft.world.entity.LivingEntity mob) { return closeOnShooter(mob, new Task.Attack(mob.getUUID(), 300)); } // (tests)
     private int closeOnShooter(net.minecraft.world.entity.LivingEntity mob, Task.Attack t) {
         ServerLevel level = (ServerLevel) g.level();

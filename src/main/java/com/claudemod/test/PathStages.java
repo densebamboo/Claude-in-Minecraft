@@ -56,6 +56,7 @@ final class PathStages {
             case 2730: return st2730(stage, t, c, h, level, mock);
             case 2731: return st2731(stage, t, c, h, level, mock);
             case 2736: return st2736(stage, t, c, h, level, mock);
+            case 2739: return st2739(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
@@ -1255,6 +1256,42 @@ final class PathStages {
         for (var b : bs) b.discard(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -6, -24), o.offset(24, 10, 24))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(!why.contains("no shooter on him"), "the blazes shooting him not counted as shooters by his cover check: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static int s2739T = -1, s2739OnBlaze = 0; private static net.minecraft.world.entity.monster.Blaze s2739B; private static net.minecraft.world.entity.monster.hoglin.Hoglin s2739H; private static String s2739Killer;
+    /** Stage 2739 (rehearsal s1-c12f on c12f0854, 09:07:55-09:11:24, the fortress bridge crossing at 105-109, 50-54, 42-78: hunting a hoglin 3 under his pillar's top at 106, 54-57, 50 ("not closing on the Hoglin (3 off, 3 at best, 5 s): the next one" six times), 0 meals, food 20, a shield and diamond armor, a blaze 19 off at 105, 55, 70; on every fireball "fighting back: Blaze", closeOnShooter "no food on me to heal on: not going in after the Blaze, out of its sight instead", then a stand in its sight: 4 min, the hoglin never killed). The live cells shifted (his blocks as saved at 09:11:32), him on his pillar 4 over the deck, a hoglin under it, the blaze held 20 off, its bursts fired at him: the hunt done under its fireballs. */
+    static boolean st2739(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos B = new BlockPos(20300, 0, 11500); /* (the live cell x, y, z is B.offset(x, y, z)) */
+        if (t[0] == 1 || t[0] % 10 == 0) { nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(B.offset(106, 55, 58)), 3, B.offset(106, 55, 58)); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2739T = -1; s2739OnBlaze = 0; s2739B = null; s2739H = null; s2739Killer = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(B.offset(90, 40, 38), B.offset(122, 68, 80))) { int x = q.getX() - B.getX(), y = q.getY(), z = q.getZ() - B.getZ();
+                boolean deckNS = x >= 105 && x <= 109 && y >= 50 && y <= 53, deckEW = z >= 57 && z <= 61 && y >= 50 && y <= 53, wallNS = (x == 105 || x == 109) && y == 54 && (z < 57 || z > 61), wallEW = (z == 57 || z == 61) && y == 54 && (x < 106 || x > 108);
+                nl.setBlock(q, (y == 40 ? Blocks.NETHERRACK : deckNS || deckEW || wallNS || wallEW ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2 | 16); }
+            for (int[] q : new int[][] {{106, 54, 50}, {106, 55, 50}, {106, 56, 50}, {106, 57, 50}, {105, 58, 49}, {105, 58, 50}, {105, 59, 50}, {105, 59, 51}, {105, 60, 51}, {104, 60, 50}, {102, 61, 50}}) nl.setBlock(B.offset(q[0], q[1], q[2]), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            for (int[] q : new int[][] {{104, 58, 50}, {103, 59, 50}, {104, 59, 50}, {102, 60, 50}, {103, 60, 50}}) nl.setBlock(B.offset(q[0], q[1], q[2]), Blocks.NETHERRACK.defaultBlockState(), 3); /* (his blocks as the save has them at 09:11:32: the hunting pillar, 4 up after the blaze fight's tower, and the stair and cover blocks west of it) */
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, B.getX() + 106.5, 120, B.getZ() + 50.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.teleportTo(nl, B.getX() + 106.5, 58, B.getZ() + 50.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.pillarBlocks.clear(); /* (not on his take-down list: live his fights went by closeOnShooter, never the wait up his own tower) */
+            c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 10)); c.getInventory().add(new ItemStack(Items.TORCH, 34));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.clearFire();
+            s2739H = net.minecraft.world.entity.EntityType.HOGLIN.create(nl); s2739H.moveTo(B.getX() + 106.5, 54, B.getZ() + 51.5, 0, 0); s2739H.setPersistenceRequired(); nl.addFreshEntity(s2739H);
+            s2739B = net.minecraft.world.entity.EntityType.BLAZE.create(nl); s2739B.moveTo(B.getX() + 105.5, 55, B.getZ() + 70.5, 180, 0); s2739B.setPersistenceRequired(); s2739B.setNoAi(true); nl.addFreshEntity(s2739B); /* (held where it hung live; its fireballs fired below) */
+            return true; }
+        if (t[0] == 30) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Attack(s2739H.getUUID(), 600)); s2739T = t[0]; return true; } /* (the hunt: its Attack on the hoglin from his pillar, 4 over it as live; after his arrival here, whose re-plan drops what was queued) */
+        if (s2739B != null && s2739B.isAlive() && s2739B.getTarget() != c) s2739B.setTarget(c); /* (after him, as live: "on him true") */
+        { int k = (t[0] - 15) % 100; if ((k == 0 || k == 6 || k == 12) && s2739B != null && s2739B.isAlive() && s2739B.hasLineOfSight(c)) { net.minecraft.world.phys.Vec3 from = s2739B.position().add(0, 1, 0), dir = c.getEyePosition().subtract(from).normalize(); /* (a blaze's burst: three 6 ticks apart, every 5 s, at his eye, the first landing as the hunt starts; live they came 5-10 s apart) */
+            var fb = new net.minecraft.world.entity.projectile.SmallFireball(nl, s2739B, dir); fb.moveTo(from.x + dir.x, from.y + dir.y, from.z + dir.z, 0, 0); fb.setDeltaMovement(dir.scale(0.6)); nl.addFreshEntity(fb); } }
+        if (s2739T < 0) return true;
+        if (c.currentTask instanceof com.claudemod.entity.life.Task.Attack a && s2739B != null && a.target().equals(s2739B.getUUID())) s2739OnBlaze++;
+        if ((t[0] - s2739T) % 100 == 0 && s2739H != null && s2739H.isAlive() && c.currentTask == null && c.tasks.isEmpty()) c.tasks.add(new com.claudemod.entity.life.Task.Attack(s2739H.getUUID(), 600)); /* (the hunt asks again, as live: "the next one" was the same hoglin every 10 s) */
+        if (s2739Killer == null && s2739H != null && !s2739H.isAlive()) s2739Killer = s2739H.getLastHurtByMob() == c ? "him" : String.valueOf(s2739H.getLastHurtByMob());
+        if (s2739Killer == null && t[0] - s2739T < 20 * 45) return true;
+        String how = String.format("the hoglin %s after %.1f s (its health %.0f), %.1f s on an Attack on the blaze 20 off, his health %.0f, the pick: %s", s2739Killer == null ? "alive" : "killed by " + s2739Killer, (t[0] - s2739T) / 20.0, s2739H == null ? -1 : s2739H.getHealth(), s2739OnBlaze / 20.0, c.getHealth(), com.claudemod.entity.life.MindLog.lastAbout("fight.pinned"));
+        if (s2739B != null) s2739B.discard(); if (s2739H != null) s2739H.discard(); for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.projectile.SmallFireball.class, new net.minecraft.world.phys.AABB(B.offset(106, 55, 58)).inflate(40))) e.discard(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.pillarBlocks.clear(); c.clearFire();
+        for (BlockPos q : BlockPos.betweenClosed(B.offset(90, 40, 38), B.offset(122, 68, 80))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.setHealth(20);
+        check("him".equals(s2739Killer), "the hunt never done under the blaze's fireballs: " + how);
+        check(s2739OnBlaze < 20 * 3, "stood on an Attack on the blaze he won't go in after: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2716T = -1;

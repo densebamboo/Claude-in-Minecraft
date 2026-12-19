@@ -78,6 +78,7 @@ public final class PlayerNav {
     public boolean moveTo(Entity e, double speed) { return moveTo(createPath(e, 1), speed); }
 
     public boolean moveTo(@Nullable Path path, double speed) {
+        if (path != null && p instanceof com.claudemod.entity.ClaudeEntity ce && p.onGround() && (ce.pillarBlocks.contains(p.blockPosition().below()) || com.claudemod.entity.life.TempLedger.towerBlock(ce, p.blockPosition().below())) && this.path == null) { var fr = StackWalker.getInstance().walk(st -> st.skip(1).filter(f0 -> !f0.getClassName().endsWith("PlayerNav")).limit(2).map(f0 -> f0.getMethodName() + ":" + f0.getLineNumber()).toList()); com.claudemod.ClaudeMod.LOGGER.info("[Claude tower] a walk to {} set from his tower top at {} by {} (PlayerNav.moveTo)", path.getTarget().toShortString(), p.blockPosition().below().toShortString(), fr); } // (logging only: the hunt's tower left for a herd 22 off not after him, his walk set with no line saying by what, stage 2723)
         this.path = path;
         this.speed = speed;
         nodeIndex = -1;

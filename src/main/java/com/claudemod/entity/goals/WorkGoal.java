@@ -719,7 +719,7 @@ public class WorkGoal extends Goal {
             if (run) { var gf = gapFoe(); if (gf != null) { run = false; g.urgentAttacker = gf.getUUID(); } } // (a crowd with a wither skeleton in it: the fight from a gap it can't reach into, never a run past them)
             // (on the run back to his pile out of his armor: the pile rides on the fight, priced in fleePriced: recovery.fight_s)
             current = run ? new Task.Flee(600) : new Task.Attack(g.urgentAttacker, 300); if (run) fleeSeed = g.urgentAttacker; // (the one that set him running is what he runs from, seen or not) // (the run ends when he's clear of them, above; 30 s is only the backstop: 8 s cut it off 15 blocks from a witch)
-            if (!run && towerPick > 0) { java.util.List<Task> up = new java.util.ArrayList<>(); for (var id : towerFoes) up.add(new Task.Attack(id, 400)); up.add(new Task.Pillar(-towerPick)); for (int i = up.size() - 1; i >= 0; i--) g.tasks.addFirst(up.get(i)); current = new Task.Pillar(towerPick); /* (as the hunt queues it: each one, then down) */
+            if (!run && towerPick > 0) { g.tasks.removeAll(towerQueued); /* (a fight tower decided again, knocked off the last: what that one queued goes, not a second set of its Attacks and way down on his queue) */ java.util.List<Task> up = new java.util.ArrayList<>(); for (var id : towerFoes) up.add(new Task.Attack(id, 400)); up.add(new Task.Pillar(-towerPick)); for (int i = up.size() - 1; i >= 0; i--) g.tasks.addFirst(up.get(i)); towerQueued = up; current = new Task.Pillar(towerPick); /* (as the hunt queues it: each one, then down) */
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] up a tower {} to fight the {} from, out of their reach, then down (fight.flee; WorkGoal.tick)", towerPick, towerFoes.size()); }
             g.currentTask = current; // what he's doing right now (the chat and the logs read this)
             g.dropCurrent = false; // a drop meant for the job he was on (re-queued above) must not kill this fight the same tick (that re-armed the same fight every 5 ticks, 750 tasks deep)
@@ -7023,6 +7023,9 @@ public class WorkGoal extends Goal {
         if (shoots(mob) || mob instanceof net.minecraft.world.entity.monster.Blaze || mob instanceof net.minecraft.world.entity.monster.Ghast) return dy > 1.5 && Math.hypot(mob.getX() - g.getX(), mob.getZ() - g.getZ()) < 3.0; // (off to the side a shooter keeps its own fight: out of its sight, closing in on foot)
         return mob instanceof net.minecraft.world.entity.FlyingMob || mob.isNoGravity() || dy > 2.5; // (2.5: past a jump and swing, so a mob hopping up a ledge is no flier)
     }
+    private java.util.List<Task> towerQueued = java.util.List.of();
+    /** Throwaway rock: a block he builds with, never wood. */
+    public static boolean cupRock(ItemStack s) { return com.claudemod.entity.nav.ActionPath.moveBlock(s) && !s.is(net.minecraft.tags.ItemTags.PLANKS) && !s.is(net.minecraft.tags.ItemTags.LOGS); }
     private int towerPick; private java.util.List<java.util.UUID> towerFoes = java.util.List.of(); // (fight.flee picked its tower: how high, and the ones to fight from it)
     /** One that can't reach him 2 up a tower beside it: a walker under 2 high on his floor (vanilla's melee reach is its own box widened, not raised: Mob.getAttackBoundingBox), not a climber, a blast, a shot or a flier; by outOfItsReach's own margin. */
     private boolean towerSafe(net.minecraft.world.entity.Mob m) { return (m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase || m instanceof net.minecraft.world.entity.monster.Zombie || m instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin || m instanceof net.minecraft.world.entity.monster.Silverfish || m instanceof net.minecraft.world.entity.monster.Endermite) && !shoots(m) && m.getBbHeight() + 0.05 <= 2 && Math.abs(m.getY() - g.getY()) < 1.5; } /* (walkers that only bite: hoglins, zoglins, the babies of the zombie and piglin kinds, silverfish, endermites; a grown zombie's 1.95 is inside outOfItsReach's margin) */
@@ -7092,6 +7095,7 @@ public class WorkGoal extends Goal {
     /** Cells round him a melee mob can stand in to hit him (floor, two clear): how many can be on him at once. */
     private int openRound(java.util.List<? extends net.minecraft.world.entity.LivingEntity> them) {
         ServerLevel lv = (ServerLevel) g.level(); BlockPos f = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); int n = 0;
+        for (int d = 0; d < 4 && !g.onGround() && !g.isInWater() && !solidAt(lv, f.below()); d++) f = f.below(); // (in the air, a crit jump or a knock: the cells round the floor he comes down on; at his feet's height none had a floor, four hoglins round him "~3 HP" against "~14" on the ground, stage 2721)
         Vec3 to = Vec3.ZERO; for (var m : them) to = to.add(m.position().subtract(g.position()).multiply(1, 0, 1).normalize()); // (the side they come from: a tunnel's far end isn't a cell they reach him by)
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; BlockPos c = f.offset(dx, 0, dz);
             if (to.lengthSqr() > 1e-4 && new Vec3(dx, 0, dz).dot(to) <= 0) continue;

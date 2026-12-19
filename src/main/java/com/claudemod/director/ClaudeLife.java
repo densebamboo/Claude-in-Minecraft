@@ -2449,7 +2449,8 @@ public final class ClaudeLife {
                     int n = Math.min(16, herd.size()); // the whole herd in sight, not four of it (the user: "look how many animals are around him, he should kill all of them"): one trip stocks him up
                     if (herd.size() > n) animalsSeen().put(g.getUUID(), herd.get(n).blockPosition().immutable()); // a player remembers where animals are left (one he doesn't kill)
                     else if (animalsSeen().remove(g.getUUID()) != null | dropSavedAnimals(player)) ClaudeMod.LOGGER.info("[Claude skill] collect {}: the whole herd taken here, no animal spot kept (ClaudeLife collect)", animal); // (the spot of a herd he wiped out sent him 321 blocks to an empty field, live 07:32 11-07)
-                    if (g.distanceTo(herd.get(0)) > 24) g.tasks.add(new Task.GoTo(herd.get(0).blockPosition(), 6)); // a way off: the walk first
+                    if (animal.equals("hoglin")) huntRock(g, level, target); // (the rock for his tower and its cup first, in the Nether: stage 2723)
+                    if (!(animal.equals("hoglin") && hoglinTowerWalk(g, herd.get(0))) && g.distanceTo(herd.get(0)) > 24) g.tasks.add(new Task.GoTo(herd.get(0).blockPosition(), 6)); // a way off: the walk first
                     else if (!g.hasLineOfSight(herd.get(0)) && Math.abs(herd.get(0).getY() - g.getY()) > 3) { g.tasks.add(new Task.GoTo(herd.get(0).blockPosition(), 2)); ClaudeMod.LOGGER.info("[Claude skill] collect {}: the {} {} up/down past the rock, out of his sight: the walk there first, then the hunt (ClaudeLife collect)", target, animal, (int) Math.abs(herd.get(0).getY() - g.getY())); } // (out of sight past 3 up/down the fight lets prey go in 3 s: live 08:08 11-10, the kit priced it 22 walk, the Attack went in bare, 'leaving it', a 472 s search and 47 min with no kill; stage 1383)
                     if (animal.equals("hoglin") && com.claudemod.director.Kit.buildingBlocks(g) >= 2) { g.tasks.add(new Task.Pillar(2)); ClaudeMod.LOGGER.info("[Claude skill] collect {}: hoglins from 2 up a pillar, where they can't reach him, hitting down (ClaudeLife collect)", target); } // (the expert's way: a hoglin hits for up to 8 and throws you; its reach doesn't go up 2. Live death 16:25 11-05: hunted in the open at 4 HP) (the fight's own clock is 20 s; a 60-block walk ate it and he went home empty-handed)
                     for (int i = 0; i < n; i++) g.tasks.add(new Task.Attack(herd.get(i).getUUID(), 400)); // (all of it, then one sweep: the drops last 5 minutes; a kill whose next is far off sweeps first, WorkGoal.doAttack)
@@ -5977,6 +5978,21 @@ public final class ClaudeLife {
         return false;
     }
     private static boolean dumping; // (the dump's own table-and-chest making can call back into it: one dump at a time; live 15:32 11-13 StackOverflowError, stage 1753)
+    /** The hoglin hunt's walk to where his tower goes up: inside their 16, where they see him and come to it (one 22 off they never came to, and the fight walked him off his tower to them, rehearsal s1-ae67 19:57; stage 2723). True when it queued the walk. */
+    static boolean hoglinTowerWalk(ClaudeEntity g, net.minecraft.world.entity.Mob first) { double off = com.claudemod.entity.life.Weights.w("hunt.hoglin_tower_off", 14), d = g.distanceTo(first); if (d <= off || d > 48) return false; g.tasks.add(new Task.GoTo(first.blockPosition(), off - 2)); return true; }
+    /** The hunt's rock for his towers, dug from the ground round him before he meets a herd of hoglins in the Nether, when he's short of it. */
+    static void huntRock(ClaudeEntity g, ServerLevel level, String target) {
+        if (level.dimension() != net.minecraft.world.level.Level.NETHER) return; { int have = g.inventory.count(com.claudemod.entity.goals.WorkGoal::cupRock), want = (int) com.claudemod.entity.life.Weights.w("hunt.cup_rock", 10); // the rock for his tower and its cup, from the ground he stands on, before he meets the herd: a herd met with planks only, his netherrack thrown, rehearsal s1-8b87 01:42; netherrack is everywhere here (D2D 12-19, stage 2723)
+                        if (have < want) { java.util.List<BlockPos> rack = rackBeside(g, level, want - have + 2); if (rack.size() >= want - have) { for (BlockPos p : rack) g.tasks.add(new Task.Break(p)); g.tasks.add(new Task.Pickup(60)); ClaudeMod.LOGGER.info("[Claude skill] collect {}: {} netherrack dug here first for his towers (~{} s), {} rock on him (ClaudeLife collect)", target, rack.size(), String.format("%.1f", rack.size() * com.claudemod.entity.life.Weights.w("hunt.rack_dig_s", 0.3) + 1.0), have); } } }
+    }
+    /** Netherrack round him he can dig for building: exposed (air beside or over it), never under him or the floor next to his feet, nothing fluid beside it; up to n, nearest first. */
+    static java.util.List<BlockPos> rackBeside(ClaudeEntity g, ServerLevel lv, int n) {
+        BlockPos f = g.blockPosition(); java.util.List<BlockPos> out = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(f.offset(-3, -2, -3), f.offset(3, 2, 3))) { if (!lv.getBlockState(p).is(net.minecraft.world.level.block.Blocks.NETHERRACK)) continue; int dx = Math.abs(p.getX() - f.getX()), dz = Math.abs(p.getZ() - f.getZ()); if (p.getY() < f.getY() && dx <= 1 && dz <= 1) continue;
+            boolean open = false, wet = false; for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) { BlockPos q = p.relative(d); if (lv.getBlockState(q).isAir()) open = true; if (!lv.getFluidState(q).isEmpty()) wet = true; } if (!open || wet) continue;
+            out.add(p.immutable()); }
+        out.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(f))); return out.size() > n ? new java.util.ArrayList<>(out.subList(0, n)) : out;
+    }
     private static void dumpJunk(ClaudeEntity g) {
         if (dumping) return;
         dumping = true; try { dumpJunk0(g); } finally { dumping = false; }

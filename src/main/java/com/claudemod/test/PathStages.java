@@ -1102,7 +1102,7 @@ final class PathStages {
         boolean on = c.getY() >= o.getY() - 0.3 && Math.abs(c.getZ() - (o.getZ() + 0.5)) <= 0.8 && Math.abs(c.getX() - o.getX()) <= 3.8;
         if (on && t[0] - s2725T < 20 * 8) return true;
         String how = String.format("%.1f s in the water, him at %.2f, %.2f, %.2f (the bridge at y %d, z %d, x %d..%d), health %.1f, sneaking %s", (t[0] - s2725T) / 20.0, c.getX(), c.getY(), c.getZ(), o.getY() - 1, o.getZ(), o.getX() - 3, o.getX() + 3, c.getHealth(), c.isShiftKeyDown());
-        for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -12, -7), o.offset(7, 4, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); c.setShiftKeyDown(false); c.setHealth(20); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        c.setShiftKeyDown(false); c.setHealth(20); c.fallDistance = 0; { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(back.getX() + 0.5, back.getY(), back.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); } ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -12, -7), o.offset(7, 4, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); /* (off the bridge first: still on it, the pit cleared under him killed him for the next stage) */
         check(on, "carried off his bridge by its water, standing still on it: " + how);
         pass(stage, t, how); return true;
     }

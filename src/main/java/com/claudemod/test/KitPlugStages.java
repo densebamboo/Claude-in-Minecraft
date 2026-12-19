@@ -67,6 +67,7 @@ final class KitPlugStages {
             case 2712: return st2712(stage, t, c, h, level, mock);
             case 2718: return st2718(stage, t, c, h, level, mock);
             case 2719: return st2719(stage, t, c, h, level, mock);
+            case 2724: return st2724(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1818,5 +1819,30 @@ final class KitPlugStages {
         for (BlockPos x : BlockPos.betweenClosed(o, o.offset(6, 4, 6))) level.setBlock(x, Blocks.AIR.defaultBlockState(), 2); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
         check(!fetch, "on the roof by the gap, his pillar's lower two 4-5 below him in his shut room: taken up now, to be shut in again (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
         pass(stage, t, "his pillar's foot stays: from there no walk back up to him"); return true;
+    }
+    /** Stage 2724 (rehearsal s1-b0e6 06:16:23 on b0e6b517, the server down with a StackOverflowError: his run's plan priced its leg from where he stood under the ground by WaysOut, its way up and over the land at dusk into the dark (nightOutS), whose wait for first light asked which pile was next (pileGoneByDawnS -> DeathLog.next), which asked his run's plan again: TripPlan.firstPile within itself, round and round). Under the ground, his recover_drops queued, two piles 250 off at the surface, half a minute before dark: his next pile is answered. */
+    private static boolean st2724(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            c.setTarget(null); ClaudeBodyTest.flatBox(h); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(32))) e.discard();
+            for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, 0, -3), me.offset(3, 10, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); level.setBlock(me, Blocks.AIR.defaultBlockState(), 2); level.setBlock(me.above(), Blocks.AIR.defaultBlockState(), 2); // him shut in the rock, 9 of it over his head
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.commandActive = false;
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> a = new java.util.ArrayList<>(), b = new java.util.ArrayList<>();
+            BlockPos pa = me.offset(250, 0, 0), pb = me.offset(250, 0, 30);
+            a.add(new net.minecraft.world.entity.item.ItemEntity(level, pa.getX(), pa.getY(), pa.getZ(), new ItemStack(Items.DIAMOND_CHESTPLATE))); b.add(new net.minecraft.world.entity.item.ItemEntity(level, pb.getX(), pb.getY(), pb.getZ(), new ItemStack(Items.DIAMOND_LEGGINGS)));
+            com.claudemod.entity.life.DeathLog.died(c, level, pa, a); com.claudemod.entity.life.DeathLog.died(c, level, pb, b); // two piles of his in this world: his run's plan orders them
+            return true;
+        }
+        if (t[0] != 15) return true;
+        level.setDayTime(12480); c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); // half a minute before dark, his run to them queued
+        String got; boolean over = false;
+        try { var d = com.claudemod.entity.life.DeathLog.next(c, "overworld"); got = d == null ? "none" : d.at.toShortString(); } catch (StackOverflowError e) { over = true; java.util.Set<String> cyc = new java.util.LinkedHashSet<>(); for (var f : e.getStackTrace()) { if (cyc.size() >= 12) break; if (f.getClassName().startsWith("com.claudemod")) cyc.add(f.getClassName().replaceAll(".*\\.", "") + "." + f.getMethodName()); } got = "a StackOverflowError round " + cyc; }
+        c.skillQueue.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, 0, -3), me.offset(3, 10, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        check(!over, "under the ground at dusk, his recover_drops queued, two piles 250 off: which is next ran into itself (" + got + ")");
+        pass(stage, t, "his next pile: " + got); return true;
     }
 }

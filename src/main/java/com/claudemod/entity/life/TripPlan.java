@@ -266,7 +266,13 @@ public final class TripPlan {
         return out;
     }
     /** The pile his plan goes for first (null: none worth it). Made again every 5 s or when a pile's state changes; the one he's on his way to kept unless it's lost now or another order beats keeping it by trip.switch_s (no flip-flop on a second's difference); the plan said, and walked against its estimates (begin), when it changes. */
+    /** His run's first pile. Asked again from inside its own making (a leg's price at dusk asks which pile his wait for first light loses, DeathLog.next): the answer his run holds, the last plan's, never a plan inside the plan (rehearsal s1-b0e6 06:16:23, the server down with a StackOverflowError; stage 2724). */
     public static DeathLog.Death firstPile(ClaudeEntity g, ServerLevel level) {
+        if (!making.add(g.getUUID())) { Object[] m = memo.get(g.getUUID()); if (m != null) return (DeathLog.Death) m[2]; Plan cur = current(g); return cur == null || cur.order().isEmpty() ? null : (DeathLog.Death) cur.order().get(0).key(); }
+        try { return firstPile0(g, level); } finally { making.remove(g.getUUID()); }
+    }
+    private static final java.util.Set<UUID> making = new java.util.HashSet<>();
+    private static DeathLog.Death firstPile0(ClaudeEntity g, ServerLevel level) {
         closeReached(g); List<Stop> st = piles(g, level); if (st.isEmpty()) { active.remove(g.getUUID()); return null; }
         Active a0 = active.get(g.getUUID()); String key = PortalMap.dim(level) + (g.getBlockX() >> 5) + "," + (g.getBlockZ() >> 5) + (level.canSeeSky(g.blockPosition()) ? " up" : " under") + " leg " + (a0 == null ? -1 : a0.leg) + st.stream().map(s -> s.at().toShortString()).toList(); // (made again when what it rests on changes: his world, his 32-block patch, up or under the ground, a stop reached, a pile got, lost or new; and at most every trip.replan_s. Every 5 s it was made again standing still, its searches up to 1.7 s, 2 lag ticks, rehearsal s1-5c1c; stage 2602)
         boolean clocks = DeathLog.of(g).stream().anyMatch(d -> d.pending() && d.dim.equals(PortalMap.dim(level)) && level.isPositionEntityTicking(d.at)); // (a pile's clock running by him: its chance falls each second, the plan's every 5 s, as before; none running, time alone changes nothing: stages 2397, 2398)

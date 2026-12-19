@@ -6628,7 +6628,8 @@ public final class ClaudeLife {
     static String recoverFromHolder(ClaudeEntity g, ServerLevel level, List<net.minecraft.world.entity.item.ItemEntity> ground) {
         String dim = level.dimension().location().getPath();
         for (var d : com.claudemod.entity.life.DeathLog.of(g)) {
-            if (d.holder == null || !d.dim.equals(dim) || !(level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m) || !m.isAlive()) continue;
+            if (!d.dim.equals(dim)) continue;
+            for (var m : com.claudemod.entity.life.DeathLog.holdersOf(level, d)) { // (each mob that took from it: the leggings on one piglin, a furnace in another's hand, rehearsal s1-ae67 19:54:16; stage 2697)
             List<ItemStack> his = new ArrayList<>(); java.util.Set<String> took = new java.util.HashSet<>(); for (String s : d.byMob.split(", ")) if (!s.isEmpty()) took.add(s.split(" ")[0]);
             for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { ItemStack st = m.getItemBySlot(sl); if (!st.isEmpty() && took.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) his.add(st.copy()); }
             if (his.isEmpty()) continue;
@@ -6636,10 +6637,10 @@ public final class ClaudeLife {
                 double onMob = com.claudemod.entity.life.DeathLog.worthS(on), there = com.claudemod.entity.life.DeathLog.worthS(lying); boolean first = onMob > there;
                 ClaudeMod.LOGGER.info("[Claude decide] his {} on a {} ~{} s to get again, against the {} stack(s) of his on the ground ({}) ~{} s: {} first (ClaudeLife.recoverFromHolder)", on, m.getType().getDescription().getString(), Math.round(onMob), ground.size(), lying.length() > 120 ? lying.substring(0, 120) + "..." : lying, Math.round(there), first ? "the " + m.getType().getDescription().getString() : "the ground");
                 if (!first) continue; }
-            String r = g.work.recoverFrom(m, d.at, his); if (r.isEmpty()) { d.holder = null; ClaudeMod.LOGGER.info("[Claude deaths] his {} on the {} off his pile at {}: left to it by price (ClaudeLife.recoverFromHolder)", d.byMob, m.getType().getDescription().getString(), d.at.toShortString()); return null; } // (left by price: written off, no run for it again; stage 2689)
+            String r = g.work.recoverFrom(m, d.at, his); if (r.isEmpty()) { d.holders.remove(m.getUUID()); if (m.getUUID().equals(d.holder)) d.holder = null; ClaudeMod.LOGGER.info("[Claude deaths] his {} on the {} off his pile at {}: left to it by price (ClaudeLife.recoverFromHolder)", his.stream().map(s0 -> BuiltInRegistries.ITEM.getKey(s0.getItem()).getPath()).collect(java.util.stream.Collectors.joining(", ")), m.getType().getDescription().getString(), d.at.toShortString()); continue; } // (left by price: written off, no run for it again; stage 2689)
             if (r.startsWith("fighting")) { var atk = g.tasks.pollFirst(); g.tasks.addFirst(new Task.Pickup(100)); g.tasks.addFirst(atk); }
             else if (r.startsWith("waiting")) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
-            return r;
+            return r; }
         }
         return null;
     }

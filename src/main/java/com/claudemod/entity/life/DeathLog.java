@@ -33,7 +33,7 @@ public final class DeathLog {
     public static final class Death {
         public final String dim; public final BlockPos at; public final long time; public String what; // (what fell, less what was lost off it since: onLeave)
         public String took = "", lost = ""; // (off it this session: what he picked up, what left the world unpicked; the line says both, stage 2598)
-        public String byMob = ""; public UUID holder; public BlockPos holderAt; public String holderKind; long settledT = -1000, pickT = -1000; BlockPos pickAt; /* (pickAt: where that item lay: the mob that puts it on there took it, however far the pile has spread; stage 2667) */ // (off it to a mob: what, which mob, where last; settledT: when its line was last settled, onEquip re-settles one the 5 s check settled between a mob's pickup and its putting it on; pickT: the last item picked up off it; stage 2636)
+        public String byMob = ""; public UUID holder; public final java.util.LinkedHashSet<UUID> holders = new java.util.LinkedHashSet<>(); /* (every mob that took something off it: two piglins, the leggings on one and the furnace in the other's hand, and only the last on record; rehearsal s1-ae67 19:51-19:54, stage 2697) */ public BlockPos holderAt; public String holderKind; long settledT = -1000, pickT = -1000; BlockPos pickAt; /* (pickAt: where that item lay: the mob that puts it on there took it, however far the pile has spread; stage 2667) */ // (off it to a mob: what, which mob, where last; settledT: when its line was last settled, onEquip re-settles one the 5 s check settled between a mob's pickup and its putting it on; pickT: the last item picked up off it; stage 2636)
         public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; public boolean checked; String repriceKey; /* (checked: its threat columns came through knownAt, filed or seen since; repriceKey: the inputs an abandoned pile was last priced at, DeathLog.reprice) */ /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
         public boolean pending() { return status.equals("pending"); }
@@ -111,10 +111,8 @@ public final class DeathLog {
         }
         if (changed) save(g);
         for (Death d : of(g)) { // a mob wearing his things off a settled pile: the pile stays open for its recovery, priced each time (ClaudeLife.recoverFromHolder), till they're back or left by price. C read "taken by a mob" and nothing came back for the piglin in his diamond leggings, rehearsal s1-9f30 17:51:42; stage 2689
-            if (!d.status.startsWith("taken by a mob") || d.holder == null || !d.dim.equals(dim) || !(level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m) || !m.isAlive()) continue;
-            java.util.Set<String> took = new java.util.HashSet<>(); for (String s : d.byMob.split(", ")) if (!s.isEmpty()) took.add(s.split(" ")[0]);
-            boolean wears = false; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { var st = m.getItemBySlot(sl); if (!st.isEmpty() && took.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) wears = true; }
-            if (!wears || g.tickCount - backForTick <= 20 * 30 || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")) || g.lastStep != null && g.lastStep.skill().equals("recover_drops") && !(g.tasks.isEmpty() && g.currentTask == null)) continue;
+            if (!d.status.startsWith("taken by a mob") || !d.dim.equals(dim)) continue; var ms = holdersOf(level, d); if (ms.isEmpty()) continue; var m = ms.get(0);
+            if (g.tickCount - backForTick <= 20 * 30 || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")) || g.lastStep != null && g.lastStep.skill().equals("recover_drops") && !(g.tasks.isEmpty() && g.currentTask == null)) continue;
             backForTick = g.tickCount; g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
             ClaudeMod.LOGGER.info("[Claude deaths] his {} on a {} at {}, {} off (off his pile at {}): back for it, priced against leaving it (DeathLog.tick)", d.byMob, d.holderKind, m.blockPosition().toShortString(), (int) m.distanceTo(g), d.at.toShortString());
             break; }
@@ -177,11 +175,18 @@ public final class DeathLog {
         if (!(e.getEntity() instanceof net.minecraft.world.entity.Mob m) || !(m.level() instanceof ServerLevel level) || e.getTo().isEmpty() || net.minecraft.world.item.ItemStack.isSameItem(e.getFrom(), e.getTo()) || all == null) return;
         String id = BuiltInRegistries.ITEM.getKey(e.getTo().getItem()).getPath(), dim = level.dimension().location().getPath(); long now = level.getGameTime();
         for (var en : all.entrySet()) for (Death d : en.getValue()) if (d.dim.equals(dim) && (d.pending() || now - d.settledT <= 40) && (m.tickCount > 5 || now - d.pickT <= 40) /* (not its spawn gear, told on its first tick, unless something was just picked up off his pile) */ && (m.blockPosition().distSqr(d.at) <= 12 * 12 || d.pickAt != null && now - d.pickT <= 40 && m.blockPosition().distSqr(d.pickAt) <= 4 * 4) && java.util.Arrays.stream(d.what.split(", ")).anyMatch(s -> s.equals(id) || s.startsWith(id + " "))) {
-            d.byMob = plus(d.byMob, id, e.getTo().getCount()); d.what = less(d.what, id, e.getTo().getCount()); d.holder = m.getUUID(); d.holderAt = m.blockPosition().immutable(); d.holderKind = m.getType().getDescription().getString();
+            d.byMob = plus(d.byMob, id, e.getTo().getCount()); d.what = less(d.what, id, e.getTo().getCount()); d.holder = m.getUUID(); d.holders.add(m.getUUID()); d.holderAt = m.blockPosition().immutable(); d.holderKind = m.getType().getDescription().getString();
             ClaudeMod.LOGGER.info("[Claude deaths] off his pile at {}: {} picked up by a {} at {}, now {} it (DeathLog.onEquip)", d.at.toShortString(), id, d.holderKind, d.holderAt.toShortString(), e.getSlot().isArmor() ? "wearing" : "holding");
             if (!d.pending() && !d.status.startsWith("taken by a mob") && mobTook(d)) { d.status = takenSaid(d); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}) (settled the tick before the mob put it on)", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took); } /* (the 5 s check can land between the pickup and the equip: it read "collected", batch run of stage 2636) */
             for (ServerLevel lv : level.getServer().getAllLevels()) if (lv.getEntity(en.getKey()) instanceof ClaudeEntity g) save(g);
             return; }
+    }
+    /** The mobs that took something off his pile and still wear or hold a kind of it, loaded and alive, in the order they took it. */
+    public static List<net.minecraft.world.entity.Mob> holdersOf(ServerLevel level, Death d) {
+        java.util.Set<String> took = new java.util.HashSet<>(); for (String s : d.byMob.split(", ")) if (!s.isEmpty()) took.add(s.split(" ")[0]);
+        java.util.LinkedHashSet<UUID> ids = new java.util.LinkedHashSet<>(d.holders); if (d.holder != null) ids.add(d.holder); List<net.minecraft.world.entity.Mob> out = new ArrayList<>();
+        for (UUID id : ids) if (level.getEntity(id) instanceof net.minecraft.world.entity.Mob m && m.isAlive()) for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { var st = m.getItemBySlot(sl); if (!st.isEmpty() && took.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) { out.add(m); break; } }
+        return out;
     }
     /** Something worth a run of its own went off his pile to a mob. */
     static boolean mobTook(Death d) { return java.util.Arrays.stream(d.byMob.split(", ")).anyMatch(s -> !s.isEmpty() && worthTrip(s.split(" ")[0])); }

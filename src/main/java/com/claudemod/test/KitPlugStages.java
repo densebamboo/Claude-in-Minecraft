@@ -59,6 +59,7 @@ final class KitPlugStages {
             case 2702: return st2702(stage, t, c, h, level, mock);
             case 2703: return st2703(stage, t, c, h, level, mock);
             case 2704: return st2704(stage, t, c, h, level, mock);
+            case 2705: return st2705(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1557,4 +1558,39 @@ final class KitPlugStages {
         return true;
     }
     private static int s2704T;
+    /** Stage 2705 (rehearsal s1-5e4c 23:25:46-23:28:00 on 5e4c16ce: "not going for 1 Diamond Leggings at 79, 41, 42: no room for it in his pack"; pile B's leggings a spare (he wore pile C's), his pack full with spare iron boots and chestplate, a wooden pick, two stone picks, a stone axe, his cobble in hand; a spare's room came only from junk or stone; they despawned 2 off him). His pack and armor as live, the leggings at his feet: room made from his spare gear, the leggings in his pack. */
+    private static boolean st2705(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 5));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); ClaudeBodyTest.flatBox(h); s2705Say = ""; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, c.getBoundingBox().inflate(24), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.storageChests.clear(); c.storageChests.add(me.offset(-300, 30, -280)); // (his storage at home, as live: his raw ores are for it, no junk to toss)
+        }
+        if (t[0] == 14) {
+            var inv = c.getInventory(); inv.clearContent();
+            ItemStack[] pack = {new ItemStack(Items.COBBLESTONE, 9), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.TORCH, 25), new ItemStack(Items.CRIMSON_PLANKS, 17), new ItemStack(Items.COOKED_SALMON, 4), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.SHIELD),
+                new ItemStack(Items.BOW), new ItemStack(Items.BOW), new ItemStack(Items.BUCKET), new ItemStack(Items.CHARCOAL, 2), new ItemStack(Items.COAL, 11), new ItemStack(Items.CRAFTING_TABLE, 2), new ItemStack(Items.CRIMSON_STEM, 33), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET),
+                new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.FURNACE, 2), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.RAW_COPPER, 3), new ItemStack(Items.RAW_GOLD, 3),
+                new ItemStack(Items.STICK, 6), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.WOODEN_PICKAXE)}; // his pack at 23:25:51, 0 free slots
+            for (int i = 0; i < pack.length; i++) inv.items.set(i, pack[i]); inv.selected = 0; // (his cobble in hand)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); // armor 18, as live
+            c.playerGoal = "beat the ender dragon"; // (his goal, as live: the dragon run's open steps hold his sticks and bow)
+            var legs = new net.minecraft.world.entity.item.ItemEntity(level, me.getX() + 1.5, me.getY(), me.getZ() + 0.5, new ItemStack(Items.DIAMOND_LEGGINGS)); legs.setNoPickUpDelay(); /* (a pile's item, lying there minutes: no delay) */ level.addFreshEntity(legs); s2705L = legs;
+            s2705Say = String.valueOf(com.claudemod.entity.goals.WorkGoal.pickupSkip(c, legs)); s2705Free = (int) c.getInventory().items.stream().filter(ItemStack::isEmpty).count(); /* (the pack set and asked in one tick: his own tick tosses nothing between) */
+        }
+        if (t[0] == 80) {
+            int got = (int) c.getInventory().items.stream().filter(s -> s.is(Items.DIAMOND_LEGGINGS)).count(); /* (in his pack; his worn pair aside) */ boolean lying = s2705L != null && s2705L.isAlive(); String pack = c.getInventory().items.stream().filter(s -> !s.isEmpty()).map(s -> s.getCount() + " " + s.getItem()).toList().toString();
+            java.util.List<String> thrown = new java.util.ArrayList<>(); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(12))) { if (e != s2705L) thrown.add(e.getItem().getCount() + " " + e.getItem().getItem()); e.discard(); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.storageChests.clear(); c.playerGoal = null;
+            check(!s2705Say.startsWith("no room") && s2705Free >= 1, "(" + s2705Free + " free after the ask) " + "pile B's spare diamond leggings at his feet, a full pack of spare iron, stone and wood gear: \"" + s2705Say + "\" (thrown " + thrown + ")");
+            check(got == 1 && !lying, "the spare diamond leggings not in his pack (" + got + ", lying " + lying + "; thrown " + thrown + "; the pickup's word \"" + s2705Say + "\")");
+            check(thrown.stream().noneMatch(s -> s.contains("diamond") || s.contains("stem") || s.contains("planks") || s.contains("furnace") || s.contains("torch") || s.contains("coal")), "room for a spare made from what's worth more: thrown " + thrown);
+            pass(stage, t, "room made (thrown " + thrown + "), the spare diamond leggings in his pack");
+        }
+        return true;
+    }
+    private static String s2705Say = ""; private static int s2705Free; private static net.minecraft.world.entity.item.ItemEntity s2705L;
 }

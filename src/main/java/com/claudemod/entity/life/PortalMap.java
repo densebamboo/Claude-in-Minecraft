@@ -449,6 +449,11 @@ public final class PortalMap {
         return null;
     }
     private static Map<java.util.UUID, Object> enterRetried; // the portal id he was sent back into once this go (static: fields added live start null)
+    /** He came out the other side: the enter_portal step that took him through is done here, whatever is put ahead of it (BaseYard.cameOut: his base portal's work; s1-ae67 19:56:42, that step run two minutes on, its record gone stale, took him straight back through the new portal; stage 2292). */
+    public static void crossed(ClaudeEntity g, ServerLevel level) {
+        Object[] en = entering == null ? null : entering.get(g.getUUID()); if (en == null || en[0].equals(dim(level))) return; entering.remove(g.getUUID()); enterRetried().remove(g.getUUID());
+        for (var it = g.skillQueue.iterator(); it.hasNext(); ) { var s = it.next(); if ("enter_portal".equals(s.skill())) { it.remove(); ClaudeMod.LOGGER.info("[Claude portal] through portal #{}: in {} now; its step ({} {}) done here, his work here ahead of the rest (PortalMap.crossed)", en[2], dim(level), s.skill(), s.target()); break; } }
+    }
     private static Map<java.util.UUID, Object> enterRetried() { if (enterRetried == null) enterRetried = new HashMap<>(); return enterRetried; }
     /** He stepped into a portal moments ago and it hasn't taken him yet: a fight started now pulls him off it. */
     public static boolean steppingIn(ClaudeEntity g) {

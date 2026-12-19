@@ -13134,7 +13134,7 @@ public final class ClaudeLife {
         return (com.claudemod.entity.life.DeathLog.next(g, com.claudemod.entity.life.PortalMap.NETHER) != null ? 1 : 0) + (powder < 12 ? 1 : 0) + (pearls < 12 ? 1 : 0);
     }
     static String portalHome(ClaudeEntity g, ServerLevel level, Skills.Step st) {
-        var h = g.house; if (h == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !(h.built || level.isLoaded(h.centre()) && h.shellStands(level)) || g.commandActive && !"home".equals(st.where())) return null; // (their order for a portal "here": theirs)
+        var h = g.house; if (h == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !("home".equals(st.where()) || h.built || level.isLoaded(h.centre()) && h.shellStands(level)) || g.commandActive && !"home".equals(st.where())) return null; // (their order for a portal "here": theirs) (a step "at my base" goes to his base whatever its shell: World 21's house never marked built nor whole, s1-ae67 19:56:28 set the frame at 526, -17, -211 by #7's old spot, ~175 off; stage 2291)
         BlockPos home = h.outside(); if (Math.sqrt(home.distSqr(g.blockPosition())) <= com.claudemod.entity.life.Weights.w("portal.base_r", 32)) return null; // (at his base: its place is round him)
         int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, g.getBlockX(), g.getBlockZ());
         double climb = Math.max(0, surface - g.getBlockY()) * com.claudemod.entity.life.Weights.w("portal.climb_s", 0.5), walk = routeDist(g, g.blockPosition(), home) / com.claudemod.entity.life.Decide.sprint() + climb;

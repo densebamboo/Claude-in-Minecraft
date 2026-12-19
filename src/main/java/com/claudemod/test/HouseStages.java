@@ -73,6 +73,8 @@ final class HouseStages {
             case 2258: return st2258(stage, t, c, h, level, mock);
             case 2259: return st2259(stage, t, c, h, level, mock);
             case 2290: return st2290(stage, t, c, h, level, mock);
+            case 2291: return st2291(stage, t, c, h, level, mock);
+            case 2292: return st2292(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -1300,6 +1302,41 @@ final class HouseStages {
             check(ok, "the walk to #7 priced " + (m.find(0) ? "~" + m.group(1) + " s each way (" + m.group(2) + ")" : "?") + ", not from his walk into it timed from 90 out of his house (200 s, 9 HP, and his way to where it set off): " + d);
             if (ok) pass(stage, t, "his way to #7 priced from his own timed walk: ~" + m.group(1) + " s each way (" + m.group(2) + "), going by #7 ~" + keep + " s"); }
         s2257End(c); return true;
+    }
+    /** The arrival out of #7 (2258's): him into its portal cells, vanilla's cooldown on, PortalMap.arrived. */
+    private static void s2291Out(ClaudeEntity c, ServerLevel level) { BlockPos in = s2257Far; c.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setPortalCooldown(); com.claudemod.entity.life.PortalMap.arrived(c); }
+    /** A lit portal's cell within r of p, #7's own cells aside, or null. */
+    private static BlockPos s2291Lit(ServerLevel level, BlockPos p, int r) { BlockPos f = s2257Far; for (BlockPos q : BlockPos.betweenClosed(p.offset(-r, -4, -r), p.offset(r, 8, r))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL) && !(q.getZ() == f.getZ() && q.getX() >= f.getX() && q.getX() <= f.getX() + 1 && q.getY() >= f.getY() && q.getY() <= f.getY() + 2)) return q.immutable(); return null; }
+    /** Stage 2291 (rehearsal s1-ae67 on ae672ed3 12-18 19:56:28: out of #7 with its 10 obsidian, "portal site: 525, -18, -211 along east (13 blocks off ...)", the frame set at 526, -17, -211 down the cave by #7's old spot, ~175 from his house. ClaudeLife.portalHome went by his house's shell: World 21's is never whole (a design grown since he built it, shellStands false all run) and never marked built, so no house to carry it to). 2258 with his house a wall block short and not marked built: the step's own "at my base" takes him home, the portal up by his house inside #8's window. */
+    static boolean st2291(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(58000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, true)) return true; s2257Hb.built = false; BlockPos w = null; for (var e : s2257Hb.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.WALL) { w = e.getKey(); break; } if (w != null) level.setBlock(w, Blocks.AIR.defaultBlockState(), 2 | 16);
+            check(!s2257Hb.shellStands(level) && s2257Hb.shellMostly(level), "setup: his house not a block short of its shell"); com.claudemod.director.BaseYard.portalFirst(c, level, s2257P7, null); return true; }
+        if (t[0] == 14) { s2291Out(c, level); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 20 != 0) return true;
+        BlockPos home = s2257Hb.centre(), atHome = s2291Lit(level, home, 24), byFar = s2291Lit(level, s2257Far, 16);
+        if (byFar != null) { check(false, "his portal set down by #7's old spot at " + byFar.toShortString() + ", " + Math.round(Math.sqrt(byFar.distSqr(home))) + " off his house, not at his base (" + (t[0] - s2257T) / 20 + " s out)"); s2257End(c); return true; }
+        if (atHome != null) { double nx = atHome.getX() / 8.0 - s2257P8.at.getX(), nz = atHome.getZ() / 8.0 - s2257P8.at.getZ(); check(Math.abs(nx) <= 16 && Math.abs(nz) <= 16, "his portal at his base lands past #" + s2257P8.id + "'s 16");
+            pass(stage, t, "his house a block short of its shell and never marked built: his portal lit at his base all the same at " + atHome.toShortString() + ", " + Math.round(Math.max(Math.abs(nx), Math.abs(nz))) + " off #" + s2257P8.id + " in the Nether (" + (t[0] - s2257T) / 20 + " s out)"); s2257End(c); return true; }
+        if (t[0] - s2257T > 20 * 200) { check(false, "200 s out of #7 with its frame's obsidian: no portal lit anywhere; doing " + c.currentTask + ", step " + c.lastSkillLine); s2257End(c); }
+        return true;
+    }
+    private static int s2292Lit; private static BlockPos s2292At;
+    /** Stage 2292 (rehearsal s1-ae67 19:56:42: his portal at #7's old spot lit, and "enter_portal home", the step that brought him out of #8 two minutes before, still queued behind the frame's work, ran again on its record gone stale and took him straight back through the new one to the Nether). 2258 come out of #8 by his run's step, a step of his plan behind it: the portal up at his base, him in the Overworld still, the step behind it his next. */
+    static boolean st2292(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(59000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, true)) return true; com.claudemod.director.BaseYard.portalFirst(c, level, s2257P7, null); s2292Lit = 0; return true; }
+        if (t[0] == 14) { c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enter_portal", "home", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "stick", 4)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 4));
+            try { var f = com.claudemod.entity.life.PortalMap.class.getDeclaredField("entering"); f.setAccessible(true); @SuppressWarnings("unchecked") var m = (java.util.Map<java.util.UUID, Object[]>) f.get(null); if (m == null) { m = new java.util.HashMap<>(); f.set(null, m); } m.put(c.getUUID(), new Object[] {com.claudemod.entity.life.PortalMap.NETHER, c.tickCount - 100, s2257P8.id}); } catch (Exception e) { check(false, "setup: his step into #" + s2257P8.id + " not on record: " + e); return true; } // (the step that took him through: in #8 5 s ago, as his run's own)
+            s2291Out(c, level); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 20 != 0) return true;
+        boolean gone = c.isRemoved() || c.level() != level; boolean again = c.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("enter_portal"));
+        if (gone) { check(false, "back through a portal to the Nether " + (t[0] - s2257T) / 20 + " s out of #7" + (s2292Lit > 0 ? ", " + (t[0] - s2292Lit) / 20 + " s after his portal at his base was lit" : "")); s2257End(c); return true; }
+        BlockPos lit = s2291Lit(level, s2257Hb.centre(), 24); if (lit == null) lit = s2291Lit(level, s2257Far, 16); if (lit != null && s2292Lit == 0) { s2292Lit = t[0]; s2292At = lit; }
+        if (s2292Lit > 0 && t[0] - s2292Lit >= 20 * 10) { check(!again, "his portal lit at " + s2292At.toShortString() + " and the step that brought him out of #8 queued still: " + c.skillQueue);
+            if (!again) pass(stage, t, "his portal lit at " + s2292At.toShortString() + ", him in the Overworld 10 s on, the step that brought him out done, next " + c.skillQueue + " (" + (t[0] - s2257T) / 20 + " s out)"); s2257End(c); return true; }
+        if (t[0] - s2257T > 20 * 220) { check(false, "220 s out of #7: no portal lit; doing " + c.currentTask + ", step " + c.lastSkillLine + ", queue " + c.skillQueue); s2257End(c); }
+        return true;
     }
     static void s2179Frame(ServerLevel lv, BlockPos at) {
         for (BlockPos q : BlockPos.betweenClosed(at.offset(-4, -2, -3), at.offset(5, -2, 3))) lv.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);

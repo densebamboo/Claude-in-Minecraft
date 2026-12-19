@@ -246,7 +246,7 @@ public final class BaseYard {
         while (!todo.isEmpty() && cells.size() < 64) { BlockPos q = todo.poll(); if (!level.getBlockState(q).is(Blocks.NETHER_PORTAL) || !cells.add(q)) continue; for (var d : net.minecraft.core.Direction.values()) todo.add(q.relative(d)); }
         List<BlockPos> frame = new ArrayList<>(); for (BlockPos q0 : cells) for (var d : net.minecraft.core.Direction.values()) { BlockPos q = q0.relative(d); if (!cells.contains(q) && !frame.contains(q) && (level.getBlockState(q).is(Blocks.OBSIDIAN) || level.getBlockState(q).is(Blocks.CRYING_OBSIDIAN))) frame.add(q.immutable()); }
         if (frame.size() < 10) { ClaudeMod.LOGGER.info("[Claude life] out of #{} at {}: {} obsidian round its {} portal cell(s), not a frame's 10: it stays (BaseYard.cameOut)", at.id, at.at.toShortString(), frame.size(), cells.size()); framePlans.remove(g.getUUID()); return; }
-        frame.sort(Comparator.comparingInt((BlockPos q) -> -q.getY()));
+        frame.sort(Comparator.comparingInt((BlockPos q) -> -q.getY())); PortalMap.crossed(g, level);
         g.tasks.addFirst(new Task.Pickup(200)); for (int i = frame.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Break(frame.get(i))); /* (every block of it picked up: 60 ticks left 2 of 10 lying and build_portal cast a frame at its lava with 8, stage 2258) */
         g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home"));
         framePlans.remove(g.getUUID()); g.noteDoing("taking portal #" + at.id + " down for my portal at my base");

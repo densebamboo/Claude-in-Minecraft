@@ -72,6 +72,8 @@ final class KitPlugStages {
             case 2734: return st2734(stage, t, c, h, level, mock);
             case 2735: return st2735(stage, t, c, h, level, mock);
             case 2741: return st2741(stage, t, c, h, level, mock);
+            case 2742: return st2742(stage, t, c, h, level, mock);
+            case 2743: return st2743(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1927,12 +1929,13 @@ final class KitPlugStages {
     /** Stage 2741 (rehearsal s1-6d7f 12:28:24-12:34:48 on 6d7f430d: dusk's night price set his run aside till first light; at 365, 63, -244 the shelter step said "done: past the early game (armor 6): no hole tonight; a bed if there's one, else on with the work", no bed of his anywhere, his house 24 off and his mine's mouth 54 off, past the yard's 12 and the mine's 24 the shelter looks; recover_drops "failed: set aside till morning ... shelter till first light", its loop guard, "his run again from here", 40 re-asks in 2 min "round in circles", him stood by the lake in the dark). Night, armor 6, his run set aside till first light: (a) his house 24 out from his door, no bed: the shelter step walks him to his house; (b) his bed, his spawn point, 60 off: to bed; (c) the run's loop guard on that verdict: the night's answer first, the run behind it. */
     private static boolean st2741(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(48800, 140, 40900), me = h.absolutePos(new BlockPos(6, 2, 6)), bed = me.offset(60, 0, 0);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); s2741 = new String[3]; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); s2741 = new String[3]; s2741Wait = 0; }
+        if (t[0] >= 8 && t[0] <= 15) for (BlockPos q : new BlockPos[] {o, c.blockPosition()}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q); // (his house's land and his own ticking: him on it, his gear worn)
         c.nextPlanTick = c.tickCount + 20 * 900;
         var run = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
         java.util.function.Consumer<BlockPos> kit = at -> { c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 17)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); // (armor 6 and his blocks, as live)
             c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.commandActive = false; c.playerGoal = ""; };
-        Runnable aside = () -> { level.setDayTime(18000); c.lastStep = run; c.attempts.counters.put("duskAside:recover_drops ", c.tickCount); c.tasks.clear(); c.skillQueue.clear(); }; // dusk set his run aside till first light
+        Runnable aside = () -> { for (var m0 : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(120))) m0.discard(); level.setDayTime(18000); c.lastStep = run; c.attempts.counters.put("duskAside:recover_drops ", c.tickCount); c.tasks.clear(); c.skillQueue.clear(); }; // dusk set his run aside till first light
         if (t[0] == 10) { // (a) no bed, his house 24 out from his door
             var hb = HouseStages.s216House(c, level, mock[0], o, "designed"); check(hb != null, "setup: no house"); if (hb == null) return true; s2741Hb = hb;
             for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60, 30, 60))) m.discard();
@@ -1940,7 +1943,8 @@ final class KitPlugStages {
             BlockPos door = hb.doorCell(); var side = hb.facing.getClockWise();
             for (int k = 2; k <= 27; k++) for (int w = -2; w <= 2; w++) { BlockPos f = door.relative(hb.facing, k).relative(side, w); level.setBlock(f.below(), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) level.setBlock(f.above(y), Blocks.AIR.defaultBlockState(), 2); } // (the ground out from his door, walked)
             c.myStations.clear(); c.setRespawnPosition(level.dimension(), null, 0f, false, false); kit.accept(door.relative(hb.facing, 24)); return true; }
-        if (t[0] == 14) { aside.run(); s2741[0] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "shelter", "", 1) + " (" + c.skillQueue + " " + c.tasks.stream().limit(3).toList() + ")"; c.house = null; c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; return true; }
+        if (t[0] == 14 && !com.claudemod.director.ClaudeLife.pastEarly(c) && s2741Wait++ < 200) { t[0] = 13; return true; } // (his armor counted once he has ticked in it)
+        if (t[0] == 14) { aside.run(); String pre = "armor " + c.getArmorValue() + ", past early " + com.claudemod.director.ClaudeLife.pastEarly(c) + ", house " + (c.house != null) + ", day " + level.getDayTime() % 24000 + ", chest " + c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST); s2741[0] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "shelter", "", 1) + " (" + pre + "; " + c.skillQueue + " " + c.tasks.stream().limit(3).toList() + ")"; c.house = null; c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; return true; }
         if (t[0] == 16) { // (b) his bed, his spawn point, 60 off on open ground, no house
             ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, 0, -4), me.offset(64, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             for (int x = -2; x <= 64; x++) for (int z = -2; z <= 2; z++) level.setBlock(me.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
@@ -1966,5 +1970,49 @@ final class KitPlugStages {
             pass(stage, t, "(a) \"" + s2741[0] + "\"; (b) \"" + s2741[1] + "\"; (c) " + s2741[2]); }
         return true;
     }
-    private static String[] s2741 = new String[3]; private static com.claudemod.entity.life.HouseBlueprint s2741Hb;
+    private static int s2741Wait = 0; private static String[] s2741 = new String[3]; private static com.claudemod.entity.life.HouseBlueprint s2741Hb;
+    /** Stage 2742 (rehearsal s1-40f7 14:05:17 on 40f7a951: tick 21680 took 1935 ms, the server thread at FileDispatcherImpl.write0 under PlayerTrace.log's flush, a busy disk; he walked off his made way into lava the second after). A trace line: written to its file, not by the server thread. */
+    private static boolean st2742(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2742 = "s2742-" + System.nanoTime(); }
+        if (t[0] == 10) { boolean was = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; try { com.claudemod.context.PlayerTrace.temp(mock[0], "stage", "\"mark\":\"" + s2742 + "\""); } finally { com.claudemod.entity.ClaudeSpawner.testing = was; } }
+        if (t[0] != 40) return true;
+        String th = "none (no record of it)"; try { var f = com.claudemod.context.PlayerTrace.class.getField("lastWriteThread"); th = String.valueOf(f.get(null)); } catch (ReflectiveOperationException e) { }
+        String server = level.getServer().getRunningThread().getName(); boolean onFile = false;
+        try { var file = level.getServer().getServerDirectory().resolve("claude-traces").resolve(java.time.LocalDate.now() + "-" + mock[0].getGameProfile().getName() + ".jsonl"); onFile = java.nio.file.Files.exists(file) && java.nio.file.Files.readString(file).contains(s2742); } catch (java.io.IOException e) { }
+        check(onFile, "the trace line never reached its file");
+        check(!th.isEmpty() && !th.startsWith("none") && !th.equals(server), "the trace line written by " + th + " (the server thread is " + server + ")");
+        pass(stage, t, "written by " + th + ", on file"); return true;
+    }
+    private static String s2742 = "";
+    /** Stage 2743 (rehearsal s1-40f7 14:04:21 on 40f7a951: at 85, 40, 48 on his way to 110, 37, 73, its clock 43 s and the walk 37 s, "trip.detour (his Diamond Leggings at 79, 41, 42, 8 off, by his way to 110, 37, 73): grab it on the way ~4 s": the leggings were behind him, read "by his way" with his way's point clamped to where he stood; he turned back for them, the plan turned to 89 first at 81, 37, 44, and 110's diamond set despawned unvisited). His pile 35 off with 43 s on its clock, the other pile's leggings 8 behind him: his first walk is toward his pile, not back for the leggings. */
+    private static boolean st2743(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(17800, 64, 10800), b = o.offset(25, 0, 25), legs = o.offset(-6, 0, -6), cSpot = o.offset(4, 0, -1);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] < 12 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, b}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (t[0] == 6) {
+            for (int x = -12; x <= 32; x++) for (int z = -12; z <= 32; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 8; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(80), e -> !(e instanceof ServerPlayer))) e.discard();
+            level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(nl), "fillbiome " + (o.getX() - 12) + " " + (o.getY() - 4) + " " + (o.getZ() - 12) + " " + (o.getX() + 32) + " " + (o.getY() + 8) + " " + (o.getZ() + 32) + " minecraft:crimson_forest"); // (both piles in a crimson forest, as live)
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no");
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 10) {
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> bi = new java.util.ArrayList<>(), ci = new java.util.ArrayList<>();
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD)}) bi.add(s2709Item(nl, b, it, 43)); // his pile 35 off, 43 s on its clock, as live
+            ci.add(s2709Item(nl, legs, new ItemStack(Items.DIAMOND_LEGGINGS), 224)); ci.add(s2709Item(nl, cSpot, new ItemStack(Items.BOW), 224)); // the other pile's leggings 8 behind him, as live
+            com.claudemod.entity.life.DeathLog.died(c, nl, cSpot, ci); com.claudemod.entity.life.DeathLog.died(c, nl, b, bi);
+        }
+        if (t[0] == 16) {
+            String said = String.valueOf(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", b.getX() + " " + b.getY() + " " + b.getZ() + " nether", 1));
+            var go = c.tasks.stream().filter(x -> x instanceof Task.GoTo).map(x -> ((Task.GoTo) x).pos()).findFirst().orElse(null); String q = c.tasks.stream().limit(5).toList().toString();
+            boolean back = go != null && go.distSqr(legs) <= 3 * 3;
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard(); com.claudemod.entity.life.DeathLog.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY); BlockPos back0 = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, back0.getX() + 0.5, back0.getY(), back0.getZ() + 0.5, 0f, 0f);
+            check(go != null && !back, "his pile 35 off with 43 s on its clock, the other pile's leggings 8 behind him: his first walk is " + (go == null ? "none" : go.toShortString()) + (back ? ", back for the leggings" : "") + "; \"" + said + "\" " + q);
+            pass(stage, t, "first walk to " + go.toShortString() + ", not back for the leggings; \"" + said + "\"");
+        }
+        return true;
+    }
 }

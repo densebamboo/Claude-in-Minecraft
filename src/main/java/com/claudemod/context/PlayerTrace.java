@@ -50,8 +50,30 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
  *   mark    a chat line starting "mark" (the cut tool's window: "mark start obsidian" ... "mark stop")
  */
 public final class PlayerTrace {
-    private static final Map<UUID, java.io.BufferedWriter> outs = new HashMap<>();
+    private static final Map<UUID, Path> outs = new HashMap<>(); // the file each player's lines go to today (the writer thread owns the files)
     private static final Map<UUID, String> days = new HashMap<>();
+    /** The lines on their way to disk, {file, line}; {null, "stop"} closes the files and ends the writer. Written off the server thread: a flush on it stalled a tick 1.9 s on a busy disk (rehearsal s1-40f7 14:05:17, tick 21680, at FileDispatcherImpl.write0 under PlayerTrace.log), and he walked off his made way into lava the second after. */
+    private static final java.util.concurrent.LinkedBlockingQueue<Object[]> QUEUE = new java.util.concurrent.LinkedBlockingQueue<>();
+    private static Thread writer;
+    /** Tests: the thread the last line was written on. */
+    public static volatile String lastWriteThread = "";
+    private static synchronized void writerUp() { if (writer != null && writer.isAlive()) return; writer = new Thread(PlayerTrace::drain, "claude-trace-writer"); writer.setDaemon(true); writer.start(); }
+    private static void drain() {
+        Map<Path, java.io.BufferedWriter> open = new HashMap<>();
+        try {
+            while (true) {
+                Object[] e = QUEUE.take();
+                if (e[0] == null) { for (var w : open.values()) try { w.close(); } catch (IOException ex) { ClaudeMod.LOGGER.warn("[Claude trace] couldn't close a trace: {}", ex.getMessage()); } open.clear(); if ("stop".equals(e[1])) return; continue; }
+                Path f = (Path) e[0];
+                try {
+                    java.io.BufferedWriter w = open.get(f);
+                    if (w == null) { if (open.size() >= 8) { for (var w0 : open.values()) w0.close(); open.clear(); } Files.createDirectories(f.getParent()); w = Files.newBufferedWriter(f, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); open.put(f, w); } // (a day's file per player; yesterday's closed as new ones open)
+                    w.write((String) e[1]); lastWriteThread = Thread.currentThread().getName();
+                    if (QUEUE.isEmpty()) for (var w0 : open.values()) w0.flush(); // (to disk whenever it has caught up: nothing waits behind it)
+                } catch (IOException ex) { ClaudeMod.LOGGER.warn("[Claude trace] couldn't write the trace: {}", ex.getMessage()); }
+            }
+        } catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+    }
     private static final Map<UUID, String> lastS = new HashMap<>(), lastAim = new HashMap<>(), lastIn = new HashMap<>(), lastTask = new HashMap<>(), lastSkill = new HashMap<>();
     private static final Map<UUID, Map<Item, Integer>> lastInv = new HashMap<>();
     private static final Map<UUID, Object[]> pendingPour = new HashMap<>(); // [tick, center, snapshot]
@@ -179,7 +201,7 @@ public final class PlayerTrace {
     }
 
     public static void onStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent e) {
-        for (var out : outs.values()) try { out.close(); } catch (IOException ex) { ClaudeMod.LOGGER.warn("[Claude trace] couldn't close a trace: {}", ex.getMessage()); }
+        Thread w = writer; if (w != null && w.isAlive()) { QUEUE.add(new Object[] {null, "stop"}); try { w.join(10_000); } catch (InterruptedException ex) { Thread.currentThread().interrupt(); } } // (every line queued is on disk before the server goes)
         outs.clear(); days.clear();
     }
     public static void onChat(ServerChatEvent e) {
@@ -199,20 +221,16 @@ public final class PlayerTrace {
         if (com.claudemod.entity.ClaudeSpawner.testing) return; // (the gametest server: nobody to model)
         UUID id = p.getUUID();
         try {
-            String today = LocalDate.now().toString(); java.io.BufferedWriter out = outs.get(id);
+            String today = LocalDate.now().toString(); Path out = outs.get(id);
             if (out == null || !today.equals(days.get(id))) {
-                if (out != null) out.close();
                 if (dir == null) dir = p.server.getServerDirectory().resolve("claude-traces");
-                Files.createDirectories(dir);
                 days.put(id, today);
-                Path file = dir.resolve(today + "-" + p.getGameProfile().getName() + ".jsonl");
-                out = Files.newBufferedWriter(file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); outs.put(id, out);
-                ClaudeMod.LOGGER.info("[Claude trace] recording {} to {}", p.getGameProfile().getName(), file);
+                out = dir.resolve(today + "-" + p.getGameProfile().getName() + ".jsonl"); outs.put(id, out);
+                ClaudeMod.LOGGER.info("[Claude trace] recording {} to {}", p.getGameProfile().getName(), out);
             }
-            out.write("{\"t\":" + System.currentTimeMillis() + ",\"tick\":" + p.server.getTickCount() + ",\"who\":\"" + p.getGameProfile().getName() + "\",\"k\":\"" + kind + "\"," + fields + "}\n");
-            if (p.server.getTickCount() % 40 == 0 || kind.equals("mark")) out.flush();
-        } catch (IOException ex) {
-            ClaudeMod.LOGGER.warn("[Claude trace] couldn't write the trace: {}", ex.getMessage());
+            writerUp(); QUEUE.add(new Object[] {out, "{\"t\":" + System.currentTimeMillis() + ",\"tick\":" + p.server.getTickCount() + ",\"who\":\"" + p.getGameProfile().getName() + "\",\"k\":\"" + kind + "\"," + fields + "}\n"}); // (the line made here, written by the writer thread)
+        } catch (RuntimeException ex) {
+            ClaudeMod.LOGGER.warn("[Claude trace] couldn't queue the trace: {}", ex.getMessage());
         }
     }
 }

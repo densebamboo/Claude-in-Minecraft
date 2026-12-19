@@ -417,8 +417,21 @@ public class WorkGoal extends Goal {
         return String.format("at %.2f, %.2f, %.2f moving %.3f, %.3f, %.3f, on ground %s; lava his body touches: %s; the way out's fluid %s; nav done %s, %.2f off the way out's centre; task %s, next %s, step %s",
             g.getX(), g.getY(), g.getZ(), dm.x, dm.y, dm.z, g.onGround(), touch.length() == 0 ? "none" : touch, out == null ? "-" : lv.getFluidState(out).isEmpty() ? "none" : lv.getFluidState(out).toString(), g.getNavigation().isDone(), out == null ? -1.0 : Math.hypot(g.getX() - out.getX() - 0.5, g.getZ() - out.getZ() - 0.5), current, g.tasks.peek(), g.lastStep == null ? "-" : g.lastStep.skill());
     }
+    private int towerPutTick = -100000, towerTopTick; private BlockPos towerTop; private String towerTopDoing = "";
+    /** Off the top of his tower for any reason but taking it down (pushed, knocked, a fall, a step off): said once, with what moved him. Logging only: stage 2713 in a batch, 2 off his fight tower a moment after it went up, a fall logged and no reason (D2D 12-19). */
+    private void towerWatch() {
+        BlockPos under = g.blockPosition().below(); ServerLevel lv = (ServerLevel) g.level();
+        if (g.onGround() && (g.pillarBlocks.contains(under) || com.claudemod.entity.life.TempLedger.towerBlock(g, under)) && !lv.getBlockState(under).getCollisionShape(lv, under).isEmpty()) { towerTop = under.immutable(); towerTopTick = g.tickCount; towerTopDoing = String.valueOf(current); return; }
+        if (towerTop == null) return;
+        if (Math.abs(g.getX() - (towerTop.getX() + 0.5)) <= 0.5 + g.getBbWidth() / 2 && Math.abs(g.getZ() - (towerTop.getZ() + 0.5)) <= 0.5 + g.getBbWidth() / 2 && g.getY() >= towerTop.getY() + 0.9) return; // (on it or over it, its edge too: a jump, the next block going in)
+        if (lv.getBlockState(towerTop).getCollisionShape(lv, towerTop).isEmpty()) { towerTop = null; return; } // (taken down: his way down)
+        var hb = g.getLastHurtByMob(); var ds = g.getLastDamageSource(); Vec3 v = g.getDeltaMovement();
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude tower] off his tower's top at {} ({} ticks after he last stood on it): now at {}, {}, {}, moving {}, {}, {} a tick, on the ground {}, falling {}, last hurt {} ticks ago{}{}, doing {} (was {}), next {} (WorkGoal.towerWatch)", towerTop.toShortString(), g.tickCount - towerTopTick, String.format("%.2f", g.getX()), String.format("%.2f", g.getY()), String.format("%.2f", g.getZ()), String.format("%.2f", v.x), String.format("%.2f", v.y), String.format("%.2f", v.z), g.onGround(), String.format("%.1f", g.fallDistance), g.tickCount - g.getLastHurtByMobTimestamp(), hb == null ? "" : " by a " + hb.getType().getDescription().getString() + String.format(" %.1f off", hb.distanceTo(g)), ds == null ? "" : " (" + ds.getMsgId() + ")", current, towerTopDoing, g.tasks.peek());
+        towerTop = null;
+    }
     @Override
     public void tick() {
+        towerWatch();
         if (g.tickCount % 5 == 0) g.attempts.sweep(); // (failures whose cause no longer holds leave the records the planners read)
         if (g.isUsingItem() && g.getUseItem().is(net.minecraft.world.item.Items.BOW) && g.tickCount - bowAimTick > 2) g.stopUsingItem(); /* the user: "walking super slow with his bow pulled back": the fight ended (target dead, out of sight, timed out, another job) with the draw still held, and a draw walks at 1/5 speed */
         heldWhy = "reflexes"; if (reflexes()) { if (g.isShiftKeyDown() && !com.claudemod.director.Primitives.crouching(g)) { g.setShiftKeyDown(false); leanFor = null; } return; } // fire, air, lava first (WorkGoal.reflexes; also run while he's only hanging out with them). A reflex is his own move: a task's sneak (a lean to place, a bridge edge) let go, as maybeStandUp would if the task ran (death 192, live 21:54 11-21: a placing's lean held through "coming up to breathe", 17 s crouched, a swim at 30% and sinking, 20 -> 0; stage 1791)
@@ -10264,6 +10277,7 @@ public class WorkGoal extends Goal {
             dbg("in the cell:" + (inCell.isEmpty() ? " none" : inCell) + "; place failed at " + pillarFeet + " y=" + g.getY() + " held=" + g.getMainHandItem());
             return true;
         }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude tower] block {} of {} in at {}: his feet {} ({}, {}, {}), on the ground {}, {} ticks into the jump, {} ticks since the last one (WorkGoal.doPillar)", pillarDone + 1, t.steps(), pillarFeet.toShortString(), g.blockPosition().toShortString(), String.format("%.2f", g.getX()), String.format("%.2f", g.getY()), String.format("%.2f", g.getZ()), g.onGround(), pillarTicks, g.tickCount - towerPutTick); towerPutTick = g.tickCount; // (stage 2713 in a batch: two blocks ~34 ms apart, him 2 off the tower a moment later: where his feet were as each went in)
         // only a tower he'll come back down (to reach a tree, glowstone, ore up in a ceiling) goes on the list to take down;
         // one to get out of somewhere (a pit, water, a hole in his mine's floor) is his way up and stays, like a player's
         boolean comesDown = g.tasks.stream().anyMatch(q -> q instanceof Task.Pillar p && p.steps() < 0 || q instanceof Task.FinishTree || q instanceof Task.ChopTree);

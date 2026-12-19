@@ -132,14 +132,19 @@ public final class Leaps {
     static boolean solid(ServerLevel l, BlockPos p) { return !l.getBlockState(p).getCollisionShape(l, p).isEmpty() && !l.getBlockState(p).is(BlockTags.CLIMBABLE) && !l.getBlockState(p).is(Blocks.POWDER_SNOW); }
     static boolean water(ServerLevel l, BlockPos p) { return l.getFluidState(p).is(FluidTags.WATER); }
     /**
-     * A fall of {@code down} blocks into the water at c catches him: a short one (under leap.water_drift_from), or water as wide as his drift,
-     * every cell beside it at its level water too, so a walk or a leap off the lip that carries him a block aside still comes down in it.
+     * A fall of {@code down} blocks into the water at c catches him: a short one (under leap.water_drift_from), or water as wide as his drift:
+     * no column beside it (a block aside, where a walk or a leap off the lip can carry him) with a floor to come down on short of water,
+     * or no floor down to its level. A wall down from his feet is no miss: a pool against the cliff he drops off catches him (stage 2410).
      * One answer for drops: the plan's fall (fall) and his lip guard (Controls) both ask it. One water cell under a 10-block fall passed in
      * both; he drifted and came down beside it, 20 -> 12, rehearsal s1-c12f 09:01:41; stage 2737.
      */
     public static boolean waterCatches(ServerLevel l, BlockPos c, int down) {
         if (down < com.claudemod.entity.life.Weights.w("leap.water_drift_from", 4)) return true;
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if ((dx != 0 || dz != 0) && !water(l, c.offset(dx, 0, dz))) return false;
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue;
+            boolean open = false; // (air above in this column: a solid under it is a floor he comes down on)
+            for (int y = c.getY() + down - 1; y >= c.getY(); y--) { BlockPos q = new BlockPos(c.getX() + dx, y, c.getZ() + dz);
+                if (water(l, q)) { open = false; break; } if (!solid(l, q)) { open = true; continue; } if (open) return false; }
+            if (open) return false; } // (air down to its level and no water: the fall goes on past the pool)
         return true;
     }
     static boolean lava(ServerLevel l, BlockPos p) { return l.getFluidState(p).is(FluidTags.LAVA); }

@@ -4339,6 +4339,16 @@ public class WorkGoal extends Goal {
     }
     private Task.Shaft shaftRun; private java.util.List<Task> shaftMade = java.util.List.of(); private int shaftStart, shaftFrom, shaftTries, shaftGo, shaftLow, shaftDown, shaftHits, shaftHitY, shaftHeldSaid = -100000; private boolean shaftLoose; private BlockPos shaftLast; private Direction shaftDir;
     /** Straight up out of the ground, the rock his cover all the way (the user 12-15: "digging straight up and pillaring under until he reaches the surface"): shut on every side, the block over his head dug, a look at what that opened, a jump, a block under his feet. Water or lava in on him: the block put back and aside in the rock, farther each time it's there again. Sand and gravel come down onto a torch at his feet and break on it. A cave he comes up into: its last open sides walled when few, else straight on up through it. At night with the land above no place for him yet: held a few blocks under it till it is. */
+    /** Out at the land in the cell the shaft dug through it: off it onto the land, and the ground's own block back in it, as a player fills the hole he climbed out of (rehearsal s1-5e4c 23:17:53 on 5e4c16ce: "out at 366, 63, -275", its grass dug and left open, a hole 29 off his house by the pond; stage 2708). Only a hole in the ground: natural ground round it on 3 sides and his own block under it. */
+    private void shaftExitFill(ServerLevel level, BlockPos me) {
+        if (!level.getBlockState(me).isAir() || !level.canSeeSky(me) || !com.claudemod.entity.life.TempLedger.holeFilled(g, level, me)) return;
+        BlockState ff = null; BlockPos off = null;
+        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = me.relative(d); if (ff == null) ff = com.claudemod.entity.nav.ActionPath.faceFill(level, n); if (off == null && standable(level, n.above())) off = n.above().immutable(); }
+        final net.minecraft.world.item.Item fi = ff == null ? null : ff.getBlock().asItem();
+        if (ff == null || off == null || g.inventory.count(x -> x.is(fi)) == 0) { com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] the hole he came out of at {} stays open: {} (WorkGoal.doShaft)", me.toShortString(), ff == null ? "no land's face round it to match" : off == null ? "no land beside it to step onto" : "no " + name(ff) + " on him"); return; }
+        g.tasks.addFirst(new Task.Place(me.immutable(), fi)); g.tasks.addFirst(new Task.GoTo(off, 0.6));
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] out of the ground at {}: onto the land at {}, then its {} back in the hole (WorkGoal.doShaft)", me.toShortString(), off.toShortString(), name(ff));
+    }
     private boolean doShaft(Task.Shaft t) {
         ServerLevel level = level(); BlockPos me = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         if (!t.equals(shaftRun) && Math.abs(me.getX() - t.foot().getX()) + Math.abs(me.getZ() - t.foot().getZ()) > 1) { // (the way in to it ended short: the shaft priced is that column, never one up from where he stands. One down in his own cell it went up through his lid to the two skeletons: stage 2439 in a batch on the change of 2535, 12-16 22:40:34; stage 2540. One off is the shaft's own first step: a lake's column, a magma column's side)
@@ -4349,7 +4359,8 @@ public class WorkGoal extends Goal {
         if (!g.onGround() && !g.isInWater()) return false;
         int land = com.claudemod.entity.nav.WaysOut.land(level, me);
         if (shaftOut(level, t, me)) { double s = Math.max(1, g.tickCount - shaftStart) / 20.0; shaftRun = null;
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] out at {}: {} up in {} s, health {} (WorkGoal.doShaft)", me.toShortString(), me.getY() - shaftFrom, Math.round(s), (int) g.getHealth()); return true; }
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude shaft] out at {}: {} up in {} s, health {} (WorkGoal.doShaft)", me.toShortString(), me.getY() - shaftFrom, Math.round(s), (int) g.getHealth());
+            shaftExitFill(level, me); return true; }
         if (me.equals(shaftLast)) shaftTries++; else { shaftTries = 0; shaftLast = me; }
         java.util.List<Task> todo = new java.util.ArrayList<>(); var have = wallItems(); BlockPos head = me.above(2);
         for (BlockPos c : new BlockPos[] {me.above(), me}) if (!level.getBlockState(c).getCollisionShape(level, c).isEmpty()) todo.add(new Task.Break(c.immutable())); // (come down on him)

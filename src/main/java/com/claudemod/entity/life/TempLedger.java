@@ -165,7 +165,7 @@ public final class TempLedger {
     }
 
     /** Natural ground on 3+ sides and solid under it: the block fills a hole, the ground made good. */
-    static boolean holeFilled(ClaudeEntity g, ServerLevel level, BlockPos p) {
+    public static boolean holeFilled(ClaudeEntity g, ServerLevel level, BlockPos p) {
         int natural = 0; for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = p.relative(d); if (solid(level, n) && !has(g, n)) natural++; }
         return natural >= 3 && solid(level, p.below());
     }

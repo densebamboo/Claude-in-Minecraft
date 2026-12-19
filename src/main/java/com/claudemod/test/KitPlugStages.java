@@ -62,6 +62,7 @@ final class KitPlugStages {
             case 2705: return st2705(stage, t, c, h, level, mock);
             case 2706: return st2706(stage, t, c, h, level, mock);
             case 2707: return st2707(stage, t, c, h, level, mock);
+            case 2708: return st2708(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1677,4 +1678,30 @@ final class KitPlugStages {
                 new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.RAW_COPPER, 3), new ItemStack(Items.RAW_GOLD, 3), new ItemStack(Items.STICK, 6), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.TORCH, 25), new ItemStack(Items.WOODEN_PICKAXE)}) inv.add(s);
         inv.add(new ItemStack(Items.COOKED_PORKCHOP, 12)); if (phase >= 1) inv.add(new ItemStack(Items.FURNACE, 2)); // (at 23:32 the 12 were in his two furnaces by him, his "15 meals on him")
     }
+    /** Stage 2708 (rehearsal s1-5e4c 23:16:18-23:17:53 on 5e4c16ce: his shaft straight up from 366, 2, -271 under a frozen pond, "to the land at y 63" (the ice's top); water in at 366, 57, -273, aside twice to 366, -275 under the bank, its grass at 63 one higher; "out at 366, 63, -275" inside the grass layer, the cell dug and left open, a hole at the pond's edge 29 off his house; under it his pillar's fill in the cells he dug, no water in them). A small pond iced at 62 over his column, the bank's grass at 63 round it: up, aside, out, and the hole he came out of holds the ground's own block before his next walk. */
+    private static boolean st2708(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(58512, 52, 52612); int top = 63; BlockPos to = new BlockPos(o.getX() - 7, top + 1, o.getZ() - 16);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); s2708T = -1; s2708Out = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -3, -20), new BlockPos(o.getX() + 10, top + 6, o.getZ() + 10))) { int y = q.getY(); boolean pond = q.getZ() > o.getZ() && q.getZ() <= o.getZ() + 3 && Math.abs(q.getX() - o.getX()) <= 1 && (y == top - 1 || q.getZ() > o.getZ() + 1 && y >= top - 4 && y <= top - 1); /* (its edge by his column ice over the bank's ground, as live at 366, 62, -274 over grass) */ level.setBlock(q, (y == top + 1 && !(q.getZ() > o.getZ() && q.getZ() <= o.getZ() + 3 && Math.abs(q.getX() - o.getX()) <= 1) ? Blocks.SNOW : y > top ? Blocks.AIR : pond ? (y == top - 1 ? Blocks.ICE : Blocks.WATER) : y == top && q.getZ() > o.getZ() && q.getZ() <= o.getZ() + 3 && Math.abs(q.getX() - o.getX()) <= 1 ? Blocks.AIR : y == top ? Blocks.GRASS_BLOCK : y >= top - 3 ? Blocks.DIRT : Blocks.STONE).defaultBlockState(), 2 | 16); } // (a small pond beside his column, iced at 62, the bank's grass at 63 round it under a layer of snow, as live at 366, -274/-275)
+            for (int y = 0; y <= 1; y++) level.setBlock(o.above(y), Blocks.AIR.defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(3000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); var in = c.getInventory(); in.clearContent();
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 34), new ItemStack(Items.DIRT, 6), new ItemStack(Items.TORCH, 13), new ItemStack(Items.SPRUCE_LOG, 21)}) in.add(x); // (his pack's blocks then)
+        }
+        if (t[0] == 30) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.tasks.add(new Task.Shaft(o, top)); c.tasks.add(new Task.GoTo(to, 2)); } // (the land as live read it from the pond's column he started under, the ice's top: his shaft moved aside to the bank beside it; then his next walk, the furnace live)
+        if (t[0] > 32 && s2708Out < 0 && !(c.currentTask instanceof Task.Shaft) && c.tasks.stream().noneMatch(x -> x instanceof Task.Shaft) && c.getY() >= top - 1.5) { s2708Out = t[0]; s2708Hole = c.blockPosition().immutable(); }
+        if (t[0] > 32 && s2708T < 0 && (s2708Out > 0 && c.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) <= 9 || t[0] >= 30 + 20 * 120)) s2708T = t[0];
+        if (s2708T > 0) {
+            BlockPos hole = s2708Hole == null ? o : s2708Hole; String cell = level.getBlockState(hole).getBlock().getName().getString(), at = c.blockPosition().toShortString(), atTop = hole.getY() == top ? " (in the bank's grass layer, as live)" : "";
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -3, -20), new BlockPos(o.getX() + 10, top + 6, o.getZ() + 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.check(s2708Out > 0, "setup: not up out of the ground in 120 s (at " + at + ")");
+            ClaudeBodyTest.check(!(hole.getY() == top && cell.equals("Air")), "the hole he came out of at " + hole.toShortString() + atTop + " left open (" + cell + "), him on his next walk at " + at);
+            ClaudeBodyTest.pass(stage, t, "out at " + hole.toShortString() + atTop + ", the hole he came out of " + cell + ", on to his walk");
+            t[0] = 100000;
+        }
+        return true;
+    }
+    private static int s2708T, s2708Out; private static BlockPos s2708Hole;
 }

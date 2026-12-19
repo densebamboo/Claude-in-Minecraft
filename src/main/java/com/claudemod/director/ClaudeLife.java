@@ -12717,7 +12717,7 @@ public final class ClaudeLife {
     /** A test's clean slate for the obsidian runs (the statics outlive a stage: a "nothing came of it" two stages back kept build_portal off the lava). */
     /** (tests: the portal's obsidian run, as build_portal sets it going) */
     public static void obsTestPortalMaking(boolean on) { portalMaking = on; }
-    public static void obsTestReset(ClaudeEntity g) { portalSiteReset(g); obsMinedAt = null; obsWaterFirst = false; obsLost = 0; obsMinedN = 0; obsMaking = false; if (obsOwed != null) obsOwed.clear(); obsMeantLookAt = null; meantSaid = null; obsRouteTo = null; obsApproachFrom = null; obsDryAt = -100000; obsReset(); obsClimbPlan = null; obsClimbed().clear(); lavaHunts.remove(g.getUUID()); portalMaking = false; }
+    public static void obsTestReset(ClaudeEntity g) { portalSiteReset(g); obsMinedAt = null; obsWaterFirst = false; obsLost = 0; obsMinedN = 0; obsMaking = false; if (obsOwed != null) obsOwed.clear(); obsMeantLookAt = null; meantSaid = null; obsRouteTo = null; obsApproachFrom = null; obsDryAt = -100000; obsReset(); obsClimbPlan = null; obsClimbed().clear(); lavaHunts.remove(g.getUUID()); portalMaking = false; portalLavaHome.remove(g.getUUID()); }
     private static java.util.Set<BlockPos> obsClimbed;
     static java.util.Set<BlockPos> obsClimbed() { if (obsClimbed == null) obsClimbed = new java.util.HashSet<>(); return obsClimbed; }
     /**
@@ -13241,13 +13241,12 @@ public final class ClaudeLife {
         return (com.claudemod.entity.life.DeathLog.next(g, com.claudemod.entity.life.PortalMap.NETHER) != null ? 1 : 0) + (powder < 12 ? 1 : 0) + (pearls < 12 ? 1 : 0);
     }
     static String portalHome(ClaudeEntity g, ServerLevel level, Skills.Step st) {
-        var h = g.house; if (h == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !("home".equals(st.where()) || h.built || level.isLoaded(h.centre()) && h.shellStands(level)) || g.commandActive && !"home".equals(st.where())) return null; // (their order for a portal "here": theirs) (a step "at my base" goes to his base whatever its shell: World 21's house never marked built nor whole, s1-ae67 19:56:28 set the frame at 526, -17, -211 by #7's old spot, ~175 off; stage 2291)
+        var h = g.house; if (h == null || level.dimension() != net.minecraft.world.level.Level.OVERWORLD || g.commandActive && !"home".equals(st.where())) return null; // (their order for a portal "here": theirs) (his house is his base whatever its shell: World 21's never marked built nor whole, 12-14 09:00:13 his first portal set by the cave lava 150 off it, #7, and s1-ae67 19:56:28 its frame again by #7's old spot; stages 2291, 2299)
         BlockPos home = h.outside(); if (Math.sqrt(home.distSqr(g.blockPosition())) <= com.claudemod.entity.life.Weights.w("portal.base_r", 32)) return null; // (at his base: its place is round him)
-        int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, g.getBlockX(), g.getBlockZ());
-        double climb = Math.max(0, surface - g.getBlockY()) * com.claudemod.entity.life.Weights.w("portal.climb_s", 0.5), walk = routeDist(g, g.blockPosition(), home) / com.claudemod.entity.life.Decide.sprint() + climb;
+        double[] wy = BaseYard.wayS(g, level, home, g.blockPosition()); double walk = wy[0]; // (by his way, its hits as his time: World 21's walks into #7 down its cave were ~300 s and ~15 HP each, the crow's flight said ~30 s)
         double trips = portalTripsLeft(g, level), clock = 0; String pileSaid = "";
         var tk = com.claudemod.entity.life.DeathLog.ticking(g, level); if (tk != null) { double left = Math.max(1, (6000 - tk.loadedTicks) / 20.0); clock = com.claudemod.entity.life.DeathLog.worthS(tk.what) * Math.min(1, walk / left); pileSaid = ", his things at " + tk.at.toShortString() + " with " + Math.round(left) + " s left on their clock"; }
-        var here = com.claudemod.entity.life.Decide.Option.of("set it here", trips * 2 * walk, "every trip still to come (~" + Math.round(trips) + ") from his house to a portal here and back, ~" + Math.round(walk) + " s each way" + (climb > 0 ? " with the climb" : ""));
+        var here = com.claudemod.entity.life.Decide.Option.of("set it here", trips * 2 * walk, "every trip still to come (~" + Math.round(trips) + ") from his house to a portal here and back, ~" + Math.round(walk) + " s each way (" + (wy[1] == 1 ? "his trail here, as his run's plans price it" : "over the land and down to here, its hits as his time") + ")");
         var homeO = com.claudemod.entity.life.Decide.Option.of("carry it home", walk + clock, "the walk home now, ~" + Math.round(walk) + " s" + pileSaid);
         if (com.claudemod.entity.life.Decide.choose(g, "portal.where", "the frame's obsidian on him " + (int) Math.sqrt(home.distSqr(g.blockPosition())) + " off his house", true, List.of(here, homeO)) != homeO) return null;
         g.skillQueue.addFirst(st); g.tasks.add(new Task.GoTo(home, 2.0));
@@ -13267,14 +13266,63 @@ public final class ClaudeLife {
                 return say; } }
         int boxed = 0; com.claudemod.entity.life.ChestLedger.Spot near = null;
         for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(Items.OBSIDIAN))) { Integer f0 = g.attempts.any.get(sp.pos()); if (f0 != null && g.tickCount - f0 < 20 * 300) continue; boxed += sp.count(); if (near == null) near = sp; } // (a chest he couldn't get at a moment ago doesn't count)
-        if (near == null || on + boxed < frame) return null;
+        if (near == null || on + boxed < frame) return portalCastWhere(g, level, st, on);
         boolean lavaHere = diamondPick(g) && (nearestLavaSource(g, level, 32) != null || lavaSeen(g).stream().anyMatch(q -> q.distSqr(g.blockPosition()) <= 64 * 64));
         double fetchS = near.dist() / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("kit.take_s", 3), makeS = (frame - on) * com.claudemod.entity.life.Weights.w("portal.obsidian_s", 15); // (made at the lava: the water, 9.4 s a block with the diamond pick, the pick-up)
         ClaudeMod.LOGGER.info("[Claude life] portal: {} obsidian on him, {} in his chests (the nearest {} at {}, {} off): out of his chests ~{} s{} (ClaudeLife.portalObsFetch)", on, boxed, near.count(), near.pos().toShortString(), near.dist(), Math.round(fetchS), lavaHere ? ", the rest made at the lava here ~" + Math.round(makeS) + " s: " + (makeS <= fetchS ? "made here" : "out of his chests") : ", no lava here: out of his chests");
-        if (lavaHere && makeS <= fetchS) return null;
+        if (lavaHere && makeS <= fetchS) return portalCastWhere(g, level, st, on);
         int take = Math.min(boxed, frame + 4 - on); // (the frame's 10 and its 4 corners)
         g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("take_from_chest", "obsidian", take, st.where()));
         return "the frame's obsidian is in my chest at " + near.pos().toShortString() + " (" + boxed + " in my chests, " + on + " on me): " + take + " out of it first, then the frame";
+    }
+    /** His base portal's lava-carry plan: the pool its lava comes from, a bucket a cell (portalCastWhere sets it, portalCastHome casts from it). */
+    static final java.util.Map<java.util.UUID, BlockPos> portalLavaHome = new java.util.HashMap<>();
+    /**
+     * His first portal goes up at his base, wherever the lava is (the user 12-19 on World 21's #7, set by its cave lava 150 off his house: "nobody builds
+     * their portal next to an underground pool of lava just because that's where the lava is"; "or he could just mine it with a diamond pick"). At lava
+     * far off his base, two ways to get the frame home, priced, the cheaper taken: its obsidian made there with his diamond pick and carried home (the
+     * make, then ClaudeLife.portalHome), or its lava carried home a bucket at a time and cast there (the one-bucket cast with that pool as its lava).
+     * At his base with the lava plan: the cast set up there. Null: as before (no house of his, their order, the lava at his base, no bucket).
+     */
+    static String portalCastWhere(ClaudeEntity g, ServerLevel level, Skills.Step st, int on) {
+        var h = g.house; if (h == null || g.commandActive || level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return null;
+        BlockPos home = h.outside(); double baseR = com.claudemod.entity.life.Weights.w("portal.base_r", 32); BlockPos lava = nearestLavaSource(g, level, 32);
+        if (!(holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET))) return null; // (no bucket: no lava carried, no obsidian made; the cast says so)
+        if (Math.sqrt(home.distSqr(g.blockPosition())) <= baseR) { // at his base: his lava plan's cast, or the choice made here over the lava he knows (no walk there first to carry it back)
+            BlockPos pool = portalLavaHome.get(g.getUUID()); if (pool != null) return portalCastHome(g, level, st, pool);
+            if (lava != null) return null; // (lava at his base: cast or made here as ever)
+            double bd = Double.MAX_VALUE; for (BlockPos q : lavaSeen(g)) { if (level.isLoaded(q) && !(level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) && level.getFluidState(q).isSource())) continue; double d = q.distSqr(home); if (d < bd) { bd = d; lava = q; } }
+            if (lava == null || Math.sqrt(bd) <= baseR) return null;
+        } else if (lava == null || Math.sqrt(home.distSqr(lava)) <= baseR) return null;
+        boolean atHome = Math.sqrt(home.distSqr(g.blockPosition())) <= baseR;
+        double[] wy = BaseYard.wayS(g, level, home, lava); int n = buildOrder.length - on; long off = Math.round(Math.sqrt(home.distSqr(lava)));
+        String mineL = "its obsidian made here and carried home", lavaL = "its lava carried home and cast there";
+        var mine = !diamondPick(g) ? com.claudemod.entity.life.Decide.Option.out(mineL, "no diamond pick for it") : g.tickCount - obsDryAt <= 20 * 120 ? com.claudemod.entity.life.Decide.Option.out(mineL, "its making came to nothing here " + (g.tickCount - obsDryAt) / 20 + " s ago")
+            : com.claudemod.entity.life.Decide.Option.of(mineL, n * com.claudemod.entity.life.Weights.w("portal.obsidian_s", 15) + wy[0] + com.claudemod.entity.life.Weights.w("portal.build_s", 30), n + " obsidian made at the lava with his diamond pick, the walk home with it ~" + Math.round(wy[0]) + " s, the frame at his base");
+        var carry = com.claudemod.entity.life.Decide.Option.of(lavaL, wy[0] + n * (2 * wy[0] + com.claudemod.entity.life.Weights.w("portal.cast_cell_s", 9)), "home, then " + n + " cells cast at his base, a bucket of lava from here for each: ~" + Math.round(2 * wy[0]) + " s there and back a cell"); // shortcut: one bucket of lava a trip, as the cast scoops; more buckets of his would fill more a trip once the cast fills them all. portal.cast_cell_s is a guess (no cast timed live since the direct build came in): time one and set it
+        var pick = com.claudemod.entity.life.Decide.choose(g, "portal.site", "a first portal, the lava at " + lava.toShortString() + " " + off + " off his house" + (wy[1] == 1 ? " (his trail there)" : " (over the land and down to it, its hits as his time)"), true, List.of(mine, carry));
+        if (pick == mine && atHome) return null; // (to the lava for its obsidian: goToLava; the choice again there)
+        if (pick == mine) {
+            obsReset(); obsStartHave = g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)); portalMaking = true; portalDirect = false;
+            g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", st.count(), st.where()));
+            ClaudeMod.LOGGER.info("[Claude life] portal: the lava at {} is {} off his house: its obsidian made here, the frame at his base ({} on him) (ClaudeLife.portalCastWhere)", lava.toShortString(), off, obsStartHave);
+            return "the lava's " + off + " off my house: its obsidian made here with my diamond pick, my portal up at my base";
+        }
+        if (pick != carry) return null;
+        portalLavaHome.put(g.getUUID(), lava.immutable()); if (atHome) return portalCastHome(g, level, st, lava); g.tasks.add(new Task.GoTo(home, 2.0)); g.skillQueue.addFirst(new Skills.Step(st.skill(), "a new portal at my base", 1, "home"));
+        ClaudeMod.LOGGER.info("[Claude life] portal: the lava at {} is {} off his house: home, the frame cast at his base with its lava a bucket at a time (ClaudeLife.portalCastWhere)", lava.toShortString(), off);
+        return "the lava's " + off + " off my house: my portal cast at my base, its lava brought home a bucket at a time";
+    }
+    /** At his base with the lava plan: the frame's site by him there, cast with that pool as its lava (the cast walks to it for each bucket). Then the slots go to portalCast. */
+    static String portalCastHome(ClaudeEntity g, ServerLevel level, Skills.Step st, BlockPos pool) {
+        if (g.inventory.count(ClaudeInventory::isBuildingBlock) < 24) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("collect", "cobblestone", 32)); return "32 cobble for the mould first"; }
+        if (!portalSite(g, level, g.blockPosition())) return portalNoRoom();
+        portalSlots = new ArrayList<>(); for (int[] o : buildOrder) portalSlots.add(pcell(o[0], o[1]));
+        portalLava = pool; portalDirect = false; portalMaking = false; portalStep = 0; portalLavaHome.remove(g.getUUID());
+        if (portalCorner == null && portalCornerNote == null) portalCorner = portalCornerPick(g, level, Math.min(g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)), portalSlots.size()), 0, 0);
+        g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", st.count(), st.where()));
+        ClaudeMod.LOGGER.info("[Claude life] portal: a fresh frame at {} along {} at his base, {} cells to cast, their lava from the pool at {} (ClaudeLife.portalCastHome)", portalOrigin.toShortString(), portalAlong, portalSlots.size(), pool.toShortString());
+        return "the frame cast at my base at " + portalOrigin.toShortString() + ", its lava from the pool at " + pool.toShortString() + " a bucket at a time";
     }
     /** No lava in sight for the portal: back to the nearest he saw, or explore for one (3 goes). Null: nothing left to try. */
     static String goToLava(ClaudeEntity g, ServerLevel level, Skills.Step st) {

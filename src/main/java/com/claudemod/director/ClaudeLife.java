@@ -6680,8 +6680,34 @@ public final class ClaudeLife {
         return "first my valuables into my storage at " + chest.toShortString() + ", then the trip";
     }
 
+    /** A valuable of another pile of his lying near his way to the pile at {@code spot}: a detour for it now, priced against what it risks waiting for its own turn (a piglin's in a crimson forest or a nether waste, its despawn clock), the dearest saving first. Rehearsals s1-dd23 and s1-8b87: on his way to 110, 37, 73 he passed 8 off and 6 under pile 89, 51, 47's diamond leggings, a piglin wore them 75 s into its clock, his turn for them ~120 s; stage 2709. */
+    static void onTheWay(ClaudeEntity g, BlockPos spot) {
+        if (!(g.level() instanceof ServerLevel level)) return; BlockPos me = g.blockPosition(); String dim = com.claudemod.entity.life.PortalMap.dim(level);
+        double sprint = com.claudemod.entity.life.Decide.sprint(), off = com.claudemod.entity.life.Weights.w("trip.detour_off", 16), meSpot = Math.sqrt(me.distSqr(spot)); var tp = com.claudemod.entity.life.TripPlan.current(g);
+        double ax = spot.getX() - me.getX(), az = spot.getZ() - me.getZ(), len = Math.max(1, ax * ax + az * az);
+        java.util.List<Object[]> picks = new java.util.ArrayList<>(); // {u along his way, item, extra s, saved s, its turn s, biome}
+        for (var d : com.claudemod.entity.life.DeathLog.of(g)) { if (!d.pending() || !d.dim.equals(dim) || d.at.distSqr(spot) <= 8 * 8 || !level.isLoaded(d.at)) continue;
+            String bm = com.claudemod.entity.life.DeathLog.biomeOf(g, d); double mean = bm.equals("crimson_forest") ? com.claudemod.entity.life.Weights.w("pile.piglin_crimson_s", 120) : bm.equals("nether_wastes") ? com.claudemod.entity.life.Weights.w("pile.piglin_wastes_s", 400) : 0;
+            double later = Double.NaN; if (tp != null) { int ks = -1, kd = -1; for (int k = 0; k < tp.order().size(); k++) { if (tp.order().get(k).key() == d) kd = k; if (tp.order().get(k).dim().equals(dim) && tp.order().get(k).at().distSqr(spot) <= 8 * 8) ks = k; } if (ks >= 0 && kd > ks) later = meSpot / sprint + tp.arrive()[kd] - tp.arrive()[ks]; } // (his turn for that pile in his run's plan, counted from his getting to this one)
+            for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(d.at).inflate(16), x -> x.isAlive() && ownDrop(g, x))) {
+                ItemStack st = it.getItem(); double worth = worthEach(st) * st.getCount() * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3); if (worth < com.claudemod.entity.life.Weights.w("trip.detour_min_s", 60)) continue;
+                BlockPos ip = it.blockPosition(); double u = Math.max(0, Math.min(1, ((ip.getX() - me.getX()) * ax + (ip.getZ() - me.getZ()) * az) / len)), dxs = me.getX() + u * ax - ip.getX(), dzs = me.getZ() + u * az - ip.getZ();
+                if (Math.sqrt(dxs * dxs + dzs * dzs) > off) continue; // (beside his way, not behind him or past the pile)
+                boolean wanted = st.getItem() instanceof net.minecraft.world.item.ArmorItem || st.getItem() instanceof net.minecraft.world.item.SwordItem || st.getItem() instanceof net.minecraft.world.item.CrossbowItem || st.is(net.minecraft.tags.ItemTags.PIGLIN_LOVED);
+                double toIt = Math.sqrt(me.distSqr(ip)), itSpot = Math.sqrt(ip.distSqr(spot)), now = toIt / sprint, then = Double.isNaN(later) ? (meSpot + itSpot) / sprint + com.claudemod.entity.life.Weights.w("trip.pickup_s", 4) : later, leftS = com.claudemod.entity.life.Clocks.left(it) / 20.0;
+                double lossNow = leftS < now ? 1 : wanted && mean > 0 ? 1 - Math.exp(-now / mean) : 0, lossThen = leftS < then ? 1 : wanted && mean > 0 ? 1 - Math.exp(-then / mean) : 0;
+                double extra = (toIt + itSpot - meSpot) / sprint + Math.max(0, ip.getY() - me.getY()) * com.claudemod.entity.life.Weights.w("trip.up_s", 0.5), save = worth * (lossThen - lossNow);
+                var pick = com.claudemod.entity.life.Decide.choose(g, "trip.detour", "his " + st.getHoverName().getString() + " at " + ip.toShortString() + ", " + (int) toIt + " off, by his way to " + spot.toShortString() + (bm.isEmpty() ? "" : " (" + bm + ")"), true, java.util.List.of(
+                    com.claudemod.entity.life.Decide.Option.of("grab it on the way", extra, "~" + Math.round(extra) + " s more to the pile"), com.claudemod.entity.life.Decide.Option.of("at its own turn", save, "its turn ~" + Math.round(then) + " s off: what a piglin or its clock may take by then")));
+                if (pick != null && pick.name().equals("grab it on the way")) picks.add(new Object[] {u, ip.immutable(), extra, st.getHoverName().getString()}); } }
+        if (picks.isEmpty()) return;
+        picks.sort((p, q) -> Double.compare((double) q[0], (double) p[0])); int n = 0; java.util.List<String> said = new java.util.ArrayList<>(); java.util.Set<BlockPos> at = new java.util.HashSet<>();
+        for (Object[] p : picks) { BlockPos ip = (BlockPos) p[1]; if (n >= com.claudemod.entity.life.Weights.w("trip.detour_max", 4) || !at.add(ip)) continue; g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.GoTo(ip, 1.0)); n++; said.add(p[3] + " at " + ip.toShortString()); } // (queued nearest his way's start first: the last added goes first)
+        java.util.Collections.reverse(said); ClaudeMod.LOGGER.info("[Claude trip] by his way to {}: {} grabbed on the way (ClaudeLife.onTheWay)", spot.toShortString(), String.join(", ", said));
+    }
     /** His run's plan has another pile after the one at {@code spot}: recover_drops back at the front of his queue, run once this one is in hand (the next step in his queue ran between his two piles: blaze_rods sent him for a shield 20 short of his second diamond set; stage 2465). In its own method: runSkill0 is at the JVM's 64 KB. */
     static void nextPileNext(ClaudeEntity g, String dimHere, BlockPos spot) {
+        onTheWay(g, spot);
         var tp = com.claudemod.entity.life.TripPlan.current(g); if (tp == null) return; int i = -1;
         for (int k = 0; k < tp.order().size(); k++) if (tp.order().get(k).dim().equals(dimHere) && tp.order().get(k).at().distSqr(spot) <= 8 * 8) i = k;
         if (i < 0 || i >= tp.order().size() - 1 || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) return;

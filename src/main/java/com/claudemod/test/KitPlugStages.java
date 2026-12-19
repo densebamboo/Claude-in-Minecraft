@@ -64,6 +64,7 @@ final class KitPlugStages {
             case 2707: return st2707(stage, t, c, h, level, mock);
             case 2708: return st2708(stage, t, c, h, level, mock);
             case 2709: return st2709(stage, t, c, h, level, mock);
+            case 2712: return st2712(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1706,40 +1707,62 @@ final class KitPlugStages {
         return true;
     }
     private static int s2708T, s2708Out; private static BlockPos s2708Hole;
-    /** Stage 2709 (rehearsals s1-dd23 and s1-8b87 on dd239e24 and 8b87fe65: out of #8, pile 89, 51, 47 in a crimson forest with its diamond set lying, a piglin he never saw or heard took its diamond leggings 75 s into its clock while he went to his other pile first; 2637's clock prices only piglins he knows of). Two piles of his out of his portal with time on both, each a diamond set: B in a crimson forest 40 east, C in a warped forest (no piglins spawn there) 30 south in his view. His plan prices B's piglin risk from what he knows (its biome, its armor on record, the time till he's there), none on C; B first. (The order alone: on main this harness's legs already sent him to B first; the live order C first came from C's 115 s clock, which this price doesn't overturn: see the report of 12-19.) */
+    /** Stage 2709 (rehearsals s1-dd23 and s1-8b87 on dd239e24 and 8b87fe65: out of #8 at 58, 35, -34, his run to 110, 37, 73 first (115 s on its clock), 89, 51, 47 after it (295 s), both in a crimson forest; on his way he passed 8 off and 6 under 89's diamond leggings at 79, 41, 42, a piglin wore them 75 s into its clock, his turn for them ~120 s on). The live geometry from his portal: both piles filed in a crimson forest (the biome on the record, priced from anywhere), his run to 110 asked: the leggings by his way are grabbed on the way, the detour priced against their piglin risk till their own turn. */
     private static boolean st2709(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-        BlockPos o = new BlockPos(17200, 64, 10200), b = o.offset(40, 0, 0), cc = o.offset(0, 0, 30); // (C in his view out of the portal, B off to the side)
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); s2709Say = ""; }
-        if (t[0] < 12 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, b, cc}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
+        BlockPos o = new BlockPos(17200, 64, 10200), b = o.offset(31, 16, 81), legsAt = o.offset(21, 6, 76), cc = o.offset(52, 2, 107); // (as live from #8: 89's spot 16 up the pillar he died on, its leggings fallen to a ledge 6 up, 110 2 up)
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; com.claudemod.entity.life.DeathLog.reset(c); s2709Say = ""; s2709First = ""; }
+        if (t[0] < 12 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {o, b, cc, legsAt}) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q);
         if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
         if (t[0] == 6) {
-            for (int x = -6; x <= 46; x++) for (int z = -6; z <= 36; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); } // (open ground from his portal to both piles)
+            for (int x = -4; x <= 58; x++) for (int z = -4; z <= 112; z++) { nl.setBlock(o.offset(x, -1, z), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 20; y++) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); }
+            for (int y = 0; y <= 15; y++) nl.setBlock(b.atY(o.getY() + y), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 5; y++) nl.setBlock(legsAt.atY(o.getY() + y), Blocks.NETHERRACK.defaultBlockState(), 2); for (int y = 0; y <= 1; y++) nl.setBlock(cc.atY(o.getY() + y), Blocks.NETHERRACK.defaultBlockState(), 2);
             var src = level.getServer().createCommandSourceStack().withSuppressedOutput().withLevel(nl);
-            level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (b.getX() - 6) + " " + (b.getY() - 2) + " " + (b.getZ() - 6) + " " + (b.getX() + 6) + " " + (b.getY() + 4) + " " + (b.getZ() + 6) + " minecraft:crimson_forest"); // (B as live: a crimson forest)
-            level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (cc.getX() - 6) + " " + (cc.getY() - 2) + " " + (cc.getZ() - 6) + " " + (cc.getX() + 6) + " " + (cc.getY() + 4) + " " + (cc.getZ() + 6) + " minecraft:warped_forest"); // (C where piglins don't spawn)
-            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(80), e -> !(e instanceof ServerPlayer))) e.discard();
+            for (BlockPos q : new BlockPos[] {b, cc, legsAt}) level.getServer().getCommands().performPrefixedCommand(src, "fillbiome " + (q.getX() - 6) + " " + (q.getY() - 4) + " " + (q.getZ() - 6) + " " + (q.getX() + 6) + " " + (q.getY() + 4) + " " + (q.getZ() + 6) + " minecraft:crimson_forest"); // (both piles in a crimson forest, as live)
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(140), e -> !(e instanceof ServerPlayer))) e.discard();
             c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no");
-            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 57)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 57)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
         }
         if (t[0] == 10) {
             java.util.List<net.minecraft.world.entity.item.ItemEntity> bi = new java.util.ArrayList<>(), ci = new java.util.ArrayList<>();
-            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.ROTTEN_FLESH, 64)}) bi.add(s2709Item(nl, b, it, 250));
-            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.SPRUCE_STAIRS, 64), new ItemStack(Items.TORCH, 17)}) ci.add(s2709Item(nl, cc, it, 250));
-            com.claudemod.entity.life.DeathLog.died(c, nl, b, bi); com.claudemod.entity.life.DeathLog.died(c, nl, cc, ci);
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.ROTTEN_FLESH, 64)}) bi.add(s2709Item(nl, b, it, 295));
+            bi.add(s2709Item(nl, legsAt, new ItemStack(Items.DIAMOND_LEGGINGS), 295));
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.GOLDEN_BOOTS), new ItemStack(Items.SPRUCE_STAIRS, 64), new ItemStack(Items.TORCH, 17)}) ci.add(s2709Item(nl, cc, it, 115));
+            com.claudemod.entity.life.DeathLog.died(c, nl, b, bi); com.claudemod.entity.life.DeathLog.died(c, nl, cc, ci); // (89 on record first, 110 after it, as his death list had them)
         }
-        if (t[0] == 16) {
-            var plan = com.claudemod.entity.life.TripPlan.best(c, nl, "the_nether", c.blockPosition(), com.claudemod.entity.life.TripPlan.piles(c, nl));
-            s2709Say = plan.table(); String first = plan.order().isEmpty() ? "none" : plan.order().get(0).at().toShortString();
-            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(80))) e.discard(); com.claudemod.entity.life.DeathLog.reset(c);
+        if (t[0] == 16) { // his run to 110 first, as live
+            s2709Say = String.valueOf(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", cc.getX() + " " + cc.getY() + " " + cc.getZ() + " nether", 1));
+            java.util.List<BlockPos> walks = c.tasks.stream().filter(x -> x instanceof Task.GoTo).map(x -> ((Task.GoTo) x).pos()).toList(); int toC = -1, toLegs = -1; for (int k = 0; k < walks.size(); k++) { if (toC < 0 && walks.get(k).distSqr(cc) <= 4 * 4) toC = k; if (toLegs < 0 && walks.get(k).distSqr(legsAt) <= 3 * 3) toLegs = k; }
+            var go = walks.isEmpty() ? null : walks.get(0); s2709First = go == null ? "none" : go.toShortString() + " (" + (int) Math.sqrt(go.distSqr(legsAt)) + " off the leggings, " + (int) Math.sqrt(go.distSqr(b)) + " off 89's spot)";
+            boolean near = toLegs >= 0 && (toC < 0 || toLegs < toC); String q = c.tasks.stream().limit(8).toList().toString();
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(140))) e.discard(); com.claudemod.entity.life.DeathLog.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
             c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); BlockPos back = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f);
-            boolean priced = s2709Say.contains("crimson forest piglins roam") && !s2709Say.matches("(?s).*warped.*piglins roam.*");
-            check(priced, "his pile in a crimson forest with a diamond set lying: its piglin risk not in his plan's price (live: B's leggings on a piglin 75 s into its clock, a piglin he never saw); " + s2709Say.replace('\n', ' '));
-            check(first.equals(b.toShortString()), "his pile in a crimson forest with a diamond set lying, the other in a warped forest: the plan goes to " + first + " first (" + s2709Say.replace('\n', ' ') + ")");
-            pass(stage, t, "the crimson forest's pile first, its piglin risk priced: " + s2709Say.replace('\n', ' '));
+            check(near, "his run to 110 with 89's diamond leggings 14 off his way in a crimson forest, 295 s on their clock, his turn for them ~2 min off: no walk to the leggings before 110 (first walk " + s2709First + "); \"" + s2709Say + "\" " + q);
+            pass(stage, t, "the leggings grabbed on the way: first walk to " + s2709First + "; \"" + s2709Say + "\"");
         }
         return true;
     }
+    private static String s2709First = "";
     private static String s2709Say = "";
     private static net.minecraft.world.entity.item.ItemEntity s2709Item(ServerLevel nl, BlockPos at, ItemStack it, int leftS) { var e = new net.minecraft.world.entity.item.ItemEntity(nl, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, it); e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(400); nl.addFreshEntity(e); e.lifespan = e.getAge() + leftS * 20; return e; }
+    /** Stage 2712 (29 rehearsal legs 110, 37, 73 -> 89, 51, 47, 12-14..12-19, TripPlan.measured: planned from the overworld with the Nether unloaded "65 s" for the 36 blocks, walked in 24-117 s, median 42; each run's first leg across worlds raised the Nether's ground factor 1.00 -> 1.05-1.38 off the overworld's night and fights; a 0 s leg read twice dropped the trail factor 1.10 -> 0.49). That leg in unloaded Nether ground priced near what it took; a leg across worlds and a 0 s leg measured: no factor moved. */
+    private static boolean st2712(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.TripPlan.forgetCalibForTest(c); }
+        if (t[0] == 5) {
+            BlockPos a = new BlockPos(900110, 37, 900073), bb = a.offset(-21, 14, -26); // (the live leg's shape, in Nether ground nobody has loaded)
+            var l = com.claudemod.entity.life.TripPlan.leg(c, "the_nether", a, "the_nether", bb); double est = l == null ? -1 : l.s(), dig = com.claudemod.entity.nav.NetherRoute.priceS(c, a, bb); /* (NetherRoute's dig estimate for it: 65 s for him live, his records' off-road pace) */
+            double fg0, fg1, ft0, ft1;
+            try { var f = com.claudemod.entity.life.TripPlan.class.getDeclaredMethod("f", ClaudeEntity.class, String.class); f.setAccessible(true);
+                var stop = new com.claudemod.entity.life.TripPlan.Stop("C", "the_nether", bb, 100, -1, false, 4, null);
+                fg0 = (double) f.invoke(null, c, "ground.the_nether"); com.claudemod.entity.life.TripPlan.measured(c, 1, stop, new com.claudemod.entity.life.TripPlan.Leg(673, 528, 1010, 100, 300, 4, "across worlds", java.util.List.of()), 1977); fg1 = (double) f.invoke(null, c, "ground.the_nether");
+                ft0 = (double) f.invoke(null, c, "trail"); com.claudemod.entity.life.TripPlan.measured(c, 1, stop, new com.claudemod.entity.life.TripPlan.Leg(0.6, 0.6, 0.6, 0.6, 0, 0, "nothing", java.util.List.of()), 0.0); ft1 = (double) f.invoke(null, c, "trail");
+            } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            com.claudemod.entity.life.TripPlan.forgetCalibForTest(c);
+            check(Math.abs(est / dig - 0.65) <= 0.08, "the live leg's shape in unloaded Nether ground priced " + Math.round(est) + " s against its dig estimate " + Math.round(dig) + " s (" + (l == null ? "-" : l.how()) + "); his 29 such legs took 0.65 of it (65 s planned, median 42 walked)");
+            check(Math.abs(fg1 - fg0) < 1e-9, "a leg across worlds (its time the overworld's too) moved the Nether's ground factor " + fg0 + " -> " + fg1);
+            check(Math.abs(ft1 - ft0) < 1e-9, "a leg of nothing (0.6 s planned, 0 s taken) moved the trail factor " + ft0 + " -> " + ft1);
+            pass(stage, t, "the leg priced " + Math.round(est) + " s (" + l.how() + "); no factor moved by a leg across worlds or a leg of nothing");
+        }
+        return true;
+    }
 }

@@ -34,6 +34,7 @@ public final class DeathLog {
         public final String dim; public final BlockPos at; public final long time; public String what; // (what fell, less what was lost off it since: onLeave)
         public String took = "", lost = ""; // (off it this session: what he picked up, what left the world unpicked; the line says both, stage 2598)
         public String byMob = ""; public UUID holder; public final java.util.LinkedHashSet<UUID> holders = new java.util.LinkedHashSet<>(); public final java.util.Map<UUID, Long> leftAt = new java.util.HashMap<>(); /* (leftAt: a holder left by price, the game time: priced again after recover.holder_again_s, never written off for good: shut in when he priced it, "fight it now ~2265 s", and it stood for good; batch run of stage 2636) */ /* (every mob that took something off it: two piglins, the leggings on one and the furnace in the other's hand, and only the last on record; rehearsal s1-ae67 19:51-19:54, stage 2697) */ public BlockPos holderAt; public String holderKind; long settledT = -1000, pickT = -1000; BlockPos pickAt; /* (pickAt: where that item lay: the mob that puts it on there took it, however far the pile has spread; stage 2667) */ // (off it to a mob: what, which mob, where last; settledT: when its line was last settled, onEquip re-settles one the 5 s check settled between a mob's pickup and its putting it on; pickT: the last item picked up off it; stage 2636)
+        public String biome = ""; // (where he died, as his F3 showed it: the piglin risk of the pile priced from anywhere; stage 2709)
         public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; public boolean checked; String repriceKey; /* (checked: its threat columns came through knownAt, filed or seen since; repriceKey: the inputs an abandoned pile was last priced at, DeathLog.reprice) */ /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
         public boolean pending() { return status.equals("pending"); }
@@ -43,19 +44,26 @@ public final class DeathLog {
         public double runWorthS(ClaudeEntity g) { return com.claudemod.director.ClaudeLife.carryWorthStacks(g, stacksOf(what)) * Weights.w("recovery.trip_s_per_point", 3); }
         /** A frozen pile in the other world (its clock stopped while he's away): worth its run when what fell beats the walk there and back; the hits waiting at it are the run's prep (Decide.runKit), not priced through the armor he respawned in. Live 02:19:57 12-06: naked at the world spawn, his diamond pick, diamond leggings and iron kit 25 off his Nether portal read "~5923 s there and back", and the run's prep was never asked; stage 1925. */
         public boolean worthWalk(ClaudeEntity g) { return worthS(what) > tripS(g, dim, at) - pileS(g, dim, at) + spawnerBlazesS(g, dim, at); } /* (the spawner's blazes stay in: from the overworld pile 18 by the blaze spawner read "~10 s from his portal", he crossed into the fortress exit and only there priced it "~28901 s" and left it; rehearsal 12:57 12-08, stage 1961) */
-        String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit + "\t" + dayGone + "\t" + (checked ? 1 : 0); }
+        String line() { return dim + "\t" + at.getX() + "\t" + at.getY() + "\t" + at.getZ() + "\t" + time + "\t" + status + "\t" + loadedTicks + "\t" + what + "\t" + threat + "\t" + creepers + "\t" + hit + "\t" + dayGone + "\t" + (checked ? 1 : 0) + "\t" + biome; }
     }
 
     private static Map<UUID, List<Death>> all; // (static, lazy: fields added live start null)
 
     private static Path file(ClaudeEntity g) { return g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("deaths-" + g.getUUID() + ".tsv"); }
 
+    /** The biome where he died: on his record; a death filed before it was kept, read off the land there when loaded, else the world's own biome map at that spot (he saw it as he fell); kept on the record. "" unread. */
+    public static String biomeOf(ClaudeEntity g, Death d) {
+        if (!d.biome.isEmpty() || g.getServer() == null) return d.biome;
+        var lv = g.getServer().getLevel(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.withDefaultNamespace(d.dim))); if (lv == null) return "";
+        var b = lv.isLoaded(d.at) ? lv.getBiome(d.at) : lv.getChunkSource().getGenerator().getBiomeSource().getNoiseBiome(net.minecraft.core.QuartPos.fromBlock(d.at.getX()), net.minecraft.core.QuartPos.fromBlock(d.at.getY()), net.minecraft.core.QuartPos.fromBlock(d.at.getZ()), lv.getChunkSource().randomState().sampler());
+        d.biome = b.unwrapKey().map(k -> k.location().getPath()).orElse(""); if (!d.biome.isEmpty()) save(g); return d.biome;
+    }
     public static List<Death> of(ClaudeEntity g) {
         if (all == null) all = new HashMap<>();
         return all.computeIfAbsent(g.getUUID(), k -> {
             List<Death> l = new ArrayList<>();
             try { Path f = file(g); if (Files.exists(f)) for (String s : Files.readAllLines(f, StandardCharsets.UTF_8)) { String[] p = s.split("\t", -1); if (p.length >= 8) try { Death d0 =
-                new Death(p[0], new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])), Long.parseLong(p[4]), p[7], p[5], Integer.parseInt(p[6])); if (p.length >= 9) d0.threat = Integer.parseInt(p[8].trim()); if (p.length >= 10) d0.creepers = Integer.parseInt(p[9].trim()); if (p.length >= 11) d0.hit = Double.parseDouble(p[10].trim()); if (p.length >= 12) d0.dayGone = Integer.parseInt(p[11].trim()); if (p.length >= 13) d0.checked = p[12].trim().equals("1"); l.add(d0); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude deaths] a line of his death list unread ({}), the rest kept: {}", e.toString(), s.length() > 200 ? s.substring(0, 200) : s); } } } /* (every column: fix153 wrote a 12th, the 11-way split glued it to the 11th and the whole list was lost at each load, live 03:08 12-08; stage 1951) */
+                new Death(p[0], new BlockPos(Integer.parseInt(p[1]), Integer.parseInt(p[2]), Integer.parseInt(p[3])), Long.parseLong(p[4]), p[7], p[5], Integer.parseInt(p[6])); if (p.length >= 9) d0.threat = Integer.parseInt(p[8].trim()); if (p.length >= 10) d0.creepers = Integer.parseInt(p[9].trim()); if (p.length >= 11) d0.hit = Double.parseDouble(p[10].trim()); if (p.length >= 12) d0.dayGone = Integer.parseInt(p[11].trim()); if (p.length >= 13) d0.checked = p[12].trim().equals("1"); if (p.length >= 14) d0.biome = p[13].trim(); l.add(d0); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude deaths] a line of his death list unread ({}), the rest kept: {}", e.toString(), s.length() > 200 ? s.substring(0, 200) : s); } } } /* (every column: fix153 wrote a 12th, the 11-way split glued it to the 11th and the whole list was lost at each load, live 03:08 12-08; stage 1951) */
             catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude deaths] couldn't read his death list: {}", e.toString()); }
             if (l.isEmpty()) for (String[] s : com.claudemod.director.ClaudeLife.deathKitsOf(g.getUUID())) { // (first run, live: the deaths he remembers already; newest first in, so oldest first out)
                 var m = java.util.regex.Pattern.compile(" in (\\w+) at (-?\\d+), (-?\\d+), (-?\\d+)[^;]*; (.*)").matcher(s[1]);
@@ -77,6 +85,7 @@ public final class DeathLog {
         List<Death> l = of(g);
         boolean burnt = level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(at.above()).is(net.minecraft.tags.FluidTags.LAVA); // items in lava burn at once (Day to Day 11-05: after his 13:28 death in a lava sea he planned a trip back for a pile that was ash)
         Death nd = new Death(level.dimension().location().getPath(), at.immutable(), level.getGameTime(), sb.toString(), burnt ? "gone (burnt: he died in lava)" : "pending", 0);
+        nd.biome = level.getBiome(at).unwrapKey().map(k -> k.location().getPath()).orElse(""); // (his F3 where he fell)
         int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.hit = hitAt(g, at, true); nd.checked = true; l.add(nd);
         while (l.size() > 20) l.remove(0); // ponytail: the last 20 deaths
         save(g);

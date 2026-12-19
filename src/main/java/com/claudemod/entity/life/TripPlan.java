@@ -42,7 +42,7 @@ public final class TripPlan {
 
     private static Map<String, double[]> calib; // kind -> {factor, legs measured}
     private static java.nio.file.Path calibFile(ClaudeEntity g) { return g.getServer() == null ? null : g.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve("trip-calib-" + g.getUUID() + ".tsv"); }
-    static double f(ClaudeEntity g, String kind) { load(g); double[] c = calib.get(kind); return c == null ? 1.0 : c[0]; }
+    static double f(ClaudeEntity g, String kind) { load(g); double[] c = calib.get(kind); return c == null ? 1.0 : c[0]; } // (his seen route's Nether pace stays at 1 till his own legs move it: the 29 rehearsal legs 110 -> 89 took 1.46 of it, but each counted his pickup at 110 in it, and a road leg read true, stage 2561)
     static int measuredLegs(ClaudeEntity g, String kind) { load(g); double[] c = calib.get(kind); return c == null ? 0 : (int) c[1]; }
     private static void load(ClaudeEntity g) {
         if (calib != null) return; calib = new HashMap<>();
@@ -60,7 +60,7 @@ public final class TripPlan {
     /** The ground he hasn't walked, raw s: the Nether as NetherRoute prices it off his records (h x off-road, his highways); the overworld as a sprint with its detours, climbs and drops. */
     static double groundS(ClaudeEntity g, String dim, BlockPos a, BlockPos b) {
         if (a.equals(b)) return 0;
-        if (PortalMap.NETHER.equals(dim)) { double[] r = seenS(g, a, b); double hw = r == null ? 0 : com.claudemod.entity.nav.NetherRoute.highwayS(g, a, b); if (r != null) groundHow = hw < r[0] ? ", a road of his" : r[1] > 0 ? ", his route over what he has seen, the rest dug" : ", his route over what he has seen"; return r == null ? com.claudemod.entity.nav.NetherRoute.priceS(g, a, b) : Math.min(r[0], hw); } // (his own route over the land he has seen, or a road of his if quicker; the straight line x the dig estimate only where his search finds nothing)
+        if (PortalMap.NETHER.equals(dim)) { double[] r = seenS(g, a, b); double hw = r == null ? 0 : com.claudemod.entity.nav.NetherRoute.highwayS(g, a, b); if (r != null) groundHow = hw < r[0] ? ", a road of his" : r[1] > 0 ? ", his route over what he has seen, the rest dug" : ", his route over what he has seen"; if (r == null) groundHow = ", the straight line by his dig estimate"; return r == null ? com.claudemod.entity.nav.NetherRoute.priceS(g, a, b) * w("trip.nether_unseen_x", 0.65) / f(g, "ground." + PortalMap.NETHER) : Math.min(r[0], hw); } /* (land not loaded: NetherRoute's dig estimate ran 1.54 times what those legs took, "65 s" planned from the overworld for 36 blocks walked in 24-117 s, median 42, 29 rehearsals: its own measured factor, not the seen route's) */ // (his own route over the land he has seen, or a road of his if quicker; the straight line x the dig estimate only where his search finds nothing)
         double dx = Math.abs(a.getX() - b.getX()), dz = Math.abs(a.getZ() - b.getZ()), dy = b.getY() - a.getY();
         double s = (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * w("trip.ow_detour", 1.0) / Decide.sprint() + Math.max(0, dy) * w("trip.up_s", 0.5) + Math.max(0, -dy) * w("trip.ow_down_s", 0.6); // (the grid's way, as NetherRoute's h: no detour guessed, his own legs teach it the ground's)
         return s;
@@ -246,8 +246,7 @@ public final class TripPlan {
     /** A pile of his in the Nether where piglins spawn, as he knows it (its biome, F3, where he died; its gold and armor on record): {the rate a second one finds and takes it, the worth of what it takes, the biome}. Null: none. Piglins spawn in crimson forests and nether wastes and take gold and armor better than they wear. shortcut: one rate per biome (tunables pile.piglin_crimson_s 120, pile.piglin_wastes_s 400, live 2 of 3 rehearsals' crimson piles lost a piece in 75-150 s); a bastion near it ought to count more. */
     static double[] piglinRisk(ClaudeEntity g, Stop s) {
         if (!(s.key() instanceof DeathLog.Death d) || !"the_nether".equals(d.dim) || g.getServer() == null) return null;
-        ServerLevel nl = g.getServer().getLevel(net.minecraft.world.level.Level.NETHER); if (nl == null || !nl.isLoaded(d.at)) return null; // (an unloaded pile's biome: unread, no price; it won't age till loaded either)
-        String b = nl.getBiome(d.at).unwrapKey().map(k -> k.location().getPath()).orElse("");
+        String b = DeathLog.biomeOf(g, d); // (where he died, on his record: priced from the overworld too)
         double mean = b.equals("crimson_forest") ? w("pile.piglin_crimson_s", 120) : b.equals("nether_wastes") ? w("pile.piglin_wastes_s", 400) : 0; if (mean <= 0) return null;
         double at = 0; for (String part : d.what.split(", ")) { String[] p = part.split(" "); if (p[0].isBlank()) continue; var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(p[0])); var st = new net.minecraft.world.item.ItemStack(it);
             if (!(it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.CrossbowItem || st.is(net.minecraft.tags.ItemTags.PIGLIN_LOVED))) continue;
@@ -346,6 +345,7 @@ public final class TripPlan {
     /** One leg's time against its estimate: logged, and each kind's factor moved toward what it took (its share of the leg, damped). */
     public static void measured(ClaudeEntity g, int n, Stop s, Leg l, double took) {
         load(g); double est = l.s(), r = Math.max(0.2, Math.min(5, took / Math.max(0.5, est - l.crossS())));
+        if (l.crossS() > 0 || est < w("trip.learn_min_s", 3)) { ClaudeMod.LOGGER.info("[Claude trip] leg {} -> {} {}: estimated {} s, took {} s: not learned from ({}) (TripPlan.measured)", n, s.name(), s.at().toShortString(), (int) Math.round(est), String.format("%.1f", took), l.crossS() > 0 ? "it crosses worlds: its time is the other world's walk, waits and fights too, never this world's ground" : "a leg of nothing: its arrival read twice"); return; } // (29 rehearsals: each run's first leg, overworld to Nether, raised the Nether's ground factor 1.00 -> 1.05-1.38 off the overworld's night and fights; a 0 s leg dropped the trail factor 1.10 -> 0.49)
         double fT = f(g, "trail"), fG = f(g, "ground." + s.dim()), partT = l.trailRaw() * fT, partG = l.groundRaw() * fG, sum = Math.max(1e-6, partT + partG);
         StringBuilder moved = new StringBuilder();
         for (Object[] kv : new Object[][] {{"trail", partT / sum}, {"ground." + s.dim(), partG / sum}}) { String k = (String) kv[0]; double share = (double) kv[1]; if (share < 0.05) continue;

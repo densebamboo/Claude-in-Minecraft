@@ -50,6 +50,7 @@ final class PathStages {
             case 2713: return st2713(stage, t, c, h, level, mock);
             case 2716: return st2716(stage, t, c, h, level, mock);
             case 2723: return st2723(stage, t, c, h, level, mock);
+            case 2725: return st2725(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1084,6 +1085,25 @@ final class PathStages {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -3, -14), o.offset(30, 9, 14))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(s2723Rack >= 10, "the herd met with planks only, no netherrack gathered for his towers: " + how);
         check(dead == 4, "the hunt: " + how); /* (his lowest is the knock off his tower's top, open: stage 2713 after 2694) */
+        pass(stage, t, how); return true;
+    }
+    private static int s2725T = -1;
+    /** Stage 2725 (rehearsal s1-b0e6 on b0e6b517, 06:10:15-21: his Bore "on level at y 20 till there's ground" bridged through a flooded cave, then dropped; idle on his bridge block at 580, 19, -243 in flowing water, "walk none, next node none, move goal none", the current carried him off its end, 9-10 down, 20 -> 10, a zombie crowd below). A 1-wide cobblestone bridge over a 10-deep pit, water running over it from a source at its end, him standing still on it: he stays on it. */
+    static boolean st2725(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(68400, 100, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2725T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -12, -7), o.offset(7, 4, 7))) level.setBlock(q, (q.getY() == o.getY() - 12 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);
+            for (int x = -3; x <= 3; x++) level.setBlock(o.offset(x, -1, 0), Blocks.COBBLESTONE.defaultBlockState(), 3);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() - 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] == 30) { level.setBlock(o.offset(-1, 0, -1), Blocks.STONE.defaultBlockState(), 3); level.setBlock(o.offset(-1, 0, 0), Blocks.WATER.defaultBlockState(), 3); s2725T = t[0]; return true; } /* (water in his own cell, a wall on its north: it runs off the bridge's south side, its current through him; water spreads to its nearest drop, a source at the bridge's end only fell off there) */
+        if (s2725T < 0) return true;
+        boolean on = c.getY() >= o.getY() - 0.3 && Math.abs(c.getZ() - (o.getZ() + 0.5)) <= 0.8 && Math.abs(c.getX() - o.getX()) <= 3.8;
+        if (on && t[0] - s2725T < 20 * 8) return true;
+        String how = String.format("%.1f s in the water, him at %.2f, %.2f, %.2f (the bridge at y %d, z %d, x %d..%d), health %.1f, sneaking %s", (t[0] - s2725T) / 20.0, c.getX(), c.getY(), c.getZ(), o.getY() - 1, o.getZ(), o.getX() - 3, o.getX() + 3, c.getHealth(), c.isShiftKeyDown());
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, -12, -7), o.offset(7, 4, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); c.setShiftKeyDown(false); c.setHealth(20); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(on, "carried off his bridge by its water, standing still on it: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2716T = -1;

@@ -81,6 +81,9 @@ public final class Controls {
         return b.toString();
     }
     private static final java.util.Set<java.util.UUID> LIP_SNEAK = new java.util.HashSet<>(); // (the sneak a held lip put on)
+    private static final java.util.Set<java.util.UUID> CURRENT_SNEAK = new java.util.HashSet<>(); // (the sneak the edge-in-a-current guard put on)
+    /** His sneak at an edge in a current is on: the reflexes leave it (in water they took every sneak off, and the current carried him over: stage 2725). */
+    public static boolean edgeSneak(Player p) { return CURRENT_SNEAK.contains(p.getUUID()); }
     private static final java.util.Set<java.util.UUID> MAGMA_SNEAK = new java.util.HashSet<>(); // (the sneak the magma guard put on, taken off once he's off it)
     private static java.util.Map<java.util.UUID, Integer> refused; // when his body last refused the path's own step (2+ up, lava ahead or below) (static: fields added live start null)
     static void refusedStep(Player p) { if (refused == null) refused = new java.util.HashMap<>(); refused.put(p.getUUID(), p.tickCount); if (refusedWhy != null) refusedWhy.remove(p.getUUID()); }
@@ -260,6 +263,11 @@ public final class Controls {
         boolean jumpNow = jump.pressed(); String jumpOff = null; // (which guard took a jump his task asked for: review 52, a tower's jumps gone 30 ticks, no line named the taker)
         Vec3 walk = nav.steer();
         double speed = nav.speed();
+        { boolean edge = false; // standing still beside a drop of 4+ with water or a push moving him: he sneaks, as a player holds shift there (vanilla's edge guard, Player.maybeBackOffFromEdge, holds a sneaking player on the ground against a current: no lift in it). Idle on his Bore's bridge block in flowing water, the current took him off its end, 9-10 down, 20 -> 10: rehearsal s1-b0e6 06:10:21, stage 2725; his lip guards ride on a walk of his own, and not in water
+          if ((walk == null || walk.lengthSqr() < 1e-4) && (p.onGround() || p.isInWater() && !p.level().getBlockState(net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - 0.7, p.getZ())).getCollisionShape(p.level(), net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - 0.7, p.getZ())).isEmpty()) && (p.isInWater() || p.getDeltaMovement().horizontalDistanceSqr() > 4e-4)) { net.minecraft.core.BlockPos f = p.blockPosition(); var l = p.level(); // (bobbing in water over his block counts: sneaking sinks him onto it)
+              for (int dx = -1; dx <= 1 && !edge; dx++) for (int dz = -1; dz <= 1 && !edge; dz++) { if (dx == 0 && dz == 0) continue; net.minecraft.core.BlockPos c = f.offset(dx, 0, dz); if (!l.isLoaded(c) || !l.getBlockState(c).getCollisionShape(l, c).isEmpty()) continue; int d = 0; net.minecraft.core.BlockPos q = c.below(); while (d < 8 && l.getBlockState(q).getCollisionShape(l, q).isEmpty()) { d++; q = q.below(); } edge = d >= 4; } } // (to solid ground, water or not: falling water over a column he lands beside took 10 HP)
+          if (edge && !p.isShiftKeyDown()) { p.setShiftKeyDown(true); CURRENT_SNEAK.add(p.getUUID()); if (p instanceof com.claudemod.entity.ClaudeEntity ce3 && ce3.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude move] standing still at {} by a drop of 4+ with {} on him: sneaking, the edge holds him (Controls.apply)", p.blockPosition().toShortString(), p.isInWater() ? "water" : "a push"); }
+          else if (!edge && CURRENT_SNEAK.remove(p.getUUID()) && p.isShiftKeyDown() && !MAGMA_SNEAK.contains(p.getUUID()) && !LIP_SNEAK.contains(p.getUUID())) p.setShiftKeyDown(false); }
         if (nav.wantsJump()) jumpNow = true;
         if (walk == null) {
             walk = move.steer(); from = "move";
@@ -472,6 +480,7 @@ public final class Controls {
             } // (the path's own jump in water held him afloat too; afloat, his eyes stay out and vanilla never starts the swim: a dip, as a player's sprint at the surface does)
             else if (!mining && !swimOn && (!wading(p) && !((rockOver || roofed && goal != null) && (goal == null || goal.getY() <= p.getBlockY())) || (p.horizontalCollision && goal != null && !(p instanceof com.claudemod.entity.ClaudeEntity ce0 && (ce0.staying || ce0.currentTask instanceof com.claudemod.entity.life.Task.Place))))) jumpNow = true; /* (no air within 16 up is no breath up there either: with his way on at his level or below, no jump held; standing (hunger 5, no swim pose) the held jump floated him a half block over the floor he had to be on to fit under the next roof, the way searched again with every bob, aim flipping, death 83 live 19:44 11-21, stage 1789) */ // Stay on the bottom while mining: automatic swimming adds the airborne mining penalty. (under rock, space only toward a goal above him: up there is no surface, only the roof; a walk with no swim to its end floated him y19 -> y31 into a sealed flooded cave on full air, death 39 live 13:35 11-17, stage 1766)
         }
+        if (jumpNow && CURRENT_SNEAK.contains(p.getUUID()) && !p.isUnderWater()) { jumpNow = false; jumpOff = "held at an edge in a current: no jump that lifts him over it"; } // (vanilla's edge guard holds only a move with no rise in it: the stay-afloat jump at the bridge's edge lifted him and the current took him over, stage 2725)
         p.setJumping(jumpNow);
         if (jump.pressed() && !jumpNow && jumpOff != null) { if (jumpTaken == null) jumpTaken = new java.util.HashMap<>(); jumpTaken.put(p.getUUID(), p.tickCount + "|" + jumpOff); }
     }

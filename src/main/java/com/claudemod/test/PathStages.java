@@ -57,6 +57,7 @@ final class PathStages {
             case 2731: return st2731(stage, t, c, h, level, mock);
             case 2736: return st2736(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
+            case 2738: return st2738(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1234,6 +1235,26 @@ final class PathStages {
         ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -14, -6), o.offset(6, 4, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(priced, "one cell of water 11 down read as a landing he can't miss: " + how);
         check(!off, "walked off his bridge into the drop: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2738 (rehearsal s1-c12f on c12f0854, 09:08:04: on his perch at 105, 61, 49, two blazes 13-19 off shooting him, no food: "no cover: nothing calls for it (no shooter on him, 1 hostile(s) within 14, no phantoms)"). The Nether, his perch, two blazes after him 13 and 19 off, one just hit him: the cover check counts them. */
+    static boolean st2738(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(20000, 64, 11200);
+        if (t[0] == 1 || t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -6, -24), o.offset(24, 10, 24))) nl.setBlock(q, (q.getY() <= o.getY() - 4 || q.getY() == o.getY() + 10 || Math.abs(q.getX() - o.getX()) == 24 || Math.abs(q.getZ() - o.getZ()) == 24 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -4; dy <= -1; dy++) nl.setBlock(o.offset(dx, dy, dz), Blocks.COBBLESTONE.defaultBlockState(), 3); /* (his perch: 3 across, 3 over the netherrack) */
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 4));
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] != 60) return true;
+        java.util.List<net.minecraft.world.entity.monster.Blaze> bs = new java.util.ArrayList<>(); for (int[] d : new int[][] {{-10, -2, 8}, {-12, -2, -15}}) { var b = net.minecraft.world.entity.EntityType.BLAZE.create(nl); b.moveTo(o.getX() + 0.5 + d[0], o.getY() + d[1], o.getZ() + 0.5 + d[2], 0, 0); b.setNoAi(true); b.setPersistenceRequired(); nl.addFreshEntity(b); b.setTarget(c); com.claudemod.entity.life.Perception.felt(c, b); bs.add(b); }
+        c.setLastHurtByMob(bs.get(0)); String why = c.work.digInForTest();
+        String how = "two blazes after him 13 and 19 off, one just hit him, on his perch: " + why;
+        for (var b : bs) b.discard(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -6, -24), o.offset(24, 10, 24))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(!why.contains("no shooter on him"), "the blazes shooting him not counted as shooters by his cover check: " + how);
         pass(stage, t, how); return true;
     }
     private static int s2716T = -1;

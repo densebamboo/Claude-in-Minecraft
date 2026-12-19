@@ -8155,6 +8155,7 @@ public class WorkGoal extends Goal {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] shutting himself in at {} (health {}) (WorkGoal.goShutIn)", say, (int) g.getHealth());
         return true;
     }
+    public String digInForTest() { lastNoCoverWhy = null; boolean d = digInFromArrows(); return d ? "cover queued: " + g.tasks : String.valueOf(lastNoCoverWhy); } // (tests: the cover check's answer here)
     private boolean digInFromArrows() {
         if (leavingByRock()) return noCover("tunnelling out of his cover under the rock: the tunnel is his cover"); // (World 17 05:24 fix: a skeleton heard above walled him in every block of it, 12 times; stage 769)
         coverGap = false;
@@ -8168,8 +8169,8 @@ public class WorkGoal extends Goal {
             digInAt = null;
         }
         var shooters = new java.util.ArrayList<>(com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(24),
-                m -> m.isAlive() && (com.claudemod.entity.goals.WorkGoal.shoots(m)) && (m.getTarget() == g || m.distanceTo(g) < 12 || m.hasLineOfSight(g)))); // (in sight within 24 counts: one 15 off shot him off a bare tower twice) skeletons and pillagers alike (a bare tower against a crossbow killed him)
-        { var shot = g.getLastHurtByMob(); if ((com.claudemod.entity.goals.WorkGoal.shoots(shot)) && shot.isAlive() && g.tickCount - g.getLastHurtByMobTimestamp() < 200 && shot.distanceTo(g) < 32 && !shooters.contains(shot)) shooters.add((net.minecraft.world.entity.monster.Monster) shot); } // what shot him in the last 10 s is a shooter, seen or not, like a player knows (live 18:13 11-04: shot twice, then out of sight: "0 shooter(s)", a bare 3-high dirt tower, shot off it 20 -> 0)
+                m -> m.isAlive() && (com.claudemod.entity.goals.WorkGoal.shoots(m) || m instanceof net.minecraft.world.entity.monster.Blaze) && (m.getTarget() == g || m.distanceTo(g) < 12 || m.hasLineOfSight(g)))); // (a blaze's fireballs too: two of them shooting him read "no cover: nothing calls for it (no shooter on him)", rehearsal s1-c12f 09:08:04; stage 2738) // (in sight within 24 counts: one 15 off shot him off a bare tower twice) skeletons and pillagers alike (a bare tower against a crossbow killed him)
+        { var shot = g.getLastHurtByMob(); if ((com.claudemod.entity.goals.WorkGoal.shoots(shot) || shot instanceof net.minecraft.world.entity.monster.Blaze) && shot.isAlive() && g.tickCount - g.getLastHurtByMobTimestamp() < 200 && shot.distanceTo(g) < 32 && !shooters.contains(shot)) shooters.add((net.minecraft.world.entity.monster.Monster) shot); } // what shot him in the last 10 s is a shooter, seen or not, like a player knows (live 18:13 11-04: shot twice, then out of sight: "0 shooter(s)", a bare 3-high dirt tower, shot off it 20 -> 0)
         int crowd = (int) hostilesNear(14).stream().filter(m -> !pest(m)).count();
         boolean swarmed = ((!armed() || weakKit()) && crowd >= 2) || crowd >= (prepared() ? 4 : 3) // (the combat rule: a crowd is left alone unless he's prepared, iron and food: in iron with a diamond sword and six meals two skeletons and a zombie had him boxed in, live 04:42) a crowd (or two with nothing proper to fight them in): a covered hole or a tower stops them too
                 || (!armed() && crowd >= 1 && !com.claudemod.director.ClaudeLife.dayHere(level)); // unarmed at night with anything on him: running from a zombie as fast as him is how a fresh respawn died twice; two down and a lid

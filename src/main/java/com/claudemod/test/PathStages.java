@@ -51,6 +51,9 @@ final class PathStages {
             case 2716: return st2716(stage, t, c, h, level, mock);
             case 2723: return st2723(stage, t, c, h, level, mock);
             case 2725: return st2725(stage, t, c, h, level, mock);
+            case 2728: return st2728(stage, t, c, h, level, mock);
+            case 2729: return st2729(stage, t, c, h, level, mock);
+            case 2730: return st2730(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1106,6 +1109,64 @@ final class PathStages {
         check(on, "carried off his bridge by its water, standing still on it: " + how);
         pass(stage, t, how); return true;
     }
+    /** Stage 2728 (rehearsal s1-2248 on 224821c5, 07:51:06: ways.out to #7 64 off, "his own way there ~3938 s (78 cells of his trail, ~27 s of it in the caves)" against "a shaft straight up, then over the land ~198 s": the five hostiles he knew within 32 of him priced as on him the whole way, wherever they stood). A tunnel under the rock, his trail along it to the spot 64 off, five zombies he knows of 12 behind him: his own way there priced as the walk and the dark, not their hits. */
+    static boolean st2728(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(69200, 40, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -1; cx <= 5; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -3, -4), o.offset(70, 6, 4))) level.setBlock(q, (q.getZ() == o.getZ() && q.getX() >= o.getX() - 14 && q.getX() <= o.getX() + 66 && q.getY() >= o.getY() && q.getY() <= o.getY() + 1 ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            java.util.List<int[]> rows = new java.util.ArrayList<>(); int k = -2000; for (int x = 0; x <= 64; x++) rows.add(new int[] {k++, o.getX() + x, o.getY(), o.getZ()}); com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][])); return true; }
+        if (t[0] != 60) return true;
+        java.util.List<net.minecraft.world.entity.monster.Zombie> zs = new java.util.ArrayList<>(); for (int i = 0; i < 5; i++) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() - 12 - (i % 2) + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); com.claudemod.entity.life.Perception.felt(c, z); zs.add(z); }
+        String opts = com.claudemod.entity.nav.WaysOut.optsForTest(c, o.offset(64, 0, 0)); var mm = java.util.regex.Pattern.compile("his own way there ([0-9]+) s").matcher(opts); long own = mm.find() ? Long.parseLong(mm.group(1)) : -1;
+        String how = "his trail 64 on through the tunnel, five zombies he knows of 12 behind him: " + opts;
+        for (var z : zs) z.discard(); com.claudemod.entity.nav.Route.forgetTrail(c); ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -3, -4), o.offset(70, 6, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(own >= 0, "setup: no price for his own way there: " + how);
+        check(own < 600, "his own way there priced with the five behind him on him the whole way: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2730 (rehearsal s1-2248 on 224821c5, 07:35-07:37: "64 across ahead takes 66, 0 on him: none in reach; back to the rock at 574, -16, -242 (16 off) for 37 block(s) first", a dark cave of creepers and zombies he knew, crowds of 4-5 on him, 20 -> 9). Dark under a roof, no rock in reach, rock 16 off with four zombies he knows of on it, 0 blocks on him: the trip back to it priced as the cave, not taken. */
+    static boolean st2730(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(70000, 40, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int cx = -2; cx <= 1; cx++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(cx * 16, 0, 0)), 2, o.offset(cx * 16, 0, 0));
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -2, -12), o.offset(14, 5, 12))) { int dx = q.getX() - o.getX(); level.setBlock(q, (q.getY() == o.getY() + 4 || q.getY() >= o.getY() && (Math.abs(q.getZ() - o.getZ()) == 12 || dx == -24 || dx == 14) ? Blocks.STONE : q.getY() == o.getY() - 1 ? (dx >= 1 ? Blocks.AIR : dx <= -15 && dx >= -19 ? Blocks.STONE : Blocks.OAK_PLANKS) : q.getY() < o.getY() - 1 ? (dx >= 1 ? Blocks.AIR : Blocks.OAK_PLANKS) : Blocks.AIR).defaultBlockState(), 2 | 16); } /* (a dark room under a rock roof, walled, its floor planks, a stone patch 16 west, a gap east) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] != 60) return true;
+        java.util.List<net.minecraft.world.entity.monster.Zombie> zs = new java.util.ArrayList<>(); for (int i = 0; i < 4; i++) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() - 16 - i + 0.5, o.getY(), o.getZ() + 0.5 + (i % 2), 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); com.claudemod.entity.life.Perception.felt(c, z); zs.add(z); }
+        var bore = new com.claudemod.entity.life.Task.Bore(o.offset(40, 0, 0), o.getY()); boolean went = c.work.boreStockForTest(bore, 37, net.minecraft.core.Direction.EAST); boolean toRock = c.tasks.stream().anyMatch(x -> x instanceof com.claudemod.entity.life.Task.GoTo gt && gt.pos().getX() <= o.getX() - 12);
+        String how = "four zombies he knows of on the rock 16 off in the dark, 0 blocks on him: " + (went ? "stock queued" : "no stock") + ", queue " + c.tasks + "; " + String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("bore.stock"));
+        for (var z : zs) z.discard(); c.tasks.clear(); ClaudeBodyTest.hEnd(c, level, o); for (BlockPos q : BlockPos.betweenClosed(o.offset(-24, -2, -12), o.offset(14, 5, 12))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(!toRock, "back to the rock among four he knows of in the dark for blocks: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2729 (rehearsal s1-2248 on 224821c5, 07:54:41-07:54:49: "straight up from 585, -4, -237 to the land at y 70", up a crack in a cave three walls and a floor a level, his 57 blocks to 8 in 7 levels, the bore after it out of blocks and back to the rock in a dark cave, stage 2730). His shaft up a crack open west and north for 10 levels, then the rock to the land, nothing about, 32 blocks: the crack's sides left open, a floor a level. */
+    static boolean st2729(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(70400, 40, 58200); int top = o.getY() + 16;
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -3, -8), o.offset(8, 22, 8))) { int dx = q.getX() - o.getX(), dz = q.getZ() - o.getZ(), dy = q.getY() - o.getY(); boolean crack = dy >= 0 && dy <= 9 && (dx == 0 && dz == 0 || dx == -1 && dz == 0 || dx == 0 && dz == -1); level.setBlock(q, (q.getY() > top ? Blocks.AIR : q.getY() == top ? Blocks.GRASS_BLOCK : crack ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2 | 16); } /* (the crack: his column, the one west of it and the one north, 10 high) */
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; return true; }
+        if (t[0] == 40) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Shaft(o, top + 1)); s2729T = t[0]; return true; }
+        if (s2729T < 0) return true;
+        if (c.getY() < top - 1.2 && t[0] - s2729T < 20 * 60) return true;
+        int walls = 0; for (int dy = 0; dy <= 9; dy++) for (BlockPos q : new BlockPos[] {o.offset(-1, dy, 0), o.offset(0, dy, -1)}) if (!level.getBlockState(q).isAir()) walls++;
+        int left = c.getInventory().countItem(Items.COBBLESTONE) + c.getInventory().countItem(Items.STONE) + c.getInventory().countItem(Items.COBBLED_DEEPSLATE);
+        String how = String.format("%.1f s, at %s of %d up, %d of the crack's 20 side cells walled, %d blocks left of 32, doing %s", (t[0] - s2729T) / 20.0, c.blockPosition().subtract(o).toShortString(), top - o.getY(), walls, left, c.currentTask);
+        c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, o); com.claudemod.entity.nav.Route.forgetTrail(c); for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -3, -8), o.offset(8, 22, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(c.getY() >= top - 1.2 || left > 0, "setup: not up in 60 s: " + how);
+        check(walls <= 4, "the crack's open sides walled with nothing about: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static int s2729T = -1;
     private static int s2716T = -1;
     /** Stage 2716 (stage 2713 on 3126e3e6: his tower's 2 crimson planks taken down with a crafting table set down and a wooden axe made on the spot, ~9 planks for 2; equipBestTool makes an axe for any block an axe cuts). Two planks of his tower, 20 more and a diamond pickaxe on him, no axe: down by hand, no axe made, the 22 planks on him after. */
     static boolean st2716(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

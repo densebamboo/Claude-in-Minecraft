@@ -5065,6 +5065,7 @@ public class WorkGoal extends Goal {
         java.util.List<Task> gone = new java.util.ArrayList<>(); BlockPos top = p;
         while (!g.tasks.isEmpty()) { Task h = g.tasks.peekFirst();
             boolean on = h instanceof Task.GoTo go && go.pos().getX() == top.getX() && go.pos().getZ() == top.getZ() && go.pos().getY() == top.getY() + 1;
+            if (gone.isEmpty() && h instanceof Task.Place ps && ps.pos().getY() == p.getY() && ps.pos().distManhattan(p) == 1) { var it = g.tasks.iterator(); it.next(); on = it.hasNext() && it.next() instanceof Task.GoTo go2 && go2.pos().equals(p.above()); } // (its 2-wide side over lava, queued between it and the walk onto it (only then: a lava crossing's row of puts side by side stays, stage 541): hid that walk, which took him off the vines into the lava, rehearsal s1-40f7 14:05:15, stage 2744)
             if (h instanceof Task.Pillar pi && !gone.isEmpty()) { on = true; top = top.above(Math.max(0, pi.steps())); } // (the tower off it: the walks onto its blocks after it go too)
             if (h instanceof Task.Place pl && pl.pos().getX() == top.getX() && pl.pos().getZ() == top.getZ() && pl.pos().getY() == top.getY() + 1) { on = true; top = pl.pos(); }
             if (!on) break; gone.add(g.tasks.pollFirst()); }

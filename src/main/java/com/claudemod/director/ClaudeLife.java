@@ -690,6 +690,12 @@ public final class ClaudeLife {
     /** Where he is (to the block), what he carries, what he's broken: the same stamp twice means nothing happened in between. */
     /** A loop guard ended his run's own step (failed 3 times in a row, round in circles, the watchdog's trip): the run comes back as a priced choice with that failure in it, never dropped by default. Again from here (its way and a portal at his base are asked again as its step runs: ways.out, portal.base), out while nothing has changed since it failed; a wait first, as long again as his waits so far; or without his things, at what they take to get again. What a pick lost is in its next price. True: the run is on (after the wait, when that's the pick). World 21's copy 12-16 17:57:50-18:03: "skipped enter_portal: failed 3 times in a row", "round in circles on recover_drops: stopping that", then gear_up and 5 min of iron ore by the rules; stage 2527. */
     static boolean runBlocked(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
+        { String st0 = g.failCount.getOrDefault("recover_drops", 0) >= 3 ? "recover_drops" : "enter_portal", why0 = g.failReason.getOrDefault(st0, "");
+          if (why0.contains("set aside till morning") && asideTillMorning(g, level) != null) { // (the night's price set the run aside till first light: the night's one answer, then the run; never "again from here" into the same verdict, rehearsal s1-6d7f 12:28:24-12:34:48, 40 in 2 min "round in circles"; stage 2741)
+            g.failCount.remove("recover_drops"); g.failCount.remove("enter_portal");
+            if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
+            if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("shelter")) && !g.holdingNight()) g.skillQueue.addFirst(new Skills.Step("shelter", "", 1));
+            ClaudeMod.LOGGER.info("[Claude life] his run to his pile at {} in {}: set aside till first light by the night's price: the night's answer first (shelter), the run behind it (ClaudeLife.runBlocked)", dn.at.toShortString(), dn.dim); return true; } }
         if (g.work.coverHoldOn()) { String step0 = g.failCount.getOrDefault("recover_drops", 0) >= 3 ? "recover_drops" : "enter_portal", why0 = g.failReason.getOrDefault(step0, "?"); // (blocked from inside his own cover: no wait of the run's ends that, his cover's own choice does. Its hold is on again, its choice asked from in there, the run behind it. "wait ~577 s" walled in up his tower with cover.leave never asked: World 21's copy 12-17 01:43:54; stage 2555)
             ClaudeMod.LOGGER.info("[Claude life] his run to his pile at {} in {}: {} ended by its loop guard from inside his own cover (last \"{}\"): no wait of the run's, his cover's hold is on again and its own choice (cover.leave) opens it; his run goes on from there (ClaudeLife.runBlocked)", dn.at.toShortString(), dn.dim, step0, why0.length() > 120 ? why0.substring(0, 120) : why0);
             g.failCount.remove("recover_drops"); g.failCount.remove("enter_portal"); return true; }
@@ -925,12 +931,54 @@ public final class ClaudeLife {
      */
     /** The nearest free bed (head half, nobody in it, not one they put down) within r of him, at about his height: a village's, a ruin's. */
     /** At night with a bed in reach (his own, or free): sleeping in it priced against cover here till first light, as a player at home sleeps and the night's gone in seconds, never a hole by his own house (the coordinator 12-17; stage 2621). The sleep step queued and said; no bed and him in his yard: into his house till first light (the coordinator: "if there's no bed, the house"; stage 2620); null: neither, or the cover's cheaper. */
+    /** A step of his set aside till first light by the night's price at dusk (Decide.dusk's duskAside), still waiting: the night's answer is his (the shelter step), not the step's own re-ask. Null: none. */
+    static Skills.Step asideTillMorning(ClaudeEntity g, ServerLevel level) {
+        long tod = level.getDayTime() % 24000; if (tod < 11000 || tod >= 23460) return null;
+        java.util.List<Skills.Step> steps = new java.util.ArrayList<>(g.skillQueue); if (g.lastStep != null) steps.add(0, g.lastStep);
+        for (Skills.Step st : steps) { Integer aside = g.attempts.counters.get("duskAside:" + st.skill() + " " + st.target()); if (aside != null && g.tickCount >= aside && g.tickCount - aside < 20 * 660) return st; }
+        return null;
+    }
+    /** The beds he knows of his own in this world, at any distance, the sleep skill's own: his spawn point, his house's and his nooks' beds, his own beds on his stations list. One read where its land is loaded (a bed still, nothing round it that makes it no bed); where it isn't, his record stands. */
+    static java.util.List<BlockPos> knownBeds(ClaudeEntity g, ServerLevel level) {
+        java.util.LinkedHashSet<BlockPos> s = new java.util.LinkedHashSet<>();
+        if (g.getRespawnPosition() != null && g.getRespawnDimension() == level.dimension()) s.add(g.getRespawnPosition().immutable());
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { if (g.house != null) s.add(g.house.bedHead().immutable()); for (var n0 : allNooks(g)) s.add(n0.bedFoot().immutable()); } // (the sleep skill's own beds of his: it walks to the nearest of them)
+        for (BlockPos p : g.myStations) if (!level.isLoaded(p) || level.getBlockState(p).is(BlockTags.BEDS)) s.add(p.immutable());
+        java.util.List<BlockPos> out = new java.util.ArrayList<>(); for (BlockPos p : s) if (!level.isLoaded(p) || level.getBlockState(p).is(BlockTags.BEDS) && bedNoGo(g, level, p) == null) out.add(p);
+        return out;
+    }
+    /** The shelter step past the early game: fit and geared for the night with nothing on him and no step of his set aside till first light, no hole: on with the work; else his house or mine wherever they are, the walk priced (shelterFar). Null: neither, cover here. */
+    static String shelterPastEarly(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        if (!pastEarly(g)) return null;
+        if (pastEarly(g) && com.claudemod.entity.life.Decide.fitForNight(g) && nightGearNo(g, level, g.blockPosition(), false) == null && asideTillMorning(g, level) == null && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m.getTarget() == g).isEmpty()) /* (the work set aside till morning by the night's price is no work to go on with: the night's cover then; stage 2741) */
+            return "done: past the early game (armor " + g.getArmorValue() + "): no hole tonight; a bed if there's one, else on with the work"; // (the user: holes are for the early phases; hunted and hurt, the reflexes still take cover) (the work's own night rule asked too: a diamond pick and no chestplate let the shelter go while the work waited for morning, 4 min stood in the open, live 18:58 11-09, reviews 190259-113, 190746-125; stage 1316)
+        { String far = shelterFar(g, level, st); if (far != null) return far; }
+        return null;
+    }
+    /** At night, past the early game, with no bed and neither his yard nor his mine's mouth about him: his house or his mine wherever they are, the walk there priced as any trip (TripPlan's leg, the night's hits on it), against cover dug here (its dig and the hole it leaves); both wait out the night. Picked: the walk, then this step again there (in by his door, down his mine). Rehearsal s1-6d7f 12:29:58 at 365, 63, -244: his house 24 off and his mine 54 off, past the yard's 12 and the mine's 24, "no hole tonight ... on with the work", and he stood in the open till the stop; stage 2741. */
+    static String shelterFar(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        long tod = level.getDayTime() % 24000; if (!level.dimensionType().natural() || tod < 12542 || tod >= 23460) return null;
+        String dim = com.claudemod.entity.life.PortalMap.dim(level); BlockPos me = g.blockPosition(); java.util.List<Object[]> places = new java.util.ArrayList<>();
+        if (g.house != null) places.add(new Object[] {"my house", g.house.doorCell().relative(g.house.facing, 2)});
+        if (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty()) places.add(new Object[] {"my mine", g.blueprint.entrance});
+        Object[] best = null; double bs = Double.MAX_VALUE; int hk = com.claudemod.entity.life.Decide.hostilesKnown(g);
+        for (Object[] p : places) { BlockPos at = (BlockPos) p[1]; if (me.distSqr(at) <= 6 * 6) continue; var lg = com.claudemod.entity.life.TripPlan.leg(g, dim, me, dim, at); if (lg == null) continue; double s = com.claudemod.entity.life.Decide.walkS(g, level, tod, lg.s(), hk); if (s < bs) { bs = s; best = new Object[] {p[0], at, lg.s()}; } }
+        if (best == null) { nookSay(g, "shelterFar", "[Claude life] the night past the early game: no house or mine of his to walk to (" + places.size() + " place(s) on record" + (places.isEmpty() ? "" : ", none with a walk to it, or he's by it") + "): cover here (ClaudeLife.shelterFar)"); return null; }
+        double here = com.claudemod.entity.life.Weights.w("night.hole_dig_s", 10) + 2 * com.claudemod.entity.life.Weights.w("tidy.litter_s", 15); String name = (String) best[0]; BlockPos to = (BlockPos) best[1];
+        var pk = com.claudemod.entity.life.Decide.choose(g, "night.cover", "past the early game at night, " + Math.round((23460 - tod) / 20.0) + " s to dawn, " + name + " " + (int) Math.sqrt(me.distSqr(to)) + " off", true, List.of(
+            com.claudemod.entity.life.Decide.Option.of("to " + name, bs, "~" + Math.round((double) best[2]) + " s walk to " + to.toShortString() + " at night (" + hk + " hostile(s) known), then in it till first light"),
+            com.claudemod.entity.life.Decide.Option.of("cover dug here", here, "a hole dug here and left in the ground, till first light")));
+        if (pk == null || !pk.name().startsWith("to ")) return null;
+        g.tasks.add(new Task.GoTo(to, 2.0)); g.skillQueue.addFirst(st); return "to " + name + " for the night: ~" + Math.round((double) best[2]) + " s walk to " + to.toShortString() + ", then in it till first light";
+    }
     static String shelterHome(ClaudeEntity g, ServerLevel level) {
-        long tod1 = level.getDayTime() % 24000; BlockPos bed = level.dimensionType().natural() && tod1 >= 12542 && tod1 < 23460 && sleepNotNow(g) == null ? freeBedNear(g, level, (int) com.claudemod.entity.life.Weights.w("night.bed_range", 48)) : null;
+        long tod1 = level.getDayTime() % 24000; boolean night1 = level.dimensionType().natural() && tod1 >= 12542 && tod1 < 23460 && sleepNotNow(g) == null; BlockPos bed = night1 ? freeBedNear(g, level, (int) com.claudemod.entity.life.Weights.w("night.bed_range", 48)) : null;
+        com.claudemod.entity.life.TripPlan.Leg bedLeg = null; String dim1 = com.claudemod.entity.life.PortalMap.dim(level);
+        if (night1) for (BlockPos p : knownBeds(g, level)) { var lg = com.claudemod.entity.life.TripPlan.leg(g, dim1, g.blockPosition(), dim1, p); if (lg != null && (bedLeg == null || lg.s() < bedLeg.s())) { bedLeg = lg; bed = p; } } // (the bed he knows, his spawn or his base's, wherever it is: he knows where it is and how long the walk takes, as any trip; 54 off by his mine read as no bed at all past the 48 a look takes, rehearsal s1-6d7f 12:29:58 at 365, 63, -244; stage 2741)
         double toDawn0 = (23460 - tod1) / 20.0;
         if (bed == null) { BlockPos in = g.house != null && tod1 >= 12542 && tod1 < 23460 ? g.work.houseNight(level) : null; if (in == null) return null; // (no bed: his house, if he's in his yard and gets in by his door)
             g.tasks.add(new Task.GoTo(in, 0.5)); g.tasks.add(new Task.Wait((int) Math.max(20, 20 * toDawn0), false)); return "into my house for the night: in by my door to " + in.toShortString() + ", held till first light (~" + Math.round(toDawn0) + " s), not a hole in my yard"; }
-        double toDawn = (23460 - tod1) / 20.0, bedS = Math.sqrt(bed.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.sleep_s", 5);
+        double toDawn = (23460 - tod1) / 20.0, walk0 = bedLeg != null ? bedLeg.s() : routeDist(g, g.blockPosition(), bed) / com.claudemod.entity.life.Decide.sprint(), bedS = com.claudemod.entity.life.Decide.walkS(g, level, tod1, walk0, com.claudemod.entity.life.Decide.hostilesKnown(g)) + com.claudemod.entity.life.Weights.w("night.sleep_s", 5); // (the walk there at night as any night walk is priced: its time and the hits on it)
         var pk = com.claudemod.entity.life.Decide.choose(g, "night.cover", "a bed at " + bed.toShortString() + " " + (int) Math.sqrt(bed.distSqr(g.blockPosition())) + " off, " + Math.round(toDawn) + " s to dawn", false, List.of(
             com.claudemod.entity.life.Decide.Option.of("sleep in the bed", bedS, "the walk there, then the night slept away"), com.claudemod.entity.life.Decide.Option.of("cover here till first light", toDawn, "the night waited out")));
         if (pk == null || !pk.name().startsWith("sleep")) return null;
@@ -3404,8 +3452,7 @@ public final class ClaudeLife {
                         return "down my mine for the night: " + g.skillQueue.stream().skip(1).findFirst().map(s0 -> s0.skill() + " " + s0.target()).orElse("the next step") + " waits for first light";
                     }
                     return mine; } }
-                if (pastEarly(g) && com.claudemod.entity.life.Decide.fitForNight(g) && nightGearNo(g, level, g.blockPosition(), false) == null && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m.getTarget() == g).isEmpty())
-                    return "done: past the early game (armor " + g.getArmorValue() + "): no hole tonight; a bed if there's one, else on with the work"; // (the user: holes are for the early phases; hunted and hurt, the reflexes still take cover) (the work's own night rule asked too: a diamond pick and no chestplate let the shelter go while the work waited for morning, 4 min stood in the open, live 18:58 11-09, reviews 190259-113, 190746-125; stage 1316)
+                { String pe = shelterPastEarly(g, level, st); if (pe != null) return pe; } // (past the early game: his house or mine wherever they are, else on with the work unless the night's price set it aside; in its own method, runSkill0 is at the JVM's 64 KB; stage 2741)
                 com.claudemod.entity.life.Perception.glance(g); // a look round before choosing the cover (zombies behind him make it a tower, not a hole)
                 if (g.isInWater()) { // in the water no cover can be made: the nearest dry ground first, then cover there (live 18:05 11-04: dusk in open ocean, "no cover right now: in the water" every second, "explore beach" refused at night, and the mobs found him on the shore bare)
                     BlockPos land = null; BlockPos me = g.blockPosition();
@@ -10259,7 +10306,7 @@ public final class ClaudeLife {
         final boolean home = level.dimension() == net.minecraft.world.level.Level.OVERWORLD; // (away from home only his stations are this pass's: his pillars and bridges there are the temp ledger's)
         if (home && !g.pillarBlocks.isEmpty() && !g.busy && !g.planning && g.tasks.isEmpty() && g.skillQueue.isEmpty() && g.currentTask == null && g.getHealth() >= 10 && com.claudemod.director.ClaudeLife.dayHere(level)) { // (by day only: at night the pillar or the lid beside him IS his cover; taking it down right after a relaunch opened his hole, and a spider got him)
             g.pillarBlocks.removeIf(p -> g.distanceToSqr(Vec3.atCenterOf(p)) > 48 * 48 || level.getBlockState(p).isAir());
-            if (!g.pillarBlocks.isEmpty() && g.pillarBlocks.stream().anyMatch(p -> p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY() && !com.claudemod.entity.goals.WorkGoal.walkBlock(g, p)) /* (a bridge or step of his walk under him is no pillar: the take-down spares it, so asking it was a loop; stage 2736) */ && !coverFoe(g, "his pillar under him and the blocks round it")) { // (only a pillar under him: his hole's cover blocks round him are the tidy pass's, and Pillar(-1) did nothing with them, queued again every few ticks)
+            if (!g.pillarBlocks.isEmpty() && g.pillarBlocks.stream().anyMatch(p -> p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY() && !com.claudemod.entity.goals.WorkGoal.walkBlock(g, p)) /* (a bridge or step of his walk under him is no pillar: the take-down spares it, so asking it was a loop; stage 2741) */ && !coverFoe(g, "his pillar under him and the blocks round it")) { // (only a pillar under him: his hole's cover blocks round him are the tidy pass's, and Pillar(-1) did nothing with them, queued again every few ticks)
                 ClaudeMod.LOGGER.info("[Claude life] cleaning up: taking down his pillar ({} blocks)", g.pillarBlocks.size());
                 g.tasks.add(new Task.Pillar(-1));
                 g.tasks.add(new Task.Pickup(80));
@@ -10336,7 +10383,7 @@ public final class ClaudeLife {
         if (home && !g.pillarBlocks.isEmpty() && !(g.currentTask instanceof Task.Pillar) && !g.tasks.contains(new Task.Pillar(-1)) && g.getHealth() >= 10) { // (chores wait while he's hurt: at 2 health he came off his tower to take an old pillar down and a skeleton shot him)
             BlockPos top = g.pillarBlocks.peekFirst();
             if (level.getBlockState(top).canBeReplaced()) g.pillarBlocks.removeIf(q -> level.getBlockState(q).canBeReplaced()); // gone (air, or water flowed in where it stood)
-            else if (g.distanceToSqr(Vec3.atCenterOf(top)) < 12 * 12 && headed.distSqr(top) > 16 * 16 && !com.claudemod.entity.goals.WorkGoal.walkBlock(g, top) /* (a bridge or a step of his walk: not a pillar to take down while he moves on over it, stage 2736) */
+            else if (g.distanceToSqr(Vec3.atCenterOf(top)) < 12 * 12 && headed.distSqr(top) > 16 * 16 && !com.claudemod.entity.goals.WorkGoal.walkBlock(g, top) /* (a bridge or a step of his walk: not a pillar to take down while he moves on over it, stage 2741) */
                     && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12)), m -> m.isAlive()).isEmpty() // (his cover's blocks with mobs about: they wait, as its own teardown has them; out of it and back among them for 5 cobblestone, rehearsed 12-15 12:31:51 and 12:49:08)
                     && !new Task.Break(top).equals(g.currentTask) && !g.tasks.contains(new Task.Break(top)) && !(g.attempts.any.get(top) != null && g.tickCount - g.attempts.any.get(top) < 20 * 300)) { // (already on it: re-queueing it each pass burned the three tries in 2 s and left the block standing)
                 { int n = 0; for (BlockPos q : g.pillarBlocks) if (q.getX() == top.getX() && q.getZ() == top.getZ()) n++; String later = pillarLater(g, level, top, n, Math.max(0, top.getY() - g.getBlockY() - 4)); if (later != null) { g.attempts.any.put(top.immutable(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his pillar at {} stays on his list for now: {} (ClaudeLife.pickUpTempStations)", top.toShortString(), later); return; } }

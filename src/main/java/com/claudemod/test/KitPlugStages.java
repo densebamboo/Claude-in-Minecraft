@@ -71,6 +71,7 @@ final class KitPlugStages {
             case 2727: return st2727(stage, t, c, h, level, mock);
             case 2734: return st2734(stage, t, c, h, level, mock);
             case 2735: return st2735(stage, t, c, h, level, mock);
+            case 2741: return st2741(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1890,7 +1891,10 @@ final class KitPlugStages {
         var dn = com.claudemod.entity.life.DeathLog.of(c).stream().filter(com.claudemod.entity.life.DeathLog.Death::pending).findFirst().orElse(null);
         check(dn != null, "setup: no pile of his pending in the Nether");
         var tr = com.claudemod.entity.life.Decide.runTrip(c, level, dn);
+        var p7 = com.claudemod.entity.life.PortalMap.net(c).portals.get(0); p7.trips.clear(); for (double[] w0 : new double[][] {{152, 15}, {300, 14}}) p7.trips.add(new double[] {w0[0], w0[1], 0, portal.getX() - 180, portal.getY(), portal.getZ()}); // (the same two walks, set off from his house 180 off it, him 40 off it now: s1-6d7f 12:21:31, 52 off #7)
+        var tr2 = com.claudemod.entity.life.Decide.runTrip(c, level, dn);
         com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY);
+        check(tr2.hp() <= 6, "his walks into his portal set off 180 off it, him 40 off it now: the run priced ~" + Math.round(tr2.hp()) + " HP of hits for the 40 left (" + tr2.said() + ")");
         check(tr.hp() >= 13, "his walks into his portal lost 15 and 14 HP: the run to his pile through it priced ~" + Math.round(tr.hp()) + " HP of hits (" + tr.said() + ")");
         pass(stage, t, "the run's hits: " + tr.said()); return true;
     }
@@ -1920,4 +1924,47 @@ final class KitPlugStages {
         check(on == 0, "his way home across the ground where he heard a wither skeleton half a minute ago, no food on him: " + on + " of its points within 10 of it (" + legs + ", " + Math.round(p.seconds()) + " s)");
         pass(stage, t, "round the fortress: " + legs + ", " + Math.round(p.seconds()) + " s"); return true;
     }
+    /** Stage 2741 (rehearsal s1-6d7f 12:28:24-12:34:48 on 6d7f430d: dusk's night price set his run aside till first light; at 365, 63, -244 the shelter step said "done: past the early game (armor 6): no hole tonight; a bed if there's one, else on with the work", no bed of his anywhere, his house 24 off and his mine's mouth 54 off, past the yard's 12 and the mine's 24 the shelter looks; recover_drops "failed: set aside till morning ... shelter till first light", its loop guard, "his run again from here", 40 re-asks in 2 min "round in circles", him stood by the lake in the dark). Night, armor 6, his run set aside till first light: (a) his house 24 out from his door, no bed: the shelter step walks him to his house; (b) his bed, his spawn point, 60 off: to bed; (c) the run's loop guard on that verdict: the night's answer first, the run behind it. */
+    private static boolean st2741(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48800, 140, 40900), me = h.absolutePos(new BlockPos(6, 2, 6)), bed = me.offset(60, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); s2741 = new String[3]; }
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        var run = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
+        java.util.function.Consumer<BlockPos> kit = at -> { c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 17)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); // (armor 6 and his blocks, as live)
+            c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.commandActive = false; c.playerGoal = ""; };
+        Runnable aside = () -> { level.setDayTime(18000); c.lastStep = run; c.attempts.counters.put("duskAside:recover_drops ", c.tickCount); c.tasks.clear(); c.skillQueue.clear(); }; // dusk set his run aside till first light
+        if (t[0] == 10) { // (a) no bed, his house 24 out from his door
+            var hb = HouseStages.s216House(c, level, mock[0], o, "designed"); check(hb != null, "setup: no house"); if (hb == null) return true; s2741Hb = hb;
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60, 30, 60))) m.discard();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -12, -30), o.offset(30, 30, 30))) if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.BedBlock) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); // no bed
+            BlockPos door = hb.doorCell(); var side = hb.facing.getClockWise();
+            for (int k = 2; k <= 27; k++) for (int w = -2; w <= 2; w++) { BlockPos f = door.relative(hb.facing, k).relative(side, w); level.setBlock(f.below(), Blocks.STONE.defaultBlockState(), 2); for (int y = 0; y <= 3; y++) level.setBlock(f.above(y), Blocks.AIR.defaultBlockState(), 2); } // (the ground out from his door, walked)
+            c.myStations.clear(); c.setRespawnPosition(level.dimension(), null, 0f, false, false); kit.accept(door.relative(hb.facing, 24)); return true; }
+        if (t[0] == 14) { aside.run(); s2741[0] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "shelter", "", 1) + " (" + c.skillQueue + " " + c.tasks.stream().limit(3).toList() + ")"; c.house = null; c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; return true; }
+        if (t[0] == 16) { // (b) his bed, his spawn point, 60 off on open ground, no house
+            ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, 0, -4), me.offset(64, 4, 4))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (int x = -2; x <= 64; x++) for (int z = -2; z <= 2; z++) level.setBlock(me.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 2);
+            var bs = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+            level.setBlock(bed.west(), bs.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(bed, bs.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
+            c.setRespawnPosition(level.dimension(), bed.immutable(), 0f, true, false); kit.accept(me); return true; }
+        if (t[0] == 20) { aside.run(); s2741[1] = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "shelter", "", 1) + " (" + c.skillQueue + " " + c.tasks.stream().limit(3).toList() + ")"; c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true;
+            // (c) the run's loop guard on that verdict
+            BlockPos pile = me.offset(400, 0, 0); java.util.List<net.minecraft.world.entity.item.ItemEntity> it = new java.util.ArrayList<>(); it.add(new net.minecraft.world.entity.item.ItemEntity(level, pile.getX(), pile.getY(), pile.getZ(), new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            com.claudemod.entity.life.DeathLog.died(c, level, pile, it); aside.run();
+            c.failCount.put("recover_drops", 3); c.failReason.put("recover_drops", "failed: set aside till morning at dusk, the night's price said so: shelter till first light");
+            String first = "-";
+            try { var dn = com.claudemod.entity.life.DeathLog.of(c).stream().filter(com.claudemod.entity.life.DeathLog.Death::pending).findFirst().orElse(null);
+                var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("runBlocked", ClaudeEntity.class, ServerLevel.class, com.claudemod.entity.life.DeathLog.Death.class); m.setAccessible(true); m.invoke(null, c, level, dn);
+                first = c.skillQueue.isEmpty() ? "none" : c.skillQueue.peekFirst().skill(); } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+            s2741[2] = first + " " + c.skillQueue;
+            c.skillQueue.clear(); c.tasks.clear(); c.dropCurrent = true; c.lastStep = null; c.failCount.clear(); c.failReason.clear(); c.attempts.counters.remove("duskAside:recover_drops "); level.setDayTime(6000);
+            level.setBlock(bed, Blocks.AIR.defaultBlockState(), 3); level.setBlock(bed.west(), Blocks.AIR.defaultBlockState(), 3); c.setRespawnPosition(level.dimension(), null, 0f, false, false); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.DeathLog.reset(c);
+            for (int x = -2; x <= 64; x++) for (int z = -2; z <= 2; z++) if (x < 0 || x > 15 || z < 0 || z > 15) level.setBlock(me.offset(x, -1, z), Blocks.AIR.defaultBlockState(), 2);
+            check(s2741[0].startsWith("to my house"), "(a) night, armor 6, his run set aside till first light, no bed, his house 24 out from his door: the shelter step said \"" + s2741[0] + "\"");
+            check(s2741[1].startsWith("to bed"), "(b) the same, his own bed (his spawn point) 60 off: the shelter step said \"" + s2741[1] + "\"");
+            check(s2741[2].startsWith("shelter"), "(c) his run's loop guard on \"set aside till morning\": the night's answer not first, the queue " + s2741[2]);
+            pass(stage, t, "(a) \"" + s2741[0] + "\"; (b) \"" + s2741[1] + "\"; (c) " + s2741[2]); }
+        return true;
+    }
+    private static String[] s2741 = new String[3]; private static com.claudemod.entity.life.HouseBlueprint s2741Hb;
 }

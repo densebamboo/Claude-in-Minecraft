@@ -246,6 +246,11 @@ public final class BaseYard {
         while (!todo.isEmpty() && cells.size() < 64) { BlockPos q = todo.poll(); if (!level.getBlockState(q).is(Blocks.NETHER_PORTAL) || !cells.add(q)) continue; for (var d : net.minecraft.core.Direction.values()) todo.add(q.relative(d)); }
         List<BlockPos> frame = new ArrayList<>(); for (BlockPos q0 : cells) for (var d : net.minecraft.core.Direction.values()) { BlockPos q = q0.relative(d); if (!cells.contains(q) && !frame.contains(q) && (level.getBlockState(q).is(Blocks.OBSIDIAN) || level.getBlockState(q).is(Blocks.CRYING_OBSIDIAN))) frame.add(q.immutable()); }
         if (frame.size() < 10) { ClaudeMod.LOGGER.info("[Claude life] out of #{} at {}: {} obsidian round its {} portal cell(s), not a frame's 10: it stays (BaseYard.cameOut)", at.id, at.at.toShortString(), frame.size(), cells.size()); framePlans.remove(g.getUUID()); return; }
+        { BlockPos any = cells.iterator().next(); boolean onX = level.getBlockState(any).getValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS) == net.minecraft.core.Direction.Axis.X; // its corners: priced, the obsidian there worth its making again (Day to Day 12-18: "4 more obsidian for later, and nothing of his left standing in the cave"); his own corner block of another kind comes too, stage 2296
+          int lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE, yl = Integer.MAX_VALUE, yh = Integer.MIN_VALUE; for (BlockPos q : cells) { int a0 = onX ? q.getX() : q.getZ(); lo = Math.min(lo, a0); hi = Math.max(hi, a0); yl = Math.min(yl, q.getY()); yh = Math.max(yh, q.getY()); }
+          List<BlockPos> corners = new ArrayList<>(); int obsC = 0; for (int a0 : new int[] {lo - 1, hi + 1}) for (int y : new int[] {yl - 1, yh + 1}) { BlockPos q = onX ? new BlockPos(a0, y, any.getZ()) : new BlockPos(any.getX(), y, a0); BlockState s = level.getBlockState(q); boolean obs = s.is(Blocks.OBSIDIAN) || s.is(Blocks.CRYING_OBSIDIAN); if (obs) { obsC++; corners.add(q.immutable()); } else if (!s.canBeReplaced() && com.claudemod.entity.life.TempLedger.builtCells(g).containsKey(q)) corners.add(q.immutable()); }
+          boolean take = true; if (obsC > 0) { var tk = Decide.Option.of("its corners taken too", obsC * Weights.w("portal.frame_take_s", 9.4), obsC + " obsidian at its corners, with his diamond pick, nothing of his left standing there"); var lv = Decide.Option.of("its corners left", obsC * Weights.w("portal.obsidian_s", 15), obsC + " obsidian made again at lava when he wants it, and his blocks left standing there"); take = Decide.choose(g, "portal.corners", "#" + at.id + "'s frame taken for his base portal", true, List.of(tk, lv)) == tk; }
+          if (take) for (BlockPos q : corners) if (!frame.contains(q)) frame.add(q); }
         frame.sort(Comparator.comparingInt((BlockPos q) -> -q.getY())); PortalMap.crossed(g, level);
         g.tasks.addFirst(new Task.Pickup(200)); for (int i = frame.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Break(frame.get(i))); /* (every block of it picked up: 60 ticks left 2 of 10 lying and build_portal cast a frame at its lava with 8, stage 2258) */
         g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home"));
@@ -707,11 +712,17 @@ public final class BaseYard {
     /** His yard's fill is after dirt (a fetch of it set going, or a put of it queued): dirt on the ground is no junk to him now (rehearsal s2-ea95 12-17: his bridge's dirt left lying as junk while he went to his chest for more). */
     public static boolean wantsDirt(ClaudeEntity g) { return g.tickCount < wantDirt.getOrDefault(g.getUUID(), -1) || g.tasks.stream().anyMatch(k -> k instanceof Task.Place p && p.item() == Items.DIRT); }
     /** p is at his grass yard's face (open over it, 12 round his house), the ground by it of the dirt kind (grass, dirt, snowy grass): it takes dirt, never a filler (rehearsal s2-ea95 12-17, 396, 67, -249: cobblestone at the face of his grass yard, his last dirt gone into his way's steps). */
+    /** p is his grass yard's face at the yard's own level: dirtFace, and the yard's ground within 2 of it at this level open to the sky (a hole's lower cells, their dirt walls covered, take his filler: stage 2250). */
+    public static boolean yardFace(ClaudeEntity g, Level level, BlockPos p) {
+        if (!dirtFace(g, level, p)) return false;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { if (dx == 0 && dz == 0) continue; BlockPos q = p.offset(dx, 0, dz); if (level.getBlockState(q).is(BlockTags.DIRT) && level.canSeeSky(q.above())) return true; }
+        return false;
+    }
     public static boolean dirtFace(ClaudeEntity g, Level level, BlockPos p) {
         var h = g.house; boolean yard = h != null && h.offBox(p) <= 12 && !h.touches(p); // (or his base's ground by his mine's door: stage 2250)
         if (level.dimension() != Level.OVERWORLD || !(yard || byMineDoor(g, p)) || !level.getBlockState(p.above()).getCollisionShape(level, p.above()).isEmpty()) return false;
         if (level.getBlockState(p.below()).is(BlockTags.DIRT)) return true;
-        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos q = p.relative(d); BlockState s = level.getBlockState(q); if (s.is(BlockTags.DIRT) || s.is(Blocks.SNOW) && level.getBlockState(q.below()).is(BlockTags.DIRT)) return true; }
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { if (dx == 0 && dz == 0) continue; BlockPos q = p.offset(dx, 0, dz); BlockState s = level.getBlockState(q); if ((s.is(BlockTags.DIRT) || s.is(Blocks.SNOW) && level.getBlockState(q.below()).is(BlockTags.DIRT)) && (Math.abs(dx) + Math.abs(dz) == 1 || level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() || level.getBlockState(q.above()).is(Blocks.SNOW))) return true; } // (his yard's own ground within 2 at its level: the middle of a hole 3 wide is his yard's face too; stage 2294)
         return false;
     }
     /** A station of his standing out in his yard (a table, a furnace, a chest, his junk chest too): emptied into his house's chests if it holds anything, and taken up (his house has its own). One a round. */
@@ -744,8 +755,10 @@ public final class BaseYard {
     // ---- craters (a creeper's, by his house: filled as he'd mend his wall) ----
     private static final Map<UUID, Map<BlockPos, BlockState>> craters = new HashMap<>();
     public static Map<BlockPos, BlockState> craters(ClaudeEntity g) { return craters.computeIfAbsent(g.getUUID(), k -> new LinkedHashMap<>()); }
-    public static CompoundTag save(ClaudeEntity g) { var t = new CompoundTag(); var m = craters(g); t.putLongArray("at", m.keySet().stream().mapToLong(BlockPos::asLong).toArray()); t.putIntArray("was", m.values().stream().mapToInt(Block::getId).toArray()); return t; }
-    public static void load(ClaudeEntity g, CompoundTag t) { var m = craters(g); m.clear(); long[] a = t.getLongArray("at"); int[] w = t.getIntArray("was"); for (int i = 0; i < Math.min(a.length, w.length); i++) m.put(BlockPos.of(a[i]), Block.stateById(w[i])); }
+    public static CompoundTag save(ClaudeEntity g) { var t = new CompoundTag(); var m = craters(g); t.putLongArray("at", m.keySet().stream().mapToLong(BlockPos::asLong).toArray()); t.putIntArray("was", m.values().stream().mapToInt(Block::getId).toArray());
+        Integer fp = framePlans.get(g.getUUID()); if (fp != null) t.putInt("portalFrom", fp); int[] pp = basePending.get(g.getUUID()); if (pp != null) t.putIntArray("portalPending", pp); return t; } // (his base portal's plan with his base: a restart never drops it, World 21 restarts mid-run; stage 2295)
+    public static void load(ClaudeEntity g, CompoundTag t) { var m = craters(g); m.clear(); long[] a = t.getLongArray("at"); int[] w = t.getIntArray("was"); for (int i = 0; i < Math.min(a.length, w.length); i++) m.put(BlockPos.of(a[i]), Block.stateById(w[i]));
+        framePlans.remove(g.getUUID()); basePending.remove(g.getUUID()); if (t.contains("portalFrom")) framePlans.put(g.getUUID(), t.getInt("portalFrom")); int[] pp = t.getIntArray("portalPending"); if (pp.length == 5) { pp[1] = -100000; basePending.put(g.getUUID(), pp); ClaudeMod.LOGGER.info("[Claude life] his portal at his base from #{}'s frame, still to build, back from his saved state (BaseYard.load)", pp[0]); } }
 
     /** A creeper blew up near his house: the blocks it took, as they were, on his list to fill (his house's own are its upkeep's; their TNT is their business). */
     public static void onExplode(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) {

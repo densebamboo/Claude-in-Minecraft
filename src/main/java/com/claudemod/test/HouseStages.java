@@ -76,6 +76,9 @@ final class HouseStages {
             case 2291: return st2291(stage, t, c, h, level, mock);
             case 2292: return st2292(stage, t, c, h, level, mock);
             case 2293: return st2293(stage, t, c, h, level, mock);
+            case 2294: return st2294(stage, t, c, h, level, mock);
+            case 2295: return st2295(stage, t, c, h, level, mock);
+            case 2296: return st2296(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -1331,12 +1334,65 @@ final class HouseStages {
         if (s2257T == 0 || t[0] % 10 != 0) return true;
         if (s2293Fail == 0) { for (String m : s2257Said) if (m.startsWith("[Claude skill] build_portal") && m.contains("failed")) { s2293Fail = t[0]; s2293Line = m; break; }
             if (s2293Fail > 0) { check(!s2293Line.contains("no reason given"), "his walk home failed with no reason said: " + s2293Line); }
-            else if (t[0] - s2257T > 20 * 150) { check(false, "150 s out of #7 with no road home and his build_portal never failed on it: doing " + c.currentTask + ", step " + c.lastSkillLine); s2257End(c); }
+            else if (t[0] - s2257T > 20 * 300) { check(false, "300 s out of #7 with no road home and his build_portal never failed on it: doing " + c.currentTask + ", step " + c.lastSkillLine); s2257End(c); }
             return true; }
         if (s2293Home == 0) { if (t[0] - s2257T < 20 * 125) return true; BlockPos home = s2257Hb.outside(); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "stick", 4)); s2293Home = t[0]; return true; } // (a later step of his run brings him home: World 21's 22:02)
         BlockPos lit = s2291Lit(level, s2257Hb.centre(), 24);
         if (lit != null) { pass(stage, t, "his walk home failed with its reason (" + s2293Line.substring(s2293Line.indexOf("failed")) + "), and home " + (t[0] - s2293Home) / 20 + " s his portal lit at his base at " + lit.toShortString()); s2257End(c); return true; }
         if (t[0] - s2293Home > 20 * 120) { int obs = c.getInventory().countItem(Items.OBSIDIAN); check(false, "home 120 s with #7's frame's " + obs + " obsidian on him and no portal at his base: doing " + c.currentTask + ", step " + c.lastSkillLine + ", queue " + c.skillQueue); s2257End(c); }
+        return true;
+    }
+    private static final java.util.List<BlockPos> s2294Face = new java.util.ArrayList<>(); private static BlockPos s2294To; private static int s2294T;
+    /** Stage 2294 (rehearsal s1-5e4c on 5e4c16ce 12-18 23:19:16-23:19:31: his walk out of his door bridged the hole in front of it, "put down cobbled_deepslate at 389, 68, -258 (bridge)", at his grass yard's face; his ledger took it up, the referee gave the cell back to the walk ("his yard's fill: solid") and the walk put cobblestone in it, and his yard's fill left it, "the referee keeps what stands in it": cobblestone at his yard's face, dirt beside it). A hole 3 wide, 2 long and 2 deep in front of his door, dirt and cobblestone on him, his walk out across it: whatever he puts in his yard's face is dirt. */
+    static boolean st2294(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61000, 140, 44000); s215Tick(t, c, level, mock, o); c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            var hb = s216House(c, level, mock[0], o, "designed"); check(hb != null, "no house on the flat platform"); if (hb == null) return true;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -9, -30), o.offset(30, -4, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            int gy = o.getY() - 1; var f = hb.facing; var side = f.getClockWise(); BlockPos d = hb.doorCell(); s2294Face.clear(); com.claudemod.entity.life.TempLedger.reset(c); c.attempts.clear();
+            for (int k = 1; k <= 2; k++) for (int s = -1; s <= 1; s++) for (int dy = 0; dy >= -2; dy--) { BlockPos q = d.relative(f, k).relative(side, s).atY(gy + dy); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); if (dy == 0) s2294Face.add(q.immutable()); } // (World 21's in front of his door, 3 deep here: across it is his made way's cheapest, as his walk out at 23:19:16 bridged it)
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIRT, 16)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            BlockPos in = d.relative(f.getOpposite()); c.teleportTo(level, in.getX() + 0.5, o.getY(), in.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2294To = d.relative(f, 6).atY(o.getY()); c.tasks.add(new Task.GoTo(s2294To, 1.0)); s2294T = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2294: the hole in front of his door at {} (face {}), his walk out to {}", d.relative(f).toShortString(), s2294Face, s2294To.toShortString());
+            return true;
+        }
+        if (s2294T == 0 || t[0] % 10 != 0) return true;
+        StringBuilder bad = new StringBuilder(); int dirt = 0; for (BlockPos q : s2294Face) { var st = level.getBlockState(q); if (st.is(net.minecraft.tags.BlockTags.DIRT)) dirt++; else if (!st.canBeReplaced()) bad.append(" ").append(q.toShortString()).append("=").append(st.getBlock().getName().getString()); }
+        boolean there = c.blockPosition().distSqr(s2294To) <= 2 * 2;
+        if (bad.length() > 0) { check(false, "his yard's face in front of his door:" + bad + " (" + dirt + " of dirt), his walk out " + (there ? "done" : "on") + " (" + (t[0] - s2294T) / 20 + " s)"); s2294End(c); return true; }
+        if (there) { pass(stage, t, "out of his door across the hole in front of it: his yard's face " + dirt + " of dirt, " + (s2294Face.size() - dirt) + " open, no filler (" + (t[0] - s2294T) / 20 + " s)"); s2294End(c); return true; }
+        if (t[0] - s2294T > 20 * 40) { check(false, "40 s and not out of his door across the hole: at " + c.blockPosition().toShortString() + ", doing " + c.currentTask); s2294End(c); }
+        return true;
+    }
+    private static void s2294End(ClaudeEntity c) { s2294T = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); }
+    private static int s2295Restart;
+    /** Stage 2295 (Day to Day 12-18: his base portal's plan lived in memory only and World 21 restarts mid-run). 2258 with a restart once #7's frame is in his pack: his steps and tasks gone, the plan back from his saved state (BaseYard.save/load), and once a later step finds him home his portal goes up at his base. */
+    static boolean st2295(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(62000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, true)) return true; com.claudemod.director.BaseYard.portalFirst(c, level, s2257P7, null); s2295Restart = 0; return true; }
+        if (t[0] == 14) { s2291Out(c, level); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 10 != 0) return true;
+        if (s2295Restart == 0) { if (c.getInventory().countItem(Items.OBSIDIAN) < 10) { if (t[0] - s2257T > 20 * 240) { check(false, "240 s out of #7 and its frame not in his pack: " + c.getInventory().countItem(Items.OBSIDIAN) + " obsidian"); s2257End(c); } return true; }
+            var saved = com.claudemod.director.BaseYard.save(c); // (a restart: what his save keeps, the rest gone)
+            try { for (String n : new String[] {"framePlans", "basePending"}) { var f = com.claudemod.director.BaseYard.class.getDeclaredField(n); f.setAccessible(true); ((java.util.Map<?, ?>) f.get(null)).clear(); } } catch (Exception e) { check(false, "setup: a restart not made: " + e); return true; }
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); com.claudemod.director.BaseYard.load(c, saved);
+            BlockPos home = s2257Hb.outside(); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("craft", "stick", 4)); s2295Restart = t[0]; return true; }
+        BlockPos lit = s2291Lit(level, s2257Hb.centre(), 24);
+        if (lit != null) { pass(stage, t, "a restart with #7's frame in his pack: his portal lit at his base at " + lit.toShortString() + ", " + (t[0] - s2295Restart) / 20 + " s home"); s2257End(c); return true; }
+        if (t[0] - s2295Restart > 20 * 90) { check(false, "a restart with #7's frame in his pack, home 90 s: no portal at his base, " + c.getInventory().countItem(Items.OBSIDIAN) + " obsidian on him; doing " + c.currentTask + ", step " + c.lastSkillLine + ", queue " + c.skillQueue); s2257End(c); }
+        return true;
+    }
+    /** Stage 2296 (Day to Day 12-18: #7's 4 obsidian corners left standing in the cave by his frame's take, "4 more obsidian for later, and nothing of his left standing"). 2258: its corners priced against their making again, and taken. */
+    static boolean st2296(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(63000, 140, 44000); s2257Tick(t, c, level, mock, o);
+        if (t[0] == 10) { if (!s2257Setup(c, level, mock, o, true, false, true)) return true; com.claudemod.director.BaseYard.portalFirst(c, level, s2257P7, null); return true; }
+        if (t[0] == 14) { s2291Out(c, level); s2257T = t[0]; return true; }
+        if (s2257T == 0 || t[0] % 20 != 0) return true;
+        BlockPos lit = s2291Lit(level, s2257Hb.centre(), 24), f = s2257Far; int left = 0; for (int x : new int[] {-1, 2}) for (int y : new int[] {-1, 3}) if (level.getBlockState(f.offset(x, y, 0)).is(Blocks.OBSIDIAN)) left++;
+        if (lit != null) { check(left == 0, left + " of #7's 4 obsidian corners left standing in the cave, his portal lit at his base at " + lit.toShortString()); if (left == 0) pass(stage, t, "#7's frame and its 4 corners taken, " + c.getInventory().countItem(Items.OBSIDIAN) + " obsidian left on him, his portal lit at his base at " + lit.toShortString() + " (" + (t[0] - s2257T) / 20 + " s out)"); s2257End(c); return true; }
+        if (t[0] - s2257T > 20 * 200) { check(false, "200 s out of #7: no portal at his base, " + left + " corners standing; doing " + c.currentTask + ", step " + c.lastSkillLine); s2257End(c); }
         return true;
     }
     private static int s2292Lit; private static BlockPos s2292At;

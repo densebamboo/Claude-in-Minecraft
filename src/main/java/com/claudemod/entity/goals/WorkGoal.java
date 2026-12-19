@@ -5302,6 +5302,9 @@ public class WorkGoal extends Goal {
             return exit("grab it, then the patch (doPlace 2625)"); // grab it, then the patch
         }
         ItemStack stack = g.inventory.find(s -> s.is(t.item()));
+        if (t.want() == null && t.item() instanceof BlockItem fs0 && fillerStone(fs0.getBlock()) && g.inventory.count(s -> s.is(net.minecraft.world.item.Items.DIRT)) > 0 && com.claudemod.director.BaseYard.yardFace(g, level, pos) && g.tasks.stream().noneMatch(k -> k instanceof Task.Place q && q.pos().equals(pos.above()))) { // his grass yard's face takes dirt, whoever puts a block there (its top: a put over it queued, it is a layer under the face, the filler's: stage 2250): his made way's bridge too, the yard's own fill then, never a temporary block his ledger digs back out (rehearsal s1-5e4c 23:19:16-23:19:31, 389, 68, -258 in front of his door: the way's cobbled deepslate taken up, the referee gave the cell back to the walk, cobblestone in it and his yard's fill left it; stage 2294)
+            stack = g.inventory.find(s -> s.is(net.minecraft.world.item.Items.DIRT)); com.claudemod.director.BaseYard.markFill(g, pos);
+            if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {} in his yard's face: dirt in it, not his {} (WorkGoal.doPlace, queued by {})", t.item() == stack.getItem() ? "a block" : "his block", pos.toShortString(), itemName(new ItemStack(t.item())), com.claudemod.entity.ClaudeEntity.originOf(t)); }
         if (stack.isEmpty() && t.want() != null && !stonePatch(t)) { // a build's planned block: never another block in its place
             if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no {} on him for the build's cell at {}: not putting anything else there (WorkGoal.doPlace)", itemName(new ItemStack(t.item())), pos.toShortString());
             return exit("out of the planned block (doPlace want)");
@@ -7940,6 +7943,8 @@ public class WorkGoal extends Goal {
         if (w != null && w.reason() != com.claudemod.entity.life.Attempts.Reason.UNKNOWN && g.tickCount - w.tick() <= 20 * 5 && g.tickCount >= w.tick()) return w.reason() + (w.detail() == null || w.detail().isEmpty() ? "" : " " + w.detail());
         String e = com.claudemod.director.ClaudeLife.escapeSaid(g); return e != null && e.contains(p.toShortString()) ? e : null;
     }
+    /** Stone and its cobble, the filler he puts down for a way or a patch: never his grass yard's face. */
+    private static boolean fillerStone(net.minecraft.world.level.block.Block b) { var s = b.defaultBlockState(); return s.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) || s.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER) || b == net.minecraft.world.level.block.Blocks.COBBLESTONE || b == net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE || b == net.minecraft.world.level.block.Blocks.MOSSY_COBBLESTONE; }
     public void castBlockedForTest(BlockPos water, BlockPos stand) { g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, water, g.tickCount, stand, com.claudemod.entity.life.Attempts.Reason.BLOCKED_BLOCK, "the cast lands out of the water: something in the line"); castBlocked(water, stand); } // (tests: his line stopped short every cast from that bank, as doFish leaves it)
     /** His line stopped short every cast from that bank: the bank no spot of his for 10 min (ClaudeLife.fishSpot), that water's bites dearer by a try with nothing caught (Kit.foodAsk's rod), his kit's food priced again. */
     private void castBlocked(BlockPos water, BlockPos stand) { g.attempts.counters.put("rodNo:" + stand.asLong(), g.tickCount); g.attempts.counters.merge(com.claudemod.director.Kit.rodKey(water), 1, Integer::sum); com.claudemod.director.Kit.forgetFoodAsk(g); }

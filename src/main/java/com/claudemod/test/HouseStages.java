@@ -61,7 +61,9 @@ final class HouseStages {
             case 2688: return st2688(stage, t, c, h, level, mock);
             case 2671: return st2671(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
-            case 2249: return st2249(stage, t, c, h, level, mock);
+            case 2249: s2249Kit = false; return st2249(stage, t, c, h, level, mock);
+            case 2335: return st2335(stage, t, c, h, level, mock);
+            case 2336: s2249Kit = true; return st2249(stage, t, c, h, level, mock);
             case 2250: return st2250(stage, t, c, h, level, mock);
             case 2251: return st2251(stage, t, c, h, level, mock);
             case 2252: return st2252(stage, t, c, h, level, mock);
@@ -540,7 +542,8 @@ final class HouseStages {
     }
 
     // ---- stage 2249 (D2D 12-18: his way down to his portal lit as he walks it) ----
-    private static BlockPos s2249End; private static final java.util.List<BlockPos> s2249Cells = new java.util.ArrayList<>(); private static int s2249T0;
+    private static BlockPos s2249End; private static final java.util.List<BlockPos> s2249Cells = new java.util.ArrayList<>(); private static int s2249T0; private static boolean s2249Kit;
+    /* Stage 2336 (rehearsal s1-e84d 12-19: route.light priced ~28 torches with 6 to spare, and lit what it could): stage 2249 with 10 torches, 4 coal and 4 sticks on him. He makes the rest from the coal as he goes: the same tunnel and room lit end to end. */
     /** Stage 2249 (D2D 12-18; rehearsals s1-fc34, s1-9b6d, s1-1ede, s1-595a: crowds fought in the dark cave on his way down to #7, 519-580, -24..13, -213..-253, every run, 10+ HP more than once): a dark tunnel 40 long, 3 wide and 3 high, 12 under the ground, a room 9 by 9 off its side half way, his lit portal at its end; his walk to it on (enter_portal's clock), his last walk of it 8 HP lost, 32 torches on him. He lights it as he goes, no trip for it: no ground at block light 0 left along it or in the room beside it. */
     static boolean st2249(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(50000, 140, 42000);
@@ -555,7 +558,7 @@ final class HouseStages {
             com.claudemod.entity.life.PortalMap.net(c).portals.clear();
             var p = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, new BlockPos(px, fy, o.getZ()), "him", "lit");
             p.trips.clear(); p.trips.add(new double[] {90, 8, 0, o.getX(), fy, o.getZ()}); // (his last walk of it: 8 HP lost in its dark)
-            c.house = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.house = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, s2249Kit ? 10 : 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); if (s2249Kit) { c.getInventory().add(new ItemStack(Items.COAL, 4)); c.getInventory().add(new ItemStack(Items.STICK, 4)); }
             c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); c.attempts.clear();
             c.teleportTo(level, o.getX() + 0.5, fy, o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
             try { var cw = com.claudemod.entity.life.PortalMap.class.getDeclaredMethod("clockWalk", ClaudeEntity.class, com.claudemod.entity.life.PortalMap.Portal.class); cw.setAccessible(true); cw.invoke(null, c, p); } catch (ReflectiveOperationException e) { throw new AssertionError("PortalMap.clockWalk: " + e); } // (his walk to it set off, as enter_portal sets it)
@@ -568,7 +571,7 @@ final class HouseStages {
         if (c.blockPosition().distSqr(s2249End) <= 4 && c.tasks.isEmpty() && !(c.currentTask instanceof Task.Place)) {
             java.util.List<BlockPos> dark = new java.util.ArrayList<>(); for (BlockPos q : s2249Cells) if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) == 0) dark.add(q);
             int put = 32 - c.getInventory().countItem(Items.TORCH); double s = (t[0] - s2249T0) / 20.0;
-            check(dark.isEmpty(), dark.size() + " of the " + s2249Cells.size() + " cells of ground along his way to his portal and in the room beside it left at block light 0 (" + dark.subList(0, Math.min(6, dark.size())) + "), " + put + " torch(es) put down, " + s + " s");
+            check(dark.isEmpty(), dark.size() + " of the " + s2249Cells.size() + " cells of ground along his way to his portal and in the room beside it left at block light 0 (" + dark.subList(0, Math.min(6, dark.size())) + "), " + put + " torch(es) put down, " + s + " s" + (s2249Kit ? ", " + c.getInventory().countItem(Items.TORCH) + " torch(es) and " + c.getInventory().countItem(Items.COAL) + " coal left on him" : ""));
             check(s <= 30, "his walk down the tunnel with its torches took " + s + " s (" + put + " torches)");
             pass(stage, t, "his way to his portal lit as he walked it: " + put + " torch(es), no ground at block light 0 along it or in the room beside it, " + s + " s"); return true;
         }
@@ -1561,6 +1564,48 @@ final class HouseStages {
         return true;
     }
     private static void s2334End(ClaudeEntity c) { s2334T = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; c.getInventory().clearContent(); for (var sh : ((ServerLevel) c.level()).getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(new BlockPos(63000, 140, 49000)).inflate(140, 40, 140))) sh.discard(); }
+    // ---- stage 2335 (rehearsal s1-e84d 12-19: his way to #7 priced lit, two torches above the cave, none in it) ----
+    private static BlockPos s2335End; private static final java.util.List<BlockPos> s2335Shore = new java.util.ArrayList<>(); private static int s2335T0;
+    /** Stage 2335 (rehearsal s1-e84d on e84dcd26, 15:11:12-15:11:47: route.light chose "light it as he passes", two torches on the way down, then a 41-block drop off his old way into the water of the dark cave at 580, 11, -240, swum and climbed in it: none put down there and no line why; the cave's crowd on him at 15:11:47, dead at 15:12:40 with 12 torches on him): a dark tunnel 12 above a dark cave, a 3x3 shaft off its end down into its flooded way (2 deep, x+10..34), four dry dark pockets in its side wall two above the water, a dry tunnel on to his lit portal; his walk to it on, 32 torches, his last walk of it 8 HP lost. He drops in, swims it and lights the pockets from the water as he passes: no pocket ground at block light 0 when he's at the portal. */
+    static boolean st2335(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50000, 140, 42100);
+        s215Tick(t, c, level, mock, o);
+        if (t[0] == 10) {
+            int fy = o.getY() - 24, fu = fy + 12;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -34, -16), o.offset(60, -1, 16))) level.setBlock(q, q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -16), o.offset(60, 6, 16))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (int x = 0; x <= 12; x++) for (int dz = -1; dz <= 1; dz++) for (int y = fu; y <= fu + 2; y++) level.setBlock(new BlockPos(o.getX() + x, y, o.getZ() + dz), Blocks.AIR.defaultBlockState(), 2 | 16); // (the tunnel above)
+            for (int x = 10; x <= 12; x++) for (int dz = -1; dz <= 1; dz++) for (int y = fy; y < fu; y++) level.setBlock(new BlockPos(o.getX() + x, y, o.getZ() + dz), Blocks.AIR.defaultBlockState(), 2 | 16); // (the shaft down into the pool)
+            s2335Shore.clear();
+            for (int x = 10; x <= 34; x++) for (int dz = -1; dz <= 4; dz++) { boolean pool = dz <= 1, pocket = !pool && x <= 31 && (x - 10) % 6 < 4; // (the flooded way, and dry pockets in its side wall two above the water: no walk along them, every one a spawn's ground in his sight)
+                for (int y = fy - 2; y <= fy + 3; y++) { BlockPos q = new BlockPos(o.getX() + x, y, o.getZ() + dz); level.setBlock(q, pool ? (y < fy ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState()) : pocket && y > fy ? Blocks.AIR.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2 | 16); }
+                if (pocket) s2335Shore.add(new BlockPos(o.getX() + x, fy + 1, o.getZ() + dz)); }
+            for (int x = 35; x <= 52; x++) for (int dz = -1; dz <= 1; dz++) for (int y = fy; y <= fy + 2; y++) level.setBlock(new BlockPos(o.getX() + x, y, o.getZ() + dz), Blocks.AIR.defaultBlockState(), 2 | 16); // (the dry tunnel on)
+            int px = o.getX() + 53; for (int dz = -1; dz <= 2; dz++) for (int y = -1; y <= 3; y++) { BlockPos q = new BlockPos(px, fy + y, o.getZ() + dz); boolean in = dz >= 0 && dz <= 1 && y >= 0 && y <= 2; level.setBlock(q, in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.Z) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+            var p = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, new BlockPos(px, fy, o.getZ()), "him", "lit");
+            p.trips.clear(); p.trips.add(new double[] {90, 8, 0, o.getX(), fu, o.getZ()}); // (his last walk of it: 8 HP lost in its dark)
+            c.house = null; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.TORCH, 32)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = ""; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); c.attempts.clear();
+            c.teleportTo(level, o.getX() + 1.5, fu, o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            try { var cw = com.claudemod.entity.life.PortalMap.class.getDeclaredMethod("clockWalk", ClaudeEntity.class, com.claudemod.entity.life.PortalMap.Portal.class); cw.setAccessible(true); cw.invoke(null, c, p); } catch (ReflectiveOperationException e) { throw new AssertionError("PortalMap.clockWalk: " + e); } // (his walk to it set off, as enter_portal sets it)
+            int[][] trail = new int[51][]; for (int x = 0; x <= 50; x++) trail[x] = new int[] {-6000 + x * 10, o.getX() + x, x <= 9 ? fu : x <= 34 ? fy - 1 : fy, o.getZ()}; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.nav.Route.trailForTest(c, trail); // (his own way down it, walked before: the drop and the swim)
+            s2335End = new BlockPos(o.getX() + 50, fy, o.getZ()); c.tasks.add(new Task.GoTo(s2335End, 1.0)); s2335T0 = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2335: a dark tunnel from {} over a dark cave, a shaft down into its flooded way, {} cells of dry pockets beside it, his portal #{} at {}; him with 32 torches, his walk to it on", c.blockPosition().toShortString(), s2335Shore.size(), p.id, p.at.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2335End == null || t[0] % 5 != 0) return true;
+        if (c.blockPosition().distSqr(s2335End) <= 4 && c.tasks.isEmpty() && !(c.currentTask instanceof Task.Place)) {
+            java.util.List<BlockPos> dark = new java.util.ArrayList<>(); for (BlockPos q : s2335Shore) if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) == 0) dark.add(q);
+            int put = 32 - c.getInventory().countItem(Items.TORCH); double s = (t[0] - s2335T0) / 20.0;
+            check(dark.isEmpty(), dark.size() + " of the " + s2335Shore.size() + " cells of the dry pockets beside the water he swam left at block light 0 (" + dark.subList(0, Math.min(6, dark.size())) + "), " + put + " torch(es) put down, " + s + " s");
+            check(s <= 60, "his way down the drop, through the pool and on took " + s + " s (" + put + " torches)");
+            pass(stage, t, "the dry pockets beside the flooded way lit from the water as he swam by: " + put + " torch(es), none at block light 0, " + s + " s"); return true;
+        }
+        if (t[0] > 20 * 90) check(false, "90 s and not at the end of the tunnel: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
     /** Stage 2298 (rehearsal s1-54ae 03:55:14: "no route to 395, 70, -255: made one (NO_DIG: 0 digs, 3 blocks put down, 26 walks)", from by his chest up through the hole in his roof and over it, his table in his doorway): his table gone, the hole in his roof as the run left it, him by his chest walking out east: his door, never up through his roof. */
     static boolean st2298(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(65000, 140, 44000); s215Tick(t, c, level, mock, o); c.nextPlanTick = c.tickCount + 20 * 600;

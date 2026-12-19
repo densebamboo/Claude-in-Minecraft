@@ -46,6 +46,7 @@ final class PathStages {
             case 2690: return st2690(stage, t, c, h, level, mock);
             case 2694: return st2694(stage, t, c, h, level, mock);
             case 2696: return st2696(stage, t, c, h, level, mock);
+            case 2710: return st2710(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -1000,6 +1001,25 @@ final class PathStages {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -1, -16), o.offset(16, 6, 16))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(moved, "2 below his hide with no way up, under a blaze, held there: " + how);
         check(ate, "burning at hunger 17 with 2 meals, his run going nowhere, no meal: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2710 (rehearsal s1-8b87 on 8b87fe65, 01:42:51-01:43:05: hunting hoglins for porkchop, armor 18, a diamond sword and a shield, four hoglins on him: "fight.flee (3 on him ...): fight ~31 s (17 swings, ~3 HP of hits)", 20 -> 2 in 14 s, 20.1 HP in 10 hits, 6 blocked: his record had hoglins only with his shield in hand, 0.18 hits a swing, and the ones his shield wasn't turned to were priced at that). Four hoglins round him, his record as live: their fight priced at no less than 12 HP of hits. */
+    static boolean st2710(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(66800, 80, 58200);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(8, 4, 8))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 4)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] < 40) return true;
+        java.util.List<net.minecraft.world.entity.monster.hoglin.Hoglin> hs = new java.util.ArrayList<>(); for (int[] d : new int[][] {{2, 1}, {-2, 1}, {1, -2}, {-1, 3}}) { var hg = net.minecraft.world.entity.EntityType.HOGLIN.create(level); hg.moveTo(o.getX() + 0.5 + d[0], o.getY(), o.getZ() + 0.5 + d[1], 0, 0); hg.setNoAi(true); hg.setPersistenceRequired(); level.addFreshEntity(hg); hg.setTarget(c); com.claudemod.entity.life.Perception.felt(c, hg); hs.add(hg); }
+        com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.hitsForTest(c, "hoglin|shield", 7, 127); com.claudemod.entity.life.CombatLog.hitsForTest(c, "hoglin|bare", 1, 6); com.claudemod.entity.life.CombatLog.hitsForTest(c, "zombie|bare", 9, 28); com.claudemod.entity.life.CombatLog.hitsForTest(c, "zombie|shield", 25, 171); /* (his own record as it stood at 01:42:51, config/claude/learned/claude/records/combat.jsonl less the run's six hoglin fights from then on: hoglins 7 on him in 127 of his swings with his shield in hand, 1 in 6 without (under fight.record_min_swings: none)) */
+        String odds = c.work.fleeOddsForTest(hs.get(0)); var mm = java.util.regex.Pattern.compile("~([0-9]+) HP of hits").matcher(odds); int hp = mm.find() ? Integer.parseInt(mm.group(1)) : -1;
+        String how = "four hoglins round him, armor " + c.getArmorValue() + ", a diamond sword and a shield, his record as live: " + odds + " (live: 20.1 HP in 10 hits)";
+        for (var hg : hs) hg.discard(); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(8, 4, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(hp >= 12, "four hoglins on him priced at ~" + hp + " HP of hits: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;

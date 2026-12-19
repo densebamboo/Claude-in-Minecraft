@@ -7488,8 +7488,8 @@ public final class ClaudeLife {
     /** A "go" priced with the dark for that place (or a patch beside it) in the last 5 min. */
     public static boolean nightGoPriced(ClaudeEntity g, BlockPos at) { int now = serverT(g); for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { Integer t0 = g.attempts.counters.get(nightGoKey(at.offset(dx * 16, 0, dz * 16))); if (t0 != null && now >= t0 && now - t0 <= 20 * 300) return true; } return false; }
     /**
-     * The night's price of a trip out to at, in seconds (0 by day, underground, lit or geared): the hits Decide.danger expects over it
-     * (outS < 0: there and back at a sprint plus night.job_s), through hpS. For a job's own option next to its others (a night hunt
+     * The night's price of a trip out to at, in seconds (0 by day, underground or lit there; his gear is in it, through his armor, never a
+     * pass): the hits Decide.danger expects over it at his night pace (nightTripS), healed on his food, their bad-night tail (Decide.nightRiskS). For a job's own option next to its others (a night hunt
      * against eating what he has), so the job's worth is weighed where it's known.
      */
     public static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) { return nightOutS(g, level, at, outS, true, false); }
@@ -7503,13 +7503,13 @@ public final class ClaudeLife {
         double d = Math.sqrt(at.distSqr(g.blockPosition())), sprint = com.claudemod.entity.life.Decide.sprint();
         return (outS >= 0 ? outS : 2 * d / sprint + com.claudemod.entity.life.Weights.w("night.job_s", 30)) + (outS >= 0 ? 1 : 2) * d * Math.max(0, 1 / com.claudemod.entity.life.NightSky.pace(g) - 1 / sprint);
     }
-    /** paced: night.out's own go, its outS nightTripS's already, priced whatever his gear. */
+    /** paced: outS is nightTripS's already (night.out's own go). */
     static double nightOutS(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job, boolean paced) {
         long tod = level.getDayTime() % 24000, dark = com.claudemod.entity.life.Decide.darkAt(level, tod);
         double tripS = paced ? outS : nightTripS(g, at, outS);
         boolean day = (tod < 12500 || tod > 23500) && !level.isThundering(), intoDark = day && tod < dark && tod + tripS * 20 > dark; // (begun by day, its end after dark: that part at the night's price; "fish with a rod ~676 s" priced with dusk ~2 min off as all day, out at night 100 s on and its logs fetched up top in the dark, rehearsal s1-fdc4 12:09:59; stage 2677)
         if (day && !intoDark) return 0;
-        if (!paced && nightGearNo(g, level, at, herePasses, job) == null) return 0; // (night.out's own go, paced, is priced whatever his gear: he passes its gear check or it's a long walk over the land, priced either way. Zeroed here, it read "go now ~0 s" beside ~4.5 HP of hits expected, nine times in rehearsal s1-362d)
+        if (nightPlace(g, level, at, herePasses) != null) return 0; // (underground or lit there: no open night to price. His gear is in the price, never a pass: it was "in his gear: 0", and night.out's go read "go now ~0 s" beside ~4.5 HP of hits nine times in rehearsal s1-362d, and its trips for string, fish and logs went out in the dark at no price)
         double hp = intoDark ? com.claudemod.entity.life.Decide.danger(g, level, dark, tripS - (dark - tod) / 20.0, 0) : com.claudemod.entity.life.Decide.danger(g, level, tod, tripS, com.claudemod.entity.life.Decide.hostilesOn(g, level, at, tripS));
         double go = com.claudemod.entity.life.Food.sPerHp(g, hp) * hp + com.claudemod.entity.life.Decide.nightRiskS(g, g.getHealth(), hp, com.claudemod.entity.life.Decide.nightBurst(g)) + com.claudemod.entity.life.Decide.creeperTailS(g, hp); // (a night out's hits come as encounters' bursts, NightSky.rate, at a rate that differs night to night: their count a gamma-Poisson, Decide.nightRiskS)
         if (intoDark) { double toDawn = (23460 - tod) / 20.0; return Math.min(go, (23460 - dark) / 20.0 * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileGoneByDawnS(g, level, toDawn)); } // (its dark part on through the dark, or waited out till first light: night.out's two prices, the cheaper)
@@ -7606,6 +7606,15 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude decide] night, ungeared: {} ({} off) passes the night rule as {}; he stands at {} (sky light {}, block light {}), step {} (ClaudeLife.nightGearNo)", at.toShortString(), (int) Math.sqrt(at.distSqr(g.blockPosition())), why, g.blockPosition().toShortString(), level.getBrightness(net.minecraft.world.level.LightLayer.SKY, g.blockPosition()), level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, g.blockPosition()), g.lastStep == null ? "-" : g.lastStep.skill());
     }
     /** The night rule without its clock: whether the coming night out here is one he can take as he is (Decide.dusk asks it before dark). */
+    /** Not the open night at at, and why: underground there (sky light under 4 where he'd stand) or lit up there and where he stands. herePasses false: his work goes out into the night, so neither passes. Null: the open night. */
+    static String nightPlace(ClaudeEntity g, ServerLevel level, BlockPos at, boolean herePasses) {
+        if (!herePasses) return null;
+        int skyAt = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at);
+        if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) for (var d : net.minecraft.core.Direction.values()) skyAt = Math.max(skyAt, level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at.relative(d))); // a solid block (a log, ore) by the open cells round it, where he'd stand: in the block itself it's always 0, every tree read "underground" at night (live 19:27 11-11, D2D 193236-41; stage 1531)
+        if (skyAt < 4) return "underground there (sky light " + skyAt + ", loaded " + level.isLoaded(at) + ")"; // underground: not the open
+        if (level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) >= 8 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, g.blockPosition()) >= 8) return "lit up there (block light " + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) + ") and where he stands (" + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, g.blockPosition()) + ")"; // lit up (his base)
+        return null;
+    }
     public static String nightGearNo(ClaudeEntity g, ServerLevel level, BlockPos at) { return nightGearNo(g, level, at, true); }
     /** herePasses false: his work goes out into the night, so the torchlight or cover where he stands now passes nothing (dusk by his base's torches, "carry on out here", then explore in the dark, review 118, stage 1224). */
     public static String nightGearNo(ClaudeEntity g, ServerLevel level, BlockPos at, boolean herePasses) { return nightGearNo(g, level, at, herePasses, false); }
@@ -7613,10 +7622,7 @@ public final class ClaudeLife {
     public static String nightGearNo(ClaudeEntity g, ServerLevel level, BlockPos at, boolean herePasses, boolean job) {
         boolean bare = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty() || g.inventory.count(x -> (x.getItem() instanceof net.minecraft.world.item.SwordItem && !x.is(Items.WOODEN_SWORD)) || (x.getItem() instanceof net.minecraft.world.item.AxeItem && !x.is(Items.WOODEN_AXE))) == 0; // (no chestplate or nothing proper to fight with: the explore skill's own test)
         if (!job && pastEarly(g) && !bare) return null; // past the early game the night is his bed, his mine or the work, never a hole, low or not; not when a death left him bare (live 14:43 and 15:29 11-07: "the night's no danger to him as he is" at armor 0 and 3 with his diamond pick, then the beef hunt said night and nothing to wear) (a diamond chestplate and a stone sword read as "not geared": a hole every night)
-        int skyAt = level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at);
-        if (!level.getBlockState(at).getCollisionShape(level, at).isEmpty()) for (var d : net.minecraft.core.Direction.values()) skyAt = Math.max(skyAt, level.getBrightness(net.minecraft.world.level.LightLayer.SKY, at.relative(d))); // a solid block (a log, ore) by the open cells round it, where he'd stand: in the block itself it's always 0, every tree read "underground" at night (live 19:27 11-11, D2D 193236-41; stage 1531)
-        if (herePasses && skyAt < 4) { nightPass(g, level, at, "underground there (sky light " + skyAt + ", loaded " + level.isLoaded(at) + ")"); return null; } // underground: not the open
-        if (herePasses && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) >= 8 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, g.blockPosition()) >= 8) { nightPass(g, level, at, "lit up there (block light " + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) + ") and where he stands (" + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, g.blockPosition()) + ")"); return null; } // lit up (his base)
+        { String place = nightPlace(g, level, at, herePasses); if (place != null) { nightPass(g, level, at, place); return null; } } // (underground or lit there: not the open night)
         var chest = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
         boolean ironArmor = chest.is(Items.IRON_CHESTPLATE) || chest.is(Items.DIAMOND_CHESTPLATE) || chest.is(Items.NETHERITE_CHESTPLATE);
         boolean ironSword = g.inventory.count(x -> x.is(Items.IRON_SWORD) || x.is(Items.DIAMOND_SWORD) || x.is(Items.NETHERITE_SWORD)) > 0;

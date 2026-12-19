@@ -42,6 +42,7 @@ final class PathStages {
             case 2682: return st2682(stage, t, c, h, level, mock);
             case 2683: return st2683(stage, t, c, h, level, mock);
             case 2685: return st2685(stage, t, c, h, level, mock);
+            case 2686: return st2686(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -891,6 +892,29 @@ final class PathStages {
         String said = how + " (" + gear + ", night pace " + String.format("%.2f", com.claudemod.entity.life.NightSky.pace(c)) + " b/s, spread " + String.format("%.2f", com.claudemod.entity.life.NightSky.spread(c)) + ")";
         check(wrong.isEmpty(), "s1-362d's night.out moments, 43 HP that night: " + wrong + ": " + said);
         pass(stage, t, said); return true;
+    }
+    /** Stage 2686 (rehearsal s1-362d on 362de223, 13:52-14:02: kit.food weighed "fish with a rod ~243 s (5 fish ... 91 off)" and the night was 0 in it: nightOutS gave 0 to any trip "in his gear", so he went out for string, fish and logs in the dark at no price; night.out's own walk was priced, a971e4cb). One night price: a fishing trip 91 off at night in his gear (armor 6, a diamond sword, a shield, 2 meals) priced like any night out; the same trip by day, or to a spot under the rock, nothing. */
+    static boolean st2686(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(65200, 80, 57000), spot = o.offset(91, 0, 0), rock = o.offset(6, 0, 6);
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos p : new BlockPos[] {o, spot}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(p), 2, p);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -1, -4), o.offset(9, 3, 9))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2 | 16); for (BlockPos q : BlockPos.betweenClosed(rock.offset(-1, -1, -1), rock.offset(1, 2, 1))) if (!q.equals(rock) && !q.equals(rock.above())) level.setBlock(q, Blocks.STONE.defaultBlockState(), 3); // (a cell shut in rock: no sky over it)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            for (int i = 0; i < c.getInventory().items.size(); i++) c.getInventory().items.set(i, ItemStack.EMPTY); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_COD, 2)}) c.getInventory().add(it);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] < 40) return true;
+        com.claudemod.entity.life.NightSky.recordForTest(c, 0, 0, 0); double trip = 243; // (the seed alone; kit.food's fishing trip as live)
+        String gear = com.claudemod.director.ClaudeLife.nightGearNo(c, level, spot, false);
+        level.setDayTime(23460 - 410 * 20); double night = com.claudemod.director.ClaudeLife.nightOutS(c, level, spot, trip), under = com.claudemod.director.ClaudeLife.nightOutS(c, level, rock, trip);
+        level.setDayTime(6000); double day = com.claudemod.director.ClaudeLife.nightOutS(c, level, spot, trip);
+        String how = String.format("a fishing trip 91 off, ~%.0f s, armor %d, %s: at night ~%.0f s of night on it, by day ~%.0f s, to a cell under the rock at night ~%.0f s", trip, c.getArmorValue(), gear == null ? "in his gear" : "not in his gear (" + gear + ")", night, day, under);
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -1, -4), o.offset(9, 3, 9))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(gear == null, "setup: not in his gear: " + how);
+        check(night >= 60, "a night fishing trip in his gear priced as nothing: " + how);
+        check(day == 0 && under == 0, "the night priced where there is none: " + how);
+        pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;
     /** Stage 2676 (D2D 12-18, rehearsal s1-fdc4 on fdc46b48, 12:27:58, fight #26: one fireball on the run to his pile, and in one tick "fight.flee ... fight ~794 s", "blaze.walk_on ...: fight back ~1010 s", "fight.pile ...: run on ~88 s", 4 flips). On the run to his pile, its clock running, a blaze 9 off hits him: the pile's choice is the one decision, the blaze rules never asked over it. */

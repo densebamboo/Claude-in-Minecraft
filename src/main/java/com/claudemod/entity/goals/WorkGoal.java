@@ -6096,7 +6096,7 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] in his cover with {} about: {} to {}, {} step(s) (WorkGoal.leaveCover)", near.size(), pick.name(), dest.toShortString(), in.size()); return true; }
         int depth = pick.name().startsWith("down ") ? Integer.parseInt(pick.name().substring(5, pick.name().indexOf(','))) : 0; Direction d = Direction.byName(pick.name().substring(pick.name().lastIndexOf(' ') + 1)); int n = lens.get(pick.name());
         tunnelFromCover(feet, depth, d, n);
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] hurt in his cover with {} about: {}, {} blocks (WorkGoal.leaveCover)", near.size(), pick.name(), n);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] in his cover at health {} with {} about: {}, {} blocks (WorkGoal.leaveCover)", (int) hp, near.size(), pick.name(), n); // (it read "hurt in his cover" at 20 HP, rehearsal s1-e84d 15:12:05: no breach, nothing had hit him)
         return true;
     }
     /** A tunnel cell that, dug after that many seconds, opens onto air one of them sees (from where it stands or a step or two round it: a camper moves) or can have walked to by then: the open side of the tunnel is where it sees him and gets in. */
@@ -8000,6 +8000,16 @@ public class WorkGoal extends Goal {
     private record ShutIn(BlockPos cell, BlockPos stand, java.util.List<Task> steps, int digs, int puts, double walkS, double workS, double threatS, String threat, double arrowHp) {
         double doneS() { return walkS + workS; }
     }
+    private boolean shutPockets; private java.util.Set<BlockPos> shutFoes = java.util.Set.of(); private final java.util.Map<java.util.List<BlockPos>, Boolean> pocketMemo = new java.util.HashMap<>(); // (lookShutIn's: the cells they stand in, and each opening's pocket read once a look)
+    /** The open side q of the cell he shuts himself in (cell and its head left out) leads only into a pocket of air of its own with none of them in it, his own tunnel back to his sealed cover: nothing to put there. Rehearsal s1-e84d 15:12:24, "the nearest to in time, 578, 8, -226, is shut in ~2.3 s (1.2 s there, 0 dig(s), 4 block(s))": his tunnel's east end, back to his shut cover, counted with the west one they came by; stage 2745. Only with them after him: a spawn in the pocket is a minute's chance, their hits are now; for the night, nothing after him, a dark room one can spawn in is no cover (stage 1409's 3x3 room under rock). */
+    private boolean ownPocket(ServerLevel lv, BlockPos q, BlockPos cell) {
+        if (!shutPockets) return false;
+        return pocketMemo.computeIfAbsent(java.util.List.of(q.immutable(), cell.immutable()), k -> { java.util.Set<BlockPos> seen = new java.util.HashSet<>(java.util.List.of(q.immutable())); java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>(seen); int cap = (int) w("cover.pocket_cells", 32);
+            while (!todo.isEmpty()) { BlockPos p = todo.poll(); if (shutFoes.contains(p) || !lv.getFluidState(p).isEmpty()) return false;
+                for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (n.equals(cell) || n.equals(cell.above()) || seen.contains(n) || !lv.getBlockState(n).getCollisionShape(lv, n).isEmpty()) continue; if (seen.size() >= cap) return false; seen.add(n.immutable()); todo.add(n.immutable()); } }
+            return true; });
+    }
+    public String shutLookForTest() { ShutIn s = lookShutIn((int) w("cover.walk_blocks", 16)); return s == null ? "none: " + shutNo : String.format("%s in ~%.1f s, %d block(s), the first on it in ~%.1f s", s.cell().toShortString(), s.doneS(), s.puts(), s.threatS()); }
     private java.util.List<Task> shutTasks; private String shutNo = ""; // (digInTasks, while his cover is one of these; why the last look found none)
     private boolean shutIn() { return shutTasks != null && shutTasks == digInTasks; }
     public boolean shutInForTest() { return shutIn(); }
@@ -8044,7 +8054,7 @@ public class WorkGoal extends Goal {
         if (from != null) { Vec3 to = from.subtract(Vec3.atBottomCenterOf(cell)); dirs.sort(java.util.Comparator.comparingDouble(d -> -(to.x * d.getStepX() + to.z * d.getStepZ()))); } // (the side they come from first)
         java.util.List<BlockPos> puts = new java.util.ArrayList<>(); BlockPos lid = cell.above(2);
         for (int i = 0; i <= 8; i++) { BlockPos q = i == 8 ? lid : cell.relative(dirs.get(i / 2)).above(i % 2); BlockState st = lv.getBlockState(q); // (each side feet and head, then the lid)
-            if (st.isCollisionShapeFullBlock(lv, q)) continue;
+            if (st.isCollisionShapeFullBlock(lv, q) || st.getCollisionShape(lv, q).isEmpty() && ownPocket(lv, q, cell)) continue;
             if (!st.canBeReplaced() || !lv.getFluidState(q).isEmpty()) return null;
             boolean held = false; for (Direction e : Direction.values()) { BlockPos n = q.relative(e); held |= !n.equals(cell) && !n.equals(cell.above()) && (puts.contains(n) || solidAt(lv, n)); }
             if (!held) { if (i < 8) return null; puts.add(lid.relative(dirs.get(dirs.size() - 1)).immutable()); } // (nothing over him: a block on a wall's top to hang the lid off)
@@ -8062,7 +8072,8 @@ public class WorkGoal extends Goal {
     private ShutIn lookShutIn(int walk) {
         ServerLevel lv = (ServerLevel) g.level(); BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); var have = wallItems(); var about = enemiesNear(24);
         if (about.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast || m instanceof net.minecraft.world.entity.monster.WitherSkeleton)) { shutNo = "a blaze, ghast or wither skeleton: its own fight's cover"; return null; } // (blazeRetreat, hideEscape, tallCover and the plugged gap; stages 1731, 1786)
-        var chasers = about.stream().filter(m -> !shoots(m) && com.claudemod.entity.life.FortressFight.reachesHim(m, g)).toList(); var archers = about.stream().filter(m -> shoots(m)).toList();
+        shutFoes = new java.util.HashSet<>(); for (var m : about) { shutFoes.add(m.blockPosition()); shutFoes.add(m.blockPosition().above()); } pocketMemo.clear();
+        var chasers = about.stream().filter(m -> !shoots(m) && com.claudemod.entity.life.FortressFight.reachesHim(m, g)).toList(); var archers = about.stream().filter(m -> shoots(m)).toList(); shutPockets = !chasers.isEmpty();
         Vec3 from = about.stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).map(m -> m.position()).orElse(null);
         shutOnHim = about.stream().filter(m -> !shoots(m) && !(m instanceof net.minecraft.world.entity.monster.Creeper) && m.getTarget() == g && m.distanceTo(g) < 2.5 && m.hasLineOfSight(g)).sorted(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).toList();
         double bps = w("cover.run_bps", 4.5), lead = g.isInWater() ? w("cover.out_of_water_s", 0.8) : 0.2, spare = walk > 0 ? w("cover.spare_s", 0.3) : -w("cover.way_round_him_s", 0.5); // (there already: the side it comes from is shut first, the rest is a way round him)

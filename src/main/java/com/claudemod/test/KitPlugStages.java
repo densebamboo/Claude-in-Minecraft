@@ -1678,7 +1678,7 @@ final class KitPlugStages {
                 new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.RAW_COPPER, 3), new ItemStack(Items.RAW_GOLD, 3), new ItemStack(Items.STICK, 6), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.TORCH, 25), new ItemStack(Items.WOODEN_PICKAXE)}) inv.add(s);
         inv.add(new ItemStack(Items.COOKED_PORKCHOP, 12)); if (phase >= 1) inv.add(new ItemStack(Items.FURNACE, 2)); // (at 23:32 the 12 were in his two furnaces by him, his "15 meals on him")
     }
-    /** Stage 2708 (rehearsal s1-5e4c 23:16:18-23:17:53 on 5e4c16ce: his shaft straight up from 366, 2, -271 under a frozen pond, "to the land at y 63" (the ice's top); water in at 366, 57, -273, aside twice to 366, -275 under the bank, its grass at 63 one higher; "out at 366, 63, -275" inside the grass layer, the cell dug and left open, a hole at the pond's edge 29 off his house; under it his pillar's fill in the cells he dug, no water in them). A small pond iced at 62 over his column, the bank's grass at 63 round it: up, aside, out, and the hole he came out of holds the ground's own block before his next walk. */
+    /** Stage 2708 (rehearsal s1-5e4c 23:16:18-23:17:53 on 5e4c16ce: his shaft straight up from 366, 2, -271 under a frozen pond, "to the land at y 63" (the ice's top); water in at 366, 57, -273, aside twice to 366, -275 under the bank, its grass at 63 one higher; "out at 366, 63, -275" inside the grass layer, the cell dug and left open, a hole at the pond's edge 29 off his house; under it his pillar's fill in the cells he dug, no water in them). A small pond iced at 62 beside his column (its edge ice over the bank's ground), the bank's grass at 63 under snow, the land read off the pond's column: up and out on top of his own column, never a block short in the grass, its face whole before his next walk (the hole's fill, stage 2708's first fix, the backstop). */
     private static boolean st2708(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(58512, 52, 52612); int top = 63; BlockPos to = new BlockPos(o.getX() - 7, top + 1, o.getZ() - 16);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
@@ -1694,11 +1694,12 @@ final class KitPlugStages {
         if (t[0] > 32 && s2708Out < 0 && !(c.currentTask instanceof Task.Shaft) && c.tasks.stream().noneMatch(x -> x instanceof Task.Shaft) && c.getY() >= top - 1.5) { s2708Out = t[0]; s2708Hole = c.blockPosition().immutable(); }
         if (t[0] > 32 && s2708T < 0 && (s2708Out > 0 && c.distanceToSqr(net.minecraft.world.phys.Vec3.atBottomCenterOf(to)) <= 9 || t[0] >= 30 + 20 * 120)) s2708T = t[0];
         if (s2708T > 0) {
-            BlockPos hole = s2708Hole == null ? o : s2708Hole; String cell = level.getBlockState(hole).getBlock().getName().getString(), at = c.blockPosition().toShortString(), atTop = hole.getY() == top ? " (in the bank's grass layer, as live)" : "";
+            BlockPos hole = s2708Hole == null ? o : s2708Hole; String cell = level.getBlockState(hole).getBlock().getName().getString(), at = c.blockPosition().toShortString(), atTop = hole.getY() == top ? " (in the bank's grass layer, as live)" : "", cap = level.getBlockState(new BlockPos(hole.getX(), top, hole.getZ())).getBlock().getName().getString();
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -3, -20), new BlockPos(o.getX() + 10, top + 6, o.getZ() + 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             ClaudeBodyTest.check(s2708Out > 0, "setup: not up out of the ground in 120 s (at " + at + ")");
-            ClaudeBodyTest.check(!(hole.getY() == top && cell.equals("Air")), "the hole he came out of at " + hole.toShortString() + atTop + " left open (" + cell + "), him on his next walk at " + at);
-            ClaudeBodyTest.pass(stage, t, "out at " + hole.toShortString() + atTop + ", the hole he came out of " + cell + ", on to his walk");
+            ClaudeBodyTest.check(hole.getY() > top, "out a block short at " + hole.toShortString() + atTop + ": the land over that column read off the pond beside it, not the column itself (the cell then " + cell + ")");
+            ClaudeBodyTest.check(!cap.equals("Air"), "the land's face over his column at y " + top + " left open (" + cap + "), him on his next walk at " + at);
+            ClaudeBodyTest.pass(stage, t, "out at " + hole.toShortString() + ", on top of his column (the land's face there " + cap + "), on to his walk");
             t[0] = 100000;
         }
         return true;

@@ -51,6 +51,7 @@ final class KitPlugStages {
             case 2678: return st2678(stage, t, c, h, level, mock);
             case 2681: return st2681(stage, t, c, h, level, mock);
             case 2684: return st2684(stage, t, c, h, level, mock);
+            case 2689: return st2689(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -749,6 +750,38 @@ final class KitPlugStages {
         pass(stage, t, st + " / " + rr); return true;
     }
     private static int s2630Free(ClaudeEntity c) { int n = 0; for (var st : c.getInventory().items) if (st.isEmpty()) n++; return n; }
+    /** Stage 2689 (rehearsal s1-9f30 17:50:07-17:51:42 on 9f30f779: a piglin wore pile C's diamond leggings; recover_drops priced "the ground first" twice, then C read "taken by a mob: diamond_leggings on a Piglin" and nothing came back for it: once not pending, no run for it again). His pile read "taken by a mob", the piglin wearing his diamond chestplate in sight, nothing queued: his recovery comes back for it, priced. */
+    private static boolean st2689(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pp = me.offset(7, 0, 4);
+        if (t[0] == 1) { s2689Open = -1; s2689Saw = null; ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); c.house = null; c.projectOrigin = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (s2689Open < 0) { c.skillQueue.clear(); if (t[0] > 10) { c.tasks.clear(); c.currentTask = null; } }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            ClaudeBodyTest.flatBox(h); level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); /* (as live at pile B: armor 8 and a diamond sword; his gold piece on, the piglin lets him be and goes for the chestplate) */
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) if (dx != 0 || dz != 0 || dy == -1 || dy == 2) level.setBlock(me.offset(dx, dy, dz), Blocks.BEDROCK.defaultBlockState(), 3); // (shut in: the pile's clock is the piglin's)
+            var e = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.DIAMOND_CHESTPLATE)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e);
+            var junk = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() - 1.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.ROTTEN_FLESH, 63)); junk.setDeltaMovement(0, 0, 0); level.addFreshEntity(junk); // (its junk lying, as pile C's rotten flesh)
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(e, junk)); com.claudemod.entity.life.DeathLog.tookOff(c, pp, "diamond_pickaxe", 1); // (he took its pickaxe, as live)
+            level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); var pg = EntityType.PIGLIN.create(level); pg.moveTo(pp.getX() + 1.2, pp.getY(), pp.getZ() + 0.5, 0, 0); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW)); /* (in reach of it: as live, the piglin at the pile) */ pg.setImmuneToZombification(true); pg.setPersistenceRequired(); level.addFreshEntity(pg);
+            return true;
+        }
+        var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.isEmpty() ? null : dl.get(dl.size() - 1);
+        if (d != null && d.pending() && t[0] < 10 + 20 * 30) return true;
+        String st = d == null ? "no pile" : d.status;
+        boolean worn = !level.getEntitiesOfClass(net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(pp).inflate(12), p -> p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE)).isEmpty();
+        if (s2689Open < 0) { if (!worn || d == null || d.pending()) { if (t[0] < 10 + 20 * 30) return true; } else { for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = 0; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 3); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null; s2689Open = t[0]; return true; } } // (out of his cell, nothing queued: his pile read "taken by a mob")
+        if (s2689Open > 0 && s2689Saw == null) { if (c.tasks.stream().anyMatch(x -> x instanceof Task.Attack) || c.currentTask instanceof Task.Attack || String.valueOf(c.lastSkillLine).startsWith("recover_drops -> fighting the Piglin") || String.valueOf(c.lastSkillLine).startsWith("recover_drops -> waiting for the Piglin")) s2689Saw = String.valueOf(c.lastSkillLine); else if (t[0] < s2689Open + 20 * 40) return true; }
+        String line = String.valueOf(c.lastSkillLine);
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(20), e -> !(e instanceof ServerPlayer))) e.discard();
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) level.setBlock(me.offset(dx, dy, dz), dy == -1 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(worn && st.startsWith("taken by a mob"), "setup: the piglin didn't put his chestplate on, or the pile didn't read taken (" + st + ")");
+        check(s2689Saw != null, "his pile read \"" + st + "\", the piglin 7 off wearing his diamond chestplate, nothing queued: 40 s on, no go at it (last line: " + line + ")");
+        pass(stage, t, st + " / " + s2689Saw); return true;
+    }
+    private static int s2689Open = -1; private static String s2689Saw;
     /** Stage 2672 (rehearsal s1-fdc4 12:28:11-12:29:16 on fdc46b48: a piglin wore pile C's diamond helmet, chestplate and leggings, the pile read "taken by a mob", and its junk still lay there: recover_drops goes after the mob only once nothing of his lies on the ground). A piglin wearing his pile's diamond chestplate, its rotten flesh lying: his chestplate on the piglin is priced against the rotten flesh, and goes first. */
     private static boolean st2672(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me = h.absolutePos(new BlockPos(2, 2, 2)), pp = me.offset(7, 0, 4);

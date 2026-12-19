@@ -110,6 +110,14 @@ public final class DeathLog {
             if (!d.status.equals(st0)) { changed = true; d.settledT = level.getGameTime(); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}{})", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took, d.lost.isEmpty() ? "" : "; left the world unpicked: " + d.lost); }
         }
         if (changed) save(g);
+        for (Death d : of(g)) { // a mob wearing his things off a settled pile: the pile stays open for its recovery, priced each time (ClaudeLife.recoverFromHolder), till they're back or left by price. C read "taken by a mob" and nothing came back for the piglin in his diamond leggings, rehearsal s1-9f30 17:51:42; stage 2689
+            if (!d.status.startsWith("taken by a mob") || d.holder == null || !d.dim.equals(dim) || !(level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m) || !m.isAlive()) continue;
+            java.util.Set<String> took = new java.util.HashSet<>(); for (String s : d.byMob.split(", ")) if (!s.isEmpty()) took.add(s.split(" ")[0]);
+            boolean wears = false; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) { var st = m.getItemBySlot(sl); if (!st.isEmpty() && took.contains(BuiltInRegistries.ITEM.getKey(st.getItem()).getPath())) wears = true; }
+            if (!wears || g.tickCount - backForTick <= 20 * 30 || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")) || g.lastStep != null && g.lastStep.skill().equals("recover_drops") && !(g.tasks.isEmpty() && g.currentTask == null)) continue;
+            backForTick = g.tickCount; g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
+            ClaudeMod.LOGGER.info("[Claude deaths] his {} on a {} at {}, {} off (off his pile at {}): back for it, priced against leaving it (DeathLog.tick)", d.byMob, d.holderKind, m.blockPosition().toShortString(), (int) m.distanceTo(g), d.at.toShortString());
+            break; }
     }
 
     /** What he picked up off a pending pile of his (OwnEvents.onPickup), for its line: what he took, not "none of it picked up". */

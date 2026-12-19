@@ -6636,7 +6636,7 @@ public final class ClaudeLife {
                 double onMob = com.claudemod.entity.life.DeathLog.worthS(on), there = com.claudemod.entity.life.DeathLog.worthS(lying); boolean first = onMob > there;
                 ClaudeMod.LOGGER.info("[Claude decide] his {} on a {} ~{} s to get again, against the {} stack(s) of his on the ground ({}) ~{} s: {} first (ClaudeLife.recoverFromHolder)", on, m.getType().getDescription().getString(), Math.round(onMob), ground.size(), lying.length() > 120 ? lying.substring(0, 120) + "..." : lying, Math.round(there), first ? "the " + m.getType().getDescription().getString() : "the ground");
                 if (!first) continue; }
-            String r = g.work.recoverFrom(m, d.at, his); if (r.isEmpty()) return null;
+            String r = g.work.recoverFrom(m, d.at, his); if (r.isEmpty()) { d.holder = null; ClaudeMod.LOGGER.info("[Claude deaths] his {} on the {} off his pile at {}: left to it by price (ClaudeLife.recoverFromHolder)", d.byMob, m.getType().getDescription().getString(), d.at.toShortString()); return null; } // (left by price: written off, no run for it again; stage 2689)
             if (r.startsWith("fighting")) { var atk = g.tasks.pollFirst(); g.tasks.addFirst(new Task.Pickup(100)); g.tasks.addFirst(atk); }
             else if (r.startsWith("waiting")) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
             return r;

@@ -197,6 +197,7 @@ public final class TripPlan {
         double spare = 0, top = 0; for (Stop s : stops) { spare += s.worthS(); top = Math.max(top, s.worthS()); } spare -= top; // (what he'd bank after the run: all of it but the set he wears)
         Decide.Option[] bank = new Decide.Option[n]; if (spare >= w("stash.far_min_s", 900)) for (int j = 0; j < n; j++) bank[j] = endAt(g, level, stops.get(j), spare); // (the run ends with the spare set banked as stash.spare will bank it there, not at the last pile: Day to Day 12-15)
         double timeCost = w("trip.time_cost", 1.0), margin = 0; int[] tried = {0}; // (no flat margin: each leg's own range is its uncertainty, and a loaded pile's clock is read exactly, its spread off it (piles); a flat 5 s left a pile 2 off with 4 s on it out as no chance, stage 2460)
+        RISK.clear(); for (Stop s : stops) { double[] r = piglinRisk(g, s); if (r != null) RISK.put(s.key(), r); }
         Object[] bestOut = {null, Double.NEGATIVE_INFINITY}; // {int[] order, gain}
         int[] seq = new int[n]; boolean[] used = new boolean[n];
         java.util.function.IntConsumer[] dfs = new java.util.function.IntConsumer[1];
@@ -207,8 +208,8 @@ public final class TripPlan {
             for (int k = 0; k < fs.size(); k++) { if (used[k] || depth == 0 && first != null && fs.get(k).key() != first) continue; int prev = depth == 0 ? fs.size() : seq[depth - 1]; if (legs[prev][k] == null) continue; used[k] = true; seq[depth] = k; dfs[0].accept(depth + 1); used[k] = false; } };
         dfs[0].accept(0);
         int[] ord = (int[]) bestOut[0]; if (ord == null || first != null && ord.length == 0) ord = new int[0];
-        double[] arrive = new double[ord.length], end = new double[ord.length], chance = new double[ord.length];
-        price(g, sim, stops, legs, bank, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance});
+        double[] arrive = new double[ord.length], end = new double[ord.length], chance = new double[ord.length], keep = new double[ord.length];
+        price(g, sim, stops, legs, bank, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance, keep});
         List<Stop> order = new ArrayList<>(); List<Leg> legOut = new ArrayList<>(); for (int i = 0; i < ord.length; i++) { order.add(stops.get(ord[i])); legOut.add(legs[i == 0 ? n : ord[i - 1]][ord[i]]); }
         Map<Stop, String> left = new java.util.LinkedHashMap<>();
         for (int k = 0; k < n; k++) { boolean in = false; for (int o : ord) in |= o == k; if (in) continue; Stop s = stops.get(k); Leg l = legs[n][k];
@@ -221,7 +222,8 @@ public final class TripPlan {
         for (var e : left.entrySet()) tb.append("; ").append(e.getKey().name()).append(" left out: ").append(e.getValue());
         for (int i = 0; i < order.size(); i++) { Stop s = order.get(i); Leg l = legOut.get(i);
             tb.append(String.format("\n  leg %d -> %s %s (%s): %.0f s [%.0f-%.0f] over %s; there at %.0f s", i + 1, s.name(), s.at().toShortString(), s.dim(), l.s(), l.lo(), l.hi(), l.how(), arrive[i]));
-            if (s.ticksLeft() >= 0) tb.append(String.format("; its clock %s, %d s on it, ends at %.0f s: %.0f s to spare, a %.0f%% chance he's there in time", s.runningNow() ? "running now" : String.format("starts at %.0f s", end[i] - s.ticksLeft() / 20.0), s.ticksLeft() / 20, end[i], end[i] - arrive[i], 100 * chance[i])); }
+            if (s.ticksLeft() >= 0) tb.append(String.format("; its clock %s, %d s on it, ends at %.0f s: %.0f s to spare, a %.0f%% chance he's there in time", s.runningNow() ? "running now" : String.format("starts at %.0f s", end[i] - s.ticksLeft() / 20.0), s.ticksLeft() / 20, end[i], end[i] - arrive[i], 100 * chance[i]));
+            double[] rk = RISK.get(s.key()); if (rk != null) tb.append(String.format("; in a %s piglins roam: its gold and armor (~%.0f s of its worth) a %.0f%% chance still there when he is", rk[2] == 1 ? "crimson forest" : "nether waste", rk[1], 100 * keep[i])); }
         if (ord.length > 0 && bank[ord[ord.length - 1]] != null) { var e = bank[ord[ord.length - 1]]; tb.append(String.format("\n  then the spare set (~%.0f s of it): %s, ~%.0f s (%s; stash.spare's ways, the cheapest)", spare, e.name(), e.s(), e.detail())); }
         return new Plan(order, left, legOut, arrive, end, chance, (double) bestOut[1], total, tried[0], tb.toString());
     }
@@ -233,10 +235,24 @@ public final class TripPlan {
             if (s.ticksLeft() >= 0) { double st = s.runningNow() ? 0 : firstInRange(sim, way, s.dim(), s.at()); if (Double.isNaN(st)) st = arr[i]; end = st + s.ticksLeft() / 20.0;
                 if (st > 0) { lo = st; hi = st; for (int k = 0; k <= i; k++) { Leg l = legs[k == 0 ? stops.size() : seq[k - 1]][seq[k]]; double f = Math.max(0, Math.min(1, (t0[k] + l.s() - Math.max(st, t0[k])) / Math.max(1e-6, l.s()))); lo += f * l.lo(); hi += f * l.hi(); if (k < i && arr[k] >= st) { double wk = stops.get(seq[k]).workS(); lo += wk; hi += wk; } } } } // (only the way after its clock starts spreads his arrival against it: a pile across in the Nether ages once he's by it, so a slow way out of the cave starts its clock that much later too; rehearsal 12-16 01:16:31, C's 9% short lay all in leg 1 before its clock began, and the order turned with leg 1, stage 2468)
             double lim = end - margin, p = hi <= lim ? 1 : lo >= lim ? 0 : (lim - lo) / Math.max(1e-6, hi - lo); // (the chance he's there in time: a stop at its clock's edge is a gamble priced as one, never all or nothing at one end of the range)
-            if (out != null) { out[0][i] = arr[i]; out[1][i] = end; out[2][i] = p; }
-            gain += p * s.worthS(); }
+            double[] rk = RISK.get(s.key()), keepAt = {1}; if (rk != null) { double st0 = s.runningNow() ? 0 : firstInRange(sim, way, s.dim(), s.at()); if (Double.isNaN(st0)) st0 = arr[i]; keepAt[0] = Math.exp(-rk[0] * Math.max(0, arr[i] - st0)); } // (a piglin about takes its gold and armor: from when its chunk ticks to when he's there; rehearsals s1-dd23 and s1-8b87, pile B's diamond leggings on a piglin 75 s into its clock, him at pile C first; stage 2709)
+            if (out != null) { out[0][i] = arr[i]; out[1][i] = end; out[2][i] = p; if (out.length > 3) out[3][i] = keepAt[0]; }
+            gain += p * (s.worthS() - (rk == null ? 0 : rk[1] * (1 - keepAt[0]))); }
         double banked = depth > 0 && bank != null && bank[seq[depth - 1]] != null ? bank[seq[depth - 1]].s() : 0; // (and the spare set banked from the last pile)
         return gain - t * timeCost - banked;
+    }
+
+    private static final Map<Object, double[]> RISK = new java.util.IdentityHashMap<>(); // a plan's stops' piglin risks: {rate a second, the worth at stake, 1 crimson forest / 2 nether waste}
+    /** A pile of his in the Nether where piglins spawn, as he knows it (its biome, F3, where he died; its gold and armor on record): {the rate a second one finds and takes it, the worth of what it takes, the biome}. Null: none. Piglins spawn in crimson forests and nether wastes and take gold and armor better than they wear. shortcut: one rate per biome (tunables pile.piglin_crimson_s 120, pile.piglin_wastes_s 400, live 2 of 3 rehearsals' crimson piles lost a piece in 75-150 s); a bastion near it ought to count more. */
+    static double[] piglinRisk(ClaudeEntity g, Stop s) {
+        if (!(s.key() instanceof DeathLog.Death d) || !"the_nether".equals(d.dim) || g.getServer() == null) return null;
+        ServerLevel nl = g.getServer().getLevel(net.minecraft.world.level.Level.NETHER); if (nl == null || !nl.isLoaded(d.at)) return null; // (an unloaded pile's biome: unread, no price; it won't age till loaded either)
+        String b = nl.getBiome(d.at).unwrapKey().map(k -> k.location().getPath()).orElse("");
+        double mean = b.equals("crimson_forest") ? w("pile.piglin_crimson_s", 120) : b.equals("nether_wastes") ? w("pile.piglin_wastes_s", 400) : 0; if (mean <= 0) return null;
+        double at = 0; for (String part : d.what.split(", ")) { String[] p = part.split(" "); if (p[0].isBlank()) continue; var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(p[0])); var st = new net.minecraft.world.item.ItemStack(it);
+            if (!(it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.CrossbowItem || st.is(net.minecraft.tags.ItemTags.PIGLIN_LOVED))) continue;
+            int n = 1; try { if (p.length > 1) n = Integer.parseInt(p[1]); } catch (NumberFormatException e) { } at += com.claudemod.director.ClaudeLife.worthEach(st) * n; }
+        return at <= 0 ? null : new double[] {1 / mean, at * w("recovery.trip_s_per_point", 3), b.equals("crimson_forest") ? 1 : 2};
     }
 
     // ---------------------------------------------------------------- his piles

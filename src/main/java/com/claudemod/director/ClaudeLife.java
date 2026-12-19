@@ -13924,7 +13924,25 @@ public final class ClaudeLife {
         String wool = Kit.woolForBed(g); if (wool != null) return "3 " + wool + " wool on him";
         if (Kit.woolStored(g) != null) return "wool in his chest";
         int sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, g.getBoundingBox().inflate(48), s0 -> s0.isAlive() && !s0.isSheared()).size();
-        return sheep > 0 && searchNightNo(g, level) == null ? sheep + " sheep about" : null;
+        if (sheep > 0 && searchNightNo(g, level) == null) return sheep + " sheep about";
+        return bedFromFlock(g, level);
+    }
+    private static final java.util.Map<java.util.UUID, Integer> bedFlockSaid = new java.util.HashMap<>();
+    /**
+     * The bed's wool off the flock of sheep he saw (noteAnimals), priced (Day to Day 12-19, World 21: no bed all run, none at his mine or in his
+     * house, no spawn point; "an expert gets a bed early, 3 wool and 3 planks, and every night after that is slept away instead of waited out"): the
+     * nights his run still has, each waited out, against the trip there and back, 3 sheep and the craft. Null: no flock of sheep on his record, the
+     * night holds the search, or the wait is cheaper. shortcut: a spawn point of his (a death's walk back) isn't in the price yet.
+     */
+    static String bedFromFlock(ClaudeEntity g, ServerLevel level) {
+        Object[] k = knownAnimalsKind(g); BlockPos at = knownAnimals(g);
+        if (k == null || at == null || k[0] != net.minecraft.world.entity.EntityType.SHEEP || searchNightNo(g, level) != null) return null;
+        double way = BaseYard.wayS(g, level, g.blockPosition(), at)[0]; long off = Math.round(Math.sqrt(at.distSqr(g.blockPosition())));
+        boolean run = g.playerGoal != null && (g.playerGoal.toLowerCase().contains("ongoing") || g.playerGoal.toLowerCase().contains("dragon")); double nights = run ? com.claudemod.entity.life.Weights.w("bed.nights_ahead", 5) : 1; // shortcut: the nights ahead a weight, not counted from his run's splits
+        var get = com.claudemod.entity.life.Decide.Option.of("a bed now", 2 * way + 3 * com.claudemod.entity.life.Weights.w("bed.sheep_s", 6) + com.claudemod.entity.life.Weights.w("bed.craft_s", 5), "the " + k[1] + " sheep he saw at " + at.toShortString() + ", " + off + " off: ~" + Math.round(way) + " s each way, 3 of them for their wool, 3 planks and the craft");
+        var wait = com.claudemod.entity.life.Decide.Option.of("no bed till a flock comes by", nights * com.claudemod.entity.life.Weights.w("bed.night_s", 546), "~" + Math.round(nights) + " night(s) " + (run ? "his run still has" : "ahead") + " waited out, ~546 s each (the sleepable span), none slept away");
+        int saidAt = bedFlockSaid.getOrDefault(g.getUUID(), -100000); boolean say = g.tickCount < saidAt || g.tickCount - saidAt > 20 * 600; if (say) bedFlockSaid.put(g.getUUID(), g.tickCount);
+        return com.claudemod.entity.life.Decide.choose(g, "bed.get", "no bed of his anywhere" + (g.getRespawnPosition() == null ? ", no spawn point" : ""), say, List.of(get, wait)) == get ? "the " + k[1] + " sheep I saw at " + at.toShortString() + " (" + off + " off)" : null;
     }
     static String hbBed(ClaudeEntity g) { ItemStack has = g.inventory.find(s0 -> s0.is(ItemTags.BEDS)); return net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(has.isEmpty() ? Kit.bedChoice(g) : has.getItem()).getPath(); }
     /**

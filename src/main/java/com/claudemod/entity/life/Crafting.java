@@ -43,8 +43,16 @@ public final class Crafting {
     public static boolean needsTable(Level level, Item target) {
         List<RecipeHolder<CraftingRecipe>> rs = recipesFor(level, target);
         if (rs.isEmpty()) return false;
+        boolean fresh = false; for (RecipeHolder<CraftingRecipe> h : rs) { if (redye(h.value(), target)) continue; fresh = true; if (!isBig(h.value())) return false; } // (a re-dye makes none fresh: a white bed from its 3 wool needs the 3x3, its dye recipe fits 2x2, and "no table" left the craft failing at the flock; stage 2334)
+        if (fresh) return true;
         for (RecipeHolder<CraftingRecipe> h : rs) if (!isBig(h.value())) return false;
         return true;
+    }
+    /** A recipe that dyes one of the thing he has already (a bed and a dye, wool and a dye): it makes none fresh. */
+    static boolean redye(CraftingRecipe r, Item target) {
+        boolean dye = false, same = false;
+        for (var ing : r.getIngredients()) for (var s : ing.getItems()) { if (s.getItem() instanceof net.minecraft.world.item.DyeItem) dye = true; else if (s.getItem().getClass() == target.getClass()) same = true; }
+        return dye && same;
     }
 
     /** path: items being crafted further up; never used as an ingredient source (ingot -> nuggets -> ingot froze the server). */

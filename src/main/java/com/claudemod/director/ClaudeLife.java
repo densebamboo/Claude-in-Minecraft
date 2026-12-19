@@ -10151,9 +10151,10 @@ public final class ClaudeLife {
         if (com.claudemod.entity.life.TempLedger.hisBuild(g, level, p)) return "base";
         boolean ledger = com.claudemod.entity.life.TempLedger.has(g, p);
         if (!(ledger || g.myStations.contains(p) || g.notches.contains(p))) return null;
-        if (inHisMine(g, p) || touchesMine(g, p) || g.mineFace != null && (p.distSqr(g.mineFace) <= 12 * 12 || g.stairStart != null && p.distSqr(g.stairStart) <= 12 * 12)) return "base"; // (his mine while he works it: its table and furnace stay put)
+        if (mineBase(g, p)) return "base"; // (his mine while he works it: its table and furnace stay put)
         return ledger ? "temp" : "world"; // (loose in his yard, in none of his builds: litter, the user 12-15 "a crafting table blocking his door"; his base's area alone makes no station his base's)
     }
+    static boolean mineBase(ClaudeEntity g, BlockPos p) { return inHisMine(g, p) || touchesMine(g, p) || g.mineFace != null && (p.distSqr(g.mineFace) <= 12 * 12 || g.stairStart != null && p.distSqr(g.stairStart) <= 12 * 12); }
     public static boolean baseArea(ClaudeEntity g, BlockPos pos) {
         // his mine is a base while he works it: its table/furnace stay put (picked up only if he abandons the mine)
         if (g.mineFace != null && (pos.distSqr(g.mineFace) <= 12 * 12 || (g.stairStart != null && pos.distSqr(g.stairStart) <= 12 * 12))) return true;
@@ -10234,7 +10235,7 @@ public final class ClaudeLife {
             // (a station he couldn't get to stays on his list: never forgotten, another go when he's by it again; the user: a table or furnace left out in the world is a bug, and "giving up on it" is how two tables stayed out for good)
             if (new Task.Break(p).equals(g.currentTask) || g.tasks.contains(new Task.Break(p))) return false; // he's on his way to take it
             if (comingIn(g, p)) return false; // (its block still on its way in: the notch is noted as its cell is dug, read as "no station there" a few ticks before the table stood in it, and the table then stayed in a wall for good; stage 2492)
-            boolean gone = !(s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE) || s.is(Blocks.CHEST)), base = !gone && baseArea(g, p) && !g.notches.contains(p) && !inHisMine(g, p); // gone, or now part of a base (his mine reads as one: a station there only for now stays on the list, picked up as he moves on)
+            boolean gone = !(s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE) || s.is(Blocks.CHEST)), base = !gone && !g.notches.contains(p) && !inHisMine(g, p) && (com.claudemod.entity.life.TempLedger.hisBuild(g, level, p) || mineBase(g, p)); /* (stationPlace's "base": in one of his builds or his mine while he works it; his base's area alone made his loose table at his door "part of his base now", off his for-now list and nobody's, s1-54ae 03:33:15; stage 2718) */ // gone, or now part of a base (his mine reads as one: a station there only for now stays on the list, picked up as he moves on)
             if (gone || base) ClaudeMod.LOGGER.info("[Claude life] his for-now station at {} off his list: {} (ClaudeLife.pickUpTempStations)", p.toShortString(), gone ? "no station there (" + s.getBlock().getName().getString() + ")" : "part of his base now");
             return gone || base;
         });

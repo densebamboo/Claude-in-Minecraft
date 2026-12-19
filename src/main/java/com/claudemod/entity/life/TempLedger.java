@@ -273,6 +273,15 @@ public final class TempLedger {
                     seen.add(m.immutable()); open.add(m.immutable()); } } }
         return seen.size() < 16;
     }
+    /** From {@code from} with the cells {@code gone} taken up, the cells he can walk (up a block with headroom, down 3, through doors), 256 at most: does it come to {@code to} (a block off)? 256 or more is open ground: yes. */
+    static boolean walksBackTo(ServerLevel level, BlockPos from, BlockPos to, java.util.Set<BlockPos> gone) {
+        java.util.function.Predicate<BlockPos> so = q -> !gone.contains(q) && solid(level, q) && !(level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock), stand = q -> !so.test(q) && !so.test(q.above()) && so.test(q.below());
+        java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>(); java.util.Set<BlockPos> seen = new java.util.HashSet<>(); open.add(from); seen.add(from);
+        while (!open.isEmpty() && seen.size() < 256) { BlockPos q = open.poll(); if (q.distManhattan(to) <= 1) return true;
+            for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = q.relative(d); if (Math.abs(n.getX() - from.getX()) > 16 || Math.abs(n.getZ() - from.getZ()) > 16) return true; /* (out past 16: no closed place, his way on from there unread: yes) */
+                for (int dy = 1; dy >= -3; dy--) { BlockPos m = n.above(dy); if (seen.contains(m) || !stand.test(m)) continue; if (dy == 1 && so.test(q.above(2))) continue; boolean clear = true; for (int k = 0; k > dy; k--) if (so.test(n.above(k)) || so.test(n.above(k + 1))) clear = false; if (!clear) continue; seen.add(m.immutable()); open.add(m.immutable()); break; } } }
+        return seen.size() >= 256;
+    }
     /** He stands below his block p (down a trench, pit or cave he came into by his own steps) and every way up from where he is runs over it: taken up, he's shut in down there. A flood of the cells he can walk from his feet (up a block with headroom, down 3), p gone, 256 cells at most; standing on p reaches ground (level or a block up) that flood never does. */
     static boolean wayBackUp(ClaudeEntity g, ServerLevel level, BlockPos p) {
         BlockPos me = g.blockPosition(); if (me.getY() > p.getY() || me.distManhattan(p) > 24) return false;
@@ -710,6 +719,10 @@ public final class TempLedger {
           { StringBuilder cs = new StringBuilder(); take += pileClockS(g, level, walk + batch.size() * Weights.w("tidy.way_dig_s", 0.75), cs, true); risk += cs; } // (his pile on its clock: the time they take is its time)
           { int cost = 0; for (Entry e : batch) if (e.costS > cost && e.costFrom != null && e.costFrom.distSqr(me) <= 8 * 8) cost = e.costS; // his last go at them from here, over with them still up: what it cost is their price from here (shortcut: however long ago; age it when a run shows a stale record keeping a pile up)
             if (cost > take) { take = cost; risk += ", his last go at them from here took " + cost + " s and left them up: priced at that"; } }
+          { BlockPos low = batch.get(batch.size() - 1).pos; // where it leaves him: his blocks below him past his reach are taken from their foot, the cells above them his way down; from there his way back up to where he is, without them
+            if (me.getY() - low.getY() >= Weights.w("tidy.reach_down", 4) && batch.stream().allMatch(e -> java.util.Set.of("pillar", "scaffold", "step").contains(e.why))) { /* (a climb of his: a station down a cave is reached by the way he went down; stage 1605) */ java.util.Set<BlockPos> gone = new java.util.HashSet<>(); for (Entry e : batch) gone.add(e.pos);
+              if (!walksBackTo(level, low, me, gone)) { int puts = me.getY() - low.getY() - 1; double each = pts / batch.size(), climb = puts * (Weights.w("tidy.way_put_s", 0.5) + 1 / Decide.sprint()), again = puts * each * Weights.w("recovery.trip_s_per_point", 3) + Weights.w("tidy.litter_s", 15) * puts + (open ? Weights.w("tidy.open_litter_s", 900) : 0);
+                take += climb + again; risk += ", and from their foot at " + low.toShortString() + " no walk back up to him: up again by a pillar of " + puts + ", the same litter where they stood"; } } } // (s1-54ae 03:43-03:59: shut in his house, out by a pillar through his roof; from the roof its lower two "take them up now ~1-3 s", down the gap to them, shut in again, the same pillar again, 4 times; stage 2719)
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
           var later = Decide.Option.of("leave them for now", leave, "their worth and the litter" + (open ? ", one of them up in the open: what it costs his run's clean bar" : "") + "; weighed again in a minute");
           if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; }

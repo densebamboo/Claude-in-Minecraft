@@ -65,6 +65,8 @@ final class KitPlugStages {
             case 2708: return st2708(stage, t, c, h, level, mock);
             case 2709: return st2709(stage, t, c, h, level, mock);
             case 2712: return st2712(stage, t, c, h, level, mock);
+            case 2718: return st2718(stage, t, c, h, level, mock);
+            case 2719: return st2719(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1764,5 +1766,57 @@ final class KitPlugStages {
             pass(stage, t, "the leg priced " + Math.round(est) + " s (" + l.how() + "); no factor moved by a leg across worlds or a leg of nothing");
         }
         return true;
+    }
+    /** Stage 2718 (rehearsal s1-54ae 03:33:15 on 54ae2200, and s1-8b87 01:27:30: his made way to his furnace dug his own table at 389, 69, -258 in front of his door, "his own crafting table ... stands in none of his builds, empty: taking it up", and in that tick repocketTable "stays where it is: null"; a zombie cut the break short and the table was off every list of his, nobody's, never taken up: his door shut the rest of the run, as it is in the live save). His loose table in his yard, a dig's take-up begun and cut short: still his, and up within a minute. */
+    private static boolean st2718(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), tbl = me.offset(3, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); s2718Cut = -1; s2718Place = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            c.setTarget(null); ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-8, 0, -8), me.offset(14, 6, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(32))) e.discard();
+            c.house = null; c.projectOrigin = me.immutable(); // (his base round him: the table stands in his yard)
+            com.claudemod.entity.life.TempLedger.reset(c); c.storageChests.clear(); c.myStations.clear(); c.tempStations.clear(); c.notches.clear();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            level.setBlock(tbl, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); c.myStations.add(tbl.immutable()); // his own, empty, loose in his yard
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null; return true;
+        }
+        if (t[0] == 12) { c.tasks.add(new Task.Break(tbl)); return true; } // a made way's dig asks for it
+        if (s2718Cut == -1 && t[0] > 12 && c.currentTask instanceof Task.Break b && b.pos().equals(tbl)) { s2718Cut = -2 - t[0]; return true; }
+        if (s2718Cut < -1 && t[0] >= -s2718Cut - 2 + 3) { // three ticks into the break: a zombie on him, the break cut short
+            s2718Cut = t[0]; c.tasks.clear(); c.dropCurrent = true; s2718Place = placeOf(c, level, tbl) + " (his station " + c.myStations.contains(tbl) + ", for now " + c.tempStations.contains(tbl) + ")"; return true; }
+        if (s2718Cut < 0) { if (t[0] > 12 + 200) check(false, "setup: the dig for his table never began: " + c.currentTask + " " + c.tasks); return true; }
+        boolean up = !level.getBlockState(tbl).is(Blocks.CRAFTING_TABLE) && c.getInventory().countItem(Items.CRAFTING_TABLE) >= 1;
+        if (!up && t[0] < s2718Cut + 20 * 60) return true;
+        String q = String.valueOf(c.tasks); level.setBlock(tbl, Blocks.AIR.defaultBlockState(), 3); c.myStations.clear(); c.tempStations.clear(); c.tasks.clear(); c.dropCurrent = true; c.projectOrigin = null;
+        check(up, "his own empty table in his yard, its take-up cut short 3 ticks in: still standing a minute on, read " + s2718Place + " (" + (q.length() > 160 ? q.substring(0, 160) : q) + ")");
+        pass(stage, t, "his table up " + (t[0] - s2718Cut) / 20 + " s after the cut; read " + s2718Place); return true;
+    }
+    private static int s2718Cut = -1; private static String s2718Place = "";
+    /** Stage 2719 (rehearsal s1-54ae 03:43:50-03:46:10 and 03:55:15-03:59 on 54ae2200: shut in his house, his made way out a pillar of 3 dirt at 382, 69..71, -256 up through a gap in his roof; its top taken up behind him, then tidy.fetch "take them up now ~1-3 s" for the other two from the roof, 4-5 below him: down the gap to them, the pillar gone, shut in again, the same pillar again, 4 times). A closed room, a gap in its roof, his pillar's lower 2 blocks under it, him on the roof by the gap on his walk off: they stay. */
+    private static boolean st2719(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), o = me.offset(-3, 0, -3), p0 = o.offset(3, 0, 3), p1 = o.offset(3, 1, 3), roofAt = o.offset(4, 5, 3);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            c.setTarget(null); ClaudeBodyTest.flatBox(h); for (BlockPos q : BlockPos.betweenClosed(me.offset(-8, 0, -8), me.offset(14, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            level.setDayTime(6000); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(32))) e.discard();
+            c.house = null; c.projectOrigin = null; com.claudemod.entity.life.TempLedger.reset(c); c.myStations.clear(); c.tempStations.clear();
+            for (int x = 0; x <= 6; x++) for (int z = 0; z <= 6; z++) { for (int y = 0; y <= 3; y++) if (x == 0 || x == 6 || z == 0 || z == 6) level.setBlock(o.offset(x, y, z), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2); level.setBlock(o.offset(x, 4, z), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2); } // a closed room, 4 high, roofed
+            level.setBlock(o.offset(3, 4, 3), Blocks.AIR.defaultBlockState(), 2); // the gap in its roof
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SHOVEL)); c.getInventory().add(new ItemStack(Items.DIRT, 10));
+            c.teleportTo(roofAt.getX() + 0.5, roofAt.getY(), roofAt.getZ() + 0.5); c.setHealth(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.lastStep = null;
+            for (BlockPos q : new BlockPos[] {p0, p1}) { level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2); c.currentTask = new Task.Pillar(1); com.claudemod.entity.life.TempLedger.placed(c, level, q, Blocks.DIRT.defaultBlockState(), Blocks.AIR.defaultBlockState()); c.currentTask = null; var e0 = com.claudemod.entity.life.TempLedger.entry(c, q); if (e0 != null) e0.triedAt = -1; } // his pillar's lower two, its top taken up behind him
+            return true;
+        }
+        if (t[0] != 15) return true;
+        check(com.claudemod.entity.life.TempLedger.has(c, p0) && com.claudemod.entity.life.TempLedger.has(c, p1), "setup: his pillar not on his ledger");
+        c.tasks.clear(); c.tasks.add(new Task.GoTo(me.offset(-40, 0, 0), 1.5));
+        try { var m = com.claudemod.entity.life.TempLedger.class.getDeclaredMethod("tidy", ClaudeEntity.class, ServerLevel.class, boolean.class); m.setAccessible(true); m.invoke(null, c, level, true); } catch (ReflectiveOperationException ex) { check(false, "setup: " + ex); }
+        boolean fetch = c.tasks.contains(new Task.Break(p0)) || c.tasks.contains(new Task.Break(p1)); String q = String.valueOf(c.tasks);
+        c.tasks.clear(); c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c);
+        for (BlockPos x : BlockPos.betweenClosed(o, o.offset(6, 4, 6))) level.setBlock(x, Blocks.AIR.defaultBlockState(), 2); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5);
+        check(!fetch, "on the roof by the gap, his pillar's lower two 4-5 below him in his shut room: taken up now, to be shut in again (" + (q.length() > 200 ? q.substring(0, 200) : q) + ")");
+        pass(stage, t, "his pillar's foot stays: from there no walk back up to him"); return true;
     }
 }

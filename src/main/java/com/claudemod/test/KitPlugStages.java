@@ -68,6 +68,7 @@ final class KitPlugStages {
             case 2718: return st2718(stage, t, c, h, level, mock);
             case 2719: return st2719(stage, t, c, h, level, mock);
             case 2724: return st2724(stage, t, c, h, level, mock);
+            case 2727: return st2727(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1844,5 +1845,30 @@ final class KitPlugStages {
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, 0, -3), me.offset(3, 10, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
         check(!over, "under the ground at dusk, his recover_drops queued, two piles 250 off: which is next ran into itself (" + got + ")");
         pass(stage, t, "his next pile: " + got); return true;
+    }
+    /** Stage 2727 (rehearsal s1-2248 07:49:26 on 224821c5: recover_drops' run through his portal for his pile in the Nether set off with 0 blocks on him, its kit "his pick does (the rock gives the blocks)"; at 07:37:21 his way down to #7 had read "64 across ahead takes 66, 0 on him: back to the rock 16 off for 37 block(s) first", five on him in that dark cave, and back up he went, round and round). Out in the night, his pick and sword on him, no blocks, 170 cobblestone in his chest 30 off, his pile in the Nether: his run's kit has the blocks first. */
+    private static boolean st2727(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(6, 2, 6)), chest = me.offset(30, 0, 0); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; if (t[0] < 10) return true;
+        if (t[0] == 10) {
+            c.setTarget(null); ClaudeBodyTest.flatBox(h); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(me).inflate(40))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 16));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; c.commandActive = false;
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.setItem(0, new ItemStack(Items.COBBLESTONE, 64)); box.setItem(1, new ItemStack(Items.COBBLESTONE, 64)); box.setItem(2, new ItemStack(Items.COBBLESTONE, 42)); }
+            c.storageChests.clear(); c.storageChests.add(chest.immutable()); com.claudemod.entity.life.ChestLedger.look(c, level, chest); // his blocks chest, 170 cobblestone as live
+            BlockPos pile = new BlockPos(17289, 51, 10247); nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(pile), 2, pile);
+            java.util.List<net.minecraft.world.entity.item.ItemEntity> it = new java.util.ArrayList<>(); it.add(new net.minecraft.world.entity.item.ItemEntity(nl, pile.getX(), pile.getY(), pile.getZ(), new ItemStack(Items.DIAMOND_CHESTPLATE)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pile, it); return true;
+        }
+        if (t[0] != 15) return true;
+        level.setDayTime(18000); // the middle of the night, as live
+        var dn = com.claudemod.entity.life.DeathLog.of(c).stream().filter(com.claudemod.entity.life.DeathLog.Death::pending).findFirst().orElse(null);
+        check(dn != null, "setup: no pile of his pending in the Nether");
+        var kit = com.claudemod.entity.life.Decide.runKit(c, level, dn); String first = String.valueOf(kit.first());
+        boolean blocks = kit.first().stream().anyMatch(st -> st.skill().equals("obtain") && st.target().equals("cobblestone") && st.count() >= 32);
+        level.setBlock(chest, Blocks.AIR.defaultBlockState(), 3); c.storageChests.clear(); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(6000);
+        check(blocks, "his run through his portal for his pile in the Nether, 0 blocks on him, 170 in his chest 30 off: no blocks in his run's kit (" + first + "; " + kit.why() + ")");
+        pass(stage, t, "his run's kit: " + first); return true;
     }
 }

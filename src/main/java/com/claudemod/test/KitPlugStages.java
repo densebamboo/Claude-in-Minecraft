@@ -60,6 +60,8 @@ final class KitPlugStages {
             case 2703: return st2703(stage, t, c, h, level, mock);
             case 2704: return st2704(stage, t, c, h, level, mock);
             case 2705: return st2705(stage, t, c, h, level, mock);
+            case 2706: return st2706(stage, t, c, h, level, mock);
+            case 2707: return st2707(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1593,4 +1595,86 @@ final class KitPlugStages {
         return true;
     }
     private static String s2705Say = ""; private static int s2705Free; private static net.minecraft.world.entity.item.ItemEntity s2705L;
+    /** Stage 2706 (rehearsal s1-5e4c 23:27:54 on 5e4c16ce: "his drops at 89, 51, 47: 6s left on them, getting to them ~17s (the run): gone before he gets there", the spot on record 14 off, pile B's diamond leggings lying 2 off him; then the lost race left pending: recovery.trip, the race, "his things wait for him" and recover_drops again, 3 times a tick, the loop guard, again). A pile on record 14 off him with 2 s left, its leggings 2 off him and 12 off the spot: the race is to where they lie, he goes. Then a pile all 20 off with 2 s left: the race lost, on record, never asked again. */
+    private static boolean st2706(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(1, 2, 1)), pp = me.offset(14, 0, 0); // (as live: the spot on record 14 off him, its leggings 12 off it and 2 off him)
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); ClaudeBodyTest.flatBox(h); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Clocks.forgetForTest(c); s2706A = ""; s2706B = ""; s2706St = ""; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(me).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 8));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+            var legs = new net.minecraft.world.entity.item.ItemEntity(level, me.getX() + 2.5, me.getY(), me.getZ() + 0.5, new ItemStack(Items.DIAMOND_LEGGINGS)); legs.setDeltaMovement(0, 0, 0); legs.setPickUpDelay(400); level.addFreshEntity(legs); legs.lifespan = legs.getAge() + 40; // (2 off him, 2 s left)
+            var junk = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.ROTTEN_FLESH, 64)); junk.setDeltaMovement(0, 0, 0); junk.setPickUpDelay(400); level.addFreshEntity(junk); junk.lifespan = junk.getAge() + 40; // (on the spot on record)
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(legs, junk));
+        }
+        if (t[0] == 14) { s2706A = String.valueOf(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1)); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(40))) e.discard(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.Clocks.forgetForTest(c);
+            BlockPos far = me.offset(14, 0, 14); // (all of it 20 off, 2 s left)
+            var legs = new net.minecraft.world.entity.item.ItemEntity(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, new ItemStack(Items.DIAMOND_LEGGINGS)); legs.setDeltaMovement(0, 0, 0); legs.setPickUpDelay(400); level.addFreshEntity(legs); legs.lifespan = legs.getAge() + 60;
+            com.claudemod.entity.life.DeathLog.died(c, level, far, java.util.List.of(legs)); }
+        if (t[0] == 16) { s2706B = String.valueOf(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1)); var dl = com.claudemod.entity.life.DeathLog.of(c); s2706St = dl.isEmpty() ? "none" : dl.get(dl.size() - 1).status; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (t[0] == 18) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(40))) e.discard(); com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent();
+            check(!s2706A.startsWith("done"), "his leggings 2 off him with 2 s left, the spot on record 14 off: \"" + s2706A + "\" (the race priced to the spot, not where they lie)");
+            check(!s2706B.startsWith("done") || !s2706St.equals("pending"), "a race lost (\"" + s2706B + "\") left his pile pending: his plan asks for it again at once (" + s2706St + ")");
+            pass(stage, t, "near: \"" + s2706A + "\"; lost: \"" + s2706B + "\", the pile " + s2706St);
+        }
+        return true;
+    }
+    private static String s2706A = "", s2706B = "", s2706St = "";
+    /** Stage 2707 (rehearsal s1-5e4c 23:32:28-23:40 on 5e4c16ce, in the Nether by his piles, the kit behind him: the dragon row's "obtain cobblestone x18" for its 64 blocks, "it comes from my mine in the Overworld", round in circles; then "obtain cooked_porkchop x4 -> done: already have 12" 27 times, the row still short; and between them the rules' fallback "collect logs x8" with 64 crimson stems on him, 7 min). His pack as live at 23:32:21 in a netherrack field: the row asks the Nether's own stone and that step plans; at 23:34:21 with hoglins about: the food ask counts what's on him, no "done"; and with the row's step failed out, no logs chore with a stack of them on him. */
+    private static boolean st2707(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos o = new BlockPos(16900, 64, 9900), me = o.offset(0, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.commandActive = false; s2707 = new String[6]; java.util.Arrays.fill(s2707, ""); }
+        if (t[0] % 10 == 0 || t[0] < 10) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (t[0] == 5) {
+            for (int x = -20; x <= 20; x++) for (int z = -12; z <= 12; z++) for (int y = -3; y <= 8; y++) nl.setBlock(o.offset(x, y, z), (y < 0 || Math.abs(x) == 20 || Math.abs(z) == 12 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2); // (a netherrack field, walled)
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.prefs.put("stay_close", "no"); c.playerGoal = "beat the ender dragon"; c.failCount.clear();
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 20) { // his pack at 23:32:21 (his porkchops just out of his furnaces): 29 crimson stems, 15 crimson planks, no stone: the row's 64 blocks short
+            s2707Pack(c, 0); com.claudemod.director.Kit.forgetFoodAsk(c);
+            var s = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]); s2707[0] = s.skill() + " " + s.target() + " " + s.count();
+            s2707[1] = String.valueOf(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], s.skill(), s.target(), s.count())); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            var first = c.skillQueue.peekFirst(); if (first != null && first.skill().equals("collect")) s2707[1] += " / " + com.claudemod.director.ClaudeLife.testSkill(c, mock[0], first.skill(), first.target(), first.count()); // (its plan's collect, run: the rock round him)
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 30) { // his pack at 23:34:21: 48 stems, 12 cooked porkchops, hoglins about: the row's food short
+            s2707Pack(c, 1); for (int k = 0; k < 4; k++) { var hg = EntityType.HOGLIN.create(nl); hg.moveTo(me.getX() + 8.5 + k, me.getY(), me.getZ() + 3.5, 0, 0); hg.setNoAi(true); hg.setPersistenceRequired(); hg.setImmuneToZombification(true); nl.addFreshEntity(hg); }
+            com.claudemod.director.Kit.forgetFoodAsk(c);
+            var s = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]); s2707[2] = s.skill() + " " + s.target() + " " + s.count();
+            s2707[3] = String.valueOf(com.claudemod.director.ClaudeLife.testSkill(c, mock[0], s.skill(), s.target(), s.count())); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            var s2 = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]); s2707[4] = s2.skill() + " " + s2.target() + " " + s2.count(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 40) { // the row's step failed out (as "obtain cobblestone" was, 3 times): the fallback, with 64 crimson stems on him
+            s2707Pack(c, 2); com.claudemod.director.Kit.forgetFoodAsk(c);
+            var d = com.claudemod.director.ClaudeLife.dragonNext(c, nl); if (d != null) c.failCount.put(d.skill() + (d.target().isBlank() ? "" : " " + d.target()), 3);
+            var s = com.claudemod.director.ClaudeLife.ruleStep(c, mock[0]); s2707[5] = s.skill() + " " + s.target() + " " + s.count() + " (the row's " + (d == null ? "none" : d.skill() + " " + d.target()) + " failed out)";
+        }
+        if (t[0] == 42) {
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(40), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; c.failCount.clear(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            BlockPos back = h.absolutePos(new BlockPos(5, 2, 5)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f);
+            check(!s2707[0].startsWith("obtain cobblestone") && !s2707[1].startsWith("failed") && !s2707[1].contains("/ failed"), "the row's blocks in the Nether: \"" + s2707[0] + "\" -> \"" + s2707[1] + "\" (live: \"comes from my mine in the Overworld\", round in circles)");
+            check(!s2707[3].startsWith("done"), "the row's food with 12 cooked porkchops on him: \"" + s2707[2] + "\" -> \"" + s2707[3] + "\", and the rules ask again \"" + s2707[4] + "\" (live: done 27 times)");
+            check(!s2707[5].startsWith("collect logs"), "the rules' fallback with 64 crimson stems on him: \"" + s2707[5] + "\" (live: 7 min of it)");
+            pass(stage, t, "blocks: \"" + s2707[0] + "\" -> \"" + s2707[1] + "\"; food: \"" + s2707[2] + "\" -> \"" + s2707[3] + "\"; fallback: \"" + s2707[5] + "\"");
+        }
+        return true;
+    }
+    private static String[] s2707 = new String[6];
+    private static void s2707Pack(ClaudeEntity c, int phase) {
+        var inv = c.getInventory(); inv.clearContent(); c.commandActive = false;
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); // (armor 18 as live, his gold piece on)
+        for (var s : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.BOW), new ItemStack(Items.BUCKET), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.COAL, 11), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COOKED_SALMON, 3), new ItemStack(Items.CRAFTING_TABLE),
+                new ItemStack(Items.CRIMSON_PLANKS, phase == 0 ? 15 : 14), new ItemStack(Items.CRIMSON_STEM, phase == 0 ? 29 : phase == 1 ? 48 : 64), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.GOLD_INGOT),
+                new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.RAW_COPPER, 3), new ItemStack(Items.RAW_GOLD, 3), new ItemStack(Items.STICK, 6), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.TORCH, 25), new ItemStack(Items.WOODEN_PICKAXE)}) inv.add(s);
+        inv.add(new ItemStack(Items.COOKED_PORKCHOP, 12)); if (phase >= 1) inv.add(new ItemStack(Items.FURNACE, 2)); // (at 23:32 the 12 were in his two furnaces by him, his "15 meals on him")
+    }
 }

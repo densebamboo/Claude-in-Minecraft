@@ -79,11 +79,31 @@ public final class Procure {
         SOURCES.put(Items.BLAZE_ROD, new Source("blaze_rods", "blaze_rod", -1, null)); // a fortress's blazes, fought from cover (FortressFight.blazeRods)
         SOURCES.put(Items.NETHER_WART, new Source("loot", "fortress", -1, null)); // a fortress's ripe wart, with its chests
         notYet("the nether (build_portal, then enter_portal: past the portal there's no nether work yet)", Items.NETHERRACK, Items.QUARTZ, Items.GLOWSTONE_DUST,
-                Items.ANCIENT_DEBRIS, Items.SOUL_SAND, Items.GHAST_TEAR, Items.MAGMA_CREAM);
+                Items.ANCIENT_DEBRIS, Items.SOUL_SAND, Items.GHAST_TEAR, Items.MAGMA_CREAM, Items.BLACKSTONE, Items.BASALT);
         notYet("the end, and there's no way there yet", Items.END_STONE, Items.CHORUS_FRUIT, Items.SHULKER_SHELL, Items.DRAGON_BREATH);
     }
 
     public static Plan plan(ClaudeEntity g, ServerLevel level, Item target, int count) { return planAll(g, level, Map.of(target, count)); }
+    /**
+     * The step for {@code n} more building blocks where he is (the dragon run's "64 blocks to bridge and wall with"), as obtain reads it: the
+     * total on him after. Cobblestone in the Overworld; in the Nether its own stone (netherrack anywhere, blackstone or basalt where seen)
+     * priced against home through his portal for cobblestone. Rehearsal s1-5e4c 23:32:28 on 5e4c16ce: "obtain cobblestone x18" in the
+     * Nether, "it comes from my mine in the Overworld", round in circles, then 7 min of the rules' fallbacks; stage 2707.
+     */
+    public static String blocksStep(ClaudeEntity g, ServerLevel level, int n) {
+        if (level.dimension() != net.minecraft.world.level.Level.NETHER) return "obtain cobblestone " + (g.inventory.count(s -> s.is(Items.COBBLESTONE)) + n);
+        boolean pick = g.inventory.count(s -> s.getItem() instanceof PickaxeItem) > 0; double sprint = com.claudemod.entity.life.Decide.sprint(), each = com.claudemod.entity.life.Weights.w("procure.nether_block_s", 1.0);
+        List<com.claudemod.entity.life.Decide.Option> opts = new ArrayList<>();
+        opts.add(pick ? com.claudemod.entity.life.Decide.Option.of("netherrack", n * each, "the Nether's own rock, round him anywhere") : com.claudemod.entity.life.Decide.Option.out("netherrack", "no pickaxe on him"));
+        for (var b : new net.minecraft.world.level.block.Block[] {Blocks.BLACKSTONE, Blocks.BASALT}) { var at = net.minecraft.core.BlockPos.findClosestMatch(g.blockPosition(), 16, 8, q -> level.getBlockState(q).is(b) && com.claudemod.entity.life.Perception.seesBlock(g, level, q)).orElse(null); String nm = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).getPath();
+            opts.add(!pick ? com.claudemod.entity.life.Decide.Option.out(nm, "no pickaxe on him") : at == null ? com.claudemod.entity.life.Decide.Option.out(nm, "none seen within 16") : com.claudemod.entity.life.Decide.Option.of(nm, Math.sqrt(at.distSqr(g.blockPosition())) / sprint + n * each * b.defaultDestroyTime() / Blocks.NETHERRACK.defaultDestroyTime() / 2.5, "seen at " + at.toShortString() + ", harder to dig, ghast-proof")); } // (dearer than netherrack by its hardness, damped: his pick takes both fast)
+        var pt = com.claudemod.entity.life.PortalMap.net(g).portals.stream().filter(p0 -> com.claudemod.entity.life.PortalMap.NETHER.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
+        opts.add(pt == null ? com.claudemod.entity.life.Decide.Option.out("home for cobblestone", "no lit portal of his in the Nether") : com.claudemod.entity.life.Decide.Option.of("home for cobblestone", 2 * (com.claudemod.entity.nav.NetherRoute.priceS(g, g.blockPosition(), pt.at) + com.claudemod.entity.life.Weights.w("highway.portal_s", 8)) + n * com.claudemod.entity.life.Weights.w("procure.item_s", 3), "through his portal at " + pt.at.toShortString() + ", his mine's stone, and back"));
+        var pick0 = com.claudemod.entity.life.Decide.choose(g, "nether.blocks", n + " blocks short of " + (g.inventory.count(com.claudemod.entity.life.ClaudeInventory::isBuildingBlock) + n) + " to bridge and wall with", true, opts);
+        if (pick0 == null || pick0.name().equals("home for cobblestone")) return pick0 == null ? "" : "enter_portal home 1";
+        Item it = pick0.name().equals("blackstone") ? Items.BLACKSTONE : pick0.name().equals("basalt") ? Items.BASALT : Items.NETHERRACK;
+        return "obtain " + pick0.name() + " " + (g.inventory.count(s -> s.is(it)) + n);
+    }
 
     /** Several wants in one trip (a whole kit): the pickaxe, table and furnace are shared, the trips merged. */
     public static Plan planAll(ClaudeEntity g, ServerLevel level, Map<Item, Integer> wants) {
@@ -307,6 +327,9 @@ public final class Procure {
             have = new HashMap<>(snapW); table = tableW; furnace = furnaceW; steps.subList(markW, steps.size()).clear();
             if (src != null) {
                 if (noTrip) return Crafting.name(item) + " takes a trip";
+                if (src.notYet() != null && level.dimension() == net.minecraft.world.level.Level.NETHER && (item == Items.NETHERRACK || item == Items.BLACKSTONE || item == Items.BASALT || item == Items.SOUL_SAND)) { // (in the Nether its rock is dug where he is: "obtain netherrack" there read "comes from the nether", stage 2707)
+                    if (item != Items.SOUL_SAND) { String r = needPickaxe(0, deeper, depth + 1); if (r != null) return r; }
+                    steps.add(new Skills.Step("collect", Crafting.name(item), n)); return null; }
                 if (src.notYet() != null) return Crafting.name(item) + " comes from " + src.notYet();
                 if ("strip_mine".equals(src.skill()) && level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return Crafting.name(item) + " comes from his mine in the overworld (strip_mine " + src.target() + "): through the portal first"; // (D2D review 23 11-07: obtain flint_and_steel in the Nether planned "strip_mine iron_ore 1" and failed at once, his mine a world away)
                 if (src.tier() >= 0) { String r = needPickaxe(src.tier(), deeper, depth + 1); if (r != null) return r; }

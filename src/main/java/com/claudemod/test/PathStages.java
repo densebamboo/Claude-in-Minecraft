@@ -1058,7 +1058,7 @@ final class PathStages {
     /** Stage 2716 (stage 2713 on 3126e3e6: his tower's 2 crimson planks taken down with a crafting table set down and a wooden axe made on the spot, ~9 planks for 2; equipBestTool makes an axe for any block an axe cuts). Two planks of his tower, 20 more and a diamond pickaxe on him, no axe: down by hand, no axe made, the 22 planks on him after. */
     static boolean st2716(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(67600, 80, 58200);
-        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o); /* (3: the chunk west of it ticks too, a plank dropped at x 67599 hung in the air there) */
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2716T = -1; }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -1, -6), o.offset(6, 4, 6))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16);

@@ -45,6 +45,7 @@ final class PathStages {
             case 2686: return st2686(stage, t, c, h, level, mock);
             case 2690: return st2690(stage, t, c, h, level, mock);
             case 2694: return st2694(stage, t, c, h, level, mock);
+            case 2696: return st2696(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
             case 2642: return st2642(stage, t, c, h, level, mock);
             case 2619: return st2619(stage, t, c, h, level, mock);
@@ -972,6 +973,33 @@ final class PathStages {
         for (var it : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(96))) it.discard();
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -4, -40), o.offset(42, 10, 40))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); } mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(hit, how); check(asked, "a hit on the run to his pile across the lava, its clock ~165 s: the pile's clock never asked: " + how);
+        pass(stage, t, how); return true;
+    }
+    private static net.minecraft.world.entity.monster.Blaze s2696B; private static int s2696T; private static String s2696Hide;
+    /** Stage 2696 (rehearsal s1-9f30 on 9f30f779, the death, 17:56:29-17:57:04: held at his hide at 123, 52, 62 out of the shooters' sight, then 2 below it at 124, 50, 61 under a blaze 4.8 off: "held" stayed, the run's own "no closer in 2.5 s" never asked, 30 s walking at a spot 2 up with no way to it; and "no meal on the run: the Blaze 4.8 off has a line on him: out of its sight first" every 3 s at hunger 17, burning, health 14 to 4, healing nothing; dead). Held at a hide 2 above him with no way up, a blaze 5 off with a line on him, burning, hunger 17, 2 meals: within 6 s that hide is given up for another, and he eats. */
+    static boolean st2696(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(66400, 80, 57800), hide = o.offset(-1, 2, 1);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); if (s2696B != null) s2696B.discard(); s2696B = null; s2696T = -1; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40), m -> m instanceof net.minecraft.world.entity.monster.Enemy && m != s2696B)) m.discard();
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -1, -16), o.offset(16, 6, 16))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(hide.offset(-1, -2, -1), hide.offset(1, -1, 1))) level.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 2 | 16); // (his hide on a ledge 2 up: no step up to it from where he stands)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 1.5, o.getY(), o.getZ() - 0.5); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_COD, 2)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); return true; }
+        if (t[0] == 40) {
+            c.tasks.clear(); c.currentTask = null; c.setHealth(11); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); c.setRemainingFireTicks(100);
+            s2696B = net.minecraft.world.entity.EntityType.BLAZE.create(level); s2696B.moveTo(o.getX() + 6.5, o.getY() + 1, o.getZ() - 0.5, 90, 0); s2696B.setNoAi(true); s2696B.setPersistenceRequired(); level.addFreshEntity(s2696B); s2696B.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2696B);
+            s2696Hide = c.work.escapeHoldForTest(hide, "hide"); c.tasks.add(new com.claudemod.entity.life.Task.Flee(20 * 30)); s2696T = t[0]; return true; }
+        if (s2696T < 0) return true;
+        if (t[0] % 10 == 0 && s2696B != null) { s2696B.setTarget(c); c.getFoodData().setFoodLevel(Math.min(17, c.getFoodData().getFoodLevel())); }
+        String now = c.work.escapeHoldForTest(null, null); boolean moved = !now.replace(" held", "").equals(s2696Hide.replace(" held", "")); /* (another spot, not the hold's mark alone) */ boolean ate = c.getInventory().countItem(Items.COOKED_COD) < 2 || c.isUsingItem() && c.getUseItem().is(Items.COOKED_COD);
+        if (!(moved && ate) && t[0] - s2696T < 20 * 6) return true;
+        String how = String.format("%.1f s, health %.1f, his escape %s (was %s), %s, at %s, doing %s", (t[0] - s2696T) / 20.0, c.getHealth(), now, s2696Hide, ate ? "a meal begun" : "no meal", c.blockPosition().subtract(o).toShortString(), c.currentTask);
+        if (s2696B != null) s2696B.discard(); s2696B = null; c.clearFire(); c.tasks.clear(); c.currentTask = null; c.work.forgetFight(); c.stopUsingItem(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -1, -16), o.offset(16, 6, 16))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(moved, "2 below his hide with no way up, under a blaze, held there: " + how);
+        check(ate, "burning at hunger 17 with 2 meals, his run going nowhere, no meal: " + how);
         pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.monster.Blaze s2676B; private static int s2676Go, s2676Hit; private static String s2676Was;

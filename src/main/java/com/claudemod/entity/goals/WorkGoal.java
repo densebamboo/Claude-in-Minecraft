@@ -7380,6 +7380,10 @@ public class WorkGoal extends Goal {
         if ("run".equals(kind)) { runFromD = new java.util.HashMap<>(); runFromTick = g.tickCount; runFromPos = g.blockPosition(); for (var m : level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && m.getTarget() == g && !shoots(m))) runFromD.put(m.getUUID(), (double) m.distanceTo(g)); } // (each chaser's distance as the run starts: its end says what the run gained on them)
         escapeKind = kind; escapeAt = at; escapeGap = gap; escapeHeld = false; escapePlugged = false; escapeSince = g.tickCount; escapeDim = g.level().dimension(); escapeBest = g.position().distanceTo(Vec3.atBottomCenterOf(at)); escapeBestTick = g.tickCount; escapePicks++;
     }
+    /** On fire, no fire resistance: the burn takes its HP whatever he does. */
+    private boolean burning() { return g.isOnFire() && !g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE); }
+    /** His run is getting him somewhere: on his way to an escape, nearer it in the last 2 s. Held at one, or no closer: the meal costs the run nothing. */
+    private boolean runGains() { return escapeAt != null && !escapeHeld && g.tickCount - escapeBestTick <= 40; }
     /** Why the escape he's on no longer works, or null: no closer for 2.5 s, the gap shut, the portal gone, one of them right in the way. */
     private String escapeBlocked(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
         ServerLevel lv = level(); double d = g.position().distanceTo(Vec3.atBottomCenterOf(escapeAt));
@@ -7427,7 +7431,7 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no shutting himself in at {} now: {} (WorkGoal.atEscape)", at.toShortString(), shutNo); pickEscape(mobs); return 0;
         }
         if ("hide".equals(escapeKind)) { // out of the shooters' sight: held there; what walks in after him is hit as it comes in reach, one at a time; a shooter that sees him again: on to the next spot out of its sight
-            if (d >= 1.5) return 0;
+            if (d >= 1.5) { if (escapeHeld) { escapeHeld = false; escapeBest = d; escapeBestTick = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: {} off his hide at {} (knocked or fallen off it): back to it, or another when that gains nothing (WorkGoal.atEscape)", String.format("%.1f", d), escapeAt.toShortString()); } return 0; } // (held stays only on the spot: 2 below his hide at 124, 50, 61, held, the "no closer" check never asked, 30 s under fireballs and burn to his death, rehearsal s1-9f30 17:56:33-17:57:04)
             if (!escapeHeld) { escapeHeld = true; g.setSprinting(false); g.getNavigation().stop(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: out of their sight at {}: holding, hitting what comes in reach (WorkGoal.atEscape)", escapeAt.toShortString()); }
             boolean cut = d > 0.3 && !straightIn(lv, escapeAt); /* (a hide diagonal past a pillar corner: the straight push ran into the corner 75 s, fireballs on him where he stood; D2D death 170, live 10:47:41-10:48:57 11-13; stage 1713) */
             if (cut) walkIntoCell(escapeAt, d);
@@ -7571,7 +7575,7 @@ public class WorkGoal extends Goal {
         }
         // a meal on the run, like a player: right click held as he goes, slowed to a fifth while it's in his mouth (Controls), when nothing on him gets into reach before it's down; poisoned or hurt, a meal now beats one at the run's end (D2D death 496, live 03:28:49-55 11-14: poisoned from 7 HP, the meal only at the hide at 2 HP, too late; stage 1728)
         if (!g.isUsingItem() && g.getFoodData().getFoodLevel() < 20 && (g.getHealth() < g.getMaxHealth() || g.hasEffect(net.minecraft.world.effect.MobEffects.POISON)) && meleeByMeal(false) == null
-                && (g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) || mobs.stream().noneMatch(m -> farShooter(m) && m.hasLineOfSight(g))) // (a shooter with a line on him: out of its sight at full pace first, unless the poison is eating him meanwhile)
+                && (g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) || burning() || !runGains() || mobs.stream().noneMatch(m -> farShooter(m) && m.hasLineOfSight(g))) // (a shooter with a line on him: out of its sight at full pace first, unless the poison or the fire is eating him meanwhile, or the run gains him nothing: under fire, 0 headway, the meal held 30 s and hunger 17 healing nothing, rehearsal s1-9f30 17:56:47-17:57:03)
                 && mobs.stream().noneMatch(m -> m instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0)) {
             var food = com.claudemod.director.ClaudeLife.foodToEat(g, g.getHealth() <= 6); ItemStack fs = food == null ? ItemStack.EMPTY : g.inventory.find(s0 -> s0.is(food));
             if (!fs.isEmpty() && g.hold(fs) && g.useHeld()) { mealHeldWhy = null; g.setSprinting(false); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] eating {} on the run: health {}, hunger {}{}, nothing on him in reach before it's down (WorkGoal.doFlee)", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(food).getPath(), (int) g.getHealth(), g.getFoodData().getFoodLevel(), g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) ? ", poisoned" : ""); }
@@ -7579,7 +7583,7 @@ public class WorkGoal extends Goal {
         else if (!g.isUsingItem() && g.getFoodData().getFoodLevel() < 20 && g.getHealth() < g.getMaxHealth()) { // the meal held: why, said when it changes or every 3 s (D2D death-728, live 06:35:19-26 11-14: 3-5 HP, 8 meals on him, wither skeletons 6-9 off, no meal and no line saying why)
             var near = meleeByMeal(false); var seer = mobs.stream().filter(m -> farShooter(m) && m.hasLineOfSight(g)).findFirst().orElse(null);
             String why = near != null ? String.format("the %s %.1f off (after him) is in reach before it's down (closing %.1f b/s on him walking on at a fifth, for %.1f s, reach %.1f)", near.getType().getDescription().getString(), near.distanceTo(g), mobPace(near, 1.2) - w("flee.eat_walk_bps", 0.86), w("food.eat_s", 1.6), w("fight.reach_blocks", 3.5))
-                : seer != null && !g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) ? String.format("the %s %.1f off has a line on him: out of its sight first", seer.getType().getDescription().getString(), seer.distanceTo(g))
+                : seer != null && !g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) && !burning() && runGains() ? String.format("the %s %.1f off has a line on him: out of its sight first", seer.getType().getDescription().getString(), seer.distanceTo(g))
                 : mobs.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Creeper cr && cr.getSwellDir() > 0) ? "a creeper swelling" : "nothing to eat that he'd eat now";
             String key = why.replaceAll("[0-9.]+", "#");
             if (!key.equals(mealHeldWhy) || g.tickCount - mealHeldTick >= 60) { mealHeldWhy = key; mealHeldTick = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no meal on the run: health {}, hunger {}{}: {} (WorkGoal.doFlee)", (int) g.getHealth(), g.getFoodData().getFoodLevel(), g.hasEffect(net.minecraft.world.effect.MobEffects.POISON) ? ", poisoned" : g.hasEffect(net.minecraft.world.effect.MobEffects.WITHER) ? ", withering" : "", why); }

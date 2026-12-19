@@ -79,6 +79,8 @@ final class HouseStages {
             case 2294: return st2294(stage, t, c, h, level, mock);
             case 2295: return st2295(stage, t, c, h, level, mock);
             case 2296: return st2296(stage, t, c, h, level, mock);
+            case 2297: return st2297(stage, t, c, h, level, mock);
+            case 2298: return st2298(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -1221,7 +1223,7 @@ final class HouseStages {
     private static boolean s2257NoRoad; private static com.claudemod.entity.life.PortalMap.Portal s2257P7, s2257P8; private static com.claudemod.entity.life.HouseBlueprint s2257Hb; private static BlockPos s2257Far; private static int s2257T;
     private static void s2257Tap() { if (s2257Tap) return; s2257Tap = true;
         var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
-        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2257", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2257On) return; String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude decide] portal.base") || m.contains("(BaseYard.portalFirst)") || m.contains("(BaseYard.cameOut)") || m.startsWith("[Claude skill] build_portal") || m.contains("(BaseYard.portalPending)")) s2257Said.add(m); } };
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2257", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2257On) return; String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude decide] portal.base") || m.contains("(BaseYard.portalFirst)") || m.contains("(BaseYard.cameOut)") || m.startsWith("[Claude skill] build_portal") || m.contains("(BaseYard.portalPending)") || m.startsWith("[Claude blockage]") || m.startsWith("[Claude owner]") || m.contains("made one")) s2257Said.add(m); } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
     private static String s2257Line(String start) { for (String m : s2257Said) if (m.startsWith(start)) return m; return null; }
     private static int s2257Priced(String line, String option) { var m = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(option) + "[^~;]*~(\\d+) s").matcher(line == null ? "" : line); return m.find() ? Integer.parseInt(m.group(1)) : -1; }
@@ -1395,6 +1397,44 @@ final class HouseStages {
         if (t[0] - s2257T > 20 * 200) { check(false, "200 s out of #7: no portal at his base, " + left + " corners standing; doing " + c.currentTask + ", step " + c.lastSkillLine); s2257End(c); }
         return true;
     }
+    private static com.claudemod.entity.life.HouseBlueprint s2297Hb; private static BlockPos s2297To; private static int s2297T, s2297MaxY; private static java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> s2297Roof = new java.util.HashMap<>(); private static boolean s2297Door;
+    /** World 21's block at x, y, z in a copy of its house set down at o (s2247House). */
+    private static BlockPos s2297W(BlockPos o, int x, int y, int z) { return o.offset(x - 379, y - 69, z + 258); }
+    private static boolean s2297Setup(ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o, boolean blockDoor) {
+        s2297Hb = s2247House(c, level, o); check(s2297Hb != null, "no World 21 house"); if (s2297Hb == null) return false;
+        level.setBlock(s2297W(o, 389, 69, -258), (blockDoor ? Blocks.BEDROCK : Blocks.AIR).defaultBlockState(), 2 | 16); if (blockDoor) level.setBlock(s2297W(o, 389, 70, -258), Blocks.BEDROCK.defaultBlockState(), 2 | 16); // (his table in front of his door: gone, or the doorway shut to him for good)
+        s2297Roof.clear(); for (var e : s2297Hb.cells().entrySet()) if (e.getValue() == com.claudemod.entity.life.HouseBlueprint.Role.ROOF) s2297Roof.put(e.getKey().immutable(), level.getBlockState(e.getKey()));
+        c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_AXE), new ItemStack(Items.COBBLESTONE, 28), new ItemStack(Items.DIRT, 32), new ItemStack(Items.COOKED_BEEF, 8)}) c.getInventory().add(it);
+        c.getFoodData().setFoodLevel(20); c.setHealth(20); c.playerGoal = ""; c.commandActive = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); com.claudemod.entity.life.TempLedger.reset(c);
+        BlockPos in = s2297W(o, 390, 69, -255); c.teleportTo(level, in.getX() + 0.5, in.getY(), in.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); s2297MaxY = in.getY(); s2297Door = false;
+        s2257Tap(); s2257Said.clear(); s2257On = true; return true;
+    }
+    private static String s2297RoofDug(ServerLevel level) { StringBuilder sb = new StringBuilder(); for (var e : s2297Roof.entrySet()) if (!level.getBlockState(e.getKey()).equals(e.getValue())) sb.append(" ").append(e.getKey().toShortString()).append("=").append(level.getBlockState(e.getKey()).getBlock().getName().getString()); return sb.toString(); }
+    /** Stage 2297 (rehearsal s1-54ae on 54ae2200 12-19 03:35:29-03:35:45: his door shut to every way of his, the blockage solver bent "his house at 381, 73, -256" and "382, 73, -256", his roof's stairs, at 9 s a cell like any rule bent; each patch back wanted a click from inside, and the next bent way in dug it again: a hole in his roof, the user's day-one complaint). World 21's house, its doorway shut to him for good (bedrock where his table stood), him inside walking out: his roof priced as his house's roof, the dearest, never his way out. */
+    static boolean st2297(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(64000, 140, 44000); s215Tick(t, c, level, mock, o); c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { if (!s2297Setup(c, level, mock, o, true)) return true; s2297To = s2297W(o, 389, 69, -266); c.tasks.add(new Task.GoTo(s2297To, 1.5)); s2297T = t[0]; return true; }
+        if (s2297T == 0) return true; s2297MaxY = Math.max(s2297MaxY, c.getBlockY());
+        if (t[0] % 10 != 0) return true;
+        String dug = s2297RoofDug(level); boolean out = c.blockPosition().distSqr(s2297To) <= 3 * 3;
+        if (!dug.isEmpty()) { String b = null; for (String m : s2257Said) if (m.startsWith("[Claude blockage]")) b = m; check(false, "his roof dug for his way out:" + dug + (b == null ? "" : "; " + b)); s2297End(c); return true; }
+        if (out) { String b = null; for (String m : s2257Said) if (m.startsWith("[Claude blockage]")) b = m; pass(stage, t, "out of his house with its doorway shut, his roof whole (" + (t[0] - s2297T) / 20 + " s): " + (b == null ? "no bent way" : b.substring(0, Math.min(260, b.length())))); s2297End(c); return true; }
+        if (t[0] - s2297T > 20 * 60) { check(false, "60 s and not out of his house: at " + c.blockPosition().toShortString() + ", doing " + c.currentTask); s2297End(c); }
+        return true;
+    }
+    /** Stage 2298 (rehearsal s1-54ae 03:55:14: "no route to 395, 70, -255: made one (NO_DIG: 0 digs, 3 blocks put down, 26 walks)", from by his chest up through the hole in his roof and over it, his table in his doorway): his table gone, the hole in his roof as the run left it, him by his chest walking out east: his door, never up through his roof. */
+    static boolean st2298(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(65000, 140, 44000); s215Tick(t, c, level, mock, o); c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) { if (!s2297Setup(c, level, mock, o, false)) return true; level.setBlock(s2297W(o, 382, 73, -256), Blocks.AIR.defaultBlockState(), 2 | 16); s2297To = s2297W(o, 397, 69, -255); c.tasks.add(new Task.GoTo(s2297To, 1.5)); s2297T = t[0]; return true; }
+        if (s2297T == 0) return true; s2297MaxY = Math.max(s2297MaxY, c.getBlockY()); if (c.blockPosition().distSqr(s2297W(o, 389, 69, -257)) <= 1) s2297Door = true;
+        if (t[0] % 10 != 0) return true;
+        int over = s2297MaxY - s2297W(o, 0, 69, 0).getY();
+        if (over >= 3) { String m = null; for (String m0 : s2257Said) if (m0.contains("made one") || m0.startsWith("[Claude blockage]")) m = m0; check(false, "up " + over + " over his floor on his way out (through his roof), his door " + (s2297Door ? "passed" : "never passed")); s2297End(c); return true; }
+        if (c.blockPosition().distSqr(s2297To) <= 3 * 3) { check(s2297Door, "out of his house east and never through his door"); if (s2297Door) pass(stage, t, "out of his house by his door, never over his floor's height, the hole in his roof no way of his (" + (t[0] - s2297T) / 20 + " s)"); s2297End(c); return true; }
+        if (t[0] - s2297T > 20 * 40) { check(false, "40 s and not out of his house: at " + c.blockPosition().toShortString() + ", doing " + c.currentTask); s2297End(c); }
+        return true;
+    }
+    private static void s2297End(ClaudeEntity c) { s2257On = false; s2297T = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.TempLedger.reset(c); c.getInventory().clearContent(); }
     private static int s2292Lit; private static BlockPos s2292At;
     /** Stage 2292 (rehearsal s1-ae67 19:56:42: his portal at #7's old spot lit, and "enter_portal home", the step that brought him out of #8 two minutes before, still queued behind the frame's work, ran again on its record gone stale and took him straight back through the new one to the Nether). 2258 come out of #8 by his run's step, a step of his plan behind it: the portal up at his base, him in the Overworld still, the step behind it his next. */
     static boolean st2292(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

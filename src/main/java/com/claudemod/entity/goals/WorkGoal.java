@@ -853,6 +853,7 @@ public class WorkGoal extends Goal {
             }
             done = true;
         }
+        if (done && current instanceof Task.GoTo gw && exitWhy == null && Math.sqrt(g.blockPosition().distSqr(gw.pos())) > gw.within() + 0.5) exitWhy = walkWhy(gw.pos()); // (a walk given up short of its spot: its cause on record, said to the gate and the watchdog; s1-dd23 21:52:23 "ended 0 s ago with nothing changed (no reason given)", his walk home refused at his own water plug, the build_portal it served dropped; stage 2293)
         if (done && current instanceof Task.GoTo gt0 && (Math.sqrt(g.blockPosition().distSqr(gt0.pos())) > gt0.within() + 4 || ticks <= 3 && Math.sqrt(g.blockPosition().distSqr(gt0.pos())) > gt0.within() + 0.5)) // (and any walk refused at once short of its spot: a 3-off refusal on the Nether ledge looped every 15 s with no word why, 08:16-08:32 11-05, REVIEW-130/134) // (any walk that ends 4+ off its spot, however long it ran: a silent end hid where 3 bed legs went, 12:53) // a walk that ended before it began, far from the spot: say so (go_to "49 64 164" ended in 2 ticks, silently, three plans running)
             com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] GoTo {} ended {} from {} (walk-fail {}, queue now {} first {}, why {})", gt0.pos().toShortString(), ticks <= 3 ? "at once" : "after " + ticks + " ticks, " + (int) Math.sqrt(g.blockPosition().distSqr(gt0.pos())) + " off it,", g.blockPosition().toShortString(), g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK).get(gt0.pos()), g.tasks.size(), g.tasks.peek(), exitWhy);
         if (done) {
@@ -7930,6 +7931,12 @@ public class WorkGoal extends Goal {
     private java.util.List<Task> shutTasks; private String shutNo = ""; // (digInTasks, while his cover is one of these; why the last look found none)
     private boolean shutIn() { return shutTasks != null && shutTasks == digInTasks; }
     public boolean shutInForTest() { return shutIn(); }
+    /** Why his walk to p ended short, as it is on record: his attempts' cause for it in the last 5 s, else the way out he last tried for it (ClaudeLife.escapeSaid); null: nothing on record. */
+    private String walkWhy(BlockPos p) {
+        var w = g.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, p);
+        if (w != null && w.reason() != com.claudemod.entity.life.Attempts.Reason.UNKNOWN && g.tickCount - w.tick() <= 20 * 5 && g.tickCount >= w.tick()) return w.reason() + (w.detail() == null || w.detail().isEmpty() ? "" : " " + w.detail());
+        String e = com.claudemod.director.ClaudeLife.escapeSaid(g); return e != null && e.contains(p.toShortString()) ? e : null;
+    }
     public void castBlockedForTest(BlockPos water, BlockPos stand) { g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, water, g.tickCount, stand, com.claudemod.entity.life.Attempts.Reason.BLOCKED_BLOCK, "the cast lands out of the water: something in the line"); castBlocked(water, stand); } // (tests: his line stopped short every cast from that bank, as doFish leaves it)
     /** His line stopped short every cast from that bank: the bank no spot of his for 10 min (ClaudeLife.fishSpot), that water's bites dearer by a try with nothing caught (Kit.foodAsk's rod), his kit's food priced again. */
     private void castBlocked(BlockPos water, BlockPos stand) { g.attempts.counters.put("rodNo:" + stand.asLong(), g.tickCount); g.attempts.counters.merge(com.claudemod.director.Kit.rodKey(water), 1, Integer::sum); com.claudemod.director.Kit.forgetFoodAsk(g); }

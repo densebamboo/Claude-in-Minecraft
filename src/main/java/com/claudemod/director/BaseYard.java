@@ -249,8 +249,29 @@ public final class BaseYard {
         frame.sort(Comparator.comparingInt((BlockPos q) -> -q.getY())); PortalMap.crossed(g, level);
         g.tasks.addFirst(new Task.Pickup(200)); for (int i = frame.size() - 1; i >= 0; i--) g.tasks.addFirst(new Task.Break(frame.get(i))); /* (every block of it picked up: 60 ticks left 2 of 10 lying and build_portal cast a frame at its lava with 8, stage 2258) */
         g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home"));
-        framePlans.remove(g.getUUID()); g.noteDoing("taking portal #" + at.id + " down for my portal at my base");
+        framePlans.remove(g.getUUID()); basePending.put(g.getUUID(), new int[] {at.id, g.tickCount, g.getBlockX(), g.getBlockY(), g.getBlockZ()}); g.noteDoing("taking portal #" + at.id + " down for my portal at my base");
         ClaudeMod.LOGGER.info("[Claude life] out of #{} at {} with his diamond pick: its frame taken top down ({} obsidian), then home with it, his portal up at his base (BaseYard.cameOut)", at.id, at.at.toShortString(), frame.size());
+    }
+    private static final Map<UUID, int[]> basePending = new HashMap<>(); // his base portal from a far frame he took, not up yet: {that portal's id, tick of its last try, x, y, z it set off from}
+    /**
+     * His base portal planned from a far portal's frame he took (cameOut) and none lit at his base yet: at a step's start in the Overworld,
+     * build_portal back in front when none is queued and the frame's obsidian is his (on him or in his chests): at once when he's home, else
+     * his way home planned afresh from where he stands, 2 min on from its last try and 8+ from where that one set off. Rehearsal s1-dd23
+     * 21:52:23: its walk home refused at his own water plug, the step dropped for gear_up; home at 22:02 with the 10 obsidian on him and no
+     * portal built. Stage 2293. shortcut: the plan is kept in memory only, a restart drops it; persist with framePlans if a relaunch needs it.
+     */
+    public static boolean portalPending(ClaudeEntity g, ServerLevel level) {
+        int[] pp = basePending.get(g.getUUID()); var h = g.house; if (pp == null || h == null || level.dimension() != Level.OVERWORLD) return false;
+        BlockPos home = h.outside(), me = g.blockPosition(); double r = Weights.w("portal.base_r", 32);
+        for (var p : PortalMap.net(g).portals) if (PortalMap.OW.equals(p.dim) && p.at != null && "lit".equals(p.state) && Math.sqrt(p.at.distSqr(home)) <= r) { basePending.remove(g.getUUID()); ClaudeMod.LOGGER.info("[Claude life] his portal at his base stands, #{} at {}: the one from #{}'s frame done (BaseYard.portalPending)", p.id, p.at.toShortString(), pp[0]); return false; }
+        if (g.skillQueue.stream().anyMatch(s -> s.skill().equals("build_portal"))) return false;
+        int obs = g.inventory.count(s -> s.is(Items.OBSIDIAN)) + ChestLedger.count(g, level, Items.OBSIDIAN); if (obs < 10) return false;
+        boolean atHome = Math.sqrt(me.distSqr(home)) <= r; BlockPos last = new BlockPos(pp[2], pp[3], pp[4]);
+        if (g.tickCount - pp[1] < 20 * 120 && g.tickCount >= pp[1] || !atHome && me.distSqr(last) < 8 * 8) return false;
+        ClaudeMod.LOGGER.info("[Claude life] his portal at his base from #{}'s frame still to build ({} obsidian his): {} (BaseYard.portalPending)", pp[0], obs, atHome ? "home, it goes up now" : "his way home planned afresh from " + me.toShortString() + ", " + Math.round(Math.sqrt(me.distSqr(home))) + " off, his last try from " + last.toShortString());
+        pp[1] = g.tickCount; pp[2] = me.getX(); pp[3] = me.getY(); pp[4] = me.getZ();
+        g.skillQueue.addFirst(new com.claudemod.entity.life.Skills.Step("build_portal", "a new portal at my base", 1, "home"));
+        return true;
     }
     private static final Map<UUID, BasePlan> basePlans = new HashMap<>(); // the lava his base portal was priced on, and the far portal it was priced against
     private record Reach(double s, int tick, BlockPos from) {}

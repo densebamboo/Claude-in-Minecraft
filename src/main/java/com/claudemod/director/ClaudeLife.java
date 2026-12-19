@@ -143,6 +143,7 @@ public final class ClaudeLife {
         // Work through the current plan one step at a time; each step reports how it went.
         if (!g.skillQueue.isEmpty()) {
             if (home) ironPiecemeal(g, (ServerLevel) g.level()); // (each step's start, no clock on it: a clock kept the ask from the step that started 0.2 s after the last, stage 2586 in a batch) (a step's start, where the last one left him: a piece his rule wants goes in front of the next step and is made there, not queued behind a long one to come up wherever that ends. Rehearsal 12-17 s1-904b: the crafts at his table done at 10:21:41.6, recover_drops started 0.2 s on, and the rule's own 5 s tick 1.1 s later queued the diamond pickaxe behind enter_portal; stage 2586)
+            if (home && !g.commandActive && BaseYard.portalPending(g, (ServerLevel) g.level())) return; // (his base portal from the frame he took, still to build: back in front, home or his way home afresh)
             if (home && !g.commandActive && BaseYard.calmYard(g, player, (ServerLevel) g.level())) return; // (home, his run's piles settled, his hands free: his yard's own turn before the step, the "when he's back" his fill on leaving counts on)
             Skills.Step step = g.skillQueue.poll();
             if (emptyGather(g, step)) return;

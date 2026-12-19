@@ -55,6 +55,10 @@ final class KitPlugStages {
             case 2692: return st2692(stage, t, c, h, level, mock);
             case 2697: return st2697(stage, t, c, h, level, mock);
             case 2698: return st2698(stage, t, c, h, level, mock);
+            case 2701: return st2701(stage, t, c, h, level, mock);
+            case 2702: return st2702(stage, t, c, h, level, mock);
+            case 2703: return st2703(stage, t, c, h, level, mock);
+            case 2704: return st2704(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -1426,4 +1430,131 @@ final class KitPlugStages {
         }
         return true;
     }
+    /** Stage 2701 (rehearsal s1-dd23 21:30:14-21:33:59 on dd239e24: the walk to the fish skill's bank at 599, 63, -215, 50 up, met water behind the rock at 599, 48, -215; the plug "didn't go in" and dropStepsOn took "1 step(s) standing on it" with it: the walk to the bank, 15 up the same column. doFish then cast from the lake's floor at 600, 46, -215, 15 under the ice: 222 s in the water, 6 bites, 1 cod got). First the plug's drop as live: a walk onto the block goes, the walk 15 up its column stays. Then the cast: a tank 11 deep, the rod skill asked on its rim, him at its floor with the walk to the bank gone: he goes up to the bank and casts from there, and the catch comes to him. */
+    private static boolean st2701(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos rim = h.absolutePos(new BlockPos(10, 13, 7)), floor = h.absolutePos(new BlockPos(7, 2, 7));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); ClaudeBodyTest.flatBox(h); s2701Cast = -1; s2701Eye = 0; s2701Had = 0; s2701Say = ""; }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; level.setDayTime(6000); }
+        if (t[0] == 5) { // the plug's drop, as live: [the walk onto it, the walk 15 up its column, the rest]
+            BlockPos p = h.absolutePos(new BlockPos(3, 5, 3)); c.tasks.clear(); c.tasks.add(new Task.GoTo(p.above(), 0.9)); c.tasks.add(new Task.GoTo(p.above(15), 0.6)); c.tasks.add(new Task.Wait(20, false));
+            try { var m = com.claudemod.entity.goals.WorkGoal.class.getDeclaredMethod("dropStepsOn", BlockPos.class); m.setAccessible(true); m.invoke(c.work, p); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            String q = c.tasks.toString(); boolean onIt = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo g0 && g0.pos().equals(p.above())), up = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo g0 && g0.pos().equals(p.above(15))); c.tasks.clear();
+            check(!onIt, "the walk onto the block that didn't go in kept: " + q);
+            check(up, "the walk 15 up the same column dropped with the block that didn't go in (the fish skill's walk to its bank, live): " + q);
+        }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            for (int x = 4; x <= 10; x++) for (int z = 4; z <= 10; z++) { for (int y = 2; y <= 12; y++) { boolean pool = x >= 6 && x <= 8 && z >= 6 && z <= 8; h.setBlock(new BlockPos(x, y, z), pool ? Blocks.WATER : Blocks.STONE); } for (int y = 13; y <= 16; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR); } // a tank 11 deep, 3 across, its rim 2 wide
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.FISHING_ROD)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            c.teleportTo(rim.getX() + 0.5, rim.getY(), rim.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(rim.getX() + 0.5, rim.getY() + 40, rim.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+        }
+        if (t[0] == 14) { // the rod asked on the rim; then him at the floor with the walk to the bank gone, as dropStepsOn left it
+            s2701Say = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "fish", "", 2);
+            c.tasks.removeIf(x -> x instanceof Task.GoTo); c.teleportTo(floor.getX() + 0.5, floor.getY(), floor.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setAirSupply(c.getMaxAirSupply());
+            s2701Had = c.getInventory().items.stream().filter(s -> !s.isEmpty() && !s.is(Items.FISHING_ROD) && !s.is(Items.IRON_PICKAXE) && !s.is(Items.COBBLESTONE)).mapToInt(ItemStack::getCount).sum();
+            check(s2701Say.startsWith("fishing at") && c.tasks.stream().anyMatch(x -> x instanceof Task.Fish), "setup: the rod skill on the rim queued no Fish: " + s2701Say + " " + c.tasks);
+        }
+        if (t[0] > 14) {
+            if (s2701Cast < 0 && c.fishing != null) { s2701Cast = t[0]; s2701Eye = c.getEyeY(); }
+            int got = c.getInventory().items.stream().filter(s -> !s.isEmpty() && !s.is(Items.FISHING_ROD) && !s.is(Items.IRON_PICKAXE) && !s.is(Items.COBBLESTONE)).mapToInt(ItemStack::getCount).sum() - s2701Had;
+            boolean under = s2701Cast > 0 && s2701Eye < floor.getY() + 11;
+            if (under || got > 0 || t[0] >= 14 + 20 * 100) {
+                String at = c.blockPosition().toShortString(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+                for (int x = 4; x <= 10; x++) for (int z = 4; z <= 10; z++) for (int y = 2; y <= 16; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+                check(!under, "cast from under the water: his eyes at y " + String.format("%.1f", s2701Eye) + ", the water's top at " + (floor.getY() + 10) + " (what bites floats up off the line, never to him; live 222 s, 6 bites, 1 cod)");
+                check(got > 0, "no catch came to him in 100 s (at " + at + ", first cast " + (s2701Cast < 0 ? "never" : "at t " + s2701Cast + ", eyes at y " + String.format("%.1f", s2701Eye)) + ")");
+                pass(stage, t, "up to the bank and cast from there (eyes at y " + String.format("%.1f", s2701Eye) + "), the catch in his pack " + (t[0] - 14) / 20 + " s after the floor");
+            }
+        }
+        return true;
+    }
+    private static int s2701Cast, s2701Had; private static double s2701Eye; private static String s2701Say;
+    /** Stage 2702 (rehearsal s1-dd23 21:28:57 and 21:33:59 on dd239e24: "obtain cooked_cod x6 -> to get 6 cooked_cod: collect cod 4, collect logs 3, smelt cooked_cod 4" with no coal or wood on him; a coal dug up at 21:30:07 on the way to the water; then "collect logs x3 -> no trees close by; nearest ones are ~51 blocks north" with 1 raw cod and that coal in his pack: ~8 min underground, no log got). His live pack at the plan, the plan made; the catch and the coal in his pack as live; the log step at its turn: done, the coal cooks it. */
+    private static boolean st2702(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(5, 2, 5));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); ClaudeBodyTest.flatBox(h); s2702Q.clear(); }
+        if (t[0] > 1) { c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); }
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            c.getInventory().clearContent(); for (var s : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COBBLESTONE, 34), new ItemStack(Items.COBBLED_DEEPSLATE, 21), new ItemStack(Items.TORCH, 14), new ItemStack(Items.DIRT, 64), new ItemStack(Items.STONE_AXE)}) c.getInventory().add(s); // his pack at 21:28:57: no coal, no wood
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+        }
+        if (t[0] == 12) { s2702Say = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", "cooked_cod", 6); s2702Q.addAll(c.skillQueue); c.skillQueue.clear(); c.tasks.clear(); }
+        if (t[0] == 60) { // the fishing done (1 cod), the coal dug up on the way: the log step's turn
+            var logs = s2702Q.stream().filter(s -> s.skill().equals("collect") && s.target() != null && s.target().contains("log")).findFirst().orElse(null);
+            c.getInventory().clearContent(); for (var s : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COOKED_COD, 1), new ItemStack(Items.COD, 1), new ItemStack(Items.COAL, 1), new ItemStack(Items.COBBLESTONE, 120), new ItemStack(Items.COBBLED_DEEPSLATE, 21), new ItemStack(Items.TORCH, 12), new ItemStack(Items.DIRT, 56), new ItemStack(Items.STONE_AXE)}) c.getInventory().add(s); // his pack at 21:33:59
+            String r = "";
+            if (logs != null) try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("runSkill", ClaudeEntity.class, ServerPlayer.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true); r = String.valueOf(m.invoke(null, c, mock[0], logs)); } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+            String q = c.tasks.toString(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            check(logs != null, "setup: the plan had no log step: " + s2702Say);
+            check(r.startsWith("done"), "the plan's log step (" + logs + ") went for logs with 1 raw cod and a coal on him: \"" + r + "\" " + q + " (plan: " + s2702Say + ")");
+            pass(stage, t, "\"" + r + "\" (plan: " + s2702Say + ")");
+        }
+        return true;
+    }
+    private static final java.util.List<com.claudemod.entity.life.Skills.Step> s2702Q = new java.util.ArrayList<>(); private static String s2702Say = "";
+    /** Stage 2703 (rehearsal s1-dd23 21:28:57 on dd239e24: the fish walk to its bank 50 up began with him in the air at 589.6, 12.4, -234.4, "planned once he's landed"; the underground exit rule asked only on tick 2, on the ground, so it never asked; the plan dug 35 up under a lake and swam 12 up through it, 77 s to y 46, the water breached his cut; at 21:34:11 from the lake's floor walk.out said "back out the way he came ~23 s"). Stage 1422's cave, his trail in down the stairs and along the tunnel, the walk to the ground above begun with him a block in the air: out the way he came, not dug up through the rock. */
+    private static boolean st2703(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(9860, 50, 9700), to = at.offset(10, 22, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); s2703T = -1; s2703D = 0; s2703Air = false; s2703Seen = 0; for (var mb : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) mb.discard(); }
+        if (t[0] == 10) {
+            for (int x = -118; x <= 16; x++) for (int z = -5; z <= 5; z++) for (int y = -2; y <= 25; y++) level.setBlock(at.offset(x, y, z), (y <= 21 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); // rock, the ground 22 up
+            for (int y = 0; y <= 2; y++) level.setBlock(at.above(y), Blocks.AIR.defaultBlockState(), 2); // his cell, 3 high: a block to fall
+            for (int x = 1; x <= 90; x++) for (int y = 0; y <= 1; y++) level.setBlock(at.offset(-x, y, 0), Blocks.AIR.defaultBlockState(), 2); // the tunnel he came along, 90 (live: 109 cells of his trail out; a short one his made way walks itself)
+            for (int k = 1; k <= 22; k++) for (int y = k - 1; y <= k + 2; y++) level.setBlock(at.offset(-90 - k, y, 0), Blocks.AIR.defaultBlockState(), 2); // and the staircase he came down
+            level.setDayTime(1000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            com.claudemod.entity.nav.Route.forgetTrail(c);
+            for (int k = 22; k >= 1; k--) { c.teleportTo(at.getX() - 90 - k + 0.5, at.getY() + k - 1, at.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); } // his trail: down the stairs
+            for (int x = 90; x >= 1; x--) { c.teleportTo(at.getX() - x + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); } // and along the tunnel
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.nav.Route.step(c); com.claudemod.entity.life.Watchdog.teleported(c);
+            mock[0].teleportTo(to.getX() + 0.5, to.getY() + 2, to.getZ() + 0.5);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        }
+        if (t[0] == 12) { c.teleportTo(at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5); c.setDeltaMovement(0, 0, 0); c.tasks.add(new Task.GoTo(to, 2.0)); } // the walk to the ground above, begun a block in the air (live: in the air at the walk's tick 2)
+        if (c.currentTask instanceof Task.GoTo g0 && g0.pos().equals(to) && s2703Seen < 2) { s2703Seen++; s2703Air |= !c.onGround(); } // (his walk's first two ticks: in the air, as live; the chunk can start ticking late)
+        if (t[0] > 12) { int dug = 0; for (int x = -1; x <= 16; x++) for (int y = 1; y <= 21; y++) for (int z = -2; z <= 2; z++) { BlockPos q = at.offset(x, y, z); if (x >= 0 && level.getBlockState(q).isAir() && !(x == 0 && y <= 2 && z == 0)) dug++; } s2703D = Math.max(s2703D, dug); if (s2703T < 0 && c.blockPosition().distSqr(to) <= 9) s2703T = t[0]; }
+        if (t[0] == 12 + 20 * 90 || s2703T > 0 && t[0] == s2703T + 2) {
+            int took = s2703T < 0 ? -1 : s2703T - 12, dug = s2703D; BlockPos me = c.blockPosition();
+            c.tasks.clear(); c.dropCurrent = true;
+            for (int x = -118; x <= 16; x++) for (int z = -5; z <= 5; z++) for (int y = 0; y <= 25; y++) level.setBlock(at.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2); // (the floor left)
+            check(s2703Air, "setup: on the ground at the walk's first two ticks (" + s2703Seen + " seen)");
+            check(took >= 0, "the walk to the ground 22 above, 10 across, begun in the air: not there in 90 s (at " + me.toShortString() + ", " + dug + " cells dug)");
+            check(dug <= 2, "the walk to the ground above begun in the air dug " + dug + " cells of rock up through it, not out the way he came");
+            pass(stage, t, "out the way he came and over in " + took + " ticks, " + dug + " dug");
+        }
+        return true;
+    }
+    private static int s2703T, s2703D, s2703Seen; private static boolean s2703Air;
+    /** Stage 2704 (rehearsal s1-dd23 21:51:57-21:55:20 on dd239e24: in a water pocket by a cave pool, his water plug at 503, 19, -197 "put down by WorkGoal.doBreak: his build, it stays (never temporary, never dug through by a walk)"; the walk home with the obsidian "BLOCKED_BLOCK cobbled_deepslate at 503, 19, -197", refused three times, 3 min there). A bedrock pocket, its one way out through two plugs of his (the lower with the pool's water behind it, the upper dry now), the pool, a ledge past it: he digs through, and the wet one goes back once he's past. */
+    private static boolean st2704(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = h.absolutePos(new BlockPos(14, 3, 7)), to = h.absolutePos(new BlockPos(5, 4, 7)), wet = h.absolutePos(new BlockPos(12, 3, 7)), dry = h.absolutePos(new BlockPos(12, 4, 7));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); c.commandActive = false; level.setDayTime(6000); ClaudeBodyTest.flatBox(h); s2704T = -1; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(80))) e.discard();
+            for (int x = 2; x <= 15; x++) for (int y = 2; y <= 7; y++) for (int z = 5; z <= 9; z++) h.setBlock(new BlockPos(x, y, z), Blocks.BEDROCK); // rock he can't dig: the plugs are the way
+            for (int x = 13; x <= 14; x++) for (int y = 3; y <= 4; y++) h.setBlock(new BlockPos(x, y, 7), Blocks.AIR); // his pocket
+            for (int x = 7; x <= 11; x++) { h.setBlock(new BlockPos(x, 3, 7), Blocks.WATER); for (int y = 4; y <= 5; y++) h.setBlock(new BlockPos(x, y, 7), Blocks.AIR); } // the pool, open over it
+            for (int x = 4; x <= 6; x++) for (int y = 4; y <= 5; y++) h.setBlock(new BlockPos(x, y, 7), Blocks.AIR); // the ledge past it
+            for (BlockPos p : new BlockPos[] {wet, dry}) { level.setBlock(p, Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.placed(c, level, p, Blocks.COBBLED_DEEPSLATE.defaultBlockState(), Blocks.WATER.defaultBlockState()); com.claudemod.entity.life.TempLedger.builtCells(c).put(p.immutable(), "WorkGoal.doBreak:3209"); } // his plugs, as doBreak's water plug books them
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64)); c.getInventory().add(new ItemStack(Items.OBSIDIAN, 10));
+            c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(me.getX() + 0.5, me.getY() + 40, me.getZ() + 0.5);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear();
+        }
+        if (t[0] == 14) c.tasks.add(new Task.GoTo(to, 0.9)); // the walk out past the pool
+        if (t[0] > 14 && s2704T < 0 && c.blockPosition().distSqr(to) <= 2) s2704T = t[0];
+        if (t[0] == 14 + 20 * 40 || s2704T > 0 && t[0] == s2704T + 40) {
+            String at = c.blockPosition().toShortString(), wetNow = level.getBlockState(wet).getBlock().getName().getString(), dryNow = level.getBlockState(dry).getBlock().getName().getString(), q = String.valueOf(c.currentTask) + " " + c.tasks;
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); com.claudemod.entity.life.TempLedger.builtCells(c).remove(wet); com.claudemod.entity.life.TempLedger.builtCells(c).remove(dry);
+            for (int x = 2; x <= 15; x++) for (int y = 2; y <= 7; y++) for (int z = 5; z <= 9; z++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR);
+            check(s2704T > 0, "the walk out through his own plugs: not past the pool in 40 s (at " + at + ", the wet plug's cell " + wetNow + ", the dry one's " + dryNow + "; " + q + ")");
+            check(wetNow.contains("Deepslate") || wetNow.contains("deepslate"), "his plug with the pool behind it dug for the way and not put back once past: its cell is " + wetNow);
+            pass(stage, t, "out through his plugs in " + (s2704T - 14) / 20 + " s; the wet one back (" + wetNow + "), the dry one's cell " + dryNow);
+        }
+        return true;
+    }
+    private static int s2704T;
 }

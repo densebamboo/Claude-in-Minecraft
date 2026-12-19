@@ -2207,10 +2207,25 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude plan] {} waits{}: the run to them first, then it (ClaudeLife.pileAhead)", name, cs);
         return "my things are on their clock" + cs + ": them first, then " + name;
     }
+    private static java.util.Map<Skills.Step, Object[]> planOf; // an obtain plan's gathering steps (by identity): {its item, its count, the tick it was made} (static: fields added live start null)
+    private static java.util.Map<Skills.Step, Object[]> planOf() { if (planOf == null) planOf = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>()); return planOf; }
+    /** An obtain plan's steps onto his queue (the portal first where a step needs the other world); its gathering steps kept with what they are for, made again at their turn (planStepGone). */
+    static void queuePlan(ClaudeEntity g, List<Skills.Step> steps, int portalAt, String where, Item item, int count) {
+        for (int i = steps.size() - 1; i >= 0; i--) { Skills.Step s = steps.get(i); g.skillQueue.addFirst(s); if (!s.skill().equals("craft") && !s.skill().equals("smelt")) planOf().put(s, new Object[] {item, count, g.tickCount}); if (i == portalAt) g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1, where)); }
+    }
+    /** A gathering step of an obtain plan at its turn, the plan made a while back: made again from what he has now, like a player looking in his pack before the trip; a step the new plan has no part of is done. "collect logs x3", the fuel for 4 cod planned with no coal on him, ran with the coal he dug up meanwhile in his pack, ~8 min underground for no log (rehearsal s1-dd23 21:33:59; stage 2702). */
+    private static String planStepGone(ClaudeEntity g, Skills.Step st) {
+        Object[] o = planOf().remove(st); if (o == null || g.tickCount - (int) o[2] < 20 || !(g.level() instanceof ServerLevel level)) return null;
+        Procure.Plan p = Procure.plan(g, level, (Item) o[0], (int) o[1]);
+        if (p.problem() != null || p.steps().stream().anyMatch(s -> s.skill().equals(st.skill()) && java.util.Objects.equals(s.target(), st.target()))) return null;
+        ClaudeMod.LOGGER.info("[Claude skill] {} {} x{}: the plan for {} {} made again from what he has now has no part of it ({}): done (ClaudeLife.planStepGone)", st.skill(), st.target(), st.count(), o[1], Crafting.name((Item) o[0]), p.steps().isEmpty() ? "all of it on hand" : Procure.describe(p.steps()));
+        return "done: what's on me now covers it: the " + Crafting.name((Item) o[0]) + " doesn't need it any more";
+    }
     /** A skill whose every queued job the no-progress gate refused (each ended last time with nothing changed) comes back failed, with why: the plan decides, not asks again. */
     private static String runSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         int ref0 = com.claudemod.entity.life.Gate.refused(g), q0 = g.tasks.size();
         { String first = pileAhead(g, st); if (first != null) return first; }
+        { String gone = planStepGone(g, st); if (gone != null) return gone; }
         if (st.skill().equals("smelt") && item(st.target()) instanceof Item it0) { Item to = smeltRawNamed((ServerLevel) g.level(), g, it0, st.target()); if (to != null) st = new Skills.Step("smelt", Crafting.name(to), st.count(), st.where()); } // (here, not in runSkill0: it's at the 64 KB method limit)
         if (st.skill().equals("give")) { st = Receiver.plain(player, st); Receiver.before(g, player, st); } // ("X to me" is the ordinary give)
         String r = Hands.step(g, player, st);
@@ -3540,7 +3555,7 @@ public final class ClaudeLife {
                 int portalAt = -1; // a Nether source (a fortress's blazes, its wart) from out of the Nether: through his portal first, like a player (live 06:52 11-11: the plan said "obtain blaze_rod", no portal step, the blaze skill failed at once in the overworld; stage 1490)
                 if (level.dimension() != net.minecraft.world.level.Level.NETHER) for (int i = 0; i < plan.steps().size() && portalAt < 0; i++) { var ps = plan.steps().get(i); if (ps.skill().equals("blaze_rods") || ps.skill().equals("loot") && ps.target().equals("fortress")) portalAt = i; } // shortcut: knows the Nether's sources by skill name; a new Nether source skill goes on this list
                 if (portalAt < 0) portalAt = otherWorldFirst(g, level, plan, item); // (what it counts on sits in his chests in the other world: home through his portal first; live 18:25 11-29, stage 1824)
-                for (int i = plan.steps().size() - 1; i >= 0; i--) { g.skillQueue.addFirst(plan.steps().get(i)); if (i == portalAt) g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1, st.where())); }
+                queuePlan(g, plan.steps(), portalAt, st.where(), item, count);
                 return "to get " + count + " " + target + ": " + Procure.describe(plan.steps()) + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, plan.fromChests());
             }
             case "craft": {
@@ -17488,6 +17503,14 @@ public final class ClaudeLife {
             else { BlockPos[] m = fishSeen().get(g.getUUID()); double r = com.claudemod.entity.life.Weights.w("kit.rod_memory_range", 256);
                 if (m != null && m[1].distSqr(me) <= r * r && (!level.isLoaded(m[0]) || fishWater(level, m[0])) && castBlocked(g, m[1]) == null) return m; } }
         if (best == null && passed > 0) { BlockPos b = null; for (String k : g.attempts.counters.keySet()) if (k.startsWith("rodNo:")) b = BlockPos.of(Long.parseLong(k.substring(6))); fishNo = " clear of a bank his line stops short at (" + (b == null ? "?" : b.toShortString()) + ", " + passed + " spot(s) by it passed over)"; }
+        return best;
+    }
+    /** The dry bank a cast off that water nearest him, as fishSpot picks one (null: none): his cast from under the water goes up to it first (WorkGoal.doFish; stage 2701). */
+    public static BlockPos fishStand(ClaudeEntity g, ServerLevel level, BlockPos w) {
+        BlockPos best = null; double bestD = Double.MAX_VALUE;
+        for (BlockPos s0 : BlockPos.betweenClosed(w.offset(-4, 0, -4), w.offset(4, 2, 4))) { double hd = Math.hypot(s0.getX() - w.getX(), s0.getZ() - w.getZ());
+            if (hd < 2.5 || hd > 4.5 || !standable(level, s0) || !level.getFluidState(s0).isEmpty() || castBlocked(g, s0) != null) continue;
+            double d = s0.distSqr(g.blockPosition()); if (d < bestD) { bestD = d; best = s0.immutable(); } }
         return best;
     }
     /** Why the last look for a fishing spot found none with water there: the banks his line stops short at (Kit.foodAsk's rod says it). */

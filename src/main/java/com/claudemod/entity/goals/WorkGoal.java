@@ -1630,7 +1630,7 @@ public class WorkGoal extends Goal {
             BlockPos lip = g.blockPosition().immutable(); g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, lip, g.tickCount, lip, com.claudemod.entity.life.Attempts.Reason.BODY_REFUSED, "the path to " + pos.toShortString() + " took a step his body won't take here, " + (int) Math.sqrt(pos.distSqr(lip)) + " off it, past his own planning's " + planRange(pos));
             com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ({} off): his body refused the path's step at {}, past his own planning's {}: ended now, the spot on record, his route round it next (WorkGoal.walkTo)", pos.toShortString(), (int) Math.sqrt(pos.distSqr(lip)), lip.toShortString(), planRange(pos));
             g.getNavigation().stop(); exitWhy = "his body refused the path's step at " + lip.toShortString() + ", past his own planning's reach: ended, on record (WorkGoal.walkTo)"; return true; }
-        if (ticks == 2 && !routeReaches && g.onGround() && !g.level().dimensionType().hasCeiling() && g.level().canSeeSky(pos.above()) && d > Math.max(within, 1.0) && g.getBlockY() < g.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - w("walk.out_depth", 8)
+        if ((ticks == 2 || ticks <= 40 && pos.equals(airPlanFor) /* (in the air on tick 2: asked once he's landed, as the plan is; the fish walk from 590, 13, -234 to a bank 50 up was dug up under a lake, rehearsal s1-dd23 21:28:57; stage 2703) */) && !routeReaches && g.onGround() && !g.level().dimensionType().hasCeiling() && g.level().canSeeSky(pos.above()) && d > Math.max(within, 1.0) && g.getBlockY() < g.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - w("walk.out_depth", 8)
                 && !hopsTried.containsKey(pos) && !nearHisMine(g.blockPosition()) && wayOut(pos, within)) return true; // the underground exit rule (the user): away from his mine underground, out the way he came to the surface first, at any distance; 19 down, a tree walk 10 off dug up through rock or failed in the cave and collect logs flip-flopped, live 07:49 11-10, D2D review 33, stage 1422 (past 28 off the hop below does it)
         boolean deepWater = g.isInWater() && !com.claudemod.entity.body.Controls.wading(g);
         if (ticks == 2 && !routeReaches && !g.onGround() && !g.isInWater() && !g.onClimbable()) airPlanFor = pos.immutable(); // (in the air on tick 2: the plan waits for the landing, stage 385)
@@ -3138,7 +3138,8 @@ public class WorkGoal extends Goal {
         }
         // Broke into water (an aquifer, a lake bed): plug it like a player, before it floods the tunnel.
         boolean ownObsidian = com.claudemod.entity.life.LessonWords.atOwnPocket(g); // (at his own obsidian pocket: the water's his on purpose, no plug, no "open water" refusal: stage 415's layer below was refused and dropped)
-        if (!needsAir && !waterTunnel && !ownFoot && !level.canSeeSky(pos) && !com.claudemod.director.ClaudeLife.isCastBlock(pos) && !ownObsidian) { // (the casting water running round his pillar's foot is not an aquifer: it "plugged" the pit and wrote the pillar's foot off as open water)
+        boolean wetPlug = com.claudemod.entity.nav.ActionPath.wetPlugPlanned(level, pos); if (wetPlug) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] his plug at {} dug as his way planned it, the water behind it known: no breach to plug, it goes back once he's past (WorkGoal.doBreak)", pos.toShortString()); // (stage 2704)
+        if (!needsAir && !waterTunnel && !ownFoot && !wetPlug && !level.canSeeSky(pos) && !com.claudemod.director.ClaudeLife.isCastBlock(pos) && !ownObsidian) { // (the casting water running round his pillar's foot is not an aquifer: it "plugged" the pit and wrote the pillar's foot off as open water)
             ItemStack plug = solidScaffold(); // (never gravel or sand: a plug over his head would fall on him)
             if (plug.isEmpty() && pendingStepUp != null && pos.getY() > g.getBlockY()) { // cutting up into water with nothing to plug it: that way is off (he'd drown in his own cut)
                 int sources = 0;
@@ -5016,11 +5017,13 @@ public class WorkGoal extends Goal {
         return true;
     }
     private static boolean faceSide(Vec3 eye, BlockPos nb, Direction face) { Vec3 c = Vec3.atCenterOf(nb); return (eye.x - c.x) * face.getStepX() + (eye.y - c.y) * face.getStepY() + (eye.z - c.z) * face.getStepZ() - 0.5 > -0.7; }
-    /** A block that didn't go in: the steps queued next that stand on it or over it (a walk onto it, the tower off it) go too; he never walks onto a block that isn't there (death 08:09 11-29, 16 down off the vines, stage 1815). */
+    /** A block that didn't go in: the steps queued next that stand on it (a walk onto it, a block put on it and the walk onto that, the tower off it and the walks up it) go too; he never walks onto a block that isn't there (death 08:09 11-29, 16 down off the vines, stage 1815). A walk further up the same column stands on nothing of it: it stays (rehearsal s1-dd23 21:30:14, the plug of a breach at 599, 48, -215 took the fish skill's walk to its bank 15 up with it, and he cast from the lake's floor; stage 2701). */
     private void dropStepsOn(BlockPos p) {
-        java.util.List<Task> gone = new java.util.ArrayList<>();
+        java.util.List<Task> gone = new java.util.ArrayList<>(); BlockPos top = p;
         while (!g.tasks.isEmpty()) { Task h = g.tasks.peekFirst();
-            boolean on = h instanceof Task.Pillar && !gone.isEmpty() || h instanceof Task.GoTo go && go.pos().getX() == p.getX() && go.pos().getZ() == p.getZ() && go.pos().getY() > p.getY() || h instanceof Task.Place pl && pl.pos().getX() == p.getX() && pl.pos().getZ() == p.getZ() && pl.pos().getY() > p.getY();
+            boolean on = h instanceof Task.GoTo go && go.pos().getX() == top.getX() && go.pos().getZ() == top.getZ() && go.pos().getY() == top.getY() + 1;
+            if (h instanceof Task.Pillar pi && !gone.isEmpty()) { on = true; top = top.above(Math.max(0, pi.steps())); } // (the tower off it: the walks onto its blocks after it go too)
+            if (h instanceof Task.Place pl && pl.pos().getX() == top.getX() && pl.pos().getZ() == top.getZ() && pl.pos().getY() == top.getY() + 1) { on = true; top = pl.pos(); }
             if (!on) break; gone.add(g.tasks.pollFirst()); }
         if (!gone.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the block at {} didn't go in: {} step(s) standing on it dropped with it ({}), the walk makes its way again (WorkGoal.dropStepsOn)", p.toShortString(), gone.size(), gone);
     }
@@ -10045,6 +10048,11 @@ public class WorkGoal extends Goal {
             return true;
         }
         if (!g.hold(rod)) return true;
+        if (hook == null && g.getEyeY() < t.water().getY() + 1) { // his eyes under the top of the water he casts into: what bites floats up off the line, never to him; a player casts from the bank (rehearsal s1-dd23 21:30:14-21:33:59: cast from the lake's floor 15 under the ice, 222 s, 6 bites, 1 cod; stage 2701)
+            BlockPos bank = com.claudemod.director.ClaudeLife.fishStand(g, (ServerLevel) g.level(), t.water()); Integer was = g.attempts.counters.get("fishUnder"); boolean again = was != null && g.tickCount - was < 20 * 60 && g.tickCount >= was;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his eyes at y {} under the water at {} he'd cast into: what bites floats up off the line, never to him; {} (WorkGoal.doFish)", String.format("%.1f", g.getEyeY()), t.water().toShortString(), bank == null ? "no dry bank a cast off it: not fishing it" : again ? "back under it within a minute of the walk up to its bank at " + bank.toShortString() + ": not fishing it" : "up to its bank at " + bank.toShortString() + " first, then the cast");
+            if (bank != null && !again) { g.attempts.counters.put("fishUnder", g.tickCount); g.tasks.addFirst(t); g.tasks.addFirst(new Task.GoTo(bank, 0.6)); }
+            return true; }
         g.getNavigation().stop();
         Vec3 eye = g.getEyePosition(), to = Vec3.atCenterOf(t.water());
         double dx = to.x - eye.x, dz = to.z - eye.z, dy = to.y - eye.y;

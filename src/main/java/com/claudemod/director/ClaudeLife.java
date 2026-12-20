@@ -7651,7 +7651,9 @@ public final class ClaudeLife {
         g.attempts.counters.put("runNightWait", serverT(g));
         if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
         if (inHisMine(g, g.blockPosition()) && !level.canSeeSky(g.blockPosition().above())) { long tod = level.getDayTime() % 24000; if (g.tasks.stream().noneMatch(t0 -> t0 instanceof Task.Wait)) g.tasks.add(new Task.Wait((int) Math.max(20, Math.min(20 * 60, (23460 - tod + 24000) % 24000)), false)); } /* (down his mine under rock: that is his cover (shelter would say so and the run ask again at once): the wait itself, a minute at a time) */
-        else if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("shelter"))) g.skillQueue.addFirst(new Skills.Step("shelter", "", 1));
+        else { Integer sh = g.attempts.counters.get("runNightShelter"); int nowS = serverT(g); long tod = level.getDayTime() % 24000;
+            if (sh != null && nowS >= sh && nowS - sh < 20 * 120) { if (g.tasks.stream().noneMatch(t0 -> t0 instanceof Task.Wait)) g.tasks.add(new Task.Wait((int) Math.max(20, Math.min(20 * 60, (23460 - tod + 24000) % 24000)), false)); } /* (the night's cover asked a moment ago and it answered with none for him tonight ("past the early game: no hole tonight ... on with the work"): the wait itself, a minute at a time, never shelter and the run again at once; rehearsal s1-bfd6f8b9-1 12:23:00-12:23:16, 33 times in a minute; stage 2775) */
+            else if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("shelter"))) { g.attempts.counters.put("runNightShelter", nowS); g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); } }
         nookSay(g, "runNightWait", "[Claude life] the run waits for first light: the night's hold now, under cover, the run behind it (ClaudeLife.runNightWait)");
         return dark + "; under cover till first light, the run behind it";
     }

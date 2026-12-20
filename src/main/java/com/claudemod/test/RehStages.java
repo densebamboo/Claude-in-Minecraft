@@ -40,7 +40,7 @@ final class RehStages {
     private static boolean st2771(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47), portal = new BlockPos(58, 35, -34), wrong = new BlockPos(118, 37, 58), me = new BlockPos(106, 35, 72);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2771Built = -1; s2771In = -1; s2771Said = ""; s2771Mobs.clear(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
-        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (s2771Built < 0 || t[0] < s2771Built + 40) c.nextPlanTick = c.tickCount + 20 * 900; else if (c.nextPlanTick > c.tickCount + 20 * 60) c.nextPlanTick = c.tickCount; /* (the planner on once the run is asked, as live: it re-asks the run) */ c.prefs.put("stay_close", "no");
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
         if (t[0] < 20) return true;
         if (s2771Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2771Built = t[0]; return true; }
@@ -94,7 +94,7 @@ final class RehStages {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(576, -14, -230), pC = new BlockPos(89, 51, 47);
         var w = ClaudeBodyTest.w15(level, "w21_portal7");
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2772Built = -1; s2772Go = -1; s2772Far = 0; s2772Furn = 0; s2772Said = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); }
-        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (s2772Go < 0) c.nextPlanTick = c.tickCount + 20 * 900; else if (c.nextPlanTick > c.tickCount + 20 * 60) c.nextPlanTick = c.tickCount; /* (the planner on once the run is asked, as live: it re-asks the run) */ c.prefs.put("stay_close", "no");
         if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(530, 0, -250), new BlockPos(560, 0, -250), new BlockPos(590, 0, -250), new BlockPos(530, 0, -220), new BlockPos(560, 0, -220), new BlockPos(590, 0, -220), new BlockPos(530, 0, -200), new BlockPos(560, 0, -200), new BlockPos(590, 0, -200));
         if (t[0] < 20) return true;
         if (s2772Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2772Built = t[0]; return true; }
@@ -244,7 +244,7 @@ final class RehStages {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(373, 0, -245), pC = new BlockPos(89, 51, 47), cov = new BlockPos(377, 9, -263);
         var w = ClaudeBodyTest.w15(level, "w21_cave374");
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2775Built = -1; s2775Go = -1; s2775Near = 99; s2775Far = 0; s2775Said = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
-        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (s2775Go < 0) c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); /* (the planner on once the run is asked, as live: it re-asks the run) */
         if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(365, 0, -300), new BlockPos(395, 0, -300), new BlockPos(420, 0, -300), new BlockPos(365, 0, -270), new BlockPos(395, 0, -270), new BlockPos(420, 0, -270), new BlockPos(365, 0, -240), new BlockPos(395, 0, -240), new BlockPos(420, 0, -240));
         if (t[0] < 20) return true;
         if (s2775Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2775Built = t[0]; return true; }
@@ -260,18 +260,24 @@ final class RehStages {
             level.setDayTime(20800); s2775Said = booked + " cover blocks of his on his book";
             return true; }
         if (t[0] < s2775Built + 30) return true;
-        if (t[0] == s2775Built + 30) { s2775Go = t[0]; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2775Said += "; recover_drops -> " + r + "; hold " + c.holdingNight(); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2775 {}", s2775Said); return true; }
+        if (t[0] == s2775Built + 30) { s2775Go = t[0]; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2775Said += "; recover_drops -> " + r + "; hold " + c.holdingNight(); s2775Asks = 0; s2775On = true; s2775Tap(); c.nextPlanTick = c.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2775 {}", s2775Said); return true; }
         s2775Near = Math.min(s2775Near, Math.sqrt(c.blockPosition().distSqr(cov))); s2775Far = Math.max(s2775Far, Math.sqrt(c.blockPosition().distSqr(me)));
         if (t[0] - s2775Go < 20 * 90 && com.claudemod.director.ClaudeLife.dayHere(level) == false) return true;
-        int left = (int) com.claudemod.entity.life.TempLedger.book(c).keySet().stream().filter(q -> q.distSqr(cov) <= 16).count();
-        String said = s2775Said + String.format("; %.1f s on: at %s, nearest his cover blocks %.1f, farthest from where he stood %.1f, %d of them still on his book", (t[0] - s2775Go) / 20.0, c.blockPosition().toShortString(), s2775Near, s2775Far, left);
+        s2775On = false; int left = (int) com.claudemod.entity.life.TempLedger.book(c).keySet().stream().filter(q -> q.distSqr(cov) <= 16).count();
+        String said = s2775Said + String.format("; %.1f s on: at %s, nearest his cover blocks %.1f, farthest from where he stood %.1f, %d of them still on his book; night-wait asks %d", (t[0] - s2775Go) / 20.0, c.blockPosition().toShortString(), s2775Near, s2775Far, left, s2775Asks);
         c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
         com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.attempts.counters.remove("runNightWait"); TripStages.home(c, h, level);
         check(s2775Said.startsWith("1") || !s2775Said.startsWith("0 "), "setup: no cover blocks of his found to book: " + said);
+        check(s2775Asks < 4, "the night's wait asked again and again, an instant repeat (live 12:23: 33 times in a minute, shelter answering no cover tonight, round in circles): " + s2775Asks + " asks in 90 s; " + said);
         check(s2775Near > 4, "while the run waits for first light, a walk up into the dark cave for his cover blocks (live 08:56:52): " + said);
         pass(stage, t, said);
         return true;
     }
+    private static volatile int s2775Asks; private static volatile boolean s2775On, s2775Tapped;
+    private static void s2775Tap() { if (s2775Tapped) return; s2775Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2775", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (s2775On && e.getMessage().getFormattedMessage().startsWith("[Claude skill] recover_drops -> it's night and he'd be out in the open")) s2775Asks++; } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
     private static int s2775Built = -1, s2775Go = -1; private static double s2775Near = 99, s2775Far; private static String s2775Said = "";
 
     /**
@@ -284,7 +290,7 @@ final class RehStages {
     private static boolean st2777(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(85, 36, 47), pC = new BlockPos(89, 51, 47), pB = new BlockPos(110, 37, 73);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2777Built = -1; s2777Go = -1; s2777Room = ""; s2777Pack = false; s2777Top = -99; s2777Got = -1; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
-        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (s2777Go < 0) c.nextPlanTick = c.tickCount + 20 * 900; else if (c.nextPlanTick > c.tickCount + 20 * 60) c.nextPlanTick = c.tickCount; /* (the planner on once the run is asked, as live: it re-asks the run) */ c.prefs.put("stay_close", "no");
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
         if (t[0] < 20) return true;
         if (s2777Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2777Built = t[0]; return true; }

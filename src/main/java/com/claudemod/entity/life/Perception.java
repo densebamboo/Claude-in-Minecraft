@@ -334,7 +334,13 @@ public final class Perception {
             hear.add(c.sound.replace('.', ' ').replace('_', ' ') + " about " + Math.round(c.at.distanceTo(me)) + " " + compass(me, c.at));
         }
         return "you see: " + (see.isEmpty() ? "no creatures" : String.join(", ", see)) + (items > 0 ? "; " + items + " dropped item(s) in view" : "")
-                + "\nyou hear: " + (hear.isEmpty() ? "nothing much" : String.join(", ", hear)) + "\n" + lavaHeardLine(g) + "\n";
+                + "\nyou hear: " + (hear.isEmpty() ? "nothing much" : String.join(", ", hear)) + "\n" + lavaHeardLine(g) + "\n" + modCards(g, s, now);
+    }
+    /** For his planner: the card of each other mod's kind of mob in sight (up to 3), with his own record of it: what a player would look up in the mod's wiki the first time one shows up, and what it did to him before. Vanilla's he knows. The planner adds what it knows of the mod itself, checked against these (rr-audit 12-20: Glacons and a Frost killed him 15 times, every one a mob he knew nothing of). */
+    private static String modCards(ClaudeEntity g, List<Contact> s, int now) {
+        java.util.Set<EntityType<?>> types = new java.util.LinkedHashSet<>(); for (Contact c : s) if (c.type != null && now - c.tick <= SEEN_MEMORY && types.size() < 3 && !net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(c.type).getNamespace().equals("minecraft")) types.add(c.type);
+        StringBuilder sb = new StringBuilder(); for (EntityType<?> t : types) { var card = com.claudemod.director.MobCard.of((net.minecraft.server.level.ServerLevel) g.level(), t); if (card == null) continue; String exp = Bestiary.line(g, t); sb.append(sb.length() == 0 ? "WHAT THE MOD MOBS IN SIGHT ARE (read off the game; your own record after):\n" : "").append("- ").append(card.line((net.minecraft.server.level.ServerLevel) g.level())).append(exp.isEmpty() ? "" : "; " + exp).append("\n"); }
+        return sb.toString();
     }
     public static String compassOf(Vec3 dir) { return compass(Vec3.ZERO, dir); }
     static String compass(Vec3 from, Vec3 to) {

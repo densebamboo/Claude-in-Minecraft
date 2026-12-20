@@ -11459,7 +11459,7 @@ public final class ClaudeBodyTest {
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
             case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: case 2738: case 2739: case 2740: case 2744: case 2745: case 2747: case 2748: case 2749: case 2751: case 2752: case 2753: case 2754: case 2761: case 2762: case 2767: case 2768: case 2770: case 2774: case 2776: case 2778: case 2780: case 2789: case 2790: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
-            case 2800: case 2801: case 2802: case 2803: case 2804: case 2805: case 2806: case 2807: case 2808: case 2809: case 2810: case 2811: case 2812: return CompanionStages.run(stage, t, c, h, level, mock); // (rr-audit 12-20, the first companion test)
+            case 2800: case 2801: case 2802: case 2803: case 2804: case 2805: case 2806: case 2807: case 2808: case 2809: case 2810: case 2811: case 2812: case 2813: case 2814: return CompanionStages.run(stage, t, c, h, level, mock); // (rr-audit 12-20, the first companion test)
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);
             case 2628: return PathStages.run(stage, t, c, h, level, mock);

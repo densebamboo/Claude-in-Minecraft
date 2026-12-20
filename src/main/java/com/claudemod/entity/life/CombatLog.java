@@ -34,9 +34,9 @@ public final class CombatLog {
     private CombatLog() {}
 
     static final class Foe {
-        final String type; final UUID id; final double dist0; final float max; float hp0;
+        final String type, full; final UUID id; final double dist0; final float max; float hp0; // (type: the path, as combat.jsonl has always keyed it; full: with its namespace, for the bestiary)
         float hpLast; double minDist; int hitsOnHim, shots, hitsTaken, crits; float dmgOnHim, dmgTaken; boolean killed;
-        Foe(LivingEntity m, ClaudeEntity g) { type = BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath(); id = m.getUUID(); dist0 = m.distanceTo(g); hp0 = hpLast = m.getHealth(); max = m.getMaxHealth(); minDist = dist0; }
+        Foe(LivingEntity m, ClaudeEntity g) { type = BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath(); full = BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).toString(); id = m.getUUID(); dist0 = m.distanceTo(g); hp0 = hpLast = m.getHealth(); max = m.getMaxHealth(); minDist = dist0; }
     }
     /** One decision (repeats of the same pick folded in) and what followed it till the next. */
     static final class Dec {
@@ -82,6 +82,7 @@ public final class CombatLog {
 
     /** A hit on him (ClaudeEntity.hurt, after vanilla resolved it). */
     public static void hitHim(ClaudeEntity g, DamageSource src, float amount, float lost, boolean blocked) {
+        Bestiary.hit(g, src, amount, lost, blocked); // (every hit by a mob, for his record of its kind: before the filters below)
         { Fight fb = OPEN.get(g.getUUID()); if (src.is(DamageTypeTags.IS_FIRE) && !(src.getEntity() instanceof LivingEntity) && fb != null && lost > 0 && g.isAlive()) { fb.burnHp += lost; fb.hpMin = Math.min(fb.hpMin, g.getHealth()); return; } } // (the burn a fireball left him in: his HP as surely as the hit; World 21 live 15:08:37 12-14, "took 1.7 HP in 1 hits" of a fight he died in to the burn; stage 2402)
         if (!(src.getEntity() instanceof LivingEntity m) || !(m instanceof Enemy) || !g.isAlive() || g.getHealth() <= 0) return; // (the lethal hit is counted at his death: died())
         Fight f = open(g); Foe o = f.foe(m, g);
@@ -163,6 +164,7 @@ public final class CombatLog {
     public static void closeNow(ClaudeEntity g) { Fight f = OPEN.get(g.getUUID()); if (f != null) close(g, f, null); }
     /** His death: the open fight closes as lost. */
     public static void died(ClaudeEntity g, DamageSource src) {
+        if (src.getEntity() instanceof LivingEntity m0 && m0 != g) Bestiary.diedTo(g, m0);
         if (src.getEntity() instanceof LivingEntity m && m instanceof Enemy) { Fight f0 = open(g); Foe o = f0.foe(m, g); o.hitsOnHim++; f0.hitsOnHim++; } // the killing blow (hurt's hook runs after the death)
         Fight f = OPEN.get(g.getUUID()); if (f != null) close(g, f, "died to " + src.getMsgId() + (src.getEntity() == null ? "" : " (" + BuiltInRegistries.ENTITY_TYPE.getKey(src.getEntity().getType()).getPath() + ")")); }
 
@@ -293,6 +295,7 @@ public final class CombatLog {
         if (!f.foeHurtBy.isEmpty()) rev.add("its other hurts: " + String.join(", ", f.foeHurtBy.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         if (!f.moves.isEmpty()) rev.add(0, "moves: " + String.join(", ", f.moves.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         ClaudeMod.LOGGER.info("[Claude combat review] fight #{} ({}): {} (CombatLog.review)", f.n, outcome, rev.isEmpty() ? "nothing an expert would have done better" : String.join(" | ", rev));
+        for (Foe o : f.foes.values()) Bestiary.fought(g, o.full, o.killed, o.hitsTaken, secs); Bestiary.closed(g); // (each foe into his record of its kind, kept outside the world)
         Map<String, int[]> hm = HITS.get(g.getUUID()); if (hm != null) for (Foe o : f.foes.values()) addHits(hm, o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); Map<String, int[]> bm = BLASTS.get(g.getUUID()); if (bm != null && f.foes.values().stream().anyMatch(o -> o.type.equals("creeper"))) addBlast(bm, f.offhand.equals("shield") ? "shield" : "bare", died != null && died.contains("explosion") ? Math.max(f.blastHp, f.hp0) : f.blastHp); // (this fight into his hit record, as the line below writes it)
         try {
             var p = g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
@@ -358,6 +361,7 @@ public final class CombatLog {
     /** A shot at him: an arrow/fireball/trident from a mob whose target is him. */
     public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
         if (e.getLevel().isClientSide || !(e.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile p) || e.loadedFromDisk()) return;
+        Bestiary.shot(p); // (a shot at anyone, seen: its kind shoots)
         if (p.getOwner() instanceof Mob m && m.getTarget() instanceof ClaudeEntity g) shotAt(g, m);
     }
 }

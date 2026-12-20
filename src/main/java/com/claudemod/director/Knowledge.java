@@ -444,6 +444,8 @@ public final class Knowledge {
             var food = st.get(DataComponents.FOOD); if (food != null) sb.append(", food (").append(food.nutrition()).append(" hunger)");
             if (st.getMaxDamage() > 0) sb.append(", ").append(st.getMaxDamage()).append(" uses");
             int burn = st.getBurnTime(RecipeType.SMELTING); if (burn > 0) sb.append(", fuel (smelts ").append(String.format("%.1f", burn / 200.0)).append(")");
+            { double[] a = new double[4]; for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) st.getAttributeModifiers().forEach(slot, (attr, mod) -> { if (mod.operation() != net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) return; if (attr.is(Attributes.ATTACK_DAMAGE)) a[0] = Math.max(a[0], mod.amount()); else if (attr.is(Attributes.ATTACK_SPEED)) a[1] = Math.min(a[1], mod.amount()); else if (attr.is(Attributes.ARMOR)) a[2] = Math.max(a[2], mod.amount()); else if (attr.is(Attributes.ARMOR_TOUGHNESS)) a[3] = Math.max(a[3], mod.amount()); });
+              if (a[0] > 0) sb.append(String.format(java.util.Locale.ROOT, ", hits for %.1f", 1 + a[0])).append(a[1] < 0 ? String.format(java.util.Locale.ROOT, " (%.1f swings a second)", 4 + a[1]) : ""); if (a[2] > 0) sb.append(String.format(java.util.Locale.ROOT, ", armor %.0f", a[2])).append(a[3] > 0 ? String.format(java.util.Locale.ROOT, " toughness %.0f", a[3]) : ""); } // (a weapon's hit and pace, a piece's armor, off the item's own modifiers: another mod's sword or armor the same as vanilla's)
             sb.append(". ");
             List<Lore.Way> ways = new ArrayList<>(); List<String> uses = new ArrayList<>();
             for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) {
@@ -480,9 +482,7 @@ public final class Knowledge {
         }
         if (mob != null) {
             sb.append(id(mob)).append(": a ").append(mob.getCategory() == MobCategory.MONSTER ? "hostile mob" : mob.getCategory() == MobCategory.MISC ? "thing in the world" : "creature (" + mob.getCategory().getName() + ")").append(" (").append(mod(BuiltInRegistries.ENTITY_TYPE.getKey(mob))).append(")");
-            try { @SuppressWarnings("unchecked") EntityType<? extends LivingEntity> lt = (EntityType<? extends LivingEntity>) mob;
-                if (DefaultAttributes.hasSupplier(mob)) { var sup = DefaultAttributes.getSupplier(lt); sb.append(", ").append((int) sup.getValue(Attributes.MAX_HEALTH)).append(" health"); if (sup.hasAttribute(Attributes.ATTACK_DAMAGE)) sb.append(", hits for ").append((int) sup.getValue(Attributes.ATTACK_DAMAGE)); }
-            } catch (RuntimeException e) { /* not a living thing */ }
+            { MobCard c = MobCard.of(level, mob); if (c != null) { String l = c.line(level); sb.append("; ").append(l.substring(l.indexOf("): ") + 3)); } } // (its card: attributes at this difficulty, pace, how it attacks and moves, where it spawns; MobCard)
             List<String> dn = new ArrayList<>(); for (Item i : mobDrops.getOrDefault(mob, Set.of())) if (dn.size() < 6) dn.add(id(i));
             if (!dn.isEmpty()) sb.append(", drops ").append(String.join(", ", dn));
             sb.append(". ").append(breeding(level, mob));

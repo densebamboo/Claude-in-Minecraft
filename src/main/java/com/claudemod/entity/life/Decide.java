@@ -209,11 +209,15 @@ public final class Decide {
     public static double throughArmor(ClaudeEntity g, double dmg) { return dmg <= 0 ? 0 : net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(g, (float) dmg, g.damageSources().generic(), g.getArmorValue(), (float) g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS)); }
     public static double hitHp() { return w("danger.hit_hp", 3); }
     /** One hit from this mob before his armor: a blaze's fireball, a ghast's, a bowman's arrow, else its own attack (a wither skeleton's sword 8, a zombie's 3); a creeper's blast is priced apart (blastS). */
-    public static double rawHit(net.minecraft.world.entity.LivingEntity m) {
+    public static double rawHit(net.minecraft.world.entity.LivingEntity m) { return atDifficulty(m.level(), rawHit0(m)); } // (as it lands at this world's difficulty: vanilla scales a mob's hit on a player, Player.hurt; rr-audit is on Easy, a Glacon's 7 took 4.5)
+    /** A mob's hit as vanilla's Player.hurt scales it for the world's difficulty (every hit a mob deals scales so): Peaceful none, Easy min(d/2+1, d), Normal d, Hard 1.5 d. The game-test server is Normal, so stages price as before. */
+    public static double atDifficulty(net.minecraft.world.level.Level level, double d) { return switch (level.getDifficulty()) { case PEACEFUL -> 0; case EASY -> Math.min(d / 2 + 1, d); case HARD -> d * 1.5; default -> d; }; }
+    private static double rawHit0(net.minecraft.world.entity.LivingEntity m) {
         if (m instanceof net.minecraft.world.entity.monster.Blaze) return w("fight.fireball_hit_hp", 5);
         if (m instanceof net.minecraft.world.entity.monster.Ghast) return w("fight.ghast_hit_hp", 6);
         if (m instanceof net.minecraft.world.entity.monster.Creeper) return hitHp();
         if (m instanceof net.minecraft.world.entity.monster.AbstractSkeleton && !(m instanceof net.minecraft.world.entity.monster.WitherSkeleton)) return w("fight.arrow_hit_hp", 4);
+        if (com.claudemod.director.MobCard.modded(m) && com.claudemod.entity.goals.WorkGoal.shoots(m)) return Math.max(w("fight.arrow_hit_hp", 4), m.getAttributes().hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) ? m.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : 0); // (a shooter of another kind: a mod mob that fires its own shot, its card or his sight says so; its shot as an arrow at least, WorkGoal.mobHit has his record of its shots)
         return m.getAttributes().hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) ? m.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : hitHp();
     }
     /** Known hostiles that could meet him on the walk from a to b: within danger.walk_side of the line and danger.walk_dy of its height (live 06:17 World 17: 9 known, creepers in the caves under him, priced a 4 s walk to his lit mine at ~650 s; he dug a hole). */

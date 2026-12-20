@@ -74,6 +74,7 @@ final class KitPlugStages {
             case 2741: return st2741(stage, t, c, h, level, mock);
             case 2742: return st2742(stage, t, c, h, level, mock);
             case 2743: return st2743(stage, t, c, h, level, mock);
+            case 2750: return st2750(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2015,4 +2016,55 @@ final class KitPlugStages {
         }
         return true;
     }
+    /** Stage 2750 (rehearsal s1-bdbf 17:46:46-17:50:28 on bdbf562d, World 21's copy): out of his cover at 550, -1, -214 by his bore south to 550, -1, -208, his walk to portal #7 at 537, -18, -213 at once. Three zombies on his cover's ledge after him, sealed out, "has no way to him on foot" every 10 s. walk.blocked: "a Zombie 5 off after him: no way round what walks after him", wait out ("it comes to him"), clear them ~234 s, "turn back ~201 s" picked: nothing carried it out (fight.flee never calls on a mob with no way to him), the walk written off BLOCKED_MOB, the gate refused it again and run.blocked waited 30, 60, 120 s: 3.7 min still in his tunnel. The box: w21_borewater (the pristine save's cells, the same as the run's start) with his cells of the run up to then: his way in from the east, his cover's walls, his bore, his plugs. His kit as at 17:46:48. On his way within 30 s: 3+ blocks from where he stood. */
+    private static boolean st2750(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(550, -1, -208), portal = new BlockPos(537, -18, -213);
+        if (t[0] == 1 || t[0] % 10 == 0) for (BlockPos q : new BlockPos[] {at, portal}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2750Built = s2750T = -1; s2750Far = 0; s2750Idle = s2750IdleMax = 0; s2750Z.clear(); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] < 20) return true;
+        var w = ClaudeBodyTest.w15(level, "w21_borewater");
+        if (s2750Built < 0) { if (!ClaudeBodyTest.w15Slice(level, w, t[0] - 20)) return true;
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(w.x0() - 1, w.y0() - 1, w.z0() - 1), new BlockPos(w.x1() + 1, w.y0() - 1, w.z1() + 1))) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(w.x0(), 13, w.z0()), new BlockPos(w.x1(), 16, w.z1()))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(w.x0(), 48, w.z0()), new BlockPos(w.x1(), 48, w.z1()))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); /* (the land over it: water down here is no pond up top) */
+            java.util.List<BlockPos> air = new java.util.ArrayList<>(java.util.List.of(new BlockPos(550, 0, -214), new BlockPos(552, 1, -214), new BlockPos(553, 1, -214), new BlockPos(554, 1, -213), new BlockPos(554, 2, -213), new BlockPos(554, 1, -212), new BlockPos(554, 2, -212))); /* (his way in from the east and his cover's head cell) */
+            for (int z = -213; z <= -208; z++) { air.add(new BlockPos(550, -1, z)); air.add(new BlockPos(550, 0, z)); } /* (his bore south) */
+            for (BlockPos q : air) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : new BlockPos[] {new BlockPos(549, -1, -214), new BlockPos(550, -1, -215), new BlockPos(551, -1, -214), new BlockPos(551, 0, -214)}) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); /* (his cover's walls) */
+            for (BlockPos q : new BlockPos[] {new BlockPos(550, -2, -214), new BlockPos(553, -1, -214)}) level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2 | 16);
+            for (BlockPos q : new BlockPos[] {new BlockPos(550, 1, -209), new BlockPos(550, 1, -208), new BlockPos(554, 1, -211)}) { level.setBlock(q, Blocks.DIRT.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.builtCells(c).put(q, "WorkGoal.blockWaterInflow"); } /* (his plugs in the aquifer) */
+            level.setBlock(new BlockPos(554, 0, -214), Blocks.TORCH.defaultBlockState(), 2 | 16);
+            s2750Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(60))) if (!s2750Z.contains(m)) m.discard();
+        if (t[0] == s2750Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, at); level.setDayTime(4160); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_AXE), new ItemStack(Items.BOW), new ItemStack(Items.COBBLESTONE, 44), new ItemStack(Items.COBBLED_DEEPSLATE, 37), new ItemStack(Items.DIRT, 54), new ItemStack(Items.TORCH, 10), new ItemStack(Items.IRON_INGOT, 5), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COOKED_SALMON, 2), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.FLINT, 2), new ItemStack(Items.ROTTEN_FLESH)}) c.getInventory().add(x);
+            return true; }
+        if (t[0] < s2750Built + 40) return true;
+        if (t[0] == s2750Built + 40) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.2); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); /* (the cell's north side: his bore came in from the north; the nearest zombie "5 off") */
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(60))) m.discard();
+            for (double[] p : new double[][] {{552.31, -1, -213.31}, {552.7, -1, -214.3}, {554.5, 1, -211.5}, {553.5, 0, -214.5}, {556.5, 1, -213.5}, {552.5, -6, -218.5}}) { var z = EntityType.ZOMBIE.create(level); z.moveTo(p[0], p[1], p[2], 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setOnGround(true); z.setTarget(c); s2750Z.add(z); } /* (on his cover's ledge and in his way in, after him, sealed out: they stood there the 3.7 min, "not closer"; three more in the cave behind, as live: "~8 that join as it goes") */
+            return true; }
+        for (var z : s2750Z) { z.setOnGround(true); z.setTarget(c); if (t[0] % 60 == 0 && z.isAlive()) z.playAmbientSound(); } /* (their groans: heard, as live, "heard the Zombie again 5 blocks off") */
+        if (t[0] < s2750Built + 45) return true;
+        if (t[0] == s2750Built + 45) { s2750T = t[0]; c.tasks.add(new Task.GoTo(portal, 3.0)); return true; } /* (enter_portal's walk) */
+        int s = t[0] - s2750T; BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()); s2750Far = Math.max(s2750Far, f.distManhattan(at)); s2750Idle = c.tasks.isEmpty() && c.currentTask == null ? s2750Idle + 1 : 0; s2750IdleMax = Math.max(s2750IdleMax, s2750Idle);
+        if (s % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2750 {} s: at {}, {} off his portal, health {}, doing {}, {} queued, {} the farthest from where he stood", s / 20, f.toShortString(), (int) Math.sqrt(f.distSqr(portal)), c.getHealth(), c.currentTask, c.tasks.size(), s2750Far);
+        if (s < 20 * 30) return true;
+        String how = "at " + f.toShortString() + " (" + (int) Math.sqrt(f.distSqr(portal)) + " off his portal), " + s2750Far + " the farthest from 550, -1, -208, " + s2750IdleMax / 20.0 + " s the longest with nothing in hand, health " + c.getHealth() + ", doing " + c.currentTask + ", " + c.tasks.size() + " queued";
+        int far = s2750Far, idle = s2750IdleMax; float hp = c.getHealth(); boolean alive = c.isAlive();
+        for (var z : s2750Z) z.discard(); s2750Z.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, at); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); if (alive) c.setHealth(20); level.setDayTime(6000);
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(w.x0() - 1, w.y0() - 1, w.z0() - 1), new BlockPos(w.x1() + 1, 17, w.z1() + 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        for (BlockPos q : BlockPos.betweenClosed(new BlockPos(w.x0(), 48, w.z0()), new BlockPos(w.x1(), 48, w.z1()))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        TripStages.home(c, h, level);
+        check(alive && hp >= 14, "hurt in his tunnel: " + how);
+        check(idle <= 20 * 5, "his walk to his portal written off, nothing in hand after it (a player digs his own way down to it): " + how);
+        check(far >= 3, "sealed in his tunnel, three zombies after him on his cover's ledge with no way to him, his walk to his portal 21 off: not on his way in 30 s (a player digs his own way down to it): " + how);
+        pass(stage, t, how);
+        return true;
+    }
+    private static int s2750Built = -1, s2750T = -1, s2750Far = 0, s2750Idle = 0, s2750IdleMax = 0; private static final java.util.List<net.minecraft.world.entity.monster.Zombie> s2750Z = new java.util.ArrayList<>();
 }

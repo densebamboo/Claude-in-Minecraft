@@ -81,6 +81,8 @@ final class KitPlugStages {
             case 2759: return st2759(stage, t, c, h, level, mock);
             case 2760: return st2760(stage, t, c, h, level, mock);
             case 2764: return st2764(stage, t, c, h, level, mock);
+            case 2765: return st2765(stage, t, c, h, level, mock);
+            case 2766: return st2766(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2337,4 +2339,107 @@ final class KitPlugStages {
         return true;
     }
     private static final String[] s2764 = new String[2]; private static final java.util.List<net.minecraft.world.entity.Mob> s2764Fish = new java.util.ArrayList<>();
+    /** Stage 2765 (rehearsal s1-6dac 22:34:04 on 6dac7dd8, the link): the plan that turned away from pile B priced C to B "26 s [16-44] ... the straight line by his dig estimate" after its 60 ms of route searches were spent, against 59 s searched straight to B; on the same cells the search gives ~49 s. The save's Nether (w21_pileb), his save's trails, him at 86, 37, 36, piles B (59 s) and C (245 s): (1) C to B with the searches spent, on loaded land, priced near what the search gives there; (2) that spent price not kept as his leg for 30 s (asked again with a search to spare, the search's); (3) the two-stop plan with the start legs searched and C to B spent keeps B first. */
+    private static boolean st2765(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(86, 37, 36), pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2765Built = -1; s2765Said = ""; s2765Blocked = ""; s2765R = null; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2765Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2765Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) m.discard();
+        if (t[0] == s2765Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            try (var in = KitPlugStages.class.getResourceAsStream("/claude_testterrain/w21_start_mine.dat")) { var tag = net.minecraft.nbt.NbtIo.readCompressed(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); com.claudemod.context.PlayerProfile.setMine(mock[0], tag.getCompound("mine")); c.loadMineTest(mock[0]); } catch (java.io.IOException e) { check(false, "setup: " + e); }
+            com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.TORCH, 6), new ItemStack(Items.IRON_INGOT, 6)}) c.getInventory().add(x);
+            c.setHealth(16); c.getFoodData().setFoodLevel(11); c.playerGoal = "beat the ender dragon";
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 59 * 20; dl.get(dl.size() - 1).what = "diamond_sword, shield, diamond_helmet, diamond_chestplate, diamond_leggings, diamond_boots"; for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_SWORD, Items.SHIELD, Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}) s2709Item(nl, pB, new ItemStack(it), 59);
+            return true; }
+        if (t[0] == s2765Built + 20) { var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, nl); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2765 on his way to {} (pile B alone, as at 22:33:14)", d0 == null ? "none" : d0.at.toShortString()); /* (his way to B, the plan begun) */
+            var dl = com.claudemod.entity.life.DeathLog.of(c); com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 245 * 20; dl.get(dl.size() - 1).what = "diamond_pickaxe, bow, diamond_boots, diamond_leggings"; for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW, Items.DIAMOND_BOOTS, Items.DIAMOND_LEGGINGS}) s2709Item(nl, pC, new ItemStack(it), 245); /* (C open again by him, as at 22:34:04) */
+            return true; }
+        if (t[0] < s2765Built + 30) return true;
+        if (t[0] == s2765Built + 30) {
+            try { var T = com.claudemod.entity.life.TripPlan.class; var fEnd = T.getDeclaredField("searchEndNs"); fEnd.setAccessible(true); var fLeg = T.getDeclaredField("legMemo"); fLeg.setAccessible(true); var fSeen = T.getDeclaredField("seenMemo"); fSeen.setAccessible(true);
+                var legMemo = (java.util.Map<?, ?>) fLeg.get(null); var seenMemo = (java.util.Map<?, ?>) fSeen.get(null); String N = com.claudemod.entity.life.PortalMap.NETHER;
+                legMemo.clear(); seenMemo.clear(); fEnd.setLong(null, Long.MAX_VALUE); /* (the searches to spare: his searched legs, the start ones and C to B, as a plan with time makes them) */
+                var mb = com.claudemod.entity.life.TripPlan.leg(c, N, c.blockPosition(), N, pB); var mc = com.claudemod.entity.life.TripPlan.leg(c, N, c.blockPosition(), N, pC); var cbS = com.claudemod.entity.life.TripPlan.leg(c, N, pC, N, pB);
+                legMemo.clear(); seenMemo.clear(); fEnd.setLong(null, 0L); /* (the plan's searches spent, as at 22:34:04 after five) */
+                var cbF = com.claudemod.entity.life.TripPlan.leg(c, N, pC, N, pB);
+                fEnd.setLong(null, Long.MAX_VALUE); seenMemo.clear(); var cbAgain = com.claudemod.entity.life.TripPlan.leg(c, N, pC, N, pB); /* (asked again inside 30 s with a search to spare) */
+                legMemo.clear(); seenMemo.clear(); fEnd.setLong(null, Long.MAX_VALUE); com.claudemod.entity.life.TripPlan.leg(c, N, c.blockPosition(), N, pB); com.claudemod.entity.life.TripPlan.leg(c, N, c.blockPosition(), N, pC); fEnd.setLong(null, 0L); com.claudemod.entity.life.TripPlan.leg(c, N, pC, N, pB); com.claudemod.entity.life.TripPlan.leg(c, N, pB, N, pC); /* (the 22:34:04 table: start legs searched, C to B spent) */ var fMemo = com.claudemod.entity.life.TripPlan.class.getDeclaredField("memo"); fMemo.setAccessible(true); ((java.util.Map<?, ?>) fMemo.get(null)).clear(); /* (the plan made again now, a pile new by him) */
+                var d = com.claudemod.entity.life.TripPlan.firstPile(c, nl);
+                s2765R = new double[] {cbS.s(), cbF.s(), cbAgain.s()}; s2765Said = String.format("me to B %.0f s (%s); me to C %.0f s; C to B searched %.0f s (%s), with the searches spent %.0f s (%s), asked again with a search to spare %.0f s (%s); first pile %s", mb.s(), mb.how(), mc.s(), cbS.s(), cbS.how(), cbF.s(), cbF.how(), cbAgain.s(), cbAgain.how(), d == null ? "none" : d.at.toShortString());
+            } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2765 {}", s2765Said); return true; }
+        if (t[0] == s2765Built + 35) { /* (the other side: B's way made dear, a lava lake round it, and C's clock short; every leg searched, nothing on estimate: the searched price turns him) */
+            for (int dx = -9; dx <= 9; dx++) for (int dz = -9; dz <= 9; dz++) { if (dx * dx + dz * dz > 81) continue; boolean isle = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
+                nl.setBlock(pB.offset(dx, -1, dz), isle ? Blocks.NETHERRACK.defaultBlockState() : Blocks.LAVA.defaultBlockState(), 2);
+                for (int dy = 0; dy <= 3; dy++) if (!(isle && dy == 0)) nl.setBlock(pB.offset(dx, dy, dz), Blocks.AIR.defaultBlockState(), 2); }
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(pC).inflate(3))) e.discard();
+            var dl = com.claudemod.entity.life.DeathLog.of(c); for (var d0 : dl) if (d0.at.equals(pC)) d0.loadedTicks = 6000 - 100 * 20;
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW, Items.DIAMOND_BOOTS, Items.DIAMOND_LEGGINGS}) s2709Item(nl, pC, new ItemStack(it), 100);
+            return true; }
+        if (t[0] == s2765Built + 38) {
+            try { var T = com.claudemod.entity.life.TripPlan.class; var fEnd = T.getDeclaredField("searchEndNs"); fEnd.setAccessible(true); var fLeg = T.getDeclaredField("legMemo"); fLeg.setAccessible(true); var fSeen = T.getDeclaredField("seenMemo"); fSeen.setAccessible(true); var fMemo = T.getDeclaredField("memo"); fMemo.setAccessible(true); String N = com.claudemod.entity.life.PortalMap.NETHER;
+                ((java.util.Map<?, ?>) fLeg.get(null)).clear(); ((java.util.Map<?, ?>) fSeen.get(null)).clear(); fEnd.setLong(null, Long.MAX_VALUE);
+                var mb = com.claudemod.entity.life.TripPlan.leg(c, N, c.blockPosition(), N, pB); var mc = com.claudemod.entity.life.TripPlan.leg(c, N, c.blockPosition(), N, pC); var cb = com.claudemod.entity.life.TripPlan.leg(c, N, pC, N, pB); var bc = com.claudemod.entity.life.TripPlan.leg(c, N, pB, N, pC);
+                ((java.util.Map<?, ?>) fMemo.get(null)).clear(); var d = com.claudemod.entity.life.TripPlan.firstPile(c, nl);
+                s2765Blocked = String.format("B in a lava lake, C 100 s left, all searched: me to B %.0f s (%s), me to C %.0f s, C to B %.0f s, B to C %.0f s; first pile %s", mb.s(), mb.how(), mc.s(), cb.s(), bc.s(), d == null ? "none" : d.at.toShortString());
+            } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2765 {}", s2765Blocked); return true; }
+        if (t[0] < s2765Built + 40) return true;
+        String said = s2765Said; double[] r = s2765R;
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.house = null; c.setHealth(20); TripStages.home(c, h, level);
+        if (r == null) { check(false, "setup: no legs priced: " + said); return true; }
+        check(Math.abs(r[1] - r[0]) <= 0.3 * r[0], "C to B with the plan's searches spent priced far off what the search gives on the same cells: " + said);
+        check(Math.abs(r[2] - r[0]) <= 0.15 * r[0], "the spent price kept as his leg: asked again with a search to spare it read the same: " + said);
+        check(said.endsWith("first pile " + pB.toShortString()), "on his way to B 59 s from despawning, C open again 245 s up its ledge, C to B priced with the searches spent: turned away from B: " + said);
+        check(s2765Blocked.endsWith("first pile " + pC.toShortString()), "B's way made dear (a lava lake round it) and C's clock short, every leg searched: still held to B (a searched price must still turn him): " + s2765Blocked);
+        pass(stage, t, said + " | " + s2765Blocked);
+        return true;
+    }
+    private static String s2765Blocked = ""; private static int s2765Built = -1; private static String s2765Said = ""; private static double[] s2765R;
+    /** Stage 2766 (rehearsal s1-6dac 22:33-22:41 on 6dac7dd8, in the Nether on the run back to his piles, 0 meals): "kit.food ... hunt hoglins" said 182 times, "nether.food ... under the line: the food trip goes ahead" every 10 s while no trip went (the run owns its food: "its food was the run's to price, no trip home for it"), and at 22:35:42 gear_up's "collect porkchop x20 -> failed: it's night and I'm not geared for the open ... shelter till morning", the overworld's night held over a world with no night. In the Nether, the overworld at midnight, 0 meals, his run's step in his queue, hoglins by him: (1) no "the food trip goes ahead" said while the run owns the food; (2) the kit's food price said once for the same pick, not each time a hoglin moves; (3) collect porkchop not refused for the night. */
+    private static boolean st2766(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(3000, 70, 3000);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2766Lines.clear(); s2766On = false; s2766Hog.clear(); s2766Collect = ""; com.claudemod.entity.life.DeathLog.reset(c); s2766Tap(); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5) { nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, -3, -12), o.offset(12, -1, 12))) nl.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-12, 0, -12), o.offset(12, 8, 12))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.WOODEN_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.FURNACE), new ItemStack(Items.COAL, 8)}) c.getInventory().add(x);
+            c.setHealth(16); c.getFoodData().setFoodLevel(12); level.setDayTime(18000); c.playerGoal = "beat the ender dragon";
+            com.claudemod.entity.life.DeathLog.died(c, nl, o.offset(200, 0, 200), java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, o.getX() + 200.5, o.getY(), o.getZ() + 200.5, new ItemStack(Items.DIAMOND_CHESTPLATE)))); /* (his pile further on: his run's own) */
+            c.skillQueue.clear(); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1)); c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
+            com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, o.offset(-60, 0, -60), "him", "lit"); /* (his portal #8 ~100 off, as live: the come-back line priced by it) */
+            for (int i = 0; i < 2; i++) { var hg = EntityType.HOGLIN.create(nl); hg.moveTo(o.getX() + 6.5 + i * 2, o.getY(), o.getZ() + 3.5, 0, 0); hg.setNoAi(true); hg.setPersistenceRequired(); nl.addFreshEntity(hg); s2766Hog.add(hg); }
+            return true; }
+        if (t[0] > 5 && t[0] % 20 == 0) for (var hg : s2766Hog) com.claudemod.entity.life.Perception.felt(c, hg);
+        if (t[0] == 20) s2766On = true;
+        if (t[0] >= 20 && t[0] <= 220 && t[0] % 45 == 20) { int k = (t[0] - 20) / 45; for (var hg : s2766Hog) hg.teleportTo(hg.getX() + (k % 2 == 0 ? 1 : -1), hg.getY(), hg.getZ()); com.claudemod.director.ClaudeLife.netherFoodTest(c, nl); com.claudemod.director.Kit.foodAsk(c); } /* (his checks ask the food price again as the hoglins shift about) */
+        if (t[0] == 238) { for (var hg : s2766Hog) hg.discard(); s2766Hog.clear(); for (int i = 0; i < 2; i++) { var hg = EntityType.HOGLIN.create(nl); hg.moveTo(o.getX() + 6.5 + i * 2, o.getY(), o.getZ() + 3.5, 0, 0); hg.setNoAi(true); hg.setPersistenceRequired(); nl.addFreshEntity(hg); s2766Hog.add(hg); com.claudemod.entity.life.Perception.felt(c, hg); } return true; } /* (fresh ones for the collect: the arena's mob sweep takes the first) */
+        if (t[0] == 240) { s2766On = false; c.skillQueue.clear(); c.lastStep = null; s2766Collect = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "porkchop", 2); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2766 collect porkchop in the Nether at the overworld's midnight: {} (him at {} in {}, hoglins {})", s2766Collect, c.blockPosition().toShortString(), c.level().dimension().location(), s2766Hog.stream().map(m0 -> m0.blockPosition().toShortString() + (m0.isAlive() ? "" : " dead") + " " + m0.level().dimension().location()).toList()); return true; }
+        if (t[0] < 250) return true;
+        com.claudemod.entity.life.PortalMap.net(c).portals.clear();
+        long goes = s2766Lines.stream().filter(l -> l.startsWith("[Claude decide] nether.food") && l.contains("the food trip goes ahead")).count(), kit = s2766Lines.stream().filter(l -> l.startsWith("[Claude decide] kit.food")).count(); String col = s2766Collect;
+        for (var hg : s2766Hog) hg.discard(); s2766Hog.clear(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.playerGoal = ""; level.setDayTime(6000); com.claudemod.entity.life.DeathLog.reset(c); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.teleportTo(level, h.absolutePos(new BlockPos(2, 2, 2)).getX() + 0.5, h.absolutePos(new BlockPos(2, 2, 2)).getY(), h.absolutePos(new BlockPos(2, 2, 2)).getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); TripStages.home(c, h, level);
+        check(goes == 0, "on the run back to his pile, the run owning its food: \"the food trip goes ahead\" said " + goes + " time(s) with no trip going");
+        check(kit <= 1, "the kit's food price said " + kit + " times for the same pick as the hoglins shifted: " + s2766Lines.stream().filter(l -> l.startsWith("[Claude decide] kit.food")).limit(2).toList());
+        check(!col.startsWith("failed: it's night"), "collect porkchop in the Nether refused by the overworld's night: " + col);
+        pass(stage, t, "trip-goes-ahead lines " + goes + ", kit.food lines " + kit + ", collect: " + col);
+        return true;
+    }
+    private static final java.util.List<String> s2766Lines = java.util.Collections.synchronizedList(new java.util.ArrayList<>()); private static volatile boolean s2766On, s2766Tapped; private static final java.util.List<net.minecraft.world.entity.Mob> s2766Hog = new java.util.ArrayList<>(); private static String s2766Collect = "";
+    private static void s2766Tap() { if (s2766Tapped) return; s2766Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2766", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2766On) return; String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude decide] kit.food") || m.startsWith("[Claude decide] nether.food")) s2766Lines.add(m); } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
 }

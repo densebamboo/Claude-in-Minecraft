@@ -71,7 +71,8 @@ final class PathStages {
             case 2762: return st2762(stage, t, c, h, level, mock);
             case 2768: return st2768(stage, t, c, h, level, mock);
             case 2770: return st2770(stage, t, c, h, level, mock);
-            case 2774: return st2774(stage, t, c, h, level, mock);
+            case 2774: case 2776: return st2774(stage, t, c, h, level, mock);
+            case 2778: return st2778(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1686,12 +1687,12 @@ final class PathStages {
     }
     private static int s2768T = -1; private static double s2768Best = 99;
     /** Stage 2768 (the reflex's hole after a drowning, stage 2767 in a batch after 1011): a 1-wide hole in the rock, water 2 deep in it, 2 cells of air over the water, so the ground beside it is 2 above the water's top; him afloat at its top on full air with cobblestone, a walk to the ground beside it. A player puts a block under himself and steps out; the planner's way dug a notch, water came into the cut, it was plugged and planned the same again. */
-    private static int s2774T = -1, s2774Hurt = 0; private static float s2774Hp = 20;
+    private static int s2774T = -1, s2774Hurt = 0, s2774Min = 300, s2774Flips = 0; private static float s2774Hp = 20; private static String s2774Kind = "", s2774Whys = "", s2774Priced = "";
     /** Stage 2774 (rr-audit claude_test 12-20 08:19:12-33, drowned at 10, 53, 81): go_to "village" stood him in a 1-high dry notch in the bed of a lake iced over at y 62, his eyes in the water over it; at air 119 the breathing reflex took that notch, his own cell, as its air ("breathing: toward 10, 53, 81 (a straight swim), air 119, at 10.46 53.00 81.50") and held him there 18 s, 20 -> dead. The cells from the save, x -3..16, y 51..64, z 74..88 (the gravestone at 10, 53, 81 back to air; his hole in the ice at -1, 62, 81 open as he left it), him as live on air 119: his head out of the water in a player's 10 s, 2 drowning hits at most. */
     static boolean st2774(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos B = new BlockPos(24000, 0, 15000); /* (the live cell x, y, z is B.offset(x, y, z)) */
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(B.offset(10, 53, 81)), 3, B.offset(10, 53, 81));
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2774T = -1; s2774Hurt = 0; s2774Hp = 20; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2774T = -1; s2774Hurt = 0; s2774Hp = 20; s2774Min = 300; s2774Flips = 0; s2774Kind = ""; s2774Whys = ""; s2774Priced = ""; }
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] % 20 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(B.offset(-8, 45, 68)).minmax(new net.minecraft.world.phys.AABB(B.offset(22, 75, 94))))) e.discard();
         if (t[0] == 10) {
@@ -1706,17 +1707,55 @@ final class PathStages {
         if (t[0] == 20) { c.teleportTo(level, B.getX() + 10.46, 53, B.getZ() + 81.5, -90f, 72f); com.claudemod.entity.life.Watchdog.teleported(c); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(119); { int[][] tr = {{-168, 0, 63, 79}, {-160, -1, 63, 80}, {-152, -1, 63, 81}, {-144, -1, 62, 81}, {-136, -1, 61, 81}, {-128, -1, 60, 81}, {-120, 0, 60, 81}, {-112, 1, 60, 81}, {-104, 2, 60, 81}, {-96, 3, 60, 81}, {-88, 4, 60, 81}, {-80, 5, 60, 81}, {-72, 6, 60, 81}, {-64, 7, 60, 81}, {-56, 8, 59, 81}, {-48, 9, 58, 81}, {-40, 10, 57, 81}, {-32, 10, 56, 81}, {-24, 10, 55, 81}, {-16, 10, 54, 81}, {-8, 10, 53, 81}}; for (int[] r : tr) { r[1] += B.getX(); r[3] += B.getZ(); } com.claudemod.entity.nav.Route.trailForTest(c, tr); } /* (his trail as live, the incident's last 30 s: over the ice, in by the hole he broke at -1, 62, 81, along y 60 and down into the notch) */ s2774T = t[0]; s2774Hp = 20; return true; } /* (as at 08:19:14: standing in the notch, his eyes in the water over it, air 119) */
         if (s2774T < 0) return true;
         if (c.getHealth() < s2774Hp) s2774Hurt++;
-        s2774Hp = c.getHealth();
+        s2774Hp = c.getHealth(); s2774Min = Math.min(s2774Min, c.getAirSupply());
+        { String why = c.work.spotWhyForTest(), k = why.startsWith("back the way") || why.startsWith("his way back") ? "the way back" : why.startsWith("the ice") ? "the ice" : why.isEmpty() ? null : why; /* (2776: the way to air's kind, and how often it changed) */
+          if (k != null && !k.equals(s2774Kind)) { if (s2774Priced.isEmpty() ? false : (k.equals("the way back") || k.equals("the ice")) && !k.equals(s2774Priced)) s2774Flips++; if (k.equals("the way back") || k.equals("the ice")) s2774Priced = k; s2774Kind = k; s2774Whys += (s2774Whys.isEmpty() ? "" : " -> ") + k + " at air " + c.getAirSupply(); } } /* (a flip: the way back and the ice, the two priced ways, swapped; air coming in sight at the end is no flip) */
         boolean out = t[0] > s2774T + 2 && !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         if (out || t[0] == s2774T + 20 * 20 || !c.isAlive()) {
             int took = t[0] - s2774T;
-            String how = String.format("from the notch at 10, 53, 81 on air 119: %s after %.1f s, him at %.2f %.2f %.2f, air %d, health %.1f, %d drowning hit(s), task %s, queue %d", out ? "head out" : c.isAlive() ? "still under" : "dead", took / 20.0, c.getX() - B.getX(), c.getY(), c.getZ() - B.getZ(), c.getAirSupply(), c.getHealth(), s2774Hurt, c.currentTask, c.tasks.size());
+            String how = String.format("from the notch at 10, 53, 81 on air 119: %s after %.1f s, him at %.2f %.2f %.2f, air %d, health %.1f, %d drowning hit(s), task %s, queue %d; lowest air %d; the way to air: %s", out ? "head out" : c.isAlive() ? "still under" : "dead", took / 20.0, c.getX() - B.getX(), c.getY(), c.getZ() - B.getZ(), c.getAirSupply(), c.getHealth(), s2774Hurt, c.currentTask, c.tasks.size(), s2774Min, s2774Whys);
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
             { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.setHealth(20); c.setAirSupply(300);
             for (BlockPos q : BlockPos.betweenClosed(B.offset(-4, 50, 73), B.offset(17, 70, 89))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             check(out, "held under in the iced lake: " + how);
             check(s2774Hurt <= 2, "drowning hits past a player's: " + how);
             check(took <= 20 * 10, "slower than a player to air from 8 under the ice: " + how);
+            if (stage[0] == 2776) { check(s2774Min >= 30, "out on a near-miss, the slower way to air taken (the way back ~2 s against the ice ~3.3 s): " + how); check(s2774Hurt == 0, "a drowning hit on the way to air: " + how); check(s2774Flips == 0, "the way to air swapped between the way back and the ice: " + how); }
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    private static int s2778T = -1; private static double s2778Low = 999; private static float s2778Hp = 20;
+    /** Stage 2778 (rehearsal s1-e9256173-1 on e9256173, 09:48:31-09:49:21 at 83, 42, 39 in the Nether: his plain route's next step a diagonal 1 up to 84, 43, 40 with the open drop at 84, 42, 39 beside it, lava 11 under; his body refused it ("not taking a diagonal step up ... beside the open drop"), the route made again with the same step each time, 50 s, then BODY_REFUSED; in 2777 the same at 84, 51, 42, a Pickup's route, to the stage's end). Up in the air: his floor, a level 1 up from its corner, the side cell toward it on his floor, the other side open down to the ground; a diamond 3 on along the upper level, his Pickup after it: up by the straight corner and to it like a player, never stalled at the step. */
+    static boolean st2778(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(66600, 140, 58800);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2778T = -1; s2778Low = 999; s2778Hp = 20; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -3, -4), o.offset(7, 6, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(1, -1, 0))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); /* (his floor: him at 0,0,0, the side cell 1,0,0 floored) */
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(1, 0, 1), o.offset(4, 0, 4))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); /* (the level 1 up, its corner 1,0,1 the diagonal step; 0,0,1 beside it open down to the ground) */
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; level.setDayTime(4000);
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 40, o.getZ() + 0.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -45f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); return true; }
+        if (t[0] == 30) { var it = new net.minecraft.world.entity.item.ItemEntity(level, o.getX() + 4.5, o.getY() + 1, o.getZ() + 4.5, new ItemStack(Items.DIAMOND)); it.setDeltaMovement(0, 0, 0); it.setNoPickUpDelay(); level.addFreshEntity(it);
+            c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Pickup(400)); s2778T = t[0]; return true; }
+        if (s2778T < 0) return true;
+        s2778Low = Math.min(s2778Low, c.getY() - o.getY()); s2778Hp = Math.min(s2778Hp, c.getHealth());
+        boolean got = c.getInventory().countItem(Items.DIAMOND) > 0;
+        if (got || s2778Low < -1.5 || t[0] - s2778T >= 20 * 15) {
+            int took = t[0] - s2778T;
+            String how = String.format("the diamond past the diagonal step 1 up: %s after %.1f s, him at %.2f, %.2f, %.2f, lowest %.1f from his floor, %.1f HP; his body's last refusal: %s", got ? "got" : "not got", took / 20.0, c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ(), s2778Low, s2778Hp, com.claudemod.entity.body.Controls.refusedLately(c, took + 20) ? com.claudemod.entity.body.Controls.refusedWhy(c) : "none");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(16, 90, 16))) e.discard();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, -3, -4), o.offset(7, 6, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(s2778Low >= -1.5, "off into the drop beside the diagonal step: " + how);
+            check(got, "the diamond not got in 15 s: " + how);
+            check(took <= 20 * 5, "slower than a player up the step and 4 on: " + how);
             pass(stage, t, how); return true; }
         return true;
     }

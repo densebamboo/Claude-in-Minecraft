@@ -137,14 +137,35 @@ public class WorkGoal extends Goal {
     private BlockPos straightSwim(java.util.List<BlockPos> way) {
         var level = g.level(); BlockPos end = way.get(way.size() - 1);
         if (!level.getBlockState(end).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && (level.getFluidState(end).isEmpty() || !level.getFluidState(end.above()).isEmpty() || !level.getBlockState(end.above()).getCollisionShape(level, end.above()).isEmpty())) return null; // (its air gone: dug, filled, flooded or drained since)
-        Vec3 a = g.position(); net.minecraft.world.phys.AABB box = g.getDimensions(canSwim() ? net.minecraft.world.entity.Pose.SWIMMING : net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(a); // his body: a 0.6 box if he can swim, 1.8 tall if not (food 6 or less: no sprint, no swim pose; a 0.6 box swept for him fit a 1-high cell, stage 1770)
         int h = 0; for (int j = 1; j < way.size(); j++) if (way.get(j).distToCenterSqr(g.position()) < way.get(h).distToCenterSqr(g.position())) h = j; // only cells past where he is on it: with none ahead fitting, the farthest that fit was his own cell, and he held in it jumping till he drowned (death 42 live 19:13 11-17, stage 1769)
+        int i = straightFrom(way, g.position(), h); return i < 0 ? null : way.get(i);
+    }
+    /** The farthest cell of {@code way} past index {@code h} his body sweeps a straight line to from {@code a}: its index, or -1. */
+    private int straightFrom(java.util.List<BlockPos> way, Vec3 a, int h) {
+        var level = g.level(); net.minecraft.world.phys.AABB box = g.getDimensions(canSwim() ? net.minecraft.world.entity.Pose.SWIMMING : net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(a); // his body: a 0.6 box if he can swim, 1.8 tall if not (food 6 or less: no sprint, no swim pose; a 0.6 box swept for him fit a 1-high cell, stage 1770)
         for (int i = way.size() - 1; i > Math.max(1, h); i--) { Vec3 b = Vec3.atBottomCenterOf(way.get(i)); double d = a.distanceTo(b); if (d > 32) continue;
             boolean fits = true; int n = (int) Math.ceil(d / 0.25); // his body swept along the line: a ray slips between two rock corners his body doesn't (stage 606)
             for (int k = 0; k <= n && fits; k++) { Vec3 p = a.lerp(b, (double) k / Math.max(1, n)); fits = level.noCollision(g, box.move(p.subtract(a))); }
-            if (fits) return way.get(i); }
-        return null;
+            if (fits) return i; }
+        return -1;
     }
+    /** Seconds his swim along {@code way} takes from where he is: its straight legs (each to the farthest cell his body fits a line to, straightFrom), at a sprint-swim's pace when he can swim, else a swim's (2774's run: 7.3 blocks in 35 ticks, 4.15 b/s). */
+    private double swimS(java.util.List<BlockPos> way) {
+        Vec3 a = g.position(); int h = 0; for (int j = 1; j < way.size(); j++) if (way.get(j).distToCenterSqr(a) < way.get(h).distToCenterSqr(a)) h = j;
+        double len = 0; for (int k = 0; k < 64 && h < way.size() - 1; k++) { int i = straightFrom(way, a, h); if (i < 0) i = h + 1; Vec3 c = Vec3.atBottomCenterOf(way.get(i)); len += a.distanceTo(c); a = c; h = i; }
+        return len / (canSwim() ? w("swim.sprint_blocks_per_s", 4.1) : w("swim.blocks_per_s", 2.0));
+    }
+    private int airPick, airPickAir, airSaid; // (the way to air last picked under ice, 1 the way back, 2 the ice; his air then; when it was last said)
+    /** The way back against the ice over him, each in seconds from where he is (priced again from each spot along it, the pick holds, so no lock): true when the way is no slower, or there is no ice to dig. Logged once a second against what he has, air and health over 4 as Watchdog.dugWayToAir counts it; a flip within one breath logged as its own bug (stage 2776). */
+    private boolean wayBeatsLid(java.util.List<BlockPos> way, BlockPos lid, double lidS) {
+        if (lid == null) return true;
+        var lv = g.level(); BlockPos ea = way.get(way.size() - 1).above(); boolean open = lv.getFluidState(ea).isEmpty() && lv.getBlockState(ea).getCollisionShape(lv, ea).isEmpty(); // (open air over its end, out of the water; bubbles are a breath with the ice still over him after it: 2510 went back 6 cells to a magma column on full air instead of the ice 13 up, 934 ticks in it)
+        double wayS = swimS(way) + (open ? 0 : lidS), have = g.getAirSupply() / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0; int pick = wayS <= lidS ? 1 : 2;
+        if (airPick != 0 && pick != airPick && g.getAirSupply() <= airPickAir) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the way to air flipped at {} on air {}: {} now, his way back ~{} s against the ice at {} ~{} s (a flip within one breath is a bug) (WorkGoal.breathingSpot)", g.blockPosition().toShortString(), g.getAirSupply(), pick == 1 ? "the way back" : "the ice", String.format("%.1f", wayS), lid.toShortString(), String.format("%.1f", lidS));
+        else if (pick != airPick || g.tickCount - airSaid >= 20 || g.tickCount < airSaid) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] under the ice at {}: his way back ~{} s ({} cells{}) against the ice at {} ~{} s, {} s of air and health: {} (WorkGoal.breathingSpot)", g.blockPosition().toShortString(), String.format("%.1f", wayS), way.size() - 1, open ? "" : ", to bubbles: the ice after them", lid.toShortString(), String.format("%.1f", lidS), String.format("%.1f", have), pick == 1 ? "the way back" : "the ice");
+        if (pick != airPick || g.tickCount - airSaid >= 20 || g.tickCount < airSaid) airSaid = g.tickCount; airPick = pick; airPickAir = g.getAirSupply(); return pick == 1;
+    }
+    public String spotWhyForTest() { return spotWhy; }
     private String spotWhy = ""; // which way breathingSpot found its spot (the reflex's log)
     private BlockPos spotSaid; // the last spot the reflex logged
     private int floodTick = -1000;
@@ -210,8 +231,7 @@ public class WorkGoal extends Goal {
             if (line.getType() == net.minecraft.world.phys.HitResult.Type.MISS) { spotWhy = "a straight swim"; return c; } // a straight swim
             if (routes++ < 4) { var p = g.getNavigation().createPath(c, 0); if (p != null && p.canReach()) { spotWhy = "a route of " + p.getNodeCount() + " nodes"; return c; } } // round a corner (a few tries a tick at most)
         }
-        if (lid != null && lid.getY() - eye.getY() <= 2) { noOpenAir = true; /* (in his reach from two under it: swimming, his eyes are a block lower than standing, and "the ice on the water straight up" held him level two under it, never "over him", air 118 -> 81, then 22 cells back: stage 2511) */ spotWhy = "the ice over him, dug"; airDig(lid); return eye.above(2); }
-        if (lid != null) { spotWhy = "the ice on the water straight up"; return lid.below(2); } // (no hole in it close by; the rest of the search shut the water out of his cell instead, stage 2441)
+        double lidS = lid == null ? 0 : (lid.getY() - eye.getY()) / w("swim.up_blocks_per_s", 3) + iceS(lid); // (the ice's seconds, the sum its own test makes: priced against the way back below, never taken first by order; 2774 got out on air 15, the ice dug with its way back 2 s from air, stage 2776)
         { // the way he came: he swam in along it, so it's water he can swim back through (the user, 11-04: "he opens a water pocket and swims into it and doesnt swim back through it"; 00:50 he aimed at air 5 blocks back through a wall and drowned)
             java.util.List<BlockPos> back = com.claudemod.entity.nav.Route.wayBack(g, 20 * 300); /* (the last 5 min: live 03:25 11-12 his last air was 62 s back and the dig for it couldn't finish) */
             // the shortest way through the cells he swam, to the nearest with air over it (by recency, a cell he'd poked into after coming down read as "on the way back": live 22:14 11-04 his aim flipped between the shaft and a dead end below as he bobbed a cell up and down, and he drowned 19 cells from air)
@@ -221,7 +241,7 @@ public class WorkGoal extends Goal {
             double sd = 9; // (3 off at most: the nearest cell of his trail was 44 under him through rock, "back the way he came" stood him still till he drowned, rehearsed World 21 12-15 13:19, stage 2434) // (from his own cell through any open water too: floated off his trail behind rock, the nearest trail cell was past a shelf, no line, no path, and with nothing to steer at the swim held space, y22 -> y38, deaths 37/38 live 11-17, stage 1765)
             if (start == null) for (BlockPos q : cells) { double d0 = q.distToCenterSqr(g.position()); if (d0 < sd) { sd = d0; start = q; } } // (the nearest cell of the way, beside-trail cells too: the nearest trail cell alone was one behind him when he bobbed up off a cut corner, so the aim turned west then east with every bob, 16 s pinned, death 35 live 09:29 11-17, stage 1764)
             java.util.Map<BlockPos, BlockPos> came = new java.util.HashMap<>(); java.util.ArrayDeque<BlockPos> frontier = new java.util.ArrayDeque<>(); BlockPos goal = null;
-            if (wayMemo != null && g.tickCount - wayMemoTick < 200 && g.getAirSupply() <= wayMemoAir && g.position().distanceTo(wayMemoAt) <= 2 + 0.3 * (g.tickCount - wayMemoTick)) { BlockPos v = straightSwim(wayMemo); if (v != null) { spotWhy = "his way back, swum straight, air over " + wayMemo.get(wayMemo.size() - 1).toShortString(); return v; } } // (the way found a moment ago, off which the straight swim takes him: searched again from up under the roof, 17 cells from his trail, it ran out, stage 1767)
+            if (wayMemo != null && g.tickCount - wayMemoTick < 200 && g.getAirSupply() <= wayMemoAir && g.position().distanceTo(wayMemoAt) <= 2 + 0.3 * (g.tickCount - wayMemoTick)) { BlockPos v = straightSwim(wayMemo); if (v != null && wayBeatsLid(wayMemo, lid, lidS)) { spotWhy = "his way back, swum straight, air over " + wayMemo.get(wayMemo.size() - 1).toShortString(); return v; } } // (the way found a moment ago, off which the straight swim takes him: searched again from up under the roof, 17 cells from his trail, it ran out, stage 1767)
             for (int near = 2; near >= 0 && goal == null; near--) { came.clear(); frontier.clear(); // 2: open water, the nearest few hundred cells; 1: his trail's cells alone, breadth first: the shortest of the ways he came (the depth-first pass took a 49-cell loop past the dead end and back, with his air 10 cells back the way he swam out: death 83 live 19:44 11-21, stage 1789); 0: his way first, open water after // (the nearest air first, by plain distance over a few hundred cells; then his way first: his trail alone ran 33 cells to the far air with air two cells off round a corner, death 44 live 14:58 11-18, stage 1771)
             if (start != null) { came.put(start, start); frontier.add(start); }
             while (!frontier.isEmpty() && goal == null && came.size() < (near == 2 ? 300 : 4000)) {
@@ -234,11 +254,14 @@ public class WorkGoal extends Goal {
                 java.util.List<BlockPos> way = new java.util.ArrayList<>(); for (BlockPos q = goal; ; q = came.get(q)) { way.add(0, q); if (q.equals(start)) break; } // start .. goal
                 BlockPos here0 = g.blockPosition();
                 BlockPos aim = way.size() > 1 && way.get(0).equals(here0) ? way.get(1) : way.get(0); // the next cell along it, one face at a time (floated off it: back onto it first)
-                { BlockPos v = straightSwim(way); if (v != null) aim = v; } wayMemo = way; wayMemoTick = g.tickCount; wayMemoAir = g.getAirSupply(); wayMemoAt = g.position(); /* (this breath only, swum from here: air back up is a new dive, a jump further than a swim is somewhere else) */ // the farthest of it in a straight swim (his trail went down, across and up the cave: 90 cells round, the air 30 straight across, stage 1767)
+                { BlockPos v = straightSwim(way); if (v != null) aim = v; }
+                if (wayBeatsLid(way, lid, lidS)) { wayMemo = way; wayMemoTick = g.tickCount; wayMemoAir = g.getAirSupply(); wayMemoAt = g.position(); /* (this breath only, swum from here: air back up is a new dive, a jump further than a swim is somewhere else) */ // the farthest of it in a straight swim (his trail went down, across and up the cave: 90 cells round, the air 30 straight across, stage 1767)
                 if (g.tickCount % 20 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no air in sight at {}: back the way he came, toward {} (air over {}, {} cells along his trail; body y {} pose {} sprint {} swimming {} hcoll {} vcoll {} motion {}; aim {}/{} head {})", g.blockPosition().toShortString(), aim.toShortString(), goal.toShortString(), way.size() - 1, String.format("%.2f", g.getY()), g.getPose(), g.isSprinting(), g.isSwimming(), g.horizontalCollision, g.verticalCollision, g.getDeltaMovement().toString(), level.getBlockState(aim).getBlock().getName().getString(), level.getFluidState(aim).isEmpty() ? "dry" : "wet", level.getBlockState(aim.above()).getBlock().getName().getString()); // (11-04 17:35 and 17:37: two drownings at 535,13,117 aimed 2 cells back and never moved; the log had no body state to say why)
-                spotWhy = "back the way he came, " + (way.size() - 1) + " cells, air over " + goal.toShortString(); return aim;
+                spotWhy = "back the way he came, " + (way.size() - 1) + " cells, air over " + goal.toShortString(); return aim; }
             }
         }
+        if (lid != null && lid.getY() - eye.getY() <= 2) { noOpenAir = true; /* (in his reach from two under it: swimming, his eyes are a block lower than standing, and "the ice on the water straight up" held him level two under it, never "over him", air 118 -> 81, then 22 cells back: stage 2511) */ spotWhy = "the ice over him, dug"; airDig(lid); return eye.above(2); }
+        if (lid != null) { spotWhy = "the ice on the water straight up"; return lid.below(2); } // (no hole in it close by; the rest of the search shut the water out of his cell instead, stage 2441)
         if (level instanceof ServerLevel sl && shutFlood(sl)) { spotWhy = "the water shut out of his cell"; return g.blockPosition(); }
         // nothing open within reach: a player digs the roof out over his head (he has a few seconds of air for it)
         if (!footing()) { // floating, no floor under him: a ledge under the roof close by first, to dig from standing (5x slow under water, 25x floating; with no floor near he sank away from the dig and drowned: stage 1259)

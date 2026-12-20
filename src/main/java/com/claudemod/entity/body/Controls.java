@@ -189,6 +189,14 @@ public final class Controls {
         while (d < 40 && l.getBlockState(q).getCollisionShape(l, q).isEmpty()) { var f = l.getFluidState(q); if (!f.isEmpty()) return f.is(net.minecraft.tags.FluidTags.LAVA); d++; q = q.below(); }
         return d >= 4; // (the walk-line lip rule: 4+ open, no water at the bottom)
     }
+    /** The open drop beside a diagonal step from his cell (x, fy, z) to (tx, ty, tz), or null: going up (the step's face stops him across, his body slides along it) or level with the other side shut, he ends up in the open side; vanilla's plain route takes a drop beside a diagonal as no bar. The one answer: his body refuses the step (apply), his plain route goes by the other side or not at all (PlayerNav). Rehearsal s1-e9256173-1 09:48:31-09:49:21: the plain route's step up beside the drop refused at 83, 42, 39 for 50 s, re-made each time; stage 2778. */
+    public static net.minecraft.core.BlockPos diagonalDrop(Player p, int x, int fy, int z, int tx, int ty, int tz) {
+        if (Math.abs(tx - x) != 1 || Math.abs(tz - z) != 1 || ty < fy) return null;
+        var ld = p.level(); net.minecraft.core.BlockPos sa = new net.minecraft.core.BlockPos(tx, fy, z), sb = new net.minecraft.core.BlockPos(x, fy, tz);
+        boolean oa = ld.getBlockState(sa).getCollisionShape(ld, sa).isEmpty(), ob = ld.getBlockState(sb).getCollisionShape(ld, sb).isEmpty();
+        if (ty == fy && oa && ob) return null;
+        return oa && hurtingDrop(p, sa) ? sa : ob && hurtingDrop(p, sb) ? sb : null;
+    }
 
     public static boolean openGround(Player p, Vec3 dir) {
         var lvl = p.level();
@@ -375,9 +383,7 @@ public final class Controls {
                 if (p instanceof com.claudemod.entity.ClaudeEntity ce3 && ce3.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude move] at {}: not jumping: {} (Controls.apply)", p.blockPosition().toShortString(), jumpOff); }
         }
         if (walk != null && p.onGround() && !p.isInWater() && !p.onClimbable() && nextNode != null && Math.abs(nextNode.x - p.getBlockX()) == 1 && Math.abs(nextNode.z - p.getBlockZ()) == 1 && nextNode.y >= (int) Math.floor(p.getY() + 0.2)) { int fy = (int) Math.floor(p.getY() + 0.2); // (his feet's level as the path reads it: on soul sand, 7/8 high, he stands at y .875 and getBlockY is the soul sand's own layer; the path's level step onto a full block read as a step up beside the drop and refused, 50 s of re-planned steps, live 10:41/10:54 12-11, stage 1746) // a diagonal step beside an open drop: going up (the step's face stops him across, his body slides along it) or with the other side shut, he ends up in the open side; vanilla's path takes a drop beside a diagonal as no bar. Refused, his own planner goes round it straight (D2D death-54, live 13:37:37 11-14: the diagonal 1 up to 300,65,484 beside 301,_,484 open 33 down to lava; stood over it, stepped back, jumped again, off; stage 1734)
-            var ld = p.level(); net.minecraft.core.BlockPos sa = new net.minecraft.core.BlockPos(nextNode.x, fy, p.getBlockZ()), sb = new net.minecraft.core.BlockPos(p.getBlockX(), fy, nextNode.z);
-            boolean oa = ld.getBlockState(sa).getCollisionShape(ld, sa).isEmpty(), ob = ld.getBlockState(sb).getCollisionShape(ld, sb).isEmpty(); net.minecraft.core.BlockPos edge = null;
-            if (nextNode.y > fy || !oa || !ob) edge = oa && hurtingDrop(p, sa) ? sa : ob && hurtingDrop(p, sb) ? sb : null;
+            net.minecraft.core.BlockPos edge = diagonalDrop(p, p.getBlockX(), fy, p.getBlockZ(), nextNode.x, nextNode.y, nextNode.z); /* (the one answer: his plain route asks it too and goes by the other side, PlayerNav; stage 2778) */
             if (edge != null) { walk = null; jumpNow = false; jumpOff = "a diagonal step " + (nextNode.y > fy ? "up " : "") + "to " + nextNode.x + "," + nextNode.y + "," + nextNode.z + " beside the open drop at " + edge.toShortString(); p.setJumping(false); p.setSprinting(false); refusedStep(p, jumpOff);
                 if (p instanceof com.claudemod.entity.ClaudeEntity ce4 && ce4.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude move] at {}: not taking {} (a fall that hurts, or lava, under it): his own way round (Controls.apply)", p.blockPosition().toShortString(), jumpOff); }
         }

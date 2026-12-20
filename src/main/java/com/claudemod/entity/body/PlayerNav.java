@@ -55,8 +55,28 @@ public final class PlayerNav {
         return probe;
     }
 
-    @Nullable public Path createPath(BlockPos pos, int accuracy) { return keepsOffFarmland(probe().getNavigation().createPath(pos, accuracy)); }
-    @Nullable public Path createPath(Entity e, int accuracy) { return keepsOffFarmland(probe().getNavigation().createPath(e, accuracy)); }
+    @Nullable public Path createPath(BlockPos pos, int accuracy) { return keepsOffFarmland(byStraights(probe().getNavigation().createPath(pos, accuracy))); }
+    @Nullable public Path createPath(Entity e, int accuracy) { return keepsOffFarmland(byStraights(probe().getNavigation().createPath(e, accuracy))); }
+    private int diagSaid = -100;
+    /** A plain route's diagonal his body won't take (Controls.diagonalDrop: a step up, or level with a side shut, beside an open drop) goes by the other side cell as two straight steps, as his planner walks it; with no floor to stand on there, no plain route: his planned way takes it. Rehearsal s1-e9256173-1 09:48:31-09:49:21: the route re-made with the step and refused at 83, 42, 39 for 50 s; stage 2778. */
+    @Nullable private Path byStraights(@Nullable Path path) {
+        if (path == null) return null;
+        java.util.List<Node> ns = null; var l = p.level();
+        for (int i = 1; i < path.getNodeCount(); i++) { Node a = path.getNode(i - 1), b = path.getNode(i);
+            BlockPos edge = l.getFluidState(new BlockPos(a.x, a.y, a.z)).isEmpty() ? Controls.diagonalDrop(p, a.x, a.y, a.z, b.x, b.y, b.z) : null; /* (his body's guard holds on dry ground: in water he swims it) */
+            if (edge != null) {
+                BlockPos side = edge.getX() == b.x ? new BlockPos(a.x, a.y, b.z) : new BlockPos(b.x, a.y, a.z);
+                boolean ok = l.getBlockState(side).getCollisionShape(l, side).isEmpty() && l.getBlockState(side.above()).getCollisionShape(l, side.above()).isEmpty() && (b.y == a.y || l.getBlockState(side.above(2)).getCollisionShape(l, side.above(2)).isEmpty()) /* (room to stand, and to jump the step from) */
+                        && !l.getBlockState(side.below()).getCollisionShape(l, side.below()).isEmpty() && !Controls.lavaCell(p, side);
+                if (p.tickCount - diagSaid > 100 || p.tickCount < diagSaid) { diagSaid = p.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the plain route's diagonal step{} from {} {} {} to {} {} {} runs beside the open drop at {}: {} (PlayerNav.createPath)", b.y > a.y ? " up" : "", a.x, a.y, a.z, b.x, b.y, b.z, edge.toShortString(), ok ? "by " + side.toShortString() + " instead, two straight steps" : "no floor to step by at " + side.toShortString() + ", no plain route: his planned way takes it"); }
+                if (!ok) return null;
+                if (ns == null) { ns = new java.util.ArrayList<>(); for (int k = 0; k < i; k++) ns.add(path.getNode(k)); }
+                Node c = new Node(side.getX(), side.getY(), side.getZ()); c.type = PathType.WALKABLE; ns.add(c);
+            }
+            if (ns != null) ns.add(b);
+        }
+        return ns == null ? path : new Path(ns, path.getTarget(), path.canReach());
+    }
     private int trampleSaid = -100; public static int trampleRefused; // (tests: plain routes refused for a trample)
     /** The height his feet stand at in that cell: a low block's own top (farmland, 15/16), else the top of what's under it. */
     private double stand(int x, int y, int z) {

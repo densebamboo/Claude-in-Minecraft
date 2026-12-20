@@ -343,7 +343,7 @@ final class RehStages {
         check(s2777Pack, "through his portal without room for the valuable stacks his piles hold (the bore's rock kept past the run's blocks): " + said);
         java.util.regex.Matcher mb = java.util.regex.Pattern.compile("blocks kept (\\d+)").matcher(s2777Room); int kept = mb.find() ? Integer.parseInt(mb.group(1)) : -1;
         check(kept >= 64, "the run's blocks thrown for pile room: " + said);
-        check(got || s2777Top >= 50, "0 blocks and a pick under C's 15-up ledge: no blocks got and no climb to it in 120 s (live: 2.5 min at 83, 42, 39 and 83, 36, 49): " + said); /* (on the ledge his last steps to the pile meet the walker's diagonal-step refusal by the drop at 84, 51, 41, blaze's: the items themselves only then) */
+        check(got, "0 blocks and a pick under C's 15-up ledge: C's pick and bow not in hand in 120 s (live: 2.5 min at 83, 42, 39 and 83, 36, 49): " + said); /* (the diagonal step up by the drop at 84, 51, 41 his plain route took and his body refused: one judgement now, Controls.diagonalDrop, stage 2778) */
         pass(stage, t, said);
         return true;
     }

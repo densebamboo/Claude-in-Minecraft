@@ -77,6 +77,8 @@ public final class PlayerNav {
     public boolean moveTo(double x, double y, double z, double speed) { return moveTo(createPath(BlockPos.containing(x, y, z), 1), speed); }
     public boolean moveTo(Entity e, double speed) { return moveTo(createPath(e, 1), speed); }
 
+    /** His box can walk the flat line from where he stands to that node's middle (a node skipped is one he walks past, not the step round a trunk's corner; stage 2761). */
+    private boolean flatClear(Vec3 pos, Node to) { double fx = to.x + 0.5 - pos.x, fz = to.z + 0.5 - pos.z, fl = Math.sqrt(fx * fx + fz * fz); for (double s = 0.2; fl > 1e-3 && s < fl + 0.1; s += 0.2) if (!p.level().noCollision(p, p.getBoundingBox().move(fx / fl * Math.min(s, fl), 0.01, fz / fl * Math.min(s, fl)))) return false; return true; }
     public boolean moveTo(@Nullable Path path, double speed) {
         if (path != null && p instanceof com.claudemod.entity.ClaudeEntity ce && p.onGround() && (ce.pillarBlocks.contains(p.blockPosition().below()) || com.claudemod.entity.life.TempLedger.towerBlock(ce, p.blockPosition().below())) && this.path == null) { var fr = StackWalker.getInstance().walk(st -> st.skip(1).filter(f0 -> !f0.getClassName().endsWith("PlayerNav")).limit(2).map(f0 -> f0.getMethodName() + ":" + f0.getLineNumber()).toList()); com.claudemod.ClaudeMod.LOGGER.info("[Claude tower] a walk to {} set from his tower top at {} by {} (PlayerNav.moveTo)", path.getTarget().toShortString(), p.blockPosition().below().toShortString(), fr); } // (logging only: the hunt's tower left for a herd 22 off not after him, his walk set with no line saying by what, stage 2723)
         this.path = path;
@@ -87,7 +89,7 @@ public final class PlayerNav {
             while (path.getNextNodeIndex() + 1 < path.getNodeCount()) {
                 Node n = path.getNextNode(), after = path.getNode(path.getNextNodeIndex() + 1);
                 double dx = n.x + 0.5 - pos.x, dz = n.z + 0.5 - pos.z;
-                boolean behind = dx * dx + dz * dz < 1.0 && Math.abs(n.y - Math.floor(pos.y + 0.01)) <= 1 && (-dx) * (after.x - n.x) + (-dz) * (after.z - n.z) >= 0;
+                boolean behind = dx * dx + dz * dz < 1.0 && Math.abs(n.y - Math.floor(pos.y + 0.01)) <= 1 && (-dx) * (after.x - n.x) + (-dz) * (after.z - n.z) >= 0 && (after.y > Math.floor(pos.y + 0.01) || flatClear(pos, after)); // (only one he can walk on past: the step up beside a crimson stem read as behind him 0.05 off its line, the next node across the trunk's corner, a spin 3 min; rehearsal s1-6dac 22:38, stage 2761)
                 if (!behind) break;
                 path.advance();
             }
@@ -141,7 +143,8 @@ public final class PlayerNav {
                 passed = Math.abs(after.y - n.y) <= 1 && Math.abs(n.y - Math.floor(pos.y + 0.01)) <= (p.onGround() ? 1 : 2) // (a hillside: the node one up or down from the next; flat-only made him turn back to touch each one, the 280-degree spins)
                         && pos.distanceToSqr(after.x + 0.5, pos.y, after.z + 0.5) < pos.distanceToSqr(n.x + 0.5, pos.y, n.z + 0.5)
                         && dx * dx + dz * dz < 1.0
-                        && !dropOnLine(pos, after); // (never across the corner of a pit's mouth: the node is walked to first)
+                        && !dropOnLine(pos, after) // (never across the corner of a pit's mouth: the node is walked to first)
+                        && (after.y > Math.floor(pos.y + 0.01) || flatClear(pos, after)); // (nor across a block's corner the node took him round: stage 2761)
             }
             if (there || passed) path.advance(); else break;
         }

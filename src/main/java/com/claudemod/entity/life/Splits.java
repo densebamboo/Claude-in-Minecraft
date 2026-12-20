@@ -179,5 +179,14 @@ public final class Splits {
     }
 
     /** For the stage: his list forgotten. */
+    /** The overworld's milestones: the nights of the run ahead are slept or waited out only while these are left (the Nether and the End have none). */
+    static final Set<String> OVERWORLD_MILES = Set.of("first iron", "iron armor done", "diamond pick", "Nether kit done", "portal lit", "stronghold found", "end portal lit");
+    /** His run's pace off his splits, for a price that needs the run ahead: {play ticks since the dragon order, milestones reached since it, milestones left, overworld ones left, deaths since}; null: no dragon order with a time on his record. */
+    public static long[] pace(ClaudeEntity g) {
+        if (g.getServer() == null) return null; Run r = run(g); Long t0 = r.at.get("dragon order"); if (t0 == null || t0 < 0) return null;
+        long now = g.getServer().overworld().getGameTime(), done = 0, left = 0, ow = 0, deaths = r.deaths.stream().filter(d -> d >= t0).count();
+        for (Mile m : MILES) { if (m.name().equals("dragon order")) continue; Long at = r.at.get(m.name()); if (at != null) { if (at >= t0) done++; } else { left++; if (OVERWORLD_MILES.contains(m.name())) ow++; } }
+        return new long[] {now - t0, done, left, ow, deaths};
+    }
     public static void resetTest(ClaudeEntity g) { if (runs != null) runs.remove(g.getUUID()); }
 }

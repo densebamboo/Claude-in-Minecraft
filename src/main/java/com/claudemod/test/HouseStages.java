@@ -89,6 +89,7 @@ final class HouseStages {
             case 2300: return st2300(stage, t, c, h, level, mock);
             case 2304: return st2304(stage, t, c, h, level, mock);
             case 2334: return st2334(stage, t, c, h, level, mock);
+            case 2339: return st2339(stage, t, c, h, level, mock);
             case 2214: s2210Phase = 11; s2210In = 1; s2210Sand = false; return st2210(stage, t, c, h, level, mock); // (stage 2214: from 1 in and 2 aside of his door, his wall on the line to his step, his walk off set going at tick 11 of 20, the check 3 ticks in: in his house still)
             case 2211: return st2211(stage, t, c, h, level, mock);
             case 2212: return st2212(stage, t, c, h, level, mock);
@@ -1653,6 +1654,54 @@ final class HouseStages {
         if (t[0] > 20 * 240) { s2337On = false; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = ""; check(false, "240 s on: him at " + c.blockPosition().toShortString() + " (" + Math.round(off) + " off his house), " + on + " torches, queue " + c.skillQueue + "; " + s2337Said); }
         return true;
     }
+
+    // ---- stage 2339 (D2D 12-19: the bed's nights ahead from his run's splits, not a fixed 5; a spawn point's worth in its price) ----
+    private static final java.util.List<String> s2339Said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean s2339Tap, s2339On; private static int s2339T; private static com.claudemod.entity.life.HouseBlueprint s2339Hb; private static BlockPos s2339Spawn0;
+    /** Stage 2339 (Day to Day 12-19, after stage 2334: "the nights ahead from his run's splits rather than a fixed 5", and a spawn point's worth): stage 2334's World 21 house, no bed, no spawn point, the flock he saw 85 off, the world's spawn by his house; his splits: the dragon order 10 h of play ago, every overworld milestone done through the End portal lit, no deaths. No overworld night is left to sleep away and a respawn there costs no walk: no trek for a bed. */
+    static boolean st2339(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(63400, 140, 49400), flock = o.offset(85, 0, 0);
+        s215Tick(t, c, level, mock, o);
+        if (!s2339Tap) { s2339Tap = true; var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+            var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2339", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2339On) return; String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude decide] bed.get")) s2339Said.add(m); } };
+            app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(flock), 3, flock);
+        if (t[0] == 1) s2339T = 0;
+        if (t[0] == 20) {
+            s2339Hb = s2247House(c, level, o); basePlatform(level, o.offset(60, 0, 0), 32);
+            for (int i = 0; i < 4; i++) { var sh = net.minecraft.world.entity.EntityType.SHEEP.create(level); if (sh == null) continue; sh.moveTo(flock.getX() + 0.5 + i, flock.getY(), flock.getZ() + 0.5 + (i % 2), 0f, 0f); sh.setPersistenceRequired(); sh.setNoAi(true); level.addFreshEntity(sh); }
+            c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.SPRUCE_LOG, 16), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.COBBLESTONE, 32)}) c.getInventory().add(it);
+            c.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, null, 0f, false, false); com.claudemod.entity.life.DeathLog.reset(c);
+            s2339Spawn0 = level.getSharedSpawnPos(); level.setDefaultSpawnPos(s2339Hb.outside(), 0f); // (the world's spawn by his house: a respawn there walks him nowhere)
+            try { // (his splits as the record has them: the order 10 h of play back, each overworld milestone since, no deaths)
+                var run = com.claudemod.entity.life.Splits.class.getDeclaredMethod("run", ClaudeEntity.class); run.setAccessible(true); Object r = run.invoke(null, c);
+                var atF = r.getClass().getDeclaredField("at"); atF.setAccessible(true); @SuppressWarnings("unchecked") java.util.Map<String, Long> at = (java.util.Map<String, Long>) atF.get(r); at.clear();
+                var dF = r.getClass().getDeclaredField("deaths"); dF.setAccessible(true); ((java.util.List<?>) dF.get(r)).clear();
+                long now = level.getServer().overworld().getGameTime(), t0 = Math.max(0, now - 20L * 3600 * 10); /* (a test world is young: its milestones spread over what it has played) */ String[] done = {"dragon order", "first iron", "iron armor done", "diamond pick", "Nether kit done", "portal lit", "entered the Nether", "fortress found", "rods done", "pearls done", "eyes crafted", "stronghold found", "end portal lit"};
+                for (int i = 0; i < done.length; i++) at.put(done[i], t0 + (now - t0) * i / done.length);
+            } catch (ReflectiveOperationException e) { throw new AssertionError("Splits.run: " + e); }
+            c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            c.teleportTo(level, flock.getX() - 6.5, flock.getY(), flock.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            return true;
+        }
+        if (t[0] == 30) {
+            com.claudemod.director.ClaudeLife.noteAnimals(c, level); Object[] k = com.claudemod.director.ClaudeLife.knownAnimalsKind(c);
+            check(k != null && k[0] == net.minecraft.world.entity.EntityType.SHEEP, "setup: the flock 85 off his house not on his record: " + java.util.Arrays.toString(k)); if (k == null || k[0] != net.minecraft.world.entity.EntityType.SHEEP) return true;
+            BlockPos home = s2339Hb.outside(); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2339Said.clear(); s2339On = true; s2339T = t[0]; return true;
+        }
+        if (s2339T > 0 && (t[0] - s2339T) % 600 == 2) com.claudemod.director.ClaudeLife.testUpkeep(c, mock[0]);
+        if (s2339T == 0 || t[0] % 20 != 0) return true;
+        int s = (t[0] - s2339T) / 20; String line = s2339Said.isEmpty() ? null : s2339Said.get(0);
+        if (line != null || level.getBlockState(s2339Hb.bedFoot()).is(net.minecraft.tags.BlockTags.BEDS) || s > 120) {
+            s2339End(c);
+            check(line != null, s + " s on and no bed.get priced; a bed in his house " + level.getBlockState(s2339Hb.bedFoot()).is(net.minecraft.tags.BlockTags.BEDS) + ", step " + c.lastSkillLine);
+            check(line.endsWith(": no bed till a flock comes by (Decide.choose)"), "a trek for a bed with no overworld night left in his run and the world's spawn by his house: " + line);
+            check(line.contains("milestone"), "the nights ahead not from his run's splits: " + line);
+            pass(stage, t, "no overworld night left on his splits, the world's spawn by his house: no trek for a bed; " + line); return true;
+        }
+        return true;
+    }
+    private static void s2339End(ClaudeEntity c) { if (s2339Spawn0 != null) { ((ServerLevel) c.level()).setDefaultSpawnPos(s2339Spawn0, 0f); s2339Spawn0 = null; } s2339On = false; s2339T = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.playerGoal = ""; c.getInventory().clearContent(); com.claudemod.entity.life.Splits.resetTest(c); for (var sh : ((ServerLevel) c.level()).getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, new net.minecraft.world.phys.AABB(new BlockPos(63400, 140, 49400)).inflate(140, 40, 140))) sh.discard(); }
 
     /** Stage 2298 (rehearsal s1-54ae 03:55:14: "no route to 395, 70, -255: made one (NO_DIG: 0 digs, 3 blocks put down, 26 walks)", from by his chest up through the hole in his roof and over it, his table in his doorway): his table gone, the hole in his roof as the run left it, him by his chest walking out east: his door, never up through his roof. */
     static boolean st2298(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

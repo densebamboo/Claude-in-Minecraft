@@ -67,6 +67,8 @@ public final class Attempts {
      * and for a mob, that mob still within 4. No clock ends it.
      */
     public void fail(Kind k, BlockPos p, int tick, BlockPos stood, Reason r, String detail) { fail(k, p, tick, stood, r, detail, null); }
+    /** The same record, no line each: a body of cells failed as one, said once by its caller (WorkGoal.pastBreathBody). */
+    public void failQuiet(Kind k, BlockPos p, int tick, Reason r, String detail) { BlockPos c = p.immutable(); failAt(k, c, tick); Map<BlockPos, Why> w = why.get(k); if (w.size() > 512) w.keySet().retainAll(at.get(k).keySet()); w.put(c, new Why(r, detail, new java.util.ArrayList<>(), tick, worldSig(c), kitSig(), null)); }
     public void fail(Kind k, BlockPos p, int tick, BlockPos stood, Reason r, String detail, java.util.UUID mob) {
         BlockPos c = p.immutable(); Why old = why.get(k).get(c);
         java.util.List<BlockPos> st = new java.util.ArrayList<>(old != null ? old.stood() : java.util.List.of());
@@ -89,9 +91,9 @@ public final class Attempts {
         Why w = why.get(k).get(p);
         if (w == null || g == null || !(g.level() instanceof net.minecraft.server.level.ServerLevel lv)) return null;
         String ch = null;
-        boolean stillWet = false; if (w.reason() == Reason.BLOCKED_FLUID && w.detail().startsWith("under water past one breath")) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) { stillWet = true; break; } // (past one breath: a plug of his beside it changes the blocks, not the swim; only the water gone from it does. D2D death 10:39:46 11-12, his own plug lifted it and he dove again; stage 1618)
+        boolean stillWet = false; if (w.reason() == Reason.BLOCKED_FLUID && w.detail().startsWith("under water past one breath")) { if (lv.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) stillWet = true; /* (a cell of the flooded body itself: the water in it, stage 2751) */ else for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) { stillWet = true; break; } } // (past one breath: a plug of his beside it changes the blocks, not the swim; only the water gone from it does. D2D death 10:39:46 11-12, his own plug lifted it and he dove again; stage 1618)
         if (worldSig(p) != w.world() && !stillWet) ch = "the blocks round it changed";
-        else if (kitSig() != w.kit()) ch = "his tools or blocks changed";
+        else if (kitSig() != w.kit() && !(stillWet && w.detail().startsWith("under water past one breath (the flooded body"))) ch = "his tools or blocks changed"; // (a body of water he swims: his blocks or picks change nothing of the breath it takes, only the water gone does; stage 2751)
         else if (!w.stood().isEmpty() && !blockBound(w) && !(funnelAt != null && funnelAt.containsKey(k + ":" + p.asLong()) && g.tickCount - funnelAt.get(k + ":" + p.asLong()) < 20 * 300) && (g.onGround() || g.isInWater()) && w.stood().stream().noneMatch(s0 -> { BlockPos me0 = g.blockPosition(); double r = far(w.reason()) ? Weights.w("attempts.area_blocks", 8) : 2.5;
             if (g.isInWater() && lv.getFluidState(s0).is(net.minecraft.tags.FluidTags.WATER)) return s0.atY(me0.getY()).closerThan(me0, r); // (failed from in this water and in it still: any depth of the pool is the same spot, measured across; 13 -> 11 down a flooded shaft read as new, the spots by his furnace under his plug back on every 22 s for 40 min, live 04:11-04:50 12-10; stage 1149)
             return Math.abs(s0.getY() - me0.getY()) <= (far(w.reason()) ? Weights.w("attempts.area_dy", 1) : g.isInWater() ? 1 : 0) && s0.closerThan(me0, r); })) ch = "he stands somewhere new (" + g.blockPosition().toShortString() + ")"; // (in water a level up or down is the same spot: a swimmer bobs; 40 min at his flooded notch, 179 of 195 "back on" at -129,19,-709 from failures at y18, each plug and walk queued again, live 23:40-00:20 11-14; stage 1343) // (a whole-area cause: a step down off a block is the same area, 2+ levels is new: World 17 00:57, NO_PATH 'back on' a block lower a second later, the explore re-picked it every 20 s) // (another level is somewhere new: 2 up his own pillar read as "the same spot" and the made way's walks were skipped round and round for 8 min, 11:03 11-05, stage 722; every level it failed from stays on record, so one go per level)
@@ -101,7 +103,7 @@ public final class Attempts {
                 for (BlockPos s0 : w.stood()) { net.minecraft.world.phys.Vec3 a = net.minecraft.world.phys.Vec3.atBottomCenterOf(s0), v = e.subtract(a); double vv = v.lengthSqr(), tt = vv < 1e-6 ? 0 : Math.max(0, Math.min(1, mp.subtract(a).dot(v) / vv)); best = Math.min(best, mp.distanceTo(a.add(v.scale(tt)))); }
                 off = best > 4; }
             if (off) ch = "the mob in the way moved off"; }
-        if (ch != null) { forget(k, p); com.claudemod.ClaudeMod.LOGGER.info("[Claude attempt] {} at {} back on: {} (was {}{}) (Attempts.changed)", k, p.toShortString(), ch, w.reason(), w.detail().isEmpty() ? "" : " " + w.detail()); }
+        if (ch != null) { forget(k, p); if (!w.detail().startsWith("under water past one breath (the flooded body")) com.claudemod.ClaudeMod.LOGGER.info("[Claude attempt] {} at {} back on: {} (was {}{}) (Attempts.changed)", k, p.toShortString(), ch, w.reason(), w.detail().isEmpty() ? "" : " " + w.detail()); } // (a flooded body's cells go as quietly as they came: one line for the body when it was learned, WorkGoal.pastBreathBody)
         return ch;
     }
 

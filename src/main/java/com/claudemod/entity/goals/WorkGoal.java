@@ -317,7 +317,7 @@ public class WorkGoal extends Goal {
                 BlockPos for0 = approachAt; // the block his way under water was for: a full breath and still standing, it's past one breath from there, the dig told so (D2D urgent, live 05:35-06:02 11-12: copper in a water pocket, the job put back after every breath, 90+ dives; stage 1602)
                 if (began && g.getAirSupply() < 120 /* (a breath used up: a swim up begun on his air is no dive that fell short) */ && for0 != null && approachAir >= 280 && g.tickCount - approachAtTick < 20 * 60 && !g.level().getBlockState(for0).getCollisionShape(g.level(), for0).isEmpty() && java.util.stream.Stream.concat(java.util.stream.Stream.of(current), g.tasks.stream()).anyMatch(t0 -> t0 instanceof Task.Break b0 && b0.pos().equals(for0))) {
                     g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.REACH, for0, g.tickCount, null, com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID, "under water past one breath (his way to it begun on air " + approachAir + ")");
-                    com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: his way to it begun on a full breath ({}) and it still stands: past one breath from there, left (WorkGoal.reflexes)", name(g.level().getBlockState(for0)), for0.toShortString(), approachAir); approachAt = null; } // (no standing kept: where he stands above the water changes nothing under it; the water round it or his kit does)
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} at {}: his way to it begun on a full breath ({}) and it still stands: past one breath from there, left (WorkGoal.reflexes)", name(g.level().getBlockState(for0)), for0.toShortString(), approachAir); approachAt = null; pastBreathBody(for0); } // (no standing kept: where he stands above the water changes nothing under it; the water round it or his kit does)
             }
             if (diggingRoof || (roofDig(g.tasks.peek()) && current == null && noOpenAir)) { // the roof: dug through below, this tick (returning here every tick left the dig queued and him drowning under it)
                 BlockPos roofOverEyes = ((Task.Break) (diggingRoof ? current : g.tasks.peek())).pos();
@@ -1380,7 +1380,7 @@ public class WorkGoal extends Goal {
                 BlockPos aim = standSpotBeside(pos);
                 g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0);
                 var p = g.getNavigation().getPath();
-                routeReaches = reaches(p, aim, within);
+                routeReaches = reaches(p, aim, within) && !pathPastBreath(p, pos);
                 lastDist = Math.sqrt(g.blockPosition().distSqr(pos)); stuck = 121; // (past every wait: the next step right away if there's still no route)
             }
             return false;
@@ -1465,7 +1465,7 @@ public class WorkGoal extends Goal {
             BlockPos aim = within < 1.0 && current instanceof Task.GoTo && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) ? pos : standSpotBeside(pos); // (a step he is to be in, a cell of water: the cell itself. Read as a cell he can't be in, like a log or ore in a wall, its aim was the dry floored spot beside it: at the fall's foot his path finder walked him back out of the water each time it was asked, his step 579, 12, -241 and its path "for 578, 11, -239"; stage 2574's trace on main, wip/keep-2574-66d40445+wt-ways-4.log)
             g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0); // (1.0: the walker's speed is his forward input, Controls.apply, and 0.9 had every walk a tenth slow, 5.05 blocks a second of a sprint's 5.6; stage 1880)
             var path = g.getNavigation().getPath();
-            routeReaches = reaches(path, aim, within);
+            routeReaches = reaches(path, aim, within) && !pathPastBreath(path, pos);
             if (routeReaches && path != null && torchTooFar(path.getNodeCount() - path.getNextNodeIndex())) { g.getNavigation().stop(); return false; }
             if (routeReaches && path != null && d > within && path.getNodeCount() - path.getNextNodeIndex() > w("walk.leg_round", 3) * d + 8 && com.claudemod.entity.nav.Route.isLeg(g, pos)) { routeReaches = false; g.getNavigation().stop(); greedyAt = feetCell.immutable(); greedyTick = g.tickCount; // a leg of his route with a path many times its length: the route chose this leg as its line (dug, in rock) against the ways it knew; the pathfinder found open ground round to a cell beside it. The route's way: his own plan, the search along the line first (rehearsed 12-16 03:53:05: the leg 61,35,17 4 on through netherrack, "his path: to 59, 35, 17, reaches it true" by 45 cells back over his bridge, 14 s; stage 2486)
                 if (!pos.equals(roundSaidFor)) { roundSaidFor = pos.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the path to {} is {} cells for a leg of his route {} off: not the route's way, his own plan along its line first (WorkGoal.walkTo)", pos.toShortString(), path.getNodeCount() - path.getNextNodeIndex(), String.format("%.1f", d)); } }
@@ -1640,7 +1640,8 @@ public class WorkGoal extends Goal {
             g.tasks.pollFirst();
         }
         // In water with no route (the pathfinder won't plan underwater): swim straight at it; he dives if it's below.
-        if (g.isInWater() && (g.getNavigation().isDone() || !routeReaches || pos.getY() < g.getBlockY() - 1)) {
+        if (g.isInWater() && (g.getNavigation().isDone() || !routeReaches || pos.getY() < g.getBlockY() - 1) && pastBreathAhead(pos)) { routeReaches = false; if (!pos.equals(pastBreathSaidFor)) { pastBreathSaidFor = pos.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] in the water at {}, the walk to {} straight on: into the flooded body he learned is past one breath: no dive, the way planned with what his air allows (WorkGoal.walkTo)", g.blockPosition().toShortString(), pos.toShortString()); } } // (the swim straight at it went back down into it, a breath used up the second time, stage 2751)
+        else if (g.isInWater() && (g.getNavigation().isDone() || !routeReaches || pos.getY() < g.getBlockY() - 1)) {
             if (current instanceof Task.GoTo && shaftSwim == 0 && underIce(pos)) { shaftSwim = g.tickCount; iceUp = true; return false; } // (the breath reflex's swim up, on his air: the hole over him, one in reach, or the ice dug; then his walk again from the top)
             g.getNavigation().stop(); // (a route along the surface wouldn't take him down)
             g.getMoveControl().setWantedPosition(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 1.0);
@@ -8028,6 +8029,26 @@ public class WorkGoal extends Goal {
     /** The cell, where he works from (the cell itself, or the one beside it he digs in from), its steps, and the seconds: his walk, the digs and blocks, the first mob's way to it; the arrows on the way. */
     private record ShutIn(BlockPos cell, BlockPos stand, java.util.List<Task> steps, int digs, int puts, double walkS, double workS, double threatS, String threat, double arrowHp) {
         double doneS() { return walkS + workS; }
+    }
+    /** The flooded body a dive past one breath was into: its water cells (as far as they join, 128 at most) are past his breath from where he dove, all of them, not the one block: each on his walk record (the planner prices them for the minute, Attempts' stillWet keeps it while the water stays), and the steps of his way left in it or by it dropped, the way planned again with what his air allows. Rehearsal s1-bdbf 17:51-17:54: each block of the way's bottom written off alone, the next one dived for, 8 breaths in 3 min; stage 2751. */
+    private BlockPos pastBreathSaidFor;
+    /** The swim straight at pos from here starts into water he wrote off as past one breath (pastBreathBody): under him, or the first cell toward it. */
+    /** His walker's path goes through water he wrote off as past one breath: no route of its own there (the planner plans it with his air); said once a goal. */
+    private boolean pathPastBreath(net.minecraft.world.level.pathfinder.Path path, BlockPos pos) { if (path == null) return false;
+        for (int i = path.getNextNodeIndex(); i < path.getNodeCount(); i++) { BlockPos nb = path.getNode(i).asBlockPos(); var w0 = g.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, nb); if (w0 != null && w0.reason() == com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID && w0.detail().startsWith("under water past one breath")) { g.getNavigation().stop(); if (!pos.equals(pastBreathSaidFor)) { pastBreathSaidFor = pos.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] his walker's path to {} swims {} in the flooded body he learned is past one breath: not his route, the way planned with what his air allows (WorkGoal.walkTo)", pos.toShortString(), nb.toShortString()); } return true; } }
+        return false; }
+    private boolean pastBreathAhead(BlockPos pos) { BlockPos me = g.blockPosition(); BlockPos step = me.offset(Integer.signum(pos.getX() - me.getX()), Integer.signum(pos.getY() - me.getY()), Integer.signum(pos.getZ() - me.getZ()));
+        for (BlockPos q : new BlockPos[] {me.below(), step}) { var w0 = g.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, q); if (w0 != null && w0.reason() == com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID && w0.detail().startsWith("under water past one breath")) return true; } return false; }
+    private void pastBreathBody(BlockPos at) {
+        ServerLevel lv = (ServerLevel) g.level(); java.util.Set<BlockPos> body = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>();
+        for (Direction d : Direction.values()) { BlockPos q = at.relative(d); if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER)) { body.add(q.immutable()); todo.add(q.immutable()); } }
+        while (!todo.isEmpty() && body.size() < 128) { BlockPos p = todo.poll(); for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (!body.contains(q) && lv.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER)) { body.add(q.immutable()); todo.add(q.immutable()); } } }
+        if (body.isEmpty()) return;
+        for (BlockPos q : body) g.attempts.failQuiet(com.claudemod.entity.life.Attempts.Kind.WALK, q, g.tickCount, com.claudemod.entity.life.Attempts.Reason.BLOCKED_FLUID, "under water past one breath (the flooded body by " + at.toShortString() + ")");
+        java.util.function.Predicate<BlockPos> by = p -> { if (body.contains(p)) return true; for (Direction d : Direction.values()) if (body.contains(p.relative(d))) return true; return false; };
+        java.util.function.Predicate<Task> ofWay = t0 -> { String o = com.claudemod.entity.ClaudeEntity.originOf(t0); return o.contains("WorkGoal.walkTo") || o.contains("WorkGoal.approach"); }; // (his way's own steps, wherever they lie: the way was planned into it)
+        int n = g.tasks.size(); g.tasks.removeIf(t0 -> t0 instanceof Task.Break b0 && (by.test(b0.pos()) || ofWay.test(t0)) || t0 instanceof Task.GoTo go0 && (by.test(go0.pos()) || ofWay.test(t0)) || t0 instanceof Task.Place pl0 && (by.test(pl0.pos()) || ofWay.test(t0)));
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the flooded body by {} ({} water cell(s)) is past one breath from where he dove: all of it, not the one block; {} step(s) of his way in it, by it or planned into it dropped, the way planned again with what his air allows (WorkGoal.pastBreathBody)", at.toShortString(), body.size(), n - g.tasks.size());
     }
     private boolean shutPockets; private java.util.Set<BlockPos> shutFoes = java.util.Set.of(); private final java.util.Map<java.util.List<BlockPos>, Boolean> pocketMemo = new java.util.HashMap<>(); // (lookShutIn's: the cells they stand in, and each opening's pocket read once a look)
     /** The open side q of the cell he shuts himself in (cell and its head left out) leads only into a pocket of air of its own with none of them in it, his own tunnel back to his sealed cover: nothing to put there. Rehearsal s1-e84d 15:12:24, "the nearest to in time, 578, 8, -226, is shut in ~2.3 s (1.2 s there, 0 dig(s), 4 block(s))": his tunnel's east end, back to his shut cover, counted with the west one they came by; stage 2745. Only with them after him: a spawn in the pocket is a minute's chance, their hits are now; for the night, nothing after him, a dark room one can spawn in is no cover (stage 1409's 3x3 room under rock). */

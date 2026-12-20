@@ -791,7 +791,7 @@ public final class ActionPath {
         /** A bubble column over magma: it drags down. */
         boolean drag(BlockPos p) { BlockState s = bs(p); return s.is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN) && s.getValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN); }
         /** How much slower a dig is from feet here (vanilla Player.getDigSpeed, no Aqua Affinity): eyes in water 5x, and 5x more floating off the ground (D2D urgent, live 04:08-04:35 11-12: the way to the ore was down a flooded shaft, every dig 25x, 482 "low on air" in 25 min; stage 1548). */
-        double wetDig(BlockPos feet) { if (!water(feet.above())) return 1; return w("path.wet_dig_x", 5) * (floor(feet) ? 1 : w("path.float_dig_x", 5)); }
+        double wetDig(BlockPos feet) { if (!water(feet.above()) && !(water(feet) && !passable(feet.above()))) return 1; return w("path.wet_dig_x", 5) * (floor(feet) && water(feet.above()) ? 1 : w("path.float_dig_x", 5)); } // (a flooded passage 1 high, rock over the water, is under water too, as the swim count reads it: he swims it, eyes under and off the ground; its digs read dry made the way into the fissure at 547, 0, -197 fit a breath on paper, rehearsal s1-bdbf 17:50:28, 3 min of dives after; stage 2749)
         /** His air a move's work takes from feet here with his head under water, in the swim's cells of it (path.swim_cell_s each): each dig at its wet speed, each put a moment; 0 with his head out. A way down from a pond's floor dug ~4 s a block on a 15 s breath, its swim alone counted: drowned three times, counted run 1 21:10-21:17 12-16; stage 2547. */
         int wetWork(BlockPos feet, List<Act> acts) {
             double wx = wetDig(feet); if (wx <= 1) return 0; double s0 = 0;

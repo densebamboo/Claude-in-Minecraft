@@ -78,6 +78,7 @@ final class KitPlugStages {
             case 2755: case 2757: return st2755(stage, t, c, h, level, mock);
             case 2756: return st2756(stage, t, c, h, level, mock);
             case 2758: return st2758(stage, t, c, h, level, mock);
+            case 2759: return st2759(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2221,4 +2222,40 @@ final class KitPlugStages {
         return true;
     }
     private static int s2758Built = -1, s2758T = -1, s2758Wet = -1, s2758Low = 999, s2758Far = 0;
+    /** Stage 2759 (2272a1ff's last way): his shaft up from the end of his tunnel stopped by water he knows over the block over his head (an aquifer at y+2..+4 east of him); every step aside (north, south, east) has that water's level at its roof, none goes down (his own bridge blocks under them, known water under his own floor), his tunnel back west 40 along his trail to where he's going. The wet step priced against ending the shaft: here the stone over his head is rock he saw beside each roof, so the step with its roof capped as it opens (~3 s) against his way back (~11 s); never under water, his cut dry. Red on 2272a1ff: the wet step taken bare, the cut flooded, him in it. */
+    private static boolean st2759(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(31000, 50, 31000), to = o.offset(-40, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) caveTickets(level, o, to, o.offset(-20, 0, 0));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2759T = -1; s2759Wet = -1; s2759End = -1; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] < 20) return true;
+        if (t[0] == 20) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-44, -4, -6), o.offset(8, 16, 6))) level.setBlock(q, (q.getY() <= o.getY() - 4 ? Blocks.BEDROCK : Blocks.STONE).defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-44, 17, -6), o.offset(8, 30, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (int x = -40; x <= 0; x++) for (int y = 0; y <= 1; y++) level.setBlock(o.offset(x, y, 0), Blocks.AIR.defaultBlockState(), 2 | 16); /* (his tunnel, and his cell at its end) */
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 2, -4), o.offset(5, 4, 4))) if (!q.equals(o.above(2))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16); /* (the aquifer east of him, its floor at his roofs' level) */
+            level.setBlock(o.below(2), Blocks.WATER.defaultBlockState(), 2 | 16); /* (water under his own floor) */
+            for (BlockPos q : new BlockPos[] {o.offset(0, -1, -1), o.offset(0, -1, 1), o.offset(1, -1, 0)}) { level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.builtCells(c).put(q.immutable(), "WorkGoal.doPlace"); } /* (his own bridge blocks under the cells aside) */
+            return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+        if (t[0] == 30) { ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); caveKit(c, 64, 22); return true; }
+        if (t[0] < 50) return true;
+        if (t[0] == 50) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply()); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            int[][] rows = new int[41][]; for (int i = 0; i <= 40; i++) rows[i] = new int[] {-(41 - i) * 10, o.getX() - 40 + i, o.getY(), o.getZ()}; com.claudemod.entity.nav.Route.trailForTest(c, rows); /* (his way in along his tunnel) */
+            com.claudemod.entity.life.Perception.sawCell(c, level, o.above(3)); com.claudemod.entity.life.Perception.sawCell(c, level, o.below(2)); /* (the water over the block over his head, and under his floor) */
+            c.tasks.add(new Task.Shaft(o, o.getY() + 16)); c.tasks.add(new Task.GoTo(to, 2.0)); s2759T = t[0]; return true; }
+        int s = t[0] - s2759T;
+        boolean wet = false; for (BlockPos q : new BlockPos[] {o, o.above(), o.offset(0, 0, -1), o.offset(0, 1, -1), o.offset(0, 0, 1), o.offset(0, 1, 1), o.offset(1, 0, 0), o.offset(1, 1, 0)}) if (!level.getFluidState(q).isEmpty()) wet = true;
+        if (c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && s2759Wet < 0) s2759Wet = s;
+        if (s2759End < 0 && !(c.currentTask instanceof Task.Shaft) && c.tasks.stream().noneMatch(x -> x instanceof Task.Shaft)) s2759End = s;
+        if (s < 20 * 10) return true;
+        String how = (s2759Wet < 0 ? "never under water" : "under water at " + s2759Wet / 20.0 + " s") + ", " + (wet ? "water in his cut at 10 s" : "his cut dry at 10 s") + ", the shaft " + (s2759End < 0 ? "still in hand" : "done at " + s2759End / 20.0 + " s") + ", at " + c.blockPosition().toShortString() + ", doing " + c.currentTask + ", " + c.tasks.size() + " queued";
+        int wt = s2759Wet; boolean flooded = wet;
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, o); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply());
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-44, -4, -6), o.offset(8, 30, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); TripStages.home(c, h, level);
+        check(wt < 0 && !flooded, "every step aside opening the water he knew, none down, his tunnel back 40 along his trail: his cut flooded: " + how);
+        pass(stage, t, how);
+        return true;
+    }
+    private static int s2759T = -1, s2759Wet = -1, s2759End = -1;
 }

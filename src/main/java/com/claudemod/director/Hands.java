@@ -149,7 +149,7 @@ public final class Hands {
         return clickCode(bs.getBlock().getClass()) && !BuiltInRegistries.BLOCK.getKey(bs.getBlock()).getNamespace().equals("minecraft") ? 1 : 0;
     }
     private static final Map<Class<?>, Boolean> CLICK = new java.util.concurrent.ConcurrentHashMap<>();
-    static boolean clickCode(Class<?> c) {
+    public static boolean clickCode(Class<?> c) {
         return CLICK.computeIfAbsent(c, k -> { for (Class<?> x = k; x != null && x != Block.class && x != net.minecraft.world.level.block.state.BlockBehaviour.class; x = x.getSuperclass())
             for (var m : x.getDeclaredMethods()) if ((m.getName().equals("useWithoutItem") || m.getName().equals("useItemOn")) && !m.isBridge() && !java.lang.reflect.Modifier.isAbstract(m.getModifiers())) return true;
             return false; });

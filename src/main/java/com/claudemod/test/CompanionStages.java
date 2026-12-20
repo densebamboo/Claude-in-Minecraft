@@ -40,6 +40,7 @@ final class CompanionStages {
             case 2809: return st2809(stage, t, c, h, level, mock);
             case 2810: return st2810(stage, t, c, h, level, mock);
             case 2811: return st2811(stage, t, c, h, level, mock);
+            case 2812: return st2812(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -460,6 +461,43 @@ final class CompanionStages {
             clean(c, h, level, mock, mobs);
             check(line == null || !line.toLowerCase().contains("bed's right here"), "the only bed by him has a player in it, and he said: \"" + line + "\"");
             pass(stage, t, "said: \"" + line + "\""); return true; }
+        return true;
+    }
+
+    /**
+     * Stage 2812 (Day to Day 12-20 on plainBlock: his standing rules hold, rock weighed far above wood, logs never scaffold, a block by
+     * what it's worth to him): a box 4 deep with 2 cobblestone, 10 oak logs, 10 hay bales and 10 snow blocks on him. Out on his cobble,
+     * then snow (the cheapest plain block); no log, plank or hay under him, his logs and hay all still on him.
+     */
+    private static BlockPos s12Col;
+    private static boolean st2812(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(43200, 140, 40000), to = o.offset(5, 0, 0);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) {
+            pad(level, o, 16, 20);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = -5; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.OBSIDIAN.defaultBlockState(), 3);
+            for (int y = -4; y <= -1; y++) level.setBlock(o.offset(0, y, 0), Blocks.AIR.defaultBlockState(), 3);
+            start(c, level, o.offset(0, -4, 0), -90f); s12Col = o;
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.COBBLESTONE, 2), new ItemStack(Items.OAK_LOG, 10), new ItemStack(Items.HAY_BLOCK, 10), new ItemStack(Items.SNOW_BLOCK, 10)}) c.getInventory().add(x);
+            mock[0].teleportTo(level, to.getX() + 1.5, to.getY(), to.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+            return true;
+        }
+        if (t[0] == 10) { said.clear(); c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        if (t[0] < 12) return true;
+        boolean out = c.getY() >= o.getY() - 0.1 && c.onGround();
+        if (!out && t[0] - 10 < 400) { if (c.tasks.isEmpty() && c.currentTask == null && t[0] % 40 == 0) c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        java.util.List<String> under = new java.util.ArrayList<>(); for (int y = -4; y <= -1; y++) under.add(level.getBlockState(o.offset(0, y, 0)).getBlock().getName().getString());
+        int logs = c.getInventory().countItem(Items.OAK_LOG), hay = c.getInventory().countItem(Items.HAY_BLOCK), planks = c.getInventory().countItem(Items.OAK_PLANKS);
+        boolean wood = under.stream().anyMatch(n -> n.contains("Log") || n.contains("Planks")), hayUnder = under.stream().anyMatch(n -> n.contains("Hay"));
+        clean(c, h, level, mock, mobs);
+        check(out, "boxed in with 2 cobblestone, 10 logs, 10 hay and 10 snow: not out in 20 s (the pit: " + under + ")");
+        check(!wood && logs == 10 && planks == 0, "wood under him on the way out (the pit " + under + ", logs on him " + logs + ", planks " + planks + ")");
+        check(!hayUnder && hay == 10, "hay put down while he had snow (the pit " + under + ", hay on him " + hay + ")");
+        check(under.get(0).contains("Cobblestone") && under.get(1).contains("Cobblestone") && under.get(2).contains("Snow"), "not his cobble first, then snow: the pit bottom up " + under);
+        pass(stage, t, "out on " + under + ", logs and hay kept");
         return true;
     }
 }

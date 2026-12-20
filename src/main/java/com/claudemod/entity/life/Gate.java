@@ -145,6 +145,12 @@ public final class Gate {
         Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return false;
         Rec r = bk.get(new Task.Break(p)); return r != null && changedSince(g, p, r) == null;
     }
+    /** The same for a placement at p, whatever block: the bore prices its plugs by it, so no plug is planned that only gets refused (rehearsal s1-09de3fc6 13:18-13:25, "plugged" said every tick with the Place turned away; stage 2780). Asks only. */
+    public static boolean heldFromPlace(ClaudeEntity g, BlockPos p) {
+        Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return false;
+        for (var e : bk.entrySet()) if (e.getKey() instanceof Task.Place pl && pl.pos().equals(p) && changedSince(g, p, e.getValue()) == null) return true;
+        return false;
+    }
     public static boolean admits(ClaudeEntity g, Task t) {
         if ((t instanceof Task.Break || t instanceof Task.Place) && !referee(g, t)) return false;
         Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return true;

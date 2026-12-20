@@ -4321,10 +4321,8 @@ public class WorkGoal extends Goal {
     private static boolean borePocket(ServerLevel level, BlockPos q, java.util.Set<BlockPos> line) { java.util.Set<BlockPos> seen = new java.util.HashSet<>(java.util.List.of(q.immutable())); java.util.ArrayDeque<BlockPos> todo = new java.util.ArrayDeque<>(seen); int cap = (int) com.claudemod.entity.life.Weights.w("bore.pocket_cells", 32);
         while (!todo.isEmpty()) { BlockPos p = todo.poll(); for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (line.contains(n) || seen.contains(n) || !level.getBlockState(n).getCollisionShape(level, n).isEmpty()) continue; if (seen.size() >= cap) return false; seen.add(n.immutable()); todo.add(n.immutable()); } }
         return true; }
-    private static boolean boreFace(ServerLevel level, BlockPos p) {
-        for (Direction d : Direction.values()) { BlockState n = level.getBlockState(p.relative(d)); if (!n.isAir() && n.getFluidState().isEmpty() && !n.canBeReplaced()) return true; }
-        return false;
-    }
+    /** A block can go in at p for the bore's plugs and walls: doPlace's own judgement (placeable), and no placement there the queue would turn away (Gate.heldFromPlace). Was any solid neighbour: the plug priced, NO_FACE, refused, asked again every tick (stage 2780). */
+    private boolean boreFace(ServerLevel level, BlockPos p) { return !com.claudemod.entity.life.Gate.heldFromPlace(g, p) && placeable(level, p); }
     /** Blocks for the bore's floor, mined first, as a player tops up before a crossing: a pocket into the nearest side wall (square to the bore, within 8, a block of it in sight), its 3x3 face a step, about 9 a step and no walking about; then back to the lip, the drops swept. What's behind the face he finds as he digs (doBreak keeps its own guards: lava he knows of, a structure's blocks). False when no wall is in sight. */
     private final java.util.Set<BlockPos> boreDrops = new java.util.HashSet<>(); private int boreFarTick = -1000, boreStockTick = -1000, boreStockOn;
     private final java.util.Set<BlockPos> stockDigs = new java.util.HashSet<>(); // the rock he's digging for the bore's floor: its drops wait for the one sweep at the end (a sweep after a dig walked him off after roots and fungus 10 blocks away, 35 blocks in 65 s where a player takes 15: stage 2114); shortcut: a quarry dropped part way leaves its cells here till the next one, one skipped sweep each at worst
@@ -4646,6 +4644,7 @@ public class WorkGoal extends Goal {
                         com.claudemod.entity.life.Decide.Option.of("plug it, stay level", ahead * com.claudemod.entity.life.Weights.w("bore.plug_s", 2), "a block in each, the line on at y " + me.getY()),
                         com.claudemod.entity.life.Decide.Option.of("the line up 2 over it", com.claudemod.entity.life.Weights.w("bore.raise_s", 12), "2 up, the line over it, 2 back down after")));
                     if (pick != null && pick.name().startsWith("plug")) { g.tasks.addFirst(t); for (BlockPos q0 : cells) g.tasks.addFirst(new Task.Place(q0, pl)); com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] lava level with {}: {} cell(s) of it by the step plugged, the line kept at y {} (WorkGoal.doBore)", f.toShortString(), cells.size(), me.getY()); return true; } }
+                else if (pl != null && !cells.isEmpty()) { BlockPos q1 = null; for (BlockPos q0 : cells) if (!boreFace(level, q0)) { q1 = q0; break; } if (q1 != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] lava level with {}: no plug for {}, {}: the line up 2 over it (WorkGoal.doBore)", f.toShortString(), q1.toShortString(), com.claudemod.entity.life.Gate.heldFromPlace(g, q1) ? "his last place there was turned away and nothing has changed since" : "no face to set it against in sight from anywhere he can stand"); }
             }
             if (side || level.getFluidState(f).is(net.minecraft.tags.FluidTags.LAVA)) { int up = me.getY() + 2 - t.y(); if (boreYOff < up) { boreYOff = up; boreClean = 0; com.claudemod.ClaudeMod.LOGGER.info("[Claude bore] lava level with {}: the line goes up to y {} over it (WorkGoal.doBore)", f.toShortString(), t.y() + boreYOff); } ny = me.getY() + 1; f = me.relative(boreDir).atY(ny); }
         }
@@ -5178,6 +5177,43 @@ public class WorkGoal extends Goal {
         if (!gone.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the block at {} didn't go in: {} step(s) standing on it dropped with it ({}), the walk makes its way again (WorkGoal.dropStepsOn)", p.toShortString(), gone.size(), gone);
     }
 
+    /** The nearest spot he can stand that sees a face to set a block at pos against (doPlace's search; null: none). One judgement: doPlace places by it, and whatever prices a placement asks it too, through placeable (stage 2780). */
+    private BlockPos placeView(ServerLevel level, BlockPos pos) {
+        BlockPos view = null; double vd = Double.MAX_VALUE; // the nearest spot he can stand that sees some face of a neighbour
+        boolean shellPatch = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(pos) && !goingOnPast(pos); BlockPos viewIn = null; /* (a way's put-back with him past the cut: from outside, as the shell branch above; inside, his way on was cut again every 8 s, live 20:17 11-29, stage 1825) */ double vdIn = Double.MAX_VALUE; // a patch of his mine's shell is set from inside it: a spot out past it seals him out (the notch at -82,18,-345 patched from -82,18,-344, his walk back in cut off, live 06:54 11-10, D2D review 16, stage 1417)
+        for (BlockPos p0 : BlockPos.betweenClosed(pos.offset(-3, -3, -3), pos.offset(3, 2, 3))) { // (3 down too: under a two-deep hole over his ceiling his eye is 2.4 from the top cell's lid; 2 down never tried that spot, NO_FACE and the cell sealed in, D2D review 37, stage 1401)
+            BlockPos sp = p0.immutable();
+            if (sp.equals(pos) || !level.getBlockState(sp).getCollisionShape(level, sp).isEmpty() || !level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty() || level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() || level.getFluidState(sp).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(sp.above()).is(net.minecraft.tags.FluidTags.LAVA) || level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).max(net.minecraft.core.Direction.Axis.Y) > 1.0) continue; // (never on top of a fence or a wall: no jump gets him up there, a pillar did, its dirt left outside his farm to plant a seed from a fence post, stage 93) (farmland, a slab: something to stand on, not only a full-faced block; never a lava cell: stage 816 was nudged into one)
+            if (sp.above().equals(pos)) continue; // (his head in the cell it goes in: no stand for it)
+            double dd = sp.distSqr(g.blockPosition()); boolean inSide = shellPatch && g.blueprint.isWalk(sp); if (dd >= (inSide ? vdIn : vd)) continue;
+            if (besideLava(level, sp)) continue; // (lava beside an open cell that hasn't flowed in is falling: plug its fall and it spreads sideways into him; death 30, live 01:39 11-09, stage 1196)
+            // visibleFacePoint passes an eye up to 0.7 short of the face's plane: the lean of a player bridging, good from the cells round the
+            // hole (he comes into its middle and the face is his). From a cell further off that is in line with the face it is
+            // no view at all: the nearest such cell was taken, cells along his roof from the face, and from its middle no face was in sight
+            // (live 23:40-23:45 12-11: 17 of his roof's planks given up NO_FACE, each with a block beside its cell; stage 2065). So: a spot whose
+            // eye is past a face's plane, or one of the cells round the hole, the nearest; a far one that only passes short of the plane last.
+            boolean beside = Math.abs(pos.getX() - sp.getX()) <= 1 && Math.abs(pos.getZ() - sp.getZ()) <= 1;
+            Vec3 e2 = Vec3.atBottomCenterOf(sp).add(0, 1.62, 0);
+            double key = Double.MAX_VALUE;
+            for (Direction d : Direction.values()) {
+                BlockPos nb = pos.relative(d); BlockState ns = level.getBlockState(nb);
+                if (ns.isAir() || !ns.getFluidState().isEmpty() || ns.canBeReplaced()) continue;
+                if (visibleFacePoint(level, e2, nb, d, 4.25) == null) continue;
+                Vec3 nc = Vec3.atCenterOf(nb); Direction f = d.getOpposite();
+                boolean sure = beside || (e2.x - nc.x) * f.getStepX() + (e2.y - nc.y) * f.getStepY() + (e2.z - nc.z) * f.getStepZ() > 0.5;
+                key = Math.min(key, sure ? dd : dd + 1e6); if (sure) break;
+            }
+            if (key < (inSide ? vdIn : vd)) { if (inSide) { viewIn = sp; vdIn = key; } else { view = sp; vd = key; } }
+        }
+        if (viewIn != null) view = viewIn;
+        return view;
+    }
+    /** A block can go in at pos as doPlace sets one: a neighbour's face in sight from his eye, or a spot he can stand on that sees one (placeView). The bore priced its plugs on any solid neighbour, doPlace found no face from anywhere he can stand, and "plug it" was asked every tick for 6.5 min (rehearsal s1-09de3fc6 13:18:38-13:25:17, stage 2780). */
+    private boolean placeable(ServerLevel level, BlockPos pos) {
+        Vec3 eye = g.getEyePosition();
+        for (Direction d : Direction.values()) { BlockPos nb = pos.relative(d); BlockState ns = level.getBlockState(nb); if (!ns.isAir() && ns.getFluidState().isEmpty() && !ns.canBeReplaced() && visibleFacePoint(level, eye, nb, d, 4.5) != null) return true; }
+        return placeView(level, pos) != null;
+    }
     private Vec3 visibleFacePoint(ServerLevel level, Vec3 eye, BlockPos nb, Direction d, double reach) {
         Vec3 c = Vec3.atCenterOf(nb).add(d.getOpposite().getStepX() * 0.5, d.getOpposite().getStepY() * 0.5, d.getOpposite().getStepZ() * 0.5);
         Direction.Axis ax = d.getAxis();
@@ -5707,33 +5743,7 @@ public class WorkGoal extends Goal {
                 return exit("a cover block he can't see from inside (doPlace)");
             }
             if (seenFace == null) {
-                BlockPos view = null; double vd = Double.MAX_VALUE; // the nearest spot he can stand that sees some face of a neighbour
-                boolean shellPatch = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(pos) && !goingOnPast(pos); BlockPos viewIn = null; /* (a way's put-back with him past the cut: from outside, as the shell branch above; inside, his way on was cut again every 8 s, live 20:17 11-29, stage 1825) */ double vdIn = Double.MAX_VALUE; // a patch of his mine's shell is set from inside it: a spot out past it seals him out (the notch at -82,18,-345 patched from -82,18,-344, his walk back in cut off, live 06:54 11-10, D2D review 16, stage 1417)
-                for (BlockPos p0 : BlockPos.betweenClosed(pos.offset(-3, -3, -3), pos.offset(3, 2, 3))) { // (3 down too: under a two-deep hole over his ceiling his eye is 2.4 from the top cell's lid; 2 down never tried that spot, NO_FACE and the cell sealed in, D2D review 37, stage 1401)
-                    BlockPos sp = p0.immutable();
-                    if (sp.equals(pos) || !level.getBlockState(sp).getCollisionShape(level, sp).isEmpty() || !level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty() || level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() || level.getFluidState(sp).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(sp.above()).is(net.minecraft.tags.FluidTags.LAVA) || level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).max(net.minecraft.core.Direction.Axis.Y) > 1.0) continue; // (never on top of a fence or a wall: no jump gets him up there, a pillar did, its dirt left outside his farm to plant a seed from a fence post, stage 93) (farmland, a slab: something to stand on, not only a full-faced block; never a lava cell: stage 816 was nudged into one)
-                    if (sp.above().equals(pos)) continue; // (his head in the cell it goes in: no stand for it)
-                    double dd = sp.distSqr(g.blockPosition()); boolean inSide = shellPatch && g.blueprint.isWalk(sp); if (dd >= (inSide ? vdIn : vd)) continue;
-                    if (besideLava(level, sp)) continue; // (lava beside an open cell that hasn't flowed in is falling: plug its fall and it spreads sideways into him; death 30, live 01:39 11-09, stage 1196)
-                    // visibleFacePoint passes an eye up to 0.7 short of the face's plane: the lean of a player bridging, good from the cells round the
-                    // hole (he comes into its middle and the face is his). From a cell further off that is in line with the face it is
-                    // no view at all: the nearest such cell was taken, cells along his roof from the face, and from its middle no face was in sight
-                    // (live 23:40-23:45 12-11: 17 of his roof's planks given up NO_FACE, each with a block beside its cell; stage 2065). So: a spot whose
-                    // eye is past a face's plane, or one of the cells round the hole, the nearest; a far one that only passes short of the plane last.
-                    boolean beside = Math.abs(pos.getX() - sp.getX()) <= 1 && Math.abs(pos.getZ() - sp.getZ()) <= 1;
-                    Vec3 e2 = Vec3.atBottomCenterOf(sp).add(0, 1.62, 0);
-                    double key = Double.MAX_VALUE;
-                    for (Direction d : Direction.values()) {
-                        BlockPos nb = pos.relative(d); BlockState ns = level.getBlockState(nb);
-                        if (ns.isAir() || !ns.getFluidState().isEmpty() || ns.canBeReplaced()) continue;
-                        if (visibleFacePoint(level, e2, nb, d, 4.25) == null) continue;
-                        Vec3 nc = Vec3.atCenterOf(nb); Direction f = d.getOpposite();
-                        boolean sure = beside || (e2.x - nc.x) * f.getStepX() + (e2.y - nc.y) * f.getStepY() + (e2.z - nc.z) * f.getStepZ() > 0.5;
-                        key = Math.min(key, sure ? dd : dd + 1e6); if (sure) break;
-                    }
-                    if (key < (inSide ? vdIn : vd)) { if (inSide) { viewIn = sp; vdIn = key; } else { view = sp; vd = key; } }
-                }
-                if (viewIn != null) view = viewIn;
+                BlockPos view = placeView(level, pos);
                 { BlockPos br = plugBreach().get(pos); // a cave's source over a breach he cut, the only spot that sees a face for it in the water past the breach, him dry: the block back in the breach from where he stands, never a swim into the cave to set it (live 12:41 11-29: from two under a 1x1 hole the rock beside it hid the faces, he pillared up into a sealed flooded cave and was shut in, death 489; stage 1819)
                   if (br != null && view != null && !br.equals(pos) && !g.isInWater() && level.getBlockState(br).canBeReplaced() && (level.getFluidState(view.above()).is(net.minecraft.tags.FluidTags.WATER) || level.getFluidState(view).is(net.minecraft.tags.FluidTags.WATER) && level.getFluidState(view).isSource())) {
                       plugBreach().remove(pos); Task.GoTo end = null; int i0 = 0, last = -1; // and a made way through there, planned without that water: its rest dropped, the walk to its end planned again with it known (as the pond, stage 1680)

@@ -117,9 +117,11 @@ public final class WaysOut {
         if (pick == null) return null;
         if (pick.name().startsWith("on down")) return null; // (his walker's own: the step cutter, on down from where he stands)
         if (pick.name().startsWith("on toward")) { if (!canGoUnder(g, level, to)) return null; // (his walker's way: no ground here to go down into)
-            int n = Math.min(16, Math.abs(to.getX() - g.getBlockX()) + Math.abs(to.getZ() - g.getBlockZ())); double cell = 3 * rockS(g, g.getBlockY()) + w("ways.trail_cell_s", 0.25), caves = n * w("ways.cave_cell_s", 0.8); // (a walk through what's open, its digs between: 44 cells in 36 s, stage 2450's on 0e987a76)
+            int n = Math.min(16, Math.abs(to.getX() - g.getBlockX()) + Math.abs(to.getZ() - g.getBlockZ())); BlockPos me16 = g.blockPosition(); int ddx = to.getX() - me16.getX(), ddz = to.getZ() - me16.getZ(); boolean xm = Math.abs(ddx) >= Math.abs(ddz); int la = Math.min(n, Math.abs(xm ? ddx : ddz)), lb = n - la;
+            double[] line16 = tunnel(g, me16, new BlockPos(me16.getX() + Integer.signum(ddx) * (xm ? la : lb), me16.getY() + Integer.signum(to.getY() - me16.getY()) * Math.min(n, Math.abs(to.getY() - me16.getY())), me16.getZ() + Integer.signum(ddz) * (xm ? lb : la))); // (the next 16 of the line as the bore lays it: the cave cells he knows by it, walled or crossed)
+            double cell = 3 * rockS(g, g.getBlockY()) + w("ways.trail_cell_s", 0.25), caves = n * w("ways.cave_cell_s", 0.8); // (a walk through what's open, its digs between: 44 cells in 36 s, stage 2450's on 0e987a76)
             var how = Decide.choose(g, "ways.through", "the next " + n + " of it, health " + (int) g.getHealth() + ", food " + g.getFoodData().getFoodLevel() + ", " + Decide.hostilesKnown(g) + " hostile(s) he knows of", true, List.of(
-                Decide.Option.of("dug under the floor", (n + 3) * cell, "shut behind him, nothing at him in there"), Decide.Option.of("the caves as they come", caves + caveS(g, level, caves), "~" + Math.round(caves) + " s among what's in them")));
+                Decide.Option.of("dug under the floor", (n + 3) * cell + line16[6], line16[5] > 0 ? "crosses " + (int) line16[4] + " cell(s) of open cave he knows: the cave's mobs on it" : line16[4] > 0 ? (int) line16[4] + " cave cell(s) by it walled off as he goes" : "shut behind him, nothing at him in there"), Decide.Option.of("the caves as they come", caves + caveS(g, level, caves), "~" + Math.round(caves) + " s among what's in them")));
             if (how == null || !how.name().startsWith("dug")) return null;
             List<Task> dig = boreOn(g, level, to, false); if (dig != null) dig.add(new Task.GoTo(to, within)); return dig; }
         List<BlockPos> legs = new ArrayList<>(); List<Double> slack = new ArrayList<>();
@@ -265,14 +267,17 @@ public final class WaysOut {
     static double wearS(ClaudeEntity g, int digs) { double[] wear = FortressScout.pickWear(g); int stone = 0;
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i); if (it.is(Items.STONE_PICKAXE)) stone += it.getMaxDamage() - it.getDamageValue(); }
         int st = Math.min(digs, stone); return st * w("travel.pick_replace_s.stone", 30) / 131 + (digs - st) * wear[0] + Math.max(0, digs - wear[1]) * w("travel.no_pick_dig_s", 4); }
-    /** A tunnel from here to there, 1 x 2, as he'd reckon it: {the price, digs, cells he has seen open, the time alone}. Rock wherever he hasn't seen a cave, and a share of it for what he can't see coming (lava, water, a cave with its mobs). */
+    /** A tunnel from here to there, 1 x 2, as he'd reckon it: {the price, digs, cells he has seen open, the time alone, cave cells by it to wall, 1 if a cave crossing, what the cave adds}. Rock wherever he hasn't seen a cave, and a share of it for what he can't see coming (lava, water, a cave with its mobs). The cave cells he has seen (CaveMap) by the cells it digs are walled off as the bore goes (along a passage open already it's a walk, as before), a block and a moment each; more than he can wall (his blocks, bore.wall_max), it's a cave crossing, priced with the cave's mobs. Rehearsal s1-e84d 15:12:18: "dug under the floor ... shut behind him, nothing at him in there" broke into the passage the 11 came down; stage 2747. */
     public static double[] tunnel(ClaudeEntity g, BlockPos a, BlockPos b) {
-        int dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ(), dy = b.getY() - a.getY(), n = Math.max(1, Math.max(Math.abs(dy), Math.abs(dx) + Math.abs(dz))), digs = 0, seen = 0, x = a.getX(), z = a.getZ(), py = a.getY(); double s = 0;
+        int dx = b.getX() - a.getX(), dz = b.getZ() - a.getZ(), dy = b.getY() - a.getY(), n = Math.max(1, Math.max(Math.abs(dy), Math.abs(dx) + Math.abs(dz))), digs = 0, seen = 0, x = a.getX(), z = a.getZ(), py = a.getY(); double s = 0; java.util.Set<BlockPos> line = new java.util.HashSet<>(), dug = new java.util.HashSet<>();
         for (int k = 1; k <= n; k++) { if (Math.abs(dx) >= Math.abs(dz) ? x != b.getX() : z == b.getZ()) x += Integer.signum(dx); else z += Integer.signum(dz);
-            BlockPos c = new BlockPos(x, a.getY() + dy * k / n, z); s += w("ways.trail_cell_s", 0.25); int cut = c.getY() != py ? 3 : 2; py = c.getY(); // (a step up or down: its headroom a third block, as the step cutter cuts it; 2411)
+            BlockPos c = new BlockPos(x, a.getY() + dy * k / n, z); s += w("ways.trail_cell_s", 0.25); int cut = c.getY() != py ? 3 : 2; line.add(c); line.add(c.above()); if (cut == 3) line.add(c.above(2)); py = c.getY(); boolean open0 = CaveMap.seenOpen(g, c) && CaveMap.seenOpen(g, c.above()); if (!open0) { dug.add(c); dug.add(c.above()); if (cut == 3) dug.add(c.above(2)); } // (a step up or down: its headroom a third block, as the step cutter cuts it; 2411)
             if (CaveMap.seenOpen(g, c) && CaveMap.seenOpen(g, c.above())) { seen++; continue; }
             digs += cut; s += cut * rockS(g, c.getY()) + w("ways.unseen_s", 0.2); }
-        return new double[] {s + wearS(g, digs), digs, seen, s};
+        List<BlockPos> open = new ArrayList<>(); for (BlockPos c : dug) for (Direction d : Direction.values()) { BlockPos q = c.relative(d); if (!line.contains(q) && !open.contains(q) && CaveMap.seenOpen(g, q) && !his(g, q) && !TempLedger.built(g, q) && !Route.walked(g, q)) open.add(q.immutable()); }
+        int have = 0; for (var it : FortressScout.BORE_FILL) have += g.inventory.count(x0 -> x0.is(it)); double cave = 0; boolean crossing = false;
+        if (!open.isEmpty()) { if (open.size() <= Math.min(have, w("bore.wall_max", 24))) cave = open.size() * w("bore.wall_s", 0.5); else { crossing = true; cave = caveS(g, (ServerLevel) g.level(), (seen + open.size()) * w("ways.cave_cell_s", 0.8), true, open); } }
+        return new double[] {s + wearS(g, digs) + cave, digs, seen, s, open.size(), crossing ? 1 : 0, cave};
     }
 
     // ---- the shaft ----

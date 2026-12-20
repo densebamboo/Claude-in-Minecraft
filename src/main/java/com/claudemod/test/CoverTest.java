@@ -238,6 +238,7 @@ final class CoverTest {
         if (t[0] > 60 && t[0] < 160 && s2423Ate < 0 && (eats.test(c.lastStep) || c.skillQueue.stream().anyMatch(eats))) s2423Ate = t[0] - 60;
         if (t[0] == 160 || t[0] > 60 && s2423Ate >= 0) {
             String up = c.lastStep + " / " + c.skillQueue; int ate = s2423Ate; c.skillQueue.clear(); c.tasks.clear(); c.lastStep = null; c.attempts.counters.remove("recoverGear");
+            { Integer a0 = c.attempts.counters.get("runFoodAsk"); if (a0 != null) c.attempts.counters.put("runFoodAsk", a0 - 20 * 120); } /* (its try: 2 min among the hoglins and nothing got, as the rehearsal's "collect porkchop x4"; its time on the next ask's price since 12-20, stage 2764) */
             String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); String after = c.skillQueue.toString(); boolean again = c.skillQueue.stream().anyMatch(eats); // asked and nothing got: on with the run
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; c.ironSetMade = false; com.claudemod.entity.life.DeathLog.reset(c); for (String k : new String[] {"recoverGear", "runFoodAsk", "runUnder"}) c.attempts.counters.remove(k);
             for (int x = 3; x <= 9; x++) for (int z = 3; z <= 6; z++) for (int y = 0; y <= 1; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.STONE.defaultBlockState(), 2);

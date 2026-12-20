@@ -80,6 +80,7 @@ final class KitPlugStages {
             case 2758: return st2758(stage, t, c, h, level, mock);
             case 2759: return st2759(stage, t, c, h, level, mock);
             case 2760: return st2760(stage, t, c, h, level, mock);
+            case 2764: return st2764(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2303,4 +2304,37 @@ final class KitPlugStages {
         return true;
     }
     private static int s2760Built = -1, s2760T = -1; private static String s2760Table = ""; private static final java.util.List<String> s2760Lines = new java.util.ArrayList<>();
+    /** Stage 2764 (rehearsal s1-6dac 22:25:47-22:26:27 on 6dac7dd8): at his house, 1 meal on him, his pile up in the Nether; recovery.run_food: "food first ~1142 s (1 cooked_salmon)", the try came up empty in 40 s ("collect salmon -> failed: came up empty"), and the re-ask struck it out: "food first out (asked for 40 s ago, this is what came of it (the same again: fish))", 3 fish by him, and the run went into the Nether with 0 meals. His save (portals, trails), his pile filed, a pool by him with 3 salmon; the run's prep asked, then asked again 40 s on with nothing come of it: food first still priced (its last try's time on it), not struck out. */
+    private static boolean st2764(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(386, 69, -254), pool = o.offset(3, -1, 0); if (t[0] == 1 || t[0] % 10 == 0) caveTickets(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2764[0] = s2764[1] = ""; s2764Fish.clear(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5) { ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -3, -3), o.offset(6, -1, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(6, 4, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); for (BlockPos q : BlockPos.betweenClosed(pool.offset(-1, -1, -1), pool.offset(1, 0, 1))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 3); /* (by his house as the run asked: a pool with a school in it) */
+            try (var in = KitPlugStages.class.getResourceAsStream("/claude_testterrain/w21_start_mine.dat")) { var tag = net.minecraft.nbt.NbtIo.readCompressed(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); com.claudemod.context.PlayerProfile.setMine(mock[0], tag.getCompound("mine")); c.loadMineTest(mock[0]); } catch (java.io.IOException e) { check(false, "setup: " + e); }
+            com.claudemod.entity.life.DeathLog.reset(c); c.house = null; c.mineFace = null;
+            ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pC = new BlockPos(89, 51, 47);
+            var l = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW, Items.DIAMOND_BOOTS, Items.DIAMOND_LEGGINGS, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_HELMET, Items.ARROW, Items.CHARCOAL, Items.COOKED_COD, Items.CRAFTING_TABLE, Items.FURNACE, Items.STONE_PICKAXE}) l.add(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(it)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, l);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_SHOVEL), new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.COOKED_COD, 1), new ItemStack(Items.PUFFERFISH, 1), new ItemStack(Items.ROTTEN_FLESH, 9), new ItemStack(Items.SNOWBALL, 12), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.SPRUCE_PLANKS, 1), new ItemStack(Items.COBBLESTONE, 42), new ItemStack(Items.COBBLED_DEEPSLATE, 32), new ItemStack(Items.DIRT, 64), new ItemStack(Items.TORCH, 14), new ItemStack(Items.IRON_INGOT, 6), new ItemStack(Items.FLINT, 2), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.CRAFTING_TABLE)}) c.getInventory().add(x); /* (his pack at 22:25:47: 1 meal, 7 food points, his diamond sword, a gold piece) */
+            c.playerGoal = "beat the ender dragon"; return true; }
+        if (t[0] == 10) { for (int i = 0; i < 3; i++) { var f = EntityType.SALMON.create(level); f.moveTo(pool.getX() + 0.5 + (i - 1) * 0.6, pool.getY() + 0.2, pool.getZ() + 0.5, 0, 0); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); s2764Fish.add(f); } return true; }
+        if (t[0] > 10 && t[0] % 20 == 0) for (var f : s2764Fish) com.claudemod.entity.life.Perception.felt(c, f); /* (in sight by him: the school he saw) */
+        if (t[0] == 30) { var dn = com.claudemod.entity.life.DeathLog.of(c).stream().filter(com.claudemod.entity.life.DeathLog.Death::pending).findFirst().orElse(null);
+            if (dn == null) { check(false, "setup: no pile on file"); return true; }
+            var k1 = com.claudemod.entity.life.Decide.runKit(c, level, dn); s2764[0] = k1.first().toString();
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2764 first ask: {} | {}", k1.first(), k1.why());
+            int now = level.getServer().getTickCount(); c.attempts.counters.put("runFoodAsk", now - 20 * 40); c.attempts.counters.put("runFoodAskUnder", 0); c.attempts.counters.put("runFoodAskPick", java.util.Objects.hashCode(com.claudemod.director.Kit.foodSig(c))); c.attempts.counters.put("runFoodAskHad", (int) Math.round(com.claudemod.director.Kit.carried(c))); /* (the ask 40 s ago, as runAsked files it; nothing came of it) */
+            var k2 = com.claudemod.entity.life.Decide.runKit(c, level, dn); s2764[1] = k2.first().toString();
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2764 asked again 40 s on: {} | {}", k2.first(), k2.why()); return true; }
+        if (t[0] < 40) return true;
+        String first = s2764[0], again = s2764[1];
+        for (var f : s2764Fish) f.discard(); s2764Fish.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level); c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; c.attempts.counters.keySet().removeIf(k -> k.startsWith("runFood")); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.house = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+        check(first.contains("obtain"), "setup: the first ask didn't put food first: " + first);
+        check(again.contains("obtain"), "1 meal on him, 3 fish in the pool by him, his last try 40 s ago come to nothing: food first not asked again: " + again);
+        pass(stage, t, "first " + first + "; again " + again);
+        return true;
+    }
+    private static final String[] s2764 = new String[2]; private static final java.util.List<net.minecraft.world.entity.Mob> s2764Fish = new java.util.ArrayList<>();
 }

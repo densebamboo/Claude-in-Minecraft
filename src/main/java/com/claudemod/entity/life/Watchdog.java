@@ -877,7 +877,7 @@ public final class Watchdog {
     static BlockPos airNear(ClaudeEntity g, ServerLevel lv, java.util.Set<BlockPos> skip) {
         BlockPos me = BlockPos.containing(g.getEyePosition()), best = null; var failed = st(g).airFailed; failed.values().removeIf(t0 -> now(g) - t0 > 20 * 30 || t0 > now(g));
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-6, -3, -6), me.offset(6, 6, 6))) // the nearest cell he can breathe in: air, with air over it (one a dug way just failed to get him to is tried as such: another first)
-            if (!failed.containsKey(q) && !skip.contains(q) && (lv.getBlockState(q).isAir() || lv.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && lv.getBlockState(q).getCollisionShape(lv, q).isEmpty()) && lv.getBlockState(q.above()).isAir() && (best == null || q.distSqr(me) < best.distSqr(me))) best = q.immutable();
+            if (!failed.containsKey(q) && !skip.contains(q) && (lv.getBlockState(q).isAir() || lv.getFluidState(q).is(net.minecraft.tags.FluidTags.WATER) && lv.getBlockState(q).getCollisionShape(lv, q).isEmpty()) && com.claudemod.entity.goals.WorkGoal.breathAt(lv, q.above()) && (best == null || q.distSqr(me) < best.distSqr(me))) best = q.immutable();
         return best;
     }
     /** A dug way to the air at best, queued (escapeStuck: his own way with digs), the swim-up reflex standing aside while it runs. Also from the reflex itself the moment no air is in swimming reach (D2D death 10:39:46 11-12: "back toward the air ... instead of digging up into it" every tick for 15 s at air he couldn't reach, this dug way only at air 0; stage 1655). */
@@ -908,7 +908,7 @@ public final class Watchdog {
 
     /** Seconds for his own way to that air cell as escapeStuck would plan it: each dig at his pace where he is now (his best tool; x5 with his eyes under water, x5 more with no floor under him to dig from, as vanilla's dig speed), 0.5 s a move. */
     /** The first cell of that way where his head is out in the air (or its end): what the way is measured against, as he swims it. */
-    private static BlockPos firstBreath(ServerLevel lv, com.claudemod.entity.nav.ActionPath.Plan plan, BlockPos end) { if (plan != null) for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk wk) { BlockPos hd = wk.feet().above(); if (lv.getFluidState(hd).isEmpty() && lv.getBlockState(hd).getCollisionShape(lv, hd).isEmpty()) return wk.feet().immutable(); } return end; }
+    private static BlockPos firstBreath(ServerLevel lv, com.claudemod.entity.nav.ActionPath.Plan plan, BlockPos end) { if (plan != null) for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk wk) { BlockPos hd = wk.feet().above(); if (com.claudemod.entity.goals.WorkGoal.breathAt(lv, hd)) return wk.feet().immutable(); } return end; }
     /** The priced seconds of a dug way's steps still to do: a leg 0.5 s a block from where he is (or the last leg), a dig at his pace where he is now (its crack so far off it), a block put 0.25 s. */
     private static double remainingS(ClaudeEntity g, java.util.List<Task> steps, double wet) { // (wet: the pace its digs were priced at, as he stood when it was planned; afloat mid-way the price would jump x5 and end a way on its schedule)
         double t = 0; net.minecraft.world.phys.Vec3 at = g.position(); var lv = g.level();

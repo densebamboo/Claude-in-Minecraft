@@ -79,6 +79,7 @@ final class KitPlugStages {
             case 2756: return st2756(stage, t, c, h, level, mock);
             case 2758: return st2758(stage, t, c, h, level, mock);
             case 2759: return st2759(stage, t, c, h, level, mock);
+            case 2760: return st2760(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2053,7 +2054,7 @@ final class KitPlugStages {
         for (var z : s2750Z) { z.setOnGround(true); z.setTarget(c); if (t[0] % 60 == 0 && z.isAlive()) z.playAmbientSound(); } /* (their groans: heard, as live, "heard the Zombie again 5 blocks off") */
         if (t[0] < s2750Built + 45) return true;
         if (t[0] == s2750Built + 45) { s2750T = t[0]; c.tasks.add(new Task.GoTo(portal, 3.0)); return true; } /* (enter_portal's walk) */
-        int s = t[0] - s2750T; BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()); s2750Far = Math.max(s2750Far, f.distManhattan(at)); s2750Idle = c.tasks.isEmpty() && c.currentTask == null ? s2750Idle + 1 : 0; s2750IdleMax = Math.max(s2750IdleMax, s2750Idle);
+        int s = t[0] - s2750T; BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()); s2750Far = Math.max(s2750Far, f.distManhattan(at)); s2750Idle = c.tasks.isEmpty() && c.currentTask == null && f.distSqr(portal) > 3 * 3 ? s2750Idle + 1 : 0; /* (at his portal his walk is done: no idle) */ s2750IdleMax = Math.max(s2750IdleMax, s2750Idle);
         if (s % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2750 {} s: at {}, {} off his portal, health {}, doing {}, {} queued, {} the farthest from where he stood", s / 20, f.toShortString(), (int) Math.sqrt(f.distSqr(portal)), c.getHealth(), c.currentTask, c.tasks.size(), s2750Far);
         if (s < 20 * 30) return true;
         String how = "at " + f.toShortString() + " (" + (int) Math.sqrt(f.distSqr(portal)) + " off his portal), " + s2750Far + " the farthest from 550, -1, -208, " + s2750IdleMax / 20.0 + " s the longest with nothing in hand, health " + c.getHealth() + ", doing " + c.currentTask + ", " + c.tasks.size() + " queued";
@@ -2258,4 +2259,48 @@ final class KitPlugStages {
         return true;
     }
     private static int s2759T = -1, s2759Wet = -1, s2759End = -1;
+    /** Stage 2760 (user 12-19, "Yes, price it in": the pile run's way into the Nether priced between #7 down its dark cave and a portal at his base first, his pick whichever costs less). The rehearsal start: his save as World 21's copy holds it (his house, his portals #1-#8, the lava he knows, his two Nether piles, his trails) read in as a relaunch reads it, his pack at 17:37:59 (5 diamonds, flint, a water bucket, no iron), #7's cave from the save; at his house as his run sends him to #7. portal.base: "a portal at his base" priced (his way to #7 for the lava by it and the obsidian he saw standing there, a pick from 3 of his diamonds, the build, its light, the Nether leg from where it lands), not out for "its lava is by #7 itself"; then the work its pick starts. */
+    private static boolean st2760(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos house = new BlockPos(386, 69, -254), portal = new BlockPos(537, -18, -213);
+        if (t[0] == 1 || t[0] % 10 == 0) caveTickets(level, house, portal, new BlockPos(560, 0, -230), c.blockPosition());
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2760Built = -1; s2760T = -1; s2760Table = ""; s2760Lines.clear(); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] < 20) return true;
+        var w = ClaudeBodyTest.w15(level, "w21_cave1916");
+        if (s2760Built < 0) { if (!caveSlice(level, w, t[0] - 20)) return true; s2760Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(house).inflate(48))) m.discard();
+        if (t[0] == s2760Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, house); level.setDayTime(3000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            try (var in = KitPlugStages.class.getResourceAsStream("/claude_testterrain/w21_start_mine.dat")) { var tag = net.minecraft.nbt.NbtIo.readCompressed(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); com.claudemod.context.PlayerProfile.setMine(mock[0], tag.getCompound("mine")); c.loadMineTest(mock[0]); } catch (java.io.IOException e) { check(false, "setup: " + e); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.WOODEN_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.DIAMOND, 5), new ItemStack(Items.FLINT, 2), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.STICK, 5), new ItemStack(Items.SPRUCE_PLANKS, 5), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 19), new ItemStack(Items.TORCH, 14), new ItemStack(Items.COOKED_COD, 5), new ItemStack(Items.COOKED_SALMON, 1), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.ROTTEN_FLESH, 9), new ItemStack(Items.GRAVEL, 4)}) c.getInventory().add(x); /* (his pack at 17:37:59) */
+            ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); /* (his two piles in the Nether, as the rehearsal's start has them: his diamond pick in the one at 89, 51, 47) */
+            java.util.function.BiFunction<BlockPos, net.minecraft.world.item.Item[], java.util.List<net.minecraft.world.entity.item.ItemEntity>> pile = (p, its) -> { var l = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : its) l.add(new net.minecraft.world.entity.item.ItemEntity(nl, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, new ItemStack(it))); return l; };
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(110, 37, 73), pile.apply(new BlockPos(110, 37, 73), new net.minecraft.world.item.Item[] {Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS}));
+            com.claudemod.entity.life.DeathLog.died(c, nl, new BlockPos(89, 51, 47), pile.apply(new BlockPos(89, 51, 47), new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.DIAMOND_SWORD, Items.SHIELD, Items.BOW}));
+            c.playerGoal = "beat the ender dragon"; return true; }
+        if (t[0] == s2760Built + 20) { BlockPos at = c.house != null ? c.house.outside() : house; for (BlockPos q : BlockPos.betweenClosed(at.offset(-2, -1, -2), at.offset(2, -1, 2))) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty()) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(at.offset(-1, 0, -1), at.offset(1, 1, 1))) if (!level.getBlockState(q).getCollisionShape(level, q).isEmpty()) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < s2760Built + 40) return true;
+        if (t[0] == s2760Built + 40) { com.claudemod.entity.life.PortalMap.Portal far = null; for (var p : com.claudemod.entity.life.PortalMap.net(c).portals) if (p.id == 7) far = p;
+            if (far == null) { check(false, "setup: no #7 in his save (" + com.claudemod.entity.life.PortalMap.net(c).portals.size() + " portals)"); return true; }
+            var step = new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1);
+            String r = com.claudemod.director.BaseYard.portalFirst(c, level, far, step); s2760Table = com.claudemod.director.BaseYard.lastTable;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2760 portal.base at his house ({}): {} | returned {} | queue {}", c.blockPosition().toShortString(), s2760Table, r, c.skillQueue);
+            if (r == null) c.skillQueue.addFirst(step); /* (his run's step goes on as the choice left it) */
+            s2760T = t[0]; return true; }
+        int s = t[0] - s2760T;
+        if (c.lastSkillLine != null && !c.lastSkillLine.isEmpty() && (s2760Lines.isEmpty() || !s2760Lines.get(s2760Lines.size() - 1).equals(c.lastSkillLine))) s2760Lines.add(c.lastSkillLine);
+        if (s < 20 * 20) return true;
+        String table = s2760Table, lines = String.join(" | ", s2760Lines), pick = table.contains("-> ") ? table.substring(table.indexOf("-> ") + 3) : "none";
+        boolean pickOk = c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0, walk = lines.contains("enter_portal ->"); /* (his run on to #7: its kit first, or the walk) */
+        String how = "pick: " + pick + "; diamond pick on him " + pickOk + "; his lines: " + lines + "; doing " + c.currentTask + ", queue " + c.skillQueue;
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; ClaudeBodyTest.hEnd(c, level, house); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.house = null; caveClear(level, w); TripStages.home(c, h, level);
+        check(table.contains("a portal at his base ~"), "the pile run at his house: a portal at his base not priced against #7: " + table);
+        check(pick.startsWith("a portal at his base from") ? walk : pick.startsWith("a portal at his base") ? pickOk || lines.contains("diamond_pickaxe") || lines.contains("build_portal") || lines.contains("obsidian") : walk, "the work his pick starts not begun in 20 s: " + how);
+        pass(stage, t, table + " || " + how);
+        return true;
+    }
+    private static int s2760Built = -1, s2760T = -1; private static String s2760Table = ""; private static final java.util.List<String> s2760Lines = new java.util.ArrayList<>();
 }

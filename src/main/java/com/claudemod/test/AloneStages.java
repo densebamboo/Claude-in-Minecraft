@@ -16,6 +16,7 @@ final class AloneStages {
             case 2900: return st2900(stage, t, c, h, level, mock);
             case 2901: return st2901(stage, t, c, h, level, mock);
             case 2902: return st2902(stage, t, c, h, level, mock);
+            case 2903: case 2904: return stRide(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -143,6 +144,50 @@ final class AloneStages {
                 for (Object v : ((java.util.Map<?, ?>) f.get(check)).values()) if (v instanceof it.unimi.dsi.fastutil.longs.Long2BooleanMap m) n += m.size(); }
             return n;
         } catch (ReflectiveOperationException | RuntimeException e) { throw new IllegalStateException("the structure checks", e); }
+    }
+
+    /**
+     * Stages 2903 (boat) and 2904 (saddled horse), rr-audit 10:29 12-20: he ate while steering a boat and the server crashed. He read as
+     * "the local player" while he steered (ClaudeEntity.isLocalPlayer, so vanilla's boat would move on the server), and Create
+     * Aeronautics' simulated, asked on his right click, ran its client code for him and loaded a client sound class. A stand-in
+     * listener counts each right click of his that a mod would take for the client's own. He rides 27 blocks (2903 eating on the way),
+     * and the ride's pace is held to what it was: the vehicle still moves for him.
+     */
+    private static BlockPos oRide; private static int sRideT0, sRideClient, sRideAte; private static boolean sRideListen, sRideOn; private static net.minecraft.world.entity.Entity sRideV;
+    private static boolean stRide(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean boat = stage[0] == 2903;
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; oRide = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(4, 2, 8)); oRide = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -3), o.offset(32, 4, 3))) level.setBlock(q, q.getY() == o.getY() - 1 ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            if (boat) for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(31, 0, 1))) level.setBlock(q, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+            if (!sRideListen) { sRideListen = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) -> { if (sRideOn && e.getEntity() instanceof ClaudeEntity ce && ce.isVehicle() == false && ce.getVehicle() != null) { sRideAte++; if (ce.isLocalPlayer()) sRideClient++; } }); } // (a mod's client path: it would load a client class here; loading one takes the test server down with it, so it's counted)
+            c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 8)); c.setHealth(20); c.getFoodData().setFoodLevel(10);
+            c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.teleportTo(o.getX() + 0.5, o.getY() + 0.6, o.getZ() + 0.5);
+            net.minecraft.world.entity.Entity v;
+            if (boat) { var b = new net.minecraft.world.entity.vehicle.Boat(level, o.getX() + 0.5, o.getY() + 0.95, o.getZ() + 0.5); /* (on the water's top: a boat sunk below it ejects its rider in 3 s) */ b.setYRot(-90f); v = b; }
+            else { var hr = net.minecraft.world.entity.EntityType.HORSE.create(level); hr.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); hr.setTamed(true); hr.equipSaddle(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SADDLE), null); hr.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.25); v = hr; }
+            level.addFreshEntity(v); c.startRiding(v, true); sRideV = v; sRideOn = true; sRideClient = 0; sRideAte = 0;
+            c.tasks.add(new com.claudemod.entity.life.Task.Ride(o.offset(28, 0, 0))); sRideT0 = t[0];
+        }
+        if (oRide == null || t[0] < 12) return true;
+        if (boat && t[0] == sRideT0 + 30 && c.getVehicle() != null) { c.hold(x -> x.is(net.minecraft.world.item.Items.BREAD)); c.useHeld(); } // (eating in the boat, mid-ride: the right click the crash came from)
+        double gone = sRideV.getX() - (oRide.getX() + 0.5);
+        if (gone >= 25 || t[0] - sRideT0 >= 20 * 20) {
+            double s = (t[0] - sRideT0) / 20.0, pace = gone / s; boolean steer = sRideV.getControllingPassenger() == c;
+            sRideOn = false; c.stopRiding(); sRideV.discard(); sRideV = null;
+            for (BlockPos q : BlockPos.betweenClosed(oRide.offset(-2, -1, -3), oRide.offset(32, 4, 3))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; oRide = null;
+            String said = String.format("%s: %.1f blocks in %.1f s, %.2f b/s, steering %s, right clicks on it %d, taken for the client's own %d", boat ? "boat" : "horse", gone, s, pace, steer, sRideAte, sRideClient);
+            ClaudeBodyTest.check(sRideClient == 0, "a mod would run its client code for him (he reads as the local player while he steers): " + said);
+            ClaudeBodyTest.check(!boat || sRideAte >= 1, "never ate on the way (the right click under test): " + said);
+            ClaudeBodyTest.check(gone >= 25, "the " + (boat ? "boat" : "horse") + " didn't carry him the 27 blocks: " + said);
+            ClaudeBodyTest.check(pace >= (boat ? 3.5 : 4.0), "slower than his ride was (main's pace: boat 3.87 b/s): " + said);
+            ClaudeBodyTest.pass(stage, t, said); return true;
+        }
+        return true;
     }
 
     /** The mock in or out of the player list (out: nobody on, as far as the spawner and his owner lookup can tell). */

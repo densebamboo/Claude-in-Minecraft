@@ -7,9 +7,13 @@ public final class Skills {
     private Skills() {}
 
     /** where: near_you (around Claude), near_them (around the player), looked_at (what the player is looking at). */
-    public record Step(String skill, String target, int count, String where) {
-        public Step(String skill, String target, int count) { this(skill, target, count, "near_you"); }
+    public record Step(String skill, String target, int count, String where, Why why) {
+        public Step(String skill, String target, int count) { this(skill, target, count, "near_you", null); }
+        public Step(String skill, String target, int count, String where) { this(skill, target, count, where, null); }
+        @Override public String toString() { return "Step[skill=" + skill + ", target=" + target + ", count=" + count + ", where=" + where + "]"; }
     }
+    /** What a step was queued for, carried with it: the queue drops the step once that no longer holds (ClaudeLife.staleSteps). A stone axe out of his chest "with nothing to fight with" for a pile, the pile collected and a diamond sword made meanwhile, still walked 70 off through a dark cave at night: rehearsal s1-71d160c0-1 14:01:59-14:03:23, 20 -> 6 HP; stage 2781. */
+    public record Why(String what, java.util.function.Predicate<com.claudemod.entity.ClaudeEntity> holds) {}
     /** Steps to disk and back: their order, the job set aside and their standing rules outlive a restart (ClaudeLife.saveStanding). */
     public static net.minecraft.nbt.ListTag save(java.util.Collection<Step> steps) {
         var l = new net.minecraft.nbt.ListTag();

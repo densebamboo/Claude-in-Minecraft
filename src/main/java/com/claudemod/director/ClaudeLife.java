@@ -86,6 +86,7 @@ public final class ClaudeLife {
         double dist = together ? toThem(g, player) : Double.MAX_VALUE; // (where he believes they are: seen, heard or told)
         if (together) followCaughtUp(g, player, dist); // (with them already: no cutting his way the last few blocks closer)
         timeWaitOver(g);
+        staleSteps(g); // (each tick, working or not: a step whose reason went while he was busy never starts)
         boolean working = g.busy || !g.tasks.isEmpty();
         boolean autoMining = g.lastStep != null && g.lastStep.skill().equals("strip_mine") && g.mineFace != null && g.autoRibs < 6;
         if (working && !g.planning && g.skillQueue.isEmpty() && !g.commandActive && !autoMining && g.tickCount >= g.nextPlanTick && !waitingForAsk(g) && g.tickCount >= g.attempts.counters.getOrDefault("timeWait", 0)) {
@@ -7740,6 +7741,14 @@ public final class ClaudeLife {
         for (Item p : new Item[] {Items.DIAMOND_PICKAXE, Items.IRON_PICKAXE, Items.STONE_PICKAXE}) if (haveFor(g, level, p) > 0) return BuiltInRegistries.ITEM.getKey(p).getPath(); // a pick already made in his chests is taken, never one made first (rehearsal 09:21 12-09: a stone pick in his chest 12 off, "iron_pickaxe first" sent him 180 off for planks, the pile lost; stage 1964)
         return haveFor(g, level, Items.DIAMOND) >= 3 ? "diamond_pickaxe" : haveFor(g, level, Items.IRON_INGOT) >= 3 ? "iron_pickaxe" : "stone_pickaxe"; }
     /** A weapon before the run to his pile, with nothing proper on him: one in his chests fetched (its detour), else a stone sword made, each on a running clock only when it fits in what the clock spares after the way there (Clocks.spare); queued in front of the run, its line returned. Null: in as he is. The dry run of the pile at -288, 36, 49, stage 1871: a pick and cobble on him, no stick, "making a stone sword first" -> collect logs, off for a tree, the eyes despawned 7 blocks from him. */
+    /** pileArm's weapon step is for that pile with nothing proper on him: once the pile is no longer pending there (collected, lost, abandoned) or a proper weapon is on him, the step is no longer his (stage 2781). */
+    static Skills.Why pileArmWhy(ServerLevel level, BlockPos spot) { final BlockPos sp = spot.immutable(); final String dim = level.dimension().location().getPath();
+        return new Skills.Why("a weapon for the run to his pile at " + sp.toShortString() + ", nothing proper on him", g0 -> !com.claudemod.entity.goals.WorkGoal.properWeapon(g0) && com.claudemod.entity.life.DeathLog.of(g0).stream().anyMatch(d -> d.pending() && d.dim.equals(dim) && d.at.equals(sp))); }
+    /** Queued steps whose reason no longer holds (Skills.Why), out of his plan with a line each; the rest stays as it was. */
+    static void staleSteps(ClaudeEntity g) {
+        for (var it = g.skillQueue.iterator(); it.hasNext(); ) { var s0 = it.next(); if (s0.why() == null || s0.why().holds().test(g)) continue; it.remove();
+            ClaudeMod.LOGGER.info("[Claude skill] {} {} out of his plan: it was queued for {}, and that no longer holds; on with {} (ClaudeLife.staleSteps)", s0.skill(), s0.target(), s0.why().what(), g.skillQueue.isEmpty() ? "nothing queued" : g.skillQueue.peekFirst()); }
+    }
     static String pileArm(ClaudeEntity g, ServerLevel level, BlockPos spot, Skills.Step st, int seen) {
         var dn = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath());
         boolean dark = com.claudemod.entity.life.DeathLog.darkCave(level, spot); // (a dark cave spawns its own by day as by night: live 21:16:35 12-12 World 20, "day and nothing there or on record: going as he is" for a pile 33 down a dark cave, the stone axe left in the chest he took his pick from, a skeleton and a creeper on the way in, dead 30 short of it; stage 2317)
@@ -7751,7 +7760,7 @@ public final class ClaudeLife {
             var b = box.get(0); String id = BuiltInRegistries.ITEM.getKey(b.item()).getPath();
             double fetchS = Math.max(0, b.dist() + Math.sqrt(b.pos().distSqr(spot)) - Math.sqrt(g.blockPosition().distSqr(spot))) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("recovery.chest_s", 2); // (its detour off the way there, and the chest opened)
             ClaudeMod.LOGGER.info("[Claude decide] his pile at {}{}: no proper weapon on him, his {} in his chest at {} ~{} s off the way against ~{} s its clock spares: {} (ClaudeLife.pileArm)", spot.toShortString(), dark ? " in a dark cave" : "", id, b.pos().toShortString(), (int) fetchS, spare == Double.MAX_VALUE ? "all" : (int) spare, spare >= fetchS ? "it first" : "no time for it");
-            if (spare >= fetchS) { g.attempts.counters.put("pileArm" + spot.asLong(), g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", id, 1)); return "going back for my things at " + spot.toShortString() + " with nothing to fight with: my " + id.replace('_', ' ') + " out of my chest first"; }
+            if (spare >= fetchS) { g.attempts.counters.put("pileArm" + spot.asLong(), g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", id, 1, "near_you", pileArmWhy(level, spot))); return "going back for my things at " + spot.toShortString() + " with nothing to fight with: my " + id.replace('_', ' ') + " out of my chest first"; }
         }
         if (haveFor(g, level, Items.COBBLESTONE) + haveFor(g, level, Items.COBBLED_DEEPSLATE) < 2) return null; // (nothing to make its blade from)
         boolean quick = g.inventory.count(x -> x.is(Items.STICK) || x.is(ItemTags.PLANKS) || x.is(ItemTags.LOGS)) > 0 && g.inventory.count(x -> x.is(Items.COBBLESTONE) || x.is(Items.COBBLED_DEEPSLATE)) >= 2; // (its handle and head on him: a few seconds at a table; else a trip for them)
@@ -7760,7 +7769,7 @@ public final class ClaudeLife {
         { Integer asked = g.attempts.counters.get("pileArm" + spot.asLong()); if (asked != null && g.tickCount >= asked && g.tickCount - asked < 20 * 300) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: a weapon asked for {} s ago and still none on him: going as he is, with his {} (ClaudeLife.pileArm)", spot.toShortString(), (g.tickCount - asked) / 20, best0); return null; } } // (decided once a run: the same ask again is the loop, stage 2463)
         double swordS = com.claudemod.entity.life.Weights.w(quick ? "recovery.sword_quick_s" : "recovery.pick_s", quick ? 6 : 40);
         if (spare < swordS) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: no proper weapon on him, a stone sword first ~{} s ({}) against ~{} s its clock spares after the way there: going as he is (ClaudeLife.pileArm)", spot.toShortString(), (int) swordS, quick ? "its stick and cobble on him" : "a trip for its stick or cobble", (int) spare); return null; }
-        g.attempts.counters.put("pileArm" + spot.asLong(), g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", "stone_sword", 1));
+        g.attempts.counters.put("pileArm" + spot.asLong(), g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", "stone_sword", 1, "near_you", pileArmWhy(level, spot)));
         ClaudeMod.LOGGER.info("[Claude life] his drops at {}: no proper weapon on him ({} mob(s) seen there{}): stone_sword first (ClaudeLife recover_drops)", spot.toShortString(), seen, dark ? ", a dark cave" : "");
         return "going back for my things at " + spot.toShortString() + " with nothing to fight with: making a stone sword first";
     }

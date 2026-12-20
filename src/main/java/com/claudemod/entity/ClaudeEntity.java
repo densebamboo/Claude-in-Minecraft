@@ -459,10 +459,11 @@ public class ClaudeEntity extends ServerPlayer {
     private void brainTick() {
         resolveOwner();
         unstick();
-        if (owner != null) {
-            if (!mineLoaded) { mineLoaded = true; loadMine(owner); }
-            if (tickCount % 200 == 0) saveMine(owner); // every 10s: where his mine is and its shape survive anything
-            ClaudeLife.tick(this, owner);
+        ServerPlayer them = owner != null ? owner : ClaudeSpawner.alone() ? this : null; // playing alone with nobody on: he is his own "them" (his profile, mine and base kept under his own name)
+        if (them != null) {
+            if (!mineLoaded) { mineLoaded = true; loadMine(them); }
+            if (tickCount % 200 == 0) saveMine(them); // every 10s: where his mine is and its shape survive anything
+            ClaudeLife.tick(this, them);
         }
         // his two ways of being: playing (task queue) or hanging out
         work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)

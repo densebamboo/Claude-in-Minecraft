@@ -66,7 +66,7 @@ public final class ClaudeSpawner {
             if (!(pw instanceof ClaudeEntity cw) || !cw.wonGame) continue;
             ServerPlayer owner = null;
             for (ServerPlayer po : server.getPlayerList().getPlayers()) if (!(po instanceof ClaudeEntity)) { owner = po; break; }
-            if (owner == null) break; // (nobody to play with: the check below logs him off, saved where he was)
+            if (owner == null && !alone()) break; // (nobody to play with: the check below logs him off, saved where he was; playing alone, he logs back in on his own)
             cw.wonGame = false;
             ServerLevel ow = server.overworld();
             BlockPos bed = cw.getRespawnPosition();
@@ -92,17 +92,21 @@ public final class ClaudeSpawner {
             p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             ClaudeMod.LOGGER.info("[Claude] {} made op and set to spectator (claude.hostSpectator)", p.getGameProfile().getName());
         }
-        if (real.isEmpty()) {
+        if (real.isEmpty() && !alone()) {
             // nobody to play with: he logs off too (saved like any player) and comes back with them
             claude.ifPresent(c -> c.connection.disconnect(Component.literal("nobody to play with")));
             return;
         }
         if (claude.isPresent() || dead != null || !Config.ENABLE_SPAWN.get()) return;
+        if (real.isEmpty()) { join(server, null, null); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
         long now = System.currentTimeMillis();
         ServerPlayer first = real.get(0);
         if (now - FIRST_SEEN.computeIfAbsent(first.getUUID(), k -> now) < JOIN_DELAY_MS) return;
         join(server, first, null);
     }
+
+    /** -Dclaude.playAlone=true (a server's JVM arg, off by default): he plays on his own with nobody on: not logged off, joins and respawns with no one, his own "them" (ClaudeEntity.brainTick). */
+    public static boolean alone() { return Boolean.getBoolean("claude.playAlone"); }
 
     /** He died: respawn in a moment (his things stay where he fell, like any player's). */
     public static boolean pendingRespawn(ClaudeEntity c) { return dead == c; }
@@ -117,12 +121,12 @@ public final class ClaudeSpawner {
         ServerPlayer owner = old.getTarget() instanceof ServerPlayer sp && !sp.isRemoved() ? sp
                 : server.getPlayerList().getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).findFirst().orElse(null);
         server.getPlayerList().remove(old); // saves (empty-handed, dead) and takes the body out; no "left the game"
-        if (owner != null) join(server, owner, old);
+        if (owner != null || alone()) join(server, owner, old);
     }
 
     /** Brings Claude into the game near them (or back where he logged off, if that's near them). */
-    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner, ClaudeEntity respawnOf) {
-        ServerLevel level = owner.serverLevel();
+    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner, ClaudeEntity respawnOf) { // (owner null: playing alone, nobody on)
+        ServerLevel level = owner != null ? owner.serverLevel() : server.overworld();
         GameProfile profile = profile();
         ClaudeEntity c = new ClaudeEntity(server, level, profile);
         FakeConnection connection = new FakeConnection();
@@ -142,8 +146,8 @@ public final class ClaudeSpawner {
         boolean nearThem = saved.isPresent() && c.level() == level; // his save says where he is: he logs in there, like any player (the summon command exists for the rest)
         ClaudeMod.LOGGER.info("[Claude] join: his player data {}{}, {} (ClaudeSpawner.join)", saved.isPresent() ? "found, at " + c.blockPosition().toShortString() : "not found", savedIn != null ? " in " + savedIn.dimension().location() : "", respawnOf != null ? "a respawn" : nearThem ? "logging in there" : "placing him");
         if (!nearThem && respawnOf == null && !testing) { // no player data to log in at: where he last stood, from his own record (every 10 s), if that spot's still a safe stand (live World 15: three restarts put him beside them, once out of his mine at y 20)
-            var last = lastSpot(server, owner);
-            if (last != null) { ServerLevel ll = (ServerLevel) last[0]; BlockPos lp = (BlockPos) last[1]; if (ll != level) { c.setServerLevel(ll); level = ll; } c.moveTo(lp.getX() + 0.5, lp.getY(), lp.getZ() + 0.5, owner.getYRot(), 0); nearThem = true; ClaudeMod.LOGGER.info("[Claude] join: back where he last stood, {} in {} (his own record) (ClaudeSpawner.join)", lp.toShortString(), ll.dimension().location()); }
+            var last = lastSpot(server, owner != null ? owner : c); // (alone: his own record, kept under his own name)
+            if (last != null) { ServerLevel ll = (ServerLevel) last[0]; BlockPos lp = (BlockPos) last[1]; if (ll != level) { c.setServerLevel(ll); level = ll; } c.moveTo(lp.getX() + 0.5, lp.getY(), lp.getZ() + 0.5, owner != null ? owner.getYRot() : 0, 0); nearThem = true; ClaudeMod.LOGGER.info("[Claude] join: back where he last stood, {} in {} (his own record) (ClaudeSpawner.join)", lp.toShortString(), ll.dimension().location()); }
         }
         if (!nearThem) {
             BlockPos spot = null;
@@ -158,12 +162,12 @@ public final class ClaudeSpawner {
                 BlockPos ws = level.getSharedSpawnPos();
                 spot = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ws);
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude] no bed: respawning at the world spawn {}", spot.toShortString());
-            } else if (respawnOf != null) { // (the test box: back beside the mock player, or every stage after a death runs with him at the world spawn)
+            } else if (respawnOf != null && owner != null) { // (the test box: back beside the mock player, or every stage after a death runs with him at the world spawn)
                 spot = ClaudeLife.spotNear(level, owner, 4, 9);
             }
-            if (spot == null) spot = ClaudeLife.spotNear(level, owner, 4, 9);
-            if (spot == null) spot = owner.blockPosition();
-            c.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, owner.getYRot() + 180, 0);
+            if (spot == null && owner != null) spot = ClaudeLife.spotNear(level, owner, 4, 9);
+            if (spot == null) spot = owner != null ? owner.blockPosition() : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getSharedSpawnPos()); // (alone with no record: the world spawn, like any new player)
+            c.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, owner != null ? owner.getYRot() + 180 : 0, 0);
         }
         if (respawnOf != null) {
             c.copyBrainFrom(respawnOf);
@@ -172,7 +176,7 @@ public final class ClaudeSpawner {
             c.deathTime = 0;
             c.getFoodData().setFoodLevel(20);
             c.getFoodData().setSaturation(5.0f);
-        } else if (saved.isEmpty()) {
+        } else if (saved.isEmpty() && owner != null) {
             migrateOldInventory(c, owner);
         }
         if (c.isDeadOrDying()) c.setHealth(c.getMaxHealth()); // logged off dead: back on his feet
@@ -184,10 +188,10 @@ public final class ClaudeSpawner {
             list.broadcastSystemMessage(Component.translatable("multiplayer.player.joined", c.getDisplayName()).withStyle(ChatFormatting.YELLOW), false);
         }
         c.setTarget(owner);
-        if (respawnOf == null) c.greetAt = 60; // a few seconds after joining: hi, what do you want to do?
-        PlayerProfile.setClaude(owner, c.getUUID());
+        if (respawnOf == null && owner != null) c.greetAt = 60; // a few seconds after joining: hi, what do you want to do? (alone: nobody to greet)
+        if (owner != null) PlayerProfile.setClaude(owner, c.getUUID());
         ClaudeMod.LOGGER.info("[Claude] {} near {} at {}", respawnOf == null ? "joined" : "respawned",
-                owner.getGameProfile().getName(), c.blockPosition().toShortString());
+                owner != null ? owner.getGameProfile().getName() : "nobody (playing alone)", c.blockPosition().toShortString());
         return c;
     }
 

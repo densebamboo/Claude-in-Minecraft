@@ -1841,6 +1841,7 @@ public final class ClaudeLife {
 
     /** Following by default: no request, no open-ended job, and they haven't told him to do his own thing. */
     private static boolean waitingForAsk(ClaudeEntity g) {
+        if (g.getTarget() == null && com.claudemod.entity.ClaudeSpawner.alone()) return false; // playing alone with nobody on: no one to wait on or hang about, his own work
         boolean wait = (g.playerGoal == null || g.playerGoal.isBlank()) && g.prefs.get("ongoing_job") == null
                 && !"no".equals(g.pref("stay_close", "yes"));
         if (wait && stopHeld(g)) { // they said stop: that asks nothing about them, so no hanging about them (follow, the walk back, "where are you?")

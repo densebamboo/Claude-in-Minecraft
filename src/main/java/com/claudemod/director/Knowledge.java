@@ -261,11 +261,17 @@ public final class Knowledge {
     private static List<Trade> trades; private static Map<String, String> jobBlocks = Map.of();
     private static final String[] RANKS = {"", "novice", "apprentice", "journeyman", "expert", "master"};
     /** Every trade the game's villagers can offer and each trade's job block, read off the game's own tables once (another mod's with them). An offer is drawn from each listing as a villager draws it; the map sellers are left out (drawing one searches the world for its structure). */
+    /** True while this thread reads the trade tables: a map seller's draw then searches nothing (MapSearchMixin). Thread-local and set only in trades()' try/finally, so a throw can't leave every cartographer's and loot map's search off. */
+    public static boolean readingTrades() { return READING.get(); }
+    private static final ThreadLocal<Boolean> READING = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    /** Map searches a trade draw asked for and was spared (MapSearchMixin): what reading the tables would have searched. */
+    public static int mapSearchesKept;
     private static List<Trade> trades(ServerLevel level) {
         if (trades != null) return trades;
         List<Trade> out = new ArrayList<>(); Map<String, String> jobs = new HashMap<>();
         var trader = EntityType.VILLAGER.create(level); var rnd = net.minecraft.util.RandomSource.create(7L);
         var pois = BuiltInRegistries.POINT_OF_INTEREST_TYPE.holders().toList();
+        READING.set(Boolean.TRUE); try { // (drawing an offer to read it: no map's structure searched; rr-audit 05:11 12-20, a villager pack's explorer map hung the server 18 min)
         for (var e : net.minecraft.world.entity.npc.VillagerTrades.TRADES.entrySet()) {
             String who = id(BuiltInRegistries.VILLAGER_PROFESSION.getKey(e.getKey()));
             List<String> blocks = new ArrayList<>();
@@ -276,6 +282,7 @@ public final class Knowledge {
                 try { var offer = listing.getOffer(trader, rnd); if (offer != null) out.add(new Trade(who, lv.getIntKey(), offer.getResult(), offer.getBaseCostA(), offer.getCostB())); } catch (RuntimeException ex) { /* a listing that needs more than a villager to draw: left out */ }
             }
         }
+        } finally { READING.set(Boolean.FALSE); }
         if (trader != null) trader.discard();
         out.sort(java.util.Comparator.comparingInt(Trade::rank)); // (the trades a fresh villager has first)
         jobBlocks = jobs; trades = out;

@@ -4,7 +4,8 @@
   "package": "com.claudemod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "BoatMixin"
+    "BoatMixin",
+    "MapSearchMixin"
   ],
   "client": [
     "ClaudeSkinMixin"

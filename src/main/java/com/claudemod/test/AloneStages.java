@@ -15,6 +15,7 @@ final class AloneStages {
         switch (stage[0]) {
             case 2900: return st2900(stage, t, c, h, level, mock);
             case 2901: return st2901(stage, t, c, h, level, mock);
+            case 2902: return st2902(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -90,6 +91,58 @@ final class AloneStages {
             ClaudeBodyTest.pass(stage, t, "off the protected canopy without a dig: " + said); return true;
         }
         return true;
+    }
+
+    /**
+     * Stage 2902 (rr-audit 05:11 12-20): his first card lookup read every villager listing's offer (Knowledge.trades), and a villager
+     * pack's explorer map trade (villagerapi's ExplorationMapFunction) searched for an ocean monument 100 chunks round: the server thread
+     * hung 18 min. A probe listing at the cartographer's first rank calls findNearestMapStructure where nothing was checked yet; the
+     * game's structure checks are counted round it. Red on main: the search runs. Green: no search, the card still lists the trade (a
+     * map for 13 emeralds), and the search is back on after the read, a read that throws out included.
+     */
+    private static boolean st2902(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] != 10) return true;
+        var lvls = net.minecraft.world.entity.npc.VillagerTrades.TRADES.get(net.minecraft.world.entity.npc.VillagerProfession.CARTOGRAPHER);
+        var old = lvls.get(1);
+        int[] calls = {0}; long[] checked = {-1}; int kept0 = kept();
+        net.minecraft.world.entity.npc.VillagerTrades.ItemListing probe = (trader, rnd) -> {
+            calls[0]++; long before = structureChecks(level);
+            level.findNearestMapStructure(net.minecraft.tags.StructureTags.ON_OCEAN_EXPLORER_MAPS, new BlockPos(21_000_000 + 512 * calls[0], 64, 21_000_000), 1, true);
+            checked[0] = structureChecks(level) - before;
+            return new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.EMERALD, 13), new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.MAP), 12, 5, 0.2f);
+        };
+        String sells; boolean offAfter, threw = false, offAfterThrow;
+        try {
+            lvls.put(1, with(old, probe)); resetTrades();
+            sells = com.claudemod.director.Knowledge.tradesOf(level, net.minecraft.world.item.Items.MAP);
+            offAfter = !reading();
+            lvls.put(1, with(old, (tr, r) -> { throw new AssertionError("a listing that throws out of the read (stage 2902)"); })); resetTrades();
+            try { com.claudemod.director.Knowledge.tradesOf(level, net.minecraft.world.item.Items.MAP); } catch (AssertionError e) { threw = true; }
+            offAfterThrow = !reading();
+        } finally { lvls.put(1, old); resetTrades(); }
+        int keptNow = kept() - kept0;
+        String said = "probe drawn " + calls[0] + "x, its map search kept off " + keptNow + "x (structure checks during it " + checked[0] + "; the game-test world makes no structures, so the search itself is null at once either way: the live search is rr-audit's 05:11 stack), the search off after the read " + offAfter + ", after a read that threw (" + threw + ") " + offAfterThrow + "; the card: " + sells;
+        ClaudeBodyTest.check(calls[0] >= 1, "the probe listing was never drawn: " + said);
+        ClaudeBodyTest.check(keptNow >= calls[0] && kept0 >= 0, "reading the trade tables let a map's structure search through to the world: " + said);
+        ClaudeBodyTest.check(sells.contains("1 map for 13 emerald"), "the card doesn't list the map trade (true knowledge: a cartographer sells maps): " + said);
+        ClaudeBodyTest.check(offAfter && threw && offAfterThrow, "the map search not back on after reading the tables: " + said);
+        ClaudeBodyTest.pass(stage, t, "the trade tables read with no map search: " + said); return true;
+    }
+    private static net.minecraft.world.entity.npc.VillagerTrades.ItemListing[] with(net.minecraft.world.entity.npc.VillagerTrades.ItemListing[] a, net.minecraft.world.entity.npc.VillagerTrades.ItemListing l) { var b = java.util.Arrays.copyOf(a, a.length + 1); b[a.length] = l; return b; }
+    private static int kept() { try { return com.claudemod.director.Knowledge.class.getField("mapSearchesKept").getInt(null); } catch (ReflectiveOperationException e) { return -1000; } } // (main keeps nothing off)
+    private static void resetTrades() { try { var f = com.claudemod.director.Knowledge.class.getDeclaredField("trades"); f.setAccessible(true); f.set(null, null); } catch (ReflectiveOperationException e) { throw new IllegalStateException("Knowledge.trades", e); } }
+    private static boolean reading() { try { return (Boolean) com.claudemod.director.Knowledge.class.getMethod("readingTrades").invoke(null); } catch (ReflectiveOperationException e) { return false; } } // (main has none: never on)
+    /** The game's structure checks so far (StructureCheck's per-structure chunk answers): a search adds the chunks it looks at. */
+    private static long structureChecks(ServerLevel level) {
+        try {
+            var sm = level.structureManager(); java.lang.reflect.Field cf = null;
+            for (var f : sm.getClass().getDeclaredFields()) if (f.getType() == net.minecraft.world.level.levelgen.structure.StructureCheck.class) cf = f;
+            cf.setAccessible(true); Object check = cf.get(sm); long n = 0;
+            for (var f : check.getClass().getDeclaredFields()) { if (!java.util.Map.class.isAssignableFrom(f.getType())) continue; f.setAccessible(true);
+                for (Object v : ((java.util.Map<?, ?>) f.get(check)).values()) if (v instanceof it.unimi.dsi.fastutil.longs.Long2BooleanMap m) n += m.size(); }
+            return n;
+        } catch (ReflectiveOperationException | RuntimeException e) { throw new IllegalStateException("the structure checks", e); }
     }
 
     /** The mock in or out of the player list (out: nobody on, as far as the spawner and his owner lookup can tell). */

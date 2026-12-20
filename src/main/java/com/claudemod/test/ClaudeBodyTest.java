@@ -11457,7 +11457,7 @@ public final class ClaudeBodyTest {
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
             case 2640: return PathStages.run(stage, t, c, h, level, mock);
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
-            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: case 2738: case 2739: case 2740: case 2744: case 2745: case 2747: case 2748: case 2749: case 2751: case 2752: case 2753: case 2754: case 2761: case 2762: case 2767: return PathStages.run(stage, t, c, h, level, mock);
+            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: case 2738: case 2739: case 2740: case 2744: case 2745: case 2747: case 2748: case 2749: case 2751: case 2752: case 2753: case 2754: case 2761: case 2762: case 2767: case 2768: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);
@@ -31749,7 +31749,7 @@ public final class ClaudeBodyTest {
         "###.###|#~###.#|##~####|#.#####|...####|...###.|#######",
         "###.###|###.###|#.#.###|#.#.###|.......|.......|###.###"};
     private static boolean st1011(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) { // D2D death 386 (live 17:04:19-31 World 17, -96,13,-22): drowning, the swim-up reflex 3 cells from the air shaft at -96,14,-25; HEALTH FALLING queued a dug way to the air at -96,16,-22 and the reflex stood aside a flat 10 s; the dig went round to a view cell, a 31-block shore swim took over, 14 -> 0
-        if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); st1011T = -1; st1011Min = 99; level.setDayTime(6000); flatBox(h); }
+        if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.TempLedger.reset(c); /* (the last stage's blocks of his booked in this box: his "builds" here, never dug; 1261 after 1011 had no dug way) */ c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); st1011T = -1; st1011Min = 99; level.setDayTime(6000); flatBox(h); }
         if (t[0] == 10) {
             for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.BREAD, 8));

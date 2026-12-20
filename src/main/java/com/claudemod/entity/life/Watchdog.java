@@ -67,6 +67,8 @@ public final class Watchdog {
         final Map<String, String> what = new HashMap<>();    // action key -> what failed and how, from its trip
         final java.util.Set<String> told = new java.util.HashSet<>();
         int airRouteTick = -100000; float airRouteDig;                          // when drowningOut queued a dug way to air (the swim-up reflex stands aside for 10 s)
+        java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> faceDug = new java.util.LinkedHashMap<>(); java.util.Map<BlockPos, Integer> faceDugAt = new java.util.HashMap<>(); // the land's face he opened while drowning (the escape's cut or the reflex's dig for air): its fill, put back once he's breathing and safe, whatever became of the way that dug it
+        int droppedSaid = -100000; java.util.Set<Task> airRouteBefore; java.util.List<Task> airRouteDropped = new java.util.ArrayList<>(); // his queue as it stood before the dug way; the way's own steps dropped at a hand-back (never run after it)
         java.util.List<Task> airRouteSteps; double airRouteWet = 1, airRouteHave, airRoutePriced, airRouteRem0; // the dug way's own steps as queued: what is left of them is priced against his air each tick, its digs at the pace it was priced at
         BlockPos airRouteTo, airRouteAim; double airRouteD, airRouteBest; int airRouteBestTick; // its air cell, his eyes' distance to it then, the nearest since and when
         boolean airRouteShort; // the way can't finish before his air and health run out: getting nearer buys it no time from the reflex
@@ -678,6 +680,7 @@ public final class Watchdog {
     public static void placedOwn(ClaudeEntity g, BlockPos p) { St s = st(g); s.placedN++; if (s.placedAt.size() > 256) s.placedAt.clear(); s.placedAt.put(p.immutable(), new int[] {now(g), s.broken, items(g), s.made}); }
     /** He broke a block (the break event, before the drop): his own placement undone with nothing done (PLACE_BREAK); a tool block by hand or with the wrong tool (BARE_HANDS). */
     public static void brokeOwn(ClaudeEntity g, BlockPos p, net.minecraft.world.level.block.state.BlockState st) {
+        if (g.isInWater() && (airRoute(g) || g.getAirSupply() < 120) && g.level() instanceof ServerLevel fl) { var ff = com.claudemod.entity.nav.ActionPath.faceFill(fl, p); if (ff != null) { St f0 = st(g); if (f0.faceDug.putIfAbsent(p.immutable(), ff) == null) { f0.faceDugAt.put(p.immutable(), now(g)); ClaudeMod.LOGGER.info("[Claude watchdog] the land's face at {} opened while drowning: booked to go back ({}) once he's breathing and safe (Watchdog.brokeOwn)", p.toShortString(), ff.getBlock().getName().getString()); } } } // (a hole he leaves is litter: the escape's put-back went with its dropped steps, the reflex's own dig for air had none; stage 2762 in a batch)
         if (!on()) return;
         St s = st(g);
         int[] pl = s.placedAt.remove(p);
@@ -801,6 +804,7 @@ public final class Watchdog {
         lineIncidents(g);
         if (now(g) % 20 == 0) { furnaceLeft(g); idle(g, st(g)); stuck(g, st(g)); standstill(g, st(g)); wastedTrip(g, st(g)); furnaceWait(g, st(g)); idleFurnaces(g); }
         pace(g, st(g)); walkLedger(g, st(g));
+        if (now(g) % 20 == 7 && !st(g).faceDug.isEmpty()) faceBack(g, st(g));
         dragAndWater(g, st(g));
         St s = st(g);
         // 1. a move no planned move made: more than 3 blocks in one tick (a knock, a fall through, an unlogged teleport)
@@ -852,10 +856,10 @@ public final class Watchdog {
         if (d < s.airRouteBest - 0.3) { s.airRouteBest = d; if (!s.airRouteShort) s.airRouteBestTick = now(g); } // (one that can't finish: a creep 0.4 nearer kept the reflex off 13 ticks more, 44 against main's 31, stage 1261)
         { float dig = g.digProgressNow(), rate = dig - s.airRouteDig; if (!s.airRouteShort && rate > 0.001f && (1 - dig) / rate <= Math.max(Weights.w("drown.air_route_stall_ticks", 30), g.getAirSupply())) s.airRouteBestTick = now(g); s.airRouteDig = dig; } /* (one that can't finish keeps its 31 ticks however its digs go, as its creeps do: three digs reset the clock and it held the reflex off 60 ticks, stage 1011 after 2767) */ // a block of the way coming out before his air does is progress: under water a dig runs 5x slow and outlasted the 30 ticks, the way dropped mid-dig (stage 1655); one that outlasts his air is not (stage 1011: 140 ticks floating at air 0, the swim 3 cells)
         if (!s.airRouteShort && s.airRouteSteps != null) { double rem = remainingS(g, s.airRouteSteps, s.airRouteWet) * s.airRoutePriced / Math.max(0.1, s.airRouteRem0), left = Math.min(Math.max(0, g.getAirSupply()) / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0, s.airRouteHave - (now(g) - s.airRouteTick) / 20.0); /* (left: his air and health as the way was priced, less the time it has run; a stall spends it a second a second) */ // (by pace, not by any movement: a way that could finish, the steps left priced against his air and health now; 4.7 s against 5.0 had no room for a stall, a creep reset its clock and it held the reflex off 58 ticks at air 0, stage 1011 after 2767)
-            if (rem > left + 0.25) { s.airRouteTick = -100000; s.airFailed.put(s.airRouteTo, now(g)); ClaudeMod.LOGGER.info("[Claude watchdog] the dug way to air at {} has fallen behind: ~{} s of it left against ~{} s of air and health: the swim-up reflex takes back over (Watchdog.airRoute)", s.airRouteTo.toShortString(), String.format("%.1f", rem), String.format("%.1f", left)); return false; } }
+            if (rem > left + 0.25) { s.airRouteTick = -100000; s.airFailed.put(s.airRouteTo, now(g)); dropWay(g, s); ClaudeMod.LOGGER.info("[Claude watchdog] the dug way to air at {} has fallen behind: ~{} s of it left against ~{} s of air and health: the swim-up reflex takes back over (Watchdog.airRoute)", s.airRouteTo.toShortString(), String.format("%.1f", rem), String.format("%.1f", left)); return false; } }
         boolean further = d > s.airRouteD + 1.5, stalled = now(g) - s.airRouteBestTick > Weights.w("drown.air_route_stall_ticks", 30);
         if (!further && !stalled) return true;
-        s.airRouteTick = -100000; s.airFailed.put(s.airRouteTo, now(g)); // (the next dug way goes somewhere else: the same cell, planned again from the same spot, was the same stalled way, 9 times till he drowned, stage 1806)
+        s.airRouteTick = -100000; s.airFailed.put(s.airRouteTo, now(g)); dropWay(g, s); // (the next dug way goes somewhere else: the same cell, planned again from the same spot, was the same stalled way, 9 times till he drowned, stage 1806)
         ClaudeMod.LOGGER.info("[Claude watchdog] the dug way to air at {} {}: the swim-up reflex takes back over (Watchdog.airRoute)", s.airRouteTo.toShortString(), further ? "has him further from it than it started" : "got him no nearer in " + (now(g) - s.airRouteBestTick) + " ticks");
         return false; // (only while it gets him nearer: live 17:04:19 11-07 its dig went round to a view cell, he stood 3 s, a 31-block shore swim took over, 14 -> 0, the air 3 cells off; stage 1011)
     }
@@ -889,15 +893,15 @@ public final class Watchdog {
             ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {}: dug ways to air priced {} against ~{} s of air and health: {} (Watchdog.dugWayToAir)", me.toShortString(), said, String.format("%.1f", have), pick == null || pickS > 1e6 ? "none" : pick.toShortString() + (pickS > have ? ", the quickest, though it can't finish in time" : ""));
             if (pick == null || pickS > 1e6) return false;
             { BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); com.claudemod.entity.nav.ActionPath.digDear = DIG_DEAR; // (a second look at the pick: the way with fewest digs, often a swim most of the way, priced in seconds against the planner's first; the planner's own costs took a 5-dig stair, 10.5 s, over a 1-dig swim of 7.2 s, out at 9.7 s and 4 HP down, stage 2762)
-              try { var dp = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, pick, 1.0, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount); double ds = dp == null || dp.digs() == 0 ? Double.MAX_VALUE : pricedS(g, lv, feet, dp);
+              try { var dp = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, pick, 1.0, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount); double ds = dp == null || dp.digs() + dp.puts() == 0 ? Double.MAX_VALUE : pricedS(g, lv, feet, dp); /* (no digs but blocks put, a tower up a shaft, is no swim of the reflex's: a way of his own, priced; stage 2762 after the water tower move) */
                 if (ds < pickS - 0.25) { ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {}: the way to {} with fewest digs ({} dug, {} moves) ~{} s against ~{} s: that one (Watchdog.dugWayToAir)", me.toShortString(), pick.toShortString(), dp.digs(), dp.acts().size() - dp.digs(), String.format("%.1f", ds), String.format("%.1f", pickS)); PLANS.put(pick.immutable(), dp); pickS = ds; }
               } finally { com.claudemod.entity.nav.ActionPath.digDear = 1; } }
             best = pick; st(g).airRouteShort = pickS > have; st(g).airRoutePriced = pickS;
         }
-        java.util.Set<Task> before = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()); before.addAll(g.tasks);
+        java.util.Set<Task> before = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()); before.addAll(g.tasks); if (g.currentTask != null) before.add(g.currentTask);
         boolean planned = com.claudemod.director.ClaudeLife.escapeStuck(g, lv, new Task.GoTo(best, 0.5), PLANS.get(best));
         java.util.List<Task> steps = new java.util.ArrayList<>(); for (Task q : g.tasks) if (!before.contains(q)) steps.add(q);
-        if (planned) { St s0 = st(g); s0.airRouteTick = now(g); s0.airRouteTo = best; s0.airRouteAim = firstBreath(lv, PLANS.get(best), best); s0.airRouteSteps = steps; s0.airRouteHave = g.getAirSupply() / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0; { BlockPos ft = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); s0.airRouteWet = (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 5 : 1) * (g.onGround() || !lv.getBlockState(ft.below()).getCollisionShape(lv, ft.below()).isEmpty() ? 1 : 5); } s0.airRouteRem0 = remainingS(g, steps, s0.airRouteWet); /* (the steps' own price at the start: what is left of them is scaled to the plan's seconds, the units the way was priced and chosen in) */ s0.airRouteD = s0.airRouteBest = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(s0.airRouteAim)); s0.airRouteBestTick = now(g); }
+        if (planned) { St s0 = st(g); s0.airRouteTick = now(g); s0.airRouteTo = best; s0.airRouteAim = firstBreath(lv, PLANS.get(best), best); s0.airRouteSteps = steps; s0.airRouteBefore = before; s0.airRouteDropped.clear(); s0.airRouteHave = g.getAirSupply() / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0; { BlockPos ft = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); s0.airRouteWet = (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 5 : 1) * (g.onGround() || !lv.getBlockState(ft.below()).getCollisionShape(lv, ft.below()).isEmpty() ? 1 : 5); } s0.airRouteRem0 = remainingS(g, steps, s0.airRouteWet); /* (the steps' own price at the start: what is left of them is scaled to the plan's seconds, the units the way was priced and chosen in) */ s0.airRouteD = s0.airRouteBest = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(s0.airRouteAim)); s0.airRouteBestTick = now(g); }
         ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {} {}: {} air at {} (Watchdog.drowningOut)", me.toShortString(), why, planned ? "a dug way to the" : "no way found to the", best.toShortString());
         return planned;
     }
@@ -914,13 +918,41 @@ public final class Watchdog {
             else if (q instanceof Task.Place) t += 0.25; }
         return t;
     }
+    /** A dug way handed back to the reflex: every step queued since it began goes (its legs, its digs, the ones queued in their way, its put-backs: the face it opened is booked apart, faceDug). Left queued they ran after the hand-back, a dig refused as "open water up top" and the face back past 15 s (stage 2762 in a batch); the flooded fissure's loop was the same family, queued Breaks of a dropped way diving him again. */
+    private static void dropWay(ClaudeEntity g, St s) {
+        if (s.airRouteBefore == null) return; java.util.Set<Task> keep = s.airRouteBefore; int n = 0;
+        for (var it = g.tasks.iterator(); it.hasNext(); ) { Task q = it.next(); if (!keep.contains(q)) { it.remove(); s.airRouteDropped.add(q); n++; } }
+        if (g.currentTask != null && !keep.contains(g.currentTask)) { s.airRouteDropped.add(g.currentTask); com.claudemod.director.ClaudeLife.dropCurrent(g); n++; }
+        s.airRouteBefore = null; s.airRouteSteps = null;
+        if (n > 0) ClaudeMod.LOGGER.info("[Claude watchdog] the dug way handed back: its {} leftover step(s) dropped, never run after it (Watchdog.dropWay)", n);
+    }
+    /** A step of the dug way dropped at its last hand-back (his queue refuses it: nothing queues it again). */
+    public static boolean droppedStep(ClaudeEntity g, Task t) { St s = ST.get(g.getUUID()); if (s == null || s.airRouteDropped.isEmpty()) return false; for (Task q : s.airRouteDropped) if (q == t) { if (now(g) - s.droppedSaid > 20) { s.droppedSaid = now(g); ClaudeMod.LOGGER.info("[Claude watchdog] {} was a step of the dug way handed back: not queued again (Watchdog.droppedStep)", t); } return true; } return false; }
+    /** Tests: a step of a dug way dropped at its hand-back is running or queued again. */
+    public static boolean droppedRunningForTest(ClaudeEntity g) { St s = ST.get(g.getUUID()); if (s == null) return false; for (Task q : s.airRouteDropped) if (g.currentTask == q || g.tasks.stream().anyMatch(x -> x == q)) return true; return false; }
+    /** The land's face he opened while drowning, put back once he's breathing and safe: out of the water on a full breath, no dug way running, health 6 or more, no hostile he knows of within 8. Each open cell a Place at the head of his queue (its own ground if he has it, else rock or dirt he carries); filled ones leave the book, so do ones 5 min old or 32 off. */
+    private static void faceBack(ClaudeEntity g, St s) {
+        if (!(g.level() instanceof ServerLevel lv)) return;
+        s.faceDug.keySet().removeIf(q -> { Integer at = s.faceDugAt.get(q); boolean gone = !lv.isLoaded(q) || !lv.getBlockState(q).canBeReplaced() || at == null || now(g) - at > 20 * 300 || now(g) < at || q.distSqr(g.blockPosition()) > 32 * 32; if (gone) s.faceDugAt.remove(q); return gone; });
+        if (s.faceDug.isEmpty() || g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || g.getAirSupply() < g.getMaxAirSupply() || airRoute(g) || g.getHealth() < 6) return;
+        if (!Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(8), m -> m.isAlive()).isEmpty()) return;
+        int n = 0; for (var e : s.faceDug.entrySet()) { BlockPos q = e.getKey();
+            if (g.attempts.skipped(Attempts.Kind.PLACE, q, g.tickCount, 20 * 60)) continue;
+            BlockPos off = null; if (Math.abs(g.getX() - (q.getX() + 0.5)) < 0.8 && Math.abs(g.getZ() - (q.getZ() + 0.5)) < 0.8 && g.getY() < q.getY() + 1) { for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos n0 = q.relative(d); if (!lv.getBlockState(n0).getCollisionShape(lv, n0).isEmpty() && lv.getBlockState(n0.above()).getCollisionShape(lv, n0.above()).isEmpty() && lv.getFluidState(n0.above()).isEmpty() && lv.getBlockState(n0.above(2)).getCollisionShape(lv, n0.above(2)).isEmpty()) { off = n0.above(); break; } } if (off == null) continue; } // (in it or in the hole under it, as the reflex left him after digging up through it: out onto the ground beside it first, like a player; the place itself won't put a block where he stands, "out of the hole first", and asked again each second it looped)
+            final BlockPos offF = off; boolean going = offF != null && (g.currentTask instanceof Task.GoTo cg && cg.pos().equals(offF) || g.tasks.stream().anyMatch(x -> x instanceof Task.GoTo xg && xg.pos().equals(offF))); if (going) continue;
+            boolean queued = g.currentTask instanceof Task.Place cp && cp.pos().equals(q) || g.tasks.stream().anyMatch(x -> x instanceof Task.Place xp && xp.pos().equals(q)); if (queued) continue;
+            var want = e.getValue(); final net.minecraft.world.item.Item own = want.getBlock().asItem(); net.minecraft.world.item.Item item = own;
+            if (g.inventory.count(x -> x.is(own)) == 0) { item = null; for (var alt : new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.COBBLESTONE, net.minecraft.world.item.Items.COBBLED_DEEPSLATE, net.minecraft.world.item.Items.DIRT, net.minecraft.world.item.Items.NETHERRACK}) if (g.inventory.count(x -> x.is(alt)) > 0) { item = alt; break; } if (item == null) continue; want = ((net.minecraft.world.item.BlockItem) item).getBlock().defaultBlockState(); }
+            g.tasks.addFirst(new Task.Place(q, item, null, want)); if (off != null) g.tasks.addFirst(new Task.GoTo(off, 0.6)); n++; }
+        if (n > 0) ClaudeMod.LOGGER.info("[Claude watchdog] breathing and safe: {} cell(s) of the land's face he opened while drowning put back (Watchdog.faceBack)", n);
+    }
     private static final double DIG_DEAR = 5; // (digs priced 5 times over: the way with fewest of them)
-    private static final double DEAR_S = 20; // (seconds on a swum cell: more than any dig he'd choose, so the dug way shows where there is one)
+    private static final double DEAR_S = 200; // (on a swum cell: more than any dig he'd choose, so the dug way shows where there is one; 20 was under one stone dig afloat with his eyes under water as now priced, 25x, and the dear plan swam on, no dug way, stage 1261 after 1011)
     static double airWayS(ClaudeEntity g, ServerLevel lv, BlockPos to) {
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         var plan = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, to, 1.0, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount);
         if (plan == null) return Double.MAX_VALUE;
-        if (plan.digs() == 0) { // (nothing to dig: a swim, the swim-up reflex's own, with its swim pose and its breath; run as the dug way's walks at no air it got him no nearer, stage 1011) ... only when it is one: through water, to the air the reflex swims for
+        if (plan.digs() + plan.puts() == 0) { // (nothing to dig or put: a swim, the swim-up reflex's own, with its swim pose and its breath; run as the dug way's walks at no air it got him no nearer, stage 1011) ... only when it is one: through water, to the air the reflex swims for
             boolean wetWay = false; BlockPos end = feet; for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk wk) { end = wk.feet(); if (!lv.getFluidState(wk.feet()).isEmpty() || !lv.getFluidState(wk.feet().above()).isEmpty()) wetWay = true; }
             if (wetWay) { BlockPos aim = g.work.breathSwimAim(); if (aim != null && (aim.closerThan(to, 2) || aim.closerThan(end, 2))) return Double.NaN; // (the reflex's own swim there)
                 if (com.claudemod.entity.nav.ActionPath.swimDear > 0) return Double.NaN; // (the water dear and still no dig: only a swim)

@@ -46,6 +46,7 @@ final class AloneStages {
         ClaudeSpawner.testing = true; if (sWas == null) System.clearProperty("claude.playAlone"); else System.setProperty("claude.playAlone", sWas);
         mock[0].teleportTo(level, sBack.x, sBack.y, sBack.z, 0f, 0f); listed(level, mock[0], true); c.setTarget(mock[0]);
         c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        { var tx = ClaudeSpawner.profile().getProperties().get("textures"); ClaudeBodyTest.check(!tx.isEmpty() && tx.iterator().next().hasSignature(), "his profile carries no signed skin (clients without the mod see Steve/Alex on a server): " + tx); }
         ClaudeBodyTest.check("[]".equals(sOn), "the stage's own premise: players still on as the spawner sees them " + sOn);
         ClaudeBodyTest.check(in, "logged off with nobody on (playing alone): " + what);
         ClaudeBodyTest.check(worked, "in, but his own life gave him nothing to do with nobody on: " + what);

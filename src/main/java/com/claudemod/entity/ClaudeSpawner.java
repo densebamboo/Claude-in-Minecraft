@@ -50,8 +50,13 @@ public final class ClaudeSpawner {
 
     /** The same profile every time, so his player data (inventory, position) carries over between sessions. */
     public static GameProfile profile() {
-        return new GameProfile(UUIDUtil.createOfflinePlayerUUID(ClaudeEntity.NAME), ClaudeEntity.NAME);
+        GameProfile p = new GameProfile(UUIDUtil.createOfflinePlayerUUID(ClaudeEntity.NAME), ClaudeEntity.NAME);
+        p.getProperties().put("textures", new com.mojang.authlib.properties.Property("textures", SKIN_VALUE, SKIN_SIGNATURE)); // his skin for any client, the mod or not (a client with the mod draws its HD skin over it: ClaudeSkinMixin)
+        return p;
     }
+    /** His skin as a Mojang-signed texture (the 64x64 of his skin, MineSkin unlisted, 12-20): public data, every vanilla client checks the signature and draws it. */
+    static final String SKIN_VALUE = "ewogICJ0aW1lc3RhbXAiIDogMTc5Nzc5Mzg1ODkxNywKICAicHJvZmlsZUlkIiA6ICJiODNhOGQ3NzNlMGU0MmQ2YmM1OGRlZjNiZGYxY2U1NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJTYXNzc3VoZnJhc3MiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYjEyM2RiNTI2NDE3NGU3MGE3NWNhNzNmNGYwNjMwOWYxZTNjMWU5ODdiMzAyZTNjMDczNTc5ODVhYTA4NWYwIgogICAgfQogIH0KfQ==";
+    static final String SKIN_SIGNATURE = "jy0R1z4ghXx2BEBCswJiH6O1VsmeSxrixRX9vP+HR1G7syfx2/Emm93KZG7CBOo5MFxdM/KPmz6aG1JN8ju8lNpk6puygHJRa3Fe6zIIPYgKbeFWHLxec8vvlRHn/OQ8L1J64mv3bD0arYc1/0ws2gKKjjZ/U9rbOo7M2pbfe7wjk1t+mj7KkSqz39HcsIMHmmYWFwvnibiKrmSf1EWU9EN9TkwBOuc5wwl+HgZ8/VAolDZdQZ9Okv13qSpHGhnZtb5/n8jyNd/LKPNA/eGWZwwUdsla5TqqaR0wWrw1DBbhXL/CXDDIxNs8aFFW8CVvm+Sno6DoW+wK/r+RWc9szqbQgZ+r/jdA36S6H12XdD+epgok6QHvHqZtuE323qMA3r5f7J1WTROZ/JocQj01LCMSX2N/JJZ2jXNiXT0b3kXoTS9ymEf5rGfz/IGaIOgAPdSwrc47dzIiWoyIEmmNT5YUs0CKGbdZH8WDOcGYEGs8zXkprqDzMfAtJ5pLhs/Ovb/7G8b9PNck7j3XlEHekaOt+F02zPE/mHoOgixUISoO7YjPAZS1BD6ncDiBLazNbXsAX6cHcU2mDtYXc/H9hSo0rGyqvC8ho4mym/qa+ILJPi4joDHzQstkpA6komRSCt/UkzUQxF5dVhrofitLyFxwTl28n6ny4njEQLwHmI0=";
 
     private static int frozenSaid = -100000;
     public static void onServerTick(ServerTickEvent.Post event) {
@@ -182,6 +187,7 @@ public final class ClaudeSpawner {
         if (c.isDeadOrDying()) c.setHealth(c.getMaxHealth()); // logged off dead: back on his feet
 
         addToPlayerList(list, c);
+        if (!c.getGameProfile().getProperties().containsKey("textures")) ClaudeMod.LOGGER.warn("[Claude] join: his profile has no skin property: clients without the mod see Steve/Alex (ClaudeSpawner.join)"); else ClaudeMod.LOGGER.info("[Claude] join: his profile carries his signed skin ({} chars, signed {}): the player info packet to every client has it (ClaudeSpawner.join)", c.getGameProfile().getProperties().get("textures").iterator().next().value().length(), c.getGameProfile().getProperties().get("textures").iterator().next().hasSignature());
         list.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(c)));
         level.addNewPlayer(c);
         if (respawnOf == null) {

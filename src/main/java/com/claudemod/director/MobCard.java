@@ -26,7 +26,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  * the first time he meets it or is asked about it and kept for the server's life (a type's goals and attributes don't change in a
  * run; making every mod's mob at start would run constructors that some mods only expect in a world).
  */
-public record MobCard(String id, boolean vanilla, MobCategory cat, double health, double attack, double armor, double pace, double follow, double kbRes,
+public record MobCard(String id, boolean vanilla, MobCategory cat, double health, double attack, double knock, double armor, double pace, double follow, double kbRes,
                       boolean fireImmune, float width, float height, boolean flies, boolean climbs, boolean swims, boolean teleports, boolean ranged, String rangedBy,
                       List<String> goals, List<String> biomes, List<String> dims) {
 
@@ -75,7 +75,7 @@ public record MobCard(String id, boolean vanilla, MobCategory cat, double health
             biomes.add(Knowledge.id(en.getKey().location()));
             for (ServerLevel l : level.getServer().getAllLevels()) { String d = l.dimension().location().getPath(); if (!dims.contains(d) && l.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream().anyMatch(h -> h.is(en.getKey()))) dims.add(d); }
         }
-        return new MobCard(Knowledge.id(key), key.getNamespace().equals("minecraft"), t.getCategory(), attr(m, Attributes.MAX_HEALTH), attr(m, Attributes.ATTACK_DAMAGE), attr(m, Attributes.ARMOR),
+        return new MobCard(Knowledge.id(key), key.getNamespace().equals("minecraft"), t.getCategory(), attr(m, Attributes.MAX_HEALTH), attr(m, Attributes.ATTACK_DAMAGE), attr(m, Attributes.ATTACK_KNOCKBACK), attr(m, Attributes.ARMOR),
                 com.claudemod.entity.goals.WorkGoal.mobPace(m, 1.2), attr(m, Attributes.FOLLOW_RANGE), attr(m, Attributes.KNOCKBACK_RESISTANCE), t.fireImmune(), t.getWidth(), t.getHeight(),
                 flies, climbs, swims, tele, by != null, by, goals, biomes, dims);
     }
@@ -95,7 +95,7 @@ public record MobCard(String id, boolean vanilla, MobCategory cat, double health
         if (armor > 0) sb.append(", armor ").append(fmt(armor));
         sb.append(String.format(Locale.ROOT, ", runs %.1f b/s (a sprint is %.1f)", pace, com.claudemod.entity.life.Decide.sprint()));
         sb.append(", notices you within ").append(Math.round(follow));
-        sb.append("; ").append(ranged ? "shoots from range (" + rangedBy + ")" : attack > 0 ? "melee only" : "no attack of its own");
+        sb.append("; attacks: ").append(ranged ? "shoots from range (" + rangedBy + ")" + (attack > 0 ? ", and melee" : "") : attack > 0 ? "melee only" : "none of its own"); if (knock > 0) sb.append(String.format(Locale.ROOT, ", its hits knock you back (%.1f)", knock));
         if (flies) sb.append(", flies"); if (climbs) sb.append(", climbs walls"); if (teleports) sb.append(", teleports"); if (swims) sb.append(", a swimmer"); if (fireImmune) sb.append(", fire can't hurt it");
         if (kbRes > 0) sb.append(String.format(Locale.ROOT, ", shrugs off %d%% of knockback", Math.round(kbRes * 100)));
         sb.append(String.format(Locale.ROOT, ", %.1f wide %.1f tall", width, height));

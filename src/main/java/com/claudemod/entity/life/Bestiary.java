@@ -31,7 +31,7 @@ public final class Bestiary {
 
     /** One kind's record. Damage is raw (the mob's own number, before the difficulty and his armor), as its attack_damage is. */
     static final class Kind {
-        int hits, shotHits, shotsSeen, fights, kills, deaths, his; double dmg, shotDmg, farHit, killS; String proj;
+        int hits, shotHits, shotsSeen, fights, kills, deaths, his; double dmg, shotDmg, farHit, killS; String proj, effects; // (effects: what its hits leave on him, comma-joined: sets you alight, freezes, a status effect by name)
     }
     private static final Map<String, Map<String, Kind>> BOTS = new HashMap<>(); // bot -> type id -> record
     private static final Map<String, Long> savedAt = new HashMap<>();
@@ -62,9 +62,16 @@ public final class Bestiary {
     static void hit(ClaudeEntity g, DamageSource src, float amount, float lost, boolean blocked) {
         if (!(src.getEntity() instanceof Mob m) || amount <= 0) return;
         String type = id(m.getType()); Kind k = kind(g, type); boolean shot = src.getDirectEntity() instanceof Projectile;
-        k.hits++; k.dmg += amount;
+        k.hits++; k.dmg += amount; if (src.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) effect(g, k, type, "sets you alight"); if (src.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING) || g.getTicksFrozen() > 0) effect(g, k, type, "freezes");
         if (shot) { boolean first = k.shotHits == 0 && k.shotsSeen == 0; k.shotHits++; k.shotDmg += amount; k.farHit = Math.max(k.farHit, m.distanceTo(g)); k.proj = id(src.getDirectEntity().getType());
             if (first) { ClaudeMod.LOGGER.info("[Claude bestiary] a {} shot him from {} off ({}, {} damage): its kind shoots, in every fight with one from now on (Bestiary.hit)", type, String.format("%.1f", m.distanceTo(g)), k.proj, String.format("%.1f", amount)); save(g, true); } }
+    }
+    private static void effect(ClaudeEntity g, Kind k, String type, String what) { if (k.effects != null && java.util.Arrays.asList(k.effects.split(", ")).contains(what)) return; k.effects = k.effects == null ? what : k.effects + ", " + what; ClaudeMod.LOGGER.info("[Claude bestiary] a {} {}: on its card from now on (Bestiary.effect)", type, what); save(g, true); }
+    /** A status effect put on him (MobEffectEvent.Added): one a mob gave him, by its hit or its shot, goes on its kind's record (a mod mob's freeze or poison as well as a cave spider's). */
+    public static void onEffect(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added e) {
+        if (!(e.getEntity() instanceof ClaudeEntity g) || g.level().isClientSide) return; var src = e.getEffectSource();
+        Mob m = src instanceof Mob mm ? mm : src instanceof Projectile p && p.getOwner() instanceof Mob mo ? mo : null; if (m == null) return;
+        String type = id(m.getType()); effect(g, kind(g, type), type, e.getEffectInstance().getEffect().unwrapKey().map(k0 -> k0.location().getPath()).orElse("an effect"));
     }
     /** A shot loosed by a mob (CombatLog.onJoin, any target): each of him who sees the shooter learns its kind shoots. */
     static void shot(Projectile p) {
@@ -94,6 +101,7 @@ public final class Bestiary {
         if (k.fights > 0) sb.append(" ").append(k.fights).append(" fought, ").append(k.kills).append(" killed").append(k.kills > 0 ? String.format(Locale.ROOT, " (~%.0f s a fight won)", k.killS / k.kills) : "").append(",");
         if (k.deaths > 0) sb.append(" killed you ").append(k.deaths).append(k.deaths == 1 ? " time," : " times,");
         if (k.hits > 0) sb.append(String.format(Locale.ROOT, " %d hit(s) on you, %.1f each before armor,", k.hits, k.dmg / k.hits));
+        if (k.effects != null) sb.append(" its hits: ").append(k.effects).append(",");
         if (k.shotHits + k.shotsSeen > 0) sb.append(" it shoots (").append(k.proj).append(k.shotHits > 0 ? String.format(Locale.ROOT, ", %.1f a shot, hit you from up to %.0f off", k.shotDmg / k.shotHits, k.farHit) : "").append("),");
         return sb.substring(0, sb.length() - 1);
     }

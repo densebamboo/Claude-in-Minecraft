@@ -514,71 +514,94 @@ final class CompanionStages {
     }
 
     /**
-     * Stage 2813 (rr-audit 05:04-05:10 12-20, 13 deaths "fireballed by Frost" by his spawn: "hit by a Frost that isn't on him (16 blocks
-     * off): healing up, not running"; WorkGoal.shoots knew skeletons, crossbows and tridents, and a mod mob's own fireball was no shot):
-     * a stand-in mod's caster, no bow in hand, its card's ranged goal the only tell, opens fire from 16 off on him in a stone kit. A
-     * shooter to him: never "healing up" in its fire; alive at 30 s, and it dead or a fight-or-run priced on it.
+     * Stage 2813 (rr-audit 05:00:44-05:10 12-20, 13 deaths "fireballed by Frost": he stood on the snow over a house roof, the Frost 4-5
+     * below and 17 off; "the Frost is 5 below with no way down on foot: leaving it", his runs priced "~0 HP getting away" from it,
+     * then "hit by a Frost that isn't on him (16 blocks off): healing up, not running". WorkGoal.shoots knew skeletons, crossbows and
+     * tridents; a mod mob's own fireball was no shot). A stand-in mod's caster, no bow in hand, its card's ranged goal its only tell,
+     * fires from below at him 5 up on a platform with no stairs, in a stone kit. A shooter to him: never "healing up" in its fire;
+     * at most 2 of its shots land and his health never goes to 10 (he answers the first: cover, its sight broken, or the walk to it);
+     * alive at 30 s, and it dead or him out of its sight.
      */
-    private static java.util.UUID s13Mob; private static int s13T;
+    private static java.util.UUID s13Mob; private static int s13T; private static float s13Min;
     private static boolean st2813(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(43800, 140, 40000);
+        BlockPos o = new BlockPos(43800, 140, 40000), top = o.offset(3, 5, 0); // (near its edge on the caster's side: from 13 off its shots clear the edge, as the Frost's reached him)
         if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); }
         c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
         if (t[0] < 5) return true;
         if (t[0] == 5) {
-            stoneArena(level, o); start(c, level, o, -90f);
+            stoneArena(level, o); for (int x = -4; x <= 4; x++) for (int z = -4; z <= 4; z++) level.setBlock(o.offset(x, 4, z), Blocks.STONE.defaultBlockState(), 2 | 16); // (the roof he stood on: 5 up, no way down but a drop)
+            start(c, level, top, -90f);
             for (ItemStack x : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COBBLESTONE, 16), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(x);
             mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
             return true;
         }
-        if (t[0] == 10) { said.clear(); s13Mob = modMob(level, OtherMod.FROST_CASTER.get(), o, 0, c).getUUID(); s13T = t[0]; return true; }
+        if (t[0] == 10) { said.clear(); s13Mob = modMob(level, OtherMod.FROST_CASTER.get(), o, 0, c).getUUID(); s13T = t[0]; s13Min = 20; return true; }
         if (t[0] < 12) return true;
+        s13Min = Math.min(s13Min, c.getHealth());
         var m = level.getEntity(s13Mob) instanceof net.minecraft.world.entity.Mob mm ? mm : null; boolean dead = m == null || !m.isAlive();
         if (c.isAlive() && !dead && t[0] - s13T < 600) return true;
         if (c.isAlive() && dead && t[0] - s13T < 100) return true; // (a few seconds past its death: any late line comes in)
-        String heal = first("healing up, not running"), priced = first("[Claude decide] fight.flee"), card = first("[Claude card] read othermod:frost_caster");
-        boolean alive = c.isAlive(); float hp = c.getHealth(); String where = m == null ? "gone" : String.format("%.1f off, health %.0f, sees him %b", m.distanceTo(c), m.getHealth(), m.hasLineOfSight(c));
+        String heal = first("healing up, not running"), priced = first("[Claude decide] fight.flee"), card = first("[Claude card] read othermod:frost_caster"), shot = first("[Claude bestiary]");
+        boolean alive = c.isAlive(), seen = m != null && m.isAlive() && m.hasLineOfSight(c); float hp = c.getHealth(); long shots = count("damage from fireball (entity.othermod.frost_caster"), idle = count("not fighting it: doing nothing");
+        String where = m == null ? "gone" : String.format("%.1f off, health %.0f, sees him %b; him at %s", m.distanceTo(c), m.getHealth(), seen, c.blockPosition().toShortString());
         level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); clean(c, h, level, mock, mobs);
         check(heal == null, "healed in the caster's fire as if it weren't on him: " + heal);
-        check(alive, "died to the caster's shots in " + (t[0] - s13T) / 20 + " s (its card: " + card + ")");
-        check(dead || priced != null, "no fight or run priced on a shooter 16 off (caster " + where + ")");
-        pass(stage, t, "a shooter by its card: " + (dead ? "killed it" : "priced it, " + priced) + ", health " + (int) hp + " at " + (t[0] - s13T) / 20 + " s");
+        check(alive, "died to the caster's shots in " + (t[0] - s13T) / 20 + " s (its card: " + card + "; " + priced + ")");
+        check(shots <= 2 && s13Min > 10, "stood in the caster's fire: " + shots + " of its shots on him, his health down to " + (int) s13Min + ", " + idle + " \"not fighting it: doing nothing\" (live: \"5 below with no way down on foot: leaving it\", hit after hit; " + priced + ")");
+        check(dead || !seen, "the caster alive and still shooting at him at 30 s (" + where + "; " + priced + ")");
+        pass(stage, t, "a shooter by its card: " + (dead ? "killed it" : "out of its sight") + ", " + shots + " of its shots on him, lowest health " + (int) s13Min + ", health " + (int) hp + " at " + (t[0] - s13T) / 20 + " s; " + (priced == null ? "no fight.flee line" : priced.substring(priced.indexOf("health"))) + "; " + shot);
         return true;
     }
 
     /**
-     * Stage 2814 (rr-audit 04:30:57-04:31:01 12-20: a Glacon 16 off at 11.8 b/s, hits for 7; armor 0, a stone sword, 2 cobble and 6 hay
-     * on him; "fight ~918 s (7 swings, ~17 HP of hits); run ~1430 s": fight, a second Glacon in, dead in 4 s. No tower among the
-     * choices: WorkGoal.towerSafe knew vanilla's biters by class): two of a stand-in mod's biters with the Glacon's numbers come at him
-     * from 16 off. His first pick is never the fight on foot (the 2-up tower its card says it can't reach, or a run or a shut-in,
-     * priced); alive at 30 s.
+     * Stage 2814 (rr-audit 04:30:57-04:31:01 12-20: a Glacon 16 off at 11.8 b/s, hits for 7; armor 0, a stone sword; "fight ~918 s (7
+     * swings, ~17 HP of hits); run ~1430 s": fight, a second Glacon in, dead in 4 s: the armed hit rate a vanilla walker's, 0.28 a
+     * second, where it landed ~0.6). The user 12-20: "a player would avoid divinerpg mobs early game and only engage when theyre
+     * geared up because they're really tanky and do a lot of damage" - by their stats, never by the mod's name. Two of a stand-in
+     * mod's biters with the Glacon's numbers (35 health, hits for 7, 11.7 b/s), twice:
+     * 1. stone sword, no armor, the two after him 8 off and held still (the price alone): his fight price on them breaks off;
+     * 2. a diamond sword, a shield and diamond armor, the same two coming at him from 16 off: priced as a fight, and he wins it alive.
+     * The price's terms (time to kill, its damage a second through his armor, its pace to his) are on its line.
      */
-    private static int s14T;
+    private static int s14T, s14Phase; private static String s14Stone;
+    private static void s14Kit(ClaudeEntity c, ServerLevel level, BlockPos o, boolean geared) {
+        stoneArena(level, o); start(c, level, o, -90f); c.clearFire(); c.setTicksFrozen(0);
+        if (!geared) { for (ItemStack x : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.BREAD, 5)}) c.getInventory().add(x); return; }
+        c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.BREAD, 5));
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+    }
     private static boolean st2814(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(44400, 140, 40000);
         if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); s14Phase = 0; s14Stone = null; }
         c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
         if (t[0] < 5) return true;
-        if (t[0] == 5) {
-            stoneArena(level, o); start(c, level, o, -90f);
-            for (ItemStack x : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COBBLESTONE, 2), new ItemStack(Items.HAY_BLOCK, 6), new ItemStack(Items.BREAD, 5)}) c.getInventory().add(x);
-            mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
-            return true;
+        if (t[0] == 5) { s14Kit(c, level, o, false); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true; }
+        if (t[0] == 10) { said.clear(); for (int dz : new int[] {-1, 1}) { var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + dz + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); } return true; } // (after him, frozen: the live charge held still for the price)
+        if (s14Phase == 0) {
+            if (t[0] < 30) return true; // (in his sight a second: known to him, as a player looks before he decides)
+            var b = mobs.get(0); String off = c.work == null ? "no work goal" : c.work.breaksOff(b); String odds = c.work == null ? "" : c.work.lastFightOdds(), card = first("[Claude card] read othermod:ice_brute");
+            s14Stone = (off == null ? "fight: " : "keeps off: ") + odds;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2814 stone kit, two biters 8 off: {}", s14Stone);
+            if (off == null) { level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); clean(c, h, level, mock, mobs); }
+            check(off != null, "stone sword, no armor: two 35-health 7-a-hit biters priced as a fight (" + odds + "; its card: " + card + ")");
+            for (var e : mobs) e.discard(); mobs.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null;
+            s14Kit(c, level, o, true); s14Phase = 1; s14T = t[0] + 20; return true;
         }
-        if (t[0] == 10) { said.clear(); modMob(level, OtherMod.ICE_BRUTE.get(), o, -1, c); modMob(level, OtherMod.ICE_BRUTE.get(), o, 1, c); s14T = t[0]; return true; }
-        if (t[0] < 12) return true;
+        if (t[0] == s14T) { said.clear(); modMob(level, OtherMod.ICE_BRUTE.get(), o, -1, c); modMob(level, OtherMod.ICE_BRUTE.get(), o, 1, c); return true; }
+        if (t[0] < s14T + 2) return true;
         boolean bothDead = mobs.stream().noneMatch(e -> e.isAlive());
         if (c.isAlive() && !bothDead && t[0] - s14T < 600) return true;
-        String pick = first("[Claude decide] fight.flee"), card = first("[Claude card] read othermod:ice_brute");
-        boolean alive = c.isAlive(), foot = pick != null && pick.endsWith(": fight (Decide.choose)"); float hp = c.getHealth(); double up = c.getY() - o.getY();
+        String pick = first("[Claude decide] fight.flee"); boolean alive = c.isAlive(); float hp = c.getHealth();
         String them = String.join(", ", mobs.stream().map(e -> e instanceof net.minecraft.world.entity.LivingEntity l ? String.format("%.0f HP %.1f off", l.getHealth(), l.distanceTo(c)) : "?").toList());
         level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); clean(c, h, level, mock, mobs);
-        check(pick != null, "no fight-or-run priced on two biters coming from 16 off (them " + them + ")");
-        check(!foot, "fought two 7-a-hit biters on foot in a stone kit: " + pick + " (its card: " + card + ")");
-        check(alive, "died to the two biters in " + (t[0] - s14T) / 20 + " s: " + pick);
-        pass(stage, t, "not on foot: " + pick.substring(pick.lastIndexOf("): ") + 3) + "; health " + (int) hp + ", " + String.format("%.0f", up) + " up, them " + them);
+        check(pick != null && pick.endsWith(": fight (Decide.choose)"), "geared (diamond sword, shield, diamond armor): the same two biters not priced as a fight: " + pick);
+        check(alive, "geared: died to the two biters in " + (t[0] - s14T) / 20 + " s: " + pick);
+        check(bothDead, "geared: the two biters not killed in 30 s (them " + them + ", health " + (int) hp + ")");
+        pass(stage, t, "stone kit " + s14Stone + " | geared: fought and won in " + (t[0] - s14T) / 20 + " s, health " + (int) hp + "; " + pick.substring(pick.indexOf("fight ~")));
         return true;
     }
 }

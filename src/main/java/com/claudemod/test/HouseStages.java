@@ -61,9 +61,11 @@ final class HouseStages {
             case 2688: return st2688(stage, t, c, h, level, mock);
             case 2671: return st2671(stage, t, c, h, level, mock);
             case 2248: return st2248(stage, t, c, h, level, mock);
-            case 2249: s2249Kit = false; return st2249(stage, t, c, h, level, mock);
+            case 2249: s2249Kit = false; s2249Both = false; return st2249(stage, t, c, h, level, mock);
+            case 2338: s2249Kit = false; s2249Both = true; return st2249(stage, t, c, h, level, mock);
             case 2335: return st2335(stage, t, c, h, level, mock);
-            case 2336: s2249Kit = true; return st2249(stage, t, c, h, level, mock);
+            case 2337: return st2337(stage, t, c, h, level, mock);
+            case 2336: s2249Kit = true; s2249Both = false; return st2249(stage, t, c, h, level, mock);
             case 2250: return st2250(stage, t, c, h, level, mock);
             case 2251: return st2251(stage, t, c, h, level, mock);
             case 2252: return st2252(stage, t, c, h, level, mock);
@@ -542,7 +544,8 @@ final class HouseStages {
     }
 
     // ---- stage 2249 (D2D 12-18: his way down to his portal lit as he walks it) ----
-    private static BlockPos s2249End; private static final java.util.List<BlockPos> s2249Cells = new java.util.ArrayList<>(); private static int s2249T0; private static boolean s2249Kit;
+    private static BlockPos s2249End; private static final java.util.List<BlockPos> s2249Cells = new java.util.ArrayList<>(); private static int s2249T0; private static boolean s2249Kit, s2249Both;
+    /* Stage 2338 (D2D 12-19: the dark beside his way spread evenly round him put no torch down beside it, none of its spots nearer the dark's middle than he is): stage 2249 with a room either side of the tunnel, face to face. Both lit as he passes. */
     /* Stage 2336 (rehearsal s1-e84d 12-19: route.light priced ~28 torches with 6 to spare, and lit what it could): stage 2249 with 10 torches, 4 coal and 4 sticks on him. He makes the rest from the coal as he goes: the same tunnel and room lit end to end. */
     /** Stage 2249 (D2D 12-18; rehearsals s1-fc34, s1-9b6d, s1-1ede, s1-595a: crowds fought in the dark cave on his way down to #7, 519-580, -24..13, -213..-253, every run, 10+ HP more than once): a dark tunnel 40 long, 3 wide and 3 high, 12 under the ground, a room 9 by 9 off its side half way, his lit portal at its end; his walk to it on (enter_portal's clock), his last walk of it 8 HP lost, 32 torches on him. He lights it as he goes, no trip for it: no ground at block light 0 left along it or in the room beside it. */
     static boolean st2249(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -553,7 +556,7 @@ final class HouseStages {
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -20, -16), o.offset(48, -1, 16))) level.setBlock(q, q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2 | 16);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -16), o.offset(48, 6, 16))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             s2249Cells.clear();
-            for (int x = 0; x <= 40; x++) for (int dz = -1; dz <= 10; dz++) { if (dz >= 2 && (x < 16 || x > 24)) continue; for (int y = 0; y <= 2; y++) { BlockPos q = new BlockPos(o.getX() + x, fy + y, o.getZ() + dz); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); if (y == 0) s2249Cells.add(q.immutable()); } } // (the tunnel, and the room off its side)
+            for (int x = 0; x <= 40; x++) for (int dz = s2249Both ? -10 : -1; dz <= 10; dz++) { if ((dz >= 2 || dz <= -2) && (x < 16 || x > 24)) continue; for (int y = 0; y <= 2; y++) { BlockPos q = new BlockPos(o.getX() + x, fy + y, o.getZ() + dz); level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); if (y == 0) s2249Cells.add(q.immutable()); } } // (the tunnel, and the room off its side)
             int px = o.getX() + 41; for (int dz = -1; dz <= 2; dz++) for (int y = -1; y <= 3; y++) { BlockPos q = new BlockPos(px, fy + y, o.getZ() + dz); boolean in = dz >= 0 && dz <= 1 && y >= 0 && y <= 2; level.setBlock(q, in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.Z) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
             com.claudemod.entity.life.PortalMap.net(c).portals.clear();
             var p = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, new BlockPos(px, fy, o.getZ()), "him", "lit");
@@ -1603,6 +1606,51 @@ final class HouseStages {
             pass(stage, t, "the dry pockets beside the flooded way lit from the water as he swam by: " + put + " torch(es), none at block light 0, " + s + " s"); return true;
         }
         if (t[0] > 20 * 90) check(false, "90 s and not at the end of the tunnel: him at " + c.blockPosition().toShortString() + ", tasks " + c.tasks + " now " + c.currentTask + "; last: " + c.lastSkillLine);
+        return true;
+    }
+
+    // ---- stage 2337 (rehearsal s1-bdbf 12-19, 17:44:34-17:45:24: off to #7 from his house with 14 torches for the ~28 of its dark way down, 23 logs in his chest; charcoal in no price, 8 of the 14 kept back) ----
+    private static final java.util.List<String> s2337Said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean s2337Tap, s2337On; private static BlockPos s2337Home; private static int s2337T;
+    /** Stage 2337 (rehearsal s1-bdbf on bdbf562d: enter_portal set off from his house at 17:44:34 with 14 torches, 2 sticks, 43 cobble, no coal, the 23 spruce logs he had put in his chest at 17:41:03; at the cave, 17:45:24, route.light "~6 of the ~28 torch(es) ... the last ~79% of it left dark (no more on him, 8 kept)"): World 21's house, 23 spruce logs in one of its chests; his pack as at 17:45:24, an iron chestplate on; #7 50 under the ground 172 east, his own way down to it on file (stairs 50 down, a tunnel 80 on); enter_portal. Before he walks off from his house, the torches its dark way takes are priced, making them from his logs one of the ways and all 14 on him counted; if making them wins, he leaves with them. */
+    static boolean st2337(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51200, 140, 43000);
+        s215Tick(t, c, level, mock, o);
+        if (!s2337Tap) { s2337Tap = true; var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+            var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2337", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2337On) return; String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude decide] route.light")) s2337Said.add(m); } };
+            app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+        if (t[0] == 10) {
+            var hb = s2247House(c, level, o);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(30, -56, -3), o.offset(180, 4, 3))) level.setBlock(q, q.getY() >= o.getY() ? Blocks.AIR.defaultBlockState() : q.getY() == o.getY() - 1 ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.STONE.defaultBlockState(), 2 | 16); // (the land east to #7, rock under it)
+            int fy = o.getY() - 50, px = o.getX() + 172;
+            for (int dz = -1; dz <= 2; dz++) for (int y = -1; y <= 3; y++) { BlockPos q = new BlockPos(px, fy + y, o.getZ() + dz); boolean in = dz >= 0 && dz <= 1 && y >= 0 && y <= 2; level.setBlock(q, in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, net.minecraft.core.Direction.Axis.Z) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+            var pn = com.claudemod.entity.life.PortalMap.net(c); pn.portals.clear(); pn.edges.clear();
+            var p = com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.OW, new BlockPos(px, fy, o.getZ()), "him", "lit"); p.trips.clear();
+            java.util.List<int[]> tr = new java.util.ArrayList<>(); for (int x = 20; x <= 170; x++) tr.add(new int[] {-9000 + x * 10, o.getX() + x, x <= 40 ? o.getY() : x <= 90 ? o.getY() - (x - 40) : fy, o.getZ()}); // (his own way down to it: out over the land, 50 down a stair, 80 along a tunnel)
+            com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.nav.Route.trailForTest(c, tr.toArray(new int[0][]));
+            boolean first = true; for (BlockPos q : hb.chestCells()) if (level.getBlockEntity(q) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) { box.clearContent(); if (first) { box.setItem(0, new ItemStack(Items.SPRUCE_LOG, 23)); first = false; } com.claudemod.entity.life.ChestLedger.look(c, level, q); } // (the 23 logs he put in his chest at 17:41:03)
+            c.getInventory().clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.COBBLED_DEEPSLATE, 21), new ItemStack(Items.COBBLESTONE, 43), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COOKED_SALMON, 3), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.DIRT, 59), new ItemStack(Items.FLINT, 2), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.IRON_INGOT, 5), new ItemStack(Items.STICK, 2), new ItemStack(Items.STONE_AXE), new ItemStack(Items.TORCH, 14), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.COOKED_BEEF, 16)}) c.getInventory().add(it); // (his pack at 17:45:24; the beef the food his run's kit asks, cooked before he set off live, not this stage's question)
+            com.claudemod.director.ClaudeLife.hisPortal.put(c.getUUID(), p.at); // (his portal lit: the run's kit is a Nether kit, no light in it)
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "ONGOING until they say stop: beat the ender dragon"; c.commandActive = false; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.attempts.clear(); c.attempts.counters.put("tripStashAt", c.tickCount); // (his run on, as at 17:44: its kit carries no light)
+            BlockPos home = hb.outside(); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            s2337Home = home; s2337Said.clear(); s2337On = true; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("enter_portal", "", 1)); s2337T = t[0];
+            ClaudeMod.LOGGER.info("[Claude test] stage 2337: World 21's house by {}, 23 spruce logs in its chest, 14 torches and 2 sticks on him; his portal #{} at {}, 50 under the ground, his way down to it on file; enter_portal", home.toShortString(), p.id, p.at.toShortString());
+            return true;
+        }
+        if (t[0] < 12 || s2337Home == null || t[0] % 5 != 0) return true;
+        String kit = null; for (String m : s2337Said) if (m.startsWith("[Claude decide] route.light_kit")) { kit = m; break; }
+        double off = Math.sqrt(c.blockPosition().distSqr(s2337Home)), s = (t[0] - s2337T) / 20.0; int on = c.getInventory().countItem(Items.TORCH);
+        if (kit == null && off > 30) { s2337On = false; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = ""; check(false, "off from his house (" + Math.round(off) + " away, " + s + " s) with " + on + " torches and no price on making more for its dark way down: " + s2337Said); }
+        if (kit != null) {
+            check(kit.contains("make them first ~"), "making them from his logs not priced: " + kit);
+            var nm = java.util.regex.Pattern.compile("its dark way down ~(\\d+)").matcher(kit); int need = nm.find() ? Integer.parseInt(nm.group(1)) : -1;
+            check(kit.contains("with 14 torch(es)") && (kit.contains("light what he has ~") && kit.contains("~14 of the ~")), "the 14 on him not all counted: " + kit);
+            if (kit.endsWith(": make them first (Decide.choose)")) {
+                if (on >= need) { s2337On = false; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.skillQueue.clear(); c.tasks.clear(); c.playerGoal = ""; pass(stage, t, "the torches for #7's dark way down made at his house before he left: " + on + " on him (~" + need + " it takes), " + s + " s; " + kit); return true; }
+                if (off > 30) { s2337On = false; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = ""; check(false, "making them won but he left his house with " + on + " of the ~" + need + ": " + kit); }
+            } else if (off > 30) { s2337On = false; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.skillQueue.clear(); c.tasks.clear(); c.playerGoal = ""; pass(stage, t, "his dark way down priced before he left, making them one of the ways, all 14 counted: " + kit); return true; }
+        }
+        if (t[0] > 20 * 240) { s2337On = false; com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = ""; check(false, "240 s on: him at " + c.blockPosition().toShortString() + " (" + Math.round(off) + " off his house), " + on + " torches, queue " + c.skillQueue + "; " + s2337Said); }
         return true;
     }
 

@@ -359,11 +359,11 @@ public final class BaseYard {
         long since = PortalMap.walkSetOff(g); LitWalk lw = litWalks.get(g.getUUID());
         if (lw == null || lw.since() != since) { lw = new LitWalk(since, priceLight(g, level, p, feet), null, null); litWalks.put(g.getUUID(), lw); }
         if (!lw.light()) { lightSkip(g, p, "dark", "his way priced to walk dark at the set-off"); return; }
-        int keep = (int) Weights.w("light.keep", 8), on = g.inventory.count(s -> s.is(Items.TORCH));
-        if (on <= keep) { int make = torchMakings(g); // (the price counted what his coal and sticks make: made here, 2x2, as a player crafts more mid-walk)
+        int on = g.inventory.count(s -> s.is(Items.TORCH));
+        if (on == 0) { int make = torchMakings(g); // (the price counted what his coal and sticks make: made here, 2x2, as a player crafts more mid-walk)
             int made = make <= 0 ? 0 : com.claudemod.entity.life.Crafting.craft(level, g.inventory, Items.TORCH, Math.min(make, 32), false).made();
-            if (made > 0) ClaudeMod.LOGGER.info("[Claude life] down to the {} torches he keeps on his way to his portal #{}: made {} from the coal on him (BaseYard.lightOnTheWay)", on, p.id, made);
-            on = g.inventory.count(s -> s.is(Items.TORCH)); if (on <= keep) { lightSkip(g, p, "keep", "down to the " + on + " torch(es) he keeps, nothing on him to make more: the rest of it dark"); return; } }
+            if (made > 0) ClaudeMod.LOGGER.info("[Claude life] out of torches on his way to his portal #{}: made {} from the coal on him (BaseYard.lightOnTheWay)", p.id, made);
+            on = g.inventory.count(s -> s.is(Items.TORCH)); if (on == 0) { lightSkip(g, p, "none", "no torches left on him, nothing on him to make more: the rest of it dark"); return; } }
         BlockPos t = null; String why = null, besideWhy = null; int lightAt = level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, feet);
         boolean due = lightAt < 8 && (lw.last() == null || lw.last().distSqr(feet) >= 7 * 7);
         if (due && torchSpot(g, level, feet)) { t = feet; why = "block light " + lightAt + " at his feet, his last torch " + (lw.last() == null ? "none yet" : (int) Math.sqrt(lw.last().distSqr(feet)) + " back"); }
@@ -371,9 +371,11 @@ public final class BaseYard {
             lw = new LitWalk(lw.since(), true, lw.last(), feet.immutable()); litWalks.put(g.getUUID(), lw);
             int r = (int) Weights.w("light.beside_r", 12); Vec3 eye = g.getEyePosition(); List<BlockPos> dark = new ArrayList<>(); double cx = 0, cy = 0, cz = 0;
             for (BlockPos q : BlockPos.betweenClosed(feet.offset(-r, -3, -r), feet.offset(r, 3, r))) { if (q.distSqr(feet) > r * r || !spawnable(level, q) || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, q) > 0 || !com.claudemod.entity.life.Perception.clear(level, eye, Vec3.atCenterOf(q))) continue; dark.add(q.immutable()); cx += q.getX(); cy += q.getY(); cz += q.getZ(); } // (the dark ground he sees: what spawns there walks onto his way)
-            if (dark.size() >= 3) { Vec3 c = new Vec3(cx / dark.size() + 0.5, cy / dark.size(), cz / dark.size() + 0.5); double best = Vec3.atBottomCenterOf(feet).distanceTo(c) - 1;
-                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-3, -1, -3), feet.offset(3, 2, 3))) { double d = Vec3.atBottomCenterOf(q).distanceTo(c); /* (2 up: a pocket's floor beside the water is in his reach from it, stage 2335) */ if (d < best && q.distSqr(feet) <= 9 && torchSpot(g, level, q)) { best = d; t = q.immutable(); } }
-                if (t != null) why = dark.size() + " dark cell(s) he sees beside his way, about " + BlockPos.containing(c).toShortString(); else besideWhy = "no spot of the floor in his reach nearer the " + dark.size() + " dark cell(s) he sees about " + BlockPos.containing(c).toShortString(); }
+            if (dark.size() >= 3) { int lr = (int) Weights.w("light.torch_reach", 12), most = 2; // (the spot in his reach whose torch lights the most of the dark he sees, within its reach along the ground; was the spot nearer the dark's middle than he is, and dark spread evenly round him had its middle on him: none, D2D 12-19, stage 2338)
+                for (BlockPos q : BlockPos.betweenClosed(feet.offset(-3, -1, -3), feet.offset(3, 2, 3))) { /* (2 up: a pocket's floor beside the water is in his reach from it, stage 2335) */ if (q.distSqr(feet) > 9 || !torchSpot(g, level, q)) continue;
+                    int n = 0; for (BlockPos d : dark) if (Math.abs(d.getX() - q.getX()) + Math.abs(d.getY() - q.getY()) + Math.abs(d.getZ() - q.getZ()) <= lr) n++;
+                    if (n > most) { most = n; t = q.immutable(); } }
+                if (t != null) why = most + " of the " + dark.size() + " dark cell(s) he sees beside his way in its light, about " + BlockPos.containing(cx / dark.size(), cy / dark.size(), cz / dark.size()).toShortString(); else besideWhy = "no spot of the floor in his reach lights 3 of the " + dark.size() + " dark cell(s) he sees"; }
             else besideWhy = dark.size() + " dark cell(s) he sees beside his way";
         }
         if (t == null) { if (due) lightSkip(g, p, "spot", "a torch due (block light " + lightAt + " at his feet), his feet's cell takes none (" + (g.isInWater() ? "in the water" : "no full floor under it, or taken") + "), beside: " + (besideWhy != null ? besideWhy : "looked at " + (int) Math.sqrt(lw.looked().distSqr(feet)) + " back")); return; }
@@ -398,18 +400,60 @@ public final class BaseYard {
     private static boolean spawnable(ServerLevel level, BlockPos q) { return level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getFluidState(q).isEmpty() && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP); }
     /** A cell a floor torch of his goes in: open, dry, a full top under it, not one his hands gave up on lately. */
     private static boolean torchSpot(ClaudeEntity g, ServerLevel level, BlockPos q) { return level.getBlockState(q).canBeReplaced() && level.getFluidState(q).isEmpty() && level.getBlockState(q.below()).isFaceSturdy(level, q.below(), net.minecraft.core.Direction.UP) && !g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.PLACE, q, g.tickCount, 20 * 60); }
-    /** Light his way to p as he walks it, or walk it dark: the torches (one every 7 of the way left, half again beside it) and their time against its dark's hits on the walks of it ahead, each hit a mob met: its HP and the fight with it (rehearsal s1-fc34's fights in that cave, 72 s and 50 s). */
+    /** Light his way to p as he walks it, or walk it dark: the torches he can put down (on him and what the coal on him makes, none kept back: past his portal is the Nether, where torches do nothing, and back out his way is this one, lit; rehearsal s1-bdbf 17:45:24: a fixed 8 kept, "~6 of the ~28") and their time against its dark's hits on the walks of it ahead, the rest of it priced as dark. */
     private static boolean priceLight(ClaudeEntity g, ServerLevel level, PortalMap.Portal p, BlockPos feet) {
-        double per = Math.max(0.5, Decide.throughArmor(g, Decide.hitHp()));
-        double[] uh = com.claudemod.entity.nav.WaysOut.underHits(g, level, p.at); double hits = uh[0]; String from = "the dark's rate over his way down";
-        if (!p.trips.isEmpty()) { double hp = 0; for (double[] tr : p.trips) hp += tr[1]; hp /= p.trips.size(); if (hp / per > hits) { hits = hp / per; from = "his " + p.trips.size() + " timed walk(s) of it, ~" + Math.round(hp) + " HP lost a walk"; } }
-        double walks = Weights.w("light.walks_ahead", 2); int keep = (int) Weights.w("light.keep", 8), on = g.inventory.count(s -> s.is(Items.TORCH)), make = torchMakings(g), torches = Math.max(1, (int) Math.ceil(Math.sqrt(feet.distSqr(p.at)) * Weights.w("light.wind", 1.3) / 7 * 1.5));
-        int lit = Math.max(0, Math.min(torches, on + make - keep)); double leftDark = 1 - lit / (double) torches, hw = hits * walks; // (only the lighting he can do: what's on him over his keep and what his coal makes; the rest of it walked dark, priced as dark; rehearsal s1-e84d: ~28 priced, 6 to spare)
-        java.util.function.DoubleUnaryOperator darkS = f -> f <= 0 ? 0 : Decide.hpS(g, hw * f) + hw * f * Weights.w("light.fight_s_per_hit", 8);
-        var light = lit <= 0 ? Decide.Option.out("light it as he passes", "no torches to spare (" + on + " on him, " + keep + " kept, no coal and sticks for more)") : Decide.Option.of("light it as he passes", lit * Weights.w("light.torch_s", 2) + darkS.applyAsDouble(leftDark),
-            "~" + lit + (lit < torches ? " of the ~" + torches : "") + " torch(es), one every 7 of its dark and toward the dark beside it" + (make > 0 ? ", up to " + make + " of them made from the coal on him" : "") + (lit < torches ? ", the last ~" + Math.round(leftDark * 100) + "% of it left dark (no more on him, " + keep + " kept)" : ", " + (on + make - keep - lit) + " to spare"));
-        var dark = Decide.Option.of("walk it dark", darkS.applyAsDouble(1), "~" + String.format("%.1f", hits) + " hit(s) a walk in its dark (" + from + "), each a mob met and fought, " + Math.round(walks) + " walk(s) of it ahead");
+        Dark d = darkOf(g, level, p); int on = g.inventory.count(s -> s.is(Items.TORCH)), make = torchMakings(g), torches = wayTorches(g, level, p, feet), lit = Math.min(torches, on + make); double leftDark = 1 - lit / (double) torches;
+        var light = lit <= 0 ? Decide.Option.out("light it as he passes", "no torches on him, no coal and sticks for any") : Decide.Option.of("light it as he passes", lit * Weights.w("light.torch_s", 2) + darkS(g, d, leftDark),
+            "~" + lit + (lit < torches ? " of the ~" + torches : "") + " torch(es), one every 7 of its dark and toward the dark beside it" + (make > 0 ? ", up to " + make + " of them made from the coal on him" : "") + (lit < torches ? ", the last ~" + Math.round(leftDark * 100) + "% of it left dark (no more on him)" : ", " + (on + make - lit) + " to spare"));
+        var dark = Decide.Option.of("walk it dark", darkS(g, d, 1), d.say());
         return Decide.choose(g, "route.light", "his way to his portal #" + p.id + " at " + p.at.toShortString(), true, List.of(light, dark)) == light;
+    }
+    /** The dark on his way down to a portal of his: hits a walk, and where the figure comes from (his timed walks of it, or the dark's rate over his way down). */
+    private record Dark(double hits, String from) { String say() { return "~" + String.format("%.1f", hits) + " hit(s) a walk in its dark (" + from + "), each a mob met and fought, " + Math.round(Weights.w("light.walks_ahead", 2)) + " walk(s) of it ahead"; } }
+    private static Dark darkOf(ClaudeEntity g, ServerLevel level, PortalMap.Portal p) {
+        double per = Math.max(0.5, Decide.throughArmor(g, Decide.hitHp())), hits = com.claudemod.entity.nav.WaysOut.underHits(g, level, p.at)[0]; String from = "the dark's rate over his way down";
+        if (!p.trips.isEmpty()) { double hp = 0; for (double[] tr : p.trips) hp += tr[1]; hp /= p.trips.size(); if (hp / per > hits) { hits = hp / per; from = "his " + p.trips.size() + " timed walk(s) of it, ~" + Math.round(hp) + " HP lost a walk"; } }
+        return new Dark(hits, from);
+    }
+    /** A share f of that dark left unlit over the walks of it ahead, in seconds: its hits' HP and a fight with each (rehearsal s1-fc34's fights in that cave, 72 s and 50 s). */
+    private static double darkS(ClaudeEntity g, Dark d, double f) { double hw = d.hits() * Weights.w("light.walks_ahead", 2) * f; return hw <= 0 ? 0 : Decide.hpS(g, hw) + hw * Weights.w("light.fight_s_per_hit", 8); }
+    /** The torches his way down to p takes, one every 7 of it and half again toward the dark beside it: his own way down where he knows one (a drop in it lights nothing), else the straight line from `from` with its wind. */
+    static int wayTorches(ClaudeEntity g, ServerLevel level, PortalMap.Portal p, BlockPos from) {
+        List<BlockPos> down = com.claudemod.entity.nav.WaysOut.downTo(g, level, p.at); double len = 0;
+        if (down != null && down.size() > 1) for (int i = 1; i < down.size(); i++) { BlockPos a = down.get(i - 1), b = down.get(i); len += a.getY() - b.getY() > 3 ? 1 : Math.sqrt(a.distSqr(b)); }
+        else len = Math.sqrt(from.distSqr(p.at)) * Weights.w("light.wind", 1.3);
+        return Math.max(1, (int) Math.ceil(len / 7 * 1.5));
+    }
+    private static final Map<UUID, long[]> lightKits = new HashMap<>(); // (the portal and the server tick of his last set-off weighed)
+    /**
+     * Setting off for a far portal of his with a dark way down to it, short of the torches it takes: made here first (logs from his chests into charcoal, sticks, as
+     * Procure plans it: crafts and smelts only), or lit as far as what he has goes, or walked dark, priced as the light step prices them. Rehearsal s1-bdbf 17:44:34:
+     * off from his house with 14 torches for ~28, the 23 logs he had put in his chest three minutes before; charcoal was in no price, and at the cave it was "~6 of the ~28".
+     */
+    public static String lightKit(ClaudeEntity g, ServerLevel level, PortalMap.Portal p, com.claudemod.entity.life.Skills.Step then) {
+        if (level.dimension() != Level.OVERWORLD || p == null || p.at == null || !PortalMap.OW.equals(p.dim) || g.getServer() == null) return null;
+        long now = g.getServer().getTickCount(); long[] was = lightKits.get(g.getUUID()); if (was != null && was[0] == p.id && now - was[1] < 20 * 600) return null; // (once a set-off: what it chose stands for the walk)
+        Dark d = darkOf(g, level, p); if (d.hits() <= 0) return null; lightKits.put(g.getUUID(), new long[] {p.id, now});
+        BlockPos over = new BlockPos(p.at.getX(), level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.at.getX(), p.at.getZ()), p.at.getZ());
+        int need = wayTorches(g, level, p, over), on = g.inventory.count(s -> s.is(Items.TORCH)), have = on + torchMakings(g);
+        if (have >= need) return null;
+        Procure.Plan plan = Procure.plan(g, level, Items.TORCH, need); String no = plan.problem(); double makeS = 0; int smelts = 0;
+        if (no == null) for (var s : plan.steps()) { if (s.skill().equals("smelt")) { makeS += s.count() * Weights.w("procure.smelt_s", 10); smelts += s.count(); } else if (s.skill().equals("craft")) makeS += Weights.w("light.craft_s", 2); else { no = "it takes " + s.skill() + " " + s.target() + " out in the world"; break; } }
+        if (no == null && plan.steps().isEmpty()) no = "nothing his pack or chests make them from";
+        double fetch = 0; if (no == null && plan.fromChests() != null) for (var e : plan.fromChests().entrySet()) for (var sp : ChestLedger.where(g, level, s -> s.is(e.getKey()))) fetch = Math.max(fetch, 2 * sp.dist() / Decide.sprint() + Weights.w("light.chest_s", 3));
+        double ts = Weights.w("light.torch_s", 2);
+        var make = no != null ? Decide.Option.out("make them first", no) : Decide.Option.of("make them first", makeS + fetch + need * ts, "~" + (need - have) + " more (" + (smelts > 0 ? smelts + " charcoal smelted, " : "") + "the crafts" + (fetch > 0 ? ", " + Math.round(fetch) + " s to his chests and back" : "") + "), then all ~" + need + " put down on his way");
+        var asIs = have <= 0 ? Decide.Option.out("light what he has", "no torches on him") : Decide.Option.of("light what he has", have * ts + darkS(g, d, 1 - have / (double) need), "~" + have + " of the ~" + need + ", the last ~" + Math.round(100 - 100.0 * have / need) + "% of it left dark");
+        var dark = Decide.Option.of("walk it dark", darkS(g, d, 1), d.say());
+        var pick = Decide.choose(g, "route.light_kit", "setting off for his portal #" + p.id + " at " + p.at.toShortString() + " with " + on + " torch(es), its dark way down ~" + need, true, List.of(make, asIs, dark));
+        if (pick != make) return null;
+        if (then != null) g.skillQueue.addFirst(then);
+        List<com.claudemod.entity.life.Skills.Step> q = new ArrayList<>(plan.steps());
+        if (plan.fromChests() != null) for (var e : plan.fromChests().entrySet()) if (e.getValue() > 0) q.add(0, new com.claudemod.entity.life.Skills.Step("take_from_chest", BuiltInRegistries.ITEM.getKey(e.getKey()).getPath(), e.getValue())); // (his logs out of his chest first, as gear_up takes its wholes)
+        for (int i = q.size() - 1; i >= 0; i--) g.skillQueue.addFirst(q.get(i));
+        g.noteDoing("making torches for the dark way to my portal");
+        ClaudeMod.LOGGER.info("[Claude life] setting off for his portal #{} at {}: its dark way down takes ~{} torches, {} on him: the rest made here first: {} (BaseYard.lightKit)", p.id, p.at.toShortString(), need, on, Procure.describe(q));
+        return "first ~" + (need - have) + " more torches for the dark way down to my portal #" + p.id + ", made here, then the walk";
     }
 
     // ---- paths between his house, mine and portal (the user 12-13: "Not every build should have a path ... but it's something he should know how to do") ----

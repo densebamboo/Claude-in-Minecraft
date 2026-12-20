@@ -27,6 +27,11 @@ public final class OtherMod {
     // (stages 2062, 1749) a dust, a plate, a hammer that stays in the grid as a mod's tools do, a machine block and a recipe of the mod's own kind for it, with the text a mod ships (assets/othermod/lang)
     public static final DeferredItem<Item> RUBY_DUST = ITEMS.registerSimpleItem("ruby_dust");
     public static final DeferredItem<Item> RUBY_PLATE = ITEMS.registerSimpleItem("ruby_plate");
+    /** (stage 2815) A thing a pack locks behind its progression: used before its time, the game says why on his action bar and nothing comes of it, as an era or stage mod does. Nothing in the bot names it. */
+    public static final DeferredItem<Item> ERA_CORE = ITEMS.register("era_core", () -> new Item(new Item.Properties()) {
+        @Override public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext ctx) {
+            if (!ctx.getLevel().isClientSide && ctx.getPlayer() != null) ctx.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal("You haven't reached the age of cores yet"), true);
+            return net.minecraft.world.InteractionResult.FAIL; } });
     public static final DeferredItem<Item> RUBY_HAMMER = ITEMS.register("ruby_hammer", () -> new Item(new Item.Properties().stacksTo(1)) {
         @Override public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return true; }
         @Override public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return s.copy(); } });

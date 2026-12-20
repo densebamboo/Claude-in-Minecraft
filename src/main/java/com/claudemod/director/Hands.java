@@ -671,7 +671,8 @@ public final class Hands {
         if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
             String said = Lore.search(w); if (!said.isEmpty()) { name = String.join(" ", w); card = said + (card == null ? "" : " " + card); } }
         if (card == null) return refuse("lookUp", "look_up " + name, "nothing called that in this game" + Knowledge.like(w.get(0)));
-        { var mt = Knowledge.entity(name); if (mt != null) { String exp = com.claudemod.entity.life.Bestiary.line(g, mt); if (!exp.isEmpty()) card += " " + exp + "."; } } // (a mob: what it has done to him, from his own record across worlds)
+        { var mt = Knowledge.entity(name); if (mt != null) { String exp = com.claudemod.entity.life.Bestiary.line(g, mt); if (!exp.isEmpty()) card += " " + exp + "."; } }
+        { var it = Knowledge.item(name); if (it != null) { String r = com.claudemod.entity.life.Refusals.line(g, it); if (!r.isEmpty()) card += " " + r; } } // (an item: what the game said when he used it here, a pack's lock among them) // (a mob: what it has done to him, from his own record across worlds)
         ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", name, card);
         return card;
     }

@@ -296,6 +296,7 @@ public class ClaudeEntity extends ServerPlayer {
      */
     public void heard(String text, boolean overlay) {
         if (text == null || text.isBlank()) return;
+        if (clicking) com.claudemod.entity.life.Refusals.onClick(this, clickSubject, clickWhat, text); // (said during his own click: the game's answer to it, a lock's or a bed's, kept per item)
         if (overlay) { overlayLine = text; overlayTick = tickCount; return; }
         if (text.equals(heardLast) && tickCount - heardLastTick < 20 * 60 && tickCount >= heardLastTick) return; // (the same broadcast again within a minute: one line of his memory)
         heardLast = text; heardLastTick = tickCount;
@@ -696,6 +697,8 @@ public class ClaudeEntity extends ServerPlayer {
         boolean wasSneaking = isShiftKeyDown();
         setShiftKeyDown(sneak);
         boolean table = getMainHandItem().is(net.minecraft.world.item.Items.CRAFTING_TABLE);
+        { String held = getMainHandItem().isEmpty() ? "his hand" : com.claudemod.director.Knowledge.id(getMainHandItem().getItem()), blk = com.claudemod.director.Knowledge.id(serverLevel().getBlockState(clicked).getBlock()); boolean itsOwn = !sneak && usableBlock(serverLevel(), clicked); /* (a block that works when clicked answers for itself: a bed's "only at night" is the bed's, not his sword's) */
+          clickSubject = itsOwn ? blk : held; clickWhat = itsOwn ? "use, holding " + held : (getMainHandItem().getItem() instanceof net.minecraft.world.item.BlockItem ? "place against the " : "use on the ") + blk; }
         InteractionResult r; clicking = true; try { r = gameMode.useItemOn(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND,
                 new BlockHitResult(hit, face, clicked, false)); } finally { clicking = false; }
         if (table && r.consumesAction() && (serverLevel().getBlockState(clicked.relative(face)).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) || serverLevel().getBlockState(clicked).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE))) tablePlacedTick = tickCount; // (a table he just put down is for the craft in hand, whoever's task set it: one set in a notch by its Place was taken straight back up by his clean-up 1 tick on, before the pick it was for, "station.back ...: back for it ~1 s", once that walk had a way (stage 2534); stage 2492 in a batch 12-16 23:04:21)
@@ -738,10 +741,11 @@ public class ClaudeEntity extends ServerPlayer {
     public java.util.UUID ownBoat;
     public boolean inOwnBoat() { return getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b && b.getControllingPassenger() == this && b.getUUID().equals(ownBoat); }
 
+    private String clickSubject; private String clickWhat; // what his click in hand is about (the held item, or a block that works when clicked) and what it is ("use on the chest", "place against the stone"), for the game's answer to it (Refusals)
     private boolean clicking; // a click of his is in mid-use: his hand keeps what it holds till the click is done, and the sounds of it are his own
     public boolean clicking() { return clicking; }
     public boolean useHeld() {
-        clicking = true; try { return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(); } finally { clicking = false; }
+        clickSubject = getMainHandItem().isEmpty() ? "his hand" : com.claudemod.director.Knowledge.id(getMainHandItem().getItem()); clickWhat = "use"; clicking = true; try { return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(); } finally { clicking = false; }
     }
 
     /** Puts a matching stack in his hand: picks it on the hotbar, or swaps it into the hotbar slot he's on. */

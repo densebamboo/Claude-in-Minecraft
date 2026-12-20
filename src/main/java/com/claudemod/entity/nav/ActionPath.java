@@ -531,14 +531,19 @@ public final class ActionPath {
         if (!(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
         var b = bi.getBlock(); var st = b.defaultBlockState(); var e = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
         if (b instanceof net.minecraft.world.level.block.FallingBlock || b instanceof net.minecraft.world.level.block.EntityBlock || b instanceof net.minecraft.world.level.block.TntBlock || b instanceof net.minecraft.world.level.block.IceBlock
-                || b == net.minecraft.world.level.block.Blocks.PACKED_ICE || b == net.minecraft.world.level.block.Blocks.BLUE_ICE || b == net.minecraft.world.level.block.Blocks.OBSIDIAN || b == net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN
-                || b == net.minecraft.world.level.block.Blocks.BOOKSHELF || com.claudemod.director.Hands.clickCode(b.getClass())) return false;
+                || st.is(net.minecraft.tags.BlockTags.ICE) || b.defaultDestroyTime() >= 25 || b.defaultDestroyTime() < 0 || st.is(net.minecraft.tags.BlockTags.ENCHANTMENT_POWER_PROVIDER) || com.claudemod.director.Hands.clickCode(b.getClass())) return false; // (read off the block, any mod's alike: ice by its tag (it melts or slides), obsidian-hard (25+ to dig back: obsidian, crying obsidian) or unbreakable, what powers an enchanting table (a bookshelf) - the same set vanilla's names gave, the user 12-20: "universal standardization, not through a specific mod")
         if (s.is(net.neoforged.neoforge.common.Tags.Items.ORES) || s.is(net.neoforged.neoforge.common.Tags.Items.STORAGE_BLOCKS) || s.is(net.minecraft.tags.ItemTags.LOGS) || s.is(net.minecraft.tags.ItemTags.PLANKS)) return false;
         return st.isCollisionShapeFullBlock(e, BlockPos.ZERO) && st.isSolidRender(e, BlockPos.ZERO);
     }
     /** A plain block put down, in seconds of what it's worth to him: food packed in a block (hay's 9 wheat, a melon, dried kelp) and wool (a bed's) dear, the rest a little over rock (WorkGoal.putPrice). */
+    private static final java.util.Map<net.minecraft.world.level.block.Block, Boolean> FOOD_BLOCK = new java.util.HashMap<>();
+    /** A block whose plain drop is food (its own loot table, Knowledge.dropOf): what it is worth back as, read off the game. */
+    static boolean foodBlock(net.minecraft.world.item.ItemStack s) {
+        var srv = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer(); if (srv == null || !(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
+        return FOOD_BLOCK.computeIfAbsent(bi.getBlock(), b -> { var d = com.claudemod.director.Knowledge.dropOf(srv.overworld(), b); return d != null && new net.minecraft.world.item.ItemStack(d).has(net.minecraft.core.component.DataComponents.FOOD); });
+    }
     public static double plainPrice(net.minecraft.world.item.ItemStack s) {
-        if (s.is(net.minecraft.world.item.Items.HAY_BLOCK) || s.is(net.minecraft.world.item.Items.MELON) || s.is(net.minecraft.world.item.Items.DRIED_KELP_BLOCK)) return com.claudemod.entity.life.Weights.w("scaffold.food_block_s", 45);
+        if (foodBlock(s)) return com.claudemod.entity.life.Weights.w("scaffold.food_block_s", 45); // (a block that is food or breaks into it: a melon, any mod's; hay and kelp blocks are storage blocks, never plain)
         if (s.is(net.minecraft.tags.ItemTags.WOOL)) return com.claudemod.entity.life.Weights.w("scaffold.wool_s", 40);
         return com.claudemod.entity.life.Weights.w("scaffold.plain_s", 4);
     }

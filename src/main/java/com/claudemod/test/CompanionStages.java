@@ -43,6 +43,7 @@ final class CompanionStages {
             case 2812: return st2812(stage, t, c, h, level, mock);
             case 2813: return st2813(stage, t, c, h, level, mock);
             case 2814: return st2814(stage, t, c, h, level, mock);
+            case 2815: return st2815(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -602,6 +603,34 @@ final class CompanionStages {
         check(alive, "geared: died to the two biters in " + (t[0] - s14T) / 20 + " s: " + pick);
         check(bothDead, "geared: the two biters not killed in 30 s (them " + them + ", health " + (int) hp + ")");
         pass(stage, t, "stone kit " + s14Stone + " | geared: fought and won in " + (t[0] - s14T) / 20 + " s, health " + (int) hp + "; " + pick.substring(pick.indexOf("fight ~")));
+        return true;
+    }
+
+    /**
+     * Stage 2815 (the user 12-20: "he should know what mods are in the game"; a pack's locks "learned from the game's refusals ... never
+     * from one pack's scripts"): the mod roster and a lock, read off the game. The stand-in mod is in look_up's mod list with what it
+     * adds and in his planner's (cached) system prompt; look_up othermod names its mobs; its era_core, used on a stone before its time,
+     * gets the game's "You haven't reached the age of cores yet" on his action bar, and look_up othermod:era_core says so after.
+     */
+    private static boolean st2815(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(45000, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { pad(level, o, 6, 6); level.setBlock(o.offset(2, 0, 0), Blocks.STONE.defaultBlockState(), 3); start(c, level, o, -90f); c.getInventory().add(new ItemStack(OtherMod.ERA_CORE.get())); mock[0].teleportTo(level, o.getX() - 10.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true; }
+        if (t[0] == 10) { said.clear(); c.hold(s -> s.is(OtherMod.ERA_CORE.get())); return true; }
+        if (t[0] == 12) { c.useOn(o.offset(2, 0, 0), Direction.UP, false); return true; }
+        if (t[0] < 16) return true;
+        String mods = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "mods", 1), mod = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod", 1),
+            core = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod:era_core", 1), sys = com.claudemod.llm.Persona.systemPrompt("Steve");
+        int at = sys.indexOf("MODS IN THIS GAME"); String inSys = at < 0 ? "none" : sys.substring(at, Math.min(sys.length(), at + 400));
+        clean(c, h, level, mock, mobs);
+        check(mods != null && mods.contains("othermod") && mods.contains("3 mobs"), "look_up mods: the stand-in mod and its 3 mobs not in it: " + mods);
+        check(mod != null && mod.contains("frost_caster") && mod.contains("ice_brute"), "look_up othermod: its mobs not named: " + mod);
+        check(at >= 0 && inSys.contains("othermod"), "the planner's system prompt has no mod roster with the stand-in mod: " + inSys);
+        check(core != null && core.contains("haven't reached the age of cores"), "look_up othermod:era_core: the game's refusal of its use not on its card: " + core + " (heard: " + first("[Claude refusal]") + ")");
+        pass(stage, t, "roster in look_up and the system prompt (" + mods.length() + " chars), the mod's card: " + mod.substring(0, Math.min(160, mod.length())) + "; the lock on its card: " + core.substring(core.indexOf("The game's answer")));
         return true;
     }
 }

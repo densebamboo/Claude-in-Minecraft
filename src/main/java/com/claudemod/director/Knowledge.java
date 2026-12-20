@@ -102,13 +102,69 @@ public final class Knowledge {
 
     /** The mods whose things are in this game, for his situation (null: vanilla only). */
     public static String modsLine() {
-        Map<String, Integer> n = new java.util.TreeMap<>();
-        for (ResourceLocation k : BuiltInRegistries.ITEM.keySet()) if (!k.getNamespace().equals("minecraft") && !k.getNamespace().equals(ClaudeMod.MODID)) n.merge(k.getNamespace(), 1, Integer::sum);
-        if (n.isEmpty()) return null;
-        StringBuilder sb = new StringBuilder("MODS in this game (their items, blocks, mobs and machines are real things here like any other: look_up <name> tells you how one is made or where it drops; name them with the mod's id in front, like create:shaft): ");
-        int i = 0; for (var e : n.entrySet()) sb.append(i++ > 0 ? ", " : "").append(mod(ResourceLocation.fromNamespaceAndPath(e.getKey(), "x"))).append(" (").append(e.getKey()).append(", ").append(e.getValue()).append(" items)");
-        return sb.append("\n").toString();
+        var srv = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer(); if (srv == null || roster(srv).isEmpty()) return null; // (the list itself rides in his system prompt, cached: MODS IN THIS GAME)
+        return "MODS: the list is in your instructions (MODS IN THIS GAME); their items, blocks, mobs and machines are real things here like any other: look_up <name> tells you how one is made or where it drops, look_up <mod id> what that mod adds; name them with the mod's id in front, like create:shaft\n";
     }
+
+    // ------------------------------------------------------------------ the mods in this game: his planner's roster, look_up mods and look_up <mod>
+
+    private static Object rosterFor; private static String roster = ""; private static Map<String, int[]> rosterN = Map.of();
+    private static final String[] KINDS = {"mobs", "items", "blocks", "dimensions", "structures"};
+    /** What each namespace adds (mobs, items, blocks, dimensions, structures), read off the registries; vanilla's and his own left out. */
+    private static Map<String, int[]> perNamespace(net.minecraft.server.MinecraftServer server) {
+        Map<String, int[]> n = new java.util.TreeMap<>();
+        for (ResourceLocation k : BuiltInRegistries.ENTITY_TYPE.keySet()) n.computeIfAbsent(k.getNamespace(), x -> new int[5])[0]++;
+        for (ResourceLocation k : BuiltInRegistries.ITEM.keySet()) n.computeIfAbsent(k.getNamespace(), x -> new int[5])[1]++;
+        for (ResourceLocation k : BuiltInRegistries.BLOCK.keySet()) n.computeIfAbsent(k.getNamespace(), x -> new int[5])[2]++;
+        for (var k : server.levelKeys()) n.computeIfAbsent(k.location().getNamespace(), x -> new int[5])[3]++;
+        server.registryAccess().registry(Registries.STRUCTURE).ifPresent(r -> { for (ResourceLocation k : r.keySet()) n.computeIfAbsent(k.getNamespace(), x -> new int[5])[4]++; });
+        n.remove("minecraft"); n.remove(ClaudeMod.MODID);
+        return n;
+    }
+    private static String counts(int[] v) { List<String> p = new ArrayList<>(); for (int i = 0; i < 5; i++) if (v[i] > 0) p.add(v[i] + " " + (v[i] == 1 ? KINDS[i].substring(0, KINDS[i].length() - 1) : KINDS[i])); return p.isEmpty() ? "nothing registered" : String.join(", ", p); }
+    /** A mod's description to its first sentence, at most max characters. */
+    private static String blurb(String d, int max) { if (d == null) return ""; String s = d.replaceAll("\\s+", " ").trim(); int dot = s.indexOf(". "); if (dot > 0) s = s.substring(0, dot + 1); return s.length() <= max ? s : s.substring(0, max - 3).trim() + "..."; }
+    /**
+     * The game's mod list for his planner, read once per server: each namespace with things of its own, its mod's name and version and
+     * a line of its description (ModList), what it adds by kind; the mods with nothing registered (libraries, tweaks) on one line. ""
+     * in a vanilla game. The user 12-20: "he should know what mods are in the game" - so the planner brings its own knowledge of a mod
+     * it recognises, at no extra call (it rides in the cached system prompt).
+     */
+    public static String roster(net.minecraft.server.MinecraftServer server) {
+        if (server == null) return "";
+        if (rosterFor == server) return roster;
+        Map<String, int[]> n = perNamespace(server); rosterN = n; rosterFor = server;
+        if (n.isEmpty()) return roster = "";
+        StringBuilder sb = new StringBuilder("MODS IN THIS GAME (the game's own mod list and what each adds here; what you know of a mod you recognise holds while look_up <its id> and what you see agree with it):\n");
+        for (var e : n.entrySet()) { var c = net.neoforged.fml.ModList.get().getModContainerById(e.getKey());
+            sb.append("- ").append(e.getKey());
+            if (c.isPresent()) sb.append(" \"").append(c.get().getModInfo().getDisplayName()).append("\" ").append(c.get().getModInfo().getVersion());
+            sb.append(": ").append(counts(e.getValue()));
+            String b = c.map(m -> blurb(m.getModInfo().getDescription(), 70)).orElse(""); sb.append(c.isEmpty() ? " (no mod of that id: another mod's or a datapack's)" : b.isEmpty() ? "" : " - " + b).append("\n"); }
+        List<String> rest = new ArrayList<>(); for (var m : net.neoforged.fml.ModList.get().getMods()) if (!n.containsKey(m.getModId()) && !m.getModId().equals("minecraft") && !m.getModId().equals(ClaudeMod.MODID)) rest.add(m.getModId());
+        if (!rest.isEmpty()) sb.append("- loaded with nothing of their own registered (libraries, tweaks): ").append(String.join(", ", rest)).append("\n");
+        roster = sb.toString(); ClaudeMod.LOGGER.info("[Claude mods] the roster: {} namespace(s) with things of their own, {} more loaded, {} characters (Knowledge.roster)", n.size(), rest.size(), roster.length());
+        return roster;
+    }
+    /** look_up <mod id or name>: what that mod adds, read off the game (its mobs by kind, its weapons, tools and armor, its dimensions and structures). Null: no namespace by that name. */
+    static String modCard(ServerLevel level, String name) {
+        roster(level.getServer()); String want = name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'), ns = null;
+        for (String k : rosterN.keySet()) { var c = net.neoforged.fml.ModList.get().getModContainerById(k); if (k.equals(want) || c.isPresent() && c.get().getModInfo().getDisplayName().toLowerCase(java.util.Locale.ROOT).replace(' ', '_').equals(want)) { ns = k; break; } }
+        if (ns == null) return null;
+        final String nsF = ns; var c = net.neoforged.fml.ModList.get().getModContainerById(ns);
+        StringBuilder sb = new StringBuilder(ns); c.ifPresent(m -> sb.append(" \"").append(m.getModInfo().getDisplayName()).append("\" ").append(m.getModInfo().getVersion()).append(": ").append(blurb(m.getModInfo().getDescription(), 240)));
+        sb.append(" It adds ").append(counts(rosterN.get(ns))).append(".");
+        List<String> hostile = new ArrayList<>(), other = new ArrayList<>(); for (var e : BuiltInRegistries.ENTITY_TYPE.entrySet()) { var k = e.getKey().location(); if (!k.getNamespace().equals(nsF) || e.getValue().getCategory() == MobCategory.MISC) continue; (e.getValue().getCategory() == MobCategory.MONSTER ? hostile : other).add(k.getPath()); }
+        if (!hostile.isEmpty()) sb.append(" Hostile mobs: ").append(String.join(", ", hostile.subList(0, Math.min(30, hostile.size())))).append(hostile.size() > 30 ? " and " + (hostile.size() - 30) + " more" : "").append(".");
+        if (!other.isEmpty()) sb.append(" Other creatures: ").append(String.join(", ", other.subList(0, Math.min(15, other.size())))).append(other.size() > 15 ? " and " + (other.size() - 15) + " more" : "").append(".");
+        List<String> gear = new ArrayList<>(); for (var e : BuiltInRegistries.ITEM.entrySet()) { if (!e.getKey().location().getNamespace().equals(nsF) || gear.size() >= 15) continue; boolean[] g0 = {false}; new ItemStack(e.getValue()).getAttributeModifiers().forEach(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> g0[0] |= a.is(Attributes.ATTACK_DAMAGE)); for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) new ItemStack(e.getValue()).getAttributeModifiers().forEach(sl, (a, m) -> g0[0] |= a.is(Attributes.ARMOR)); if (g0[0]) gear.add(e.getKey().location().getPath()); }
+        if (!gear.isEmpty()) sb.append(" Weapons, tools and armor: ").append(String.join(", ", gear)).append(rosterN.get(ns)[1] > 0 ? " (some of them)" : "").append(".");
+        List<String> dims = new ArrayList<>(); for (var k : level.getServer().levelKeys()) if (k.location().getNamespace().equals(ns)) dims.add(k.location().getPath()); if (!dims.isEmpty()) sb.append(" Dimensions: ").append(String.join(", ", dims)).append(".");
+        sb.append(" look_up <any of its things> gives that one's card.");
+        return sb.toString();
+    }
+    /** look_up's words that ask for the mod list itself ("mods", "mod list", "modpack", "what mods are in the game"). */
+    static boolean asksMods(String name) { String w = " " + name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", " ").trim() + " "; return w.matches(".* (mods|modlist|modpack|mod list|mod pack) .*"); }
 
     // ------------------------------------------------------------------ what drops what (every loot table, read once per data load)
 
@@ -435,7 +491,7 @@ public final class Knowledge {
         Item item = item(name); Block block = block(name); EntityType<?> mob = entity(name);
         if (item == null && block != null && block.asItem() != Items.AIR) item = block.asItem();
         if (block == null && item instanceof BlockItem bi) block = bi.getBlock();
-        if (item == null && block == null && mob == null) { String e = enchant(level, name); return e != null ? e : job(level, name); } // (no thing of that name: an enchantment's, a villager's trade)
+        if (item == null && block == null && mob == null) { if (asksMods(name)) { String r = roster(level.getServer()); return r.isEmpty() ? "no mods: this is a vanilla game" : r.trim(); } String mc = modCard(level, name); if (mc != null) return mc; String e = enchant(level, name); return e != null ? e : job(level, name); } // (no thing of that name: the mod list, a mod, an enchantment, a villager's trade)
         index(level);
         StringBuilder sb = new StringBuilder();
         if (item != null) {

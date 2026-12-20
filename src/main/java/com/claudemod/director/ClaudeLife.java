@@ -17588,7 +17588,7 @@ public final class ClaudeLife {
     public static String dragonFact(ClaudeEntity g) { var end = g.getServer() == null ? null : g.getServer().getLevel(net.minecraft.world.level.Level.END); var f = end == null ? null : end.getDragonFight();
         return "THE DRAGON: " + (f != null && f.hasPreviouslyKilledDragon() ? "beaten before in this world" : "never beaten in this world (nobody has won the End fight here)") + "\n"; }
     /** His open window as he reads it, and the mods in the game (their things are his to look up and use). */
-    static String handsFacts(ClaudeEntity g) { String w = Hands.describe(g), m = Knowledge.modsLine(), s = Hands.inSight(g), th = Errand.theirsLine(g); return (w.isEmpty() ? "" : w + "\n") + (s.isEmpty() ? "" : s + "\n") + (th.isEmpty() ? "" : th + "\n") + (m == null ? "" : m); }
+    static String handsFacts(ClaudeEntity g) { String w = Hands.describe(g) + com.claudemod.entity.life.Refusals.describe(g), m = Knowledge.modsLine(), s = Hands.inSight(g), th = Errand.theirsLine(g); return (w.isEmpty() ? "" : w + "\n") + (s.isEmpty() ? "" : s + "\n") + (th.isEmpty() ? "" : th + "\n") + (m == null ? "" : m); }
     public static String situation(ClaudeEntity g, ServerPlayer player) {
         BlockPos bed = bed(player);
         BlockPos home = PlayerProfile.baseOrigin(player);

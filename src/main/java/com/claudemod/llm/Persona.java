@@ -7,7 +7,8 @@ public final class Persona {
 
     /** The character (editable persona file) plus how the game works (in code, so edits can't break it). */
     public static String systemPrompt(String playerName) {
-        return PersonaLoader.load(playerName) + "\n\n" + MECHANICS.replace("{player}", playerName);
+        String mods = com.claudemod.director.Knowledge.roster(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()); // (the game's mod list, once per server: the same bytes every call, so it stays in the cache)
+        return PersonaLoader.load(playerName) + "\n\n" + MECHANICS.replace("{player}", playerName) + (mods.isEmpty() ? "" : "\n\n" + mods);
     }
 
     /** The fixed chat instructions: the same on every chat call, so they go first in the message and are cached; the live state and their words follow. */

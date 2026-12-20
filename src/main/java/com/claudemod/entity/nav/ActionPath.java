@@ -82,6 +82,9 @@ public final class ActionPath {
     public static int lastReached = -1;
     /** Set round a drowning's plans (Watchdog.dugWayToAir): his time to air only. The land's face is tidying for once he's breathing: not priced, and put back like any way cut once he's through, with no wait for its soil mid-escape (its 1.5 s a dig made every way to the air a swim, stage 1011); swimDear, seconds on each cell swum, has the planner show the dug way where it only preferred the water. */
     public static boolean forAir; public static double swimDear;
+    /** Each dig priced this many times over (Watchdog.dugWayToAir's second look at its pick: the way with fewest digs, priced in seconds against the first; stage 2762). */
+    public static double digDear = 1;
+    static double digPerS() { return com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) * digDear; }
     /** The last "no way" spent its node budget with ways still open (no proof there's none, as a goal behind bedrock spends any budget: stage 96); false when every cell reachable was tried. For the words only. */
     public static boolean lastRanOut;
     /** Tests: each node's search slowed by this many ns, a busy machine (stage 2498): the search's node budget holds, it takes more ticks. */
@@ -181,7 +184,7 @@ public final class ActionPath {
                 double dd = Math.sqrt(n.feet.distSqr(to));
                 if (arrived(n)) { double wx = c.wetDig(n.feet); double ts0 = wx > 1 && !c.passable(to) ? c.digSeconds(to) : 0;
                     if (airShort(n)) { c.digAirRefused++; continue; } // (a dig under water there and the swim in and back out: longer than his air, it can't be done on one breath; live 06:01 11-12 copper floating 25x slow on ~15 s of air, down and up every 22 s; stage 1597)
-                    if (ts0 > 0 && wetPriced.add(n.feet.immutable())) { double extra = ts0 * (wx - 1) * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6); Node n2 = new Node(n.feet, n.g + extra, n.f + extra, n.from, n.acts, n.puts, n.hurt, n.wet, n.fire); var l2 = best.get(n.feet.asLong()); l2.set(l2.indexOf(n), n2); open.add(n2); expanded--; continue; } // (the dig of the target from here, under water: a dry spot beside it may beat it)
+                    if (ts0 > 0 && wetPriced.add(n.feet.immutable())) { double extra = ts0 * (wx - 1) * digPerS(); Node n2 = new Node(n.feet, n.g + extra, n.f + extra, n.from, n.acts, n.puts, n.hurt, n.wet, n.fire); var l2 = best.get(n.feet.asLong()); l2.set(l2.indexOf(n), n2); open.add(n2); expanded--; continue; } // (the dig of the target from here, under water: a dry spot beside it may beat it)
                     return arrivedAt(n); }
                 c.hurtNow = n.hurt;
                 for (Move m : c.moves(n.feet)) {
@@ -336,7 +339,7 @@ public final class ActionPath {
         for (int i = 1; i <= n; i++) {
             BlockPos c = new BlockPos(from.getX() + Math.round((to.getX() - from.getX()) * (float) i / n), from.getY() + Math.round((to.getY() - from.getY()) * (float) i / n), from.getZ() + Math.round((to.getZ() - from.getZ()) * (float) i / n));
             if (!level.hasChunkAt(c)) break; last = c; // (only the land that is loaded: a far line read through getBlockState loads and generates chunks on the server thread; Route.expand's line to a spot ~200 off froze the test server, 02:19 11-11)
-            for (BlockPos q : new BlockPos[] {c, c.above()}) { var qs = level.getBlockState(q); if (!qs.getCollisionShape(level, q).isEmpty()) cost += (com.claudemod.entity.life.Weights.w("path.dig_overhead_s", 0.05) + Math.max(0, qs.getDestroySpeed(level, q)) * 0.25) * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) + digWorld; } // (a dig as the moves price it: the swing plus its seconds, hardness x 1.5 / an iron pick's 6; half the swing alone made a tunnel 3 a dig against 10 really, and the greedy search spread over the cave round him, stage 982) // (as the dig moves price it: its break, ~0.25 s a unit of hardness with a fair pick, and 0.05 s on to the next)
+            for (BlockPos q : new BlockPos[] {c, c.above()}) { var qs = level.getBlockState(q); if (!qs.getCollisionShape(level, q).isEmpty()) cost += (com.claudemod.entity.life.Weights.w("path.dig_overhead_s", 0.05) + Math.max(0, qs.getDestroySpeed(level, q)) * 0.25) * digPerS() + digWorld; } // (a dig as the moves price it: the swing plus its seconds, hardness x 1.5 / an iron pick's 6; half the swing alone made a tunnel 3 a dig against 10 really, and the greedy search spread over the cave round him, stage 982) // (as the dig moves price it: its break, ~0.25 s a unit of hardness with a fair pick, and 0.05 s on to the next)
             if (level.getBlockState(c.below()).getCollisionShape(level, c.below()).isEmpty()) { cost += com.claudemod.entity.life.Weights.w("path.put_bridge", 12) + putWorld;
                 for (int k = 1; k <= 12; k++) { var st = level.getBlockState(c.below(k)); if (st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) { cost += 16; break; } if (!st.getCollisionShape(level, c.below(k)).isEmpty()) break; } }
             else cost += 1;
@@ -944,7 +947,7 @@ public final class ActionPath {
                         if (q.equals(t.above()) || q.equals(feet.above(2)) || dy < 0 && q.equals(ahead.above()) ? head(q) : passable(q)) { if (water(q)) cost += q.equals(t.above()) ? 0 : !q.equals(t) || water(q.below()) ? w("path.swim_extra", 0.44) : w("path.wade_extra", 1.8); continue; } // (water by his time against a 5.6 b/s sprint: a swim 3.9 b/s, +0.44 a cell; a wade, the bottom under him and no sprint, 2.0 b/s, +1.8; under water at the same pace, his air capped by swimCap. It was +1.5 a water cell, head and feet: a swim 2.5 or 4 steps, he went round water a player swims; the user 12-12) // (a head cell: no low floor in it, a lily pad blocks him; review 143)
                         double sec = digSeconds(q);
                         if (sec < 0) { ok = false; break; }
-                        cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(q) : 0); acts.add(new Act.Dig(q.immutable())); // (its real time: the break with his best tool, plus 0.05 s from one block to the next, measured: 8 netherrack with an iron pick in 23 ticks, stage 986; a flat 6 walk-steps a dig made an 11-down staircase ~237 against an 8 HP drop's ~51, review 244. Etiquette, structures and his builds are their own seconds in sec) // (in walk-steps: his dig time at a sprint's 5.6 b/s plus the swing, the pickup and the hole; the user 11-06: digging and putting down weighed well under walking the terrain)
+                        cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(q) : 0); acts.add(new Act.Dig(q.immutable())); // (its real time: the break with his best tool, plus 0.05 s from one block to the next, measured: 8 netherrack with an iron pick in 23 ticks, stage 986; a flat 6 walk-steps a dig made an 11-down staircase ~237 against an 8 HP drop's ~51, review 244. Etiquette, structures and his builds are their own seconds in sec) // (in walk-steps: his dig time at a sprint's 5.6 b/s plus the swing, the pickup and the hole; the user 11-06: digging and putting down weighed well under walking the terrain)
                     }
                     boolean lavaFloor = dy == 0 && canPlace && lava(t.below()) && !floor(t) && !reserved.contains(t.below()); // a gap over lava: a block put into the lava is the way across (a player bridging a lava lake), never a jump
                     if (!ok || hurts(t, lavaFloor)) continue; // (magma underfoot, a cactus, fire: a player goes round)
@@ -1014,7 +1017,7 @@ public final class ActionPath {
                 String what = "dig the floor off " + feet.toShortString() + " " + d.getName() + " and drop";
                 if (crowd(f.land()) != null) { refuse(what, crowd(f.land())); continue; }
                 if (hp - hurtNow - fhp < margin) { refuse(what, down + " down is " + Leaps.fmt(fhp) + " HP: he's at " + Leaps.fmt(hp - hurtNow) + ", under the " + (int) margin + " he keeps"); continue; }
-                double cost = (sec + w("path.dig_overhead_s", 0.05)) * w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + failPenalty(f.land());
+                double cost = (sec + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + failPenalty(f.land());
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutch && down >= 6 && !water(f.land()));
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Dig(fl.immutable())); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, down, fhp, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
@@ -1130,7 +1133,7 @@ public final class ActionPath {
                 if (drag(feet) || drag(feet.above())) { // a magma column: each of its cells his body is in drags him down 0.03 a tick, a held jump lifts 0.04: no swim up it. Its magma dug out from where he is ends the column, then the plain water is swum up (live 20:09-20:20 12-04, death at -288,36,49: 9 min on the magma, every way planned a swim up the column; stage 1865)
                     BlockPos foot = feet; while (foot.getY() > feet.getY() - 3 && drag(foot.below())) foot = foot.below();
                     BlockPos magma = foot.below(); double sec = bs(magma).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) ? digSeconds(magma) : -1; // (deeper than his reach, or kept: no move up from here; the column takes him to its foot)
-                    if (sec < 0) ok = false; else { cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(magma) : 0) + 1.0; acts.add(new Act.Dig(magma.immutable())); }
+                    if (sec < 0) ok = false; else { cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(magma) : 0) + 1.0; acts.add(new Act.Dig(magma.immutable())); }
                 }
                 if (ok) { acts.add(new Act.Walk(feet.above().immutable())); out.add(new Move(feet.above().immutable(), cost + failPenalty(feet.above()), acts)); }
             }
@@ -1141,7 +1144,7 @@ public final class ActionPath {
                 double cost = w("path.put_tower", 14) + (nether ? putWorld : 0); // (a tower step: the jump, the put, and the take-down after)
                 BlockPos head = feet.above(2);
                 boolean ok = true;
-                if (!passable(head)) { double sec = digSeconds(head); if (sec < 0) ok = false; else { cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * w("path.dig_per_s", 5.6) + (sec > 0 ? digWorld(head) : 0); acts.add(new Act.Dig(head.immutable())); } }
+                if (!passable(head)) { double sec = digSeconds(head); if (sec < 0) ok = false; else { cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(head) : 0); acts.add(new Act.Dig(head.immutable())); } }
                 if (ok && !passable(up)) ok = false;
                 if (sunk(feet)) ok = false; // (no block under himself from a bed's top: the jump can't clear it; "jump too low" and the same way planned again, 20 min on his cabin's bed, stage 2055 1 run of 6)
                 if (reserved.contains(feet) || !bs(feet).canBeReplaced()) ok = false; // (another job's cell: the stump a sapling is for; a vine he hangs in takes no block)

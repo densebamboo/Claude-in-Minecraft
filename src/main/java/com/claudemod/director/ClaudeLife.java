@@ -9241,7 +9241,9 @@ public final class ClaudeLife {
             g.lastSkillLine = "looping at " + at.toShortString() + " " + doing + " (" + where + "): making my own way out and on";
         }
     }
-    public static boolean escapeStuck(ClaudeEntity g, ServerLevel level, Task now) {
+    public static boolean escapeStuck(ClaudeEntity g, ServerLevel level, Task now) { return escapeStuck(g, level, now, null); }
+    /** As above, with the way already planned and priced (Watchdog.dugWayToAir: the way to air it picked is the way walked; stage 2762). */
+    public static boolean escapeStuck(ClaudeEntity g, ServerLevel level, Task now, com.claudemod.entity.nav.ActionPath.Plan ready) {
         BlockPos to = null; double within = 3.5;
         List<Task> look = new ArrayList<>(); if (now != null) look.add(now); look.addAll(g.tasks);
         BlockPos own = now == null || now instanceof Task.GoTo || now instanceof Task.Break || now instanceof Task.Place || now instanceof Task.Leap ? null : com.claudemod.entity.life.Watchdog.target(now); // the stuck job's own spot (a chest, a door, a furnace), never the queue's next walk behind it (live 10:41 11-22: a deposit 31 off, the way out 3 off to a leftover walk, "somewhere new" put the deposit on again, 77 times in 30 min; stage 1795)
@@ -9256,7 +9258,7 @@ public final class ClaudeLife {
         Item scaff = null; for (Item it : new Item[] {Items.DIRT, Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.NETHERRACK}) if (g.inventory.count(s -> s.is(it)) > 0) { scaff = it; break; }
         if (level.dimensionType().hasCeiling() && !com.claudemod.entity.life.FortressScout.ghastProof(g).isEmpty()) scaff = com.claudemod.entity.life.FortressScout.ghastProof(g).getItem(); // the Nether: cobble, not netherrack or dirt (the user: "its not ghast proof")
         long t0 = System.nanoTime();
-        var plan = com.claudemod.entity.nav.ActionPath.plan(g, level, feet, to, within, scaff != null, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount);
+        var plan = ready != null ? ready : com.claudemod.entity.nav.ActionPath.plan(g, level, feet, to, within, scaff != null, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount);
         if (plan == null) plan = com.claudemod.entity.nav.ActionPath.plan(g, level, feet, to, within, scaff != null, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount, List.of(), com.claudemod.entity.life.Weights.w("path.stuck_dig_w", 3.0)); // (a way that's mostly digging: the plain search's budget ran out on 40 of solid diorite, "no way even digging", 90 s still, live 07:55 and 08:31 11-10, D2D reviews 67/101, stage 1421; weighted as the obsidian route)
         if (plan != null && plan.acts().isEmpty()) { escapeHow.put(g.getUUID(), "already within " + within + " of " + to.toShortString() + " as his planner counts it"); ClaudeMod.LOGGER.info("[Claude life] stuck at {}: already within {} of {} as his planner counts it, no way out to make (ClaudeLife.escapeStuck)", feet.toShortString(), within, to.toShortString()); return false; } // (an empty plan is "there", not "no way": the line said "no way even digging" a cell from a flat goal, live 12:59/13:05 11-09, D2D reviews 110/154)
         if (plan == null || plan.acts().isEmpty()) { escapeHow.put(g.getUUID(), "no way to " + to.toShortString() + " even digging"); ClaudeMod.LOGGER.info("[Claude life] stuck at {}: no way to {} even digging", feet.toShortString(), to.toShortString()); return false; }

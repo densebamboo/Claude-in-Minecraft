@@ -1613,7 +1613,7 @@ final class PathStages {
         return true;
     }
     private static int s2762T = -1, s2762Out = -1, s2762Dug = 0; private static String s2762Why = "";
-    /** Stage 2762 (stages 1011/1261 red since 0c8cc6e4: the face fill's 1.5 s a dig made every way to the air a swim, skipped as "the reflex's"). Drowning at air 0, 14 HP, in a water pocket under the rock's top with open sky over it; the other way to the air a 1-high flooded tunnel 5 east and up a shaft, the planner's pick. The dug way up through the land's face queued and run, and every face cell it opened put back once he's breathing, like any way cut of his. */
+    /** Stage 2762 (stages 1011/1261 red since 0c8cc6e4: the face fill's 1.5 s a dig made every way to the air a swim, skipped as "the reflex's"). Drowning at air 0, 14 HP, in a water pocket under the rock's top with open sky over it; the other way to the air a 1-high flooded tunnel 5 east and up a shaft, the planner's pick. The quickest way to the air queued and walked (the one airWayS priced, never planned again on other costs: on c765c3ce a 5-dig stair, out at 9.7 s and 11.8 HP, against the 1-dig swim's 7.5 s and 15.8 HP), and every face cell it opened put back once he's breathing, like any way cut of his. */
     static boolean st2762(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos B = h.absolutePos(new BlockPos(2, 0, 2));
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2762T = -1; s2762Out = -1; s2762Dug = 0; s2762Why = ""; }
@@ -1638,6 +1638,7 @@ final class PathStages {
             for (BlockPos q : BlockPos.betweenClosed(B.offset(0, 1, 0), B.offset(10, 9, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
             check(s2762Why.contains("dug way"), "no dug way to the air queued: " + how);
             check(s2762Out > 0, "never out and breathing: " + how);
+            check(s2762Out - s2762T <= 170, "not the quickest way to the air (the 1-dig swim out by the shaft, ~7.5 s; a 5-dig stair took 9.7 s and 4 HP more on c765c3ce): " + how);
             check(s2762Dug > 0, "no cell of the land's face dug: " + how);
             check(filled && after <= 20 * 15, "the face he dug out not put back within 15 s of breathing: " + how);
             pass(stage, t, how); return true; }

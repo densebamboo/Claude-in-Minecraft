@@ -875,9 +875,9 @@ public final class Watchdog {
     }
     /** A dug way to the air at best, queued (escapeStuck: his own way with digs), the swim-up reflex standing aside while it runs. Also from the reflex itself the moment no air is in swimming reach (D2D death 10:39:46 11-12: "back toward the air ... instead of digging up into it" every tick for 15 s at air he couldn't reach, this dug way only at air 0; stage 1655). */
     public static boolean dugWayToAir(ClaudeEntity g, ServerLevel lv, BlockPos best, String why) {
-        com.claudemod.entity.nav.ActionPath.forAir = true; DEAR.clear(); try { return dugWayToAir0(g, lv, best, why); } finally { com.claudemod.entity.nav.ActionPath.forAir = false; com.claudemod.entity.nav.ActionPath.swimDear = 0; } // (time to air only: the land's face fill is tidying for once he's breathing; stage 1011)
+        com.claudemod.entity.nav.ActionPath.forAir = true; PLANS.clear(); try { return dugWayToAir0(g, lv, best, why); } finally { com.claudemod.entity.nav.ActionPath.forAir = false; com.claudemod.entity.nav.ActionPath.swimDear = 0; } // (time to air only: the land's face fill is tidying for once he's breathing; stage 1011)
     }
-    private static final java.util.Set<BlockPos> DEAR = new java.util.HashSet<>(); // (air cells whose dug way showed only with the water made dear: escapeStuck plans it the same way)
+    private static final java.util.Map<BlockPos, com.claudemod.entity.nav.ActionPath.Plan> PLANS = new java.util.HashMap<>(); // (the way airWayS priced to each air cell: the one picked is the one walked, never planned again on other costs; stage 2762)
     private static boolean dugWayToAir0(ClaudeEntity g, ServerLevel lv, BlockPos best, String why) {
         BlockPos me = BlockPos.containing(g.getEyePosition());
         { // priced: the nearest air cells (one a dug way just failed to get him to is out), each way's digs at his pace where he is (5x slow with his eyes under water, 5x more with no floor to dig from), the quickest taken (the nearest alone was 4 digs at 25x slow against 5.5 s of air, the same way 9 times till he drowned, with a 2-dig way to the other tunnel; stage 1806)
@@ -885,29 +885,36 @@ public final class Watchdog {
             for (int k = 0; k < 6 && c != null; k++) { double need = airWayS(g, lv, c); said.append(k == 0 ? "" : ", ").append(c.toShortString()).append(Double.isNaN(need) ? " a swim (the reflex's)" : " ~" + (need > 1e6 ? "no way" : String.format("%.1f s", need))); if (Double.isNaN(need)) { seen.add(c.immutable()); c = airNear(g, lv, seen); continue; } if (need > 1e6) st(g).airFailed.put(c.immutable(), now(g)); /* (no way to it at all: tried, not searched again each tick for 30 s: 500 ms a search, stage 2480) */ if (need < pickS) { pickS = need; pick = c; } if (need <= have / 2) break; seen.add(c.immutable()); c = airNear(g, lv, seen); }
             ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {}: dug ways to air priced {} against ~{} s of air and health: {} (Watchdog.dugWayToAir)", me.toShortString(), said, String.format("%.1f", have), pick == null || pickS > 1e6 ? "none" : pick.toShortString() + (pickS > have ? ", the quickest, though it can't finish in time" : ""));
             if (pick == null || pickS > 1e6) return false;
+            { BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); com.claudemod.entity.nav.ActionPath.digDear = DIG_DEAR; // (a second look at the pick: the way with fewest digs, often a swim most of the way, priced in seconds against the planner's first; the planner's own costs took a 5-dig stair, 10.5 s, over a 1-dig swim of 7.2 s, out at 9.7 s and 4 HP down, stage 2762)
+              try { var dp = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, pick, 1.0, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount); double ds = dp == null || dp.digs() == 0 ? Double.MAX_VALUE : pricedS(g, lv, feet, dp);
+                if (ds < pickS - 0.25) { ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {}: the way to {} with fewest digs ({} dug, {} moves) ~{} s against ~{} s: that one (Watchdog.dugWayToAir)", me.toShortString(), pick.toShortString(), dp.digs(), dp.acts().size() - dp.digs(), String.format("%.1f", ds), String.format("%.1f", pickS)); PLANS.put(pick.immutable(), dp); pickS = ds; }
+              } finally { com.claudemod.entity.nav.ActionPath.digDear = 1; } }
             best = pick; st(g).airRouteShort = pickS > have;
         }
-        if (DEAR.contains(best)) com.claudemod.entity.nav.ActionPath.swimDear = DEAR_S;
-        boolean planned = com.claudemod.director.ClaudeLife.escapeStuck(g, lv, new Task.GoTo(best, 0.5));
+        boolean planned = com.claudemod.director.ClaudeLife.escapeStuck(g, lv, new Task.GoTo(best, 0.5), PLANS.get(best));
         if (planned) { St s0 = st(g); s0.airRouteTick = now(g); s0.airRouteTo = best; s0.airRouteD = s0.airRouteBest = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(best)); s0.airRouteBestTick = now(g); }
         ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {} {}: {} air at {} (Watchdog.drowningOut)", me.toShortString(), why, planned ? "a dug way to the" : "no way found to the", best.toShortString());
         return planned;
     }
 
     /** Seconds for his own way to that air cell as escapeStuck would plan it: each dig at his pace where he is now (his best tool; x5 with his eyes under water, x5 more with no floor under him to dig from, as vanilla's dig speed), 0.5 s a move. */
+    private static final double DIG_DEAR = 5; // (digs priced 5 times over: the way with fewest of them)
     private static final double DEAR_S = 20; // (seconds on a swum cell: more than any dig he'd choose, so the dug way shows where there is one)
     static double airWayS(ClaudeEntity g, ServerLevel lv, BlockPos to) {
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         var plan = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, to, 1.0, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount);
         if (plan == null) return Double.MAX_VALUE;
-        double t = 0, wet = (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 5 : 1) * (g.onGround() || !lv.getBlockState(feet.below()).getCollisionShape(lv, feet.below()).isEmpty() ? 1 : 5); // (a floor under his cell: he sinks onto it to dig, mining keeps him down)
         if (plan.digs() == 0) { // (nothing to dig: a swim, the swim-up reflex's own, with its swim pose and its breath; run as the dug way's walks at no air it got him no nearer, stage 1011) ... only when it is one: through water, to the air the reflex swims for
             boolean wetWay = false; BlockPos end = feet; for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk wk) { end = wk.feet(); if (!lv.getFluidState(wk.feet()).isEmpty() || !lv.getFluidState(wk.feet().above()).isEmpty()) wetWay = true; }
-            if (!wetWay) return plan.acts().size() * 0.5; // (a walk to the air, no swim in it: walked as any way)
-            BlockPos aim = g.work.breathSwimAim(); if (aim != null && (aim.closerThan(to, 2) || aim.closerThan(end, 2))) return Double.NaN; // (the reflex's own swim there)
-            if (com.claudemod.entity.nav.ActionPath.swimDear > 0) return Double.NaN; // (the water dear and still no dig: only a swim)
-            com.claudemod.entity.nav.ActionPath.swimDear = DEAR_S; try { double s = airWayS(g, lv, to); if (!Double.isNaN(s) && s < 1e6) DEAR.add(to.immutable()); return s; } finally { com.claudemod.entity.nav.ActionPath.swimDear = 0; } // (the planner only preferred the water: the dug way it passed over, with the water made dear)
+            if (wetWay) { BlockPos aim = g.work.breathSwimAim(); if (aim != null && (aim.closerThan(to, 2) || aim.closerThan(end, 2))) return Double.NaN; // (the reflex's own swim there)
+                if (com.claudemod.entity.nav.ActionPath.swimDear > 0) return Double.NaN; // (the water dear and still no dig: only a swim)
+                com.claudemod.entity.nav.ActionPath.swimDear = DEAR_S; try { return airWayS(g, lv, to); } finally { com.claudemod.entity.nav.ActionPath.swimDear = 0; } } // (the planner only preferred the water: the dug way it passed over, with the water made dear; that way kept as priced)
         }
+        double t = pricedS(g, lv, feet, plan); PLANS.put(to.immutable(), plan); return t;
+    }
+    /** That plan's seconds to the air: each dig at his pace where he is (his best tool; x5 with his eyes under water, x5 more with no floor under him), each other move 0.5 s. */
+    private static double pricedS(ClaudeEntity g, ServerLevel lv, BlockPos feet, com.claudemod.entity.nav.ActionPath.Plan plan) {
+        double t = 0, wet = (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 5 : 1) * (g.onGround() || !lv.getBlockState(feet.below()).getCollisionShape(lv, feet.below()).isEmpty() ? 1 : 5); // (a floor under his cell: he sinks onto it to dig, mining keeps him down)
         for (var a : plan.acts()) {
             if (!(a instanceof com.claudemod.entity.nav.ActionPath.Act.Dig dg)) { t += 0.5; continue; }
             var bs = lv.getBlockState(dg.pos()); float hard = bs.getDestroySpeed(lv, dg.pos()); if (hard < 0) return Double.MAX_VALUE;

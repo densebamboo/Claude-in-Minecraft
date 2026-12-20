@@ -2221,6 +2221,7 @@ public final class ClaudeBodyTest {
         BlockPos m0 = h.absolutePos(new BlockPos(2, 2, 2)); mock.teleportTo(h.getLevel(), m0.getX() + 0.5, m0.getY(), m0.getZ() + 0.5, 0f, 0f);
     }
     static void scenarioReset(ClaudeEntity c) {
+        c.work.forgetBreathForTest();
         com.claudemod.entity.life.MineBlueprint.floorForTest = null; // (a stage's own mine floor, nightMine's, gone with its stage)
         com.claudemod.director.Undo.reset(c); // (the last stage's order is no job to undo here)
         com.claudemod.director.When.reset(c); // (nor its standing rules)
@@ -11456,7 +11457,7 @@ public final class ClaudeBodyTest {
             case 2619: return PathStages.run(stage, t, c, h, level, mock);
             case 2640: return PathStages.run(stage, t, c, h, level, mock);
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
-            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: case 2738: case 2739: case 2740: case 2744: case 2745: case 2747: case 2748: case 2749: case 2751: case 2752: case 2753: case 2754: case 2761: case 2762: return PathStages.run(stage, t, c, h, level, mock);
+            case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: case 2738: case 2739: case 2740: case 2744: case 2745: case 2747: case 2748: case 2749: case 2751: case 2752: case 2753: case 2754: case 2761: case 2762: case 2767: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);

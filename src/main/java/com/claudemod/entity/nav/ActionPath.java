@@ -938,7 +938,7 @@ public final class ActionPath {
                     boolean ok = true;
                     // the cells he passes through: ahead at his level and head, plus (going up) the head room above him; (going down) the column he drops through
                     List<BlockPos> through = new ArrayList<>();
-                    if (dy == 1) { through.add(feet.above(2)); through.add(ahead.above()); through.add(ahead.above(2)); }
+                    if (dy == 1) { through.add(feet.above()); through.add(feet.above(2)); through.add(ahead.above()); through.add(ahead.above(2)); } // (his own head cell too: swum into a 1-high flooded gap, rock over him, a step up and on out of it went through the corner past both, planned and never walked, a drowning's way held 58 ticks at air 0; stage 1011 after 2767)
                     else if (dy == 0) { through.add(ahead); through.add(ahead.above()); }
                     else { through.add(ahead); through.add(ahead.above()); for (int k = -1; k >= dy; k--) through.add(ahead.above(k)); }
                     for (BlockPos q : through) {

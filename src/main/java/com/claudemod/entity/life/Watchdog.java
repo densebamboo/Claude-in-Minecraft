@@ -67,7 +67,8 @@ public final class Watchdog {
         final Map<String, String> what = new HashMap<>();    // action key -> what failed and how, from its trip
         final java.util.Set<String> told = new java.util.HashSet<>();
         int airRouteTick = -100000; float airRouteDig;                          // when drowningOut queued a dug way to air (the swim-up reflex stands aside for 10 s)
-        BlockPos airRouteTo; double airRouteD, airRouteBest; int airRouteBestTick; // its air cell, his eyes' distance to it then, the nearest since and when
+        java.util.List<Task> airRouteSteps; double airRouteWet = 1, airRouteHave, airRoutePriced, airRouteRem0; // the dug way's own steps as queued: what is left of them is priced against his air each tick, its digs at the pace it was priced at
+        BlockPos airRouteTo, airRouteAim; double airRouteD, airRouteBest; int airRouteBestTick; // its air cell, his eyes' distance to it then, the nearest since and when
         boolean airRouteShort; // the way can't finish before his air and health run out: getting nearer buys it no time from the reflex
         final java.util.Map<BlockPos, Integer> airFailed = new java.util.HashMap<>(); // air cells a dug way to got him no nearer (or was priced past his air), and when: back in the choice as tried (stage 1806)
         final Map<String, int[]> means = new HashMap<>();    // action key -> {ends excused as "something in front of it first", first tick}
@@ -847,9 +848,11 @@ public final class Watchdog {
     public static boolean airRoute(ClaudeEntity g) {
         St s = ST.get(g.getUUID()); if (s == null || now(g) - s.airRouteTick >= 20 * 10) return false;
         if (s.airRouteTo == null) return true;
-        double d = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(s.airRouteTo));
+        double d = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(s.airRouteAim != null ? s.airRouteAim : s.airRouteTo)); // (measured to his first breath along the way, not its end: a way east through a flooded tunnel to a shaft, then back west over the top, read "further from it than it started" in 0.2 s and was given up mid-swim; stage 2762)
         if (d < s.airRouteBest - 0.3) { s.airRouteBest = d; if (!s.airRouteShort) s.airRouteBestTick = now(g); } // (one that can't finish: a creep 0.4 nearer kept the reflex off 13 ticks more, 44 against main's 31, stage 1261)
-        { float dig = g.digProgressNow(), rate = dig - s.airRouteDig; if (rate > 0.001f && (1 - dig) / rate <= Math.max(Weights.w("drown.air_route_stall_ticks", 30), g.getAirSupply())) s.airRouteBestTick = now(g); s.airRouteDig = dig; } // a block of the way coming out before his air does is progress: under water a dig runs 5x slow and outlasted the 30 ticks, the way dropped mid-dig (stage 1655); one that outlasts his air is not (stage 1011: 140 ticks floating at air 0, the swim 3 cells)
+        { float dig = g.digProgressNow(), rate = dig - s.airRouteDig; if (!s.airRouteShort && rate > 0.001f && (1 - dig) / rate <= Math.max(Weights.w("drown.air_route_stall_ticks", 30), g.getAirSupply())) s.airRouteBestTick = now(g); s.airRouteDig = dig; } /* (one that can't finish keeps its 31 ticks however its digs go, as its creeps do: three digs reset the clock and it held the reflex off 60 ticks, stage 1011 after 2767) */ // a block of the way coming out before his air does is progress: under water a dig runs 5x slow and outlasted the 30 ticks, the way dropped mid-dig (stage 1655); one that outlasts his air is not (stage 1011: 140 ticks floating at air 0, the swim 3 cells)
+        if (!s.airRouteShort && s.airRouteSteps != null) { double rem = remainingS(g, s.airRouteSteps, s.airRouteWet) * s.airRoutePriced / Math.max(0.1, s.airRouteRem0), left = Math.min(Math.max(0, g.getAirSupply()) / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0, s.airRouteHave - (now(g) - s.airRouteTick) / 20.0); /* (left: his air and health as the way was priced, less the time it has run; a stall spends it a second a second) */ // (by pace, not by any movement: a way that could finish, the steps left priced against his air and health now; 4.7 s against 5.0 had no room for a stall, a creep reset its clock and it held the reflex off 58 ticks at air 0, stage 1011 after 2767)
+            if (rem > left + 0.25) { s.airRouteTick = -100000; s.airFailed.put(s.airRouteTo, now(g)); ClaudeMod.LOGGER.info("[Claude watchdog] the dug way to air at {} has fallen behind: ~{} s of it left against ~{} s of air and health: the swim-up reflex takes back over (Watchdog.airRoute)", s.airRouteTo.toShortString(), String.format("%.1f", rem), String.format("%.1f", left)); return false; } }
         boolean further = d > s.airRouteD + 1.5, stalled = now(g) - s.airRouteBestTick > Weights.w("drown.air_route_stall_ticks", 30);
         if (!further && !stalled) return true;
         s.airRouteTick = -100000; s.airFailed.put(s.airRouteTo, now(g)); // (the next dug way goes somewhere else: the same cell, planned again from the same spot, was the same stalled way, 9 times till he drowned, stage 1806)
@@ -889,15 +892,28 @@ public final class Watchdog {
               try { var dp = com.claudemod.entity.nav.ActionPath.plan(g, lv, feet, pick, 1.0, true, 4000, com.claudemod.entity.nav.ActionPath.Mode.MAY_DIG, g.attempts.of(Attempts.Kind.WALK), g.tickCount); double ds = dp == null || dp.digs() == 0 ? Double.MAX_VALUE : pricedS(g, lv, feet, dp);
                 if (ds < pickS - 0.25) { ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {}: the way to {} with fewest digs ({} dug, {} moves) ~{} s against ~{} s: that one (Watchdog.dugWayToAir)", me.toShortString(), pick.toShortString(), dp.digs(), dp.acts().size() - dp.digs(), String.format("%.1f", ds), String.format("%.1f", pickS)); PLANS.put(pick.immutable(), dp); pickS = ds; }
               } finally { com.claudemod.entity.nav.ActionPath.digDear = 1; } }
-            best = pick; st(g).airRouteShort = pickS > have;
+            best = pick; st(g).airRouteShort = pickS > have; st(g).airRoutePriced = pickS;
         }
+        java.util.Set<Task> before = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>()); before.addAll(g.tasks);
         boolean planned = com.claudemod.director.ClaudeLife.escapeStuck(g, lv, new Task.GoTo(best, 0.5), PLANS.get(best));
-        if (planned) { St s0 = st(g); s0.airRouteTick = now(g); s0.airRouteTo = best; s0.airRouteD = s0.airRouteBest = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(best)); s0.airRouteBestTick = now(g); }
+        java.util.List<Task> steps = new java.util.ArrayList<>(); for (Task q : g.tasks) if (!before.contains(q)) steps.add(q);
+        if (planned) { St s0 = st(g); s0.airRouteTick = now(g); s0.airRouteTo = best; s0.airRouteAim = firstBreath(lv, PLANS.get(best), best); s0.airRouteSteps = steps; s0.airRouteHave = g.getAirSupply() / 20.0 + Math.max(0, g.getHealth() - 4) / 2.0; { BlockPos ft = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); s0.airRouteWet = (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 5 : 1) * (g.onGround() || !lv.getBlockState(ft.below()).getCollisionShape(lv, ft.below()).isEmpty() ? 1 : 5); } s0.airRouteRem0 = remainingS(g, steps, s0.airRouteWet); /* (the steps' own price at the start: what is left of them is scaled to the plan's seconds, the units the way was priced and chosen in) */ s0.airRouteD = s0.airRouteBest = g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(s0.airRouteAim)); s0.airRouteBestTick = now(g); }
         ClaudeMod.LOGGER.info("[Claude watchdog] drowning at {} {}: {} air at {} (Watchdog.drowningOut)", me.toShortString(), why, planned ? "a dug way to the" : "no way found to the", best.toShortString());
         return planned;
     }
 
     /** Seconds for his own way to that air cell as escapeStuck would plan it: each dig at his pace where he is now (his best tool; x5 with his eyes under water, x5 more with no floor under him to dig from, as vanilla's dig speed), 0.5 s a move. */
+    /** The first cell of that way where his head is out in the air (or its end): what the way is measured against, as he swims it. */
+    private static BlockPos firstBreath(ServerLevel lv, com.claudemod.entity.nav.ActionPath.Plan plan, BlockPos end) { if (plan != null) for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk wk) { BlockPos hd = wk.feet().above(); if (lv.getFluidState(hd).isEmpty() && lv.getBlockState(hd).getCollisionShape(lv, hd).isEmpty()) return wk.feet().immutable(); } return end; }
+    /** The priced seconds of a dug way's steps still to do: a leg 0.5 s a block from where he is (or the last leg), a dig at his pace where he is now (its crack so far off it), a block put 0.25 s. */
+    private static double remainingS(ClaudeEntity g, java.util.List<Task> steps, double wet) { // (wet: the pace its digs were priced at, as he stood when it was planned; afloat mid-way the price would jump x5 and end a way on its schedule)
+        double t = 0; net.minecraft.world.phys.Vec3 at = g.position(); var lv = g.level();
+        for (Task q : steps) { if (g.currentTask != q && g.tasks.stream().noneMatch(x -> x == q)) continue;
+            if (q instanceof Task.GoTo go) { net.minecraft.world.phys.Vec3 to = net.minecraft.world.phys.Vec3.atBottomCenterOf(go.pos()); t += 0.5 * Math.max(0, at.distanceTo(to) - go.within()); at = to; }
+            else if (q instanceof Task.Break bk) { var bs = lv.getBlockState(bk.pos()); float hard = bs.getDestroySpeed(lv, bk.pos()); if (hard < 0) return Double.MAX_VALUE; float best = 1f; boolean right = !bs.requiresCorrectToolForDrops(); for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var it = g.getInventory().getItem(i); best = Math.max(best, it.getDestroySpeed(bs)); right |= it.isCorrectToolForDrops(bs); } double sec = wet * Math.max(hard, 0.01) * (right ? 30 : 100) / best / 20.0; if (g.currentTask == q) sec *= Math.max(0, 1 - g.digProgressNow()); t += sec + (bs.isAir() ? 0 : 0.3); }
+            else if (q instanceof Task.Place) t += 0.25; }
+        return t;
+    }
     private static final double DIG_DEAR = 5; // (digs priced 5 times over: the way with fewest of them)
     private static final double DEAR_S = 20; // (seconds on a swum cell: more than any dig he'd choose, so the dug way shows where there is one)
     static double airWayS(ClaudeEntity g, ServerLevel lv, BlockPos to) {

@@ -362,6 +362,10 @@ public final class NetherRoute {
                 path.clear(); path.add(s0); path.add(at); end = at; partial = true; break;
             }
             int keep = noFloor ? i : Math.min(path.size(), i + LEG_NODES);
+            if (noFloor && keep < path.size()) { Node s0 = path.get(0), at0 = path.get(keep - 1); if (Math.hypot(at0.x - s0.x, at0.z - s0.z) <= 1.5 && Math.abs(at0.y - s0.y) <= 1) { // (the edge he'd look from is where he stands: he's at it and still can't see it, as the first node's own case above; rehearsal s1-17cebccb 05:56:32, "as far as 26,60,44" from 26,59,44, 14 min)
+                UNSEEN_FLOORS.computeIfAbsent(r.g, q -> new HashMap<>()).put(new BlockPos(path.get(i).x, path.get(i).y, path.get(i).z), r.g.tickCount);
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: the floor under {},{},{} unseen from {},{},{}, where he stands: no way over it till he sees it, the search again (NetherRoute.done)", from.toShortString(), to.toShortString(), path.get(i).x, path.get(i).y, path.get(i).z, at0.x, at0.y, at0.z);
+                return RETRY; } }
             if (keep < path.size()) { Node at = path.get(keep - 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: into ground he hasn't seen at {},{},{}{}: as far as {},{},{} for now, a look and the plan again from there (NetherRoute.done)", from.toShortString(), to.toShortString(), path.get(i).x, path.get(i).y, path.get(i).z, noFloor ? " (its floor unseen)" : "", at.x, at.y, at.z); while (path.size() > keep) path.remove(path.size() - 1); end = at; partial = true; }
             break;
         }

@@ -70,6 +70,7 @@ final class PathStages {
             case 2761: return st2761(stage, t, c, h, level, mock);
             case 2762: return st2762(stage, t, c, h, level, mock);
             case 2768: return st2768(stage, t, c, h, level, mock);
+            case 2770: return st2770(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1684,6 +1685,47 @@ final class PathStages {
     }
     private static int s2768T = -1; private static double s2768Best = 99;
     /** Stage 2768 (the reflex's hole after a drowning, stage 2767 in a batch after 1011): a 1-wide hole in the rock, water 2 deep in it, 2 cells of air over the water, so the ground beside it is 2 above the water's top; him afloat at its top on full air with cobblestone, a walk to the ground beside it. A player puts a block under himself and steps out; the planner's way dug a notch, water came into the cut, it was plugged and planned the same again. */
+    private static int s2770T = -1; private static double s2770Best = 99; private static float s2770Low = 20; private static boolean s2770Fire; private static String s2770Plan = "";
+    /** Stage 2770 (rehearsal s1-17cebccb run 1, 5:49:48-5:50:17 in the Nether, pile B lost: the planner's way to B walked him 3 down off his bridge's lip at 92, 35, 56 onto a nylium strip at 93, 32, 56 in the lava sea, lava beside the landing at its floor; the walker's lip guard turned the same step down ("3 down onto lava: lava beside where he'd land") every 2 s, the re-plan handed back the same one-walk way, 20 s at the lip). The cells from the save after the run, x 84-100, y 29-38, z 50-62, his bridge in it; him at 92.49, 35.00, 56.50 on its last block as live, his queue as live: on along the strip to 97, 33, 56. One answer for the walk off (planner, lip guard, Leaps) and a step his body refuses never planned again. */
+    static boolean st2770(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos B = new BlockPos(21500, 0, 12700); /* (the live cell x, y, z is B.offset(x, y, z)) */
+        if (t[0] == 1 || t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(B.offset(92, 35, 56)), 3, B.offset(92, 35, 56));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2770T = -1; s2770Best = 99; s2770Low = 20; s2770Fire = false; s2770Plan = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] % 20 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(B.offset(70, 20, 36)).minmax(new net.minecraft.world.phys.AABB(B.offset(114, 50, 76))))) e.discard();
+        if (t[0] == 10) { String cells = "AAAAAAAAAAAAABBBBAAAAAAAAAAAAAABBBAAAAAAAAAAAAAACBBAAAAAAAAAAAAAACCBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADDDAAAAAAAAAAAAAADDDDAAAAAAAAAAAAAADEEEEEAAAAAAAAAAAEEEEEEAAAAAAAAAABEEEEEEAAAAAAABBBBEEEEEEAAAAABBBBBBBBBBBBBBAAAAAAAABBBBBBBAAAAAAAAAAAABBBBBAAAAAAAAAAAAABBBBAAAAAAAAAAAAAABBBAAAAAAAAADAAAAABBAAAAAAAAADDDAAAABAAAAAAAAADDDDAAAAAAAAAAAAADDDDDAEEAAAAAAAAAABEEEEEEBAAAAAAAABBEEEEEEBAAAAAABBBBEEEEEEBBBBBBBBBBBEEEEEEBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBFFFBBBBBBBBBBBBBBFFFFBBBBBBBBBBBBFFFDAFABBBBBBBBBBBBAAEEEEBBBBBBBBBBBEEEEEEBBBBBBBBBBBEEEEEEBBBBBBBBBBBEEEEEEBBBBBBBBBBBEEEEEEBBBBBBBBBBBBBBBBB..................................................................................................................FF.G............EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE....................................................................................................HH................................G............EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE.................I................II...............IIII...............III...............III...............III...............IIII......G.......III..EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE.....................................................................................................................HH..............HGH...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE....................................................................................................................HHH..............HHH...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...................................................................................................................................................EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...................................................................................................................................................EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE...........EEEEEE................."; int i = 0;
+            for (int y = 29; y <= 38; y++) for (int z = 50; z <= 62; z++) for (int x = 84; x <= 100; x++) { char ch = cells.charAt(i++); var b = switch (ch) { case 'A' -> Blocks.NETHERRACK.defaultBlockState(); case 'B' -> Blocks.LAVA.defaultBlockState(); case 'C' -> Blocks.GRAVEL.defaultBlockState(); case 'D' -> Blocks.MAGMA_BLOCK.defaultBlockState(); case 'E' -> Blocks.NETHER_BRICKS.defaultBlockState(); case 'F' -> Blocks.CRIMSON_NYLIUM.defaultBlockState(); case 'G' -> Blocks.CRIMSON_STEM.defaultBlockState(); case 'H' -> Blocks.NETHER_WART_BLOCK.defaultBlockState(); case 'I' -> Blocks.COBBLESTONE.defaultBlockState(); default -> Blocks.AIR.defaultBlockState(); }; nl.setBlock(B.offset(x, y, z), b, 2 | 16); }
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, B.getX() + 92.5, 120, B.getZ() + 56.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.teleportTo(nl, B.getX() + 92.49, 35, B.getZ() + 56.497, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.pillarBlocks.clear();
+            for (var it : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE, 3), new ItemStack(Items.COBBLESTONE, 56), new ItemStack(Items.COBBLED_DEEPSLATE, 63), new ItemStack(Items.DIRT, 64), new ItemStack(Items.DIRT, 23), new ItemStack(Items.NETHERRACK, 8), new ItemStack(Items.SPRUCE_LOG, 25), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COOKED_SALMON, 2), new ItemStack(Items.ROTTEN_FLESH, 14)}) c.getInventory().add(it);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire(); return true; }
+        if (t[0] == 20) { /*B*/ BlockPos lip = B.offset(92, 35, 56), land = B.offset(93, 32, 56), on = B.offset(95, 32, 56);
+            String off = com.claudemod.entity.nav.ActionPath.walkOffWhy(c, nl, lip, lip.east());
+            var p0 = com.claudemod.entity.nav.ActionPath.plan(c, nl, lip, on, 0.9, true, 3000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, null, c.tickCount);
+            com.claudemod.entity.body.Controls.refusedStepForTest(c, lip, land, "a fall of 3 off the lip (the test's)");
+            var p1 = com.claudemod.entity.nav.ActionPath.plan(c, nl, lip, on, 0.9, true, 3000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, null, c.tickCount);
+            com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c);
+            java.util.function.Predicate<com.claudemod.entity.nav.ActionPath.Plan> steps = pl -> pl != null && pl.acts().stream().anyMatch(a -> a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w && w.feet().equals(land));
+            s2770Plan = "the lip guard on the step: " + (off == null ? "takes it" : off) + "; the planner: " + (p0 == null ? "no way" : steps.test(p0) ? "steps down onto the strip" : "another way") + "; after his body refused it: " + (p1 == null ? "no way" : steps.test(p1) ? "the same step again" : "another way (" + p1.puts() + " put, " + p1.walks() + " walks)");
+            check(off == null && steps.test(p0), "the planner and the lip guard judge the step off the lip apart: " + s2770Plan);
+            check(!steps.test(p1), "the step his body refused planned again: " + s2770Plan); /*/B*/ return true; }
+        if (t[0] == 30) { c.teleportTo(nl, B.getX() + 92.49, 35, B.getZ() + 56.497, 0f, 0f); c.tasks.clear(); c.currentTask = null; for (int[] q : new int[][] {{93, 32, 56}, {94, 32, 56}, {95, 32, 56}, {96, 33, 56}, {97, 33, 56}}) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(B.offset(q[0], q[1], q[2]), 0.9)); s2770T = t[0]; return true; } /* (his queue as live: the made way's legs along the strip) */
+        if (s2770T < 0) return true;
+        s2770Low = Math.min(s2770Low, c.getHealth()); s2770Fire |= c.isOnFire() || c.isInLava();
+        double d = Math.hypot(c.getX() - (B.getX() + 97.5), c.getZ() - (B.getZ() + 56.5)); if (Math.abs(c.getY() - 33) < 0.6) s2770Best = Math.min(s2770Best, d);
+        if (s2770Best <= 1.0 || t[0] == s2770T + 20 * 20 || s2770Fire) {
+            int took = t[0] - s2770T;
+            String how = String.format("off the lip at 92, 35, 56 and along the strip to 97, 33, 56: %s, nearest %.1f, him at %.2f, %.2f, %.2f after %.1f s, lowest %.1f HP, burnt %s; %s", s2770Best <= 1.0 ? "there" : "not there", s2770Best, c.getX() - B.getX(), c.getY(), c.getZ() - B.getZ(), took / 20.0, s2770Low, s2770Fire, s2770Plan);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.clearFire();
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+            for (BlockPos q : BlockPos.betweenClosed(B.offset(84, 29, 50), B.offset(100, 38, 62))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            check(!s2770Fire, "into the lava off the strip: " + how);
+            check(s2770Best <= 1.0, "held at the lip, never down onto the strip: " + how);
+            check(took <= 20 * 4, "slower than a player off the lip and 5 along the strip: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
     static boolean st2768(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos B = h.absolutePos(new BlockPos(2, 0, 2)), hole = B.offset(4, 0, 4), to = B.offset(3, 7, 4);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2768T = -1; s2768Best = 99; }

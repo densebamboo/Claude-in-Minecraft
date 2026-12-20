@@ -410,13 +410,15 @@ public final class Route {
     public static List<Task> asRoute(ClaudeEntity g, List<BlockPos> legs, List<Double> slack, String why) { if (legs.isEmpty()) return List.of(); return finish(g, legs.get(legs.size() - 1), slack.get(slack.size() - 1), legs, slack, false, why); }
     static List<Task> finish(ClaudeEntity g, BlockPos to, double within, List<BlockPos> legs, List<Double> slack, boolean again, String why) {
         List<Task> out = new ArrayList<>(); Set<BlockPos> mark = new HashSet<>();
-        BlockPos last = null, me = g.blockPosition(); boolean started = false;
+        BlockPos last = null, me = g.blockPosition(), feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); boolean started = false, atLeg = false;
         int upTo = legs.size(); while (upTo > 0 && legs.get(upTo - 1).equals(to)) upTo--; // the end's own walk covers every leg at the end equal to it (two equal walks side by side: the duplicate drop took the end, 12:31; "entrance, entrance" kept one as a leg, the end was dropped and the route planned again 12 times, 22:42 11-04)
         for (int i = 0; i < upTo; i++) {
             BlockPos p = legs.get(i); if (p.equals(last)) continue;
             if (!started && p.equals(me)) continue; // (where he stands: his start is no leg; it stayed queued behind him, 12:30)
+            if (!started && Math.sqrt(feet.distSqr(p)) <= slack.get(i)) { atLeg = true; continue; } // (a leg he's within the reach of already: its walk ends at once; rehearsal s1-17cebccb 05:56:32, "as far as 26, 60, 44" from 26, 59, 44, the same walk asked 3-4 times a second for 14 min)
             started = true; out.add(new Task.GoTo(p, slack.get(i))); mark.add(p.immutable()); last = p;
         }
+        if (!started && atLeg) { lastWhy = why; com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} blocks off): {}: its legs end where he stands, no step of it to walk: no route, the walk's own (Route.finish)", to.toShortString(), (int) Math.sqrt(g.blockPosition().distSqr(to)), why); return MARK; } // (the walk itself again: its no is the walker's, heard by the walk's asker, never the same legs again)
         out.add(new Task.GoTo(to, within)); if (!again) mark.add(to.immutable());
         Active a = new Active(to.immutable(), within, mark, out, !again, g.tickCount);
         active.put(g.getUUID(), a); List<Active> rs = routes.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); rs.add(a); while (rs.size() > 8) rs.remove(0);

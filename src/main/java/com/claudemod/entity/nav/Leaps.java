@@ -155,7 +155,17 @@ public final class Leaps {
      * Walking (vy0 0) or jumping (vy0 0.42) off into the column whose top cell is {@code col}, his feet at {@code y0}: where he
      * lands and what it costs. Up to 64 down; past that, "no bottom in sight".
      */
-    public static Fall fall(ClaudeEntity g, ServerLevel l, BlockPos col, double y0, double vy0) {
+    public static Fall fall(ClaudeEntity g, ServerLevel l, BlockPos col, double y0, double vy0) { return fall(g, l, col, y0, vy0, null); }
+    /** The way a walk off {@code lip} into the column beside it goes (its fall's only drift: he keeps on that way), or null off the axes. */
+    public static Direction off(BlockPos lip, BlockPos col) { int dx = col.getX() - lip.getX(), dz = col.getZ() - lip.getZ(); return Math.abs(dx) + Math.abs(dz) == 1 ? Direction.fromDelta(dx, 0, dz) : null; }
+    /**
+     * As {@link #fall(ClaudeEntity, ServerLevel, BlockPos, double, double)}, walked off the lip going {@code dir} (null: no way known). Lava by the
+     * landing is a fall into it only where the fall can carry him: up to 3 down (9 ticks in the air) a walk off along an axis drifts on that
+     * way alone, so the cell past the landing counts and the sides and the back don't (lava beside his floor is the walk beside lava, priced
+     * by the planner); deeper, every side. Rehearsal s1-17cebccb 5:49:48-5:50:17: the planner walked him 3 down onto a nylium strip in the
+     * lava sea, the lip guard turned the same step down for the lava at its sides, 20 s at the lip and his pile lost; stage 2770.
+     */
+    public static Fall fall(ClaudeEntity g, ServerLevel l, BlockPos col, double y0, double vy0, Direction dir) {
         double y = y0, vy = vy0; float fd = 0; double extra = 0; int x = col.getX(), z = col.getZ();
         int floorY = Math.max(l.getMinBuildHeight(), Mth.floor(y0) - 64);
         for (int t = 0; t < 400; t++) {
@@ -187,7 +197,7 @@ public final class Leaps {
                         if (on.is(Blocks.MAGMA_BLOCK) || on.is(BlockTags.CAMPFIRES) || on.is(Blocks.CACTUS) || on.is(Blocks.POINTED_DRIPSTONE) || on.is(Blocks.SWEET_BERRY_BUSH))
                             return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, onto, onto + " to land on at " + c.toShortString(), extra);
                         if (lava(l, feet) || l.getBlockState(feet).is(BlockTags.FIRE)) return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, "lava", "lava where he'd land, " + feet.toShortString(), extra);
-                        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = feet.relative(d); if (lava(l, n) || lava(l, n.below()) && l.getBlockState(n.below()).getCollisionShape(l, n.below()).isEmpty()) return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, "lava", "lava beside where he'd land, at " + n.toShortString() + " (a fall drifts; the landing's edge is no place to come down)", extra); } // (live 14:23 World 15: \"drop off 170, 37, 72 south\" onto the lava-sea shore, in the lava twice)
+                        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = feet.relative(d); if (dir != null && vy0 == 0 && d != dir && Math.round(y0 - feet.getY()) <= 3) continue; if (lava(l, n) || lava(l, n.below()) && l.getBlockState(n.below()).getCollisionShape(l, n.below()).isEmpty()) return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, "lava", "lava beside where he'd land, at " + n.toShortString() + " (a fall drifts; the landing's edge is no place to come down)", extra); } // (live 14:23 World 15: \"drop off 170, 37, 72 south\" onto the lava-sea shore, in the lava twice)
                         return new Fall(feet, (int) Math.round(y0 - feet.getY()), damage(g, l, fd, on), onto, null, extra);
                     }
                 }
@@ -201,7 +211,7 @@ public final class Leaps {
 
     /** The drop off the lip {@code lip} (his feet cell) into {@code col} (the open cell beside it, at his feet's level): the fall, with the margin and the look at the landing. */
     public static Fall drop(ClaudeEntity g, ServerLevel l, BlockPos lip, BlockPos col, float hurtSoFar) {
-        Fall f = fall(g, l, col, col.getY(), 0);
+        Fall f = fall(g, l, col, col.getY(), 0, off(lip, col));
         if (!f.ok()) return f;
         if (l.getBlockState(f.land()).is(Blocks.POWDER_SNOW)) return new Fall(f.land(), f.down(), f.hp(), f.onto(), "powder snow where he'd land (no damage, but it freezes him and holds him in)", f.extraSec());
         if (f.hp() > 0 && f.down() >= 6 && f.down() <= 60 && !l.dimensionType().ultraWarm() && g.inventory.count(s -> s.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0 && l.getBlockState(f.land().below()).isFaceSturdy(l, f.land().below(), net.minecraft.core.Direction.UP))

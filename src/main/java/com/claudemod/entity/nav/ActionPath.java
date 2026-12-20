@@ -78,6 +78,17 @@ public final class ActionPath {
     public static Map<BlockPos, String> lastBent = Map.of();
     /** The cell a failed search got nearest the goal (null: the last search found its way, or nobody cleared it): the walk part way he can make (FortressScout.travel). */
     public static BlockPos lastNear;
+    /** The way to lastNear the failed search found (null: none): handed to the walker with the walk part way there, never searched again (handWay). */
+    public static Plan lastNearPlan;
+    private static final java.util.Map<java.util.UUID, Object[]> HANDED = new java.util.HashMap<>();
+    /**
+     * A way one of his choices found, handed to the walk it queues: the walk takes it as it is, never a search of its own for the same spot.
+     * Rehearsal s1-17cebccb 05:56:24: FortressScout.travel's 8000-node walk search got to 18, 59, 61 and chose "walk part way" there; the walk's
+     * own 3000-node search ran out short of it, Route's fallback legs went nowhere, 14 min at 26, 59, 44; stage from the helper.
+     */
+    public static void handWay(ClaudeEntity g, BlockPos from, BlockPos to, Plan p) { if (p == null || p.acts().isEmpty()) return; HANDED.put(g.getUUID(), new Object[] {from.asLong(), to.asLong(), p, g.tickCount}); }
+    /** The way handed for a walk from {@code from} to {@code to} in the last 20 s, taken (null: none). */
+    public static Plan handedWay(ClaudeEntity g, BlockPos from, BlockPos to) { Object[] v = HANDED.get(g.getUUID()); if (v == null || (long) v[0] != from.asLong() || (long) v[1] != to.asLong()) return null; HANDED.remove(g.getUUID()); int age = g.tickCount - (int) v[3]; return age >= 0 && age <= 20 * 20 ? (Plan) v[2] : null; }
     /** The cells the last failed search reached (1: he can't take a step; Stuck's picture of a seal), -1 none yet. */
     public static int lastReached = -1;
     /** Cells where the water came into a cut of his made way and he plugged it (WorkGoal.doBreak), and when: their plugs aren't planned through again for 5 min. */
@@ -190,6 +201,7 @@ public final class ActionPath {
                     return arrivedAt(n); }
                 c.hurtNow = n.hurt;
                 for (Move m : c.moves(n.feet)) {
+                    if (c.bodyFrom != null && c.bodyFrom.contains(n.feet.asLong())) { String no = com.claudemod.entity.body.Controls.refusedStepWhy(c.g, n.feet, m.feet, 20 * 30); if (no != null) { c.refuse("step " + n.feet.toShortString() + " -> " + m.feet.toShortString(), "his body refused it at the lip: " + no); continue; } } // (the refusal fed back: the re-plan handed back the step his body had just refused, 20 s, rehearsal s1-17cebccb 5:49:50; stage 2770)
                     int np = n.puts, nf = n.fire; float nh = n.hurt; for (Act a : m.acts) { if (a instanceof Act.Put pu) { np++; if (c.byLava(pu.pos())) nf++; } else if (a instanceof Act.Leap lp) nh += lp.hp(); }
                     if (np > c.maxPuts || nf > c.fireProof) continue; // (by lava only blocks that don't burn: a log bridge over a lava lake caught fire under him, death 77 11-10, stage 1389) // (no more blocks put down than he has: the third put of a bridge with two dirt left him at the lip of a mineshaft)
                     int ww = c.wetWork(n.feet, m.acts); if (ww > 0 && n.wet + ww > swimCap) { c.airRefused++; c.swimCap = swimCap; continue; } // (his digs and puts with his head under water spend his air as the swim does)
@@ -204,7 +216,7 @@ public final class ActionPath {
             if (!open.isEmpty()) { Node got = null; for (Node k : allKept()) if (arrived(k) && !airShort(k) && (got == null || k.g() < got.g())) got = k; // the budget ran out with a way to the goal already found, only not yet the cheapest: that way, never "no way" (live 02:13 11-11 mid-fight: "nearest 242, 79, 506, 0.0 off", no way, 6 times in 5 s; stage 1483)
               if (got != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: the search budget ran out ({} nodes) with the goal reached: that way, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), expanded, String.format("%.1f", got.g())); return arrivedAt(got); } }
             coverNote(c, from, to); leapNote(c, from, to, null);
-            { Node near = null; for (Node k : allKept()) if (near == null || h(k.feet, to) < h(near.feet, to)) near = k; lastNear = near == null ? null : near.feet.immutable(); lastReached = best.size(); lastRanOut = !open.isEmpty();
+            { Node near = null; for (Node k : allKept()) if (near == null || h(k.feet, to) < h(near.feet, to)) near = k; lastNear = near == null ? null : near.feet.immutable(); lastNearPlan = near == null || near.from == null ? null : unwind(near); lastReached = best.size(); lastRanOut = !open.isEmpty();
               com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: no way: {} ({} of {} nodes, {} cells reached, {} blocks to put; nearest {}, {} off) (ActionPath.plan)", from.toShortString(), to.toShortString(), open.isEmpty() ? "every cell reachable tried" : "the search budget ran out", expanded, budget, best.size(), c.maxPuts, near == null ? "-" : near.feet.toShortString(), near == null ? "-" : String.format("%.1f", Math.sqrt(near.feet.distSqr(to)))); }
             if (!open.isEmpty()) { StringBuilder ln = new StringBuilder(); int n0 = Math.max(Math.abs(to.getX() - from.getX()), Math.max(Math.abs(to.getY() - from.getY()), Math.abs(to.getZ() - from.getZ()))); // the budget ran out: the straight line's solid cells and what each is to him (review 306, 22:52 11-06: 6 along his own tunnel "no way"; the cause never said)
               for (int k = 1; k <= Math.min(n0, 24) && ln.length() < 600; k++) { BlockPos q0 = new BlockPos(from.getX() + Math.round((float) (to.getX() - from.getX()) * k / n0), from.getY() + Math.round((float) (to.getY() - from.getY()) * k / n0), from.getZ() + Math.round((float) (to.getZ() - from.getZ()) * k / n0));
@@ -627,7 +639,7 @@ public final class ActionPath {
         if (m != null && (long) m[0] == key && g.tickCount - (int) m[1] >= 0 && g.tickCount - (int) m[1] < 10) return (String) m[2];
         Costs c = new Costs(g, level, false, Mode.NO_DIG, java.util.Map.of(), g.tickCount);
         String why = null;
-        if (!c.water(ahead) && !c.water(ahead.below()) && !c.climbable(ahead) && !c.climbable(ahead.below()) && !c.floor(ahead)) { Leaps.Fall f = c.fallAt(ahead); if (!(f.down() <= 3 && f.ok())) { why = c.dropWhy(feet, ahead, f); if (why != null) why = Leaps.cost(f) + ": " + why; } }
+        if (!c.water(ahead) && !c.water(ahead.below()) && !c.climbable(ahead) && !c.climbable(ahead.below()) && !c.floor(ahead)) why = c.offWhy(feet, ahead);
         WALK_OFF.put(g.getUUID(), new Object[] {key, g.tickCount, why}); return why;
     }
     private static final class Costs {
@@ -715,6 +727,12 @@ public final class ActionPath {
         /** The crowd he knows of at a drop's landing (Leaps.crowdAt, as the lip's look judges it): null none. */
         String crowd(BlockPos land) { String s = crowdMemo.computeIfAbsent(land.immutable(), k -> { String w = g == null ? null : Leaps.crowdAt(g, k); return w == null ? "" : w; }); return s.isEmpty() ? null : s; }
         Leaps.Fall fallAt(BlockPos col) { return falls.computeIfAbsent(col.immutable(), k -> Leaps.fall(g, level, k, k.getY(), 0)); }
+        final java.util.Map<Long, Leaps.Fall> offFalls = new java.util.HashMap<>();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet bodyFrom; // the cells his body refused a step from in the last 30 s (Controls.refusedFrom): those steps left out of the plan
+        /** The fall walking off {@code feet} into the open column {@code ahead}: by the way he goes off it (Leaps.fall's drift). */
+        Leaps.Fall fallOff(BlockPos feet, BlockPos ahead) { Direction d = Leaps.off(feet, ahead); if (d == null) return fallAt(ahead); return offFalls.computeIfAbsent(ahead.asLong() * 4 + d.get2DDataValue(), k -> Leaps.fall(g, level, ahead.immutable(), ahead.getY(), 0, d)); }
+        /** The one answer for a walk off {@code feet} into the open column {@code ahead}: the step down, the drop, and the walker's lip guard (walkOffWhy) all ask it. Null: taken (a step down of 3 or less that lands fine, a drop it prices); else "N down ...: why". */
+        String offWhy(BlockPos feet, BlockPos ahead) { Leaps.Fall f = fallOff(feet, ahead); if (f.down() <= 3 && f.ok()) return null; String why = dropWhy(feet, ahead, f); return why == null ? null : Leaps.cost(f) + ": " + why; }
         final java.util.Map<BlockPos, String> ledgeSaid = new java.util.HashMap<>();
         /** A landing with a fall beside it: the chance he goes on over its open sides (a hit, a mob, his clutch's water running off with him), at what that further fall takes. Live 12:16:26-31 12-16, World 21's copy: "drop off 554, 0, -214 onto 555, -15, -214 (15 down, 0 HP; he's at 20, keeps 10), cost 20.6", a floor's corner open west and south with 19 more beside it: his water ran off it with him, 20 -> 4; stage 2518. Every number on Weights. */
         double ledgeRisk(BlockPos land, boolean wet) {
@@ -782,6 +800,7 @@ public final class ActionPath {
         Costs(ClaudeEntity g, ServerLevel level, boolean canPlace, Mode mode, Map<BlockPos, Integer> failedAt, int now) {
             this.nether = level.dimensionType().ultraWarm(); this.digWorld = w("path.nether_dig_world", 7); this.putWorld = w("path.nether_put_world", 18); // (a dig matches NetherRoute's ~1.6 s a netherrack cell: the two planners priced it 1.5 and 9 walk-steps)
             this.g = g; this.level = level; this.canPlace = canPlace; this.mode = mode; this.failedAt = failedAt; this.now = now;
+            this.bodyFrom = g == null ? null : com.claudemod.entity.body.Controls.refusedFrom(g, 20 * 30);
             this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g); this.clutch = !level.dimensionType().ultraWarm() && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
             this.maxPuts = !canPlace ? 0 : moveBlocks(g); this.fireProof = !canPlace ? 0 : maxPuts - spareWood(g); // (what scaffoldBlock picks from, its wood fallback too: 2 netherrack and 67 logs planned "2 blocks to put", no way up off his bridge, death 109 11-07, stage 1004: netherrack and blackstone too, or a Nether way with only those on him planned no block put down)
             this.owner = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
@@ -978,6 +997,7 @@ public final class ActionPath {
                     }
                     boolean lavaFloor = dy == 0 && canPlace && lava(t.below()) && !floor(t) && !reserved.contains(t.below()); // a gap over lava: a block put into the lava is the way across (a player bridging a lava lake), never a jump
                     if (!ok || hurts(t, lavaFloor)) continue; // (magma underfoot, a cactus, fire: a player goes round)
+                    if (dy < 0 && acts.isEmpty() && !water(ahead) && !water(ahead.below()) && !climbable(ahead) && !climbable(ahead.below())) { String no = offWhy(feet, ahead); if (no != null) { refuse("drop off " + feet.toShortString() + " " + d.getName(), no); continue; } } // (the walk off the lip, the walker's lip guard's own answer: the step down planned 3 onto a nylium strip in the lava sea and refused at the lip for 20 s, rehearsal s1-17cebccb 5:49:48; stage 2770)
                     if (dy < 0 && trample(t) && stand(feet) - stand(t) > 0.5) cost += w("path.trample", 40); // (by the real drop: grass onto farmland in the same field is 1/16, no trample) // a step down onto farmland tramples it to dirt and pops its crop (the game: a fall past half a block); dear, so he goes round where he can, as a player keeps off their farm's edge (request bench 31: over his new wall and down into their wheat, a crop lost; stage 2260)
                     // something under his feet there: a solid block, water to swim in, a ladder; else a block put down (a bridge, a step), if he can
                     BlockPos under = t.below();
@@ -1019,7 +1039,7 @@ public final class ActionPath {
             if (!swimming && floor(feet)) for (Direction d : Direction.Plane.HORIZONTAL) {
                 BlockPos ahead = feet.relative(d);
                 if (!passable(ahead) || !head(ahead.above()) || water(ahead) || floor(ahead) || water(ahead.below()) || climbable(ahead) || climbable(ahead.below())) continue;
-                Leaps.Fall f = fallAt(ahead);
+                Leaps.Fall f = fallOff(feet, ahead);
                 if (f.down() <= 3 && f.ok()) continue; // (up to three down: the ordinary step down above)
                 String what = "drop off " + feet.toShortString() + " " + d.getName();
                 String why = dropWhy(feet, ahead, f); // (the planner's answer, the walker's lip guard's too: walkOffWhy)

@@ -195,11 +195,11 @@ final class AloneStages {
     /**
      * Stages 2905-2907 (rr-audit 12:33-13:50 12-20): up his 4-high tower by day at 16 HP, food 8 and nothing to eat, his cover's choice
      * (WorkGoal.campHold) priced "stay up ~300 s ... till they have gone by themselves" every 10 s for 80 min: a Glacon and a zombie at
-     * the tower's foot after him (no mob despawns near a player) and a creeper riding a boat 14 off. 2905: a husk (no sun burns it) after
-     * him at the foot: the hold ends, he deals with it. 2906: a husk riding a boat 5 off, nothing else: it can't come; he comes out. 2907: a
+     * the tower's foot after him (no mob despawns near a player) and a creeper riding a boat 14 off. 2905: three husks (no sun burns
+     * them) after him at the foot: killed from up his tower, no damage taken (they can't reach up to him; he hits them as they jump). 2906: a husk riding a boat 5 off, nothing else: it can't come; he comes out. 2907: a
      * skeleton below (its AI off, its bow held): he still holds, as before: the pricing never sends him down into a shooter's arrows.
      */
-    private static BlockPos oCamp; private static int sCampT0; private static net.minecraft.world.entity.Mob sCampM; private static final java.util.List<net.minecraft.world.entity.Mob> sCampMs = new java.util.ArrayList<>(); private static net.minecraft.world.entity.Entity sCampV; private static com.claudemod.entity.life.Task.Wait sCampWait;
+    private static BlockPos oCamp; private static int sCampT0; private static float sCampMinHp; private static net.minecraft.world.entity.Mob sCampM; private static final java.util.List<net.minecraft.world.entity.Mob> sCampMs = new java.util.ArrayList<>(); private static net.minecraft.world.entity.Entity sCampV; private static com.claudemod.entity.life.Task.Wait sCampWait;
     private static boolean stCamp(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         int st = stage[0];
         BlockPos o = new BlockPos(61000 + 100 * (st - 2905), 80, 47000), lo = o.offset(-14, -2, -14), hi = o.offset(14, 10, 14);
@@ -226,17 +226,19 @@ final class AloneStages {
             for (var m : sCampMs) { m.setPersistenceRequired(); level.addFreshEntity(m); if (st == 2906) m.startRiding(sCampV, true); } sCampM = sCampMs.get(0);
             c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.setHealth(16); c.getFoodData().setFoodLevel(8); c.getFoodData().setSaturation(0);
             set(c, "digInAt", o.immutable()); set(c, "digInTick", c.tickCount); set(c, "digInRise", 4); set(c, "digInTasks", box);
-            for (var x : down) com.claudemod.entity.life.Gate.shelter(c, x); c.tasks.add(sCampWait); c.tasks.addAll(down); sCampT0 = t[0]; return true; }
+            for (var x : down) com.claudemod.entity.life.Gate.shelter(c, x); c.tasks.add(sCampWait); c.tasks.addAll(down); sCampT0 = t[0]; sCampMinHp = c.getHealth(); return true; }
         for (var m : sCampMs) if (m.isAlive()) { m.setTarget(c); if (t[0] % 20 == 0) com.claudemod.entity.life.Perception.noteHeardTest(c, m); }
         boolean holding = c.currentTask == sCampWait || c.tasks.contains(sCampWait);
         double s = (t[0] - sCampT0) / 20.0;
-        if (holding && s < 90 || !holding && s < 2) return true;
-        String said = String.format("%s, %.1f s in his cover, %s, health %.0f, %s", st == 2905 ? "three husks after him at the foot" : st == 2906 ? "a husk and a creeper riding a boat 5 off" : "a skeleton below", s, holding ? "still holding" : "out of his hold", c.getHealth(), com.claudemod.entity.life.MindLog.lastAbout("[Claude decide] cover.leave"));
+        sCampMinHp = Math.min(sCampMinHp, c.getHealth()); boolean allDead = sCampMs.stream().noneMatch(net.minecraft.world.entity.LivingEntity::isAlive); double up = c.getY() - o.getY();
+        if (st == 2905 ? !allDead && s < 120 : holding && s < 90 || !holding && s < 2) return true;
+        String said = String.format("%s, %.1f s in his cover, %s, %d of %d down, %.1f up his tower, lowest health %.0f, health %.0f, %s %s",  st == 2905 ? "three husks after him at the foot" : st == 2906 ? "a husk and a creeper riding a boat 5 off" : "a skeleton below", s, holding ? "still holding" : "out of his hold", sCampMs.stream().filter(m -> !m.isAlive()).count(), sCampMs.size(), up, sCampMinHp, c.getHealth(), com.claudemod.entity.life.MindLog.lastAbout("[Claude decide] cover.leave"), com.claudemod.entity.life.MindLog.lastAbout("from up his tower"));
         if (sCampV != null) sCampV.discard(); for (var m : sCampMs) m.discard(); sCampMs.clear(); sCampM = null; sCampV = null;
         c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); com.claudemod.entity.life.TempLedger.reset(c); set(c, "digInAt", null); set(c, "digInTasks", null); c.attempts.clear(); c.work.forgetFight(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
         for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level); oCamp = null;
         if (st == 2907) ClaudeBodyTest.check(holding, "down from his tower into a skeleton's line: " + said);
+        else if (st == 2905) { ClaudeBodyTest.check(allDead, "the husks at his tower's foot not killed from up it (they can't reach up to him; he reaches them as they jump): " + said); ClaudeBodyTest.check(sCampMinHp >= 16, "hit while fighting from up his tower: " + said); ClaudeBodyTest.check(up >= 2 && s <= 100, "down off his tower, or slower than a player's fight from up there: " + said); }
         else ClaudeBodyTest.check(!holding && s <= 75, "his cover held on, waiting for them to go by themselves (" + (st == 2905 ? "it's after him and never despawns near him" : "it rides a boat: it can't come to him") + "): " + said);
         ClaudeBodyTest.pass(stage, t, said); return true;
     }

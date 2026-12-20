@@ -3,6 +3,7 @@ package com.claudemod.test;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.ClaudeSpawner;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +14,7 @@ final class AloneStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 2900: return st2900(stage, t, c, h, level, mock);
+            case 2901: return st2901(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -46,6 +48,48 @@ final class AloneStages {
         ClaudeBodyTest.check(in, "logged off with nobody on (playing alone): " + what);
         ClaudeBodyTest.check(worked, "in, but his own life gave him nothing to do with nobody on: " + what);
         ClaudeBodyTest.pass(stage, t, "nobody on: still in, his own work: " + what); return true;
+    }
+
+    /**
+     * Stage 2901 (rr-audit 04:31-05:00+ 12-20, playing alone): killed by a Glacon, no bed, he respawned at the world spawn up in a snowy
+     * spruce's canopy, inside the server's spawn protection (16; he is no op). Every dig there is turned away by the game, and his
+     * routes kept planning the same leaf digs ("the game won't give up the block at 42, 76, 168 after 30 ticks of digging", 50 TRIP
+     * incidents in 25 min). The game-test server has no spawn protection (its isUnderSpawnProtection is always false): here the game's
+     * refusal is a cancelled break of any block in the box, and his knowledge of it ClaudeEntity.protectedForTest. On a 7x7 leaf canopy
+     * 4 up, told to the ground under its middle: a player walks off its edge and drops (1 HP) and walks back under; digging down is what
+     * the game won't allow.
+     */
+    private static BlockPos o2901; private static int s2901T0; private static boolean s2901Hook, s2901Listen; private static java.util.function.Predicate<BlockPos> s2901Prot;
+    private static boolean st2901(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 12000; o2901 = null; }
+        if (t[0] > 1) c.nextPlanTick = c.tickCount + 12000;
+        if (t[0] > 10 && t[0] % 5 == 0) for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(40))) e.discard();
+        if (t[0] == 10) {
+            BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)); o2901 = o;
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(8, 8, 8))) level.setBlock(q, q.getY() == o.getY() - 1 ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            var leaf = net.minecraft.world.level.block.Blocks.SPRUCE_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false).setValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE, 1); // (a tree's own leaves, as the spruce he was in: even a no-dig way digs those; distance 1, no decay while the stage runs)
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 3, -3), o.offset(3, 3, 3))) level.setBlock(q, leaf, 2); // the canopy, its top at o+4
+            final BlockPos box = o; s2901Prot = q -> Math.abs(q.getX() - box.getX()) <= 10 && Math.abs(q.getZ() - box.getZ()) <= 10; // spawn protection over the whole box
+            if (!s2901Listen) { s2901Listen = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> { if (s2901Prot != null && s2901Prot.test(e.getPos())) e.setCanceled(true); }); } // (the game turning his dig away: the block stays)
+            try { ClaudeEntity.class.getField("protectedForTest").set(null, s2901Prot); s2901Hook = true; } catch (ReflectiveOperationException e) { s2901Hook = false; } // (his knowledge of it; main has none)
+            c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(o.getX() + 0.5, o.getY() + 4, o.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.immutable(), 1.0)); s2901T0 = t[0];
+        }
+        if (o2901 == null || t[0] < 12) return true;
+        boolean down = c.onGround() && c.getY() < o2901.getY() + 1 && c.blockPosition().distManhattan(o2901) <= 3;
+        if (down || !c.isAlive() || t[0] - s2901T0 >= 20 * 30) {
+            double s = (t[0] - s2901T0) / 20.0; String at = c.blockPosition().subtract(o2901).toShortString(); float hp = c.getHealth(); String q = c.currentTask + " " + c.tasks.stream().limit(4).toList();
+            int leaves = 0; for (BlockPos q0 : BlockPos.betweenClosed(o2901.offset(-3, 3, -3), o2901.offset(3, 3, 3))) if (level.getBlockState(q0).is(net.minecraft.tags.BlockTags.LEAVES)) leaves++;
+            s2901Prot = null; try { ClaudeEntity.class.getField("protectedForTest").set(null, null); } catch (ReflectiveOperationException e) { /* main */ }
+            for (BlockPos q0 : BlockPos.betweenClosed(o2901.offset(-8, 0, -8), o2901.offset(8, 8, 8))) level.setBlock(q0, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); o2901 = null;
+            String said = "at " + at + " after " + s + " s, health " + (int) hp + ", " + leaves + " of 49 leaves standing, hook " + s2901Hook + ", " + q;
+            ClaudeBodyTest.check(down, "still up on the canopy inside spawn protection (the game turns every dig away): " + said);
+            ClaudeBodyTest.check(s <= 15, "down, but slower than a walk off the edge, a 4-block drop and the walk back under (~5 s): " + said);
+            ClaudeBodyTest.pass(stage, t, "off the protected canopy without a dig: " + said); return true;
+        }
+        return true;
     }
 
     /** The mock in or out of the player list (out: nobody on, as far as the spawner and his owner lookup can tell). */

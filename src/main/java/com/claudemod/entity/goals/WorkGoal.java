@@ -1051,7 +1051,7 @@ public class WorkGoal extends Goal {
         boolean player = !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, new net.minecraft.world.phys.AABB(n).inflate(1.5), p -> p != g && !p.isSpectator()).isEmpty();
         if (!led.isEmpty() || player) { if (!openedSaid) { openedSaid = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] through the {} at {}: left open, {} (WorkGoal.shutBehind)", door ? "door" : "gate", n.toShortString(), player ? "a player stands at it" : led.size() + " animal(s) within 10 walk after the food in his hand"); } return; }
         Vec3 hit = Vec3.atCenterOf(n);
-        g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, Direction.getNearest(me.x - hit.x, 0, me.z - hit.z), n, false));
+        if (g.mayWork(n)) g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, Direction.getNearest(me.x - hit.x, 0, me.z - hit.z), n, false)); // (a click the game turns away, as a player's: spawn protection, the world border)
         g.swing(InteractionHand.MAIN_HAND); openedOnWay = null;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] shut the {} at {} behind him (WorkGoal.shutBehind)", door ? "door" : "gate", n.toShortString());
     }
@@ -1070,7 +1070,7 @@ public class WorkGoal extends Goal {
             if (along <= 0) continue; // behind him: not on the way
             Vec3 hit = Vec3.atCenterOf(n);
             g.getLookControl().faceNow(hit);
-            g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, d.getOpposite(), n, false));
+            if (g.mayWork(n)) g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(hit, d.getOpposite(), n, false)); // (a click the game turns away, as a player's)
             g.swing(InteractionHand.MAIN_HAND);
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} the {} at {} on his way to {}{}", wasOpen ? "shut" : "opened", door ? "door" : "gate", n.toShortString(), pos.toShortString(), wasOpen ? " (open, its panel lay across his way)" : "");
             if (!wasOpen) { openedOnWay = n.immutable(); openedFrom = feet.immutable(); openedAt = g.tickCount; openedSaid = false; }
@@ -2863,6 +2863,7 @@ public class WorkGoal extends Goal {
     }
     private boolean doBreak(BlockPos pos) {
         ServerLevel level = (ServerLevel) g.level();
+        if (!g.mayWork(pos)) return exit("the game won't let him break " + pos.toShortString() + " (spawn protection on this server, or past the world border): no player can dig there"); // (the game's own refusal, as for any player: never dug at again by the clock)
         { String pw = com.claudemod.entity.life.Barter.guardWhy(g, level, pos, false); if (pw != null && !g.commandActive) return piglinHold(pos, pw); } // (a gold block, gold ore or chest broken turns every piglin within 16 on him: he waits for them to wander off, as a player does)
         if (!(leavingByRock() && plugCells != null && !plugCells.contains(pos)) /* (the tunnel off his plug's own leave picked, priced clear of them: its cells beside the plug are its own, the plug's never) */ && byPlug(pos)) { // his own escape plug, or the wall beside it, with what he fled still across it and him hurt: kept shut, he heals behind it (D2D death 75; stage 1359). The wall beside it too: a made way's digs queued ahead of its walk cut round the plug with no walk to hold them (D2D death 11:21:58 11-12; stage 1658)
             net.minecraft.world.entity.Mob across = plugHold(null);
@@ -5866,7 +5867,7 @@ public class WorkGoal extends Goal {
             // right click the door (empty-handed use; useOn sneaks, which would skip doors, so click it directly)
             Vec3 hit = Vec3.atCenterOf(t.pos());
             g.getLookControl().faceNow(hit);
-            g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND,
+            if (g.mayWork(t.pos())) g.gameMode.useItemOn(g, level, ItemStack.EMPTY, InteractionHand.MAIN_HAND, // (a click the game turns away, as a player's)
                     new net.minecraft.world.phys.BlockHitResult(hit, Direction.getNearest(g.getX() - hit.x, 0, g.getZ() - hit.z), t.pos(), false));
             g.swing(InteractionHand.MAIN_HAND);
             if (t.open()) { openedOnWay = t.pos().immutable(); openedFrom = g.blockPosition(); openedAt = g.tickCount; openedSaid = false; } // (a path's door act, the gate of his plot: shut behind him once he is through, WorkGoal.shutBehind)

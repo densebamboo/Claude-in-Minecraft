@@ -677,6 +677,11 @@ public class ClaudeEntity extends ServerPlayer {
      */
     public boolean useOn(BlockPos clicked, Direction face) { return useOn(clicked, face, true); }
 
+    /** The game lets him dig or click here, as it checks any player's dig and click (Level.mayInteract: a dedicated server's spawn protection for a non-op, the world border). */
+    public boolean mayWork(BlockPos p) { return level().mayInteract(this, p) && (protectedForTest == null || !protectedForTest.test(p)); }
+    /** Stages only: a dedicated server's spawn protection on the game-test server (whose own isUnderSpawnProtection is always false). */
+    public static java.util.function.Predicate<BlockPos> protectedForTest;
+
     /** Right click on a block's face; sneaking (like a player placing against a chest so it doesn't open) only when asked. */
     public boolean useOn(BlockPos clicked, Direction face, boolean sneak) {
         return useOnAt(clicked, face, sneak, Vec3.atCenterOf(clicked).add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5));
@@ -685,6 +690,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** Right click a block's face at a chosen point on it (where the crosshair is lined up). */
     public boolean useOnAt(BlockPos clicked, Direction face, boolean sneak, Vec3 hit) {
         if (hit.distanceTo(getEyePosition()) > 4.5 + 0.25) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} is out of reach to click ({} blocks from his eyes)", clicked.toShortString(), String.format("%.1f", hit.distanceTo(getEyePosition()))); return false; } // the packet handler's reach check, which a direct call skips
+        if (!mayWork(clicked)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the game won't let him click or place at {} (spawn protection on this server, or past the world border)", clicked.toShortString()); return false; } // (a player's click there is turned away before it reaches the block: ServerGamePacketListenerImpl.handleUseItemOn)
         look.faceNow(hit);
         boolean wasSneaking = isShiftKeyDown();
         setShiftKeyDown(sneak);

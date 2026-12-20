@@ -212,7 +212,7 @@ public final class PlayerNav {
                 if (!clickToPass(st, p.level(), q, Math.abs(dx) >= Math.abs(dz) ? net.minecraft.core.Direction.Axis.X : net.minecraft.core.Direction.Axis.Z) || q.distToCenterSqr(p.getEyePosition()) > 4.5 * 4.5) continue;
                 lastDoorClick = p.tickCount;
                 Vec3 hit = Vec3.atCenterOf(q);
-                sp.gameMode.useItemOn(sp, sp.serverLevel(), net.minecraft.world.item.ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND,
+                if (!(sp instanceof com.claudemod.entity.ClaudeEntity ce) || ce.mayWork(q)) sp.gameMode.useItemOn(sp, sp.serverLevel(), net.minecraft.world.item.ItemStack.EMPTY, net.minecraft.world.InteractionHand.MAIN_HAND, // (a click the game turns away, as a player's)
                         new net.minecraft.world.phys.BlockHitResult(hit, net.minecraft.core.Direction.getNearest(pos.x - hit.x, 0, pos.z - hit.z), q, false));
                 sp.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude move] clicked the {} at {} on his path: now {} (PlayerNav)", st.getBlock().getName().getString(), q.toShortString(), p.level().getBlockState(q).hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN) && p.level().getBlockState(q).getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN) ? "open" : "shut");

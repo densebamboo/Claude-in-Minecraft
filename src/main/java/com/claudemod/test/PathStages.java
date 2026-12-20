@@ -68,6 +68,7 @@ final class PathStages {
             case 2753: return st2753(stage, t, c, h, level, mock);
             case 2754: return st2754(stage, t, c, h, level, mock);
             case 2761: return st2761(stage, t, c, h, level, mock);
+            case 2762: return st2762(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
             case 2658: return st2658(stage, t, c, h, level, mock);
@@ -1608,6 +1609,37 @@ final class PathStages {
             for (BlockPos q : BlockPos.betweenClosed(B.offset(44, 30, -14), B.offset(64, 44, 6))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
             check(s2761Best <= 1.2, "stuck by the crimson stem: " + how);
             check(took <= 20 * 5, "slower than a player's 3 blocks: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    private static int s2762T = -1, s2762Out = -1, s2762Dug = 0; private static String s2762Why = "";
+    /** Stage 2762 (stages 1011/1261 red since 0c8cc6e4: the face fill's 1.5 s a dig made every way to the air a swim, skipped as "the reflex's"). Drowning at air 0, 14 HP, in a water pocket under the rock's top with open sky over it; the other way to the air a 1-high flooded tunnel 5 east and up a shaft, the planner's pick. The dug way up through the land's face queued and run, and every face cell it opened put back once he's breathing, like any way cut of his. */
+    static boolean st2762(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos B = h.absolutePos(new BlockPos(2, 0, 2));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2762T = -1; s2762Out = -1; s2762Dug = 0; s2762Why = ""; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(B.offset(0, 1, 0), B.offset(10, 5, 6))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(B.offset(0, 6, 0), B.offset(10, 9, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (int y = 3; y <= 4; y++) level.setBlock(B.offset(2, y, 3), Blocks.WATER.defaultBlockState(), 2); /* (his pocket, two high) */
+            for (int x = 3; x <= 8; x++) level.setBlock(B.offset(x, 3, 3), Blocks.WATER.defaultBlockState(), 2); /* (the tunnel east, one high) */
+            level.setBlock(B.offset(8, 4, 3), Blocks.WATER.defaultBlockState(), 2); level.setBlock(B.offset(8, 5, 3), Blocks.AIR.defaultBlockState(), 2); /* (its shaft up to the air) */
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIRT, 16)); c.getInventory().add(new ItemStack(Items.BREAD, 8));
+            c.teleportTo(B.getX() + 2.5, B.getY() + 3.0, B.getZ() + 3.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; return true; }
+        if (t[0] == 14) { c.setAirSupply(0); c.setHealth(14); c.getFoodData().setFoodLevel(20); s2762Why = com.claudemod.entity.life.Watchdog.drowningOutForTest(c); s2762T = t[0]; return true; }
+        if (s2762T < 0) return true;
+        if (s2762Out < 0 && !c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && c.getAirSupply() >= c.getMaxAirSupply()) s2762Out = t[0];
+        int open = 0; for (int x = 0; x <= 10; x++) for (int z = 0; z <= 6; z++) { if (x == 8 && z == 3) continue; if (level.getBlockState(B.offset(x, 5, z)).canBeReplaced()) open++; } /* (the land's face: the rock's top, open sky over it, its shaft cell aside) */
+        s2762Dug = Math.max(s2762Dug, open); boolean filled = s2762Dug > 0 && open == 0;
+        if (s2762Out > 0 && filled || t[0] == s2762T + 20 * 40 || !s2762Why.contains("dug way")) {
+            String how = String.format("%s; out and breathing %s, face cells opened %d, still open %d, him at %.2f, %.2f, %.2f, health %.1f", s2762Why, s2762Out < 0 ? "never" : "at " + (s2762Out - s2762T) / 20.0 + " s", s2762Dug, open, c.getX() - B.getX(), c.getY() - B.getY(), c.getZ() - B.getZ(), c.getHealth());
+            int after = s2762Out < 0 ? -1 : t[0] - s2762Out; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.setAirSupply(c.getMaxAirSupply());
+            for (BlockPos q : BlockPos.betweenClosed(B.offset(0, 1, 0), B.offset(10, 9, 6))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            check(s2762Why.contains("dug way"), "no dug way to the air queued: " + how);
+            check(s2762Out > 0, "never out and breathing: " + how);
+            check(s2762Dug > 0, "no cell of the land's face dug: " + how);
+            check(filled && after <= 20 * 15, "the face he dug out not put back within 15 s of breathing: " + how);
             pass(stage, t, how); return true; }
         return true;
     }

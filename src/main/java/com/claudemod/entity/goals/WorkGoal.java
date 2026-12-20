@@ -307,7 +307,7 @@ public class WorkGoal extends Goal {
             { BlockPos fc = g.blockPosition(); if (g.level() instanceof ServerLevel slv && g.tickCount - dragWayTick > 100 && (dragDown(slv, fc) || dragDown(slv, fc.above())) && !slv.getBlockState(BlockPos.containing(g.getEyePosition())).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN)) { // in a magma column with no bubbles at his eyes: it drags him down harder than a held jump lifts, so no swim up out of it: the dug way to air at once, its magma out first (the death at -288,36,49, live 20:20 12-04; stage 1867)
                 dragWayTick = g.tickCount; BlockPos an = com.claudemod.entity.life.Watchdog.airNear(g, slv);
                 if (an != null && com.claudemod.entity.life.Watchdog.dugWayToAir(g, slv, an, "in a magma column that drags him down, no bubbles at his eyes (no swim up it)")) return false; } }
-            BlockPos spot = breathingSpot();
+            BlockPos spot = breathingSpot(); breathAim = spot.immutable(); breathAimTick = g.tickCount; breathAimSwim = spotWhy.startsWith("air straight up") || spotWhy.startsWith("a straight swim") || spotWhy.startsWith("a route of") || spotWhy.startsWith("back the way he came") || spotWhy.startsWith("his way back");
             if (g.tickCount % 20 == 0 || spotSaid == null || spot.distSqr(spotSaid) > 16) { spotSaid = spot.immutable(); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] breathing: toward {} ({}), air {}, at {} (WorkGoal.reflexes)", spot.toShortString(), spotWhy, g.getAirSupply(), String.format("%.2f %.2f %.2f", g.getX(), g.getY(), g.getZ())); } // (and whenever the aim jumps: a flip between two ways drowned him, death 581)
             boolean diggingRoof = roofDig(current) && noOpenAir; // Keep the same overhead dig when he sinks toward the floor. (only a dig for air: with air open in reach, a dig over his head is a step of his way on and waits; live 10:51 11-09 he mined one floating, sank out of reach and drowned with the air one cell over: stage 1258)
             boolean began = !surfacing; surfacing = true;
@@ -8083,6 +8083,9 @@ public class WorkGoal extends Goal {
             if (++run > cap) { straightSwimWhy = "its line under water past his breath (" + run + " cells, " + cap + " in his air)"; return false; } }
         return true; }
     /** The way back to air his breath found a moment ago (breathingSpot), still his to swim from where he is: null when there is none. */
+    private BlockPos breathAim; private int breathAimTick = -100; private boolean breathAimSwim;
+    /** The air his breath reflex is swimming to this moment (a swim: straight up, straight, a route, his way back), null when it swims to none (Watchdog.airWayS: a planner's way with no digs is the reflex's only if it goes there). */
+    public BlockPos breathSwimAim() { return breathAimSwim && g.tickCount - breathAimTick <= 10 && g.tickCount >= breathAimTick ? breathAim : null; }
     public java.util.List<BlockPos> breathWayBack() { return wayMemo != null && g.tickCount - wayMemoTick < 200 && g.tickCount >= wayMemoTick && g.position().distanceTo(wayMemoAt) <= 2 + 0.3 * (g.tickCount - wayMemoTick) ? wayMemo : null; }
     /** The swim straight at pos from here starts into water he wrote off as past one breath (pastBreathBody): under him, or the first cell toward it. */
     /** His walker's path goes through water he wrote off as past one breath: no route of its own there (the planner plans it with his air); said once a goal. */

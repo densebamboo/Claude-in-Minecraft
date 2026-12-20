@@ -157,11 +157,11 @@ public final class Decide {
      * 14.5 attacks, 4.3 landed (0.30 with his shield), 10.8 HP; priced at 0.05 a second they read 1.43 hits. The rate is right a real second; the priced
      * seconds are a tenth of the real ones, the fights and the flights and the bores all inside them.
      */
-    public static double caveHitRate(ClaudeEntity g) { boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || g.inventory.count(s -> s.is(net.minecraft.world.item.Items.SHIELD)) > 0; return w("danger.cave_attacks_per_trail_s", 0.5) * (shield ? w("danger.cave_shield_landed", 0.3) : 1); }
+    public static double caveHitRate(ClaudeEntity g) { return w("danger.cave_hits_per_trail_s", 0.15); } // shortcut: the landed rate as measured, on walks with his shield nearly every time; split by the shield (0.50 attacks a priced second, 0.30 of them landing with one) once walks without one are on record
     public static double caveS(ClaudeEntity g, net.minecraft.core.BlockPos at, double walkS, double wayOutS) { return caveS(g, at, walkS, wayOutS, canEndFight(g)); }
     /** caveS with the kit he'll have there (canEnd: armed, or blocks or a pick to wall himself in), not as he stands now. */
     public static double caveS(ClaudeEntity g, net.minecraft.core.BlockPos at, double walkS, double wayOutS, boolean canEnd) {
-        double meet = 1 - Math.exp(-w("danger.hits_per_s_dark_cave", 0.05) * Math.max(0, walkS)), raw = DeathLog.hitAt(g, at, false), perHit = throughArmor(g, raw > 0 ? raw : hitHp()); // (the mobs he knows round the spot, their own hit: a skeleton's arrow, a zombie's swing; none known, a zombie's)
+        double meet = 1 - Math.exp(-w("danger.cave_meet_per_s", 0.05) * Math.max(0, walkS)), /* (a meeting's chance a second of its walk: its callers not yet paired with what came of them, 12-19; a way's hits are caveHitRate) */ raw = DeathLog.hitAt(g, at, false), perHit = throughArmor(g, raw > 0 ? raw : hitHp()); // (the mobs he knows round the spot, their own hit: a skeleton's arrow, a zombie's swing; none known, a zombie's)
         double hits = canEnd ? w("danger.cave_fight_hits", 2) : Math.max(1, wayOutS * w("danger.hits_per_s_on_him", 0.5));
         return meet * hpS(g, 0, hits * perHit, perHit);
     }

@@ -21,6 +21,7 @@ final class RehStages {
             case 2773: return st2773(stage, t, c, h, level, mock);
             case 2775: return st2775(stage, t, c, h, level, mock);
             case 2777: return st2777(stage, t, c, h, level, mock);
+            case 2779: return st2779(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -354,4 +355,51 @@ final class RehStages {
         return true;
     }
     private static int s2777Built = -1, s2777Go = -1, s2777Got = -1, s2777Top = -99; private static String s2777Room = ""; private static boolean s2777Pack;
+
+    /**
+     * Stage 2779 (rehearsal s1-09de3fc6-1 on 09de3fc6, 12:55:39-12:56:51, wip/reh-s1-09de3fc6-1.log): on his way to pile B ("1m10s left
+     * on them, ~50s away") with pile C open too, Clocks.pile read the youngest stack of both, C's 4 min: pileLostToWaitS said the clock
+     * spares a run out and back, fight.pile never came up, three hoglin fights (fight.flee) took ~20 s; then a furnace and gunpowder of C's
+     * swept up after a kill. B gone at 12:56:51. The save's Nether (w21_pileb), B 40 s and C 260 s, the plan on its way to B: his pile's clock
+     * is B's, a 40 s wait loses B, and a furnace of C's 6 off waits.
+     */
+    private static boolean st2779(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(87, 33, 44), pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2779Built = -1; s2779Said = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2779Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2779Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) m.discard();
+        if (t[0] == s2779Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_COD, 3)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon";
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 40 * 20; dl.get(dl.size() - 1).what = "diamond_sword, shield, diamond_helmet, diamond_leggings";
+            var mine = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_SWORD, Items.SHIELD, Items.DIAMOND_HELMET, Items.DIAMOND_LEGGINGS}) mine.add(agedItem(nl, pB, new ItemStack(it), 40));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 260 * 20; dl.get(dl.size() - 1).what = "diamond_pickaxe, bow";
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW}) mine.add(agedItem(nl, pC, new ItemStack(it), 260)); com.claudemod.director.ClaudeLife.ownAgain(c, mine); /* (his own, as at his death) */
+            return true; }
+        if (t[0] < s2779Built + 20) return true;
+        if (t[0] == s2779Built + 20) {
+            var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, nl); c.lastStep = new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1);
+            var p = com.claudemod.entity.life.Clocks.pile(c, nl); double lost = com.claudemod.director.ClaudeLife.pileLostToWaitS(c, nl, 40);
+            var furn = new net.minecraft.world.entity.item.ItemEntity(nl, me.getX() - 7.5, me.getY(), me.getZ() + 0.5, new ItemStack(Items.FURNACE)); furn.setPickUpDelay(0); nl.addFreshEntity(furn);
+            String skip = com.claudemod.entity.goals.WorkGoal.pickupSkip(c, furn); furn.discard();
+            s2779Said = String.format("plan first %s; his pile's clock read at %s (%d s left); a 40 s wait loses ~%.0f s of it; a furnace 8 off, away from B: %s", d0 == null ? "none" : d0.at.toShortString(), p == null ? "none" : p.at().toShortString(), p == null ? -1 : p.left() / 20, lost, skip == null ? "gone for" : skip);
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2779 {}", s2779Said); return true; }
+        if (t[0] < s2779Built + 25) return true;
+        String said = s2779Said;
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(said.startsWith("plan first " + pB.toShortString()), "setup: the plan not on its way to B: " + said);
+        check(!said.contains("his pile's clock read at none") && said.matches("(?s).*clock read at (10[0-9]|11[0-9]), 3[0-9], (6[5-9]|7[0-9]|8[0-1]).*"), "on his way to B with C open too, his pile's clock read off another pile (live: C's 4 min): " + said);
+        check(!said.contains("loses ~0 s"), "a 40 s wait on the way to B with 40 s on its clock read as spared (fight.pile never came up, live 12:55:50): " + said);
+        check(!said.endsWith("gone for"), "a furnace of C's 8 off gone for with B's clock running out (live 12:56:16): " + said);
+        pass(stage, t, said);
+        return true;
+    }
+    private static int s2779Built = -1; private static String s2779Said = "";
 }

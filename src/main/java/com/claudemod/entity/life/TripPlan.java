@@ -324,6 +324,8 @@ public final class TripPlan {
     /** The plan he's walking now: each stop reached closes its leg, the time it took against the estimate, the factor of each kind it went over corrected. */
     public static void begin(ClaudeEntity g, Plan p) { if (p.order().isEmpty()) { active.remove(g.getUUID()); return; } Active a = new Active(); a.plan = p; a.leg = 0; a.legTick = g.tickCount; a.dim = PortalMap.dim(g.level()); active.put(g.getUUID(), a); }
     public static Plan current(ClaudeEntity g) { Active a = active.get(g.getUUID()); return a == null ? null : a.plan; }
+    /** The pile his trip is on its way to now (the plan's stop for the leg in hand) in that dimension, or null. One answer for "his pile" while two are open: the clocks read this one. */
+    public static BlockPos aimedAt(ClaudeEntity g, String dim) { Active a = active.get(g.getUUID()); if (a == null || a.plan == null || a.leg < 0 || a.leg >= a.plan.order().size()) return null; Stop s = a.plan.order().get(a.leg); return s.dim().equals(dim) ? s.at() : null; }
     /** The stop his trip plan takes after the pile at spot in dim, or null: none pending after it (the plan's end is home). One answer for where he goes from a pile: recover_drops again for it (nextPileNext) and the run off a pile (Decide.grabAndRun) both read it. */
     public static Stop nextAfter(ClaudeEntity g, String dim, BlockPos spot) {
         Plan tp = current(g); if (tp == null) return null; int i = -1;

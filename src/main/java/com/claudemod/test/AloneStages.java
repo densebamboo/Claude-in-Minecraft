@@ -17,6 +17,7 @@ final class AloneStages {
             case 2901: return st2901(stage, t, c, h, level, mock);
             case 2902: return st2902(stage, t, c, h, level, mock);
             case 2903: case 2904: return stRide(stage, t, c, h, level, mock);
+            case 2905: case 2906: case 2907: return stCamp(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -190,6 +191,56 @@ final class AloneStages {
         }
         return true;
     }
+
+    /**
+     * Stages 2905-2907 (rr-audit 12:33-13:50 12-20): up his 4-high tower by day at 16 HP, food 8 and nothing to eat, his cover's choice
+     * (WorkGoal.campHold) priced "stay up ~300 s ... till they have gone by themselves" every 10 s for 80 min: a Glacon and a zombie at
+     * the tower's foot after him (no mob despawns near a player) and a creeper riding a boat 14 off. 2905: a husk (no sun burns it) after
+     * him at the foot: the hold ends, he deals with it. 2906: a husk riding a boat 5 off, nothing else: it can't come; he comes out. 2907: a
+     * skeleton below (its AI off, its bow held): he still holds, as before: the pricing never sends him down into a shooter's arrows.
+     */
+    private static BlockPos oCamp; private static int sCampT0; private static net.minecraft.world.entity.Mob sCampM; private static final java.util.List<net.minecraft.world.entity.Mob> sCampMs = new java.util.ArrayList<>(); private static net.minecraft.world.entity.Entity sCampV; private static com.claudemod.entity.life.Task.Wait sCampWait;
+    private static boolean stCamp(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        int st = stage[0];
+        BlockPos o = new BlockPos(61000 + 100 * (st - 2905), 80, 47000), lo = o.offset(-14, -2, -14), hi = o.offset(14, 10, 14);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); oCamp = null; sCampM = null; sCampV = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(60), m -> !sCampMs.contains(m))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, q.getY() < o.getY() ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.lastStep = null; c.attempts.clear(); c.pillarBlocks.clear(); c.work.forgetFight();
+            c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOODEN_SWORD)); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 16));
+            return true; }
+        if (t[0] < 30) return true;
+        if (oCamp == null) {
+            oCamp = o;
+            for (int y = 0; y < 4; y++) { BlockPos q = o.above(y); level.setBlock(q, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.placed(c, level, q, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()); c.pillarBlocks.addFirst(q); }
+            c.teleportTo(o.getX() + 0.5, o.getY() + 4, o.getZ() + 0.5);
+            java.util.List<com.claudemod.entity.life.Task> box = new java.util.ArrayList<>(), down = new java.util.ArrayList<>(); box.add(new com.claudemod.entity.life.Task.Pillar(4)); sCampWait = new com.claudemod.entity.life.Task.Wait(20 * 600, false); box.add(sCampWait);
+            for (int y = 3; y >= 0; y--) down.add(new com.claudemod.entity.life.Task.Break(o.above(y))); down.add(new com.claudemod.entity.life.Task.Pickup(40)); box.addAll(down);
+            if (st == 2907) { var sk = net.minecraft.world.entity.EntityType.SKELETON.create(level); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BOW)); sk.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET)); sk.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 0.5, 90, 0); sk.setNoAi(true); sCampM = sk; }
+            sCampMs.clear(); if (sCampM != null) sCampMs.add(sCampM);
+            if (st == 2905) for (int k = 0; k < 3; k++) { var hu = net.minecraft.world.entity.EntityType.HUSK.create(level); hu.moveTo(o.getX() + 1.5, o.getY(), o.getZ() + 0.5 - 1 + k, 90, 0); sCampMs.add(hu); } // (three after him at the foot: out among them costs more than the old "~300 s" hold, as the Glacon and the zombie did live)
+            if (st == 2906) { var b = new net.minecraft.world.entity.vehicle.Boat(level, o.getX() + 5.5, o.getY(), o.getZ() + 0.5); level.addFreshEntity(b); sCampV = b; sCampMs.add(net.minecraft.world.entity.EntityType.HUSK.create(level)); sCampMs.add(net.minecraft.world.entity.EntityType.CREEPER.create(level)); for (var m : sCampMs) m.moveTo(o.getX() + 5.5, o.getY(), o.getZ() + 0.5, 90, 0); } // (a husk and a creeper in one boat, as the Glacon and the creeper live)
+            for (var m : sCampMs) { m.setPersistenceRequired(); level.addFreshEntity(m); if (st == 2906) m.startRiding(sCampV, true); } sCampM = sCampMs.get(0);
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.setHealth(16); c.getFoodData().setFoodLevel(8); c.getFoodData().setSaturation(0);
+            set(c, "digInAt", o.immutable()); set(c, "digInTick", c.tickCount); set(c, "digInRise", 4); set(c, "digInTasks", box);
+            for (var x : down) com.claudemod.entity.life.Gate.shelter(c, x); c.tasks.add(sCampWait); c.tasks.addAll(down); sCampT0 = t[0]; return true; }
+        for (var m : sCampMs) if (m.isAlive()) { m.setTarget(c); if (t[0] % 20 == 0) com.claudemod.entity.life.Perception.noteHeardTest(c, m); }
+        boolean holding = c.currentTask == sCampWait || c.tasks.contains(sCampWait);
+        double s = (t[0] - sCampT0) / 20.0;
+        if (holding && s < 90 || !holding && s < 2) return true;
+        String said = String.format("%s, %.1f s in his cover, %s, health %.0f, %s", st == 2905 ? "three husks after him at the foot" : st == 2906 ? "a husk and a creeper riding a boat 5 off" : "a skeleton below", s, holding ? "still holding" : "out of his hold", c.getHealth(), com.claudemod.entity.life.MindLog.lastAbout("[Claude decide] cover.leave"));
+        if (sCampV != null) sCampV.discard(); for (var m : sCampMs) m.discard(); sCampMs.clear(); sCampM = null; sCampV = null;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); com.claudemod.entity.life.TempLedger.reset(c); set(c, "digInAt", null); set(c, "digInTasks", null); c.attempts.clear(); c.work.forgetFight(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        for (BlockPos q : BlockPos.betweenClosed(lo, hi)) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level); oCamp = null;
+        if (st == 2907) ClaudeBodyTest.check(holding, "down from his tower into a skeleton's line: " + said);
+        else ClaudeBodyTest.check(!holding && s <= 75, "his cover held on, waiting for them to go by themselves (" + (st == 2905 ? "it's after him and never despawns near him" : "it rides a boat: it can't come to him") + "): " + said);
+        ClaudeBodyTest.pass(stage, t, said); return true;
+    }
+    private static void set(ClaudeEntity c, String f, Object v) { try { var fl = c.work.getClass().getDeclaredField(f); fl.setAccessible(true); fl.set(c.work, v); } catch (Exception e) { ClaudeBodyTest.check(false, "setup: WorkGoal." + f + " not set (" + e + ")"); } }
 
     /** The mock in or out of the player list (out: nobody on, as far as the spawner and his owner lookup can tell). */
     @SuppressWarnings("unchecked")

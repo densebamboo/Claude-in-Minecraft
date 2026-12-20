@@ -98,11 +98,13 @@ public final class TripPlan {
     /** The same, and still open: no way where his own roof stands now across an old fall (rehearsed World 21 12-15 14:26, stage 2432). */
     public static boolean walkedStep(ClaudeEntity g, BlockPos from, BlockPos to) { return walkedStep(from, to) && stillOpen(g, from, to); }
     /** Nothing he knows of shuts a step between those two cells of his trail since: both columns clear from his head's height at each up to the higher one's (a drop's whole fall). Known: his own blocks, and what he sees from here; never read through rock. */
+    /** Water or lava against that block: opening it lets the fluid in (his cover's roof under a lake stays shut: stage 2757). */
+    private static boolean holdsFluid(ServerLevel lv, BlockPos q) { for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (!lv.getFluidState(q.relative(d)).isEmpty()) return true; return false; }
     public static boolean stillOpen(ClaudeEntity g, BlockPos a, BlockPos b) {
         if (!(g.level() instanceof ServerLevel lv)) return true; int top = Math.max(a.getY(), b.getY()) + 1;
         for (BlockPos p : new BlockPos[] {a, b}) for (int y = p.getY(); y <= top; y++) { BlockPos q = p.atY(y); if (!lv.isLoaded(q)) continue; var s = lv.getBlockState(q); var sh = s.getCollisionShape(lv, q);
             if (sh.isEmpty() || y == p.getY() && !s.isCollisionShapeFullBlock(lv, q) || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock || s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock) continue; // (a slab or a step at his feet: stood on)
-            { TempLedger.Entry e = TempLedger.entry(g, q); if (e != null && "cover".equals(e.why)) continue; } /* (a block of his cover is his to open, one dig: no shut step. Shut in his box on his way down to #7, every step of his trail out of its cell read shut by its own roof, "his own way there ... 1 of its cells reached", a shaft to the land and over it chosen over the way down: rehearsal s1-f81f 19:16:43; stage 2755) */
+            { TempLedger.Entry e = TempLedger.entry(g, q); if (e != null && "cover".equals(e.why) && !holdsFluid(lv, q)) continue; } /* (a block of his cover is his to open, one dig: no shut step. Shut in his box on his way down to #7, every step of his trail out of its cell read shut by its own roof, "his own way there ... 1 of its cells reached", a shaft to the land and over it chosen over the way down: rehearsal s1-f81f 19:16:43; stage 2755) */
             if (TempLedger.built(g, q) || TempLedger.has(g, q) || g.house != null && g.house.touches(q) || com.claudemod.director.ClaudeLife.canSee(g, lv, q)) return false; }
         return true;
     }

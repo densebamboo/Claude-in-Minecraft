@@ -75,8 +75,9 @@ final class KitPlugStages {
             case 2742: return st2742(stage, t, c, h, level, mock);
             case 2743: return st2743(stage, t, c, h, level, mock);
             case 2750: return st2750(stage, t, c, h, level, mock);
-            case 2755: return st2755(stage, t, c, h, level, mock);
+            case 2755: case 2757: return st2755(stage, t, c, h, level, mock);
             case 2756: return st2756(stage, t, c, h, level, mock);
+            case 2758: return st2758(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2113,6 +2114,7 @@ final class KitPlugStages {
             return true; }
         if (t[0] > s2755Built + 30) for (var m : s2755Z) { m.setTarget(c); if (t[0] % 40 == 0 && m.isAlive()) m.playSound(net.minecraft.sounds.SoundEvents.STONE_STEP, 0.15f, 1f); } /* (their steps on the rock: heard, as live, "unseen" every one) */
         if (t[0] < s2755Built + 60) return true;
+        if (stage[0] == 2757) return s2757Eval(stage, t, c, h, level, mock, w, at, portal);
         String table = "", own = "none"; String no = "?"; var q0 = com.claudemod.entity.nav.WaysOut.quickest(c, portal);
         try { var mw = com.claudemod.entity.nav.WaysOut.class.getDeclaredMethod("ways", ClaudeEntity.class, ServerLevel.class, BlockPos.class); mw.setAccessible(true); Object ws = mw.invoke(null, c, level, portal);
             var mo = ws.getClass().getDeclaredMethod("opts"); mo.setAccessible(true); @SuppressWarnings("unchecked") var opts = (java.util.List<com.claudemod.entity.life.Decide.Option>) mo.invoke(ws);
@@ -2128,6 +2130,33 @@ final class KitPlugStages {
         return true;
     }
     private static int s2755Built = -1; private static final java.util.List<net.minecraft.world.entity.Mob> s2755Z = new java.util.ArrayList<>();
+    /** WaysOut's own table to that spot (its private ways(), as quickest reads it): {the table said, his own way there's option}. */
+    static Object[] waysOwn(ClaudeEntity c, ServerLevel level, BlockPos to) {
+        try { var mw = com.claudemod.entity.nav.WaysOut.class.getDeclaredMethod("ways", ClaudeEntity.class, ServerLevel.class, BlockPos.class); mw.setAccessible(true); Object ws = mw.invoke(null, c, level, to);
+            var mo = ws.getClass().getDeclaredMethod("opts"); mo.setAccessible(true); @SuppressWarnings("unchecked") var opts = (java.util.List<com.claudemod.entity.life.Decide.Option>) mo.invoke(ws);
+            StringBuilder sb = new StringBuilder(); com.claudemod.entity.life.Decide.Option own = null; for (var o : opts) { sb.append(o.name()).append(o.no() != null ? " out (" + o.no() + ")" : " ~" + Math.round(o.s()) + " s").append("; "); if (o.name().equals("his own way there")) own = o; }
+            return new Object[] {sb.toString(), own};
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+    private static String ownSaid(Object[] r) { var o = (com.claudemod.entity.life.Decide.Option) r[1]; return o == null ? "none" : o.no() != null ? "out (" + o.no() + ")" : "~" + Math.round(o.s()) + " s"; }
+    /** Stage 2757 (risk of 3dc631cd, which read a block of his cover as one dig on his trail): stage 2755's box, his trail and the six about. (a) water over his box's roof at 583, 14, -244: the roof holds it back, a shut step; (b) lava there: the same; (c) the six about against none: what opening his box lets in priced on his own way there. */
+    private static boolean s2757Eval(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, ClaudeBodyTest.W15 w, BlockPos at, BlockPos portal) {
+        BlockPos over = new BlockPos(583, 14, -244);
+        level.setBlock(over, Blocks.WATER.defaultBlockState(), 2 | 16); com.claudemod.entity.life.Perception.sawCell(c, level, over); var a = waysOwn(c, level, portal);
+        level.setBlock(over, Blocks.LAVA.defaultBlockState(), 2 | 16); com.claudemod.entity.life.Perception.sawCell(c, level, over); var b = waysOwn(c, level, portal);
+        level.setBlock(over, Blocks.AIR.defaultBlockState(), 2 | 16); com.claudemod.entity.life.Perception.sawCell(c, level, over); var c1 = waysOwn(c, level, portal);
+        for (var m : s2755Z) m.discard(); s2755Z.clear(); com.claudemod.entity.life.Perception.reset(c); var c2 = waysOwn(c, level, portal);
+        String how = "(a) water over his roof: his own way there " + ownSaid(a) + "; (b) lava there: " + ownSaid(b) + "; (c) the six about: " + ownSaid(c1) + ", none about: " + ownSaid(c2);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2757 {} | tables: (a) {} (b) {} (c) {} / {}", how, a[0], b[0], c1[0], c2[0]);
+        var oa = (com.claudemod.entity.life.Decide.Option) a[1]; var ob = (com.claudemod.entity.life.Decide.Option) b[1]; var o1 = (com.claudemod.entity.life.Decide.Option) c1[1]; var o2 = (com.claudemod.entity.life.Decide.Option) c2[1];
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, at); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); caveClear(level, w); TripStages.home(c, h, level);
+        check(oa != null && oa.no() != null, "water held back by his box's roof read as one dig on his trail: " + how);
+        check(ob != null && ob.no() != null, "lava held back by his box's roof read as one dig on his trail: " + how);
+        check(o1 != null && o2 != null && o1.no() == null && o2.no() == null && o1.s() > o2.s() + 30, "the six about his box not priced on his way out of it (opening it lets them in): " + how);
+        pass(stage, t, how);
+        return true;
+    }
     /** Stage 2756 (rehearsal s1-f81f 19:22:29-31 on f81f64ee, World 21's copy): his shaft up from his cover, stopped by the aquifer and moved aside 19 cells, broke into the flooded column at 594, 32..33, -234; in it, water 14 and more over him, each run of the shaft decided shaft.water again ("swim up out (no air seen over it); aside in the rock") and put its cap over his head, every one refused NO_FACE (open water round it: 594, 35..39, -234), the gate refusing it again, 7 runs till "no cell of dry rock beside him ... the shaft ends". The cells as the run left them (the save after it; the lake's cell he set his footing in after this put back), his kit then, the shaft and his walk on queued: decided once, no cap put where nothing holds it. */
     private static boolean st2756(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos at = new BlockPos(594, 33, -234), portal = new BlockPos(537, -18, -213);
@@ -2156,4 +2185,40 @@ final class KitPlugStages {
         return true;
     }
     private static int s2756Built = -1, s2756T = -1, s2756Tick = 0, s2756Puts = 0, s2756Shaft = -1;
+    /** Stage 2758 (rehearsal s1-f81f 19:21:46-19:22:29 on f81f64ee, World 21's copy): his shaft up from 599, 35, -248 met the aquifer twice (599, 39, -248; then 599, 38, -246, "3 of it up to stone"), and its second way aside, "19 cell(s) aside in the rock, 4 lower to under the land he walked at 588, 72, -238", ran at y 32-33 right under the aquifer he had met at y 34-38 (593, 34, -236 at 19:21:04, 595, 36, -242 at 19:18:15): its head dig at 594, 33, -234 opened 594, 34, -234, and he swam in it. The cells as they stood at 19:21:46 (the run's end, the 47 cells his shaft and that aside dug put back from the save), the water he had seen at those two (their sides), his trail to then, his kit: on his shaft and its ways aside a minute, never under the water. */
+    private static final int[][] S2758_DUG = {{594, 32, -239}, {594, 32, -238}, {594, 32, -237}, {594, 32, -236}, {594, 32, -235}, {594, 32, -234}, {594, 33, -239}, {594, 33, -238}, {594, 33, -237}, {594, 33, -236}, {594, 33, -235}, {594, 33, -234}, {595, 32, -241}, {595, 32, -240}, {595, 32, -239}, {595, 33, -241}, {595, 33, -240}, {595, 33, -239}, {596, 32, -246}, {596, 32, -245}, {596, 32, -244}, {596, 32, -243}, {596, 32, -242}, {596, 32, -241}, {596, 33, -246}, {596, 33, -245}, {596, 33, -244}, {596, 33, -243}, {596, 33, -242}, {596, 33, -241}, {596, 34, -246}, {597, 33, -246}, {597, 34, -246}, {597, 35, -246}, {598, 34, -246}, {598, 35, -246}, {598, 36, -246}, {599, 35, -247}, {599, 35, -246}, {599, 36, -247}, {599, 36, -246}, {599, 37, -248}, {599, 37, -247}, {599, 37, -246}, {599, 38, -248}, {599, 38, -246}, {599, 39, -248}};
+    private static boolean st2758(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(599, 35, -248), portal = new BlockPos(537, -18, -213);
+        if (t[0] == 1 || t[0] % 10 == 0) caveTickets(level, at, portal, new BlockPos(560, 0, -230), c.blockPosition());
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2758Built = -1; s2758Wet = -1; s2758Low = 999; s2758Far = 0; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] < 20) return true;
+        var w = ClaudeBodyTest.w15(level, "w21_cave1922");
+        if (s2758Built < 0) { if (!caveSlice(level, w, t[0] - 20)) return true;
+            var w0 = ClaudeBodyTest.w15(level, "w21_cave1916"); for (int[] q : S2758_DUG) level.setBlock(new BlockPos(q[0], q[1], q[2]), w0.at(q[0], q[1], q[2]), 2 | 16); /* (as the save had them: stone, the aquifer's water) */
+            level.setBlock(new BlockPos(587, 36, -229), Blocks.WATER.defaultBlockState(), 2 | 16); s2758Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(60))) m.discard();
+        if (t[0] == s2758Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, at); level.setDayTime(12500); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); caveKit(c, 64, 22); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 57)); return true; }
+        if (t[0] < s2758Built + 30) return true;
+        if (t[0] == s2758Built + 30) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply()); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            java.util.List<int[]> rows = new java.util.ArrayList<>();
+            try (var in = new java.io.BufferedReader(new java.io.InputStreamReader(new java.util.zip.GZIPInputStream(KitPlugStages.class.getResourceAsStream("/claude_testterrain/w21_trail1921.gz"))))) { String ln; while ((ln = in.readLine()) != null) { String[] p = ln.trim().split(" "); rows.add(new int[] {0, Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])}); } } catch (java.io.IOException e) { throw new RuntimeException(e); }
+            for (int i = 0; i < rows.size(); i++) rows.get(i)[0] = -(rows.size() - i); com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][]));
+            for (int i = Math.max(0, rows.size() - 135); i < rows.size(); i += 2) { int[] r = rows.get(i); c.setPos(r[1] + 0.5, r[2], r[3] + 0.5); com.claudemod.entity.life.CaveMap.lookRound(c, level); } c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); /* (his tunnels since his cover, as he saw them going through: CaveMap) */
+            for (BlockPos hd : new BlockPos[] {new BlockPos(593, 34, -236), new BlockPos(595, 36, -242)}) for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) com.claudemod.entity.life.Perception.sawCell(c, level, hd.relative(d)); /* (the water over his head there, seen as he capped it) */
+            for (BlockPos q : BlockPos.betweenClosed(new BlockPos(586, 25, -244), new BlockPos(594, 31, -232))) if (!level.getFluidState(q).isEmpty()) com.claudemod.entity.life.Perception.sawCell(c, level, q.immutable()); /* (his flooded tunnels under there, swum 19:21:25-34: "in water 26.2 s ... 29 swum in all") */
+            c.mineFace = new BlockPos(389, 3, -245); /* (his mine 210 off, as it was: no ore on the way out of the ground) */ c.tasks.add(new Task.Shaft(at, 72)); c.tasks.add(new Task.GoTo(portal, 3.0)); s2758T = t[0]; return true; } /* ("straight up from 599, 35, -248 to the land at y 72") */
+        int s = t[0] - s2758T; BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ());
+        if (s2758Wet < 0 && c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) s2758Wet = s; s2758Low = Math.min(s2758Low, f.getY()); s2758Far = Math.max(s2758Far, f.distManhattan(at));
+        if (s % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2758 {} s: at {}, eyes in water {}, doing {}, {} queued", s / 20, f.toShortString(), c.isEyeInFluid(net.minecraft.tags.FluidTags.WATER), c.currentTask, c.tasks.size());
+        if (s < 20 * 60 && s2758Wet < 0) return true;
+        String how = (s2758Wet < 0 ? "never under water in 60 s" : "under water at " + s2758Wet / 20.0 + " s") + ", at " + f.toShortString() + ", lowest y " + s2758Low + ", " + s2758Far + " the farthest from his shaft's foot, doing " + c.currentTask;
+        int wet = s2758Wet;
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; c.mineFace = null; ClaudeBodyTest.hEnd(c, level, at); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply()); level.setDayTime(6000);
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); caveClear(level, w); TripStages.home(c, h, level);
+        check(wet < 0, "his shaft's way aside under the aquifer he had met at y 34-38 dug into it: " + how);
+        pass(stage, t, how);
+        return true;
+    }
+    private static int s2758Built = -1, s2758T = -1, s2758Wet = -1, s2758Low = 999, s2758Far = 0;
 }

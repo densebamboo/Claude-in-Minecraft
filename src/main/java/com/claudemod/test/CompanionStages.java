@@ -1,0 +1,465 @@
+package com.claudemod.test;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Task;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BedPart;
+
+/**
+ * Stages 2800-2810: the first companion test, rr-audit 12-20 02:24-02:49 (a copy of the user's Realms & Reactors modpack world,
+ * a snowy plains village at night, the user a spectator): a village read as a stronghold, an ancient city and their base; a house's
+ * roof read as rock over him; the sleep that knew 2 of ~12 beds; snow and hay that counted as no blocks; the mod's guild message
+ * he never got; "ok, moving now" from his cover; the kit's food line said every 2 s. Their own class: ClaudeBodyTest's constant pool is full.
+ */
+final class CompanionStages {
+    private CompanionStages() {}
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (mock[0] == null) mock[0] = RequestScene.them(h);
+        tapOn();
+        switch (stage[0]) {
+            case 2800: return st2800(stage, t, c, h, level, mock);
+            case 2801: return st2801(stage, t, c, h, level, mock);
+            case 2802: return st2802(stage, t, c, h, level, mock);
+            case 2803: return st2803(stage, t, c, h, level, mock);
+            case 2804: return st2804(stage, t, c, h, level, mock);
+            case 2805: return st2805(stage, t, c, h, level, mock);
+            case 2806: return st2806(stage, t, c, h, level, mock);
+            case 2807: return st2807(stage, t, c, h, level, mock);
+            case 2808: return st2808(stage, t, c, h, level, mock);
+            case 2809: return st2809(stage, t, c, h, level, mock);
+            case 2810: return st2810(stage, t, c, h, level, mock);
+            case 2811: return st2811(stage, t, c, h, level, mock);
+            default: return false;
+        }
+    }
+    static void check(boolean ok, String what) { ClaudeBodyTest.check(ok, what); }
+    static void pass(int[] stage, int[] t, String what) { ClaudeBodyTest.pass(stage, t, what); }
+
+    // ---- his log as the stage reads it ----
+    private static final java.util.List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean tapped;
+    private static void tapOn() { if (tapped) return; tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("companion", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude") && said.size() < 50000) said.add(m); } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+    private static long count(String part) { return said.stream().filter(m -> m.contains(part)).count(); }
+    private static String first(String part) { for (String m : said) if (m.contains(part)) return m; return null; }
+
+    // ---- places of their own, high over the test world's land (the village was at y 63-95) ----
+    /** Open grass at o.y - 1 over stone, air to o.y + top, r round. */
+    static void pad(ServerLevel l, BlockPos o, int r, int top) {
+        for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) {
+            for (int y = -4; y <= -2; y++) l.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16);
+            l.setBlock(o.offset(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            for (int y = 0; y <= top; y++) l.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
+    }
+    static void hold(ServerLevel l, BlockPos o) { KitPlugStages.caveTickets(l, o, o.offset(24, 0, 0), o.offset(-24, 0, 0), o.offset(0, 0, 24), o.offset(0, 0, -24)); }
+    static void bed(ServerLevel l, BlockPos foot, Direction d, Block b) {
+        l.setBlock(foot, b.defaultBlockState().setValue(BedBlock.FACING, d).setValue(BedBlock.PART, BedPart.FOOT), 3);
+        l.setBlock(foot.relative(d), b.defaultBlockState().setValue(BedBlock.FACING, d).setValue(BedBlock.PART, BedPart.HEAD), 3);
+    }
+    /** A tall village house of deepslate bricks (the rr-audit village's: deepslate bricks at y 73-94 over his 66): x0..x0+6 east of o, z -3..3, walls 10 high, a roof, a door gap in its west wall at z 0; a brown bed (head returned) and a chest inside. */
+    static BlockPos house(ServerLevel l, BlockPos o, int x0) {
+        for (int x = 0; x <= 6; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y <= 10; y++) {
+            boolean wall = x == 0 || x == 6 || Math.abs(z) == 3, roof = y == 10;
+            if (roof || wall && !(x == 0 && z == 0 && y <= 1)) l.setBlock(o.offset(x0 + x, y, z), Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 2 | 16);
+        }
+        BlockPos foot = o.offset(x0 + 4, 0, -2); bed(l, foot, Direction.EAST, Blocks.BROWN_BED);
+        l.setBlock(o.offset(x0 + 5, 0, 2), Blocks.CHEST.defaultBlockState(), 3);
+        for (BlockPos q : new BlockPos[] {o.offset(x0 + 1, 2, 1), o.offset(x0 + 5, 2, -1)}) l.setBlock(q, Blocks.TORCH.defaultBlockState(), 3);
+        return foot.east();
+    }
+    static net.minecraft.world.entity.npc.Villager villager(ServerLevel l, BlockPos at, java.util.List<net.minecraft.world.entity.Entity> into) {
+        var v = EntityType.VILLAGER.create(l); v.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); v.setNoAi(true); v.setPersistenceRequired(); l.addFreshEntity(v); into.add(v); return v;
+    }
+    static void noMonsters(ServerLevel l, BlockPos o) { for (var m : l.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(48), m -> !m.isNoAi())) m.discard(); }
+    static void clean(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, java.util.List<net.minecraft.world.entity.Entity> mobs) {
+        for (var e : mobs) e.discard(); mobs.clear();
+        if (c.isSleeping()) c.stopSleepInBed(true, true);
+        if (mock[0].isSleeping()) mock[0].stopSleepInBed(true, true);
+        mock[0].setRespawnPosition(level.dimension(), null, 0f, false, false);
+        level.setDayTime(6000); TripStages.home(c, h, level); c.playerGoal = ""; c.goal = ""; c.commandActive = false;
+        for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+    }
+    static com.google.gson.JsonArray steps(String skill, String target, int count, String where) {
+        var a = new com.google.gson.JsonArray(); var o = new com.google.gson.JsonObject();
+        o.addProperty("skill", skill); o.addProperty("target", target); o.addProperty("count", count); o.addProperty("where", where); a.add(o); return a;
+    }
+    static void start(ClaudeEntity c, ServerLevel level, BlockPos at, float yaw) {
+        c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, 0f); c.setYHeadRot(yaw); com.claudemod.entity.life.Watchdog.teleported(c);
+        c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
+    }
+    private static final java.util.List<net.minecraft.world.entity.Entity> mobs = new java.util.ArrayList<>();
+
+    /**
+     * Stage 2800 (rr-audit 02:24:53-02:25:14 at 49, 66, 163, a snowy plains village): surface stone bricks read as "a stronghold"
+     * (Perception.scanSigns), deepslate bricks at y 73-94 as "an ancient city" (FarSight.addSeen), a warden lesson and "the deep dark:
+     * out of here" over and over; their spawn bed in a village house made the house's chest theirs ("by their bed", BaseChoice).
+     * The place by what's there: a bell, villagers, stone bricks on the ground, a tall house of deepslate bricks, all 140 up in the
+     * open. None of it a stronghold or an ancient city; a village; the chest by their spawn bed in it the village's, not theirs.
+     */
+    private static BlockPos s00Chest;
+    private static boolean st2800(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(40000, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FarSight.reset(c); com.claudemod.entity.life.BaseChoice.reset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) {
+            pad(level, o, 24, 30);
+            for (int x = 5; x <= 9; x++) for (int z = -2; z <= -1; z++) level.setBlock(o.offset(x, -1, z), Blocks.STONE_BRICKS.defaultBlockState(), 3); // a path (live: stone bricks at 52-55, 64, 170 by his feet at 66)
+            for (int x = 6; x <= 8; x++) level.setBlock(o.offset(x, 0, 3), Blocks.STONE_BRICKS.defaultBlockState(), 3); // a low wall (live: 56, 65, 161-163)
+            BlockPos head = house(level, o, 10); s00Chest = o.offset(15, 0, 2);
+            level.setBlock(o.offset(-4, 0, 0), Blocks.BELL.defaultBlockState(), 3);
+            level.setBlock(o.offset(2, 0, -4), Blocks.RAIL.defaultBlockState(), 3); level.setBlock(o.offset(13, 11, 2), Blocks.DARK_PRISMARINE.defaultBlockState(), 3); level.setBlock(o.offset(3, 3, 4), Blocks.COBWEB.defaultBlockState(), 3); // (live: rails in the village at 109, 65, 95 "a mineshaft", dark prismarine at y 94 "an ocean monument", cobwebs up at 83-132)
+            villager(level, o.offset(-3, 0, 2), mobs); villager(level, o.offset(-5, 0, -2), mobs);
+            start(c, level, o, -90f);
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            mock[0].setRespawnPosition(level.dimension(), head, 0f, true, false); // their spawn: a bed in the village house (live: "their bed at 96, 68, 171")
+            level.setDayTime(6000); said.clear();
+            return true;
+        }
+        if (t[0] == 10) com.claudemod.entity.life.Perception.lookNow(c);
+        if (t[0] == 12) { // what his far sight met (live: "saw deepslate bricks at 64, 75, 154 from 49, 66, 163, 18 blocks off (far sight)")
+            com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(13, 10, 0)); com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(10, 6, 2)); com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(2, 0, -4)); com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(13, 11, 2)); com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(3, 3, 4)); com.claudemod.entity.life.FarSight.testSaw(c, level, o.offset(-4, 0, 0)); }
+        if (t[0] < 60) return true;
+        com.claudemod.entity.life.Perception.scanSigns(c, level);
+        com.claudemod.entity.life.BaseChoice.read(c, level, mock[0]);
+        java.util.List<String> bad = new java.util.ArrayList<>();
+        for (int x = 5; x <= 9; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 0; y++) { BlockPos q = o.offset(x, y, z); String s = com.claudemod.entity.life.Perception.signAt(c, q); if (s != null) bad.add(q.toShortString() + " " + s); }
+        StringBuilder ids = new StringBuilder(); boolean city = false, village = false;
+        for (var s : com.claudemod.entity.life.Perception.sightings(c)) { ids.append(s.id()).append(' '); if (s.id().contains("ancient_city") || s.id().contains("stronghold") || s.id().contains("mineshaft") || s.id().contains("monument") || s.id().contains("trial")) city = true; if (s.id().contains("village")) village = true; }
+        var own = com.claudemod.entity.life.BaseChoice.ownerOf(c, s00Chest);
+        String lesson = first("[Claude lesson] an ancient city"), dark = first("the deep dark at");
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); clean(c, h, level, mock, mobs);
+        check(bad.isEmpty(), "stone bricks on the ground by a village, 140 up in the open, read as a hazard: " + bad);
+        check(!city, "a village's tall house of deepslate bricks or its stone bricks read as a structure it isn't, 140 up in the open: sightings " + ids);
+        check(lesson == null && dark == null, "a lesson or a flee off a village's bricks: " + (lesson != null ? lesson : dark));
+        check(village, "the bell and the villagers made no village: sightings " + ids);
+        check(own == null, "the chest in the village house by their spawn bed read as theirs: " + (own == null ? "-" : own.name()));
+        pass(stage, t, "a village, its bricks no stronghold or ancient city, its chest no one's: sightings " + ids);
+        return true;
+    }
+
+    /**
+     * Stage 2801 (rr-audit 02:25:11-02:29:05 in the village's houses: "walk.out (1 off, 9 under the surface ...)", "11 under", "12
+     * under"; the deep dark's flee walked to the roof top over him, "no way" each time): under a roof 10 up in a house, open ground
+     * round it. The house's bed is no mine's (FarSight.underground), and a walk out of the door to a spot 33 off is no "N under the surface".
+     */
+    private static boolean s01Under; private static BlockPos s01Bed;
+    private static boolean st2801(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(40400, 140, 40000), to = o.offset(-20, 0, 0);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FarSight.reset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { pad(level, o, 24, 30); s01Bed = house(level, o, 10); start(c, level, o.offset(12, 0, 0), 90f); mock[0].teleportTo(level, to.getX() + 0.5, to.getY(), to.getZ() + 6.5, 0f, 0f); level.setDayTime(6000); return true; }
+        if (t[0] == 10) { s01Under = com.claudemod.entity.life.FarSight.underground(level, s01Bed); said.clear(); c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        if (t[0] < 12) return true;
+        boolean there = Math.abs(c.getX() - (to.getX() + 0.5)) <= 1.5 && Math.abs(c.getZ() - (to.getZ() + 0.5)) <= 1.5;
+        if (!there && t[0] - 10 < 400) return true;
+        String under = first(" under the surface"); BlockPos at = c.blockPosition();
+        clean(c, h, level, mock, mobs);
+        check(!s01Under, "the bed in a house under a roof 10 up, open ground round it, read as under the ground (a mine's, no village's)");
+        check(under == null, "in a house with a roof 10 up, read as under the surface: " + under);
+        check(there, "not out of the house to the spot 33 off in 20 s: at " + at.toShortString());
+        pass(stage, t, "out of the house in " + (t[0] - 10) + " ticks, never under the surface");
+        return true;
+    }
+
+    /**
+     * Stage 2802 (rr-audit 02:29:34-02:30:13: "go to sleep claude" at night in the village; "the free bed at 98, 68, 171: someone's
+     * in it" (a villager), the bed he stood by their spawn, the rest unseen in the houses, "and none in my pack": failed, and the user:
+     * "there were other beds in the village, one of which was 2 blocks away from me"; "he should kick the villager out of the bed").
+     * Night: a bed 2 off with a villager asleep in it, a villager's bed in a shut hut 9 off. He's in a bed (the villager woken, not lain beside) in
+     * 30 s, and nothing he says is a raw failure.
+     */
+    private static int s02T;
+    private static boolean st2802(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(40800, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FarSight.reset(c); com.claudemod.director.ClaudeLife.bedsSeen(c).clear(); mobs.clear(); }
+        if (t[0] < 5) return true;
+        noMonsters(level, o);
+        if (t[0] == 5) {
+            pad(level, o, 24, 30);
+            bed(level, o.offset(0, 0, 2), Direction.SOUTH, Blocks.BROWN_BED); // A, 2 off: a villager asleep in it
+            for (int x = 7; x <= 11; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++) { boolean shell = x == 7 || x == 11 || Math.abs(z) == 2 || y == 3; if (shell && !(x == 7 && z == 0 && y <= 1)) level.setBlock(o.offset(x, y, z), Blocks.COBBLESTONE.defaultBlockState(), 3); }
+            bed(level, o.offset(9, 0, -1), Direction.EAST, Blocks.WHITE_BED); // B, in a shut hut 9 off (its door gap west): a villager's claim on it
+            level.setBlock(o.offset(9, 2, 1), Blocks.TORCH.defaultBlockState(), 3);
+            BlockPos headB = o.offset(10, 0, -1); level.getPoiManager().take(p -> p.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME), (p, q) -> q.equals(headB), headB, 2);
+            level.setBlock(o.offset(-6, 0, -4), Blocks.BELL.defaultBlockState(), 3);
+            for (BlockPos q : new BlockPos[] {o.offset(3, 0, -3), o.offset(-3, 0, 4), o.offset(5, 0, 4), o.offset(-6, 0, 2)}) level.setBlock(q, Blocks.TORCH.defaultBlockState(), 3);
+            villager(level, o.offset(-5, 0, -5), mobs);
+            var sleeper = villager(level, o.offset(0, 0, 3), mobs); sleeper.startSleeping(o.offset(0, 0, 3));
+            start(c, level, o, 180f);
+            mock[0].teleportTo(level, o.getX() - 2.5, o.getY(), o.getZ() + 2.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            level.setDayTime(6000); // (night falls with their ask, t 10: the ask is what's tried first, as live; their own spawn bed by him live was out for him too)
+            return true;
+        }
+        if (t[0] == 10) { boolean occ = level.getBlockState(o.offset(0, 0, 3)).getValue(BedBlock.OCCUPIED), asleep = mobs.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.LivingEntity le && le.isSleeping());
+            if (!occ || !asleep) { clean(c, h, level, mock, mobs); check(false, "setup: bed A not taken by the sleeping villager (occupied " + occ + ", asleep " + asleep + ")"); }
+            level.setDayTime(18000); said.clear(); c.setTarget(mock[0]); com.claudemod.director.ClaudeLife.command(c, mock[0], steps("sleep", "", 1, "near_you"), "go to sleep claude", "replace"); s02T = t[0]; return true; }
+        if (t[0] < 12) return true;
+        if (!c.isSleeping() && t[0] - s02T < 600) return true;
+        boolean asleep = c.isSleeping(); BlockPos in = c.getSleepingPos().orElse(null); String raw = null;
+        boolean shared = in != null && mobs.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.LivingEntity le && le.isSleeping() && le.getSleepingPos().map(in::equals).orElse(false)); // (in a bed a villager still sleeps in: no player's click lies him down there)
+        for (String m : said) if (m.startsWith("[Claude -> ") && (m.contains("failed") || m.contains("keeps failing") || m.contains("no bed to sleep in"))) raw = m;
+        String why = first("[Claude skill] sleep");
+        clean(c, h, level, mock, mobs);
+        check(asleep, "night, their order to sleep, a bed 2 off with a villager in it and a villager's bed 9 off: not in a bed 30 s on (" + why + ")");
+        check(!shared, "lying in the bed at " + in + " with the villager still asleep in it: the game lets no player in an occupied bed (a click wakes the villager first)");
+        check(raw == null, "a raw failure said to them: " + raw);
+        pass(stage, t, "in the bed at " + (in == null ? "?" : in.toShortString()) + " " + (t[0] - s02T) + " ticks after their ask");
+        return true;
+    }
+
+    /**
+     * Stage 2803 (the user 12-20 on the rr-audit test: "etiquette is if it says someone's sleeping, you at least try to sleep"):
+     * night, geared and fed (his own night rule lets him stay up), the player asleep in their bed 3 off, a free bed 5 off. Unasked,
+     * he lies down in it within 15 s.
+     */
+    private static boolean st2803(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41200, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.director.ClaudeLife.bedsSeen(c).clear(); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 5) return true;
+        noMonsters(level, o);
+        if (t[0] == 5) {
+            pad(level, o, 24, 30);
+            bed(level, o.offset(-3, 0, 0), Direction.SOUTH, Blocks.RED_BED); bed(level, o.offset(4, 0, 0), Direction.SOUTH, Blocks.WHITE_BED);
+            for (BlockPos q : new BlockPos[] {o.offset(2, 0, -3), o.offset(-2, 0, 4), o.offset(6, 0, 3), o.offset(-5, 0, -3)}) level.setBlock(q, Blocks.TORCH.defaultBlockState(), 3);
+            start(c, level, o, 180f);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+            c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 24));
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); mock[0].teleportTo(level, o.getX() - 2.5, o.getY(), o.getZ() + 0.5, 0f, 0f);
+            level.setDayTime(14000);
+            return true;
+        }
+        if (t[0] == 8) { c.setTarget(mock[0]); mock[0].startSleeping(o.offset(-3, 0, 1)); said.clear(); return true; }
+        if (t[0] < 10) return true;
+        if (!c.isSleeping() && t[0] - 10 < 300) return true;
+        boolean asleep = c.isSleeping(); BlockPos in = c.getSleepingPos().orElse(null); BlockPos at = c.blockPosition(); String doing = c.currentTask + " " + c.tasks + " " + c.skillQueue;
+        clean(c, h, level, mock, mobs);
+        check(asleep, "night, the player asleep 3 off, a free bed 5 off: he didn't lie down in 15 s (at " + at.toShortString() + ", " + doing + ")");
+        pass(stage, t, "the player asleep: he lay down in " + (in == null ? "?" : in.toShortString()) + ", " + (t[0] - 10) + " ticks on");
+        return true;
+    }
+
+    /**
+     * Stage 2804 (rr-audit 02:39:23-02:40:10 at 118, 63, 89: "on it, but im boxed in at 118 64 89 and cant climb out. wait up or drop a
+     * block?", 50 s, "tower: out (0 blocks to put down, 10 wanted)" with 10 snow blocks and 10 hay bales on him): a 1x1 pit 3 deep,
+     * 10 snow blocks and 10 hay bales his only blocks, a walk to a spot 5 off up top. Out in 20 s.
+     */
+    private static boolean st2804(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(41600, 140, 40000), to = o.offset(5, 0, 0);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) {
+            pad(level, o, 16, 20);
+            for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) for (int y = -4; y <= -1; y++) level.setBlock(o.offset(x, y, z), Blocks.OBSIDIAN.defaultBlockState(), 3); // walls he can't dig by hand (live: a cell boxed in by a structure, "no way ... even digging")
+            for (int y = -3; y <= -1; y++) level.setBlock(o.offset(0, y, 0), Blocks.AIR.defaultBlockState(), 3);
+            start(c, level, o.offset(0, -3, 0), -90f); c.getInventory().add(new ItemStack(Items.SNOW_BLOCK, 10)); c.getInventory().add(new ItemStack(Items.HAY_BLOCK, 10));
+            mock[0].teleportTo(level, to.getX() + 1.5, to.getY(), to.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+            return true;
+        }
+        if (t[0] == 10) { said.clear(); c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        if (t[0] < 12) return true;
+        boolean out = c.getY() >= o.getY() - 0.1 && c.onGround();
+        if (!out && t[0] - 10 < 400) { if (c.tasks.isEmpty() && c.currentTask == null && t[0] % 40 == 0) c.tasks.add(new Task.GoTo(to, 1.0)); return true; }
+        String no = first("no way to " + to.toShortString()); BlockPos at = c.blockPosition();
+        clean(c, h, level, mock, mobs);
+        check(out, "boxed in a pit 3 deep with 10 snow blocks and 10 hay bales: not out in 20 s (at " + at.toShortString() + "; " + no + ")");
+        pass(stage, t, "out of the pit in " + (t[0] - 10) + " ticks on his snow and hay");
+        return true;
+    }
+
+    /**
+     * Stage 2805 (rr-audit 02:40:44: "the guild message was in chat earlier with the coords" -> "i dont see the guild coords in my chat
+     * log"; Tale of Kingdoms sends each player "The Guild lies at X: .., Z: .., .. blocks from you" as a system message): a system
+     * message to him lands in what he remembers of the talk with them.
+     */
+    private static boolean st2805(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.setTarget(mock[0]); return true; }
+        if (t[0] == 5) { c.sendSystemMessage(net.minecraft.network.chat.Component.literal("The Guild lies at X: -240, Z: -496, 680 blocks from you. Seek it out, and sign the contract with the Guild Master!")); return true; }
+        if (t[0] < 10) return true;
+        String mem = com.claudemod.context.PlayerProfile.loadText(mock[0], "memory");
+        check(mem.contains("Z: -496"), "the mod's message to him (the guild's spot) isn't in what he remembers of the talk: " + (mem.length() > 300 ? mem.substring(mem.length() - 300) : mem));
+        pass(stage, t, "the guild message on his record of the talk");
+        return true;
+    }
+
+    /**
+     * Stage 2806 (rr-audit 02:29:45: "used an empty hand on the brown bed at 96, 68, 172: it took the click and nothing changed that I can
+     * see ... on any spot of it I tried": the game's refusal goes to a player's action bar, his fake client dropped it): night, a bed 2
+     * off, a zombie 6 off behind a wall (the game: "You may not rest now; there are monsters nearby"). His click on the bed says what the game said.
+     */
+    private static boolean s06Started; private static int s06Click = -1;
+    private static boolean st2806(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42000, 140, 40000), head = o.offset(0, 0, 3);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); s06Started = false; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) {
+            pad(level, o, 16, 20); bed(level, o.offset(0, 0, 2), Direction.SOUTH, Blocks.BROWN_BED);
+            for (int z = -1; z <= 5; z++) for (int y = 0; y <= 2; y++) level.setBlock(o.offset(4, y, z), Blocks.STONE.defaultBlockState(), 3);
+            start(c, level, o, 0f); level.setDayTime(6000);
+            return true;
+        }
+        if (t[0] == 8) { var zb = EntityType.ZOMBIE.create(level); zb.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 2.5, 0, 0); zb.setNoAi(true); zb.setSilent(true); zb.setPersistenceRequired(); level.addFreshEntity(zb); mobs.add(zb); s06Click = -1; return true; }
+        if (t[0] < 10) return true;
+        if (s06Click < 0) { boolean near = !level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(head).inflate(8, 5, 8)).isEmpty(); // (its chunk's entities load a few ticks behind its blocks)
+            if (near && !c.isSleeping()) { level.setDayTime(18000); said.clear(); c.tasks.add(new Task.Use(head, null, null, 1)); s06Click = t[0]; return true; } // (night falls with the click: his own night rule's walk to bed is not what's asked)
+            if (t[0] < 200) return true;
+            clean(c, h, level, mock, mobs); check(false, "setup: the zombie by the bed " + (near ? "there" : "not found") + ", him " + (c.isSleeping() ? "asleep already" : "up")); }
+        if (t[0] < s06Click + 2) return true;
+        if (c.currentTask instanceof Task.Use || c.tasks.stream().anyMatch(x -> x instanceof Task.Use)) { s06Started = true; if (t[0] - s06Click < 300) return true; }
+        String line = null; for (String m : said) if (m.startsWith("[Claude hands]") && m.contains("bed") && (m.contains("used ") || m.contains("failed"))) line = m;
+        clean(c, h, level, mock, mobs);
+        if (line == null) { StringBuilder hl = new StringBuilder(); for (String m : said) if (m.startsWith("[Claude hands]") || m.startsWith("[Claude life]") || m.startsWith("[Claude walk]")) hl.append(m.length() > 160 ? m.substring(0, 160) : m).append(" | "); check(false, "setup: no result of the click on the bed (" + s06Started + "): " + (hl.length() > 1500 ? hl.substring(0, 1500) : hl)); }
+        check(line.contains("monsters") || line.contains("rest"), "the click on the bed the game turned down for a monster near: the game's word not in what he made of it: " + line);
+        pass(stage, t, line);
+        return true;
+    }
+
+    /**
+     * Stage 2807 (rr-audit 02:30:2x, after the Opus think "about 12 beds unchecked, find one": "obtain bed" -> "failed: no such item
+     * 'bed'", beds are only by colour): 3 white wool, 3 planks and a table on him, "obtain bed". A white bed in his pack in 20 s.
+     */
+    private static boolean st2807(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(4, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; }
+        if (t[0] == 5) { ClaudeBodyTest.hStart(c, h, level, mock, o); c.getInventory().add(new ItemStack(Items.WHITE_WOOL, 3)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 3)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE)); return true; }
+        if (t[0] == 10) { said.clear(); c.setTarget(mock[0]); com.claudemod.director.ClaudeLife.command(c, mock[0], steps("obtain", "bed", 1, "near_you"), "make a bed", "replace"); return true; }
+        if (t[0] < 12) return true;
+        int beds = c.getInventory().countItem(Items.WHITE_BED); String no = first("no such item 'bed'");
+        if (beds == 0 && no == null && t[0] - 10 < 400) return true;
+        String res = first("[Claude skill] obtain");
+        ClaudeBodyTest.hEnd(c, level, o); c.setTarget(mock[0]);
+        check(no == null, "\"obtain bed\" read as no item: " + no);
+        check(beds > 0, "\"obtain bed\" with 3 white wool, 3 planks and a table: no bed in 20 s (" + res + ")");
+        pass(stage, t, "a white bed made for \"obtain bed\"");
+        return true;
+    }
+
+    /**
+     * Stage 2808 (rr-audit 02:47:19-02:47:24: "hurry up" -> "ok, moving now, zombies out here but going", the same second "their order in
+     * the night ... held for first light in his cover, ~236 s", the hold's own line skipped as said before; 40 s on still in his cover):
+     * in his covered hole at night, their order held once already and said, their "now" since cleared it (live 02:45:17), then "hurry up"
+     * held again. What he says isn't "moving now" while he holds.
+     */
+    private static int s08In = -1; private static String s08A, s08B;
+    private static com.google.gson.JsonObject goReply(BlockPos to) {
+        var r = new com.google.gson.JsonObject(); r.addProperty("action", "none"); r.addProperty("plan_change", "replace"); r.addProperty("new_goal", "");
+        r.add("steps", steps("go_to", to.getX() + " " + to.getY() + " " + to.getZ(), 0, "exact")); r.add("standing", new com.google.gson.JsonArray()); return r;
+    }
+    private static boolean st2808(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(8, 2, 8)), far = h.absolutePos(new BlockPos(8, 2, 200));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); s08In = -1; s08A = s08B = null; return true; }
+        if (t[0] == 10) {
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { for (int yy = -4; yy <= -2; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.STONE); for (int yy = -1; yy <= 1; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.DIRT); for (int yy = 2; yy <= 13; yy++) h.setBlock(new BlockPos(x, yy, z), Blocks.AIR); }
+            level.setDayTime(18000); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.BREAD, 6)); c.setHealth(20);
+            c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); mock[0].teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 6.5); c.setTarget(mock[0]);
+            com.claudemod.director.ClaudeLife.command(c, mock[0], steps("shelter", "", 1, "near_you"), "it's night, get under cover", "replace");
+            return true;
+        }
+        if (t[0] < 12) return true;
+        BlockPos f = c.blockPosition(); boolean lid = !level.getBlockState(f.above(2)).getCollisionShape(level, f.above(2)).isEmpty(), in = f.getY() <= at.getY() - 2 && lid;
+        if (s08In < 0) { if (in && c.holdingNight()) s08In = t[0]; else check(t[0] - 12 < 400, "setup: not holding in a covered hole 20 s on (" + c.currentTask + " " + c.tasks + ")"); return true; }
+        if (t[0] == s08In + 20) { s08A = com.claudemod.llm.ChatListener.handle(mock[0], goReply(far), "on it, heading to the guild coords now", "get to those coords"); return true; }
+        if (t[0] == s08In + 40) { c.attempts.counters.remove("nightOrder"); s08B = com.claudemod.llm.ChatListener.handle(mock[0], goReply(far), "ok, moving now, zombies out here but going", "hurry up"); return true; } // (their "now" between, live 02:45:17, cleared the first ask's mark)
+        if (t[0] < s08In + 80) return true;
+        boolean still = c.holdingNight() && c.blockPosition().getY() <= at.getY() - 2;
+        c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true; level.setDayTime(6000); c.commandActive = false; c.playerGoal = ""; c.goal = "";
+        check(still, "setup: their asks took him out of his cover (" + c.blockPosition().toShortString() + ")");
+        check(s08B == null || !s08B.toLowerCase().matches("(?s).*\\b(moving|going|heading|on my way|climbing out)\\b.*"), "held in his cover till first light, he told them he's moving: \"" + s08B + "\" (first ask: \"" + s08A + "\")");
+        pass(stage, t, "held: \"" + s08A + "\", then \"" + s08B + "\"");
+        return true;
+    }
+
+    /**
+     * Stage 2809 (rr-audit 02:29:37-02:29:53: "[Claude decide] kit.food (263 food points short of the trip ...)" every 2 s, "[Claude
+     * conflict] 3 times in 3 s", the pick the same each time and only its prices moving as he moved): short of food, a cow 20 off, the
+     * kit's food asked, him 3 nearer, asked again 2.5 s on. One kit.food line: the choice didn't change.
+     */
+    private static int s09Ask = -1;
+    private static boolean st2809(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42400, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { pad(level, o, 24, 10); start(c, level, o, -90f); var cow = EntityType.COW.create(level); cow.moveTo(o.getX() + 20.5, o.getY(), o.getZ() + 0.5, 0, 0); cow.setNoAi(true); cow.setPersistenceRequired(); level.addFreshEntity(cow); mobs.add(cow); level.setDayTime(6000); return true; }
+        if (t[0] < 10) return true;
+        if (s09Ask < 0) { boolean cow = !level.getEntitiesOfClass(net.minecraft.world.entity.animal.Cow.class, new net.minecraft.world.phys.AABB(o).inflate(30)).isEmpty(); // (its chunk's entities load a few ticks behind its blocks)
+            if (cow) { com.claudemod.director.Kit.forgetFoodAsk(c); said.clear(); com.claudemod.director.Kit.foodAsk(c); s09Ask = t[0]; } else if (t[0] > 200) { clean(c, h, level, mock, mobs); check(false, "setup: the cow never loaded"); }
+            return true; }
+        if (t[0] == s09Ask + 2) { c.teleportTo(level, o.getX() + 3.5, o.getY(), o.getZ() + 0.5, -90f, 0f); return true; }
+        if (t[0] == s09Ask + 50) { com.claudemod.director.Kit.foodAsk(c); return true; }
+        if (t[0] < s09Ask + 52) return true;
+        s09Ask = -1;
+        long n = count("[Claude decide] kit.food"); String a = first("[Claude decide] kit.food");
+        clean(c, h, level, mock, mobs);
+        check(a != null, "setup: no kit.food line (not short of food?)");
+        check(n == 1, "the kit's food said " + n + " times in 2.5 s with the same pick, only its prices moved: " + a);
+        pass(stage, t, "one kit.food line: " + a);
+        return true;
+    }
+
+    /**
+     * Stage 2810 (rr-audit 02:30:13: "sleep keeps failing: no bed to sleep in: the free bed at 98, 68, 171: someone's in it; the free bed at
+     * 52, 67, 132: a stronghold within 5 (seen or heard), and none in my pack (a bed is 3 wool + 3 planks) (2 times in 14 s, ...", the
+     * skill's raw result in chat): the same failure over and over. What he tells them is the gist in a player's words, not the list.
+     */
+    private static boolean st2810(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Watchdog.reset(c); c.setTarget(mock[0]); return true; }
+        if (t[0] == 5) { said.clear(); var st = new com.claudemod.entity.life.Skills.Step("sleep", "", 1);
+            for (int i = 0; i < 9; i++) com.claudemod.entity.life.Watchdog.skillRan(c, st, "failed: no bed to sleep in: the free bed at 98, 68, 171: someone's in it; the free bed at 52, 67, 132: a stronghold within 5 (seen or heard), and none in my pack (a bed is 3 wool + 3 planks)");
+            return true; }
+        if (t[0] < 8) return true;
+        String line = null; for (String m : said) if (m.startsWith("[Claude watchdog] telling them") && m.contains("keeps failing")) line = m;
+        com.claudemod.entity.life.Watchdog.reset(c); c.skillQueue.clear(); c.failCount.clear();
+        check(line != null, "setup: nothing told them after 9 failures of the same sleep");
+        check(!line.contains("98, 68, 171") && !line.contains("stronghold"), "the skill's raw result told them: " + line);
+        check(line.contains(" times in "), "the line lost its count: " + line);
+        pass(stage, t, line);
+        return true;
+    }
+
+    /**
+     * Stage 2811 (rr-audit 02:29:37: "go to sleep claude" -> "ok, turning in. bed's right here by me", the same second "sleep -> failed:
+     * no bed to sleep in: the free bed at 98, 68, 171: someone's in it; ..."; REVIEW "the chat claim does not match what the log shows"):
+     * night, the only bed by him a player asleep in it. His answer to "go to sleep" claims no bed by him.
+     */
+    private static boolean st2811(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(42800, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < 5) return true;
+        noMonsters(level, o);
+        if (t[0] == 5) { pad(level, o, 16, 20); bed(level, o.offset(0, 0, 2), Direction.SOUTH, Blocks.BROWN_BED); start(c, level, o, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 3.5, 0f, 0f); level.setDayTime(6000); return true; }
+        if (t[0] == 8) { level.setDayTime(18000); mock[0].startSleeping(o.offset(0, 0, 3)); c.setTarget(mock[0]); return true; }
+        if (t[0] == 10) { var r = new com.google.gson.JsonObject(); r.addProperty("action", "none"); r.addProperty("plan_change", "replace"); r.addProperty("new_goal", ""); r.add("steps", steps("sleep", "", 1, "near_you")); r.add("standing", new com.google.gson.JsonArray());
+            String line = com.claudemod.llm.ChatListener.handle(mock[0], r, "ok, turning in. bed's right here by me", "go to sleep claude");
+            clean(c, h, level, mock, mobs);
+            check(line == null || !line.toLowerCase().contains("bed's right here"), "the only bed by him has a player in it, and he said: \"" + line + "\"");
+            pass(stage, t, "said: \"" + line + "\""); return true; }
+        return true;
+    }
+}

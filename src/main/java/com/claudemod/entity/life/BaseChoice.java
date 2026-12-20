@@ -101,7 +101,7 @@ public final class BaseChoice {
             if (ClaudeEntity.isClaude(who)) continue;
             for (BlockPos p : PlayerProfile.placedBy(who)) { if (!level.isLoaded(p)) continue; BlockState s = level.getBlockState(p); if (storage(s) || station(s)) note(g, level, p, who, "placed it"); }
             BlockPos bed = who.getRespawnDimension() == level.dimension() ? who.getRespawnPosition() : null;
-            if (bed != null && level.isLoaded(bed) && bed.distSqr(g.blockPosition()) <= 64 * 64) { int r = (int) w("base.by_bed_blocks", 8); // their home: what stands in the room round their bed
+            if (bed != null && level.isLoaded(bed) && bed.distSqr(g.blockPosition()) <= 64 * 64 && !inVillage(g, level, bed)) { int r = (int) w("base.by_bed_blocks", 8); // their home: what stands in the room round their bed (a bed of a village's house is a night's stay there: its chests stay the village's, rr-audit 02:29:02 12-20 "sharing Fat_Herobrine's base" in a village house)
                 for (BlockPos q : BlockPos.betweenClosed(bed.offset(-r, -2, -r), bed.offset(r, 3, r))) { BlockState s = level.getBlockState(q); if (storage(s) || station(s)) note(g, level, q, who, "by their bed"); } }
             if (who.containerMenu != who.inventoryMenu && who.distanceToSqr(g) <= 16 * 16) // a chest open in their hands, in his sight: theirs to use
                 for (BlockPos q : BlockPos.betweenClosed(who.blockPosition().offset(-5, -3, -5), who.blockPosition().offset(5, 3, 5)))
@@ -109,6 +109,8 @@ public final class BaseChoice {
         }
     }
 
+    /** A village he has seen by its own signs (a bell, a job block, its hay: not only a building's planks, a player's house is that too) within base.village_blocks (32) of p: its houses' beds and chests are the village's. */
+    static boolean inVillage(ClaudeEntity g, ServerLevel level, BlockPos p) { int r = (int) w("base.village_blocks", 32); for (var s : Perception.sightings(g)) if (s.dim() == level.dimension() && s.id().contains("village") && (s.sure || !String.valueOf(s.block()).endsWith("(a building)")) && s.near(p, r)) return true; return false; }
     /** That player's base as he knows it, or null: a chest of theirs with their bed or a station of theirs within 24 of it (a lone chest out in the wild is no base). */
     public static Theirs theirs(ClaudeEntity g, ServerLevel level, ServerPlayer who) {
         if (who == null) return null;

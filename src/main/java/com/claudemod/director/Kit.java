@@ -284,7 +284,7 @@ public final class Kit {
     public record FoodAsk(Item item, int count) {}
     private static final java.util.Map<java.util.UUID, Object[]> foodAskMemo = new java.util.HashMap<>();
     /** (tests: a stage's fresh scene asks afresh; the memo outlived scenarioReset and answered the next stage with the last one's pack, BP 11-10 on 845) */
-    public static void forgetFoodAsk(ClaudeEntity g) { foodAskMemo.remove(g.getUUID()); foodPick.remove(g.getUUID()); }
+    public static void forgetFoodAsk(ClaudeEntity g) { foodAskMemo.remove(g.getUUID()); foodPick.remove(g.getUUID()); foodShape.remove(g.getUUID()); }
     private static double w(String name, double def) { return com.claudemod.entity.life.Weights.w(name, def); }
     /** Food points (nutrition + saturation) in one of the item. */
     /** Food got in the Nether after, so many points short there: his cheaper of the two ways the Nether's own food prices are made of (no new figure): hoglins (kit.hoglin_search_s to find them, kit.hoglin_kill_s and kit.hoglin_hp each, a furnace there kit.nether_furnace_s, kit.cook_s a porkchop) or home through his portal for it (nether.home_food_s, the way back and in again, highway.portal_s each side, as nether.food prices it); 0 at 0 short. Decide's run food prices what his kit's short of at its pile in the Nether by it (stage 2613). */
@@ -315,6 +315,7 @@ public final class Kit {
      * every option pays for what it leaves uncovered at kit.short_meal_s a meal, and going as he is pays it all.
      */
     private static final java.util.Map<java.util.UUID, String> foodSaid = new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, String> foodShape = new java.util.HashMap<>(); // (the kit.food line last said, its numbers blanked)
     /** (tests) */
     public static String foodSaidTest(ClaudeEntity g) { return foodSaid.getOrDefault(g.getUUID(), ""); }
     /**
@@ -519,7 +520,8 @@ public final class Kit {
         StringBuilder said = new StringBuilder(); for (var o : opts) said.append(said.length() == 0 ? "" : "; ").append(o.no() != null ? o.name() + " out (" + o.no() + ")" : o.name() + " ~" + Math.round(o.s()) + " s" + (o.detail().isEmpty() ? "" : " (" + o.detail() + ")"));
         FoodAsk fa = pick == null ? null : asks.get(pick.name()); foodPick.put(g.getUUID(), pick == null ? null : pick.name()); foodWhere.put(g.getUUID(), pick != null && pick.name().equals("fish with a rod") ? rodAt : ""); foodPickS.put(g.getUUID(), pick == null ? Double.NaN : pick.s());
         foodSaid.put(g.getUUID(), (int) shortP + " food points short (" + (int) carried + " on him): " + said + "; the pick: " + (pick == null ? "none" : pick.name()) + (fa == null ? "" : " -> " + fa.count() + " more " + Crafting.name(fa.item()) + " (obtain " + Crafting.name(fa.item()) + " " + (fa.count() + g.inventory.count(x -> x.is(fa.item()))) + ": a step's count is what he holds, " + g.inventory.count(x -> x.is(fa.item())) + " on him)")); /* (the planner wrote "obtain cooked_salmon x3" off "-> 3", done at once on the 10 he had, the kit still short: fish, beef, smelt in a minute, live 21:23 11-09, review 141, stage 1281) */
-        ClaudeLife.nookSay(g, "kitFood", "[Claude decide] kit.food (" + (int) shortP + " food points short of " + tripName + ": " + (int) need + ", " + (int) carried + " on him): " + said + ": " + (pick == null ? "none" : pick.name()) + (fa == null ? "" : " -> " + fa.count() + " " + Crafting.name(fa.item())) + " (Kit.foodAsk)");
+        { String line = "[Claude decide] kit.food (" + (int) shortP + " food points short of " + tripName + ": " + (int) need + ", " + (int) carried + " on him): " + said + ": " + (pick == null ? "none" : pick.name()) + (fa == null ? "" : " -> " + fa.count() + " " + Crafting.name(fa.item())) + " (Kit.foodAsk)";
+          if (!line.replaceAll("\\d+", "#").equals(foodShape.put(g.getUUID(), line.replaceAll("\\d+", "#")))) com.claudemod.ClaudeMod.LOGGER.info(line); } // said when the choice changes (its pick, what's in and out), not as its prices drift with each step he takes: rr-audit 02:29:37-53 12-20, the same pick every 2 s read as "[Claude conflict] 3 times in 3 s"
         return fa;
     }
 

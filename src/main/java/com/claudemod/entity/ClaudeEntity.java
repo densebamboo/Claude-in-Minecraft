@@ -286,6 +286,22 @@ public class ClaudeEntity extends ServerPlayer {
 
     @Nullable private ServerPlayer owner;
     @Nullable private UUID ownerId;
+    /** The game's last line on his action bar and its tick (a bed's "You may not rest now; there are monsters nearby"): what his hands made of a click reads it. */
+    public String overlayLine = ""; public int overlayTick = -1;
+    private String heardLast = ""; private int heardLastTick = -100000;
+    /**
+     * A message the game sent his client, read as a player reads it: the action bar's line kept for his hands; a chat line (a mod's
+     * message, a death, a broadcast) onto what he remembers of the talk with them. rr-audit 12-20: Tale of Kingdoms' "The Guild lies at
+     * X: -240, Z: -496" never reached him, "i dont see the guild coords in my chat log"; a bed's refusal read as "nothing changed".
+     */
+    public void heard(String text, boolean overlay) {
+        if (text == null || text.isBlank()) return;
+        if (overlay) { overlayLine = text; overlayTick = tickCount; return; }
+        if (text.equals(heardLast) && tickCount - heardLastTick < 20 * 60 && tickCount >= heardLastTick) return; // (the same broadcast again within a minute: one line of his memory)
+        heardLast = text; heardLastTick = tickCount;
+        if (getServer() != null) for (ServerPlayer p : getServer().getPlayerList().getPlayers()) if (!(p instanceof ClaudeEntity) && (p == owner || p.getUUID().equals(ownerId))) com.claudemod.llm.ClaudeApi.remember(p, "a server message to you", text);
+        ClaudeMod.LOGGER.info("[Claude hear] the game told him: \"{}\" (ClaudeEntity.heard)", text.length() > 200 ? text.substring(0, 200) : text);
+    }
     private boolean mineLoaded = false;
     private boolean brainCrashed = false;
     // holding left click on a block (real survival mining through the game's own block-breaking code)

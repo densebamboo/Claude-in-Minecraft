@@ -188,6 +188,7 @@ public final class ClaudeSpawner {
             list.broadcastSystemMessage(Component.translatable("multiplayer.player.joined", c.getDisplayName()).withStyle(ChatFormatting.YELLOW), false);
         }
         c.setTarget(owner);
+        if (respawnOf == null) try { net.neoforged.neoforge.event.EventHooks.firePlayerLoggedIn(c); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] a mod's login handler failed on him: {} (ClaudeSpawner.join)", e.toString()); } // a player's login, as the network join fires it: what mods tell each player on joining reaches him too (rr-audit 12-20: Tale of Kingdoms' guild spot, sent on PlayerLoggedInEvent; his leave already fired the logout)
         if (respawnOf == null && owner != null) c.greetAt = 60; // a few seconds after joining: hi, what do you want to do? (alone: nobody to greet)
         if (owner != null) PlayerProfile.setClaude(owner, c.getUUID());
         ClaudeMod.LOGGER.info("[Claude] {} near {} at {}", respawnOf == null ? "joined" : "respawned",

@@ -156,9 +156,11 @@ public final class FarSight {
         if (bl == Blocks.BLACKSTONE || bl == Blocks.GOLD_BLOCK) return weak(nice, false, "bastion_remnant", "ruined_portal");
         if (s.is(BlockTags.RAILS)) return strong("mineshaft", "rails", true);
         if (bl == Blocks.COBWEB) return strong("mineshaft", "cobwebs", false);
-        if (b.contains("tuff_brick") || b.startsWith("polished_tuff") || b.equals("chiseled_tuff") || bl == Blocks.TRIAL_SPAWNER || bl == Blocks.VAULT
-                || b.contains("copper") && !b.contains("ore") && !b.startsWith("raw") && !b.contains("lightning")) return strong("trial_chambers", nice, true);
-        if (bl == Blocks.REINFORCED_DEEPSLATE || b.startsWith("deepslate_brick") || b.startsWith("deepslate_tile") || b.startsWith("cracked_deepslate") || b.equals("chiseled_deepslate")) return strong("ancient_city", nice, true);
+        if (bl == Blocks.TRIAL_SPAWNER || bl == Blocks.VAULT) return strong("trial_chambers", nice, true);
+        if (b.contains("tuff_brick") || b.startsWith("polished_tuff") || b.equals("chiseled_tuff")
+                || b.contains("copper") && !b.contains("ore") && !b.startsWith("raw") && !b.contains("lightning")) return new Sign("trial_chambers", nice, true, true, new String[0], true, 4); // (deep down only: sign())
+        if (bl == Blocks.REINFORCED_DEEPSLATE) return strong("ancient_city", nice, true);
+        if (b.startsWith("deepslate_brick") || b.startsWith("deepslate_tile") || b.startsWith("cracked_deepslate") || b.equals("chiseled_deepslate")) return new Sign("ancient_city", nice, true, true, new String[0], true, 4); // (deep down only: sign())
         if (bl == Blocks.SOUL_LANTERN) return new Sign("ancient_city", nice, true, false, new String[0], false, 3);
         if (b.contains("prismarine") || bl == Blocks.SEA_LANTERN || bl == Blocks.WET_SPONGE) return strong("monument", nice, true);
         if (b.startsWith("purpur") || b.startsWith("end_stone_brick") || bl == Blocks.END_ROD) return strong("end_city", nice, true);
@@ -190,9 +192,13 @@ public final class FarSight {
         boolean nether = level.dimension() == Level.NETHER, over = level.dimension() == Level.OVERWORLD;
         if (s.ctx == 1) return over && p.getY() < 30 ? strong("stronghold", s.label, false) : weak(s.label, false, s.extend);
         if (s.ctx == 2) return strong(nether ? "nether_fossil" : "fossil", s.label, true);
-        if (s.ctx == 3) return nether ? null : strong("ancient_city", s.label, false);
+        if (s.ctx == 3) return deep(level, p) ? strong("ancient_city", s.label, false) : null;
+        if (s.ctx == 4) return deep(level, p) ? strong(s.id, s.label, s.sure) : weak(s.label, true, "village");
+        if (over && ("monument".equals(s.id) || "mineshaft".equals(s.id)) && p.getY() >= level.getSeaLevel()) return null; // under the sea and under the ground they lie; up in the open their blocks are a build's (rr-audit 12-20: dark prismarine at y 94 and 133 "an ocean monument", a village's rails at 65 and cobwebs at 83-132 "a mineshaft"). shortcut: a badlands mineshaft out on its mesa reads as none; let its biome in if one is ever missed // up here a building's blocks, a village's or a player's: rr-audit 02:24:54 12-20, a village's deepslate bricks at y 73-94 read as "an ancient city", a warden lesson and the deep dark's flee over and over
         return s;
     }
+    /** Where an ancient city or a trial chamber can be: the Overworld under y 0, in the deepslate (a player reads the place, not one block). */
+    static boolean deep(ServerLevel level, BlockPos p) { return level.dimension() == Level.OVERWORLD && p.getY() < 0; }
     /** What he'd call it: "a fortress". */
     public static String kindName(String id) {
         if (id == null) return "something";
@@ -248,7 +254,22 @@ public final class FarSight {
     public static int newSightings(ClaudeEntity g) { return made == null ? 0 : made.getOrDefault(g.getUUID(), 0); }
     /** His own builds: his house, farm, mine, stations and chests are his, not a village's. */
     /** Deep under the ground over it (village.underground_depth below the surface there): a mine's or a mineshaft's, never a village house. */
-    public static boolean underground(ServerLevel l, BlockPos p) { return l.isLoaded(p) && p.getY() < l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()) - Weights.w("village.underground_depth", 8); }
+    public static boolean underground(ServerLevel l, BlockPos p) { return l.isLoaded(p) && depth(l, p) > Weights.w("village.underground_depth", 8); }
+    /**
+     * How far under the ground p is, as a player reads it: the top over it (the heightmap) less its y, but 0 under a roof, not rock:
+     * 3 or fewer solid blocks over it (a roof, a floor or two), or open sky at its own level within 2 (a doorway under a tall wall).
+     * rr-audit 02:25-02:29 12-20: in a village's tall houses, roofs 10 up read as "9 / 11 / 12 under the surface", walk.out planned to
+     * the sky over the roofs.
+     */
+    public static int depth(ServerLevel l, BlockPos p) {
+        var hm = net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES; int top = l.getHeight(hm, p.getX(), p.getZ()), d = top - p.getY(), n = 0;
+        if (d <= 0) return 0;
+        BlockPos.MutableBlockPos q = p.mutable();
+        for (int y = p.getY() + 1; y < top && n <= 3; y++) { var s = l.getBlockState(q.setY(y)); if (s.blocksMotion() && !(s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)) n++; }
+        if (n <= 3) return 0;
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { BlockPos c = p.offset(dx, 0, dz); if (l.isLoaded(c) && l.getHeight(hm, c.getX(), c.getZ()) <= c.getY() + 1) return 0; }
+        return d;
+    }
     static boolean own(ClaudeEntity g, BlockPos p) {
         return g.house != null && g.house.touches(p) || g.farm != null && g.farm.touches(p) || g.myStations.contains(p) || g.storageChests.contains(p) || com.claudemod.director.ClaudeLife.ownMine(g, p);
     }

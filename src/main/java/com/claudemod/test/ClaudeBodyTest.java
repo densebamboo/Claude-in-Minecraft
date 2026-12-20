@@ -11459,6 +11459,7 @@ public final class ClaudeBodyTest {
             case 2642: return PathStages.run(stage, t, c, h, level, mock);
             case 2645: case 2646: case 2647: case 2649: case 2654: case 2658: case 2669: case 2670: case 2674: case 2676: case 2635: case 2682: case 2683: case 2685: case 2686: case 2690: case 2694: case 2696: case 2710: case 2713: case 2716: case 2721: case 2723: case 2725: case 2728: case 2729: case 2730: case 2731: case 2736: case 2737: case 2738: case 2739: case 2740: case 2744: case 2745: case 2747: case 2748: case 2749: case 2751: case 2752: case 2753: case 2754: case 2761: case 2762: case 2767: case 2768: return PathStages.run(stage, t, c, h, level, mock);
             case 2638: return PathStages.run(stage, t, c, h, level, mock);
+            case 2800: case 2801: case 2802: case 2803: case 2804: case 2805: case 2806: case 2807: case 2808: case 2809: case 2810: case 2811: return CompanionStages.run(stage, t, c, h, level, mock); // (rr-audit 12-20, the first companion test)
             case 2634: return PathStages.run(stage, t, c, h, level, mock);
             case 2632: return PathStages.run(stage, t, c, h, level, mock);
             case 2628: return PathStages.run(stage, t, c, h, level, mock);
@@ -18367,7 +18368,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 1318 (D2D 11-09, review 185745-104, live 18:56:54-18:57:54 by the village at 185,69,197: dusk priced "a free bed 122 off ~21 s" over his lit mine and he walked it, a villager got into it as he arrived ("walk ended without getting there"), the next one too: "someone's in it" twice, then the open; every villager has its bed and sleeps in it at night): dusk, a village bed 34 off that a villager has claimed, nothing of his own. It isn't his night's bed. */
+    /** Stage 1318 (D2D 11-09, review 185745-104, live 18:56:54-18:57:54 by the village at 185,69,197: dusk priced "a free bed 122 off ~21 s" over his lit mine and he walked it, a villager got into it as he arrived ("walk ended without getting there"), the next one too: "someone's in it" twice, then the open; every villager has its bed and sleeps in it at night): dusk, a village bed 34 off that a villager has claimed, nothing of his own. Changed 12-20 by the user's rr-audit ruling ("he should kick the villager out of the bed"): the claim is no bar, a villager in it gets the click that wakes it (ClaudeLife.lieDown), so it is priced as his night's bed like any free one. */
     private static boolean st1318(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { scenarioReset(c); }
         if (t[0] == 10) {
@@ -18386,8 +18387,8 @@ public final class ClaudeBodyTest {
             Object[] pick = com.claudemod.entity.life.Decide.nightSpot(c, level, 11800, said, false);
             level.getPoiManager().release(head); level.setBlock(foot, Blocks.AIR.defaultBlockState(), 3); level.setBlock(head, Blocks.AIR.defaultBlockState(), 3); com.claudemod.director.ClaudeLife.bedsSeen(c).clear(); level.setDayTime(6000);
             check(claimed.isPresent(), "setup: the bed's claim not taken");
-            check(pick != null && !"a free bed".equals(pick[0]) && !said.toString().contains("a free bed 35 off"), "dusk, the bed 34 off a villager's: priced as his night's bed (" + said + ")");
-            pass(stage, t, "dusk: the villager's bed left to it: " + said); return true;
+            check(pick != null && said.toString().contains("a free bed 35 off") && !said.toString().contains("villager's"), "dusk, the bed 34 off a villager's claim: not priced as a bed of his for the night (the user 12-20: \"he should kick the villager out of the bed\"; his click wakes it) (" + said + ")");
+            pass(stage, t, "dusk: the villager's bed priced as his night's (his click wakes the villager): " + said); return true;
         }
         return true;
     }

@@ -506,7 +506,20 @@ public final class ActionPath {
                     || s.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE) || s.is(net.minecraft.world.item.Items.ANDESITE) || s.is(net.minecraft.world.item.Items.DIORITE) || s.is(net.minecraft.world.item.Items.GRANITE)
                     || s.is(net.minecraft.world.item.Items.TUFF) || s.is(net.minecraft.world.item.Items.DEEPSLATE) || s.is(net.minecraft.world.item.Items.STONE) || s.is(net.minecraft.world.item.Items.CALCITE)
                     || s.is(net.minecraft.world.item.Items.NETHERRACK) || s.is(net.minecraft.world.item.Items.BLACKSTONE)
-                    || s.is(net.minecraft.world.item.Items.SOUL_SAND) || s.is(net.minecraft.world.item.Items.SOUL_SOIL) || s.is(net.minecraft.world.item.Items.BASALT) || s.is(net.minecraft.world.item.Items.SMOOTH_BASALT) || s.is(net.minecraft.world.item.Items.NETHER_WART_BLOCK) || s.is(net.minecraft.world.item.Items.WARPED_WART_BLOCK) || s.is(net.minecraft.world.item.Items.END_STONE); }
+                    || s.is(net.minecraft.world.item.Items.SOUL_SAND) || s.is(net.minecraft.world.item.Items.SOUL_SOIL) || s.is(net.minecraft.world.item.Items.BASALT) || s.is(net.minecraft.world.item.Items.SMOOTH_BASALT) || s.is(net.minecraft.world.item.Items.NETHER_WART_BLOCK) || s.is(net.minecraft.world.item.Items.WARPED_WART_BLOCK) || s.is(net.minecraft.world.item.Items.END_STONE) || plainBlock(s); }
+    /**
+     * Any other full, solid block he carries (snow blocks, hay bales, a mod's bricks): what a boxed-in player towers on too. rr-audit
+     * 02:39-02:40 12-20: boxed in 50 s with 10 snow blocks and 10 hay bales on him, "0 blocks to put". Not one that falls, holds
+     * something (a block entity), is ore or a store of it, wood (its own keep and price), TNT, ice or obsidian.
+     */
+    public static boolean plainBlock(net.minecraft.world.item.ItemStack s) {
+        if (!(s.getItem() instanceof net.minecraft.world.item.BlockItem bi)) return false;
+        var b = bi.getBlock(); var st = b.defaultBlockState(); var e = net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+        if (b instanceof net.minecraft.world.level.block.FallingBlock || b instanceof net.minecraft.world.level.block.EntityBlock || b instanceof net.minecraft.world.level.block.TntBlock || b instanceof net.minecraft.world.level.block.IceBlock
+                || b == net.minecraft.world.level.block.Blocks.PACKED_ICE || b == net.minecraft.world.level.block.Blocks.BLUE_ICE || b == net.minecraft.world.level.block.Blocks.OBSIDIAN || b == net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN) return false;
+        if (s.is(net.neoforged.neoforge.common.Tags.Items.ORES) || s.is(net.neoforged.neoforge.common.Tags.Items.STORAGE_BLOCKS) || s.is(net.minecraft.tags.ItemTags.LOGS) || s.is(net.minecraft.tags.ItemTags.PLANKS)) return false;
+        return st.isCollisionShapeFullBlock(e, BlockPos.ZERO) && st.isSolidRender(e, BlockPos.ZERO);
+    }
     /** Lava within a block of this cell (beside, under, over): lava sets wood there alight, so it burns away under him (death 77 11-10). */
     public static boolean byLava(net.minecraft.world.level.BlockGetter lv, BlockPos p) { for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (lv.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA)) return true; return false; }
     /** Planks and logs past what he keeps back for tools and a table: what WorkGoal.scaffoldBlock towers on when nothing else is left. */

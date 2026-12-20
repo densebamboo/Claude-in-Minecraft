@@ -599,6 +599,7 @@ public final class Perception {
             var t = list.getCompound(i); int tick = g.tickCount - t.getInt("age");
             try {
                 Sighting s = new Sighting(t.getString("id"), net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(t.getString("dim"))), BlockPos.of(t.getLong("saw")), tick, t.contains("block") ? t.getString("block") : null, t.getBoolean("sure"));
+                if ((s.id().equals("ancient_city") || s.id().equals("trial_chambers")) && s.dim() == net.minecraft.world.level.Level.OVERWORLD && s.saw().getY() >= 0) { com.claudemod.ClaudeMod.LOGGER.info("[Claude see] a sighting on file left out: {} at {}, above y 0 where none can be (a building's blocks read by their id alone, before FarSight.deep) (Perception.loadSightings)", s.id(), s.saw().toShortString()); continue; }
                 for (long c : t.getLongArray("cells")) s.add(BlockPos.of(c), tick);
                 l.add(s);
             } catch (net.minecraft.ResourceLocationException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude see] a sighting on file left unread: its dimension {} is no id (Perception.loadSightings)", t.getString("dim")); }
@@ -629,7 +630,7 @@ public final class Perception {
     public static void scanSigns(ClaudeEntity g, ServerLevel level) {
         BlockPos c = g.blockPosition(); Map<BlockPos, String> m = seenSigns(g);
         for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -6, -10), c.offset(10, 6, 10))) {
-            String hz = com.claudemod.director.ClaudeLife.hazardOf(level.getBlockState(q));
+            String hz = com.claudemod.director.ClaudeLife.hazardAt(level, q, level.getBlockState(q));
             if (hz == null && !m.containsKey(q)) continue;
             if (!seesBlock(g, level, q)) continue;
             if (hz == null) { m.remove(q); continue; }

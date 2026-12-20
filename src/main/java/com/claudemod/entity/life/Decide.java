@@ -150,6 +150,14 @@ public final class Decide {
      * danger.cave_fight_hits hits. Neither: it stays on him the whole way out, danger.hits_per_s_on_him a second, nothing he can do to end it; priced by
      * hpS (the death odds at his health). Live 22:48-22:50 11-12 (D2D 2250death): unarmed, armor 0, 0 blocks, a skeleton in the cave, 20 HP to dead in 100 s.
      */
+    /**
+     * Landed hits on a dark way of his a priced trail-second (WaysOut.wayS: 0.25 s a cell, 3 a long drop): the cave's attacks a priced second
+     * (danger.cave_attacks_per_trail_s) and the share of them that lands, danger.cave_shield_landed with a shield on him, all without. The 25 rehearsal
+     * portal walks with ways.out's price inside them (12-19, dark-cave-calibration-2026-12-19.md): 29 priced cave seconds each against 313 underground,
+     * 14.5 attacks, 4.3 landed (0.30 with his shield), 10.8 HP; priced at 0.05 a second they read 1.43 hits. The rate is right a real second; the priced
+     * seconds are a tenth of the real ones, the fights and the flights and the bores all inside them.
+     */
+    public static double caveHitRate(ClaudeEntity g) { boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD) || g.inventory.count(s -> s.is(net.minecraft.world.item.Items.SHIELD)) > 0; return w("danger.cave_attacks_per_trail_s", 0.5) * (shield ? w("danger.cave_shield_landed", 0.3) : 1); }
     public static double caveS(ClaudeEntity g, net.minecraft.core.BlockPos at, double walkS, double wayOutS) { return caveS(g, at, walkS, wayOutS, canEndFight(g)); }
     /** caveS with the kit he'll have there (canEnd: armed, or blocks or a pick to wall himself in), not as he stands now. */
     public static double caveS(ClaudeEntity g, net.minecraft.core.BlockPos at, double walkS, double wayOutS, boolean canEnd) {

@@ -16,9 +16,115 @@ final class RehStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
             case 2769: return st2769(stage, t, c, h, level, mock);
+            case 2771: return st2771(stage, t, c, h, level, mock);
+            case 2772: return st2772(stage, t, c, h, level, mock);
             default: return false;
         }
     }
+    private static net.minecraft.world.entity.item.ItemEntity agedItem(ServerLevel l, BlockPos at, ItemStack it, int leftS) { var e = new net.minecraft.world.entity.item.ItemEntity(l, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, it); e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(10); l.addFreshEntity(e); e.lifespan = e.getAge() + leftS * 20; return e; }
+    private static void loadSave(ClaudeEntity c, ServerPlayer[] mock) {
+        try (var in = RehStages.class.getResourceAsStream("/claude_testterrain/w21_start_mine.dat")) { var tag = net.minecraft.nbt.NbtIo.readCompressed(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); com.claudemod.context.PlayerProfile.setMine(mock[0], tag.getCompound("mine")); c.loadMineTest(mock[0]); } catch (java.io.IOException e) { check(false, "setup: " + e); }
+    }
+
+    /**
+     * Stage 2771 (rehearsal s1-d7fd7f1d-1 on d7fd7f1d, wip/reh-s1-d7fd7f1d-1.log): at 07:11:02 Decide.grabAndRun on pile B, 6 hostiles
+     * known, "grab and run: ... the 8 valuable stack(s), then straight for his portal at 58, 35, -34", the same moment nextPileNext said
+     * "recover_drops again once this pile is in hand, for 89, 51, 47 next". B in hand at 07:12:04 with C ~190 s on its clock and the plan
+     * saying C: the queued walk for the portal ran first, north-east by 118, 37, 58, blazes, and C's pick and bow despawned at 07:15. The
+     * save's Nether (w21_pileb), him by B, B 66 s and C 190 s on their clocks, hostiles he knows of round B: out of B he heads for C, the trip
+     * plan's next stop; no walk to his portal queued.
+     */
+    private static boolean st2771(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47), portal = new BlockPos(58, 35, -34), wrong = new BlockPos(118, 37, 58), me = new BlockPos(106, 35, 72);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2771Built = -1; s2771In = -1; s2771Said = ""; s2771Mobs.clear(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2771Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2771Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) if (!s2771Mobs.contains(m)) m.discard();
+        if (t[0] == s2771Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, portal, "him", "lit");
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COBBLESTONE, 9), new ItemStack(Items.NETHERRACK, 30), new ItemStack(Items.TORCH, 17), new ItemStack(Items.IRON_INGOT, 6), new ItemStack(Items.GOLDEN_CHESTPLATE)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(15); c.playerGoal = "beat the ender dragon";
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 66 * 20; dl.get(dl.size() - 1).what = "diamond_sword, shield, diamond_leggings, netherrack 64, torch 17, crimson_stem 38";
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.TORCH, 17), new ItemStack(Items.CRIMSON_STEM, 38), new ItemStack(Items.ARROW, 32), new ItemStack(Items.COAL, 11)}) agedItem(nl, pB, x, 66);
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 190 * 20; dl.get(dl.size() - 1).what = "diamond_pickaxe, bow, diamond_leggings";
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.DIAMOND_LEGGINGS)}) agedItem(nl, pC, x, 190);
+            for (int i = 0; i < 6; i++) { var m = net.minecraft.world.entity.EntityType.ZOMBIFIED_PIGLIN.create(nl); m.moveTo(pB.getX() + 14.5 + (i % 3) * 2, 37, pB.getZ() - 6.5 + (i / 3) * 3, 0, 0); m.setNoAi(true); m.setPersistenceRequired(); nl.addFreshEntity(m); s2771Mobs.add(m); }
+            return true; }
+        if (t[0] > s2771Built + 10 && t[0] % 10 == 0) for (var m : s2771Mobs) com.claudemod.entity.life.Perception.felt(c, m);
+        if (t[0] < s2771Built + 40) return true;
+        if (t[0] == s2771Built + 40) { var d0 = com.claudemod.entity.life.TripPlan.firstPile(c, nl); /* (the plan: B, then C) */
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1);
+            boolean toPortal = c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo go && go.pos().distSqr(portal) <= 9);
+            s2771Said = "plan first " + (d0 == null ? "none" : d0.at.toShortString()) + "; recover_drops -> " + r + "; a walk to his portal queued: " + toPortal;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2771 {}", s2771Said); return true; }
+        if (s2771In < 0) { boolean bIn = c.getInventory().countItem(Items.SHIELD) > 0 && c.getInventory().countItem(Items.DIAMOND_LEGGINGS) > 0; if (bIn) { s2771In = t[0]; s2771Start = c.blockPosition(); } else if (t[0] - s2771Built < 40 + 20 * 40) return true; }
+        boolean cIn = c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0 && c.getInventory().countItem(Items.BOW) > 0;
+        if (s2771In > 0 && !cIn && t[0] - s2771In < 20 * 150) return true;
+        BlockPos at = c.blockPosition(); double dc0 = s2771Start == null ? -1 : Math.sqrt(s2771Start.distSqr(pC)), dc = Math.sqrt(at.distSqr(pC)), dw = Math.sqrt(at.distSqr(wrong)), dp = Math.sqrt(at.distSqr(portal));
+        String said = s2771Said + String.format("; B in hand %s; %s %.1f s on, at %s: %.0f from C (was %.0f), %.0f from 118, 37, 58, %.0f from his portal; queue %s", s2771In > 0 ? "at " + (s2771Start == null ? "?" : s2771Start.toShortString()) : "never", cIn ? "C's pick and bow in hand" : "C not got", s2771In > 0 ? (t[0] - s2771In) / 20.0 : 0, at.toShortString(), dc, dc0, dw, dp, c.skillQueue);
+        for (var m : s2771Mobs) m.discard(); s2771Mobs.clear();
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(s2771In > 0, "B's valuables never in hand: " + said);
+        check(!s2771Said.endsWith("true"), "a walk to his portal queued off pile B with C next on the plan (live 07:11:02): " + said);
+        check(cIn, "out of B, C's pick and bow not got in 150 s (C 57-108 s away by the plan, 190 s on its clock): " + said);
+        pass(stage, t, said);
+        return true;
+    }
+    private static int s2771Built = -1, s2771In = -1; private static BlockPos s2771Start; private static String s2771Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2771Mobs = new java.util.ArrayList<>();
+
+    /**
+     * Stage 2772 (rehearsal s1-d7fd7f1d-1, 07:01:39-07:05:55): at portal #7 with his pile C pending in the Nether, recovery.run_blocks
+     * "12 blocks short of 64 (52 on him)", counting cobblestone kinds only (25 cobblestone, 27 cobbled deepslate, 5 tuff on him), "blocks first"
+     * -> "obtain cobblestone x37"; fromMyChests "his chest at 383, 69, -252 (211 by his ways) vs digging it here: dug here" returned with
+     * nothing queued, and obtain's fallback for a thing with no crafting recipe was "smelt cobblestone": a furnace put down at 575, -13, -230,
+     * his cobblestone loaded into it, then "no fuel: 20 spruce_log from my chest at 384, 69, -250", ~200 back. The save's cells round #7
+     * (w21_portal7), his pack then, his chest's cobblestone on his books, C pending: no furnace, no walk off to his chests; he mines or uses
+     * what he carries.
+     */
+    private static boolean st2772(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(576, -14, -230), pC = new BlockPos(89, 51, 47);
+        var w = ClaudeBodyTest.w15(level, "w21_portal7");
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2772Built = -1; s2772Go = -1; s2772Far = 0; s2772Furn = 0; s2772Said = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(530, 0, -250), new BlockPos(560, 0, -250), new BlockPos(590, 0, -250), new BlockPos(530, 0, -220), new BlockPos(560, 0, -220), new BlockPos(590, 0, -220), new BlockPos(530, 0, -200), new BlockPos(560, 0, -200), new BlockPos(590, 0, -200));
+        if (t[0] < 20) return true;
+        if (s2772Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2772Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(520, -35, -260, 610, 60, -190))) m.discard();
+        if (t[0] == s2772Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.BOW), new ItemStack(Items.COBBLED_DEEPSLATE, 27), new ItemStack(Items.COBBLESTONE, 25), new ItemStack(Items.COOKED_SALMON, 3), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.FLINT, 2), new ItemStack(Items.FURNACE), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.GUNPOWDER),
+                    new ItemStack(Items.IRON_INGOT, 5), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.ROTTEN_FLESH), new ItemStack(Items.SPRUCE_LOG), new ItemStack(Items.SPRUCE_PLANKS, 2), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.TORCH, 7), new ItemStack(Items.TUFF, 5), new ItemStack(Items.WATER_BUCKET)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon";
+            java.util.Map<net.minecraft.world.item.Item, Integer> box = new java.util.LinkedHashMap<>(); box.put(Items.COBBLESTONE, 170); box.put(Items.SPRUCE_LOG, 40);
+            com.claudemod.entity.life.ChestLedger.book(c).put(new BlockPos(383, 69, -252), new com.claudemod.entity.life.ChestLedger.Entry(level.dimension().location().toString(), box, level.getGameTime()));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 296 * 20; dl.get(dl.size() - 1).what = "diamond_pickaxe, bow, diamond_boots, diamond_leggings, diamond_chestplate, diamond_helmet";
+            for (BlockPos q : BlockPos.betweenClosed(me.offset(-24, -12, -24), me.offset(24, 12, 24))) if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.FURNACE)) s2772Furn++;
+            return true; }
+        if (t[0] < s2772Built + 30) return true;
+        if (t[0] == s2772Built + 30) { s2772Go = t[0]; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2772Said = "recover_drops -> " + r + "; queue " + c.skillQueue; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2772 {} (blocks he puts down on him: {}) (RehStages)", s2772Said, c.getInventory().items.stream().filter(com.claudemod.entity.nav.ActionPath::moveBlock).mapToInt(ItemStack::getCount).sum()); return true; }
+        if (c.level() == level) s2772Far = Math.max(s2772Far, Math.sqrt(c.blockPosition().distSqr(me)));
+        boolean gone = c.level() != level, idle = c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty();
+        if (!gone && !idle && t[0] - s2772Go < 20 * 90) return true;
+        int furn = 0; for (BlockPos q : BlockPos.betweenClosed(me.offset(-24, -12, -24), me.offset(24, 12, 24))) if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.FURNACE)) furn++;
+        int blocks = c.getInventory().items.stream().filter(com.claudemod.entity.nav.ActionPath::moveBlock).mapToInt(ItemStack::getCount).sum();
+        String said = s2772Said + String.format("; after %.1f s: %s, the farthest from where he started %.0f, furnaces round him %d (the save's %d), blocks he puts down on him %d", (t[0] - s2772Go) / 20.0, gone ? "through to " + c.level().dimension().location().getPath() : "at " + c.blockPosition().toShortString(), s2772Far, furn, s2772Furn, blocks);
+        if (gone) { c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); }
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(!s2772Said.contains("smelt cobblestone") && furn <= s2772Furn, "his cobblestone smelted for the run's blocks, a furnace put down (live 07:01:39): " + said);
+        check(s2772Far < 60, "a walk off toward his chests ~200 back for the run's blocks or their fuel (live 07:03:14; his portal is 41 off): " + said);
+        check(blocks >= 64 || gone, "the run's blocks never on him (" + blocks + " of 64) and not through his portal: " + said);
+        pass(stage, t, said);
+        return true;
+    }
+    private static int s2772Built = -1, s2772Go = -1, s2772Furn; private static double s2772Far; private static String s2772Said = "";
     static void check(boolean ok, String what) { ClaudeBodyTest.check(ok, what); }
     static void pass(int[] stage, int[] t, String what) { ClaudeBodyTest.pass(stage, t, what); }
 

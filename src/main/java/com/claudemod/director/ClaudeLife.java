@@ -3646,7 +3646,7 @@ public final class ClaudeLife {
                 if (plan.problem() != null) return "failed: can't get " + target + " yet: " + plan.problem();
                 if (plan.steps().isEmpty()) { String inBox = fromMyChests(g, level, s -> s.is(item), st); if (inBox != null) return inBox; } // the thing itself sits in his chest (a bucket in storage: the plan counted it, the craft then failed for iron every 6 s)
                 if (plan.steps().isEmpty()) { String bd = bankedDone(g, level, item, count, haveN); if (bd != null) return bd; } // (the plan counts the other world's banked rods, stored(); his chests here had none: it fell to "smelt blaze_rod", live 18:25 11-29, stage 1824)
-                if (plan.steps().isEmpty()) { g.skillQueue.addFirst(new Skills.Step(Crafting.recipesFor(level, item).isEmpty() ? "smelt" : "craft", target, count - haveN, st.where())); return "everything for the " + target + " is on hand (or in my furnace/chests): making it now"; } // (the parts counted from his furnace and chests left nothing to plan, and nothing made it: an empty "to get 1 bucket:" every 6 s)
+                if (plan.steps().isEmpty()) { g.skillQueue.addFirst(obtainStep(level, item, target, count, haveN, st.where())); return "everything for the " + target + " is on hand (or in my furnace/chests): making it now"; } // (the parts counted from his furnace and chests left nothing to plan, and nothing made it: an empty "to get 1 bucket:" every 6 s)
                 int portalAt = -1; // a Nether source (a fortress's blazes, its wart) from out of the Nether: through his portal first, like a player (live 06:52 11-11: the plan said "obtain blaze_rod", no portal step, the blaze skill failed at once in the overworld; stage 1490)
                 if (level.dimension() != net.minecraft.world.level.Level.NETHER) for (int i = 0; i < plan.steps().size() && portalAt < 0; i++) { var ps = plan.steps().get(i); if (ps.skill().equals("blaze_rods") || ps.skill().equals("loot") && ps.target().equals("fortress")) portalAt = i; } // shortcut: knows the Nether's sources by skill name; a new Nether source skill goes on this list
                 if (portalAt < 0) portalAt = otherWorldFirst(g, level, plan, item); // (what it counts on sits in his chests in the other world: home through his portal first; live 18:25 11-29, stage 1824)
@@ -6820,11 +6820,10 @@ public final class ClaudeLife {
     /** His run's plan has another pile after the one at {@code spot}: recover_drops back at the front of his queue, run once this one is in hand (the next step in his queue ran between his two piles: blaze_rods sent him for a shield 20 short of his second diamond set; stage 2465). In its own method: runSkill0 is at the JVM's 64 KB. */
     static void nextPileNext(ClaudeEntity g, String dimHere, BlockPos spot) {
         onTheWay(g, spot);
-        var tp = com.claudemod.entity.life.TripPlan.current(g); if (tp == null) return; int i = -1;
-        for (int k = 0; k < tp.order().size(); k++) if (tp.order().get(k).dim().equals(dimHere) && tp.order().get(k).at().distSqr(spot) <= 8 * 8) i = k;
-        if (i < 0 || i >= tp.order().size() - 1 || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) return;
+        var tp = com.claudemod.entity.life.TripPlan.current(g); var nx = com.claudemod.entity.life.TripPlan.nextAfter(g, dimHere, spot);
+        if (nx == null || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) return;
         g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
-        ClaudeMod.LOGGER.info("[Claude trip] stop {} of his run's {}: recover_drops again once this pile is in hand, for {} next (ClaudeLife.nextPileNext)", i + 1, tp.order().size(), tp.order().get(i + 1).at().toShortString());
+        ClaudeMod.LOGGER.info("[Claude trip] stop {} of his run's {}: recover_drops again once this pile is in hand, for {} next (ClaudeLife.nextPileNext)", tp.order().indexOf(nx), tp.order().size(), nx.at().toShortString());
     }
     /** What he'd bank, worth {@code worth} s, at {@code from} in {@code level}, priced the ways stash.spare decides it: carried, his storage there and back, a chest here, or (the Nether) a chest by his portal. stashFar decides by it where he stands; TripPlan prices the end of a pile run by it at the last pile (Day to Day 12-15: the plan priced a walk home for the set that stash.spare puts by his portal; stage 2465). */
     public record StashOpts(java.util.List<com.claudemod.entity.life.Decide.Option> opts, BlockPos store, int sd, BlockPos portal, BlockPos farPortal, boolean hasChest) {}
@@ -8433,6 +8432,20 @@ public final class ClaudeLife {
         if (target.contains("gravel")) return "failed: no gravel lying open within 44 blocks; gravel lies in blobs in the rock underground (strip_mine or dig_down turns it up, my mine's walls too) and on river and sea beds; for arrows, skeletons drop them by night";
         return "failed: no " + target + " anywhere nearby; explore first";
     }
+    /**
+     * How a thing he has the parts for is made: a craft by a recipe that doesn't take the thing itself, a smelt by one whose input isn't
+     * the thing itself, else it's gathered where he is (collect). No recipe ever eats its own target: "obtain cobblestone" with 170 in his
+     * far chests (fromMyChests: "dug here") fell to "smelt cobblestone" for want of a crafting recipe, and he loaded his cobblestone into a
+     * furnace, then walked ~200 back for logs to fuel it (rehearsal s1-d7fd7f1d-1 07:01:39-07:05:55; stage 2772).
+     */
+    static String obtainHow(ServerLevel level, Item item) {
+        ItemStack self = new ItemStack(item);
+        for (var h : Crafting.recipesFor(level, item)) if (h.value().getIngredients().stream().noneMatch(i -> i.test(self))) return "craft";
+        for (var h : level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.SMELTING)) if (h.value().getResultItem(level.registryAccess()).is(item) && h.value().getIngredients().stream().noneMatch(i -> i.test(self))) return "smelt";
+        return "collect";
+    }
+    /** obtainHow's step: a craft or smelt for what's still to make; a collect for the whole count, its count being what he holds ("collect cobblestone x7 -> done: already have 25" with 32 asked, recover_drops round again: stage 2772). */
+    static Skills.Step obtainStep(ServerLevel level, Item item, String target, int count, int haveN, String where) { String how = obtainHow(level, item); return new Skills.Step(how, target, how.equals("collect") ? count : count - haveN, where); }
     static String fromMyChests(ClaudeEntity g, ServerLevel level, Predicate<ItemStack> want, Skills.Step st) {
         BlockPos best = null; Item bi0 = null; double bestD = Double.MAX_VALUE; int bestN = 0, bestWalk = 0; // his chests by his last look in each (his ledger, from anywhere: 7 diamonds 190 off at his nook were "none" past 48): the nearest that has it (the user: "use the closest one available")
         for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, want)) {

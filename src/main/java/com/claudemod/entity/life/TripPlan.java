@@ -324,6 +324,12 @@ public final class TripPlan {
     /** The plan he's walking now: each stop reached closes its leg, the time it took against the estimate, the factor of each kind it went over corrected. */
     public static void begin(ClaudeEntity g, Plan p) { if (p.order().isEmpty()) { active.remove(g.getUUID()); return; } Active a = new Active(); a.plan = p; a.leg = 0; a.legTick = g.tickCount; a.dim = PortalMap.dim(g.level()); active.put(g.getUUID(), a); }
     public static Plan current(ClaudeEntity g) { Active a = active.get(g.getUUID()); return a == null ? null : a.plan; }
+    /** The stop his trip plan takes after the pile at spot in dim, or null: none pending after it (the plan's end is home). One answer for where he goes from a pile: recover_drops again for it (nextPileNext) and the run off a pile (Decide.grabAndRun) both read it. */
+    public static Stop nextAfter(ClaudeEntity g, String dim, BlockPos spot) {
+        Plan tp = current(g); if (tp == null) return null; int i = -1;
+        for (int k = 0; k < tp.order().size(); k++) if (tp.order().get(k).dim().equals(dim) && tp.order().get(k).at().distSqr(spot) <= 8 * 8) i = k;
+        return i < 0 || i >= tp.order().size() - 1 ? null : tp.order().get(i + 1);
+    }
     /** An item of his by his run's plan: its pile's place in the order; -1 at a pile the plan left out (lost by its clock, or not worth its time); Integer.MAX_VALUE with no plan on, or at no pile of it. The idle pickup and recover_drops' look for valuables go by it (Day to Day 12-15: the sweep went 20 the other way for a pile the plan had dropped; stage 2462). */
     public static int rank(ClaudeEntity g, net.minecraft.world.entity.item.ItemEntity it) {
         Plan p = current(g); if (p == null) return Integer.MAX_VALUE; String dim = PortalMap.dim(it.level());

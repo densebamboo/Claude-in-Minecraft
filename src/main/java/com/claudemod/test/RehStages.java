@@ -19,6 +19,7 @@ final class RehStages {
             case 2771: return st2771(stage, t, c, h, level, mock);
             case 2772: return st2772(stage, t, c, h, level, mock);
             case 2773: return st2773(stage, t, c, h, level, mock);
+            case 2775: return st2775(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -229,4 +230,46 @@ final class RehStages {
         return true;
     }
     private static String[] s2773 = {"", "", ""}; private static double s2773Tried = -1; private static final java.util.List<net.minecraft.world.entity.Mob> s2773Fish = new java.util.ArrayList<>();
+
+    /**
+     * Stage 2775 (rehearsal s1-d8eb6565-1 on d8eb6565, 08:56:21-08:58:17, wip/reh-s1-d8eb6565-1.log): his run kit done at 373, 0, -245 at
+     * night, night.out to #7 "go now ~8559 s (~104 HP of hits); wait for first light ~50 s (199 s to dawn)": recover_drops refused and out
+     * of his queue, a wait beside the one night hold. TempLedger's cleanup read "night hold false" and at 08:56:52 "tidying up: 11 of his
+     * temporary blocks at 376, 9, -262" walked him up into a dark cave; zombies, three skeletons, an escape and "back to his job", cornered,
+     * dead at 418, 13, -303. The save's cave (w21_cave374), his cover blocks on his book, his pile up in the Nether, 133 s to dawn: while the
+     * run waits for first light, no walk into the dark for his blocks.
+     */
+    private static boolean st2775(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(373, 0, -245), pC = new BlockPos(89, 51, 47), cov = new BlockPos(377, 9, -263);
+        var w = ClaudeBodyTest.w15(level, "w21_cave374");
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2775Built = -1; s2775Go = -1; s2775Near = 99; s2775Far = 0; s2775Said = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(365, 0, -300), new BlockPos(395, 0, -300), new BlockPos(420, 0, -300), new BlockPos(365, 0, -270), new BlockPos(395, 0, -270), new BlockPos(420, 0, -270), new BlockPos(365, 0, -240), new BlockPos(395, 0, -240), new BlockPos(420, 0, -240));
+        if (t[0] < 20) return true;
+        if (s2775Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2775Built = t[0]; return true; }
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(355, -10, -315, 430, 70, -230))) m.discard();
+        if (t[0] == s2775Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c);
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 50), new ItemStack(Items.COBBLED_DEEPSLATE, 45), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.TORCH, 14), new ItemStack(Items.SPRUCE_LOG, 20), new ItemStack(Items.SPRUCE_PLANKS, 5), new ItemStack(Items.IRON_INGOT), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.FURNACE)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon";
+            int booked = 0; for (BlockPos q : BlockPos.betweenClosed(new BlockPos(375, 6, -265), new BlockPos(379, 11, -261))) if (level.getBlockState(q).is(net.minecraft.world.level.block.Blocks.COBBLESTONE)) { com.claudemod.entity.life.TempLedger.bookForTest(c, q, "cobblestone", "cover"); booked++; }
+            var l = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW, Items.DIAMOND_BOOTS, Items.DIAMOND_LEGGINGS, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_HELMET}) l.add(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(it)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, l);
+            level.setDayTime(20800); s2775Said = booked + " cover blocks of his on his book";
+            return true; }
+        if (t[0] < s2775Built + 30) return true;
+        if (t[0] == s2775Built + 30) { s2775Go = t[0]; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2775Said += "; recover_drops -> " + r + "; hold " + c.holdingNight(); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2775 {}", s2775Said); return true; }
+        s2775Near = Math.min(s2775Near, Math.sqrt(c.blockPosition().distSqr(cov))); s2775Far = Math.max(s2775Far, Math.sqrt(c.blockPosition().distSqr(me)));
+        if (t[0] - s2775Go < 20 * 90 && com.claudemod.director.ClaudeLife.dayHere(level) == false) return true;
+        int left = (int) com.claudemod.entity.life.TempLedger.book(c).keySet().stream().filter(q -> q.distSqr(cov) <= 16).count();
+        String said = s2775Said + String.format("; %.1f s on: at %s, nearest his cover blocks %.1f, farthest from where he stood %.1f, %d of them still on his book", (t[0] - s2775Go) / 20.0, c.blockPosition().toShortString(), s2775Near, s2775Far, left);
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.attempts.counters.remove("runNightWait"); TripStages.home(c, h, level);
+        check(s2775Said.startsWith("1") || !s2775Said.startsWith("0 "), "setup: no cover blocks of his found to book: " + said);
+        check(s2775Near > 4, "while the run waits for first light, a walk up into the dark cave for his cover blocks (live 08:56:52): " + said);
+        pass(stage, t, said);
+        return true;
+    }
+    private static int s2775Built = -1, s2775Go = -1; private static double s2775Near = 99, s2775Far; private static String s2775Said = "";
 }

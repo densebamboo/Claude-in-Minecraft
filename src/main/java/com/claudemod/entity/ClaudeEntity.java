@@ -323,7 +323,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** Cover now (a tower, or dug in and lidded): true if he could make some. */
     public boolean shelter() { return work.shelter(); }
     public double fightAloneS(java.util.List<net.minecraft.world.entity.Mob> them) { return work.fightAloneS(them); }
-    public boolean holdingNight() { return work.holdingNight(); }
+    public boolean holdingNight() { return work.holdingNight() || com.claudemod.director.ClaudeLife.runNightWaitOn(this); } // (his cover for the night, or the run's wait for first light: one hold)
     /** Why the last cover attempt said no, if it said so this tick; else null. */
     public String noCoverWhyNow() { return work.lastNoCoverTick == tickCount ? work.lastNoCoverWhy : null; }
     public boolean noCoverGapNow() { return work.coverGapNow(); }

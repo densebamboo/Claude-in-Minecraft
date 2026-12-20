@@ -980,7 +980,7 @@ public final class ClaudeLife {
         double toDawn0 = (23460 - tod1) / 20.0;
         if (bed == null) { BlockPos in = g.house != null && tod1 >= 12542 && tod1 < 23460 ? g.work.houseNight(level) : null; if (in == null) return null; // (no bed: his house, if he's in his yard and gets in by his door)
             g.tasks.add(new Task.GoTo(in, 0.5)); g.tasks.add(new Task.Wait((int) Math.max(20, 20 * toDawn0), false)); return "into my house for the night: in by my door to " + in.toShortString() + ", held till first light (~" + Math.round(toDawn0) + " s), not a hole in my yard"; }
-        double toDawn = (23460 - tod1) / 20.0, walk0 = bedLeg != null ? bedLeg.s() : routeDist(g, g.blockPosition(), bed) / com.claudemod.entity.life.Decide.sprint(), bedS = com.claudemod.entity.life.Decide.walkS(g, level, tod1, walk0, com.claudemod.entity.life.Decide.hostilesKnown(g)) + com.claudemod.entity.life.Weights.w("night.sleep_s", 5); // (the walk there at night as any night walk is priced: its time and the hits on it)
+        double toDawn = (23460 - tod1) / 20.0, walk0 = bedLeg != null ? bedLeg.s() : routeDist(g, g.blockPosition(), bed) / com.claudemod.entity.life.Decide.sprint(), bedS = walk0 + nightOutS(g, level, bed, walk0, false, false, false) + com.claudemod.entity.life.Weights.w("night.sleep_s", 5); // (the walk there through the dark at night.out's own price, his gear in it, the bed's light passing nothing of the way: walkS's bare hits picked a bed 100 off over the land with the run's own walk just priced at ~104 HP (rehearsal s1-d8eb6565-1, stage 2775))
         var pk = com.claudemod.entity.life.Decide.choose(g, "night.cover", "a bed at " + bed.toShortString() + " " + (int) Math.sqrt(bed.distSqr(g.blockPosition())) + " off, " + Math.round(toDawn) + " s to dawn", false, List.of(
             com.claudemod.entity.life.Decide.Option.of("sleep in the bed", bedS, "the walk there, then the night slept away"), com.claudemod.entity.life.Decide.Option.of("cover here till first light", toDawn, "the night waited out")));
         if (pk == null || !pk.name().startsWith("sleep")) return null;
@@ -4601,11 +4601,11 @@ public final class ClaudeLife {
                 { String wj = dn == null || dn.dim.equals(dimHere) ? null : pileWithJob(g, dn); if (wj != null) return wj; } // (a frozen pile his job's trip goes to anyway: with that trip, before a run of its own; stage 1691)
                 if (dn != null && !(dn.dim.equals(dimHere) && level.isPositionEntityTicking(dn.at))) { // the pile's chunk not loaded (the other dimension, or far off): its 5-min despawn clock is stopped, so no going back unready to the place that killed him (World 15 12:40: back into the fortress with 0 meals, no pick, 0 blocks, fireballed)
                     { String prep = runPrep(g, level, dn); if (prep != null) return prep; }
-                    if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && dn.dim.equals(dimHere)) { String dark = nightOutsideNo(g, level, dn.at, -1, false); if (dark != null) return dark; } // its clock stopped, the run out over open ground waits on the night, priced (live 11:02 11-28: respawned in his lit nook at night, naked, off at once on the 3786-block run; stage 1801)
+                    if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD && dn.dim.equals(dimHere)) { String dark = nightOutsideNo(g, level, dn.at, -1, false); if (dark != null) return runNightWait(g, level, dark); } // its clock stopped, the run out over open ground waits on the night, priced (live 11:02 11-28: respawned in his lit nook at night, naked, off at once on the 3786-block run; stage 1801)
                 }
                 if (dn != null && !dn.dim.equals(dimHere)) {
                     if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { var pt = com.claudemod.entity.life.PortalMap.net(g).portals.stream().filter(p0 -> com.claudemod.entity.life.PortalMap.OW.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
-                        if (pt != null && pt.at.distSqr(g.blockPosition()) > 24 * 24) { String dark = nightWalkNo(g, level, pt.at, Math.sqrt(pt.at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint()); if (dark != null) return dark; } } // (its pile's clock stopped in the other world: the way over the land to his portal waits on the night, priced, as a pile here does; s1-171a 18:11-18:12, stage 2617)
+                        if (pt != null && pt.at.distSqr(g.blockPosition()) > 24 * 24) { String dark = nightWalkNo(g, level, pt.at, Math.sqrt(pt.at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint()); if (dark != null) return runNightWait(g, level, dark); } } // (its pile's clock stopped in the other world: the way over the land to his portal waits on the night, priced, as a pile here does; s1-171a 18:11-18:12, stage 2617)
                     g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
                     ClaudeMod.LOGGER.info("[Claude life] recover_drops: his pending pile is in {} at {}: through his portal for it (ClaudeLife recover_drops)", dn.dim, dn.at.toShortString());
                     return "my things from dying in the " + dn.dim.replace("the_", "").replace('_', ' ') + " are still at " + dn.at.toShortString() + ": through my portal for them"; }
@@ -7637,6 +7637,27 @@ public final class ClaudeLife {
         var pick = com.claudemod.entity.life.Decide.choose(g, "night.out", at.toShortString() + " " + (int) Math.sqrt(at.distSqr(g.blockPosition())) + " off, " + no.substring(no.indexOf('(') + 1, no.indexOf(')')) + ", health " + (int) g.getHealth(), say, java.util.List.of(go, wait));
         if (pick == go) g.attempts.counters.put(nightGoKey(at), serverT(g)); // (priced with the dark and "go": a walk out there carries it, WorkGoal.nightWalkHeld skips it)
         return pick == go ? null : no;
+    }
+    /**
+     * The run's night price said wait for first light: the one night hold, not a wait beside it. Marked till dawn (ClaudeEntity.holdingNight
+     * reads it, so the tidy-up, the step-start take-backs and the rest that wait on the hold wait on this too), the night's cover first and
+     * the run behind it. Rehearsal s1-d8eb6565-1 08:56:21-08:58:17: "wait for first light ~50 s", recover_drops refused and out of his queue;
+     * TempLedger's cleanup read "night hold false" and walked him up into a dark cave for 11 cobblestone of his cover; zombies and three
+     * skeletons, an escape, "back to his job", cornered, dead at 418, 13, -303 (stage 2775).
+     */
+    static String runNightWait(ClaudeEntity g, ServerLevel level, String dark) {
+        g.attempts.counters.put("runNightWait", serverT(g));
+        if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("recover_drops"))) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
+        if (inHisMine(g, g.blockPosition()) && !level.canSeeSky(g.blockPosition().above())) { long tod = level.getDayTime() % 24000; if (g.tasks.stream().noneMatch(t0 -> t0 instanceof Task.Wait)) g.tasks.add(new Task.Wait((int) Math.max(20, Math.min(20 * 60, (23460 - tod + 24000) % 24000)), false)); } /* (down his mine under rock: that is his cover (shelter would say so and the run ask again at once): the wait itself, a minute at a time) */
+        else if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("shelter"))) g.skillQueue.addFirst(new Skills.Step("shelter", "", 1));
+        nookSay(g, "runNightWait", "[Claude life] the run waits for first light: the night's hold now, under cover, the run behind it (ClaudeLife.runNightWait)");
+        return dark + "; under cover till first light, the run behind it";
+    }
+    /** The run's wait for first light is on: marked in the last 10 min and still night here. */
+    public static boolean runNightWaitOn(ClaudeEntity g) {
+        Integer at = g.attempts.counters.get("runNightWait"); int now = serverT(g);
+        if (at == null || now < at || now - at > 20 * 600 || !(g.level() instanceof ServerLevel sl) || sl.dimensionType().hasFixedTime() || dayHere(sl)) { if (at != null) g.attempts.counters.remove("runNightWait"); return false; }
+        return true;
     }
     /** The key a night's "go" for a place is kept under: its 16-block patch. */
     public static String nightGoKey(BlockPos at) { return "nightGo:" + (at.getX() >> 4) + "," + (at.getZ() >> 4); }

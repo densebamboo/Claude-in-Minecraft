@@ -102,6 +102,7 @@ public final class TripPlan {
         if (!(g.level() instanceof ServerLevel lv)) return true; int top = Math.max(a.getY(), b.getY()) + 1;
         for (BlockPos p : new BlockPos[] {a, b}) for (int y = p.getY(); y <= top; y++) { BlockPos q = p.atY(y); if (!lv.isLoaded(q)) continue; var s = lv.getBlockState(q); var sh = s.getCollisionShape(lv, q);
             if (sh.isEmpty() || y == p.getY() && !s.isCollisionShapeFullBlock(lv, q) || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock || s.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock) continue; // (a slab or a step at his feet: stood on)
+            { TempLedger.Entry e = TempLedger.entry(g, q); if (e != null && "cover".equals(e.why)) continue; } /* (a block of his cover is his to open, one dig: no shut step. Shut in his box on his way down to #7, every step of his trail out of its cell read shut by its own roof, "his own way there ... 1 of its cells reached", a shaft to the land and over it chosen over the way down: rehearsal s1-f81f 19:16:43; stage 2755) */
             if (TempLedger.built(g, q) || TempLedger.has(g, q) || g.house != null && g.house.touches(q) || com.claudemod.director.ClaudeLife.canSee(g, lv, q)) return false; }
         return true;
     }

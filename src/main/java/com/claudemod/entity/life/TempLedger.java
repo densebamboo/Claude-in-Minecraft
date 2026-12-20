@@ -103,6 +103,7 @@ public final class TempLedger {
     }
     public static Entry entry(ClaudeEntity g, BlockPos p) { return book(g).get(p); }
     public static boolean has(ClaudeEntity g, BlockPos p) { return book(g).containsKey(p); }
+    public static void bookForTest(ClaudeEntity g, BlockPos p, String item, String why) { book(g).put(p.immutable(), new Entry(p.immutable(), item, why, g.level().getGameTime(), "", "")); } // (tests: a block of his on the book as the live one was)
     public static boolean isFooting(ClaudeEntity g, BlockPos p) { Entry e = book(g).get(p); return e != null && e.footFor != null; }
     /** His own temporary block of a tower he went up on (pillar, nerd-pole, his cover's, scaffold): what a player digs back down through, the block under him, to get down (NetherRoute's Reader.downHis, ActionPath's straight-down move). */
     public static boolean towerBlock(ClaudeEntity g, BlockPos p) { Entry e = book(g).get(p); return e != null && ("pillar".equals(e.why) || "nerd-pole".equals(e.why) || "cover".equals(e.why) || "scaffold".equals(e.why)); }

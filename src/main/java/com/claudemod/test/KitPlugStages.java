@@ -75,6 +75,8 @@ final class KitPlugStages {
             case 2742: return st2742(stage, t, c, h, level, mock);
             case 2743: return st2743(stage, t, c, h, level, mock);
             case 2750: return st2750(stage, t, c, h, level, mock);
+            case 2755: return st2755(stage, t, c, h, level, mock);
+            case 2756: return st2756(stage, t, c, h, level, mock);
             case 2663: return st2663(stage, t, c, h, level, mock);
             case 2662: return st2662(stage, t, c, h, level, mock);
             case 2652: return st2652(stage, t, c, h, level, mock);
@@ -2067,4 +2069,91 @@ final class KitPlugStages {
         return true;
     }
     private static int s2750Built = -1, s2750T = -1, s2750Far = 0, s2750Idle = 0, s2750IdleMax = 0; private static final java.util.List<net.minecraft.world.entity.monster.Zombie> s2750Z = new java.util.ArrayList<>();
+    /** World 21's cave box (535..600, -25..76, -255..-205: his cave down to portal #7 and the land over it) built at its real place, one x slice a tick, no roof; its sides carry the box's edge cells on, and the air over it is cleared. True once it's all in. */
+    static boolean caveSlice(ServerLevel l, ClaudeBodyTest.W15 w, int i) {
+        int x = w.x0() - 1 + i; if (x > w.x1() + 1) return true;
+        for (int z = w.z0() - 1; z <= w.z1() + 1; z++) for (int y = w.y0() - 1; y <= w.y1() + 40; y++) {
+            var st = y < w.y0() ? Blocks.BEDROCK.defaultBlockState() : y > w.y1() ? Blocks.AIR.defaultBlockState() : w.at(Math.max(w.x0(), Math.min(w.x1(), x)), y, Math.max(w.z0(), Math.min(w.z1(), z)));
+            l.setBlock(new BlockPos(x, y, z), st, 2 | 16); }
+        return false;
+    }
+    static void caveClear(ServerLevel l, ClaudeBodyTest.W15 w) { for (BlockPos q : BlockPos.betweenClosed(new BlockPos(w.x0() - 1, w.y0() - 1, w.z0() - 1), new BlockPos(w.x1() + 1, w.y1() + 40, w.z1() + 1))) l.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); }
+    static void caveTickets(ServerLevel l, BlockPos... at) { for (BlockPos q : at) l.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q); }
+    /** His trail as the save held it on his way down to #7 at 19:16:43 (s1-f81f): oldest first, his box's cell last. */
+    static void caveTrail(ClaudeEntity c) {
+        java.util.List<int[]> rows = new java.util.ArrayList<>();
+        try (var in = new java.io.BufferedReader(new java.io.InputStreamReader(new java.util.zip.GZIPInputStream(KitPlugStages.class.getResourceAsStream("/claude_testterrain/w21_trail1916.gz"))))) { String ln; while ((ln = in.readLine()) != null) { String[] p = ln.trim().split(" "); rows.add(new int[] {0, Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])}); } } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        for (int i = 0; i < rows.size(); i++) rows.get(i)[0] = -(rows.size() - i);
+        com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][]));
+    }
+    static void caveKit(ClaudeEntity c, int cobble, int deep) {
+        c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.COBBLESTONE, cobble), new ItemStack(Items.COBBLED_DEEPSLATE, deep), new ItemStack(Items.TORCH, 14), new ItemStack(Items.IRON_INGOT, 5), new ItemStack(Items.SPRUCE_LOG, 1), new ItemStack(Items.COOKED_COD, 3), new ItemStack(Items.DIRT, 51), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FLINT, 2)}) c.getInventory().add(x);
+    }
+    /** Stage 2755 (rehearsal s1-f81f 19:16:43 on f81f64ee, World 21's copy): shut in his box at 583, 11, -244 in the dark cave, on his way down to portal #7 at 537, -18, -213 (76 off); six about (four creepers, a spider, a zombie), health 20, armor 6. cover.leave: "up to the surface ~601 s (64 up from under his floor ~141 s ... then over the land to 537, -18, -213)", the way it priced from in there WaysOut.quickest's, and that table unsaid. The same table from the same cells (the save's, his box, his way down from the land), his trail as it was then (it runs on from his box's cell down the cave to #7, as he walked it before) and his kit: his own way there over his trail priced, the walls of his own box no shut step on it. */
+    private static boolean st2755(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(583, 11, -244), portal = new BlockPos(537, -18, -213);
+        if (t[0] == 1 || t[0] % 10 == 0) caveTickets(level, at, portal, new BlockPos(560, 0, -230));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2755Built = -1; s2755Z.clear(); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] < 20) return true;
+        var w = ClaudeBodyTest.w15(level, "w21_cave1916");
+        if (s2755Built < 0) { if (!caveSlice(level, w, t[0] - 20)) return true;
+            for (BlockPos q : new BlockPos[] {new BlockPos(580, 51, -240), new BlockPos(579, 52, -241), new BlockPos(580, 52, -241), new BlockPos(579, 53, -241), new BlockPos(580, 53, -241), new BlockPos(579, 54, -241)}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); /* (his way down from the land, dug before) */
+            s2755Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(60))) if (!s2755Z.contains(m)) m.discard();
+        if (t[0] == s2755Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, at); level.setDayTime(12100); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); caveKit(c, 43, 22); return true; }
+        if (t[0] == s2755Built + 30) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            for (BlockPos q : new BlockPos[] {new BlockPos(582, 12, -244), new BlockPos(583, 11, -243), new BlockPos(584, 13, -244), new BlockPos(583, 13, -244), new BlockPos(583, 12, -243)}) { level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2 | 16); com.claudemod.entity.life.TempLedger.bookForTest(c, q, "cobblestone", "cover"); } /* (his box: "shutting himself in at 583, 11, -244, 0 dig(s) and 5 block(s)") */
+            caveTrail(c);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(60))) m.discard();
+            Object[][] mobs = {{EntityType.CREEPER, 586.5, 11.0, -240.5}, {EntityType.CREEPER, 588.5, 12.0, -240.5}, {EntityType.CREEPER, 587.5, 12.0, -238.5}, {EntityType.CREEPER, 589.5, 13.0, -236.5}, {EntityType.SPIDER, 573.5, 10.0, -241.5}, {EntityType.ZOMBIE, 587.5, 12.0, -231.5}}; /* (as cover.leave counted them: creepers 4, 6, 6, 8 off, a spider 10, a zombie 12) */
+            for (Object[] mo : mobs) { var m = (net.minecraft.world.entity.Mob) ((EntityType<?>) mo[0]).create(level); m.moveTo((double) mo[1], (double) mo[2], (double) mo[3], 0, 0); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); m.setOnGround(true); m.setTarget(c); s2755Z.add(m); }
+            return true; }
+        if (t[0] > s2755Built + 30) for (var m : s2755Z) { m.setTarget(c); if (t[0] % 40 == 0 && m.isAlive()) m.playSound(net.minecraft.sounds.SoundEvents.STONE_STEP, 0.15f, 1f); } /* (their steps on the rock: heard, as live, "unseen" every one) */
+        if (t[0] < s2755Built + 60) return true;
+        String table = "", own = "none"; String no = "?"; var q0 = com.claudemod.entity.nav.WaysOut.quickest(c, portal);
+        try { var mw = com.claudemod.entity.nav.WaysOut.class.getDeclaredMethod("ways", ClaudeEntity.class, ServerLevel.class, BlockPos.class); mw.setAccessible(true); Object ws = mw.invoke(null, c, level, portal);
+            var mo = ws.getClass().getDeclaredMethod("opts"); mo.setAccessible(true); @SuppressWarnings("unchecked") var opts = (java.util.List<com.claudemod.entity.life.Decide.Option>) mo.invoke(ws);
+            StringBuilder sb = new StringBuilder(); for (var o : opts) { sb.append(o.name()).append(o.no() != null ? " out (" + o.no() + ")" : " ~" + Math.round(o.s()) + " s (" + o.detail() + ")").append("; "); if (o.name().equals("his own way there")) { own = o.no() != null ? "out" : "~" + Math.round(o.s()) + " s"; no = o.no(); } } table = sb.toString();
+        } catch (ReflectiveOperationException e) { check(false, "setup: " + e); }
+        String quick = q0 == null ? "none" : q0.opt().name() + " ~" + Math.round(q0.opt().s()) + " s";
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2755 ways out of his box at 583, 11, -244 to 537, -18, -213: {} | quickest: {}", table, quick);
+        for (var m : s2755Z) m.discard(); s2755Z.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, at); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); caveClear(level, w); TripStages.home(c, h, level);
+        check(no == null, "in his box at 583, 11, -244 his trail runs on from his cell down the cave to #7: his own way there " + own + (no == null ? "" : " (" + no + ")") + "; the table: " + table + " quickest: " + quick);
+        pass(stage, t, "his own way there " + own + ", quickest " + quick);
+        return true;
+    }
+    private static int s2755Built = -1; private static final java.util.List<net.minecraft.world.entity.Mob> s2755Z = new java.util.ArrayList<>();
+    /** Stage 2756 (rehearsal s1-f81f 19:22:29-31 on f81f64ee, World 21's copy): his shaft up from his cover, stopped by the aquifer and moved aside 19 cells, broke into the flooded column at 594, 32..33, -234; in it, water 14 and more over him, each run of the shaft decided shaft.water again ("swim up out (no air seen over it); aside in the rock") and put its cap over his head, every one refused NO_FACE (open water round it: 594, 35..39, -234), the gate refusing it again, 7 runs till "no cell of dry rock beside him ... the shaft ends". The cells as the run left them (the save after it; the lake's cell he set his footing in after this put back), his kit then, the shaft and his walk on queued: decided once, no cap put where nothing holds it. */
+    private static boolean st2756(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = new BlockPos(594, 33, -234), portal = new BlockPos(537, -18, -213);
+        if (t[0] == 1 || t[0] % 10 == 0) caveTickets(level, at, portal, new BlockPos(560, 0, -230));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2756Built = -1; s2756Puts = 0; s2756Shaft = -1; com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] < 20) return true;
+        var w = ClaudeBodyTest.w15(level, "w21_cave1922");
+        if (s2756Built < 0) { if (!caveSlice(level, w, t[0] - 20)) return true; level.setBlock(new BlockPos(587, 36, -229), Blocks.WATER.defaultBlockState(), 3); s2756Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(60))) m.discard();
+        if (t[0] == s2756Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, at); level.setDayTime(12600); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); caveKit(c, 64, 22); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 34)); return true; }
+        if (t[0] < s2756Built + 30) return true;
+        if (t[0] == s2756Built + 30) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.setAirSupply(c.getMaxAirSupply()); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            c.tasks.add(new Task.Shaft(at, 72)); c.tasks.add(new Task.GoTo(portal, 3.0)); s2756T = t[0]; s2756Tick = c.tickCount; return true; } /* ("next: [Shaft, GoTo 537, -18, -213]") */
+        int s = t[0] - s2756T;
+        if (s2756Shaft < 0 && !(c.currentTask instanceof Task.Shaft) && c.tasks.stream().noneMatch(x -> x instanceof Task.Shaft)) s2756Shaft = s;
+        if (s < 20 * 4) return true;
+        for (int y = 33; y <= 50; y++) { Integer f = c.attempts.last(com.claudemod.entity.life.Attempts.Kind.PLACE, new BlockPos(594, y, -234)); if (f != null && f >= s2756Tick) s2756Puts++; } /* (each cap refused there: NO_FACE, on his attempts) */
+        String how = s2756Puts + " cap put(s) refused in his column at 594, -234, the shaft " + (s2756Shaft < 0 ? "still in hand at 4 s" : "done at " + s2756Shaft / 20.0 + " s") + ", at " + c.blockPosition().toShortString() + ", air " + c.getAirSupply() + ", doing " + c.currentTask;
+        int puts = s2756Puts, end = s2756Shaft;
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); c.tasks.clear(); c.currentTask = null; ClaudeBodyTest.hEnd(c, level, at); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.setAirSupply(c.getMaxAirSupply()); level.setDayTime(6000);
+        com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); caveClear(level, w); TripStages.home(c, h, level);
+        check(puts <= 1, "in the flooded column, open water round the cell over his head: the cap put there again and again (nothing to set it against): " + how);
+        check(end >= 0 && end <= 20, "his shaft in open water with no cap and no rock beside him: not decided once and done in 1 s: " + how);
+        pass(stage, t, how);
+        return true;
+    }
+    private static int s2756Built = -1, s2756T = -1, s2756Tick = 0, s2756Puts = 0, s2756Shaft = -1;
 }

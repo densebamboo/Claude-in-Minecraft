@@ -20,6 +20,7 @@ final class RehStages {
             case 2772: return st2772(stage, t, c, h, level, mock);
             case 2773: return st2773(stage, t, c, h, level, mock);
             case 2775: return st2775(stage, t, c, h, level, mock);
+            case 2777: return st2777(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -272,4 +273,79 @@ final class RehStages {
         return true;
     }
     private static int s2775Built = -1, s2775Go = -1; private static double s2775Near = 99, s2775Far; private static String s2775Said = "";
+
+    /**
+     * Stage 2777 (rehearsal s1-e9256173-1 on e9256173, 09:46:37-09:50:46, wip/reh-s1-e9256173-1.log): through #7 with 2 slots free (the
+     * bore's rock); at the piles the room for 13 valuable stacks threw 167 of his blocks, junk, then his golden and iron chestplates; under
+     * C's 15-up ledge at 85, 36, 47 with 0 blocks, nether.blocks priced "netherrack ~13 s" and never asked, C's pick and bow despawned. The
+     * save's Nether (w21_pileb): (1) a full pack, 13 valuable stacks due: the room keeps the run's blocks and his gold piece; (2) 0 blocks
+     * and a pick under the ledge, C's pick and bow up it with 180 s on their clock: netherrack mined and the climb made in a player's time.
+     */
+    private static boolean st2777(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(85, 36, 47), pC = new BlockPos(89, 51, 47), pB = new BlockPos(110, 37, 73);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2777Built = -1; s2777Go = -1; s2777Room = ""; s2777Pack = false; s2777Top = -99; s2777Got = -1; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2777Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2777Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) m.discard();
+        if (t[0] == s2777Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 16), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 13), new ItemStack(Items.NETHERRACK, 8),
+                    new ItemStack(Items.SNOWBALL, 15), new ItemStack(Items.GLOW_INK_SAC, 3), new ItemStack(Items.BONE_MEAL), new ItemStack(Items.STRING, 2), new ItemStack(Items.SPRUCE_SAPLING), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.IRON_CHESTPLATE),
+                    new ItemStack(Items.SPRUCE_LOG, 15), new ItemStack(Items.TORCH, 36), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.BOW), new ItemStack(Items.FLINT, 2), new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.RAW_IRON), new ItemStack(Items.PUFFERFISH), new ItemStack(Items.CHARCOAL, 2), new ItemStack(Items.ROTTEN_FLESH, 11), new ItemStack(Items.SPIDER_EYE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_AXE), new ItemStack(Items.GRAVEL, 4)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon";
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 1000; dl.get(dl.size() - 1).what = "diamond_sword, shield, diamond_helmet, diamond_chestplate, diamond_leggings, diamond_boots, flint_and_steel, bucket, diamond_pickaxe";
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 180 * 20; dl.get(dl.size() - 1).what = "diamond_pickaxe, bow, diamond_leggings, fishing_rod";
+            return true; }
+        if (t[0] < s2777Built + 20) return true;
+        if (t[0] == s2777Built + 20) { /* (1) the room for 13 valuable stacks */
+            int due = com.claudemod.entity.life.DeathLog.valuablesDue(c), free0 = 0; for (var st0 : c.getInventory().items) if (st0.isEmpty()) free0++;
+            { /* (0) at the portal before the run: room packed for the valuable stacks (his bore's rock past the run's blocks dropped) */
+              String packed; try { var mth = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("packForPiles", ClaudeEntity.class); mth.setAccessible(true); var snap = new java.util.ArrayList<ItemStack>(); for (var st0 : c.getInventory().items) snap.add(st0.copy()); mth.invoke(null, c);
+                  int fp = 0; for (var st0 : c.getInventory().items) if (st0.isEmpty()) fp++; int bp = com.claudemod.entity.nav.ActionPath.moveBlocks(c) - com.claudemod.entity.nav.ActionPath.spareWood(c); packed = fp + " free, " + bp + " blocks"; s2777Pack = fp >= due && bp >= 64;
+                  for (int i = 0; i < snap.size(); i++) c.getInventory().items.set(i, snap.get(i)); for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(8))) e.discard(); }
+              catch (ReflectiveOperationException e) { packed = "no packing before the portal"; s2777Pack = false; }
+              s2777Room = "packed before the portal: " + packed + "; "; }
+            com.claudemod.director.ClaudeLife.keepPileRoom(c, new net.minecraft.world.phys.Vec3(pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5));
+            int blocks = com.claudemod.entity.nav.ActionPath.moveBlocks(c) - com.claudemod.entity.nav.ActionPath.spareWood(c); boolean gold = c.getInventory().countItem(Items.GOLDEN_CHESTPLATE) > 0, free1; int f1 = 0; for (var st0 : c.getInventory().items) if (st0.isEmpty()) f1++;
+            s2777Room += String.format("%d valuable stacks due, %d free before, %d after; blocks kept %d; golden chestplate %s; iron chestplate %s", due, free0, f1, blocks, gold ? "kept" : "thrown", c.getInventory().countItem(Items.IRON_CHESTPLATE) > 0 ? "kept" : "thrown");
+            /* (1b) his pack as it was at 09:48:36 (0 free, no junk, no rock), C's pick at his feet: makeRoom threw his gold piece "worth 5" */
+            c.getInventory().clearContent();
+            for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) c.setItemSlot(sl, new ItemStack(sl == net.minecraft.world.entity.EquipmentSlot.HEAD ? Items.DIAMOND_HELMET : sl == net.minecraft.world.entity.EquipmentSlot.CHEST ? Items.DIAMOND_CHESTPLATE : sl == net.minecraft.world.entity.EquipmentSlot.LEGS ? Items.DIAMOND_LEGGINGS : Items.DIAMOND_BOOTS));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.COAL, 11), new ItemStack(Items.CHARCOAL, 2), new ItemStack(Items.STICK, 8), new ItemStack(Items.TORCH, 36), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.CHEST), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.EMERALD, 2), new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.COPPER_INGOT, 5), new ItemStack(Items.RAW_IRON), new ItemStack(Items.RAW_GOLD), new ItemStack(Items.RAW_COPPER),
+                    new ItemStack(Items.REDSTONE, 4), new ItemStack(Items.LAPIS_LAZULI, 6), new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.SPRUCE_LOG, 15), new ItemStack(Items.OAK_LOG, 4), new ItemStack(Items.BIRCH_LOG, 4), new ItemStack(Items.JUNGLE_LOG, 4), new ItemStack(Items.ACACIA_LOG, 4), new ItemStack(Items.DARK_OAK_LOG, 4), new ItemStack(Items.SPRUCE_PLANKS, 6), new ItemStack(Items.OAK_PLANKS, 6), new ItemStack(Items.BIRCH_PLANKS, 6), new ItemStack(Items.JUNGLE_PLANKS, 6), new ItemStack(Items.ACACIA_PLANKS, 6), new ItemStack(Items.BLAZE_ROD), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.WATER_BUCKET)}) c.getInventory().add(x); /* (his kit and stores only: no junk, no rock, his gold piece the one spare) */
+            var feet = c.position(); agedItem(nl, c.blockPosition(), new ItemStack(Items.DIAMOND_PICKAXE), 180);
+            com.claudemod.director.ClaudeLife.makeRoom(c, feet, new ItemStack(Items.DIAMOND_PICKAXE));
+            s2777Room += "; a full pack of kit and stores, his gold piece the one spare, C's pick at his feet: golden chestplate " + (c.getInventory().countItem(Items.GOLDEN_CHESTPLATE) > 0 ? "kept" : "thrown");
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2777 room: {}", s2777Room);
+
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(12))) e.discard(); /* (what he threw: gone) */
+            /* (2) 0 blocks under the ledge, C's pick and bow up it */
+            c.getInventory().clearContent(); /* (2) his pack as it was under the ledge at 09:48:03: 0 free slots, 0 blocks */
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.BOW), new ItemStack(Items.BUCKET), new ItemStack(Items.CHARCOAL, 2), new ItemStack(Items.COAL, 11), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.FURNACE), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.GOLDEN_CHESTPLATE),
+                    new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_INGOT, 2), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.PORKCHOP, 4), new ItemStack(Items.PUFFERFISH), new ItemStack(Items.RAW_IRON), new ItemStack(Items.SHIELD), new ItemStack(Items.SPRUCE_LOG, 15), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.TORCH, 36), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.WOODEN_AXE), new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.WOODEN_PICKAXE), new ItemStack(Items.GUNPOWDER)}) c.getInventory().add(x);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW}) agedItem(nl, pC, new ItemStack(it), 180);
+            com.claudemod.entity.life.DeathLog.of(c).removeIf(d0 -> d0.at.equals(pB));
+            return true; }
+        if (t[0] == s2777Built + 30) { s2777Go = t[0]; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2777 under the ledge with 0 blocks: recover_drops -> {} | queue {}", r, c.skillQueue); return true; }
+        if (t[0] < s2777Built + 30) return true;
+        boolean got = c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0 && c.getInventory().countItem(Items.BOW) > 1; /* (his own bow besides C's) */ s2777Top = Math.max(s2777Top, c.getBlockY());
+        if (got && s2777Got < 0) s2777Got = t[0]; s2777Top = Math.max(s2777Top, c.getBlockY());
+        if (!got && t[0] - s2777Go < 20 * 120) return true;
+        String said = s2777Room + String.format("; under the ledge with 0 blocks: up to y %d (the ledge is y 51), C's pick and bow %s, at %s, %d block(s) on him", s2777Top, got ? "in hand " + (s2777Got - s2777Go) / 20.0 + " s on" : "not got in 120 s", c.blockPosition().toShortString(), com.claudemod.entity.nav.ActionPath.moveBlocks(c) - com.claudemod.entity.nav.ActionPath.spareWood(c));
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(!s2777Room.contains("golden chestplate thrown"), "his gold piece thrown in the Nether for pile room: " + said);
+        check(s2777Pack, "through his portal without room for the valuable stacks his piles hold (the bore's rock kept past the run's blocks): " + said);
+        java.util.regex.Matcher mb = java.util.regex.Pattern.compile("blocks kept (\\d+)").matcher(s2777Room); int kept = mb.find() ? Integer.parseInt(mb.group(1)) : -1;
+        check(kept >= 64, "the run's blocks thrown for pile room: " + said);
+        check(got || s2777Top >= 50, "0 blocks and a pick under C's 15-up ledge: no blocks got and no climb to it in 120 s (live: 2.5 min at 83, 42, 39 and 83, 36, 49): " + said); /* (on the ledge his last steps to the pile meet the walker's diagonal-step refusal by the drop at 84, 51, 41, blaze's: the items themselves only then) */
+        pass(stage, t, said);
+        return true;
+    }
+    private static int s2777Built = -1, s2777Go = -1, s2777Got = -1, s2777Top = -99; private static String s2777Room = ""; private static boolean s2777Pack;
 }

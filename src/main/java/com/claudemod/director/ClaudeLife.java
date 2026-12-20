@@ -2288,7 +2288,8 @@ public final class ClaudeLife {
     static String pileAhead(ClaudeEntity g, Skills.Step st) {
         if (!(g.level() instanceof ServerLevel level) || g.commandActive || st.skill().equals("recover_drops") || st.skill().equals("shelter") || st.skill().equals("eat")) return null;
         Integer asked = g.attempts.counters.get(runAskKey(g, st)), last = g.attempts.counters.get("pileAhead"); int now = serverT(g);
-        if (asked != null && now >= asked && now - asked <= 20 * 600 || last != null && now >= last && now - last < 20 * 5) return null; // (the run's own ask; or the run put first under 5 s ago and this step is back: the run ended at once, its answer stands)
+        if (asked != null && now >= asked && now - asked <= 20 * 600 || last != null && now >= last && now - last < 20 * 5) return null;
+        { Integer ob = g.attempts.counters.get("runAsk:obtain " + st.target()); if (ob != null && now >= ob && now - ob <= 20 * 600) return null; } // (a step of the run's own obtain (its collect, its smelt): the run's own ask, never put behind the run it's for; stage 2777) // (the run's own ask; or the run put first under 5 s ago and this step is back: the run ended at once, its answer stands)
         StringBuilder cs = new StringBuilder(); double stepS = com.claudemod.entity.life.Weights.w("pile.step_s", 30); // shortcut: one length for any step (a craft 2 s, logs 50 s), each step's own once steps carry an estimate
         if (com.claudemod.entity.life.TempLedger.pileClockS(g, level, stepS, cs) <= 0) return null;
         String name = st.skill() + (st.target().isBlank() ? "" : " " + st.target());
@@ -4606,7 +4607,7 @@ public final class ClaudeLife {
                 if (dn != null && !dn.dim.equals(dimHere)) {
                     if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { var pt = com.claudemod.entity.life.PortalMap.net(g).portals.stream().filter(p0 -> com.claudemod.entity.life.PortalMap.OW.equals(p0.dim) && "lit".equals(p0.state)).min(java.util.Comparator.comparingDouble(p0 -> p0.at.distSqr(g.blockPosition()))).orElse(null);
                         if (pt != null && pt.at.distSqr(g.blockPosition()) > 24 * 24) { String dark = nightWalkNo(g, level, pt.at, Math.sqrt(pt.at.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint()); if (dark != null) return runNightWait(g, level, dark); } } // (its pile's clock stopped in the other world: the way over the land to his portal waits on the night, priced, as a pile here does; s1-171a 18:11-18:12, stage 2617)
-                    g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
+                    packForPiles(g); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
                     ClaudeMod.LOGGER.info("[Claude life] recover_drops: his pending pile is in {} at {}: through his portal for it (ClaudeLife recover_drops)", dn.dim, dn.at.toShortString());
                     return "my things from dying in the " + dn.dim.replace("the_", "").replace('_', ' ') + " are still at " + dn.at.toShortString() + ": through my portal for them"; }
                 java.util.Optional<BlockPos> death = java.util.Optional.ofNullable(dn == null ? null : dn.at);
@@ -4687,6 +4688,7 @@ public final class ClaudeLife {
                 drops.sort(Comparator.comparingDouble(i -> i.distanceToSqr(g)));
                 boolean viaMine = g.mineFace != null && !inHisMine(g, g.blockPosition()) && (inHisMine(g, spot) || spot.distSqr(g.mineFace) <= 16 * 16 || (spot.getY() < g.getBlockY() - 12 && Math.abs(spot.getX() - g.mineFace.getX()) + Math.abs(spot.getZ() - g.mineFace.getZ()) <= 64)); // deep under him near his mine: down the mine, not overland to the spot 95 blocks above it
                 if (viaMine) queueRouteToMine(g, level); // they're down his mine: in at the entrance and along it, like a player (not overland to the spot above them)
+                { String bl = pileBlocksFirst(g, level, spot, st); if (bl != null) return bl; }
                 var grab = com.claudemod.entity.life.Decide.grabAndRun(g, level, spot, drops); // (the valuables first; the rest, or a run for safety, priced)
                 if (!grab.why().isEmpty()) ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: {} (Decide.grabAndRun)", spot.toShortString(), grab.why());
                 int hops = 0; BlockPos legFrom = g.blockPosition();
@@ -11147,7 +11149,7 @@ public final class ClaudeLife {
     }
     private static String runAskKey(ClaudeEntity g, Skills.Step s) { return "runAsk:" + s.skill() + " " + s.target() + (s.target().equals("heal") ? " at " + (int) g.getHealth() : ""); } // (healing broken off higher than it began got somewhere: asked again)
     private static boolean runKitStep(Skills.Step s) { return s.skill().equals("gear_up") && s.target().equals("run"); }
-    private static boolean runFoodStep(Skills.Step s) { return s.skill().equals("obtain") && !s.target().contains("pickaxe"); }
+    private static boolean runFoodStep(Skills.Step s) { if (!s.skill().equals("obtain") || s.target().contains("pickaxe")) return false; Item it = item(s.target()); return it == null || new ItemStack(it).get(net.minecraft.core.component.DataComponents.FOOD) != null; } // (the run's food: its blocks are no food ask, never on the food's own memory or price)
     /** The run's needs not asked for in the last 10 min; its food by the food's own memory, the one its price reads (runFoodNo): asked for at night under the ground, it's asked again by day or up top. The step's own 10 min answered the price's "food first" with "tried 61 s ago and not got", and the pile waited (stage 2454 in a batch, 12-15 23:09:39). */
     private static List<Skills.Step> runAsk(ClaudeEntity g, List<Skills.Step> first) { return first.stream().filter(s0 -> { if (runFoodStep(s0)) return runFoodNo(g, (ServerLevel) g.level()) == null; Integer a = g.attempts.counters.get(runAskKey(g, s0)); return a == null || serverT(g) < a || serverT(g) - a >= 20 * 600; }).toList(); }
     /** Of them, shutting himself in, and its food once that can be asked again: never held back by another need asked for and not got (5 HP and nothing to eat, "still needs obtain cooked_cod first, tried 40 s ago" led nowhere; stages 2453, 2454). */
@@ -11806,12 +11808,19 @@ public final class ClaudeLife {
     static boolean stoneItem(ItemStack st) { return cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE); }
     /** A stack of his for the set's room past its first slot: only what his junk toss gives up (junk, stone past the two stacks he keeps, spare gear, what his pack keeps no use for), the cheapest first; never his kit, logs or the last of his stone (stage 2530: his logs, planks and every stone stack went for the slots of the pile's roots he'd throw straight back out). */
     private static int extraPick(ClaudeEntity g, boolean spares) {
-        var inv = g.getInventory(); int stone = 0; for (var st : inv.items) if (stoneItem(st)) stone++;
+        var inv = g.getInventory(); int blocks = 0; for (var st : inv.items) if (com.claudemod.entity.nav.ActionPath.moveBlock(st)) blocks += st.getCount();
+        int keepBlocks = (int) com.claudemod.entity.life.Weights.w("recovery.run_blocks", 64); // (the run's blocks are its kit, as run_blocks prices them: rock past them is spoils, the rest stays; rehearsal s1-e9256173-1 09:46:37: two stacks kept by count, all of it bridged and pillared away by C's ledge with nothing asked again; stage 2777)
+        int pick = extraPick0(g, spares, false, blocks, keepBlocks); if (pick >= 0 || !spares) return pick;
+        return extraPick0(g, true, true, blocks, keepBlocks); // (spare gear only once no junk or spare rock is left: valuables go below junk; never the gold piece in the Nether)
+    }
+    private static int extraPick0(ClaudeEntity g, boolean spares, boolean gear, int blocks, int keepBlocks) {
+        var inv = g.getInventory(); boolean nether = g.level().dimensionType().ultraWarm();
         int pick = -1; double pv = Double.MAX_VALUE; final boolean hungry = Kit.foodShort(g) > 0; // (his kit short of food: what he can eat is his meals, never room for a pile; rehearsal s1-429a 12-16 20:55:37, 10 rotten flesh and a pufferfish thrown with 0 meals on him; stage 2543)
         for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || neededByPlan(g, st.getItem()) || com.claudemod.entity.life.Watchdog.valuable(st) || st.is(Items.BOW) || st.is(Items.CROSSBOW) || st.is(Items.SHIELD) || st.is(Items.TRIDENT)) continue;
-            boolean stoneSt = stoneItem(st);
+            boolean stoneSt = stoneItem(st) || com.claudemod.entity.nav.ActionPath.moveBlock(st), gearSt = spareGear(g, st, i) != null || cheapSpare(g, inv, st) != null;
             if (hungry && st.has(net.minecraft.core.component.DataComponents.FOOD)) continue;
-            if (!(junkItem(st) || (stoneSt ? stone > 2 : spares && (spareGear(g, st, i) != null || cheapSpare(g, inv, st) != null) || !keeps(st)))) continue;
+            if (nether && st.getItem() instanceof net.minecraft.world.item.ArmorItem ar && ar.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) continue; // (his gold piece in the Nether: the piglins' peace, never room for a pile)
+            if (gear ? !(spares && gearSt) : !(junkItem(st) || (stoneSt ? blocks - st.getCount() >= keepBlocks : !gearSt && !keeps(st)))) continue;
             double v = packWorth(st); if (v < pv) { pv = v; pick = i; } }
         return pick;
     }
@@ -11841,7 +11850,7 @@ public final class ClaudeLife {
             return new int[] {pk < 0 || pv >= keepPts ? -1 : pk, 1}; } // (no junk or stone worth less than the spare: it's left, as spare iron is for his kit and logs, stage 1352)
         var inv = g.getInventory(); int pick = -1;
         final boolean hungry = Kit.foodShort(g) > 0; for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || hungry && st.has(net.minecraft.core.component.DataComponents.FOOD)) continue; if (!(cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE) || junkItem(st))) continue; if (pick < 0 || st.getCount() < inv.items.get(pick).getCount()) pick = i; }
-        if (pick < 0 && want != null) { int sv = Integer.MAX_VALUE; for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || !(st.getItem() instanceof net.minecraft.world.item.ArmorItem || st.isDamageableItem() || st.is(Items.WATER_BUCKET)) || spareGear(g, st, i) == null) continue; int v = worthEach(st); if (v < sv && v < Math.max(worthEach(want) * want.getCount(), lootValue(want))) { sv = v; pick = i; } } } // (a spare of his gear, least worth first, goes for what he came for, in a fight too: a pack all gear and kit kept 2 blaze rods off it till they despawned, D2D 14:14-14:21 11-12; stage 1626)
+        if (pick < 0 && want != null) { int sv = Integer.MAX_VALUE; for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || !(st.getItem() instanceof net.minecraft.world.item.ArmorItem || st.isDamageableItem() || st.is(Items.WATER_BUCKET)) || spareGear(g, st, i) == null || g.level().dimensionType().ultraWarm() && st.getItem() instanceof net.minecraft.world.item.ArmorItem ag && ag.getMaterial().is(net.minecraft.world.item.ArmorMaterials.GOLD)) continue; int v = worthEach(st); if (v < sv && v < Math.max(worthEach(want) * want.getCount(), lootValue(want))) { sv = v; pick = i; } } } // (a spare of his gear, least worth first, goes for what he came for, in a fight too: a pack all gear and kit kept 2 blaze rods off it till they despawned, D2D 14:14-14:21 11-12; stage 1626)
         if (pick < 0 && want != null) { int wv = Math.max(lootValue(want), 1), pv = Integer.MAX_VALUE; // no stone or junk: the stack worth least goes, when it's worth less than what he came for (live 09:25 11-09: a diamond pickaxe and iron gear left on his death pile for 63 oak logs, stage 1350)
             for (int i = 0; i < inv.items.size(); i++) { var st = inv.items.get(i); if (i == inv.selected || st.isEmpty() || st.isDamageableItem() || st.is(ItemTags.BEDS) || kitItem(st) || neededByPlan(g, st.getItem())) continue; int v = lootValue(st); if (v < wv && (v < pv || v == pv && (keeps(inv.items.get(pick)) && !keeps(st) || keeps(inv.items.get(pick)) == keeps(st) && st.getCount() < inv.items.get(pick).getCount()))) { pv = v; pick = i; } } } // (at the same worth, what his pack keeps no use for before his logs: the pile's crimson roots out, not his planks, stage 2530)
         return new int[] {pick, 0};
@@ -11850,6 +11859,40 @@ public final class ClaudeLife {
         Vec3 mid = forIt; var lying = lyingAt(g, forIt); if (lying.size() > 1) { double x = 0, z = 0; for (var e : lying) { x += e.getX(); z += e.getZ(); } mid = new Vec3(x / lying.size(), forIt.y, z / lying.size()); }
         Vec3 away = g.position().subtract(mid).multiply(1, 0, 1); if (away.lengthSqr() > 1e-4) g.setYRot((float) Math.toDegrees(Math.atan2(away.z, away.x)) - 90f); g.setXRot(-25f); }
     /** At his piles: his body takes what it walks over, a player's too, so the room his piles' valuables still need is kept by throwing out his junk, the cheapest first, as a player tosses junk for the diamonds. Pile B's crimson stem 38 and netherrack took it and pile C's things got "no room", rehearsal s1-1ede 05:37; stage 2651. */
+    /**
+     * Before the portal for a pile run: room for the valuable stacks his piles hold, made of junk and the rock past the run's blocks (spoils
+     * of the dig on his way), dropped where he stands; never the run's blocks, his kit or a valuable. Rehearsal s1-e9256173-1: 165
+     * cobblestone, 70 cobbled deepslate, 16 diorite and 15 granite from the bore to #7, through with 2 slots free for 13 valuable stacks;
+     * the room made at the pile itself (stage 2777).
+     */
+    static void packForPiles(ClaudeEntity g) {
+        int due = com.claudemod.entity.life.DeathLog.valuablesDue(g), free = freeSlots(g); if (free >= due) return;
+        java.util.List<String> said = new ArrayList<>(); dumpJunk(g);
+        for (int n = 0; freeSlots(g) < due && n < 36; n++) { int k = extraPick(g, false); if (k < 0) break; var st = g.getInventory().items.get(k); said.add(st.getCount() + " " + BuiltInRegistries.ITEM.getKey(st.getItem()).getPath()); throwFor(g, g.position().add(g.getLookAngle()), k); }
+        ClaudeMod.LOGGER.info("[Claude life] packed for the run: his piles hold {} valuable stack(s), {} free on him before, {} after: {} dropped (ClaudeLife.packForPiles)", due, free, freeSlots(g), said.isEmpty() ? "nothing he could spare" : String.join(", ", said));
+    }
+    /**
+     * By a pile whose clock runs, his way up to it or over to it may want blocks: under a floor of them (a quarter of the run's) with a pick,
+     * the blocks first where he is when the clock spares the few seconds they take (netherrack anywhere in the Nether, Procure.blocksStep's
+     * own pick), the run behind them. Rehearsal s1-e9256173-1 09:48:03-09:50:46: under C's 15-up ledge with 0 blocks, nether.blocks priced
+     * "netherrack ~13 s" 200 times and never asked (runPrep runs only while the pile's clock is stopped), C's pick and bow despawned (stage 2777).
+     * shortcut: the blocks alone, gated (a ledge or the Nether, under a quarter, once a minute); runPrep's whole kit priced against the running
+     * clock asked his food from "his stores" in the other world at ~10 s with 65 s on the clock and lost C in 2777 (12-20): price runPrep under
+     * the clock once its food sources price the portal (the hard-rules audit).
+     */
+    static String pileBlocksFirst(ClaudeEntity g, ServerLevel level, BlockPos spot, Skills.Step st) {
+        int blocks = com.claudemod.entity.nav.ActionPath.moveBlocks(g), floor = (int) (com.claudemod.entity.life.Weights.w("recovery.run_blocks", 64) / 4);
+        if (blocks >= floor || g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0) return null;
+        boolean up = spot.getY() - g.getBlockY() >= 3 || level.dimensionType().ultraWarm(); if (!up) return null; // (a pile up a ledge, or the Nether's gaps)
+        Integer last = g.attempts.counters.get("pileBlocksAsk"); int now = serverT(g); if (last != null && now >= last && now - last < 20 * 60) return null; // (one ask a minute: what came of it is the walk's)
+        var dn = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); double left = dn == null ? 300 : (6000 - dn.loadedTicks) / 20.0, walk = Math.sqrt(spot.distSqr(g.blockPosition())) / com.claudemod.entity.life.Decide.sprint();
+        int n = Math.max(floor, (int) (com.claudemod.entity.life.Weights.w("recovery.run_blocks", 64) / 2) - blocks); double getS = n * com.claudemod.entity.life.Weights.w("procure.nether_block_s", 1.0);
+        if (left - walk - getS < com.claudemod.entity.life.Weights.w("recovery.blocks_clock_spare_s", 30)) return null; // (the clock doesn't spare them: on as he is)
+        String[] bs = Procure.blocksStep(g, level, n).split(" "); if (bs.length != 3 || bs[0].equals("enter_portal")) return null;
+        g.attempts.counters.put("pileBlocksAsk", now); Skills.Step blk = new Skills.Step(bs[0], bs[1], Integer.parseInt(bs[2])); g.attempts.counters.put(runAskKey(g, blk), now); /* (the run's own ask: pileAhead never puts the run ahead of the blocks its way up needs, nor its collect) */ g.skillQueue.addFirst(st); g.skillQueue.addFirst(blk);
+        ClaudeMod.LOGGER.info("[Claude life] by his pile at {} with {} block(s) on him and a pick: {} {} first (~{} s), {} s on its clock, ~{} s on to it (ClaudeLife.pileBlocksFirst)", spot.toShortString(), blocks, bs[1], bs[2], Math.round(getS), Math.round(left), Math.round(walk));
+        return n + " " + bs[1] + " first for the way up to my things at " + spot.toShortString() + " (" + blocks + " block(s) on me), then them";
+    }
     public static void keepPileRoom(ClaudeEntity g, Vec3 pileAt) {
         int due = com.claudemod.entity.life.DeathLog.valuablesDue(g), free = freeSlots(g); if (free >= due) return;
         java.util.List<String> said = new ArrayList<>(); dumpJunk(g); // (his junk toss first, then what it gives up past it, the cheapest first, never his kit, logs or the last of his stone: makeRoom's own picks)

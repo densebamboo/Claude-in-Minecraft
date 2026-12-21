@@ -668,8 +668,8 @@ public final class ActionPath {
             if (fq.is(net.minecraft.tags.FluidTags.LAVA)) f |= F_LAVA; if (fq.is(net.minecraft.tags.FluidTags.WATER)) f |= F_WATER;
             if (s.getBlock() instanceof DoorBlock && (!s.is(net.minecraft.world.level.block.Blocks.IRON_DOOR) || s.getValue(DoorBlock.OPEN)) || s.getBlock() instanceof FenceGateBlock) if (g == null || g.mayWork(p) || (s.getBlock() instanceof DoorBlock ? s.getValue(DoorBlock.OPEN) : s.getValue(FenceGateBlock.OPEN))) f |= F_DOOR; // (a shut door the game won't let him click, spawn protection: a wall, as a shut iron door) // (an iron door only while it's open: its button pressed; stage 559, the walk through it was planned as a wall)
             if (s.getBlock() instanceof DoorBlock ? s.getValue(DoorBlock.OPEN) : s.getBlock() instanceof FenceGateBlock && s.getValue(FenceGateBlock.OPEN)) f |= F_OPEN;
-            if (s.is(net.minecraft.world.level.block.Blocks.CACTUS) || s.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH) || s.is(BlockTags.FIRE) || s.is(net.minecraft.world.level.block.Blocks.WITHER_ROSE) || s.is(net.minecraft.world.level.block.Blocks.POWDER_SNOW) || s.is(net.minecraft.world.level.block.Blocks.POINTED_DRIPSTONE)) f |= F_HURT_IN;
-            if (s.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK) || s.is(BlockTags.CAMPFIRES) || s.is(net.minecraft.world.level.block.Blocks.CACTUS)) f |= F_HURT_ON;
+            if (s.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock || com.claudemod.entity.life.ContactHarm.in(g, level, p, s) > 0) f |= F_HURT_IN; // (what hurts on contact, read off the block's class, the game's word and his record: ContactHarm; was vanilla's own blocks by name, a mod's sourceberry bush walked through six times, rr-audit 12-20 18:13)
+            if (com.claudemod.entity.life.ContactHarm.on(g, level, p, s) > 0) f |= F_HURT_ON;
             a.f[i] = f; return f;
         }
         boolean lava(BlockPos p) { return (fl(p) & F_LAVA) != 0; }
@@ -960,7 +960,7 @@ public final class ActionPath {
         }
         boolean missedHere(BlockPos land) { if (failedAt == null) return false; Integer t = failedAt.get(land); return t != null && now - t < 20 * 120; }
         double failPenalty(BlockPos p) { if (failedAt == null) return 0; Integer t = failedAt.get(p); return t != null && now - t < 20 * 60 ? 6 : 0; }
-        /** Standing in or on it hurts: not a cell he moves to. */
+        /** Standing in or on it hurts: not a cell he lands, swims or cuts a corner into (the walk and climb moves price it: harmS). */
         boolean hurts(BlockPos feet) { return hurts(feet, false); }
         /** blockGoesUnder: a block is put into the cell under (lava there is replaced by it: no hurt from it). */
         boolean hurts(BlockPos feet, boolean blockGoesUnder) {
@@ -975,6 +975,18 @@ public final class ActionPath {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; BlockPos n = feet.offset(dx, 0, dz);
                 if ((fl(n) & (F_HURT_IN | F_LAVA)) != 0 || (fl(n.above()) & (F_HURT_IN | F_LAVA)) != 0 || (fl(n.below()) & (F_HURT_ON | F_LAVA)) != 0) return true; }
             return false;
+        }
+        /** Lava in or under it (unless a block goes in), or powder snow (a trap, not a touch): no cell he walks to. A touch that hurts is priced, harmS. */
+        boolean burns(BlockPos feet, boolean blockGoesUnder) { int in = fl(feet), on = fl(feet.below()); return (in & F_LAVA) != 0 || !blockGoesUnder && (on & F_LAVA) != 0 || bs(feet).getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock || fragile() && besideHurt(feet); } // (and fragile, beside what hurts: one tick of it is his life, as hurts() has it)
+        /** The HP a step into this cell costs him, as path cost: his body in it and on its floor (ContactHarm.crossS, sure), the cells beside him his box may brush (brushS, a chance). Priced by his health: cheap at 20, near-forbidden at 1 (rr-audit death 2, 18:14: at 0.8 HP the walk beside a fire burned him). */
+        double harmS(BlockPos t) {
+            double cross = 0, brush = 0;
+            if ((fl(t) & F_HURT_IN) != 0) cross += com.claudemod.entity.life.ContactHarm.in(g, level, t, bs(t));
+            if ((fl(t.above()) & F_HURT_IN) != 0) cross += com.claudemod.entity.life.ContactHarm.in(g, level, t.above(), bs(t.above()));
+            if ((fl(t.below()) & F_HURT_ON) != 0) cross += com.claudemod.entity.life.ContactHarm.on(g, level, t.below(), bs(t.below()));
+            for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = 0; dy <= 1; dy++) { BlockPos q = t.relative(d).above(dy); if ((fl(q) & F_HURT_IN) != 0) brush = Math.max(brush, com.claudemod.entity.life.ContactHarm.in(g, level, q, bs(q))); }
+            if (cross <= 0 && brush <= 0) return 0;
+            return (com.claudemod.entity.life.ContactHarm.crossS(g, cross) + com.claudemod.entity.life.ContactHarm.brushS(g, brush)) * w("path.dig_per_s", 5.6);
         }
 
         /** Every move from here: 4 ways flat / one up / down to 3, a door opened on the way, up or down a ladder, straight up a block (placed under him), each with the digs and placements it takes. */
@@ -1005,7 +1017,8 @@ public final class ActionPath {
                         cost += (sec * wetDig(feet) + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(q) : 0); acts.add(new Act.Dig(q.immutable())); // (its real time: the break with his best tool, plus 0.05 s from one block to the next, measured: 8 netherrack with an iron pick in 23 ticks, stage 986; a flat 6 walk-steps a dig made an 11-down staircase ~237 against an 8 HP drop's ~51, review 244. Etiquette, structures and his builds are their own seconds in sec) // (in walk-steps: his dig time at a sprint's 5.6 b/s plus the swing, the pickup and the hole; the user 11-06: digging and putting down weighed well under walking the terrain)
                     }
                     boolean lavaFloor = dy == 0 && canPlace && lava(t.below()) && !floor(t) && !reserved.contains(t.below()); // a gap over lava: a block put into the lava is the way across (a player bridging a lava lake), never a jump
-                    if (!ok || hurts(t, lavaFloor)) continue; // (magma underfoot, a cactus, fire: a player goes round)
+                    if (!ok || burns(t, lavaFloor)) continue;
+                    cost += harmS(t); // (magma underfoot, a berry bush, fire beside: priced by his health, as a player crosses a bush at full health and goes round it at 2)
                     if (dy < 0 && acts.isEmpty() && !water(ahead) && !water(ahead.below()) && !climbable(ahead) && !climbable(ahead.below())) { String no = offWhy(feet, ahead); if (no != null) { refuse("drop off " + feet.toShortString() + " " + d.getName(), no); continue; } } // (the walk off the lip, the walker's lip guard's own answer: the step down planned 3 onto a nylium strip in the lava sea and refused at the lip for 20 s, rehearsal s1-17cebccb 5:49:48; stage 2770)
                     if (dy < 0 && trample(t) && stand(feet) - stand(t) > 0.5) cost += w("path.trample", 40); // (by the real drop: grass onto farmland in the same field is 1/16, no trample) // a step down onto farmland tramples it to dirt and pops its crop (the game: a fall past half a block); dear, so he goes round where he can, as a player keeps off their farm's edge (request bench 31: over his new wall and down into their wheat, a crop lost; stage 2260)
                     // something under his feet there: a solid block, water to swim in, a ladder; else a block put down (a bridge, a step), if he can
@@ -1177,10 +1190,10 @@ public final class ActionPath {
             if (climbable(feet)) {
                 for (int dy : new int[] {1, -1}) {
                     BlockPos t = feet.above(dy);
-                    if (!passable(t) || (dy == 1 && !head(t.above())) || hurts(t)) continue;
+                    if (!passable(t) || (dy == 1 && !head(t.above())) || burns(t, false)) continue;
                     if (!climbable(t) && dy == 1 && !floor(t)) continue;
                     List<Act> acts = new ArrayList<>(); acts.add(new Act.Walk(t.immutable()));
-                    out.add(new Move(t.immutable(), 1.5 + failPenalty(t), acts));
+                    out.add(new Move(t.immutable(), 1.5 + failPenalty(t) + harmS(t), acts));
                 }
             }
             // up through water, a waterfall's falling water too: a player holds jump and swims up it (live 05:50 11-19: down a 1-wide waterfall into a pocket closed all round with no pick, and no move back up it; stage 1779)

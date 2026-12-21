@@ -34,12 +34,13 @@ public final class PlayerNav {
 
     private Zombie probe() {
         if (probe == null || probe.level() != p.level()) {
-            probe = new Zombie(p.level());
+            probe = new Zombie(p.level()) { // (its walk typed by what hurts him on contact: HarmTyped)
+                @Override protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(net.minecraft.world.level.Level lv) {
+                    return new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(this, lv) {
+                        @Override protected net.minecraft.world.level.pathfinder.PathFinder createPathFinder(int n) { this.nodeEvaluator = new HarmTyped(); this.nodeEvaluator.setCanPassDoors(true); return new net.minecraft.world.level.pathfinder.PathFinder(this.nodeEvaluator, n); } }; } };
             var range = probe.getAttribute(Attributes.FOLLOW_RANGE);
             if (range != null) range.setBaseValue(100.0); // routes up to ~100 blocks
             probe.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0f);
-            probe.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0f); // magma, fire, lava edges: never a route, however short (a player walks round)
-            probe.setPathfindingMalus(PathType.DAMAGE_OTHER, -1.0f); // cactus, berry bushes, wither roses
             probe.setPathfindingMalus(PathType.POWDER_SNOW, -1.0f);
             probe.setPathfindingMalus(PathType.DANGER_POWDER_SNOW, -1.0f); // a cell over powder snow: vanilla rates it walkable (malus 0), but he sinks into it in any boots but leather (live 21:52 12-09: walked onto a patch, sank and froze; stage 1987)
 
@@ -49,8 +50,11 @@ public final class PlayerNav {
             probe.setPathfindingMalus(PathType.DOOR_OPEN, 0.0f);
         }
         boolean fragile = p instanceof com.claudemod.entity.ClaudeEntity c && com.claudemod.director.ClaudeLife.fragile(c); // one tick of anything takes him: a cell beside a hazard is his life, never a dear-but-fine way (rr-audit 18:14:02 12-20: the path's node beside a village fire at under 1 HP, a drift into it, dead)
-        probe.setPathfindingMalus(PathType.DANGER_FIRE, fragile ? -1.0f : 8.0f); // beside fire or lava: dear, not forbidden (8, was 4: a route along a lava-sea shore beat a short way round, and a knock or a slip on it burned him)
-        probe.setPathfindingMalus(PathType.DANGER_OTHER, fragile ? -1.0f : 8.0f); // beside a cactus or a berry bush (8: vanilla's own)
+        { com.claudemod.entity.ClaudeEntity ce = p instanceof com.claudemod.entity.ClaudeEntity c0 ? c0 : null; double burn = com.claudemod.entity.life.Weights.w("contact.burn_hp", 4); // (what hurts on contact, priced by his health now as ActionPath prices it: ContactHarm; were -1, -1 and a flat 8, and at 0.8 HP the 8 a cell beside a fire walked him past one, rr-audit death 2 12-20 18:14)
+          probe.setPathfindingMalus(PathType.DAMAGE_OTHER, malus(com.claudemod.entity.life.ContactHarm.crossS(ce, 2), 2)); // a berry bush, a cactus, a wither rose walked through
+          probe.setPathfindingMalus(PathType.DAMAGE_FIRE, malus(com.claudemod.entity.life.ContactHarm.crossS(ce, 2 + burn), 2 + burn)); // fire, magma, a lit campfire
+          probe.setPathfindingMalus(PathType.DANGER_FIRE, fragile ? -1.0f : Math.max(8f, malus(com.claudemod.entity.life.ContactHarm.brushS(ce, 2 + burn), 0))); // beside fire or lava: never when one tick of it is his life (fragile, rr-audit 18:14:02), else 8 at the least (a route along a lava-sea shore beat a short way round, and a knock or a slip on it burned him)
+          probe.setPathfindingMalus(PathType.DANGER_OTHER, fragile ? -1.0f : Math.max(8f, malus(com.claudemod.entity.life.ContactHarm.brushS(ce, 2), 0))); } // beside a bush or cactus: never when fragile, else vanilla's 8 at the least
         probe.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, fragile ? -1.0f : 8.0f); // pointed dripstone: dear, not forbidden (a stalactite hanging into the cave under his floor walled off his own branch mouth; a player walks past it) (set here, not only at the probe's birth: the live one is already made)
         probe.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0);
         probe.setOnGround(true); // the pathfinder only plans from solid footing
@@ -87,6 +91,18 @@ public final class PlayerNav {
         BlockPos u = c.below(); var su = l.getBlockState(u).getCollisionShape(l, u); return su.isEmpty() ? y : y - 1 + su.max(net.minecraft.core.Direction.Axis.Y);
     }
     /** A plain route whose step down lands on farmland tramples it (the game: a fall past half a block turns it to dirt, its crop popped) and is no route: the walker's planned way goes round, or prices the trample where there's no other (stage 2260: down off a ledge into their wheat). */
+    /** Seconds as the plain route's malus (blocks at a sprint), -1 (never) when the HP alone would kill him; 400 at most, a dear cell, never a search's end. */
+    private float malus(double s, double hp) { return hp > 0 && hp >= p.getHealth() ? -1f : (float) Math.min(400, s * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6)); }
+    /** Vanilla's walk types, and a cell they call plain ground that hurts on contact by his own reads (a damaging kind's class under a mod's name, his record): DAMAGE_OTHER, priced by his health as the game's own are (ContactHarm). */
+    private final class HarmTyped extends net.minecraft.world.level.pathfinder.WalkNodeEvaluator {
+        @Override public PathType getPathType(net.minecraft.world.level.pathfinder.PathfindingContext c, int x, int y, int z) {
+            PathType t = super.getPathType(c, x, y, z);
+            if (t != PathType.OPEN && t != PathType.WALKABLE) return t;
+            var lv = c.level(); BlockPos q = new BlockPos(x, y, z); com.claudemod.entity.ClaudeEntity ce = p instanceof com.claudemod.entity.ClaudeEntity c0 ? c0 : null;
+            if (com.claudemod.entity.life.ContactHarm.in(ce, lv, q, lv.getBlockState(q)) > 0 || t == PathType.WALKABLE && com.claudemod.entity.life.ContactHarm.on(ce, lv, q.below(), lv.getBlockState(q.below())) > 0) return PathType.DAMAGE_OTHER;
+            return t;
+        }
+    }
     @Nullable private Path keepsOffFarmland(@Nullable Path path) {
         if (path == null || path.getNodeCount() <= 2) return path; // (one step: the made way's own leg, its landing already priced by the planner; refused, it re-planned the same leg three times a second)
         for (int i = 1; i < path.getNodeCount(); i++) { var a = path.getNode(i - 1); var b = path.getNode(i);

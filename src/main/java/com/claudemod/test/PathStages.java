@@ -74,6 +74,8 @@ final class PathStages {
             case 2774: case 2776: return st2774(stage, t, c, h, level, mock);
             case 2778: return st2778(stage, t, c, h, level, mock);
             case 2780: return st2780(stage, t, c, h, level, mock);
+            case 2789: return st2789(stage, t, c, h, level, mock);
+            case 2790: return st2790(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1796,6 +1798,82 @@ final class PathStages {
             pass(stage, t, how); return true; }
         return true;
     }
+    private static int s2789T = -1; private static boolean s2789Beside, s2789Fire; private static float s2789Low = 20;
+    /** Stage 2789 (rr-audit 12-20 death 2, 18:14:02 at 197, 71, -58: at 0.8 HP his plain route to a village house ran the cell beside a fire on netherrack at 196, 71, -58. Vanilla types that cell DANGER_FIRE, a flat malus 8 he paid, and ActionPath priced no cell beside one at all: his box clipped the fire, inFire, dead). At 1 HP, full food with no saturation: two lanes to a spot 10 east, the straight one past a fire in a niche of its wall, the other 30 longer round a block. Pass: the long one, never the cell beside the fire, there at a player's pace (a brush with fire at 1 HP is a death's chance: ContactHarm.brushS). */
+    static boolean st2789(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(66600, 140, 59400);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(5, 0, -7)), 2, o.offset(5, 0, -7));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2789T = -1; s2789Beside = false; s2789Fire = false; s2789Low = 20; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -17), o.offset(12, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -1, -16), o.offset(11, -1, 2))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (int y = 0; y <= 1; y++) { for (int z = -16; z <= 2; z++) { level.setBlock(o.offset(-1, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(11, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); }
+                for (int x = -1; x <= 11; x++) { level.setBlock(o.offset(x, y, -16), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(x, y, 2), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(x, y, 1), Blocks.STONE.defaultBlockState(), 2 | 16); } /* (the outer walls, and lane A's north wall at z 1) */
+                for (BlockPos q : BlockPos.betweenClosed(o.offset(1, y, -14), o.offset(9, y, -1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); } /* (the block between the lanes: lane A along z 0, lane B round it by x 0, z -15 and x 10) */
+            level.setBlock(o.offset(5, -1, 1), Blocks.NETHERRACK.defaultBlockState(), 2 | 16); level.setBlock(o.offset(5, 0, 1), Blocks.FIRE.defaultBlockState(), 2); /* (the fire in its niche of lane A's wall, on netherrack for good, beside 5, 0, 0) */
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; level.setDayTime(4000);
+            mock[0].teleportTo(level, o.getX() + 5.5, o.getY() + 40, o.getZ() - 7.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.clearFire(); c.setHealth(1); c.getFoodData().setFoodLevel(20); return true; } /* (his low health set here: its HEALTH FALLING answer, a stand, is over before the walk; at the walk's start it dropped the walk itself, 2790 on 06bbbaaa) */
+        if (t[0] == 80) { c.setHealth(1); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(10, 0, 0), 0.5)); s2789T = t[0]; return true; }
+        if (s2789T < 0) return true;
+        c.getFoodData().setFoodLevel(20); /* (fed through the walk: the low-health food rule ("at health 4 with nothing to eat: off for beef") dropped the walk under test, 2790's first green) */
+        BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()).subtract(o); if (f.getX() == 5 && f.getY() == 0 && f.getZ() == 0) s2789Beside = true;
+        if (c.isOnFire()) s2789Fire = true; s2789Low = Math.min(s2789Low, c.getHealth());
+        double d = Math.hypot(c.getX() - o.getX() - 10.5, c.getZ() - o.getZ() - 0.5); int took = t[0] - s2789T;
+        if (d <= 0.8 || s2789Beside || s2789Fire || !c.isAlive() || took >= 20 * 30) {
+            String how = String.format("his walk at 1 HP to 10, 0, 0 by the fire at 5, 0, 1: %s after %.1f s, him at %.2f, %.2f, %.2f%s%s, lowest %.1f HP", d <= 0.8 ? "there" : "not there", took / 20.0, c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ(), s2789Beside ? ", into 5, 0, 0 beside the fire" : "", s2789Fire ? ", set alight" : "", s2789Low);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.clearFire(); c.setRemainingFireTicks(0);
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -17), o.offset(12, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(!s2789Beside && !s2789Fire, "at 1 HP the way past the fire: " + how);
+            check(d <= 0.8, "not at 10, 0, 0 in 30 s: " + how);
+            check(took <= 20 * 14, "slower than a player's 40 blocks round the block: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    private static int s2790T = -1; private static boolean s2790Through; private static float s2790Hit; private static String s2790Rec = "";
+    /** Stage 2790 (D2D 12-20, rr-audit death 2: a block that hurt him on contact goes on his record, the bestiary's sibling, and every way of his prices it from then on; universal, no block named in his code). He stands in an azure bluet, a flower nothing reads as harmful, and takes a hit with no mob behind it (a damage type the game ties to no block, as a mod block's own touch deals); then at 3 HP a walk to 10 east, the straight lane through a bluet at 5, 0, 0, the other 14 longer round a block. Pass: round, never the bluet's cell, at a player's pace. Red on main: nothing learns, the straight lane. */
+    static boolean st2790(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(66600, 140, 59600);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(5, 0, -3)), 2, o.offset(5, 0, -3));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2790T = -1; s2790Through = false; s2790Hit = 0; s2790Rec = ""; forgetBluet(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -9), o.offset(12, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -1, -8), o.offset(11, -1, 2))) level.setBlock(q, Blocks.GRASS_BLOCK.defaultBlockState(), 2 | 16);
+            for (int y = 0; y <= 1; y++) { for (int z = -8; z <= 2; z++) { level.setBlock(o.offset(-1, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(11, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); }
+                for (int x = -1; x <= 11; x++) { level.setBlock(o.offset(x, y, -8), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(x, y, 2), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(x, y, 1), Blocks.STONE.defaultBlockState(), 2 | 16); }
+                for (BlockPos q : BlockPos.betweenClosed(o.offset(1, y, -6), o.offset(9, y, -1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); } /* (lane A along z 0, lane B round the block by x 0, z -7 and x 10) */
+            level.setBlock(o, Blocks.AZURE_BLUET.defaultBlockState(), 2 | 16); level.setBlock(o.offset(5, 0, 0), Blocks.AZURE_BLUET.defaultBlockState(), 2 | 16); /* (one in his own cell, one across lane A) */
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; level.setDayTime(4000);
+            mock[0].teleportTo(level, o.getX() + 5.5, o.getY() + 40, o.getZ() - 3.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(4); c.getFoodData().setFoodLevel(20); return true; } /* (his low health set here, as in 2789) */
+        if (t[0] == 70) { float b0 = c.getHealth(); c.invulnerableTime = 0; c.hurt(level.damageSources().generic(), 1.0f); s2790Hit = b0 - c.getHealth(); return true; } /* (a touch's hit of a type the game ties to no block, a mod block's own as it were, no mob behind it, him in the bluet) */
+        if (t[0] == 80) { s2790Rec = recBluet(c); c.setHealth(3); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(10, 0, 0), 0.5)); s2790T = t[0]; return true; }
+        if (s2790T < 0) return true;
+        c.getFoodData().setFoodLevel(20); /* (fed through the walk: the low-health food rule ("at health 4 with nothing to eat: off for beef") dropped the walk under test, 2790's first green) */
+        BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()).subtract(o); if (f.getX() == 5 && f.getY() == 0 && f.getZ() == 0) s2790Through = true;
+        double d = Math.hypot(c.getX() - o.getX() - 10.5, c.getZ() - o.getZ() - 0.5); int took = t[0] - s2790T;
+        if (d <= 0.8 || s2790Through || took >= 20 * 30) {
+            String how = String.format("his walk at 3 HP to 10, 0, 0 after a bluet's hit (%.1f HP taken; %s): %s after %.1f s, him at %.2f, %.2f, %.2f%s", s2790Hit, s2790Rec, d <= 0.8 ? "there" : "not there", took / 20.0, c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ(), s2790Through ? ", through the bluet at 5, 0, 0" : "");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -9), o.offset(12, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            forgetBluet(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(s2790Hit > 0, "the setup's hit didn't land: " + how);
+            check(!s2790Through, "walked through the block that hurt him on contact, at 3 HP: " + how);
+            check(d <= 0.8, "not at 10, 0, 0 in 30 s: " + how);
+            check(took <= 20 * 8, "slower than a player's 24 blocks round the block: " + how); /* (the fix: 5.0 s) */
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    /** His record of the bluet dropped (the stage's leftovers), on a build that keeps one; by name, so the stage builds on main too. */
+    private static void forgetBluet(ClaudeEntity c) { try { Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("forgetForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, Blocks.AZURE_BLUET); } catch (ReflectiveOperationException e) { /* no record on this build */ } }
+    private static String recBluet(ClaudeEntity c) { try { return "his record of it: " + Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("recordForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, Blocks.AZURE_BLUET); } catch (ReflectiveOperationException e) { return "no record on this build"; } }
     private static int s2770T = -1; private static double s2770Best = 99; private static float s2770Low = 20; private static boolean s2770Fire; private static String s2770Plan = "";
     /** Stage 2770 (rehearsal s1-17cebccb run 1, 5:49:48-5:50:17 in the Nether, pile B lost: the planner's way to B walked him 3 down off his bridge's lip at 92, 35, 56 onto a nylium strip at 93, 32, 56 in the lava sea, lava beside the landing at its floor; the walker's lip guard turned the same step down ("3 down onto lava: lava beside where he'd land") every 2 s, the re-plan handed back the same one-walk way, 20 s at the lip). The cells from the save after the run, x 84-100, y 29-38, z 50-62, his bridge in it; him at 92.49, 35.00, 56.50 on its last block as live, his queue as live: on along the strip to 97, 33, 56. One answer for the walk off (planner, lip guard, Leaps) and a step his body refuses never planned again. */
     static boolean st2770(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

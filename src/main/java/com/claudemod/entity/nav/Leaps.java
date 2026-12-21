@@ -194,7 +194,7 @@ public final class Leaps {
                         BlockPos feet = top >= cy + 1 - 1e-6 ? c.above() : c;
                         BlockState on = cs;
                         String onto = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(on.getBlock()).getPath().replace('_', ' ');
-                        if (on.is(Blocks.MAGMA_BLOCK) || on.is(BlockTags.CAMPFIRES) || on.is(Blocks.CACTUS) || on.is(Blocks.POINTED_DRIPSTONE) || on.is(Blocks.SWEET_BERRY_BUSH))
+                        if (com.claudemod.entity.life.ContactHarm.on(g, l, c, on) > 0 || com.claudemod.entity.life.ContactHarm.in(g, l, feet, l.getBlockState(feet)) > 0 || on.is(Blocks.POINTED_DRIPSTONE)) // (what hurts on contact: ContactHarm, the one judgement; dripstone a landing's spike)
                             return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, onto, onto + " to land on at " + c.toShortString(), extra);
                         if (lava(l, feet) || l.getBlockState(feet).is(BlockTags.FIRE)) return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, "lava", "lava where he'd land, " + feet.toShortString(), extra);
                         for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = feet.relative(d); if (dir != null && vy0 == 0 && d != dir && Math.round(y0 - feet.getY()) <= 3) continue; if (lava(l, n) || lava(l, n.below()) && l.getBlockState(n.below()).getCollisionShape(l, n.below()).isEmpty()) return new Fall(feet, (int) Math.round(y0 - feet.getY()), 99, "lava", "lava beside where he'd land, at " + n.toShortString() + " (a fall drifts; the landing's edge is no place to come down)", extra); } // (live 14:23 World 15: \"drop off 170, 37, 72 south\" onto the lava-sea shore, in the lava twice)

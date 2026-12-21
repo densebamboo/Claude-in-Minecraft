@@ -510,7 +510,7 @@ public final class Route {
                 boolean ground = !gs.getCollisionShape(level, feet.below()).isEmpty() || water && gs.getFluidState().is(FluidTags.WATER); // (water under him is footing only swimming at its top: the air over a lake read as dry land, routes "over the land" straight across it with no swim counted, 173 / stage 846)
                 if (!ground && !water) continue; // (open air under: falls on to a lower candidate)
                 if (gs.is(BlockTags.LEAVES)) continue; // (a tree's canopy is no footing: legs up on it had him pillar 5 high to reach them)
-                if (gs.is(Blocks.MAGMA_BLOCK) || gs.is(Blocks.CACTUS) || gs.is(Blocks.CAMPFIRE) || gs.is(Blocks.SOUL_CAMPFIRE) || fs.is(Blocks.FIRE) || fs.is(Blocks.SWEET_BERRY_BUSH) || fs.is(Blocks.POWDER_SNOW) || fs.is(Blocks.CACTUS)) { c = new Col(BAD, false, 0); break; }
+                if (com.claudemod.entity.life.ContactHarm.on(null, level, feet.below(), gs) > 0 || com.claudemod.entity.life.ContactHarm.in(null, level, feet, fs) > 0 || com.claudemod.entity.life.ContactHarm.in(null, level, feet.above(), hs) > 0 || fs.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock) { c = new Col(BAD, false, 0); break; } // (what hurts on contact, the one judgement the walker prices by: ContactHarm; by vanilla's names it put a leg's end in a mod's sourceberry bush, rr-audit 12-20 18:13)
                 if (fs.getFluidState().is(FluidTags.WATER) && !water) continue; // under the water's top: not a walk
                 c = new Col(y, water, 0, water && gs.getFluidState().is(FluidTags.WATER), !water && gs.is(BlockTags.ICE)); // (swimming's price is its time, in surface(): 3.9 b/s sprint-swimming against a 5.6 sprint)
                 break;
@@ -527,10 +527,10 @@ public final class Route {
     private record N(int x, int z, int feet, double g, double f, boolean boat) {}
     private static long nk(int x, int z, int feet, boolean boat) { return (node(x, z, feet) << 1) | (boat ? 1 : 0); } // (a column at a height, on foot or in a boat)
     /** What hurts standing in or on it, col()'s own list (magma, a campfire, a cactus, fire, a berry bush, powder snow). shortcut: names vanilla's blocks as col() does; one universal read for both once the damaging-blocks fix lands. */
-    private static boolean hazard(BlockState s) { return s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.CACTUS) || s.is(Blocks.CAMPFIRE) || s.is(Blocks.SOUL_CAMPFIRE) || s.is(Blocks.FIRE) || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.POWDER_SNOW); }
+    private static boolean hazard(ServerLevel level, BlockPos q, BlockState s) { return com.claudemod.entity.life.ContactHarm.in(null, level, q, s) > 0 || com.claudemod.entity.life.ContactHarm.on(null, level, q, s) > 0 || s.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock; } // (what hurts on contact, the one judgement: ContactHarm; was vanilla's blocks by name)
     /** A hazard, or lava, in a column beside this one at its feet height, one up or one down: a slip or a knock from here lands in it. */
     private static boolean besideBad(ServerLevel level, Map<Long, Col> cache, int x, int z, int feet) {
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) for (int dy = -1; dy <= 1; dy++) { BlockPos q = new BlockPos(x + dx, feet + dy, z + dz); var s = level.getBlockState(q); if (s.getFluidState().is(FluidTags.LAVA) || hazard(s)) return true; }
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) for (int dy = -1; dy <= 1; dy++) { BlockPos q = new BlockPos(x + dx, feet + dy, z + dz); var s = level.getBlockState(q); if (s.getFluidState().is(FluidTags.LAVA) || hazard(level, q, s)) return true; }
         return false;
     }
     private static boolean sitsCol(ServerLevel level, Map<Long, Col> cache, int x, int z, int feet) { Col c = col(level, cache, x, z, feet); return c.feet == feet && (c.water || c.ice); }

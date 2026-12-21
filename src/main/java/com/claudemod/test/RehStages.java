@@ -36,6 +36,7 @@ final class RehStages {
             case 2798: return st2798(stage, t, c, h, level, mock);
             case 2791: return st2791(stage, t, c, h, level, mock);
             case 2792: return st2792(stage, t, c, h, level, mock);
+            case 2826: return st2826(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -863,7 +864,7 @@ final class RehStages {
         } catch (Exception e) { said = "threw " + e; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2793 {}", said);
         check(!Double.isNaN(gBC) && !Double.isNaN(gCB), "setup: an order not priced: " + said);
-        check(gBC >= gCB, "on live's own legs and clocks, C first over B with each pile's whole gold and armor priced as one piglin find (live 18:02:07: \"C, B beats it by 408 s\", B lost; the record: one find takes about a piece): " + said);
+        check(gBC >= gCB, "on live's own legs and clocks, C first over B with a piglin find priced as getting its gear back off the piglin (recover.fight's price, at most its worth; live 18:02:07: \"C, B beats it by 408 s\", B lost): " + said);
         pass(stage, t, said); return true;
     }
 
@@ -1103,4 +1104,52 @@ final class RehStages {
         check(step == null || !step.skill().equals("gear_up"), "the roadmap's next step gear_up with what the kit lacks on his pile (gear_up says done, asked again every 0.1 s, live 00:16:04): " + said);
         pass(stage, t, said); return true;
     }
+
+    /**
+     * Stage 2826 (Day to Day 12-21, rehearsal s1-4ee20d9f-1 on 4ee20d9f, wip/reh-s1-4ee20d9f-1.log 03:05:47-03:07:23): a piglin took pile B's
+     * sword, diamond set and golden boots at 03:00:24-42; recover.fight "fight it now ~310 s (it alone)" over "leave them ~1779 s" three times
+     * with it 118-125 off, each "attack on Piglin over at once: too far" (doAttack drops a target past 64 on its first tick), then the porkchop
+     * hunt and his portal home with the set left on it. The save's Nether (w21_pileb), him at 50, 36, -31 as live, the piglin at 108, 35, 72
+     * (118 off) in his diamond chestplate, leggings and helmet, golden boots and his diamond sword, held where live had it till he's within 16:
+     * recover_drops fights it, and its drops are his within 120 s, never under 6 HP on the way or in the fight (on the walk fix alone: 12 HP of
+     * planned drops "keeps 6" on the way, the fight priced "1.4 s to kill" through none of its armor, 20 -> 3).
+     */
+    private static boolean st2826(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(50, 36, -31), pB = new BlockPos(110, 37, 73), at = new BlockPos(108, 35, 72);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2826Built = -1; s2826Ask = -1; s2826Low = 99; s2826Got = -1; s2826Near = -1; s2826Said = ""; if (s2826P != null) s2826P.discard(); s2826P = null; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2826Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2826Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(20, 20, -45, 140, 80, 105), m -> m != s2826P)) m.discard();
+        if (t[0] == s2826Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); /* (armor 11, a shield, as live) */
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLED_DEEPSLATE, 55), new ItemStack(Items.TORCH, 17), new ItemStack(Items.IRON_INGOT, 5), new ItemStack(Items.COOKED_COD, 1), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.BOW), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.SNOWBALL, 15)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon";
+            var pg = net.minecraft.world.entity.EntityType.PIGLIN.create(nl); pg.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            var wear = new Object[][] {{net.minecraft.world.entity.EquipmentSlot.MAINHAND, Items.DIAMOND_SWORD}, {net.minecraft.world.entity.EquipmentSlot.CHEST, Items.DIAMOND_CHESTPLATE}, {net.minecraft.world.entity.EquipmentSlot.LEGS, Items.DIAMOND_LEGGINGS}, {net.minecraft.world.entity.EquipmentSlot.HEAD, Items.DIAMOND_HELMET}, {net.minecraft.world.entity.EquipmentSlot.FEET, Items.GOLDEN_BOOTS}};
+            for (var w0 : wear) { var sl = (net.minecraft.world.entity.EquipmentSlot) w0[0]; pg.setItemSlot(sl, new ItemStack((net.minecraft.world.item.Item) w0[1])); pg.setGuaranteedDrop(sl); } // (picked-up gear drops for sure, Mob.equipItemIfPossible)
+            pg.setImmuneToZombification(true); pg.setPersistenceRequired(); pg.setNoAi(true); nl.addFreshEntity(pg); s2826P = pg;
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); var dB = dl.get(dl.size() - 1); dB.biome = "crimson_forest";
+            dB.byMob = "diamond_sword, diamond_chestplate, diamond_leggings, diamond_helmet, golden_boots"; dB.what = "netherrack 67, crimson_stem 38"; dB.holder = pg.getUUID(); dB.holders.add(pg.getUUID()); dB.holderAt = at; dB.holderKind = "Piglin"; dB.status = "taken by a mob: " + dB.byMob + " on a Piglin last at " + at.toShortString();
+            return true; }
+        if (t[0] < s2826Built + 30) return true;
+        if (t[0] == s2826Built + 30) { s2826Ask = t[0]; s2826Said = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2826 the piglin {} off in pile B's set: recover_drops -> {} | tasks {}", (int) s2826P.distanceTo(c), s2826Said, c.tasks); return true; }
+        s2826Low = Math.min(s2826Low, c.isAlive() ? c.getHealth() : 0);
+        if (s2826P != null && s2826P.isNoAi() && s2826P.distanceTo(c) < 16) { s2826P.setNoAi(false); s2826Near = t[0]; } // (live's piglin about the pile; its own fight once he's on it)
+        java.util.function.Function<net.minecraft.world.item.Item, Integer> has = it -> { int n = c.getInventory().countItem(it); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if ((sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) && c.getItemBySlot(sl).is(it)) n++; return n; };
+        boolean got = has.apply(Items.DIAMOND_LEGGINGS) >= 1 && has.apply(Items.GOLDEN_BOOTS) >= 1 && has.apply(Items.DIAMOND_CHESTPLATE) >= 2 && has.apply(Items.DIAMOND_HELMET) >= 2 && has.apply(Items.DIAMOND_SWORD) >= 2;
+        if (got && s2826Got < 0) s2826Got = t[0];
+        if (!got && t[0] - s2826Ask < 20 * 120 && c.isAlive()) return true;
+        String said = String.format("recover_drops -> %s; he %s, at %s, health %.0f, lowest %.0f; on him within 16 %s; the piglin %s; its set %s", s2826Said, c.isAlive() ? "alive" : "dead", c.blockPosition().toShortString(), c.getHealth(), s2826Low, s2826Near < 0 ? "never" : (s2826Near - s2826Ask) / 20.0 + " s on", s2826P == null ? "none" : s2826P.isAlive() ? "alive at " + s2826P.blockPosition().toShortString() + ", " + (int) s2826P.distanceTo(c) + " off" : "dead", got ? "his " + (s2826Got - s2826Ask) / 20.0 + " s on" : "not his in 120 s");
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        if (s2826P != null) s2826P.discard(); s2826P = null; for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(20, 20, -45, 140, 80, 105))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); TripStages.home(c, h, level);
+        check(s2826Said.startsWith("fighting the Piglin"), "setup: the piglin 118 off in his set not fought by price: " + said);
+        check(got, "the fight priced and picked, the piglin 118 off in pile B's set: the set not his in 120 s (live 03:05:47-03:07:23: \"attack on Piglin over at once: too far\" three times, the set left): " + said);
+        check(s2826Low >= 6, "under 6 HP getting pile B's set back off the piglin (on the walk fix alone 20 -> 3: 12 HP of drops on the way \"keeps 6\", the fight priced through none of its armor): " + said);
+        pass(stage, t, said); return true;
+    }
+    private static float s2826Low = 99; private static int s2826Built = -1, s2826Ask = -1, s2826Got = -1, s2826Near = -1; private static String s2826Said = ""; private static net.minecraft.world.entity.monster.piglin.Piglin s2826P;
 }

@@ -7020,7 +7020,7 @@ public class WorkGoal extends Goal {
     private net.minecraft.world.phys.Vec3 fleeFrom;
     private int backoffLookTick = -100, backoffSaid = -100; // (atEscape: a hide looked for from his back-off once a second; the shield line once in 2 s)
     private int pricedFightN; // (how many that fight's price counts)
-    private boolean pricedReachable = true; private int cornerUntil, noWayOutTick = -100000; private double pricedFightS, pricedRunS, pricedFightT; // (pricedFightT: the fight's own seconds, without its hits)  // (noWayOutTick: when pickEscape last found every way out goes past them)
+    private boolean pricedReachable = true; private int cornerUntil, noWayOutTick = -100000; private double pricedFightS, pricedRunS, pricedFightT, pricedFightHp; // (pricedFightHp: its HP of hits) (pricedFightT: the fight's own seconds, without its hits)  // (noWayOutTick: when pickEscape last found every way out goes past them)
 
     /** A crowd he'd run from with a wither skeleton in it, and a 2-high gap it can't reach into (FortressFight's wither cover): that wither skeleton, fought from the gap (the chokepoint: one at a time, the tall ones can't follow in). Null: run as before. Live 13:59 11-04: four escape runs, each blocked by a wither skeleton, 20 -> 0 in 10 s; the same kind of gap had held one off a minute before. */
     private net.minecraft.world.entity.LivingEntity gapFoe() {
@@ -7108,23 +7108,44 @@ public class WorkGoal extends Goal {
      * they come too; alone (none within 16 of it at the first hit), it is a fight with one. So: fight it now, with the ones it calls;
      * wait for it alone (the fight with it alone, and the wait); or leave them. Queues the pick's task, returns its line ("" when he
      * leaves them). Rehearsal s1-34fe pile B: a piglin at 106, 38, 81 wearing his diamond chestplate, leggings and helmet and his shield.
+     * The fight and the wait are priced with his walk to it (Decide.walkRisk, as every walk of his), and the fight walks there first when it's
+     * past the attack's reach: doAttack drops a target more than 64 off on its first tick. Rehearsal s1-4ee20d9f-1 03:05:47-03:07:23, a piglin
+     * 118 off in pile B's diamond set: "fight it now" three times, each "attack on Piglin over at once: too far", the set left; stage 2826.
      */
     public String recoverFrom(net.minecraft.world.entity.Mob carrier, BlockPos pile, java.util.List<ItemStack> his) {
         if (carrier == null || !carrier.isAlive() || his.isEmpty()) return "";
         double worth = 0; for (var st : his) worth += com.claudemod.director.ClaudeLife.worthEach(st) * Math.max(1, st.getCount()); worth *= w("recovery.trip_s_per_point", 3);
-        java.util.List<net.minecraft.world.entity.Mob> friends = new java.util.ArrayList<>();
-        if (carrier instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin) for (var p : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.piglin.AbstractPiglin.class, carrier.getBoundingBox().inflate(w("recover.piglin_call_blocks", 16)), p -> p != carrier && p.isAlive() && p.isAdult())) friends.add(p);
-        boolean ug = underground(level(), g.blockPosition()); java.util.List<net.minecraft.world.entity.Mob> all = new java.util.ArrayList<>(friends); all.add(0, carrier);
-        fleePriced(carrier, all, ug, false); double now = pricedFightS, lone = now;
-        if (!friends.isEmpty()) { fleePriced(carrier, new java.util.ArrayList<>(java.util.List.of(carrier)), ug, false); lone = pricedFightS + w("recover.lone_wait_s", 60); }
+        var opts = recoverOpts(carrier, g.blockPosition(), worth); var fight = opts.get(0); var wait = opts.get(1); double fightHp = recoverHp;
         String names = his.stream().map(st -> st.getHoverName().getString()).collect(java.util.stream.Collectors.joining(", "));
-        var fight = com.claudemod.entity.life.Decide.Option.of("fight it now", now, friends.isEmpty() ? "it alone" : friends.size() + " more come at the first hit (a piglin calls every adult piglin within 16 of it)");
-        var wait = friends.isEmpty() ? com.claudemod.entity.life.Decide.Option.out("wait for it alone", "it is alone already") : com.claudemod.entity.life.Decide.Option.of("wait for it alone", lone, "the fight with it alone, after a wait till none is within 16 of it");
-        var leave = com.claudemod.entity.life.Decide.Option.of("leave them", worth, "what they are worth to get again");
-        var pick = com.claudemod.entity.life.Decide.choose(g, "recover.fight", carrier.getType().getDescription().getString() + " " + (int) carrier.distanceTo(g) + " off carrying his " + names + " from his pile at " + pile.toShortString() + ", health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, java.util.List.of(fight, wait, leave));
-        if (pick == fight) { g.tasks.addFirst(new Task.Attack(carrier.getUUID(), 600)); return "fighting the " + carrier.getType().getDescription().getString() + " for my " + names; }
+        var pick = com.claudemod.entity.life.Decide.choose(g, "recover.fight", carrier.getType().getDescription().getString() + " " + (int) carrier.distanceTo(g) + " off carrying his " + names + " from his pile at " + pile.toShortString() + ", health " + (int) g.getHealth() + ", armor " + g.getArmorValue(), true, opts);
+        if (pick == fight) { g.tasks.addFirst(new Task.Pickup(100)); g.tasks.addFirst(new Task.Attack(carrier.getUUID(), 600)); if (carrier.distanceTo(g) > w("recover.walk_first_blocks", 48)) g.tasks.addFirst(new Task.GoTo(carrier.blockPosition(), 4)); aheadFoe = carrier.getUUID(); aheadHp = fightHp; return "fighting the " + carrier.getType().getDescription().getString() + " for my " + names; }
         if (pick == wait) { g.tasks.addFirst(new Task.Wait(100, false)); return "waiting for the " + carrier.getType().getDescription().getString() + " with my " + names + " to be away from its friends"; }
         return "";
+    }
+    /**
+     * recover.fight's options on a carrier of his things worth worthS to get again, him setting out from {@code from}: fight it now (with the
+     * piglins it calls), wait for it alone, or leave them; each fight with its walk there (Decide.walkRisk), the fight (fleePriced) and the pickup.
+     * The trip plan prices a piglin find at his pile with these too (TripPlan.piglinRisk): what a find costs is what getting the gear back costs,
+     * picked-up gear dropping for sure, never more than its worth. recoverHp: the fight now's HP of hits, for his walk's drops to keep.
+     */
+    public java.util.List<com.claudemod.entity.life.Decide.Option> recoverOpts(net.minecraft.world.entity.Mob carrier, BlockPos from, double worth) {
+        ServerLevel cl = (ServerLevel) carrier.level();
+        java.util.List<net.minecraft.world.entity.Mob> friends = new java.util.ArrayList<>();
+        if (carrier instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin) for (var p : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.piglin.AbstractPiglin.class, carrier.getBoundingBox().inflate(w("recover.piglin_call_blocks", 16)), p -> p != carrier && p.isAlive() && p.isAdult())) friends.add(p);
+        boolean ug = underground(cl, from); java.util.List<net.minecraft.world.entity.Mob> all = new java.util.ArrayList<>(friends); all.add(0, carrier);
+        fleePriced(carrier, all, ug, false); double now = pricedFightS, lone = now; recoverHp = pricedFightHp;
+        if (!friends.isEmpty()) { fleePriced(carrier, new java.util.ArrayList<>(java.util.List.of(carrier)), ug, false); lone = pricedFightS + w("recover.lone_wait_s", 60); }
+        double walk = Math.sqrt(from.distSqr(carrier.blockPosition())) / com.claudemod.entity.life.Decide.sprint(); var wr = com.claudemod.entity.life.Decide.walkRisk(g, cl, from, carrier.blockPosition(), walk, 0, g.getHealth()); double way = walk + wr.s() + w("trip.pickup_s", 4); now += way; lone += way; // (the walk to it, priced as every walk of his, and the pickup)
+        return java.util.List.of(com.claudemod.entity.life.Decide.Option.of("fight it now", now, friends.isEmpty() ? "it alone" : friends.size() + " more come at the first hit (a piglin calls every adult piglin within 16 of it)"),
+            friends.isEmpty() ? com.claudemod.entity.life.Decide.Option.out("wait for it alone", "it is alone already") : com.claudemod.entity.life.Decide.Option.of("wait for it alone", lone, "the fight with it alone, after a wait till none is within 16 of it"),
+            com.claudemod.entity.life.Decide.Option.of("leave them", worth, "what they are worth to get again"));
+    }
+    private double recoverHp, aheadHp; private java.util.UUID aheadFoe; // (aheadFoe, aheadHp: the fight his walk goes to, recover.fight's, and its HP of hits)
+    /** The HP of hits priced for the fight his walk goes to (recover.fight's GoTo then Attack) while that fight is still his; 0 when none. His drops on the way keep it on top of their own margin (Leaps.margin): stage 2826 on the walk fix came down 12 HP of planned drops "keeps 6" and fought the piglin at 13, 20 -> 3. */
+    public double fightAheadHp() {
+        if (aheadFoe == null) return 0;
+        java.util.UUID f = aheadFoe; boolean on = g.currentTask instanceof Task.Attack a && a.target().equals(f) || g.tasks.stream().anyMatch(x -> x instanceof Task.Attack a && a.target().equals(f));
+        if (!on) { aheadFoe = null; return 0; } return aheadHp;
     }
     public String fleeOddsForTest(net.minecraft.world.entity.Entity foe) { boolean r = shouldFlee(foe, true); return (r ? "run" : "fight") + " | " + fightOdds + " | fight " + Math.round(pricedFightS) + " run " + Math.round(pricedRunS); } // (tests: the fight-or-run price on this foe)
     private boolean fleePriced(net.minecraft.world.entity.Entity foe, java.util.List<net.minecraft.world.entity.Mob> crowd, boolean underground, boolean say) {
@@ -7228,7 +7249,7 @@ public class WorkGoal extends Goal {
                     default -> { es = run; said = null; } // (the run and a back-off: the run's own price)
                 }
                 escS[i] = es; if (said != null) { escOpts.add(es >= Double.MAX_VALUE / 8 ? com.claudemod.entity.life.Decide.Option.out(escName(e), said) : com.claudemod.entity.life.Decide.Option.of(escName(e), es, said)); runBest = Math.min(runBest, es); } } }
-        pricedReachable = unreachable == null; pricedFightN = them.size(); pricedFightS = fightNow + (pile ? w("recovery.fight_s", 600) : 0); pricedRunS = runBest; pricedFightT = t; pricedLaterS = later; // (the cornered choice reads them)
+        pricedReachable = unreachable == null; pricedFightN = them.size(); pricedFightS = fightNow + (pile ? w("recovery.fight_s", 600) : 0); pricedRunS = runBest; pricedFightT = t; pricedLaterS = later; pricedFightHp = hp; // (the cornered choice reads them)
         String what = them.size() == 1 ? them.get(0).getType().getDescription().getString() : them.size() + " on him";
         String unpriced = ""; if (say) for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && shoots(m) && !them.contains(m) && g.hasLineOfSight(m))) unpriced += (unpriced.isEmpty() ? "" : ", ") + m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + " off (" + (m.getTarget() == g ? "on him" : m.getTarget() == null ? "no target" : "on " + m.getTarget().getType().getDescription().getString()) + ")"; // (a shooter with a line on him left out of the price: World 17 09:11, 09:41; the log first, the cause unproven)
         String countedNow = them.stream().map(m -> m.getType().getDescription().getString() + " " + (int) m.distanceTo(g) + (g.hasLineOfSight(m) ? "" : " unseen") + (m == foe ? " (asked for)" : "")).collect(java.util.stream.Collectors.joining(", ")) + (noWayLeft > 0 ? "; " + noWayLeft + " more after him with no way to him, left out" : ""); noWayLeft = 0; // (the set priced, on the decision line too: two prices 2 ticks apart counted 2 then 3, fight then break-off, live 05:42:11 and 05:58:57 11-11, D2D reviews 90/36, and which mob came in and why was never logged)
@@ -7369,7 +7390,8 @@ public class WorkGoal extends Goal {
 
     /** Swings to kill it with the best weapon he carries (the one he'll be holding once the fight starts). */
     private int hitsToKill(net.minecraft.world.entity.LivingEntity mob) {
-        return (int) Math.ceil(mob.getHealth() / weaponDamage(bestWeapon(g))); // (the one equipWeapon holds; bare hands 1)
+        float through = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(mob, (float) weaponDamage(bestWeapon(g)), g.damageSources().mobAttack(g), mob.getArmorValue(), (float) mob.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS)); // (the one equipWeapon holds, bare hands 1; through its armor and toughness as vanilla's hurt takes it: a piglin in his diamond set read "1.4 s to kill" and hit him 20 -> 3, stage 2826)
+        return (int) Math.ceil(mob.getHealth() / Math.max(0.1f, through));
     }
 
     /** What a swing with this does: the attack-damage modifiers only (compute() would lump attack speed in and call a stone sword a 2.6). */
@@ -7435,12 +7457,12 @@ public class WorkGoal extends Goal {
     private double rateFor(net.minecraft.world.entity.LivingEntity m, double rate) { if (!armed() || !com.claudemod.director.MobCard.modded(m) || com.claudemod.director.MobCard.of(m) == null) return rate; var c = com.claudemod.director.MobCard.of(m); double f = Math.min(1, w("fight.knockback_hits_factor", 0.35) * Math.max(1, c.pace() / w("fight.knockback_ref_bps", 3.4))); f += (1 - f) * Math.max(0, Math.min(1, c.kbRes())); var off = g.getItemBySlot(EquipmentSlot.OFFHAND); boolean sh = off.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK) && !g.getCooldowns().isOnCooldown(off.getItem()); return w("fight.mob_hits_per_s", 0.8) * f * (sh ? w("fight.shield_melee_factor", 0.3) : 1); } /* (a shield up between his swings takes its hits: rr-audit 05:54 and 05:56 12-20, a stone sword and a shield against a Glacon, 11 of its hits on the shield and none on him in two fights; 0.3 to leave room for the ones that come round it) */ // (3.4: a zombie's run, mobPace at 1.2)
     /** The fight's terms per foe as the price read them, for its log line (the user 12-20: "weigh his options accordingly (health, speed, attack damage, attack type)"): its health over his damage a second with the weapon he'd use (time to kill), its hit through his armor at its rate (damage a second on him), its pace against his sprint (can he get away). Up to 3 foes; a creeper's blast and a witch's throws are priced apart and left out here. */
     private String fightTerms(java.util.List<? extends net.minecraft.world.entity.LivingEntity> them, double swing, double rate) {
-        double dps = Math.max(1, weaponDamage(bestWeapon(g))) / Math.max(0.05, swing); StringBuilder sb = new StringBuilder(); int n = 0;
+        StringBuilder sb = new StringBuilder(); int n = 0; // (its time to kill as the price counts it, through its armor: "16 HP / his 11.7 a second = 1.4 s" for a piglin in his diamond set, stage 2826)
         for (var m : them) { if (m instanceof net.minecraft.world.entity.monster.Creeper || m instanceof net.minecraft.world.entity.monster.Witch) continue; if (n++ >= 3) break;
             boolean sh = shoots(m); double r = sh ? shotRate(m, "fight.arrow_shots_per_s", 0.33, "fight.arrow_landed_per_shot", 0.59) : rateFor(m, rate), hit = mobHit(m);
             double rec = sh || m instanceof net.minecraft.world.entity.monster.Witch ? Double.NaN : com.claudemod.entity.life.CombatLog.hitsPerSwing(g, net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath(), g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD)); // (the rate the price took: his record of its kind once he has one (fleePriced's rec), else the default; rr-audit 17:25-17:31 12-20 read "x 0.80/s" over a price on his record's 0.38 a swing)
             String by = Double.isNaN(rec) ? String.format(java.util.Locale.ROOT, "x %.2f/s = %.1f HP/s", r, hit * r) : String.format(java.util.Locale.ROOT, "x %.2f a swing of his (his record) = %.1f HP a swing", rec, hit * rec);
-            sb.append(sb.length() == 0 ? "; terms: " : "; ").append(String.format(java.util.Locale.ROOT, "%s %.0f HP / his %.1f a second = %.1f s to kill, its %.1f a %s through his armor %s, runs %.1f b/s to his %.1f", m.getType().getDescription().getString(), m.getHealth(), dps, m.getHealth() / dps, hit, sh ? "shot" : "hit", by, mobPace(m, 1.2), com.claudemod.entity.life.Decide.sprint())); }
+            sb.append(sb.length() == 0 ? "; terms: " : "; ").append(String.format(java.util.Locale.ROOT, "%s %.0f HP, armor %d: %d swing(s) of his through it = %.1f s to kill, its %.1f a %s through his armor %s, runs %.1f b/s to his %.1f", m.getType().getDescription().getString(), m.getHealth(), m.getArmorValue(), hitsToKill(m), hitsToKill(m) * swing, hit, sh ? "shot" : "hit", by, mobPace(m, 1.2), com.claudemod.entity.life.Decide.sprint())); }
         return sb.toString();
     }
     /** A shooter's shots that land on him a second: a mod's at its own rate (his record of its shots at him, else its ranged goal's interval off its card) and its own landing share once he has seen enough; a vanilla one at the weights given (a skeleton's, fight or run). A Frost priced "x 0.19/s", a skeleton's, put two fireballs in him in 2 s from 17 off, 15 -> 7, rr-audit 17:55 12-20; stage 2819. */

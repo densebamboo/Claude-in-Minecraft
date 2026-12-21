@@ -79,8 +79,8 @@ public final class Leaps {
     /** His health with absorption. */
     public static float health(ClaudeEntity g) { return g.getHealth() + g.getAbsorptionAmount(); }
 
-    /** The HP he keeps after a drop: 6, +4 with a hostile about (seen, or within 8), +2 with no food on him. */
-    public static float margin(ClaudeEntity g) { return 6 + (hostileAbout(g) ? 4 : 0) + (foodOnHim(g) ? 0 : 2); }
+    /** The HP he keeps after a drop: 6, +4 with a hostile about (seen, or within 8), +2 with no food on him, + the HP of hits priced for the fight his walk goes to (WorkGoal.fightAheadHp; stage 2826). */
+    public static float margin(ClaudeEntity g) { return 6 + (hostileAbout(g) ? 4 : 0) + (foodOnHim(g) ? 0 : 2) + (float) g.work.fightAheadHp(); }
     /** What an HP lost is worth, as a multiple: the seconds it takes to come back (Food.sPerHp: his food, his saturation, what he carries) over leaps.hp_s_ref (a fed HP's 4 s), never under 1: about 1 fed or with food on him, ~15 at hunger 6 with nothing to eat (no regen under 18: food.no_food_hp_s). Day to Day 16:16 11-05: a 9-block drop at hunger 6, 20 -> 14 for good. */
     /** Times 1 + leaps.hp_price_per_threat for each threat he knows of within 24, up to 6, that weight raised by the armor he lacks (review 178, World 17 20:50: six falls of 1-6 HP in 21 s, ungeared in the Nether with piglins heard, priced as if alone). Every number on Weights. */
     public static double hpPrice(ClaudeEntity g) {
@@ -111,7 +111,7 @@ public final class Leaps {
         return them.size() + " hostiles by the landing (" + them.stream().map(m -> m.getType().getDescription().getString() + " " + (int) m.position().distanceTo(c)).collect(java.util.stream.Collectors.joining(", ")) + "), " + (creeper ? "a creeper by it" : "armor " + g.getArmorValue() + ", health " + (int) g.getHealth()) + ": " + AMONG;
     }
     public static final String AMONG = "a drop is one way, I'd come down among them";
-    public static String marginWhy(ClaudeEntity g) { return "keep " + (int) margin(g) + (hostileAbout(g) ? ", a hostile about" : "") + (foodOnHim(g) ? "" : ", no food on me"); }
+    public static String marginWhy(ClaudeEntity g) { double ah = g.work.fightAheadHp(); return "keep " + (int) margin(g) + (hostileAbout(g) ? ", a hostile about" : "") + (foodOnHim(g) ? "" : ", no food on me") + (ah > 0 ? String.format(", ~%.0f HP for the fight at the end", ah) : ""); }
     static boolean foodOnHim(ClaudeEntity g) { return g.inventory.count(s -> s.has(net.minecraft.core.component.DataComponents.FOOD)) > 0; }
     /** A melee mob after him within w("leap.melee_r",3.5), named with its distance; null when none. */
     public static String meleeOn(ClaudeEntity g) {

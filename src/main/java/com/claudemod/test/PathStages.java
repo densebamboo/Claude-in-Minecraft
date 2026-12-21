@@ -76,6 +76,7 @@ final class PathStages {
             case 2780: return st2780(stage, t, c, h, level, mock);
             case 2789: return st2789(stage, t, c, h, level, mock);
             case 2790: return st2790(stage, t, c, h, level, mock);
+            case 2799: return st2799(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1874,6 +1875,39 @@ final class PathStages {
     /** His record of the bluet dropped (the stage's leftovers), on a build that keeps one; by name, so the stage builds on main too. */
     private static void forgetBluet(ClaudeEntity c) { try { Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("forgetForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, Blocks.AZURE_BLUET); } catch (ReflectiveOperationException e) { /* no record on this build */ } }
     private static String recBluet(ClaudeEntity c) { try { return "his record of it: " + Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("recordForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, Blocks.AZURE_BLUET); } catch (ReflectiveOperationException e) { return "no record on this build"; } }
+    private static int s2799Built = -1, s2799T = -1; private static boolean s2799Fire; private static float s2799Low = 20;
+    /** Stage 2799 (rehearsal s1-c976322f run 1, 00:43:36-00:43:55 at pile B, wip/reh-s1-c976322f-1.log): the Pickup's walk to his diamond boots at 105, 35, 73, 3 off, took the plain route 104, 36, 71 -> 104, 36, 72 -> 105, 35, 73; 104, 36, 72 stands over a fire at 104, 35, 72, and his body refused that step at the lip ("2 down, the planner turns it down: 1 down onto fire") 8 times, "stall ... doing Pickup" 5 times, nav moving the whole while: the plain route never heard the refusal and every re-path handed back the same step. 17 s, and B despawned with the boots 1 off him. The save's Nether (w21_pileb) holds those cells: the fortress wall east of him, drops to lava north and west, the fire south. Pass: the boots in hand, never alight, at a player's pace (the step refused once, then round it or a block put over the fire). */
+    static boolean st2799(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(104, 36, 71), boots = new BlockPos(105, 35, 73);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2799Built = -1; s2799T = -1; s2799Fire = false; s2799Low = 20; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2799Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2799Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) m.discard();
+        if (t[0] == s2799Built + 10) {
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, mock[0].getX(), mock[0].getY() + 60, mock[0].getZ(), 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(16))) e.discard();
+            c.teleportTo(nl, me.getX() + 0.46, me.getY(), me.getZ() + 0.62, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            for (var it : new ItemStack[] {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 43), new ItemStack(Items.COBBLED_DEEPSLATE, 25), new ItemStack(Items.NETHERRACK, 8), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.BOW), new ItemStack(Items.ARROW)}) c.getInventory().add(it); /* (his pack at 00:43:45) */
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire();
+            var it = new net.minecraft.world.entity.item.ItemEntity(nl, boots.getX() + 0.5, boots.getY(), boots.getZ() + 0.5, new ItemStack(Items.DIAMOND_BOOTS)); it.setDeltaMovement(0, 0, 0); it.setNoPickUpDelay(); nl.addFreshEntity(it); return true; }
+        if (t[0] == s2799Built + 20) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Pickup(400)); s2799T = t[0]; return true; }
+        if (s2799T < 0) return true;
+        if (c.isOnFire()) s2799Fire = true; s2799Low = Math.min(s2799Low, c.getHealth());
+        boolean got = c.getInventory().countItem(Items.DIAMOND_BOOTS) > 0 || c.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET).is(Items.DIAMOND_BOOTS); int took = t[0] - s2799T;
+        if (got || s2799Fire || !c.isAlive() || c.getY() < 33 || took >= 20 * 25) {
+            String how = String.format("the boots 1 off him over the fire's lip: %s after %.1f s, him at %.2f, %.2f, %.2f%s, lowest %.1f HP; his body's last refusal: %s", got ? "got" : "not got", took / 20.0, c.getX(), c.getY(), c.getZ(), s2799Fire ? ", set alight" : "", s2799Low, com.claudemod.entity.body.Controls.refusedLately(c, took + 20) ? com.claudemod.entity.body.Controls.refusedWhy(c) : "none");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY); c.clearFire(); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(me).inflate(16))) e.discard();
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); } c.fallDistance = 0; c.setHealth(20);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(!s2799Fire && s2799Low >= 18, "into the fire for the boots: " + how);
+            check(got, "the boots not got in 25 s: " + how);
+            check(took <= 20 * 8, "slower than a player for boots 1 off him past a fire: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
     private static int s2770T = -1; private static double s2770Best = 99; private static float s2770Low = 20; private static boolean s2770Fire; private static String s2770Plan = "";
     /** Stage 2770 (rehearsal s1-17cebccb run 1, 5:49:48-5:50:17 in the Nether, pile B lost: the planner's way to B walked him 3 down off his bridge's lip at 92, 35, 56 onto a nylium strip at 93, 32, 56 in the lava sea, lava beside the landing at its floor; the walker's lip guard turned the same step down ("3 down onto lava: lava beside where he'd land") every 2 s, the re-plan handed back the same one-walk way, 20 s at the lip). The cells from the save after the run, x 84-100, y 29-38, z 50-62, his bridge in it; him at 92.49, 35.00, 56.50 on its last block as live, his queue as live: on along the strip to 97, 33, 56. One answer for the walk off (planner, lip guard, Leaps) and a step his body refuses never planned again. */
     static boolean st2770(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

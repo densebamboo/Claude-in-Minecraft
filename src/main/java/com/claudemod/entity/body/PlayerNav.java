@@ -94,7 +94,17 @@ public final class PlayerNav {
     /** Seconds as the plain route's malus (blocks at a sprint), -1 (never) when the HP alone would kill him; 400 at most, a dear cell, never a search's end. */
     private float malus(double s, double hp) { return hp > 0 && hp >= p.getHealth() ? -1f : (float) Math.min(400, s * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6)); }
     /** Vanilla's walk types, and a cell they call plain ground that hurts on contact by his own reads (a damaging kind's class under a mod's name, his record): DAMAGE_OTHER, priced by his health as the game's own are (ContactHarm). */
+    private int refusedSaid = -1000;
     private final class HarmTyped extends net.minecraft.world.level.pathfinder.WalkNodeEvaluator {
+        /** The steps his body refused lately left out (Controls.refusedStepWhy, 30 s), as ActionPath leaves them: the plain route heard no refusal and handed the pickup the same step off the lip over a fire 8 times, 17 s, and pile B was lost with the boots 1 off him (rehearsal s1-c976322f 00:43:38-55, stage 2799). */
+        @Override public int getNeighbors(net.minecraft.world.level.pathfinder.Node[] out, net.minecraft.world.level.pathfinder.Node node) {
+            int n = super.getNeighbors(out, node);
+            var from = Controls.refusedFrom(p, 20 * 30); if (from == null || !from.contains(BlockPos.asLong(node.x, node.y, node.z))) return n;
+            BlockPos a = new BlockPos(node.x, node.y, node.z); int k = 0;
+            for (int i = 0; i < n; i++) { var b = out[i]; String no = Controls.refusedStepWhy(p, a, new BlockPos(b.x, b.y, b.z), 20 * 30); if (no == null) { out[k++] = b; continue; }
+                if (p.tickCount - refusedSaid > 100) { refusedSaid = p.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the plain route leaves out the step {} -> {}, {}, {}: his body refused it ({}) (PlayerNav.createPath)", a.toShortString(), b.x, b.y, b.z, no); } }
+            return k;
+        }
         @Override public PathType getPathType(net.minecraft.world.level.pathfinder.PathfindingContext c, int x, int y, int z) {
             PathType t = super.getPathType(c, x, y, z);
             if (t != PathType.OPEN && t != PathType.WALKABLE) return t;

@@ -79,6 +79,7 @@ final class PathStages {
             case 2799: return st2799(stage, t, c, h, level, mock);
             case 2830: return st2830(stage, t, c, h, level, mock);
             case 2831: return st2831(stage, t, c, h, level, mock);
+            case 2833: return st2833(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1976,6 +1977,39 @@ final class PathStages {
             check(s2831Out >= 0, "never out of the lava: " + how);
             check(s2831Out - s2831T <= 20 * 5, "slower than a player out of a pool: " + how);
             check(s2831Low > 0, "dead in the pool: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    private static int s2833Built = -1, s2833T = -1; private static double s2833Low = 99; private static java.util.UUID s2833Pg;
+    /** Stage 2833 (the helper's 2832 run, wip/keep-2832-616c03c3+wt-d2dred-8.log 05:42:15, B's area of the save's Nether, w21_pileb): fighting a piglin north of him at 109, 37, 73 on the 1-wide ledge at x 109, his fight's step back set the move goal 108.26, 37.00, 77.24 with no path; his last tick on the ground was at 108.704, 37.00, 75.700, his box held by 0.004 of the ledge's block 109, 36, 75 and over the shaft at 108, 32..37, 75, lava at its foot; the line's next cell 108, 37, 76 is rock, so the lip guard skipped it, and the edge guard asked for a path node: "next node none", off the ledge, into the lava. The same tick replayed: that move goal set every tick for 2 s, a piglin standing north. Pass: never down the shaft, alive. */
+    static boolean st2833(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2833Built = -1; s2833T = -1; s2833Low = 99; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2833Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2833Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101), m -> !(m instanceof net.minecraft.world.entity.monster.piglin.Piglin))) m.discard();
+        if (t[0] == s2833Built + 10) {
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, mock[0].getX(), mock[0].getY() + 60, mock[0].getZ(), 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(100, 30, 65, 118, 45, 85))) e.discard();
+            for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.COOKED_PORKCHOP, 16)}) c.getInventory().add(it);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setHealth(18); c.getFoodData().setFoodLevel(20); c.clearFire();
+            var pg = new net.minecraft.world.entity.monster.piglin.Piglin(net.minecraft.world.entity.EntityType.PIGLIN, nl); pg.moveTo(109.2, 37, 74.0, 180f, 0f); pg.setNoAi(true); pg.setImmuneToZombification(true); pg.setPersistenceRequired(); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD)); pg.setHealth(pg.getMaxHealth()); nl.addFreshEntity(pg); s2833Pg = pg.getUUID(); /* (the piglin north-east of him on the ledge, a sword in hand, standing: his step back away from it is the live one) */
+            c.teleportTo(nl, 108.704, 37.0, 75.700, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); c.getNavigation().stop(); return true; }
+        if (t[0] < s2833Built + 14) return true;
+        if (s2833T < 0) s2833T = t[0];
+        int took = t[0] - s2833T; s2833Low = Math.min(s2833Low, c.getY());
+        if (took == 0) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.Attack(s2833Pg, 200)); c.resetAttackStrengthTicker(); } /* (the fight as live: his swing's charge spent, so doAttack's hit-and-step-back sets its move goal away from the piglin, 1.6 out: 108.25, 77.23 from 108.704, 75.70, no path) */
+        var pgE = nl.getEntity(s2833Pg); boolean pgDead = pgE == null || !pgE.isAlive();
+        if (c.getY() < 35 || c.isInLava() || !c.isAlive() || took >= 60) {
+            String how = String.format("the step back off the ledge's edge over the shaft at 108, 75: him at %.2f, %.2f, %.2f after %.1f s, lowest y %.2f%s; his body's last refusal: %s", c.getX(), c.getY(), c.getZ(), took / 20.0, s2833Low, c.isInLava() ? ", in lava" : "", com.claudemod.entity.body.Controls.refusedLately(c, took + 20) ? com.claudemod.entity.body.Controls.refusedWhy(c) : "none");
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.clearFire(); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c);
+            for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(100, 30, 65, 118, 45, 85))) e.discard();
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); } c.fallDistance = 0; c.setHealth(20);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(s2833Low >= 36.5, "down the shaft beside the step back's line: " + how);
+            check(pgDead, "the piglin still up after 3 s: frozen on the edge, not fighting: " + how);
             pass(stage, t, how); return true; }
         return true;
     }

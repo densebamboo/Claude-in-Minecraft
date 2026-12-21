@@ -8,7 +8,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Stages 2900-2909 (playing alone with nobody on: the rr-audit overnight side session, 12-20): their own class, ClaudeBodyTest's constant pool is full. */
+/** Stages 2900-2919 (playing alone with nobody on: the rr-audit overnight side session, 12-20): their own class, ClaudeBodyTest's constant pool is full. */
 final class AloneStages {
     private AloneStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -20,6 +20,7 @@ final class AloneStages {
             case 2905: case 2906: case 2907: return stCamp(stage, t, c, h, level, mock);
             case 2908: return st2908(stage, t, c, h, level, mock);
             case 2909: return st2909(stage, t, c, h, level, mock);
+            case 2910: return st2910(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -362,6 +363,60 @@ final class AloneStages {
         ClaudeBodyTest.check(there && s2909Beside == 0, "at 2 HP with nothing to eat his walk went beside the fire (or never got there): " + a + " | " + b);
         ClaudeBodyTest.pass(stage, t, a + " | " + b); return true;
     }
+    /**
+     * Stage 2910 (rr-audit 20:56 12-20, the new world: he spawned in a village pocket he couldn't leave, a village bed 13 off past its stairs). At dusk
+     * ClaudeLife.sleepIfNight walked at "his bed at 44, 70, 232" with no way there; the sleep skill said "no bed to sleep in: none I know of"; then the skill's
+     * night hold queued the shelter, whose shelterHome queued "to bed at 44, 70, 232" again, the two taking turns three times a second. Here his own bed stands
+     * 10 off in a bedrock box with no way in, at night, none in his pack. Phase 1, the night rule: the bed is out of his reach, never walked at. Phase 2, the
+     * sleep skill: one answer, the night where he is, never "to bed at" the boxed bed and no round of sleep and shelter. And a free bed 8 off in a shut room
+     * he has never seen into is no bed he knows of: freeBedNear never picks it (main's findAll took any bed in 32, walls or not).
+     */
+    private static BlockPos o2910; private static int s2910T0, s2910Ph; private static BlockPos s2910Bed;
+    private static boolean st2910(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61600, 80, 47000), head = o.offset(10, 0, 0), foot = o.offset(9, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { tapOn(); ClaudeBodyTest.scenarioReset(c); o2910 = null; s2910Ph = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+        if (t[0] == 10) { field(level, o, -10, 20, -10, 10); ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.lastStep = null; c.attempts.clear(); c.pillarBlocks.clear(); c.work.forgetFight(); return true; }
+        if (t[0] < 30) return true;
+        if (o2910 == null) { o2910 = o; s2910Ph = 1;
+            for (BlockPos q : BlockPos.betweenClosed(foot.offset(-2, -1, -2), head.offset(2, 2, 2))) { boolean in = q.getX() >= foot.getX() - 1 && q.getX() <= head.getX() + 1 && q.getZ() >= foot.getZ() - 1 && q.getZ() <= head.getZ() + 1 && q.getY() >= o.getY() && q.getY() <= o.getY() + 1;
+                level.setBlock(q, in ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 2 | 16); } // (a bedrock box: walls, floor and roof he can't dig, room inside for the bed and its air over it)
+            var bs = net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST);
+            level.setBlock(foot, bs.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16);
+            level.setBlock(head, bs.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16);
+            s2910Bed = head.immutable(); c.myStations.add(s2910Bed); // his own bed, known (where he set it down), its box shut
+            BlockPos hf = o.offset(0, 0, 8), hh = o.offset(1, 0, 8); // a free bed 8 off in a shut stone room he has never seen into: not his to know of
+            for (BlockPos q : BlockPos.betweenClosed(hf.offset(-1, -1, -1), hh.offset(1, 2, 1))) { boolean in = q.equals(hf) || q.equals(hh) || q.equals(hf.above()) || q.equals(hh.above()); level.setBlock(q, in ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16); }
+            level.setBlock(hf, bs.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 2 | 16); level.setBlock(hh, bs.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2 | 16); s2910Hidden = hh.immutable();
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.attempts.clear();
+            c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_SWORD)); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 16));
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); level.setDayTime(13000);
+            com.claudemod.director.ClaudeLife.bedsSeen(c).clear(); BlockPos fb = com.claudemod.director.ClaudeLife.freeBedNear(c, level, 32); s2910Pick = fb == null ? "none" : fb.toShortString() + (s2910Hidden.equals(fb) ? " (the unseen room's)" : ""); // (a bed he never saw is no bed he knows of)
+            said.clear(); s2910T0 = t[0]; return true; }
+        double s = (t[0] - s2910T0) / 20.0;
+        boolean walkAt = c.currentTask instanceof com.claudemod.entity.life.Task.GoTo g0 && g0.pos().distSqr(s2910Bed) <= 3 * 3 || c.tasks.stream().anyMatch(x -> x instanceof com.claudemod.entity.life.Task.GoTo g1 && g1.pos().distSqr(s2910Bed) <= 3 * 3);
+        long walked = count(m -> m.startsWith("[Claude life] night: walking to his bed") || m.startsWith("[Claude life] night: back to his bed")) + (walkAt ? 1 : 0);
+        if (s2910Ph == 1) {
+            if (walked == 0 && s < 12) return true;
+            String one = String.format("phase 1 (the night rule, %.1f s): %d walk(s) at the boxed bed, out of reach: %s", s, walked, first(m -> m.contains("is out of his reach")));
+            s2910A = one; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getNavigation().stop(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("sleep", "", 1)); s2910Ph = 2; s2910T0 = t[0]; said.clear(); return true; }
+        long toBed = count(m -> m.contains("to bed at " + s2910Bed.toShortString()) || m.contains("to bed at " + s2910Hidden.toShortString())), rounds = count(m -> m.startsWith("[Claude skill] sleep -> ")), hold = count(m -> m.contains("the night where he is") || m.contains("no bed I can reach before dark"));
+        if (s < 10 && toBed == 0 && walked == 0) return true;
+        String two = String.format("freeBedNear with no bed seen: " + s2910Pick + "; phase 2 (the sleep skill, %.1f s): %d \"to bed at\" the boxed bed, %d walk(s) at it, %d sleep result(s), the night hold said %d time(s): %s | %s", s, toBed, walked, rounds, hold, first(m -> m.startsWith("[Claude skill] sleep -> ")), first(m -> m.contains("the night where he is")));
+        String one = s2910A; s2910A = null;
+        c.myStations.remove(s2910Bed); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.attempts.clear(); c.work.forgetFight(); level.setDayTime(6000);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-10, -1, -10), o.offset(20, 6, 10))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level); o2910 = null;
+        ClaudeBodyTest.check(!s2910Pick.contains("unseen room"), "freeBedNear picked a bed behind walls he never saw (" + s2910Pick + "): " + one + " | " + two);
+        ClaudeBodyTest.check(one != null && one.contains(": 0 walk(s)"), "the night rule walked at a bed he can't reach: " + one + " | " + two);
+        ClaudeBodyTest.check(toBed == 0 && walked == 0 && rounds <= 2, "the sleep skill and shelterHome took turns over the boxed bed: " + one + " | " + two);
+        ClaudeBodyTest.pass(stage, t, one + " | " + two); return true;
+    }
+    private static String s2910A, s2910Pick = "-"; private static BlockPos s2910Hidden;
+
     private static boolean inCover(ClaudeEntity c) { String st = c.work.coverChoiceStands(); return st != null && st.startsWith("in his cover"); }
     private static void set(ClaudeEntity c, String f, Object v) { try { var fl = c.work.getClass().getDeclaredField(f); fl.setAccessible(true); fl.set(c.work, v); } catch (Exception e) { ClaudeBodyTest.check(false, "setup: WorkGoal." + f + " not set (" + e + ")"); } }
 

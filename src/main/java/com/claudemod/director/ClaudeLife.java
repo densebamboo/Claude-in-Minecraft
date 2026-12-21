@@ -329,6 +329,8 @@ public final class ClaudeLife {
                 break; } }
         if (g.tickCount % 100 == 85 && g.getRespawnPosition() == null) { // a bed of his standing somewhere and no spawn point set: that bed is it (two respawns into the spawn mobs in 12 s)
             for (BlockPos p : g.myStations) if (((ServerLevel) g.level()).isLoaded(p) && ((ServerLevel) g.level()).getBlockState(p).is(BlockTags.BEDS) && p.distSqr(g.blockPosition()) <= 24 * 24 && g.skillQueue.isEmpty()) { // (when he's by it with nothing on: a 90-block climb from the bottom of his mine to click it, then back down, was a loop)
+                { BlockPos hdC = bedHeadOf((ServerLevel) g.level(), p); String noC = hdC == null ? null : bedReachNo(g, (ServerLevel) g.level(), hdC, null); // (the one reach judgement: no walk to click a bed he can't get to, every 5 s, stage 2910)
+                  if (noC != null) { nookSay(g, "spawnbed" + p.asLong(), "[Claude life] his bed at " + p.toShortString() + " isn't his spawn point yet, and it's out of his reach (" + bedReachSaid(noC) + "): no walk to click it (ClaudeLife)"); break; } }
                 try { if (g.tasks.isEmpty() && !g.busy) { g.tasks.add(new Task.GoTo(p, 2)); g.tasks.add(new Task.UseDoor(p.immutable(), true)); ClaudeMod.LOGGER.info("[Claude life] his bed at {} isn't his spawn point yet: going to click it", p.toShortString()); } } catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude life] couldn't set the spawn point: {}", e.toString()); }
                 break;
             }
@@ -979,6 +981,8 @@ public final class ClaudeLife {
         com.claudemod.entity.life.TripPlan.Leg bedLeg = null; String dim1 = com.claudemod.entity.life.PortalMap.dim(level);
         if (night1) for (BlockPos p : knownBeds(g, level)) { var lg = com.claudemod.entity.life.TripPlan.leg(g, dim1, g.blockPosition(), dim1, p); if (lg != null && (bedLeg == null || lg.s() < bedLeg.s())) { bedLeg = lg; bed = p; } } // (the bed he knows, his spawn or his base's, wherever it is: he knows where it is and how long the walk takes, as any trip; 54 off by his mine read as no bed at all past the 48 a look takes, rehearsal s1-6d7f 12:29:58 at 365, 63, -244; stage 2741)
         double toDawn0 = (23460 - tod1) / 20.0;
+        if (bed != null && bedHeadOf(level, bed) instanceof BlockPos hdS) { String noS = bedReachNo(g, level, hdS, null); // (the sleep skill's own reach judgement: never "to bed at" one it won't walk to)
+            if (noS != null) { nookSay(g, "shelterbed" + bed.asLong(), "[Claude life] the night: the bed at " + bed.toShortString() + " is out of his reach (" + bedReachSaid(noS) + "): not tonight's bed (ClaudeLife.shelterHome)"); bed = null; bedLeg = null; } }
         if (bed == null) { BlockPos in = g.house != null && tod1 >= 12542 && tod1 < 23460 ? g.work.houseNight(level) : null; if (in == null) return null; // (no bed: his house, if he's in his yard and gets in by his door)
             g.tasks.add(new Task.GoTo(in, 0.5)); g.tasks.add(new Task.Wait((int) Math.max(20, 20 * toDawn0), false)); return "into my house for the night: in by my door to " + in.toShortString() + ", held till first light (~" + Math.round(toDawn0) + " s), not a hole in my yard"; }
         double toDawn = (23460 - tod1) / 20.0, walk0 = bedLeg != null ? bedLeg.s() : routeDist(g, g.blockPosition(), bed) / com.claudemod.entity.life.Decide.sprint(), bedS0 = walk0 + nightOutS(g, level, bed, walk0, false, false, false) + com.claudemod.entity.life.Weights.w("night.sleep_s", 5); var br = com.claudemod.entity.life.Decide.walkRisk(g, level, bed, walk0, com.claudemod.entity.life.Weights.w("night.sleep_s", 5)); double bedS = bedS0 + br.mobs() + Math.max(0, br.env() - (bedS0 - walk0 - com.claudemod.entity.life.Weights.w("night.sleep_s", 5))); // (the known mobs by the way and by the bed, and a dark cave the night price passes: Decide.walkRisk; stage 2784) // (the walk there through the dark at night.out's own price, his gear in it, the bed's light passing nothing of the way: walkS's bare hits picked a bed 100 off over the land with the run's own walk just priced at ~104 HP (rehearsal s1-d8eb6565-1, stage 2775))
@@ -987,9 +991,13 @@ public final class ClaudeLife {
         if (pk == null || !pk.name().startsWith("sleep")) return null;
         g.skillQueue.addFirst(new Skills.Step("sleep", "", 1)); return "to bed at " + bed.toShortString() + ": the night slept away, not waited out in a hole";
     }
+    /** A free bed within r he knows of (seen, now or before: bedsSeen, as the sleep skill reads; never one behind a wall he never saw, the user's no-sensing-through-walls rule), nearest first, by bedNoGo. */
     public static BlockPos freeBedNear(ClaudeEntity g, ServerLevel level, int r) {
         ServerPlayer o = g.getTarget() instanceof ServerPlayer sp ? sp : null;
-        for (BlockPos p : findAll(level, g.blockPosition(), r, b -> b.is(BlockTags.BEDS) && b.hasProperty(net.minecraft.world.level.block.BedBlock.PART) && b.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD, 12)) { // (taken ones too: bedNoGo says which a villager is in, his click wakes it)
+        noteBeds(g, level); // (what he sees from here goes on his record first)
+        List<BlockPos> known = new ArrayList<>(); for (BlockPos q : bedsSeen(g)) if (level.isLoaded(q) && q.distSqr(g.blockPosition()) <= (long) r * r && bedHeadOf(level, q) instanceof BlockPos hq && !known.contains(hq)) known.add(hq); // (rr-audit 20:56 12-20: findAll took a village bed 13 off past walls he'd never seen through, and the night rule walked at it)
+        known.sort(Comparator.comparingDouble(p -> p.distSqr(g.blockPosition())));
+        for (BlockPos p : known) { // (taken ones too: bedNoGo says which a villager is in, his click wakes it)
             if (o != null && PlayerProfile.placedBy(o).contains(p) || Math.abs(p.getY() - g.getBlockY()) > 8) continue; // (theirs; or far above or below him)
             String no = bedNoGo(g, level, p); // the one judgement the night rule and the sleep skill use too (live 15:55: this found the bed sleepIfNight had refused for lava 3 off, and the sundown rule sent him to sleep on it)
             if (no != null) { nookSay(g, "bedno" + p.asLong(), "[Claude life] the bed at " + p.toShortString() + " is no bed for him tonight: " + no + " (ClaudeLife.freeBedNear)"); continue; }
@@ -1055,6 +1063,25 @@ public final class ClaudeLife {
     public static java.util.ArrayDeque<BlockPos> bedsSeen(ClaudeEntity g) { if (bedsSeen == null) bedsSeen = new java.util.HashMap<>(); return bedsSeen.computeIfAbsent(g.getUUID(), k -> new java.util.ArrayDeque<>()); }
     private static java.util.Map<BlockPos, BlockPos> bedMissedFrom; // a bed the walk didn't reach -> where he stood when it fell short (that bed is out while he's still about there)
     private static java.util.Map<BlockPos, BlockPos> bedMissedFrom() { if (bedMissedFrom == null) bedMissedFrom = new java.util.HashMap<>(); if (bedMissedFrom.size() > 64) bedMissedFrom.clear(); return bedMissedFrom; }
+    private static java.util.Map<BlockPos, long[]> bedNoWay; // a bed with no way to it on foot -> {when, where he stood}: a minute's memory while he's still about there (the night rule looks every 5 s; bedWalk is a whole ActionPath search)
+    /**
+     * The one reach judgement of a bed for tonight: the sleep skill asks it of every bed, the night rule of its bed before it walks there, shelterHome of the bed it
+     * prices (rr-audit 20:56 12-20: a village bed 13 off past the stairs of the pocket he spawned in; sleepIfNight walked at it with no way there, the sleep skill
+     * knew none, shelterHome queued "to bed at 44, 70, 232" and the skill's night hold queued the shelter that asked it again, three times a second).
+     * Null: he can get to it (its walk in walk[0]); else why not: bedNoGo's reason, "fell short" (his last walk to it ended short from about here) or "no way" (none on foot, no digging).
+     */
+    static String bedReachNo(ClaudeEntity g, ServerLevel level, BlockPos hd, double[] walk) {
+        String no = bedNoGo(g, level, hd); if (no != null) return no;
+        BlockPos missed = bedMissedFrom().get(hd); if (missed != null && missed.distSqr(g.blockPosition()) <= 6 * 6) return "fell short";
+        if (bedNoWay == null || bedNoWay.size() > 64) bedNoWay = new java.util.HashMap<>();
+        long[] nw = bedNoWay.get(hd); if (nw != null && g.tickCount - nw[0] >= 0 && g.tickCount - nw[0] < 20 * 60 && BlockPos.of(nw[1]).distSqr(g.blockPosition()) <= 4 * 4) return "no way";
+        double w = bedWalk(g, level, hd, bedFootOf(level, hd));
+        if (w < 0) { bedNoWay.put(hd.immutable(), new long[] {g.tickCount, g.blockPosition().asLong()}); return "no way"; }
+        if (walk != null) walk[0] = w;
+        return null;
+    }
+    /** bedReachNo's reason, said. */
+    static String bedReachSaid(String no) { return "no way".equals(no) ? "no way on foot to it (no digging)" : "fell short".equals(no) ? "his last walk to it fell short from about here" : no; }
     private static java.util.Set<BlockPos> podBeds; // heads of the pack beds he set down in a pod, till he's lain in them (then they're stations of his)
     private static java.util.Set<BlockPos> podBeds() { if (podBeds == null) podBeds = new java.util.HashSet<>(); return podBeds; }
 
@@ -1258,12 +1285,12 @@ public final class ClaudeLife {
             if (best != null && line - 3 >= bestW || looked >= 8) break;
             String name = (beds.get(hd) ? "my bed" : "the free bed") + " at " + hd.toShortString();
             BlockPos ft = bedFootOf(level, hd);
-            { String no = bedNoGo(g, level, hd); if (no != null) { why.add(name + ": " + no); continue; } } // (the one judgement: freeBedNear and the night rule ask the same)
-            BlockPos missed = bedMissedFrom().get(hd);
-            if (missed != null && missed.distSqr(g.blockPosition()) <= 6 * 6) { why.add("the walk to " + name + " fell short from about here"); continue; }
+            double[] wo = {0}; String no = bedReachNo(g, level, hd, wo); // (the one reach judgement: the night rule and shelterHome ask the same)
+            if ("fell short".equals(no)) { why.add("the walk to " + name + " fell short from about here"); continue; }
+            if (no != null && !"no way".equals(no)) { why.add(name + ": " + no); continue; }
             looked++;
-            double w = bedWalk(g, level, hd, ft);
-            if (w < 0) { why.add("no way on foot to " + name); continue; }
+            if (no != null) { why.add("no way on foot to " + name); continue; }
+            double w = wo[0];
             if (sleepingVillager(level, hd) != null) w += com.claudemod.entity.life.Weights.w("bed.wake_villager_blocks", 2); // (a villager asleep in it: the click that wakes it, about a couple of blocks' walk; a hit costs his name with the village, so never that)
             walked.put(hd, w);
             if (w < bestW) { bestW = w; best = hd; }
@@ -1404,6 +1431,8 @@ public final class ClaudeLife {
             final BlockPos bedAt = his;
             if (bedAt == null) return;
             if (g.attempts.any.containsKey(bedAt) && g.tickCount - g.attempts.any.get(bedAt) < 20 * 300) { nookSay(g, "bedwalk", "[Claude life] night: couldn't get to his bed at " + bedAt.toShortString() + " a while ago: the night where he is, no walk re-queued (ClaudeLife.sleepIfNight)"); return; } // couldn't get to it a while ago (a cave between): the hole it is, not a walk re-queued every 5 s
+            if (g.blockPosition().distSqr(bedAt) > 3 * 3 && bedHeadOf(level, bedAt) instanceof BlockPos hdR) { String noR = bedReachNo(g, level, hdR, null); // the sleep skill's own reach judgement: a bed he can't get to is never walked at; the night hold is the pick
+                if (noR != null) { nookSay(g, "bedreach" + bedAt.asLong(), "[Claude life] night: the bed at " + bedAt.toShortString() + " is out of his reach (" + bedReachSaid(noR) + "): no walk to it, the night where he is (ClaudeLife.sleepIfNight)"); return; } }
             if (g.currentTask instanceof Task.GoTo go1 && go1.pos().distSqr(bedAt) <= 4 || g.tasks.stream().anyMatch(t -> t instanceof Task.GoTo go && go.pos().distSqr(bedAt) <= 4)) { /* (a walk to the cell beside it is the bed walk too: stage 1249) */ noteNightBed(g, bedAt); // the walk is under way or queued already (the walk he was on wasn't counted: "back to his bed" pushed another every 5 s while he walked the last leg, 05:30) // the walk is queued already: a wait in front of it gives way when nothing hostile is close
                 if (g.currentTask instanceof Task.Wait && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) { dropCurrent(g); ClaudeMod.LOGGER.info("[Claude life] night: leaving the wait for his bed at {}", bedAt.toShortString()); }
                 return;

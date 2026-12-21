@@ -77,6 +77,8 @@ final class PathStages {
             case 2789: return st2789(stage, t, c, h, level, mock);
             case 2790: return st2790(stage, t, c, h, level, mock);
             case 2799: return st2799(stage, t, c, h, level, mock);
+            case 2830: return st2830(stage, t, c, h, level, mock);
+            case 2831: return st2831(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1905,6 +1907,75 @@ final class PathStages {
             check(!s2799Fire && s2799Low >= 18, "into the fire for the boots: " + how);
             check(got, "the boots not got in 25 s: " + how);
             check(took <= 20 * 8, "slower than a player for boots 1 off him past a fire: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    private static int s2830T = -1, s2830Lava = -1, s2830Out = -1, s2830In = 0; private static float s2830Low = 20;
+    /** The save's Nether round 27, 31, -252 (rehearsal s1-944e0434 run 1's World 21, pristine: x 18..38, y 26..42, z -262..-242), walled and roofed with bedrock at its real coordinates. */
+    static void build2830(ServerLevel nl) {
+        String cells = "M20CB103CB20CB1988CB20C2B267C2B19C2B19C2B19C2B19C2B19C5B17C6B15C9B12C6B2G2B12C4B5G12C3B6G219AGMBG17AGMB2G16AM3B2G15A4B3G14A5B3G3AG9A7B5G10A11B8ADA11B11A10B12A4B7G10AG3B5G220A2G19AMG18A2MBG17A3BG17A3B2G16A3B4G15A11G8ADA11G11A3G2B4GB12A7G2B5A3B5A8G241AM19A2MB18A3B17A4B18A3B38AD26A2B4AB6AB11A3B4A4B9A4B259AB2MB16A5B16A6B15AK4B16A2B19ABAD18AB19A3B12AF4A4B229AB20A3B17A5B15A7B13A8B14A6B16A4B17A3BD18AB19A3B17A4B228A3B18A4B16A6B14A8B12A9B13A7B15A5B17A3BD17A3B18A3B17A4B208AB19A3B17A5B15A7B13A8B13A9B13A7B15A5B16A4BD17A3B18A3B17A4B208AB18A5B15A6B14A8B13A8B12A10B12A8B14A6B16A4BD17A3B18A3B17A4B207A3B17A5B15A6B14A8B12A9B12A10B12A8B14A6B16A4BD17A3B17A4B17A4B207A2B18A4B17A4B16A6B14A7B14A8B14A6B16A4B18A3BD17A2B19A2B19A2B209AB19A3B17A4B17A4B16A5B15A6B17A4B18A2B20ABAD18AB20AB20AB14A"; int i = 0, n = 0; char ch = 'A';
+        for (int y = 26; y <= 42; y++) for (int z = -262; z <= -242; z++) for (int x = 18; x <= 38; x++) {
+            if (n == 0) { int k = 0; while (Character.isDigit(cells.charAt(i))) k = k * 10 + (cells.charAt(i++) - '0'); n = Math.max(1, k); ch = cells.charAt(i++); } n--;
+            var b = switch (ch) { case 'B' -> Blocks.NETHERRACK.defaultBlockState(); case 'C' -> Blocks.LAVA.defaultBlockState(); case 'D' -> Blocks.LAVA.defaultBlockState().setValue(net.minecraft.world.level.block.LiquidBlock.LEVEL, 8); case 'G' -> Blocks.GRAVEL.defaultBlockState(); case 'M' -> Blocks.MAGMA_BLOCK.defaultBlockState(); case 'K' -> Blocks.NETHER_GOLD_ORE.defaultBlockState(); case 'F' -> Blocks.FIRE.defaultBlockState(); default -> Blocks.AIR.defaultBlockState(); };
+            nl.setBlock(new BlockPos(x, y, z), b, 2 | 16); }
+        for (int y = 26; y <= 43; y++) for (int z = -263; z <= -241; z++) for (int x = 17; x <= 39; x++) if (x == 17 || x == 39 || z == -263 || z == -241 || y == 43) nl.setBlock(new BlockPos(x, y, z), Blocks.BEDROCK.defaultBlockState(), 2 | 16);
+        nl.setBlock(new BlockPos(26, 42, -245), Blocks.LAVA.defaultBlockState(), 2); /* (the fall at 26, 32..42, -245 fed as the save's lava over it fed it) */
+        nl.getBlockTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(17, 25, -263, 39, 44, -241)); /* (a gravel block put down schedules its fall, worldgen's never did: the save's crust over the lake stands till a neighbour updates it, so the cut's must) */
+    }
+    static void kit2830(ClaudeEntity c) {
+        c.getInventory().clearContent();
+        for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.SHIELD), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.COOKED_PORKCHOP, 29), new ItemStack(Items.CRIMSON_PLANKS, 19), new ItemStack(Items.CRIMSON_STEM, 64), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.BUCKET), new ItemStack(Items.TORCH, 23), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.BOW, 2), new ItemStack(Items.COAL, 8)}) c.getInventory().add(it); /* (his pack at 05:10:3x) */
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        c.setHealth(20); c.getFoodData().setFoodLevel(20); c.clearFire();
+    }
+    /** Stage 2830 (rehearsal s1-944e0434 run 1, 05:10:41-43 in the Nether, wip/reh-s1-944e0434-1.log): both piles in hand, his walk 32, 33, -249 -> 24, 33, -257 over the save's crust of gravel on a lava lake: ActionPath's greedy way stood him on 27, 33, -252, its floor gravel at 27, 32, -252 with lava straight under it, and the crossing's first put at 27, 32, -253 beside it; the update dropped the gravel into the lava and him with it, 0.35 s; dead at 05:10:54. Pass: there, never in the lava, at a player's pace. */
+    static boolean st2830(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos goal = new BlockPos(24, 33, -257);
+        if (t[0] == 1 || t[0] % 50 == 0) for (int cx = 1; cx <= 2; cx++) for (int cz = -17; cz <= -16; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 33, cz * 16));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2830T = -1; s2830Lava = -1; s2830Low = 20; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(10, 20, -270, 46, 50, -234))) m.discard();
+        if (t[0] == 10) { build2830(nl); return true; }
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, mock[0].getX(), mock[0].getY() + 60, mock[0].getZ(), 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); kit2830(c);
+            c.teleportTo(nl, 31.5, 33, -249.5, 135f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); return true; }
+        if (t[0] == 30) { c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 1.5)); s2830T = t[0]; return true; }
+        if (s2830T < 0) return true;
+        if (c.isInLava() && s2830Lava < 0) s2830Lava = t[0]; s2830Low = Math.min(s2830Low, c.getHealth());
+        double d = Math.hypot(c.getX() - goal.getX() - 0.5, c.getZ() - goal.getZ() - 0.5); int took = t[0] - s2830T;
+        if (d <= 1.6 && Math.abs(c.getY() - goal.getY()) < 1.5 || s2830Lava >= 0 || !c.isAlive() || took >= 20 * 60) {
+            String how = String.format("his walk 31, 33, -250 -> 24, 33, -257 over the gravel crust: %s after %.1f s, him at %.2f, %.2f, %.2f%s, lowest %.1f HP", d <= 1.6 ? "there" : "not there", took / 20.0, c.getX(), c.getY(), c.getZ(), s2830Lava >= 0 ? String.format(", into the lava at %.1f s", (s2830Lava - s2830T) / 20.0) : "", s2830Low);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.clearFire(); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c);
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); } c.fallDistance = 0; c.setHealth(20);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(s2830Lava < 0, "into the lava on his way over the gravel crust: " + how);
+            check(d <= 1.6, "not at 24, 33, -257 in 60 s: " + how);
+            check(took <= 20 * 45, "slower than a player over the crust and the crossing: " + how);
+            pass(stage, t, how); return true; }
+        return true;
+    }
+    private static int s2831T = -1, s2831Out = -1; private static float s2831Low = 20;
+    /** Stage 2831 (the same death, 05:10:43.5-54): in the lava pool at 27, 31, -252 (2 deep, the lake under it), the gravel over it gone, his crossing's first block at 27, 32, -253. Every way out the reflex found stood 1.11 over the lava's surface (31.889 to 33.0); a swim out of lava lifted him 0.53 (peak 32.42); the step-out wanted a face in the way out's own column at the surface, lava there under the crossing's row: none, 10 s, dead. 27, 31, -251 beside him is lava with netherrack at 28, 31, -251 to put a step against. Pass: out of the lava at a player's pace, alive. */
+    static boolean st2831(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1 || t[0] % 50 == 0) for (int cx = 1; cx <= 2; cx++) for (int cz = -17; cz <= -16; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 33, cz * 16));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2831T = -1; s2831Out = -1; s2831Low = 20; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(10, 20, -270, 46, 50, -234))) m.discard();
+        if (t[0] == 10) { build2830(nl); nl.setBlock(new BlockPos(27, 32, -252), Blocks.AIR.defaultBlockState(), 2); nl.setBlock(new BlockPos(27, 32, -253), Blocks.NETHERRACK.defaultBlockState(), 2); return true; } /* (the run at 05:10:43.4: the gravel gone into the lava, his first put in) */
+        if (t[0] == 20) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].teleportTo(level, mock[0].getX(), mock[0].getY() + 60, mock[0].getZ(), 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); kit2830(c);
+            c.teleportTo(nl, 27.67, 31.85, -251.6, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); s2831T = t[0]; return true; }
+        if (s2831T < 0) return true;
+        s2831Low = Math.min(s2831Low, c.getHealth()); boolean dry = !c.isInLava() && c.onGround() && c.level().getFluidState(c.blockPosition()).isEmpty();
+        if (dry && s2831Out < 0) s2831Out = t[0]; if (!dry && !c.onGround() && c.isInLava()) s2831Out = -1; /* (out: dry on his feet, and not back in) */
+        int took = t[0] - s2831T;
+        if (s2831Out >= 0 && t[0] - s2831Out >= 40 || !c.isAlive() || took >= 20 * 20) {
+            String how = String.format("in the 2-deep pool at 27, 31, -252, the way out 1.11 over the surface: %s, him at %.2f, %.2f, %.2f, lowest %.1f HP, alive %s", s2831Out >= 0 ? String.format("out at %.1f s", (s2831Out - s2831T) / 20.0) : "never out", c.getX(), c.getY(), c.getZ(), s2831Low, c.isAlive());
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY); c.clearFire();
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); } c.fallDistance = 0; c.setHealth(20);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(s2831Out >= 0, "never out of the lava: " + how);
+            check(s2831Out - s2831T <= 20 * 5, "slower than a player out of a pool: " + how);
+            check(s2831Low > 0, "dead in the pool: " + how);
             pass(stage, t, how); return true; }
         return true;
     }

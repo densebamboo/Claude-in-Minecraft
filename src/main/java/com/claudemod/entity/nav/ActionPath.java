@@ -98,6 +98,10 @@ public final class ActionPath {
     /** Each dig priced this many times over (Watchdog.dugWayToAir's second look at its pick: the way with fewest digs, priced in seconds against the first; stage 2762). */
     public static double digDear = 1;
     static double digPerS() { return com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6) * digDear; }
+    /** A block of the game's falling kind (FallingBlock, a brushable sand or gravel) with a cell under it it falls into (vanilla's own FallingBlock.isFree: air, fire, a fluid, a replaceable): any update by it drops it, and whoever stands on it (rehearsal s1-944e0434 05:10:43: gravel over lava at 27, 32, -252, his crossing's first put beside it, dead; stage 2830). */
+    public static boolean unstable(net.minecraft.world.level.BlockGetter lv, BlockPos p) { var b = lv.getBlockState(p).getBlock(); return (b instanceof net.minecraft.world.level.block.FallingBlock || b instanceof net.minecraft.world.level.block.BrushableBlock) && net.minecraft.world.level.block.FallingBlock.isFree(lv.getBlockState(p.below())); }
+    /** Lava down the column under p before anything solid: where he goes if p drops out from under him. */
+    public static boolean lavaUnder(net.minecraft.world.level.BlockGetter lv, BlockPos p) { for (int d = 1; d <= 40; d++) { BlockPos q = p.below(d); var s = lv.getBlockState(q); if (s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return true; if (!s.getCollisionShape(lv, q).isEmpty() || s.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return false; } return false; }
     /** The last "no way" spent its node budget with ways still open (no proof there's none, as a goal behind bedrock spends any budget: stage 96); false when every cell reachable was tried. For the words only. */
     public static boolean lastRanOut;
     /** Tests: each node's search slowed by this many ns, a busy machine (stage 2498): the search's node budget holds, it takes more ticks. */
@@ -573,6 +577,7 @@ public final class ActionPath {
         int need = rows * (width + 2) + 2;
         int keep = (int) com.claudemod.entity.life.Weights.w("crossing.block_reserve", 32); // (his last stone kept for the way on: death 77, live 13:57-14:01 11-10, 86 blocks gone in 2 min on 20-block crossings, then a bridge of oak logs over lava that burned under him; stage 1462)
         if (blocks < need + keep) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] a lava crossing of {} rows at {}: the highway's {} wide with rails needs {} blocks and {} kept for the way on, {} {} on him: 2 wide this time (ActionPath.crossingTasks)", rows, first.toShortString(), width, need, keep, blocks, com.claudemod.entity.life.Crafting.name(scaffold)); return false; }
+        if (unstable(level, from.below())) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] a lava crossing of {} rows at {}: his stand at {} is on a floor that falls when its neighbour updates: no wide piece put down beside it (ActionPath.crossingTasks)", rows, first.toShortString(), from.toShortString()); return false; } // (the piece's first row went in beside his gravel over lava and dropped him in, rehearsal s1-944e0434 05:10:43, stage 2830)
         if (!pieceOnClock(g, level, last, rows, width, need)) return false;
         int[] order = new int[width]; { int k = 0; order[k++] = 0; for (int o = 1; k < width; o++) { if (o <= hi && k < width) order[k++] = o; if (-o >= lo && k < width) order[k++] = -o; } } // (from his way outward: each block against the one before)
         String by = "ActionPath.crossing";
@@ -991,6 +996,24 @@ public final class ActionPath {
         /** Lava in or under it (unless a block goes in), or powder snow (a trap, not a touch): no cell he walks to. A touch that hurts is priced, harmS. */
         boolean burns(BlockPos feet, boolean blockGoesUnder) { int in = fl(feet), on = fl(feet.below()); return (in & F_LAVA) != 0 || !blockGoesUnder && (on & F_LAVA) != 0 || bs(feet).getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock || fragile() && besideHurt(feet); } // (and fragile, beside what hurts: one tick of it is his life, as hurts() has it)
         /** The HP a step into this cell costs him, as path cost: his body in it and on its floor (ContactHarm.crossS, sure), the cells beside him his box may brush (brushS, a chance). Priced by his health: cheap at 20, near-forbidden at 1 (rr-audit death 2, 18:14: at 0.8 HP the walk beside a fire burned him). */
+        /** Standing on a floor that falls when anything by it updates (ActionPath.unstable), as path cost: what the fall lands him in, lava a death, a drop its HP, water little. An expert never stands on gravel over lava, or builds beside it (rehearsal s1-944e0434 05:10:43, stage 2830). */
+        double fallS(BlockPos floor) {
+            var s = bs(floor); if (!(s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock || s.getBlock() instanceof net.minecraft.world.level.block.BrushableBlock) || !net.minecraft.world.level.block.FallingBlock.isFree(bs(floor.below()))) return 0;
+            double perS = w("path.dig_per_s", 5.6), dead = (g == null ? w("danger.death_s", 1800) : com.claudemod.entity.life.Decide.deathS(g)) * perS;
+            for (int d = 1; d <= 40; d++) { BlockPos q = floor.below(d); var qs = bs(q);
+                if (qs.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return dead;
+                if (qs.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) return w("unstable.water_s", 2) * perS;
+                if (!qs.getCollisionShape(level, q).isEmpty()) return com.claudemod.entity.life.ContactHarm.crossS(g, Math.max(0, d - 3)) * perS; }
+            return dead;
+        }
+        /** A put or a dig beside the floor he stands on for it, or steps onto after: its update drops that floor if it falls (fallS), the whole fall priced. His crossing's first put beside his own gravel over lava dropped him in it (rehearsal s1-944e0434 05:10:43, stage 2830). */
+        double besideFall(BlockPos feet, BlockPos t, List<Act> acts) {
+            double c = 0;
+            for (BlockPos f : new BlockPos[] {feet.below(), t.below()}) { double fs = -1;
+                for (Act a : acts) { BlockPos at = a instanceof Act.Put pu ? pu.pos() : a instanceof Act.Dig dg ? dg.pos() : null; if (at == null || at.equals(f) || at.distManhattan(f) != 1) continue;
+                    if (fs < 0) fs = fallS(f); c += fs; break; } }
+            return c;
+        }
         double harmS(BlockPos t) {
             double cross = 0, brush = 0;
             if ((fl(t) & F_HURT_IN) != 0) cross += com.claudemod.entity.life.ContactHarm.in(g, level, t, bs(t));
@@ -1030,7 +1053,7 @@ public final class ActionPath {
                     }
                     boolean lavaFloor = dy == 0 && canPlace && lava(t.below()) && !floor(t) && !reserved.contains(t.below()); // a gap over lava: a block put into the lava is the way across (a player bridging a lava lake), never a jump
                     if (!ok || burns(t, lavaFloor)) continue;
-                    cost += harmS(t); // (magma underfoot, a berry bush, fire beside: priced by his health, as a player crosses a bush at full health and goes round it at 2)
+                    cost += harmS(t) + fallS(t.below()) * w("unstable.stand_risk", 0.05); // (standing on a floor that falls when something by it updates: a share of its fall, the chance something does: a crust of gravel over a lava lake is walked, stage 2830) (magma underfoot, a berry bush, fire beside: priced by his health, as a player crosses a bush at full health and goes round it at 2)
                     if (dy < 0 && acts.isEmpty() && !water(ahead) && !water(ahead.below()) && !climbable(ahead) && !climbable(ahead.below())) { String no = offWhy(feet, ahead); if (no != null) { refuse("drop off " + feet.toShortString() + " " + d.getName(), no); continue; } } // (the walk off the lip, the walker's lip guard's own answer: the step down planned 3 onto a nylium strip in the lava sea and refused at the lip for 20 s, rehearsal s1-17cebccb 5:49:48; stage 2770)
                     if (dy < 0 && trample(t) && stand(feet) - stand(t) > 0.5) cost += w("path.trample", 40); // (by the real drop: grass onto farmland in the same field is 1/16, no trample) // a step down onto farmland tramples it to dirt and pops its crop (the game: a fall past half a block); dear, so he goes round where he can, as a player keeps off their farm's edge (request bench 31: over his new wall and down into their wheat, a crop lost; stage 2260)
                     // something under his feet there: a solid block, water to swim in, a ladder; else a block put down (a bridge, a step), if he can
@@ -1053,6 +1076,7 @@ public final class ActionPath {
                     cost += lavaBeside(t); // a step with lava beside his feet or head (a fall's flow spreads into the cell, a knock-back or a strafe puts him in it) or at the floor beside him (one step sideways off the shore): priced, so a way a block off wins, the only way still walked (the user 11-05 20:45: "steer away from standing near lava in the nether... path around lava falls"; World 17 20:41, burned beside one at -108, 50, 9)
                     { double av = avoidCost(t); if (av < 0) continue; cost += av; } // (a crowd of hostiles: round them, like a player)
                     cost += threatCost(t); // (the blazes' sight and the wither skeletons he knows of: round them where there's a way)
+                    cost += besideFall(feet, t, acts);
                     acts.add(new Act.Walk(t.immutable()));
                     out.add(new Move(t.immutable(), cost, acts));
                 }
@@ -1205,7 +1229,7 @@ public final class ActionPath {
                     if (!passable(t) || (dy == 1 && !head(t.above())) || burns(t, false)) continue;
                     if (!climbable(t) && dy == 1 && !floor(t)) continue;
                     List<Act> acts = new ArrayList<>(); acts.add(new Act.Walk(t.immutable()));
-                    out.add(new Move(t.immutable(), 1.5 + failPenalty(t) + harmS(t), acts));
+                    out.add(new Move(t.immutable(), 1.5 + failPenalty(t) + harmS(t) + fallS(t.below()) * w("unstable.stand_risk", 0.05), acts));
                 }
             }
             // up through water, a waterfall's falling water too: a player holds jump and swims up it (live 05:50 11-19: down a 1-wide waterfall into a pocket closed all round with no pick, and no move back up it; stage 1779)

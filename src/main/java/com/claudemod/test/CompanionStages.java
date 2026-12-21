@@ -46,6 +46,7 @@ final class CompanionStages {
             case 2815: return st2815(stage, t, c, h, level, mock);
             case 2816: return st2816(stage, t, c, h, level, mock);
             case 2817: return st2817(stage, t, c, h, level, mock);
+            case 2818: return st2818(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -698,4 +699,32 @@ final class CompanionStages {
         return true;
     }
     private static float s17Hp, s17Hit;
+
+    /**
+     * Stage 2818 (D2D 12-20, from rr-audit 17:27: a Glacon fight priced ~10 HP of hits on his record's mean took 18, 20 -> 5; "a player
+     * prices the bad case when it can kill him"): his fights with a kind spread as his record has them (CombatLog.spreadK), not as a
+     * steady rate. The same zombie, iron sword, no armor, two records of the same mean (40 fights, 1 hit on him each 8 of his): one
+     * steady (1 in every fight), one wide (none in 30, 4 in 10). At 20 HP both fight; going down in health, the wide one turns to
+     * the run at least 2 HP sooner (his bare fights in Worlds 16-21 spread 2-3.7x a steady rate's).
+     */
+    private static boolean st2818(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(46800, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { stoneArena(level, o); start(c, level, o, -90f); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.BREAD, 5)); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true; }
+        if (t[0] == 10) { var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 0.5, 90f, 0f); z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); mobs.add(z); return true; } // (a helmet: no burning in the sun to price)
+        if (t[0] < 30) return true; // (in his sight a second: known to him)
+        var z = mobs.get(0); int[][] steady = new int[40][], wide = new int[40][]; for (int i = 0; i < 40; i++) { steady[i] = new int[] {1, 8}; wide[i] = new int[] {i < 30 ? 0 : 4, 8}; }
+        int[] turn = new int[2]; String[] at20 = new String[2], atTurn = new String[2];
+        for (int r = 0; r < 2; r++) { com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.fightsForTest(c, "zombie|bare", r == 0 ? steady : wide);
+            for (int hp = 20; hp >= 2; hp--) { c.setHealth(hp); String odds = c.work.fleeOddsForTest(z); if (hp == 20) at20[r] = odds; if (odds.startsWith("run") && turn[r] == 0) { turn[r] = hp; atTurn[r] = odds; } } }
+        c.setHealth(20); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); clean(c, h, level, mock, mobs);
+        String said = "steady: runs from " + turn[0] + " HP (" + atTurn[0] + ") | wide: runs from " + turn[1] + " HP (" + atTurn[1] + ")";
+        check(at20[1] != null && at20[1].startsWith("fight"), "the wide record at 20 HP: not a fight: " + at20[1]);
+        check(turn[1] >= turn[0] + 2, "the wide record's bad case not priced: " + said);
+        pass(stage, t, said + " | wide at 20 HP: " + at20[1]);
+        return true;
+    }
 }

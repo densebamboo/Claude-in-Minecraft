@@ -123,16 +123,42 @@ public final class Route {
     }
     /** As {@link #shortcut(ClaudeEntity, List, java.util.function.Predicate)}, never by a cell {@code avoid} holds (lava by it), his own first cell aside; an empty list when no way over his trail reaches {@code goal}: the walker's way out (WorkGoal.wayOut) and his way back into his mine (ClaudeLife.bpWalkTo) read his trail the one way (World 21 05:01: one said "none joins the open sky", the other walked it 676 steps). */
     public static List<BlockPos> shortcut(ClaudeEntity g, List<BlockPos> back, java.util.function.Predicate<BlockPos> goal, java.util.function.Predicate<BlockPos> avoid) {
-        if (back.isEmpty()) return back;
-        Map<BlockPos, Integer> idx = new HashMap<>(); for (int i = 0; i < back.size(); i++) idx.put(back.get(i), i); Map<BlockPos, BlockPos> prev = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>();
-        BlockPos start = back.get(0).immutable(); q.add(start); prev.put(start, start);
-        while (!q.isEmpty()) {
-            BlockPos p = q.poll();
-            if (goal.test(p)) { List<BlockPos> out = new ArrayList<>(); for (BlockPos c = p; ; c = prev.get(c)) { out.add(c); if (c.equals(start)) break; } java.util.Collections.reverse(out); return out; }
-            Integer pi = idx.get(p); if (pi != null && pi + 1 < back.size()) { BlockPos nx = back.get(pi + 1).immutable(); if (!prev.containsKey(nx) && !avoid.test(nx) && (com.claudemod.entity.life.TripPlan.walkedStep(g, nx, p) || com.claudemod.entity.life.TripPlan.walkedStep(g, p, nx))) { prev.put(nx, p); q.add(nx); } } // (the next cell back as he walked it: a gap in his trail, a climb or a drop it didn't keep, joined as the trail joins it; never over a death or a portal)
-            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) { if (!idx.containsKey(n) || prev.containsKey(n) || avoid.test(n)) continue; BlockPos ni = n.immutable(); prev.put(ni, p); q.add(ni); }
-        }
-        return new ArrayList<>(); // (no way over his trail to it)
+        if (back.isEmpty()) return back; BlockPos start = back.get(0).immutable();
+        List<BlockPos> w = overTrail(g, g.level(), back, p -> p.equals(start), goal, avoid); return w == null ? new ArrayList<>() : w; // (no way over his trail to it: empty)
+    }
+    /** The last {@link #overTrail}: the cells of his trail it reached, and the blocks its way puts back to climb where his trail can't be walked up. */
+    public static int overSeen, overPuts;
+    /**
+     * His trail read as a way: the one reading his ways out of the ground (WaysOut), the walker's way out (WorkGoal.wayOut) and his way
+     * back into his mine (ClaudeLife.bpWalkTo) all go by. From a cell of it that is {@code start} to the first that is {@code end}, the
+     * cheapest: each step one of the 26 cells of it round a cell, or the next cell of it as he walked it (4 across: a gap it didn't keep),
+     * never onto a cell {@code avoid} holds or across what shuts it now (TripPlan.stillOpen). A climb his trail can't be walked up (2 or
+     * more, or straight up its own column: a fall or a dig down he took) is a pillar, a block put back for each, ways.pillar_s apiece and
+     * only with the blocks on him; a drop is a drop. Run s1-d20bed26-1 08:27:19-32: the column his tidy had just emptied, the walker's way
+     * out "back out the way he came ~33 s (73 cells)", WaysOut "no way up over his trail" 13 s later; the shaft it took instead ran into an
+     * aquifer, 4 min (stage 2835). Null: none.
+     */
+    public static List<BlockPos> overTrail(ClaudeEntity g, net.minecraft.world.level.Level lv, List<BlockPos> trail, java.util.function.Predicate<BlockPos> start, java.util.function.Predicate<BlockPos> end, java.util.function.Predicate<BlockPos> avoid) {
+        Map<BlockPos, Integer> idx = new HashMap<>(); for (int i = 0; i < trail.size(); i++) idx.put(trail.get(i).immutable(), i);
+        int have = ActionPath.moveBlocks(g); double cellS = com.claudemod.entity.life.Weights.w("ways.trail_cell_s", 0.25), putS = com.claudemod.entity.life.Weights.w("ways.pillar_s", 0.5), dropS = com.claudemod.entity.life.Weights.w("ways.drop_s", 3);
+        Map<BlockPos, double[]> best = new HashMap<>(); Map<BlockPos, BlockPos> prev = new HashMap<>(); PriorityQueue<Object[]> q = new PriorityQueue<>(java.util.Comparator.comparingDouble(o -> (double) o[1]));
+        for (BlockPos p : trail) if (start.test(p)) { BlockPos s0 = p.immutable(); best.put(s0, new double[] {0, 0}); prev.put(s0, s0); q.add(new Object[] {s0, 0.0}); }
+        while (!q.isEmpty()) { Object[] o = q.poll(); BlockPos p = (BlockPos) o[0]; double[] bp = best.get(p); if ((double) o[1] > bp[0]) continue;
+            if (end.test(p)) { List<BlockPos> out = new ArrayList<>(); for (BlockPos c = p; ; c = prev.get(c)) { out.add(c); if (c.equals(prev.get(c))) break; } java.util.Collections.reverse(out); overSeen = best.size(); overPuts = (int) bp[1]; return out; }
+            int i = idx.get(p); List<BlockPos> to = new ArrayList<>();
+            for (BlockPos n : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (idx.containsKey(n) && !n.equals(p)) to.add(n.immutable());
+            for (int j : new int[] {i - 1, i + 1}) if (j >= 0 && j < trail.size()) { BlockPos n = trail.get(j).immutable(); if (Math.max(Math.abs(n.getX() - p.getX()), Math.abs(n.getZ() - p.getZ())) <= 4) to.add(n); } // (the next cell back or on as he walked it: a gap in his trail, a climb or a drop it didn't keep)
+            for (BlockPos n : to) { if (avoid.test(n) || !com.claudemod.entity.life.TripPlan.stillOpen(g, p, n)) continue;
+                int puts = climbPuts(lv, p, n); if (bp[1] + puts > have) continue;
+                double s = bp[0] + (p.getY() - n.getY() > 3 ? dropS : Math.sqrt(p.distSqr(n)) * cellS) + puts * putS;
+                double[] bn = best.get(n); if (bn == null || s < bn[0]) { best.put(n, new double[] {s, bp[1] + puts}); prev.put(n, p); q.add(new Object[] {n, s}); } } }
+        overSeen = best.size(); overPuts = 0; return null;
+    }
+    /** The blocks a step up his trail from {@code p} to {@code n} puts back: none for a walk, a jump (up 1 across), a swim or a ladder; straight up its own column one a block; up 2 or more across all but the last. */
+    public static int climbPuts(net.minecraft.world.level.Level lv, BlockPos p, BlockPos n) {
+        int dy = n.getY() - p.getY(); if (dy <= 0) return 0;
+        if (lv != null && lv.isLoaded(n) && (!lv.getFluidState(n).isEmpty() || !lv.getFluidState(p).isEmpty() || lv.getBlockState(n).is(BlockTags.CLIMBABLE) || lv.getBlockState(p).is(BlockTags.CLIMBABLE))) return 0;
+        return n.getX() == p.getX() && n.getZ() == p.getZ() ? dy : dy - 1;
     }
     public static List<BlockPos> wayBack(ClaudeEntity g, int ticks) {
         List<BlockPos> out = new ArrayList<>(); var m = trail.get(g.getUUID()); if (m == null) return out;

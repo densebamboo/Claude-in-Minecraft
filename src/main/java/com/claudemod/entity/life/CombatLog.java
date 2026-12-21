@@ -236,15 +236,32 @@ public final class CombatLog {
             if (!lines.isEmpty()) {
                 var off = java.util.regex.Pattern.compile("\"offhand\":\"([a-z0-9_]+)\""); var foe = java.util.regex.Pattern.compile("\"type\":\"([a-z0-9_]+)\"[^{}]*?\"hitsOnHim\":([0-9]+)[^{}]*?\"hitsTaken\":([0-9]+)");
                 for (int i = Math.max(0, lines.size() - 200); i < lines.size(); i++) { var mo = off.matcher(lines.get(i)); String sh = mo.find() && mo.group(1).equals("shield") ? "|shield" : "|bare";
-                    var mf = foe.matcher(lines.get(i)); while (mf.find()) addHits(m, mf.group(1) + sh, Integer.parseInt(mf.group(2)), Integer.parseInt(mf.group(3))); } } }
+                    var mf = foe.matcher(lines.get(i)); while (mf.find()) { addHits(m, mf.group(1) + sh, Integer.parseInt(mf.group(2)), Integer.parseInt(mf.group(3))); addFight(g.getUUID(), mf.group(1) + sh, Integer.parseInt(mf.group(2)), Integer.parseInt(mf.group(3))); } } } }
         catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his hit record from combat.jsonl: {}", e.toString()); }
         ClaudeMod.LOGGER.info("[Claude combat] his hit record (its hits on him / his on it): {} (CombatLog.hitsPerSwing)", m.isEmpty() ? "none" : String.join(", ", m.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(e -> e.getKey() + " " + e.getValue()[0] + "/" + e.getValue()[1]).toList()));
         return m;
     }
     /** (tests) a foe type's record, and the cached records forgotten so the next ask reads the file again. */
     public static void hitsForTest(ClaudeEntity g, String key, int its, int his) { HITS.computeIfAbsent(g.getUUID(), k -> seedHits(g)).put(key, new int[] {its, his}); }
-    public static void forgetRecordsForTest(ClaudeEntity g) { HITS.remove(g.getUUID()); PACE.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
+    public static void forgetRecordsForTest(ClaudeEntity g) { FIGHTS.remove(g.getUUID()); HITS.remove(g.getUUID()); PACE.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
     private static void addHits(Map<String, int[]> m, String key, int its, int his) { if (his > 0) { int[] v = m.computeIfAbsent(key, k -> new int[2]); v[0] += its; v[1] += his; } }
+    private static void addFight(UUID id, String key, int its, int his) { if (his > 0) FIGHTS.computeIfAbsent(id, k -> new HashMap<>()).computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(new int[] {its, his}); }
+    private static final Map<UUID, Map<String, java.util.List<int[]>>> FIGHTS = new HashMap<>(); // each fight's {its hits on him, his on it} per foe type and shield, as HITS sums them
+    /**
+     * How wide its fights with him spread, as a gamma-Poisson's shape k: each fight's hits on him against his record's rate times his
+     * hits in it, their dispersion D (1 for a steady rate), k = the mean per fight / (D - 1). Infinite (a steady rate) under
+     * fight.record_min_fights fights or at D <= 1. His bare fights in Worlds 16-21: zombies D 2.5 over 116, drowned 3.7, wither
+     * skeletons 2.0, endermen 1.2-1.8; shielded zombies and spiders ~1.0 (D2D 12-20: the bad case, not the mean, when it can kill him).
+     */
+    public static double spreadK(ClaudeEntity g, String type, boolean shield) {
+        HITS.computeIfAbsent(g.getUUID(), k -> seedHits(g)); var fl = FIGHTS.getOrDefault(g.getUUID(), Map.of()).get(type + (shield ? "|shield" : "|bare"));
+        if (fl == null || fl.size() < w("fight.record_min_fights", 15)) return Double.POSITIVE_INFINITY;
+        double x = 0, s = 0; for (int[] f : fl) { x += f[0]; s += f[1]; } if (x <= 0) return Double.POSITIVE_INFINITY; double rec = x / s, chi = 0;
+        for (int[] f : fl) { double lam = rec * f[1]; chi += (f[0] - lam) * (f[0] - lam) / lam; } double d = chi / (fl.size() - 1);
+        return d <= 1.05 ? Double.POSITIVE_INFINITY : Math.max(0.2, x / fl.size() / (d - 1));
+    }
+    /** (tests) a foe type's fights, each {its hits on him, his on it}: its record (HITS) and its spread (FIGHTS) both. */
+    public static void fightsForTest(ClaudeEntity g, String key, int[][] fights) { int its = 0, his = 0; for (int[] f : fights) { its += f[0]; his += f[1]; } hitsForTest(g, key, its, his); var l = new java.util.ArrayList<int[]>(); for (int[] f : fights) l.add(f.clone()); FIGHTS.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(key, l); }
     private static final Map<UUID, Map<String, int[]>> BLASTS = new HashMap<>(); // his creeper fights, shield in hand or not: {fights with a creeper in them, ones he took its blast in, the HP those blasts took (a death: the health he had), in hundredths}
     /** The chance a fight with a creeper in it ends in its blast on him, as his fights have gone, the shield in his hand or not (the last 200 fights in combat.jsonl and each closed since; a blast: blast damage taken, or dead to one). NaN under fight.record_min_creeper_fights of them. Its weights (creeper.blast_chance_armed 0.45) are from 11-05..11-09, before his fuse-clock moves (CreeperDefuse, 12-12): Worlds 19-21 since, a sword and the shield 4 blasts in 125 fights and no death, a sword and no shield 10 in 36 and a death; a lone one at 20 HP with a diamond sword and shield read "fight ~814 s" (D2D 12-17). */
     public static double blastChance(ClaudeEntity g, boolean shield) {
@@ -270,7 +287,7 @@ public final class CombatLog {
     }
     private static void addBlast(Map<String, int[]> m, String key, double hp) { int[] v = m.computeIfAbsent(key, k -> new int[3]); v[0]++; if (hp > 0) { v[1]++; v[2] += (int) Math.round(hp * 100); } }
     /** (tests) his hit record read again from combat.jsonl at the next ask */
-    public static void forgetHitsForTest(ClaudeEntity g) { HITS.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
+    public static void forgetHitsForTest(ClaudeEntity g) { FIGHTS.remove(g.getUUID()); HITS.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
     static void close(ClaudeEntity g, Fight f, String died) {
         OPEN.remove(g.getUUID()); if (CUR == f) CUR = null;
         if (f.swings >= 3 && f.attackTicks > 0) { double one = Math.min(8, f.attackTicks / 20.0 / f.swings); Double was = PACE.get(g.getUUID()); PACE.put(g.getUUID(), was == null || was.isNaN() ? one : was * 0.8 + one * 0.2); } // (this fight's pace into his running mean)
@@ -296,7 +313,7 @@ public final class CombatLog {
         if (!f.moves.isEmpty()) rev.add(0, "moves: " + String.join(", ", f.moves.entrySet().stream().map(e -> e.getKey() + " x" + e.getValue()).toList()));
         ClaudeMod.LOGGER.info("[Claude combat review] fight #{} ({}): {} (CombatLog.review)", f.n, outcome, rev.isEmpty() ? "nothing an expert would have done better" : String.join(" | ", rev));
         for (Foe o : f.foes.values()) Bestiary.fought(g, o.full, o.killed, o.hitsTaken, secs); Bestiary.closed(g); // (each foe into his record of its kind, kept outside the world)
-        Map<String, int[]> hm = HITS.get(g.getUUID()); if (hm != null) for (Foe o : f.foes.values()) addHits(hm, o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); Map<String, int[]> bm = BLASTS.get(g.getUUID()); if (bm != null && f.foes.values().stream().anyMatch(o -> o.type.equals("creeper"))) addBlast(bm, f.offhand.equals("shield") ? "shield" : "bare", died != null && died.contains("explosion") ? Math.max(f.blastHp, f.hp0) : f.blastHp); // (this fight into his hit record, as the line below writes it)
+        Map<String, int[]> hm = HITS.get(g.getUUID()); if (hm != null) for (Foe o : f.foes.values()) { addHits(hm, o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); addFight(g.getUUID(), o.type + (f.offhand.equals("shield") ? "|shield" : "|bare"), o.hitsOnHim, o.hitsTaken); } Map<String, int[]> bm = BLASTS.get(g.getUUID()); if (bm != null && f.foes.values().stream().anyMatch(o -> o.type.equals("creeper"))) addBlast(bm, f.offhand.equals("shield") ? "shield" : "bare", died != null && died.contains("explosion") ? Math.max(f.blastHp, f.hp0) : f.blastHp); // (this fight into his hit record, as the line below writes it)
         try {
             var p = g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl");
             java.nio.file.Files.createDirectories(p.getParent());

@@ -74,6 +74,12 @@ public final class Decide {
         if (h0 <= 0) return s + deathS(g);
         return s + riskS(g, h0, hits, perHit, most);
     }
+    /** The same, the hits' count spread as a gamma-Poisson of shape k (his record of the fight's kinds: CombatLog.spreadK; infinite is the steady rate's Poisson): the bad case priced as wide as his fights have gone. */
+    public static double hpS(ClaudeEntity g, double health, double sure, double hits, double perHit, int most, double k) { if (!Double.isFinite(k)) return hpS(g, health, sure, hits, perHit, most); var fd = g.getFoodData();
+        double per = Food.sPerHp(g, Math.max(0, sure) + Math.max(0, hits), fd.getFoodLevel(), fd.getSaturationLevel()), h0 = health - Math.max(0, sure), s = (Math.max(0, sure) + Math.max(0, hits)) * per;
+        if (h0 <= 0) return s + deathS(g);
+        double floor = w("danger.min_hp_left", 4), ph = Math.max(0.5, perHit), m = Math.max(0, hits) / ph; int kDie = (int) Math.ceil(h0 / ph), kFloor = (int) Math.ceil((h0 - floor) / ph);
+        return s + (kDie > most ? 0 : atLeastNb(m, k, kDie)) * deathS(g) + (kFloor > most ? 0 : atLeastNb(m, k, kFloor)) * w("danger.under_floor_s", 300); }
     /** hpS's chance part alone: hits HP of perHit each landing from health, the chance they put him under danger.min_hp_left or kill him, priced (the HP's regen is the caller's). */
     public static double riskS(ClaudeEntity g, double health, double hits, double perHit, int most) {
         if (health <= 0) return deathS(g);

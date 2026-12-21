@@ -49,7 +49,7 @@ public final class ClaudeBodyTest {
         ServerPlayer[] mock = {null};
         h.onEachTick(() -> {
             t[0]++;
-            if (t[0] == 1) for (var cc : h.getLevel().getEntitiesOfClass(ClaudeEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) { cc.setHealth(cc.getMaxHealth()); cc.getFoodData().setFoodLevel(20); } // each stage starts healthy (a stage after a fall began at 12 health and three husks finished him before he could dig in); a stage that wants him hurt sets it after this
+            if (t[0] == 1) { for (var cc : h.getLevel().getEntitiesOfClass(ClaudeEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) freshBody(cc, h); if (c.level() != h.getLevel() || c.distanceToSqr(h.absolutePos(BlockPos.ZERO).getCenter()) > 64 * 64) freshBody(c, h); } // each stage starts healthy (a stage after a fall began at 12 health and three husks finished him before he could dig in); a stage that wants him hurt sets it after this
             if (mock[0] != null && stage[0] < 200 && mock[0].level() == c.level()) com.claudemod.entity.life.Whereabouts.toldQuiet(c, mock[0], mock[0].position()); // (the old stages' mock: where it is, always told; 200 on, he knows it only as a player would)
             if (t[0] == 1) for (var m : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) m.discard(); // each stage starts clear of the last one's mobs (a skytower reflex from stage 17's mobs carried into stage 18 and stalled its patch)
             try {
@@ -2220,8 +2220,32 @@ public final class ClaudeBodyTest {
         for (var m : mock.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, mock.getBoundingBox().inflate(64))) m.discard();
         BlockPos m0 = h.absolutePos(new BlockPos(2, 2, 2)); mock.teleportTo(h.getLevel(), m0.getX() + 0.5, m0.getY(), m0.getZ() + 0.5, 0f, 0f);
     }
+    /**
+     * Each stage starts in a fresh body (the harness, at every stage's first tick, before the stage's own setup): out of the last
+     * stage's lava, fire or powder snow to the arena's open cell, unburnt, unfrozen, a full breath, no effects, full health, fed with
+     * a new player's saturation, no fall, no hurt timer, still, his hands free. Stages pass in one server, and what one left on him
+     * carried into the next: 1989 began alight from 1988's lava (burn ticks 300 in the ticks before its own teleport), burned to 18
+     * and failed "froze getting his pile out of the powder snow" (Loops 12-20, and the day's batch-only reds).
+     */
+    static void freshBody(ClaudeEntity c, GameTestHelper h) {
+        var lv = c.level(); var bb = c.getBoundingBox(); boolean hot = c.isInLava() || c.isInPowderSnow;
+        for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(bb.minX, bb.minY, bb.minZ), BlockPos.containing(bb.maxX, bb.maxY, bb.maxZ))) { var s = lv.getBlockState(q); if (s.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock || s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || s.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock) hot = true; }
+        if (hot) { BlockPos to = clearCell(h); ClaudeMod.LOGGER.info("[Claude test] stage start: out of the last stage's hazard at {} to the arena's {} (ClaudeBodyTest.freshBody)", c.blockPosition().toShortString(), to.toShortString()); c.teleportTo(h.getLevel(), to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); }
+        c.clearFire(); c.setTicksFrozen(0); c.setAirSupply(c.getMaxAirSupply()); c.removeAllEffects();
+        c.setHealth(c.getMaxHealth()); var fd = c.getFoodData(); fd.setFoodLevel(20); fd.setSaturation(5f); fd.setExhaustion(0f);
+        c.fallDistance = 0; c.invulnerableTime = 0; c.hurtTime = 0; c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); if (c.isUsingItem()) c.stopUsingItem();
+    }
+    /** The nearest cell by the arena's mock (it stands at 2, 2, 2) he can stand in with nothing hot in it or under it: a stage's lava was left in the arena's (8, 2, 8), and the reset put him back into it; and 9 off the mock its follow rule walked him back from the next stage's site (1989 after 1988, Loops 12-20). */
+    private static BlockPos clearCell(GameTestHelper h) {
+        var lv = h.getLevel(); BlockPos c0 = h.absolutePos(new BlockPos(3, 2, 3));
+        for (int r = 0; r <= 8; r++) for (int dx = -r; dx <= r; dx++) for (int dz = -r; dz <= r; dz++) { if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue; BlockPos q = c0.offset(dx, 0, dz), fl = q.below();
+            if (calm(lv, q) && calm(lv, q.above()) && lv.getBlockState(q).getCollisionShape(lv, q).isEmpty() && lv.getBlockState(q.above()).getCollisionShape(lv, q.above()).isEmpty() && !lv.getBlockState(fl).getCollisionShape(lv, fl).isEmpty() && calm(lv, fl) && !(lv.getBlockState(fl).getBlock() instanceof net.minecraft.world.level.block.MagmaBlock)) return q; }
+        return c0;
+    }
+    private static boolean calm(net.minecraft.world.level.Level lv, BlockPos q) { var s = lv.getBlockState(q); return !(s.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) && !s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) && !(s.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock); }
     static void scenarioReset(ClaudeEntity c) {
         c.work.forgetBreathForTest();
+        com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ContactHarm.resetForTest(c); com.claudemod.entity.life.Bestiary.forgetForTest(); // (what he saw, heard and felt, the fluids he looked at, the blocks that hurt him, the mobs' records: the last stage's world, not this one's)
         com.claudemod.entity.life.MineBlueprint.floorForTest = null; // (a stage's own mine floor, nightMine's, gone with its stage)
         com.claudemod.director.Undo.reset(c); // (the last stage's order is no job to undo here)
         com.claudemod.director.When.reset(c); // (nor its standing rules)

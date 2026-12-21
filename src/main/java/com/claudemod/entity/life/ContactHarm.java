@@ -151,4 +151,6 @@ public final class ContactHarm {
     public static double recordForTest(ClaudeEntity g, Block b) { Kind k = of(g).get(id(b)); return k == null ? -1 : k.dmg; }
     /** Drops a block from his record and the planners' read (a stage's leftovers). */
     public static void forgetForTest(ClaudeEntity g, Block b) { of(g).remove(id(b)); KNOWN.remove(b); }
+    /** His record and the planners' read emptied (the stage harness, each stage: memory-only under tests, the last stage's blocks are not this one's). */
+    public static void resetForTest(ClaudeEntity g) { BOTS.remove(bot(g)); KNOWN.clear(); }
 }

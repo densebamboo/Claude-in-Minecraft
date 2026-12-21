@@ -140,6 +140,10 @@ public final class OtherMod {
     /** (stage 2814) A mod's biter: 35 health, hits for 7, runs 11.8 b/s, melee only (DivineRPG's Glacon: two of them killed him in 4 s on rr-audit, 12-20). */
     public static class IceBrute extends net.minecraft.world.entity.monster.Monster {
         public IceBrute(net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.monster.Monster> t, net.minecraft.world.level.Level l) { super(t, l); }
+        /** (stage 2820) a mod's own pathfinder: its way "reaches" him, cut 5 nodes short of him, as a Glacon's did on open snow (rr-audit 18:06:41 12-20). */
+        public static boolean shortPaths;
+        @Override protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(net.minecraft.world.level.Level l) { return new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(this, l) {
+            @Override protected net.minecraft.world.level.pathfinder.Path createPath(java.util.Set<net.minecraft.core.BlockPos> to, int region, boolean up, int accuracy, float range) { var p = super.createPath(to, region, up, accuracy, range); if (shortPaths && p != null && p.canReach() && p.getNodeCount() > 7) p.truncateNodes(p.getNodeCount() - 5); return p; } }; }
         @Override protected void registerGoals() { goalSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.0, false)); goalSelector.addGoal(8, new net.minecraft.world.entity.ai.goal.LookAtPlayerGoal(this, net.minecraft.world.entity.player.Player.class, 16f)); targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(this, net.minecraft.world.entity.player.Player.class, true)); }
     }
     public static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<FrostCaster>> FROST_CASTER = MOBS.register("frost_caster", () -> net.minecraft.world.entity.EntityType.Builder.<FrostCaster>of(FrostCaster::new, net.minecraft.world.entity.MobCategory.MONSTER).sized(0.6f, 1.95f).build("frost_caster"));

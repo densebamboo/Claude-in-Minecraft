@@ -48,6 +48,7 @@ final class CompanionStages {
             case 2817: return st2817(stage, t, c, h, level, mock);
             case 2818: return st2818(stage, t, c, h, level, mock);
             case 2819: return st2819(stage, t, c, h, level, mock);
+            case 2820: return st2820(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -762,4 +763,28 @@ final class CompanionStages {
     }
     private static String s19Line; private static final java.util.List<net.minecraft.world.entity.Entity> s19Shots = new java.util.ArrayList<>();
     private static double s19Rate(String line) { if (line == null) return Double.NaN; var mt = java.util.regex.Pattern.compile("a shot through his armor x ([0-9.]+)/s").matcher(line); return mt.find() ? Double.parseDouble(mt.group(1)) : Double.NaN; }
+
+    /**
+     * Stage 2820 (rr-audit 18:06:41-50 12-20, mod-knowledge 9cc34912): Glacons 6 and 12 off on open snow, "its pathfinder says it
+     * reaches him, but its way ends at 35, 68, -193, 5 off him: no way to him"; left out of the fight's count ("1 more after him with
+     * no way to him, left out") and "the Glacon 6 off has no way to him: no fight, nothing to run from", on him the next second, 20 -> 0.
+     * The stand-in biter with a mod's own pathfinder whose way stops 5 nodes short: on his level with a clear walk to him, a way.
+     */
+    private static boolean st2820(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48000, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { stoneArena(level, o); start(c, level, o, -90f); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.BREAD, 5)); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true; }
+        if (t[0] == 10) { OtherMod.IceBrute.shortPaths = true; var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); return true; }
+        if (t[0] < 30) return true;
+        var b = (net.minecraft.world.entity.Mob) mobs.get(0); var p = b.getNavigation().createPath(c, 1); int endOff = p == null || p.getEndNode() == null ? -1 : p.getEndNode().asBlockPos().distManhattan(c.blockPosition());
+        String off = c.work.breaksOff(b), odds = c.work.lastFightOdds();
+        OtherMod.IceBrute.shortPaths = false; clean(c, h, level, mock, mobs);
+        check(p != null && p.canReach() && endOff >= 3, "the stand-in's way not cut short (reaches " + (p != null && p.canReach()) + ", ends " + endOff + " off him)");
+        check(odds != null && !odds.contains("no way to him"), "a biter 12 off on his level, its way ending " + endOff + " off him with a clear walk on: read as no way to him: " + odds);
+        pass(stage, t, "its way ends " + endOff + " off him, read as a way: " + (off == null ? "fight: " : "keeps off: ") + odds);
+        return true;
+    }
 }

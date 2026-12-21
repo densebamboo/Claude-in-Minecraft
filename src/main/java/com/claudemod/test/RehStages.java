@@ -33,6 +33,7 @@ final class RehStages {
             case 2793: return st2793(stage, t, c, h, level, mock);
             case 2794: case 2795: return st2794(stage, t, c, h, level, mock);
             case 2796: case 2797: return st2796(stage, t, c, h, level, mock);
+            case 2798: return st2798(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -976,5 +977,56 @@ final class RehStages {
         var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
         var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2796", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2796On) return; String m = e.getMessage().getFormattedMessage();
             if (m.startsWith("[Claude decide] fight.flee") || m.startsWith("[Claude life] escape") || m.startsWith("[Claude hurt]")) synchronized (s2796Lines) { s2796Lines.add(s2796T + " " + (m.length() > 1200 && !m.startsWith("[Claude decide] fight.flee") ? m.substring(0, 1200) : m)); } } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+
+    /**
+     * Stage 2798 (Day to Day 12-20, rehearsal s1-4e6da0a9-1 on 4e6da0a9, wip/reh-s1-4e6da0a9-1.log 23:28:37): the save's start, 5 HP in
+     * the start cave at 370, 2, -246, a zombie 6.6 off coming (heard at 364, 0, -244), a skeleton 8 east, a zombie 15 east above.
+     * flee.shut_in "shut in ~243 s" over "run on ~540 s"; "to a cell he shuts himself in at 371, 2, -246, 1 dig(s) and 5 block(s)", its
+     * stand 370, 2, -246 beside it; there "no shutting himself in at 370, 2, -246 now: no cell within 0 steps ... (0 looked at)", the
+     * shut-in dropped, the run, cornered, dead 7 s later. The save's cave (w21_cave374), the mobs where the log has them: a shut-in he
+     * chooses is made, not dropped at its stand.
+     */
+    private static boolean st2798(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = new BlockPos(370, 2, -246);
+        var w = ClaudeBodyTest.w15(level, "w21_cave374");
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2798Built = -1; s2798Go = -1; for (var m : s2798M) if (m != null) m.discard(); s2798M.clear(); synchronized (s2798Lines) { s2798Lines.clear(); } com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(365, 0, -300), new BlockPos(395, 0, -300), new BlockPos(420, 0, -300), new BlockPos(365, 0, -270), new BlockPos(395, 0, -270), new BlockPos(420, 0, -270), new BlockPos(365, 0, -240), new BlockPos(395, 0, -240), new BlockPos(420, 0, -240));
+        if (t[0] < 20) return true;
+        if (s2798Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2798Built = t[0]; return true; }
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(355, -10, -315, 430, 75, -230), m -> !s2798M.contains(m))) m.discard();
+        if (t[0] == s2798Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.ChestLedger.reset(c);
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.lastStep = null; c.attempts.clear(); c.work.forgetFight();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 19), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.TORCH, 14), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.SPRUCE_PLANKS, 5)}) c.getInventory().add(x);
+            c.setHealth(5); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.playerGoal = "beat the ender dragon"; level.setDayTime(18212); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < s2798Built + 30) return true;
+        if (s2798Go < 0) { // the three as the log has them at 23:28:37: the zombie heard 6.6 off coming, a skeleton 8 east, a zombie 15 east above
+            Object[][] ms = {{net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(364, 0, -244)}, {net.minecraft.world.entity.EntityType.SKELETON, new BlockPos(377, 3, -248)}, {net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(381, 5, -250)}};
+            for (Object[] o : ms) { var m = (net.minecraft.world.entity.Mob) ((net.minecraft.world.entity.EntityType<?>) o[0]).create(level); BlockPos at = (BlockPos) o[1]; if (m instanceof net.minecraft.world.entity.monster.Skeleton) m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, m); s2798M.add(m); } s2798Moved = false; // (the first zombie brought on as it came: below)
+            c.teleportTo(level, me.getX() + 0.5, me.getY() + 0.9, me.getZ() + 0.5, -90f, 0f); c.setDeltaMovement(0, 0.1, 0); com.claudemod.entity.life.Watchdog.teleported(c); // (as live: "at 370, 3, -246" as it came, off the ground over the cell's stand)
+            s2798Go = t[0]; s2798Low = c.getHealth(); s2798On = true; s2798Tap(); return true; }
+        s2798T = t[0]; s2798Low = Math.min(s2798Low, c.isAlive() ? c.getHealth() : 0);
+        if (!s2798Moved) { boolean planned; synchronized (s2798Lines) { planned = s2798Lines.stream().anyMatch(x -> x.contains("to a cell he shuts himself in at")); } if (planned) { s2798Moved = true; var z = s2798M.get(0); z.teleportTo(367.5, 0.0, -245.5); z.setTarget(c); com.claudemod.entity.life.Perception.noteHeardTest(c, z); } } // (as it came on while he landed at the cell's stand: 3 off by then, its way through the pool; live's re-time there dropped the cell)
+        if (c.isAlive() && t[0] - s2798Go < 20 * 15) return true;
+        s2798On = false; java.util.List<String> ls; synchronized (s2798Lines) { ls = new java.util.ArrayList<>(s2798Lines); }
+        String chosen = ls.stream().filter(x -> x.contains("[Claude decide] flee.shut_in") && x.contains(": shut in (Decide.choose)")).findFirst().orElse(""), toCell = ls.stream().filter(x -> x.contains("to a cell he shuts himself in at")).findFirst().orElse(""), dropped = ls.stream().filter(x -> x.contains("no shutting himself in at")).findFirst().orElse(""), made = ls.stream().filter(x -> x.contains("[Claude life] shutting himself in at")).findFirst().orElse("");
+        String said = String.format("23:28:37 %.1f s: %s at %s, lowest %.1f HP; shut in chosen %s; %s; %s; %s", (t[0] - s2798Go) / 20.0, c.isAlive() ? "alive " + (int) c.getHealth() + " HP" : "dead", c.blockPosition().toShortString(), s2798Low, !chosen.isEmpty(), toCell.isEmpty() ? "no walk to a cell" : toCell.substring(toCell.indexOf("to a cell")), made.isEmpty() ? "never made" : made.substring(made.indexOf("shutting himself in at")), dropped.isEmpty() ? "never dropped" : dropped.substring(dropped.indexOf("no shutting")));
+        for (var m : s2798M) m.discard(); s2798M.clear(); s2798Go = -1;
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000); if (c.isAlive()) c.setHealth(20);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(!chosen.isEmpty() || !made.isEmpty(), "setup: no shut-in chosen at 5 HP in the start cave (live: \"shut in ~243 s\"): " + said);
+        check(dropped.isEmpty(), "a shut-in chosen at 5 HP and dropped at its stand (live 23:28:37, 5 -> 0 in 7 s): " + said);
+        check(!made.isEmpty() && made.contains("371, 2, -246"), "no shut-in made in its planned cell 371, 2, -246: " + said);
+        check(s2798Low > 0, "dead in the start cave at 5 HP: " + said);
+        pass(stage, t, said); return true;
+    }
+    private static int s2798Built = -1, s2798Go = -1; private static double s2798Low = 20; private static final java.util.List<net.minecraft.world.entity.Mob> s2798M = new java.util.ArrayList<>(); private static final java.util.List<String> s2798Lines = new java.util.ArrayList<>();
+    private static volatile boolean s2798On, s2798Tapped; private static volatile int s2798T; private static boolean s2798Moved;
+    private static void s2798Tap() { if (s2798Tapped) return; s2798Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2798", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2798On) return; String m = e.getMessage().getFormattedMessage();
+            if (m.startsWith("[Claude decide] flee.shut_in") || m.contains("shuts himself in") || m.contains("shutting himself in")) synchronized (s2798Lines) { s2798Lines.add(s2798T + " " + (m.length() > 600 ? m.substring(0, 600) : m)); } } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
 }

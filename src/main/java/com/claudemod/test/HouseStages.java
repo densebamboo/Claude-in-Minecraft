@@ -685,7 +685,7 @@ final class HouseStages {
             var hb = s2247House(c, level, o); c.myStations.add(o.offset(10, 0, 0).immutable()); com.claudemod.director.BaseYard.craters(c).clear();
             c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.DIRT, 6)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
             c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); level.setDayTime(18000);
-            BlockPos at = o.offset(3, -1, 10); c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.prefs.put("stay_close", "no"); /* (the follow rule's walk to the test's mock, millions off, took him a step off 382, 68, -248 before his house was asked: "no walk from 50004, 140, 41010", half the runs) */             BlockPos at = o.offset(3, -1, 10); c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
             ClaudeMod.LOGGER.info("[Claude test] stage 2671: World 21's house at {}, door {}, him at {} (382, 68, -248 as live)", o.toShortString(), hb.doorCell().toShortString(), at.toShortString());
             return true;
         }

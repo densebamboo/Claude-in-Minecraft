@@ -7895,9 +7895,19 @@ public class WorkGoal extends Goal {
         }
         if ("shut".equals(escapeKind)) { // where he shuts himself in from: timed again as it is now, then its steps
             if (!BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()).equals(escapeAt) || !g.onGround()) return 0; // (in the cell itself: timed from the one beside it, it was another cell's walls, stage 2412)
-            BlockPos at = escapeAt; ShutIn s = findShutIn(0); clearEscape();
+            BlockPos at = escapeAt; ShutIn plan = shutPlan; shutPlan = null; ShutIn s = null; String gone = null; ServerLevel lv0 = (ServerLevel) g.level();
+            if (plan != null && plan.stand().equals(at)) { // the cell his price chose, carried here: still his (free, its digs and blocks as planned) before any other (rehearsal s1-4e6da0a9-1 23:28:37: at its stand the look within 0 steps dropped it, "0 looked at", and the run killed him at 5 HP; stage 2798 dropped it as 0.8 s late)
+                var about = enemiesNear(24); Vec3 from0 = about.stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).map(m -> m.position()).orElse(null);
+                ShutIn p0 = shutSteps(lv0, plan.stand(), plan.cell(), wallItems(), from0, new java.util.HashMap<>());
+                if (p0 == null) gone = "its planned cell " + plan.cell().toShortString() + " won't shut now (filled, opened, or its rock no longer the ground's)";
+                else if (p0.digs() > plan.digs() || p0.puts() > plan.puts()) gone = "its planned cell " + plan.cell().toShortString() + " takes " + p0.digs() + " dig(s) and " + p0.puts() + " block(s) now, " + plan.digs() + " and " + plan.puts() + " priced";
+                else { s = timed(p0, 0, about.stream().filter(m -> !shoots(m) && com.claudemod.entity.life.FortressFight.reachesHim(m, g)).toList(), about.stream().filter(m -> shoots(m)).toList(), null, true); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] at his shut-in's stand {}: its planned cell {} still his, shut in now (WorkGoal.atEscape)", at.toShortString(), plan.cell().toShortString()); } }
+            clearEscape();
             if (s != null && goShutIn(s)) return 2;
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no shutting himself in at {} now: {} (WorkGoal.atEscape)", at.toShortString(), shutNo); pickEscape(mobs); return 0;
+            if (s == null && plan == null) { s = findShutIn(0); if (s != null && goShutIn(s)) return 2; } // (no plan carried: timed again as it is now)
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no shutting himself in at {} now: {} (WorkGoal.atEscape)", at.toShortString(), gone != null ? gone : shutNo);
+            var near = mobs.stream().filter(m -> m.isAlive()).min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).orElse(null); if (near != null && !shouldFlee(near, true)) return 2; // (back to the price with the reason said, never a silent drop to running: the fight when it says so)
+            pickEscape(mobs); return 0;
         }
         if ("hide".equals(escapeKind)) { // out of the shooters' sight: held there; what walks in after him is hit as it comes in reach, one at a time; a shooter that sees him again: on to the next spot out of its sight
             if (d >= 1.5) { if (escapeHeld) { escapeHeld = false; escapeBest = d; escapeBestTick = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] escape: {} off his hide at {} (knocked or fallen off it): back to it, or another when that gains nothing (WorkGoal.atEscape)", String.format("%.1f", d), escapeAt.toShortString()); } return 0; } // (held stays only on the spot: 2 below his hide at 124, 50, 61, held, the "no closer" check never asked, 30 s under fireballs and burn to his death, rehearsal s1-9f30 17:56:33-17:57:04)
@@ -8507,7 +8517,7 @@ public class WorkGoal extends Goal {
         if (walk > 0 && shutLookTick == g.tickCount) return shutLook; // (its price, then its run, in one tick: one look)
         ShutIn s = lookShutIn(walk); if (walk > 0) { shutLook = s; shutLookTick = g.tickCount; } return s;
     }
-    private ShutIn shutLook; private int shutLookTick = -1;
+    private ShutIn shutLook; private int shutLookTick = -1; private ShutIn shutPlan; // (the shut-in his price chose, carried to its stand: atEscape takes that cell first)
     private ShutIn lookShutIn(int walk) {
         ServerLevel lv = (ServerLevel) g.level(); BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()); var have = wallItems(); var about = enemiesNear(24);
         if (about.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast || m instanceof net.minecraft.world.entity.monster.WitherSkeleton)) { shutNo = "a blaze, ghast or wither skeleton: its own fight's cover"; return null; } // (blazeRetreat, hideEscape, tallCover and the plugged gap; stages 1731, 1786)
@@ -8598,7 +8608,7 @@ public class WorkGoal extends Goal {
     private boolean goShutIn(ShutIn s) {
         String say = String.format("%s, %d dig(s) and %d block(s), shut in ~%.1f s, the first on it (%s) in ~%.1f s, ~%.1f HP of arrows", s.cell().toShortString(), s.digs(), s.puts(), s.doneS(), s.threat(), s.threatS(), s.arrowHp());
         if (s.walkS() > 0 || !g.onGround()) {
-            if (!"shut".equals(escapeKind) || !s.stand().equals(escapeAt)) { setEscape("shut", s.stand(), null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] to a cell he shuts himself in at {} (health {}) (WorkGoal.goShutIn)", say, (int) g.getHealth()); }
+            shutPlan = s; if (!"shut".equals(escapeKind) || !s.stand().equals(escapeAt)) { setEscape("shut", s.stand(), null); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] to a cell he shuts himself in at {} (health {}) (WorkGoal.goShutIn)", say, (int) g.getHealth()); }
             if (current instanceof Task.Flee && !runEnding) return false;
             g.tasks.addFirst(new Task.Flee(160)); return true; }
         java.util.List<Task> box = new java.util.ArrayList<>(s.steps()); java.util.List<BlockPos> put = new java.util.ArrayList<>(); for (Task x : s.steps()) if (x instanceof Task.Place p) { put.add(p.pos()); g.pillarBlocks.addFirst(p.pos()); }

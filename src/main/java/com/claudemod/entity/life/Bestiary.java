@@ -32,6 +32,8 @@ public final class Bestiary {
     /** One kind's record. Damage is raw (the mob's own number, before the difficulty and his armor), as its attack_damage is. */
     static final class Kind {
         int hits, shotHits, shotsSeen, fights, kills, deaths, his; double dmg, shotDmg, farHit, killS; String proj, effects; // (effects: what its hits leave on him, comma-joined: sets you alight, freezes, a status effect by name)
+        int shotsAt, gaps; double gapS; // (shots he saw it loose at him; the times between one shooter's shots at him under 10 s, their count and sum)
+        transient java.util.Map<java.util.UUID, Integer> lastAt; // (each shooter's last shot at him, by the tick)
         transient java.util.UUID lastShot; // (the last shot of its kind that hurt him: a second hurt from the same one is that shot's blast or burn, the same shot)
     }
     private static final Map<String, Map<String, Kind>> BOTS = new HashMap<>(); // bot -> type id -> record
@@ -79,6 +81,7 @@ public final class Bestiary {
         if (!(p.getOwner() instanceof Mob m) || !(p.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
         for (var pl : sl.players()) if (pl instanceof ClaudeEntity g && g.isAlive() && g.distanceTo(m) < 64 && Perception.seesNow(g, m)) {
             String type = id(m.getType()); Kind k = kind(g, type); boolean first = k.shotHits == 0 && k.shotsSeen == 0; k.shotsSeen++; k.proj = id(p.getType());
+            if (m.getTarget() == g) { k.shotsAt++; if (k.lastAt == null) k.lastAt = new java.util.HashMap<>(); Integer was = k.lastAt.put(m.getUUID(), g.tickCount); if (was != null && g.tickCount - was > 0 && g.tickCount - was < 200) { k.gaps++; k.gapS += (g.tickCount - was) / 20.0; } } // (its rate at him as he saw it: a Frost's two fireballs in 2 s priced at a skeleton's 0.33 a second, rr-audit 17:55 12-20; stage 2819)
             if (first) { ClaudeMod.LOGGER.info("[Claude bestiary] saw a {} {} off fire a {} at {}: its kind shoots, in every fight with one from now on (Bestiary.shot)", type, (int) g.distanceTo(m), k.proj, m.getTarget() == g ? "him" : m.getTarget() == null ? "nothing" : m.getTarget().getType().getDescription().getString()); save(g, true); }
         }
     }
@@ -93,6 +96,10 @@ public final class Bestiary {
 
     /** Any of him has seen one of this kind loose a shot, or been hit by one's shot. */
     public static boolean seenShoot(EntityType<?> t) { String type = id(t); for (var m : BOTS.values()) { Kind k = m.get(type); if (k != null && (k.shotHits > 0 || k.shotsSeen > 0)) return true; } return false; }
+    /** Its shots a second at him as he has seen them (two or more gaps between one shooter's shots), else dflt (its card's goal interval, or a skeleton's). */
+    public static double shotsPerS(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.gaps < 2 || k.gapS <= 0 ? dflt : k.gaps / k.gapS; }
+    /** The share of its shots at him that hit him (four or more seen), else dflt. */
+    public static double landed(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.shotsAt < 4 ? dflt : Math.min(1, (double) k.shotHits / k.shotsAt); }
     /** The mean raw damage of this kind's shots that hit him; dflt with none on record. */
     public static double shotHp(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.shotHits == 0 ? dflt : k.shotDmg / k.shotHits; }
     /** What he has seen of this kind, for its card ("" when nothing). */

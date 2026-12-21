@@ -27,7 +27,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
  * run; making every mod's mob at start would run constructors that some mods only expect in a world).
  */
 public record MobCard(String id, boolean vanilla, MobCategory cat, double health, double attack, double knock, double armor, double pace, double follow, double kbRes,
-                      boolean fireImmune, float width, float height, boolean flies, boolean climbs, boolean swims, boolean teleports, boolean ranged, String rangedBy,
+                      boolean fireImmune, float width, float height, boolean flies, boolean climbs, boolean swims, boolean teleports, boolean ranged, String rangedBy, double shotEvery,
                       List<String> goals, List<String> biomes, List<String> dims) {
 
     private static final Map<EntityType<?>, MobCard> CARDS = new HashMap<>(); private static Object cardsFor;
@@ -56,12 +56,13 @@ public record MobCard(String id, boolean vanilla, MobCategory cat, double health
 
     private static MobCard read(ServerLevel level, EntityType<?> t, Mob m) {
         var key = BuiltInRegistries.ENTITY_TYPE.getKey(t);
-        List<String> goals = new ArrayList<>(); String by = null;
+        List<String> goals = new ArrayList<>(); String by = null; double every = Double.NaN;
         for (var sel : List.of(m.goalSelector, m.targetSelector)) for (var w : sel.getAvailableGoals()) {
             var goal = w.getGoal(); String n = goal.getClass().getName(); n = n.substring(n.lastIndexOf('.') + 1);
             if (!goals.contains(n)) goals.add(n);
             if (sel == m.goalSelector && by == null && (goal instanceof net.minecraft.world.entity.ai.goal.RangedAttackGoal || goal instanceof net.minecraft.world.entity.ai.goal.RangedBowAttackGoal<?>
                     || goal instanceof net.minecraft.world.entity.ai.goal.RangedCrossbowAttackGoal<?> || RANGED.matcher(n).find())) by = "its " + n;
+            if (sel == m.goalSelector && Double.isNaN(every)) every = shotEvery(goal);
         }
         if (by == null && m instanceof net.minecraft.world.entity.monster.RangedAttackMob) by = "a ranged attacker by kind";
         var nav = m.getNavigation();
@@ -77,7 +78,14 @@ public record MobCard(String id, boolean vanilla, MobCategory cat, double health
         }
         return new MobCard(Knowledge.id(key), key.getNamespace().equals("minecraft"), t.getCategory(), attr(m, Attributes.MAX_HEALTH), attr(m, Attributes.ATTACK_DAMAGE), attr(m, Attributes.ATTACK_KNOCKBACK), attr(m, Attributes.ARMOR),
                 com.claudemod.entity.goals.WorkGoal.mobPace(m, 1.2), attr(m, Attributes.FOLLOW_RANGE), attr(m, Attributes.KNOCKBACK_RESISTANCE), t.fireImmune(), t.getWidth(), t.getHeight(),
-                flies, climbs, swims, tele, by != null, by, goals, biomes, dims);
+                flies, climbs, swims, tele, by != null, by, every, goals, biomes, dims);
+    }
+    /** Seconds between its shots as its ranged goal is set (vanilla's goals and a mod's built on them): RangedAttackGoal fires each attackIntervalMin..Max ticks it sees its target, RangedBowAttackGoal draws 20 ticks then waits attackIntervalMin; NaN for a goal of a mod's own (his record of its shots at him then: Bestiary.shotsPerS). A Frost priced at a skeleton's 0.33 a second put two fireballs in him in 2 s, rr-audit 17:55 12-20. */
+    static double shotEvery(net.minecraft.world.entity.ai.goal.Goal goal) {
+        try { if (goal instanceof net.minecraft.world.entity.ai.goal.RangedAttackGoal) { var a = net.minecraft.world.entity.ai.goal.RangedAttackGoal.class.getDeclaredField("attackIntervalMin"); var b = net.minecraft.world.entity.ai.goal.RangedAttackGoal.class.getDeclaredField("attackIntervalMax"); a.setAccessible(true); b.setAccessible(true); return (a.getInt(goal) + b.getInt(goal)) / 2.0 / 20.0; }
+            if (goal instanceof net.minecraft.world.entity.ai.goal.RangedBowAttackGoal<?>) { var a = net.minecraft.world.entity.ai.goal.RangedBowAttackGoal.class.getDeclaredField("attackIntervalMin"); a.setAccessible(true); return (a.getInt(goal) + 20) / 20.0; } }
+        catch (ReflectiveOperationException | RuntimeException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude card] couldn't read the shot interval of {}: {} (MobCard.shotEvery)", goal.getClass().getName(), e.toString()); }
+        return Double.NaN;
     }
     private static double attr(Mob m, net.minecraft.core.Holder<Attribute> a) { return m.getAttributes().hasAttribute(a) ? m.getAttributeValue(a) : 0; }
 
@@ -95,7 +103,7 @@ public record MobCard(String id, boolean vanilla, MobCategory cat, double health
         if (armor > 0) sb.append(", armor ").append(fmt(armor));
         sb.append(String.format(Locale.ROOT, ", runs %.1f b/s (a sprint is %.1f)", pace, com.claudemod.entity.life.Decide.sprint()));
         sb.append(", notices you within ").append(Math.round(follow));
-        sb.append("; attacks: ").append(ranged ? "shoots from range (" + rangedBy + ")" + (attack > 0 ? ", and melee" : "") : attack > 0 ? "melee only" : "none of its own"); if (knock > 0) sb.append(String.format(Locale.ROOT, ", its hits knock you back (%.1f)", knock));
+        sb.append("; attacks: ").append(ranged ? "shoots from range (" + rangedBy + (shotEvery > 0 ? String.format(Locale.ROOT, ", a shot every ~%.1f s while it sees you", shotEvery) : "") + ")" + (attack > 0 ? ", and melee" : "") : attack > 0 ? "melee only" : "none of its own"); if (knock > 0) sb.append(String.format(Locale.ROOT, ", its hits knock you back (%.1f)", knock));
         if (flies) sb.append(", flies"); if (climbs) sb.append(", climbs walls"); if (teleports) sb.append(", teleports"); if (swims) sb.append(", a swimmer"); if (fireImmune) sb.append(", fire can't hurt it");
         if (kbRes > 0) sb.append(String.format(Locale.ROOT, ", shrugs off %d%% of knockback", Math.round(kbRes * 100)));
         sb.append(String.format(Locale.ROOT, ", %.1f wide %.1f tall", width, height));

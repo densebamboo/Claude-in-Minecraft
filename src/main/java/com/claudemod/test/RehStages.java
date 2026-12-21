@@ -30,7 +30,7 @@ final class RehStages {
             case 2786: return st2786(stage, t, c, h, level, mock);
             case 2787: return st2787(stage, t, c, h, level, mock);
             case 2788: return st2788(stage, t, c, h, level, mock);
-            case 2789: return st2789(stage, t, c, h, level, mock);
+            case 2793: return st2793(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -823,12 +823,12 @@ final class RehStages {
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
 
     /**
-     * Stage 2789 (rehearsal s1-5ae78053-1, 18:02:07): the trip's order on live's own numbers, priced as TripPlan prices an order (price):
+     * Stage 2793 (rehearsal s1-5ae78053-1, 18:02:07; was 2789, clashed with Loops): the trip's order on live's own numbers, priced as TripPlan prices an order (price):
      * from 87, 35, 54, B (110, 37, 73) 66 s on its clock, C (89, 51, 47) 252 s, both crimson forest; legs as live's two tables read them
      * (to B 48 s [29-81], to C 16 s [9-27], B to C 68 s [41-116], C to B 43 s [26-74]); their records as the save has them; the spare set's
      * banking ~370 s from either. Live: "C, B beats it by 408 s", B lost, C's diamond set a second copy of B's counted in full. Its price reproduced (C, B by ~408 s); which order the run should take waits on the user's bar.
      */
-    private static boolean st2789(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+    private static boolean st2793(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] < 10) return true;
         String said; double gBC = Double.NaN, gCB = Double.NaN;
         try {
@@ -852,7 +852,7 @@ final class RehStages {
             risk.clear(); com.claudemod.entity.life.DeathLog.reset(c);
             said = String.format("B worth %.0f, C worth %.0f; B then C ~%.0f, C then B ~%.0f (%s by %.0f s)", sB.worthS(), sC.worthS(), gBC, gCB, gBC >= gCB ? "B first" : "C first", Math.abs(gBC - gCB));
         } catch (Exception e) { said = "threw " + e; }
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2789 {}", said);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2793 {}", said);
         check(!Double.isNaN(gBC) && !Double.isNaN(gCB), "setup: an order not priced: " + said);
         check(Math.abs((gCB - gBC) - 408) <= 60, "the trip's order price off live's own numbers: C, B over B, C by ~408 s as live logged it (its terms in each table now, TripPlan.best); the order itself waits on the user's bar (expected worth or both piles): " + said);
         pass(stage, t, said); return true;

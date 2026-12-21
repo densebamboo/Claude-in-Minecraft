@@ -265,10 +265,11 @@ public final class TripPlan {
         if (!(s.key() instanceof DeathLog.Death d) || !"the_nether".equals(d.dim) || g.getServer() == null) return null;
         String b = DeathLog.biomeOf(g, d); // (where he died, on his record: priced from the overworld too)
         double mean = b.equals("crimson_forest") ? w("pile.piglin_crimson_s", 120) : b.equals("nether_wastes") ? w("pile.piglin_wastes_s", 400) : 0; if (mean <= 0) return null;
-        double at = 0; for (String part : d.what.split(", ")) { String[] p = part.split(" "); if (p[0].isBlank()) continue; var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(p[0])); var st = new net.minecraft.world.item.ItemStack(it);
+        double at = 0; int pieces = 0; for (String part : d.what.split(", ")) { String[] p = part.split(" "); if (p[0].isBlank()) continue; var it = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(p[0])); var st = new net.minecraft.world.item.ItemStack(it);
             if (!(it instanceof net.minecraft.world.item.ArmorItem || it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.CrossbowItem || st.is(net.minecraft.tags.ItemTags.PIGLIN_LOVED))) continue;
-            int n = 1; try { if (p.length > 1) n = Integer.parseInt(p[1]); } catch (NumberFormatException e) { } at += com.claudemod.director.ClaudeLife.worthEach(st) * n; }
-        return at <= 0 ? null : new double[] {1 / mean, at * w("recovery.trip_s_per_point", 3), b.equals("crimson_forest") ? 1 : 2};
+            int n = 1; try { if (p.length > 1) n = Integer.parseInt(p[1]); } catch (NumberFormatException e) { } at += com.claudemod.director.ClaudeLife.worthEach(st) * n; pieces++; } // (a stack is one pickup)
+        if (at <= 0) return null; double take = Math.min(at, at / Math.max(1, pieces) * w("pile.piglin_pieces_per_find", 1.2)); // (what one find takes, never the whole set: off pile C 16 pickups in 10 rehearsals 12-18..12-20, the leggings 9 times, once 3 pieces, never the boots or the whole of it; the rate's own calibration is "a piece in 75-150 s". The whole 2880 s at stake turned the trip to C first by 408 s and lost B, s1-5ae78053-1 18:02:07; stage 2793)
+        return new double[] {1 / mean, take * w("recovery.trip_s_per_point", 3), b.equals("crimson_forest") ? 1 : 2};
     }
 
     // ---------------------------------------------------------------- his piles

@@ -830,10 +830,12 @@ final class RehStages {
      */
     private static boolean st2793(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] < 10) return true;
-        String said; double gBC = Double.NaN, gCB = Double.NaN;
+        String said, stakes = "?"; double gBC = Double.NaN, gCB = Double.NaN;
         try {
             var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47), me = new BlockPos(87, 35, 54);
-            com.claudemod.entity.life.DeathLog.reset(c);
+            loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); // (his chests on his books as the save has them: Storage is inventory)
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.FLINT, 2), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.FURNACE), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COOKED_COD, 3)}) c.getInventory().add(x); // (his kit at 18:02, as the log has it)
             com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); var dB = dl.get(dl.size() - 1); dB.biome = "crimson_forest";
             dB.what = "arrow 32, bow, bucket, coal 11, crimson_fungus 3, crimson_roots 8, crimson_stem 38, diamond_boots, diamond_chestplate, diamond_helmet, diamond_leggings, diamond_sword, fishing_rod, flint 4, flint_and_steel, gold_ingot, gold_nugget 37, golden_boots, magma_block 2, nether_wart_block 8, netherrack 67, obsidian, quartz 19, shield, shroomlight 3, spruce_stairs 67, stick 2, torch 17, twisting_vines 2, warped_fungus, warped_nylium, warped_roots, weeping_vines 2, wooden_axe, wooden_pickaxe";
             com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); dl = com.claudemod.entity.life.DeathLog.of(c); var dC = dl.get(dl.size() - 1); dC.biome = "crimson_forest";
@@ -846,15 +848,15 @@ final class RehStages {
             com.claudemod.entity.life.TripPlan.Leg[][] legs = new com.claudemod.entity.life.TripPlan.Leg[3][2];
             legs[2][0] = leg.apply(new double[] {48, 29, 81}); legs[2][1] = leg.apply(new double[] {16, 9, 27}); legs[0][1] = leg.apply(new double[] {68, 41, 116}); legs[1][0] = leg.apply(new double[] {43, 26, 74});
             var bank = new com.claudemod.entity.life.Decide.Option[] {com.claudemod.entity.life.Decide.Option.of("carry it", 370, ""), com.claudemod.entity.life.Decide.Option.of("carry it", 370, "")};
-            var rf = tp.getDeclaredField("RISK"); rf.setAccessible(true); @SuppressWarnings("unchecked") var risk = (java.util.Map<Object, double[]>) rf.get(null); risk.clear(); risk.put(dB, new double[] {1 / 120.0, 3150, 1}); risk.put(dC, new double[] {1 / 120.0, 2880, 1});
+            var rf = tp.getDeclaredField("RISK"); rf.setAccessible(true); @SuppressWarnings("unchecked") var risk = (java.util.Map<Object, double[]>) rf.get(null); risk.clear(); var prk = tp.getDeclaredMethod("piglinRisk", ClaudeEntity.class, com.claudemod.entity.life.TripPlan.Stop.class); prk.setAccessible(true); double[] rB = (double[]) prk.invoke(null, c, sB), rC = (double[]) prk.invoke(null, c, sC); risk.put(dB, rB); risk.put(dC, rC); stakes = String.format("B at stake %.0f, C %.0f (rate 1/%.0f s)", rB[1], rC[1], 1 / rB[0]); // (the stakes as TripPlan.piglinRisk prices them off the records: live logged 3150 and 2880, the whole of each)
             var pm = tp.getDeclaredMethod("price", ClaudeEntity.class, int.class, java.util.List.class, com.claudemod.entity.life.TripPlan.Leg[][].class, com.claudemod.entity.life.Decide.Option[].class, int[].class, int.class, double.class, double.class, double[][].class); pm.setAccessible(true);
             gBC = (double) pm.invoke(null, c, 12, stops, legs, bank, new int[] {0, 1}, 2, 1.0, 0.0, null); gCB = (double) pm.invoke(null, c, 12, stops, legs, bank, new int[] {1, 0}, 2, 1.0, 0.0, null);
             risk.clear(); com.claudemod.entity.life.DeathLog.reset(c);
-            said = String.format("B worth %.0f, C worth %.0f; B then C ~%.0f, C then B ~%.0f (%s by %.0f s)", sB.worthS(), sC.worthS(), gBC, gCB, gBC >= gCB ? "B first" : "C first", Math.abs(gBC - gCB));
+            said = String.format("B worth %.0f, C worth %.0f, %s; B then C ~%.0f, C then B ~%.0f (%s by %.0f s)", sB.worthS(), sC.worthS(), stakes, gBC, gCB, gBC >= gCB ? "B first" : "C first", Math.abs(gBC - gCB));
         } catch (Exception e) { said = "threw " + e; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2793 {}", said);
         check(!Double.isNaN(gBC) && !Double.isNaN(gCB), "setup: an order not priced: " + said);
-        check(Math.abs((gCB - gBC) - 408) <= 60, "the trip's order price off live's own numbers: C, B over B, C by ~408 s as live logged it (its terms in each table now, TripPlan.best); the order itself waits on the user's bar (expected worth or both piles): " + said);
+        check(gBC >= gCB, "on live's own legs and clocks, C first over B with each pile's whole gold and armor priced as one piglin find (live 18:02:07: \"C, B beats it by 408 s\", B lost; the record: one find takes about a piece): " + said);
         pass(stage, t, said); return true;
     }
 }

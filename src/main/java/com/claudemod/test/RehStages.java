@@ -31,6 +31,7 @@ final class RehStages {
             case 2787: return st2787(stage, t, c, h, level, mock);
             case 2788: return st2788(stage, t, c, h, level, mock);
             case 2793: return st2793(stage, t, c, h, level, mock);
+            case 2794: case 2795: return st2794(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -859,4 +860,64 @@ final class RehStages {
         check(gBC >= gCB, "on live's own legs and clocks, C first over B with each pile's whole gold and armor priced as one piglin find (live 18:02:07: \"C, B beats it by 408 s\", B lost; the record: one find takes about a piece): " + said);
         pass(stage, t, said); return true;
     }
+
+    /**
+     * Stages 2794 and 2795 (Day to Day 12-20, rehearsal s1-a0834df2-1 on a0834df2, wip/reh-s1-a0834df2-1.log, his yard at night after the
+     * store). 2794, 20:31:49: a creeper 6 off after him by his door, cover.house "into his house ~9 s (in by his door to 390, 69, -255, his
+     * way in made: 1 dig(s), 1 block(s) put, ~4 s of it, 1 taken up and picked up, his door 2 time(s))" over "cover out here ~16 s", the
+     * house priced by its seconds alone and its made way never asked whether it walks past them; the creeper blew by his door at 20:31:57
+     * (20 -> 17, his door and the wall by it gone, a crater). World 21's house as the save has it (his table over the pit at 389, 69, -258),
+     * him at 386, 69, -259, the creeper after him at 392, 70, -259 between him and his door: no way in past it while it's there.
+     * 2795, 20:32:08: 17 HP in that crater at 391, 67, -259, the zombie at 6 HP 3 off, a skeleton 6 off with a line on him, a creeper 18 off;
+     * fight.flee "fight ~324 s" against "run ~182 s (~2 HP getting away ...)", the run his way into his house, ten picks of it in 21 s,
+     * BLOCKED_MOB twice and "back on: the mob in the way moved off" 0.1 s later, 7 arrows, 17 -> 0. The fight wins, or a real run out of
+     * their sight, and he lives above 6 HP; his house is not picked again within 30 s of its way being blocked.
+     */
+    private static boolean st2794(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean b = stage[0] == 2795; BlockPos o = new BlockPos(b ? 51500 : 51400, 140, 41000);
+        if (t[0] % 20 != 0 || t[0] < 12) HouseStages.s215Tick(t, c, level, mock, o); // (its mob sweep every 20 ticks skipped once his mobs are in)
+        if (t[0] == 10) {
+            var hb = HouseStages.s2247House(c, level, o); c.myStations.add(o.offset(10, 0, 0).immutable()); com.claudemod.director.BaseYard.craters(c).clear();
+            if (b) for (int i = 0; i < S2795_CRATER.length; i += 4) level.setBlock(o.offset(S2795_CRATER[i], S2795_CRATER[i + 1], S2795_CRATER[i + 2]), S2795_CRATER[i + 3] == 0 ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 2 | 16); // (the first blast's cells as the run's save has them, nearer it than the second: his door, the wall by it and the pit before it gone, his three dirt in it)
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48, 30, 48))) m.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 42), new ItemStack(Items.COBBLED_DEEPSLATE, 25), new ItemStack(Items.DIRT, b ? 13 : 1), new ItemStack(Items.COOKED_COD, b ? 2 : 3), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.TORCH, 13), new ItemStack(Items.RAW_IRON, 6), new ItemStack(Items.BOW)}) c.getInventory().add(x);
+            com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.blastsForTest(c, false, 1, 0, 0); com.claudemod.entity.life.CombatLog.blastsForTest(c, true, 13, 0, 0); // (his creeper record as the run read it: bare 0/1, shield 0/13) com.claudemod.entity.life.CombatLog.paceForTest(c, 3.2); com.claudemod.entity.life.CombatLog.hitsForTest(c, "zombie|bare", 19, 100); // (his 3.2 a second and a zombie's 0.19 a swing of his, his record as fight.flee read it at 20:32:00)
+            c.setHealth(b ? 17 : 20); c.getFoodData().setFoodLevel(b ? 19 : 20); c.getFoodData().setSaturation(b ? 2 : 5); c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.attempts.clear(); c.work.forgetFight(); level.setDayTime(18000);
+            BlockPos me = b ? o.offset(12, -2, -1) : o.offset(7, 0, -1); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, b ? 90f : -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            for (var m : s2794M) m.discard(); s2794M.clear(); s2794Lines.clear(); s2794Low = c.getHealth(); s2794Go = t[0];
+            Object[][] ms = b ? new Object[][] {{net.minecraft.world.entity.EntityType.ZOMBIE, o.offset(9, -3, -1), false}, {net.minecraft.world.entity.EntityType.SKELETON, o.offset(16, 1, 3), false}, {net.minecraft.world.entity.EntityType.CREEPER, o.offset(27, 0, 9), true}}
+                : new Object[][] {{net.minecraft.world.entity.EntityType.CREEPER, o.offset(13, 1, -1), true}};
+            for (Object[] e : ms) { var m = (net.minecraft.world.entity.Mob) ((net.minecraft.world.entity.EntityType<?>) e[0]).create(level); BlockPos at = (BlockPos) e[1]; if (m instanceof net.minecraft.world.entity.monster.Skeleton) m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); m.setNoAi((Boolean) e[2]); m.setPersistenceRequired(); level.addFreshEntity(m); if (m instanceof net.minecraft.world.entity.monster.Zombie) m.setHealth(6); m.setTarget(c); com.claudemod.entity.life.Perception.felt(c, m); s2794M.add(m); }
+            s2794On = true; s2794Tap(); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] stage {}: World 21's house facing {}, door {}, him at {} ({} HP), {}", stage[0], hb.facing.getName(), hb.doorCell().toShortString(), me.toShortString(), (int) c.getHealth(), s2794M.stream().map(m -> m.getType().getDescription().getString() + " at " + m.blockPosition().toShortString()).toList());
+            return true;
+        }
+        s2794T = t[0]; if (t[0] < 12 || s2794Go < 0) return true;
+        for (var m : s2794M) if (m.isAlive() && (m.isNoAi() || m.getTarget() == null)) { m.setTarget(c); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.felt(c, m); }
+        s2794Low = Math.min(s2794Low, c.isAlive() ? c.getHealth() : 0);
+        var cr = s2794M.get(b ? 2 : 0); var zo = b ? s2794M.get(0) : null; var sk = b ? s2794M.get(1) : null;
+        boolean in = c.house != null && c.house.roleAt(c.blockPosition()) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR;
+        boolean done = !c.isAlive() || (b ? t[0] - s2794Go >= 20 * 25 : t[0] - s2794Go >= 20 * 6);
+        if (!done) return true;
+        s2794On = false; java.util.List<String> ls; synchronized (s2794Lines) { ls = new java.util.ArrayList<>(s2794Lines); }
+        String first = ls.stream().filter(x -> x.contains("[Claude decide] fight.flee") || x.contains("[Claude decide] cover.house")).findFirst().map(x -> x.length() > 420 ? x.substring(0, 420) : x).orElse("none");
+        long ways = ls.stream().filter(x -> x.contains("into his house by his door: his way in made first")).count(), picks = ls.stream().filter(x -> x.contains("escape: into his house at")).count();
+        int again = 0; { int blockedAt = -1; for (String x : ls) { int tk = Integer.parseInt(x.substring(0, x.indexOf(' '))); if (x.contains("escape hide at") && x.contains("blocked")) blockedAt = tk; else if (blockedAt >= 0 && tk - blockedAt <= 20 * 30 && x.contains("escape: into his house at")) again++; } }
+        boolean seen = sk != null && sk.isAlive() && c.isAlive() && c.hasLineOfSight(sk); boolean zoUp = zo != null && zo.isAlive(), skUp = sk != null && sk.isAlive();
+        String said = String.format("%s %.1f s: %s at %s, lowest %.1f HP%s; his house way queued %d time(s), escape into his house %d, again within 30 s of its way blocked %d; first: %s", b ? "20:32:08" : "20:31:49", (t[0] - s2794Go) / 20.0, c.isAlive() ? "alive " + (int) c.getHealth() + " HP" : "dead", c.blockPosition().toShortString(), s2794Low, b ? ", zombie " + (zo.isAlive() ? "alive" : "dead") + ", skeleton " + (sk.isAlive() ? (seen ? "alive with a line on him" : "alive, out of its sight") : "dead") : ", creeper " + (cr.isAlive() ? "alive" : "dead") + (in ? ", in his house" : ""), ways, picks, again, first);
+        for (var m : s2794M) m.discard(); s2794M.clear(); s2794Go = -1;
+        com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); level.setDayTime(6000); c.tasks.clear(); c.currentTask = null; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); if (c.isAlive()) c.setHealth(20);
+        if (!b) { long early = ls.stream().filter(x -> x.contains("into his house by his door: his way in made first") && x.contains("creeper-alive")).count();
+            check(early == 0, "the way into his house taken past the creeper 6 off after him (a dig, a put and his table taken up by his door, it between): " + said); }
+        else { check(s2794Low > 0, "dead in his yard: " + said); check(s2794Low >= 6, "under 6 HP in his yard (17 -> 0 live, the run his way into his house): " + said); check(again == 0, "his house picked again within 30 s of its way blocked (live: back on 0.1 s later, ten picks): " + said); check(!zoUp && !skUp || !seen, "25 s on with the skeleton alive and a line on him: neither the fight nor a run out of its sight: " + said); }
+        pass(stage, t, said); return true;
+    }
+    private static final int[] S2795_CRATER = {7,-1,-2,0, 7,-1,-1,1, 7,-1,0,0, 7,0,-3,0, 7,0,-2,0, 7,0,-1,0, 7,0,0,0, 8,-3,-1,0, 8,-2,-2,0, 8,-2,-1,0, 8,-2,0,0, 8,-1,-3,0, 8,-1,-2,0, 8,-1,-1,0, 8,-1,0,0, 8,0,-3,0, 8,0,-2,0, 8,0,0,0, 8,2,0,0, 8,2,1,0, 9,-4,0,0, 9,-3,-2,0, 9,-3,-1,0, 9,-3,0,0, 9,-3,1,0, 9,-2,-3,0, 9,-2,-2,0, 9,-2,-1,0, 9,-2,0,0, 9,-2,1,0, 9,-1,-3,0, 9,-1,-2,0, 9,-1,0,0, 9,-1,1,0, 9,0,-3,0, 9,0,0,0, 9,2,0,0, 10,-4,-2,0, 10,-4,-1,0, 10,-4,0,0, 10,-4,1,0, 10,-3,-2,0, 10,-3,-1,0, 10,-3,0,1, 10,-2,-3,0, 10,-2,-2,0, 10,-2,0,1, 10,-1,-3,0, 10,-1,-2,0, 10,-1,0,1, 10,-1,1,0, 10,0,-4,0, 10,0,-3,0, 10,0,-2,0, 10,0,0,0, 10,0,1,0, 10,1,1,0, 10,2,0,0, 11,-3,-2,0, 11,-3,-1,0, 11,-3,2,0, 11,-2,-3,0, 11,-2,-2,0, 11,-2,-1,0, 11,-2,1,0, 11,-1,-3,0, 11,-1,-2,0, 11,-1,-1,0, 11,-1,1,0, 11,0,-4,0, 11,0,-3,0, 11,0,-2,0, 11,0,-1,0, 11,0,1,0, 11,1,1,0, 11,2,0,0, 11,2,1,0, 11,2,2,0, 12,-3,1,0, 12,-2,-3,0, 12,-2,-2,0, 12,-2,-1,0, 12,-2,1,0, 12,-1,-3,0, 12,-1,-2,0, 12,-1,-1,0, 12,-1,0,0, 12,-1,1,0, 12,0,-4,0, 12,0,-3,0, 12,0,-2,0, 12,0,-1,0, 12,1,1,0, 12,2,0,0, 13,-1,-2,0, 13,-1,-1,0, 13,0,-2,0, 13,0,-1,0, 13,1,-3,0, 13,1,-2,0, 13,1,-1,0, 13,1,1,0};
+    private static int s2794Go = -1; private static double s2794Low = 20; private static final java.util.List<net.minecraft.world.entity.Mob> s2794M = new java.util.ArrayList<>(); private static final java.util.List<String> s2794Lines = new java.util.ArrayList<>();
+    private static volatile boolean s2794On, s2794Tapped; private static volatile int s2794T;
+    private static void s2794Tap() { if (s2794Tapped) return; s2794Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2794", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2794On) return; String m = e.getMessage().getFormattedMessage();
+            if (m.startsWith("[Claude decide] fight.flee") || m.startsWith("[Claude decide] cover.house") || m.startsWith("[Claude life] into his house by his door") || m.startsWith("[Claude life] escape") || m.startsWith("[Claude decide] flee.cornered")) { var cr0 = s2794M.isEmpty() ? null : s2794M.get(s2794M.size() == 1 ? 0 : 2); String tag = cr0 != null && cr0.isAlive() && s2794M.size() == 1 ? " creeper-alive" : ""; synchronized (s2794Lines) { s2794Lines.add(s2794T + tag + " " + (m.length() > 700 ? m.substring(0, 700) : m)); } } } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
 }

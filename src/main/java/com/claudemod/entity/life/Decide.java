@@ -227,10 +227,12 @@ public final class Decide {
         return m.getAttributes().hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) ? m.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : hitHp();
     }
     /** Known hostiles that could meet him on the walk from a to b: within danger.walk_side of the line and danger.walk_dy of its height (live 06:17 World 17: 9 known, creepers in the caves under him, priced a 4 s walk to his lit mine at ~650 s; he dug a hole). */
-    public static int hostilesAlong(ClaudeEntity g, BlockPos a, BlockPos b) {
+    public static int hostilesAlong(ClaudeEntity g, BlockPos a, BlockPos b) { return hostilesAlong(g, a, b, java.util.Set.of()); }
+    /** The same, those in skip left out (walkRisk's ones on him, priced at their own reach and rate). */
+    static int hostilesAlong(ClaudeEntity g, BlockPos a, BlockPos b, java.util.Set<? extends net.minecraft.world.entity.Entity> skip) {
         net.minecraft.world.phys.Vec3 A = net.minecraft.world.phys.Vec3.atBottomCenterOf(a), AB = net.minecraft.world.phys.Vec3.atBottomCenterOf(b).subtract(A);
         double l2 = Math.max(1e-6, AB.x * AB.x + AB.z * AB.z), side = w("danger.walk_side", 8), dy = w("danger.walk_dy", 4); int n = 0;
-        for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) {
+        for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive() && !skip.contains(x))) {
             double t = Math.max(0, Math.min(1, ((m.getX() - A.x) * AB.x + (m.getZ() - A.z) * AB.z) / l2));
             double ex = m.getX() - (A.x + AB.x * t), ez = m.getZ() - (A.z + AB.z * t);
             if (ex * ex + ez * ez <= side * side && Math.abs(m.getY() - (A.y + AB.y * t)) <= dy) n++;
@@ -247,22 +249,53 @@ public final class Decide {
      * by its distance into known mobs in the dark at low HP: TempLedger's cleanup (s1-d8eb6565-1, dead), pileArm's stale axe errand and
      * oreInView's ore 7 off three zombies and a skeleton (s1-71d160c0-1 and s1-8548809a-1, 20 -> 6 and 12 -> 6); stage 2783.
      */
-    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double walkS, double atS, double health) {
-        int along = hostilesAlong(g, from, to), at = 0; double raw = 0, r = w("danger.goal_r", 8);
-        for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(to).inflate(r), x -> x.isAlive())) { at++; raw = Math.max(raw, rawHit(m)); }
-        if (raw == 0 && along > 0) for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) raw = Math.max(raw, rawHit(m));
-        double perHit = throughArmor(g, raw > 0 ? raw : hitHp()), hp = perHit * w("danger.hits_per_s_per_hostile", 0.15) * (along * Math.max(0, walkS) + at * Math.max(0, atS));
-        double mobs = hp > 0 ? hpS(g, health, 0, hp, perHit, Integer.MAX_VALUE) : 0;
+    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double walkS, double atS, double health) { return walkRisk(g, level, from, to, null, walkS, atS, health, 0); }
+    /**
+     * The same over the cells of the walk he'd take (way: a made way's, his house's way in; null, the straight line from-to). The ones on him are
+     * priced at their own reach and rate, not the meeting odds: a shooter with a line on him its shots while he's in its sight (danger.sight_s at
+     * most), a hitter after him its swings from when it closes to his reach till he's done standing (atS: his work there, a made way's digs and
+     * puts), and a hit as the way passes it; a creeper after him its blast, lit while he stands in its reach or walks past it (blastS). Rehearsal
+     * s1-a0834df2-1 20:31:49: "into his house ~9 s" by its seconds alone, a dig, a put and his table taken up by his door with a creeper 6 off
+     * after him between, it blew by his door; 20:32:08 the same way his run, a skeleton's line on him all of it, 17 -> 0; stages 2794, 2795.
+     * holdS: seconds he holds at the goal behind cover (his house): only a shooter with a line on the goal cell gets him there (its front wall blown open by the first blast, a skeleton shot him in it).
+     */
+    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, java.util.List<BlockPos> way, double walkS, double atS, double health, double holdS) {
+        double onHp = 0, onHits = 0, lamB = 0; java.util.Set<net.minecraft.world.entity.Entity> on = new java.util.HashSet<>(); StringBuilder onSaid = new StringBuilder();
+        for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) {
+            boolean shoots = com.claudemod.entity.goals.WorkGoal.shoots(m); if (shoots ? !g.hasLineOfSight(m) : m.getTarget() != g) continue; on.add(m); String nm = m.getType().getDescription().getString() + " " + (int) m.distanceTo(g);
+            if (shoots) { double t = Math.min(Math.max(0, walkS) * seenShare(level, m, way) + Math.max(0, atS), w("danger.sight_s", 10)), h = t * w("fight.arrow_shots_per_s", 0.33) * w("fight.arrow_landed_per_shot", 0.59); onHits += h; onHp += h * throughArmor(g, rawHit(m)); onSaid.append(onSaid.length() == 0 ? "" : ", ").append(nm).append(String.format(java.util.Locale.ROOT, " (its line on him ~%.0f s)", t)); continue; } // shortcut: a shooter's line held for the whole of a short way, danger.sight_s at most; read the way's cells against its eyes when a long walk hangs on it
+            double reach = w("fight.mob_reach_blocks", 2.0), arrive = Math.max(0, m.distanceTo(g) - reach) / Math.max(0.5, com.claudemod.entity.goals.WorkGoal.mobPace(m, 1.0)), stand = Math.max(0, atS - arrive);
+            boolean past = passes(g, from, to, way, m, m instanceof net.minecraft.world.entity.monster.Creeper ? w("flee.creeper_clear", 5) : reach + 0.5);
+            if (m instanceof net.minecraft.world.entity.monster.Creeper) { lamB += stand / w("creeper.fuse_s", 1.5) + (past ? w("danger.creeper_pass_lam", 0.5) : 0); onSaid.append(onSaid.length() == 0 ? "" : ", ").append(nm).append(stand > 0 ? String.format(java.util.Locale.ROOT, " (on him %.1f s of his %.1f standing)", stand, atS) : "").append(past ? " (the way past it)" : ""); continue; }
+            double h = stand * w("fight.mob_hits_per_s", 0.8) + (past ? w("danger.pass_hits", 1) : 0); onHits += h; onHp += h * throughArmor(g, rawHit(m)); if (h > 0) onSaid.append(onSaid.length() == 0 ? "" : ", ").append(nm).append(String.format(java.util.Locale.ROOT, " (~%.1f of its hits%s)", h, past ? ", the way past it" : ""));
+        }
+        if (holdS > 0) { net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atBottomCenterOf(to).add(0, g.getEyeHeight(), 0); for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive() && com.claudemod.entity.goals.WorkGoal.shoots(x))) if (shotLine(level, m, eye)) { double h = holdS * w("fight.arrow_shots_per_s", 0.33) * w("fight.arrow_landed_per_shot", 0.59); onHits += h; onHp += h * throughArmor(g, rawHit(m)); on.add(m); onSaid.append(onSaid.length() == 0 ? "" : ", ").append(m.getType().getDescription().getString()).append(" ").append((int) m.distanceTo(g)).append(String.format(java.util.Locale.ROOT, " (a line on him there, ~%.0f s held)", holdS)); } } // shortcut: the hold a flat cover.house_hold_s; take it from the night left or their leaving when a hold's length decides
+        int along = hostilesAlong(g, from, to, on), at = 0; double raw = 0, r = w("danger.goal_r", 8);
+        for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(to).inflate(r), x -> x.isAlive() && !on.contains(x))) { at++; raw = Math.max(raw, rawHit(m)); }
+        if (raw == 0 && along > 0) for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive() && !on.contains(x))) raw = Math.max(raw, rawHit(m));
+        double perHit = throughArmor(g, raw > 0 ? raw : hitHp()), meetHits = w("danger.hits_per_s_per_hostile", 0.15) * (along * Math.max(0, walkS) + at * Math.max(0, atS)), hp = perHit * meetHits;
+        double mobs = hp + onHp > 0 ? hpS(g, health, 0, hp + onHp, (hp + onHp) / (meetHits + onHits), Integer.MAX_VALUE) : 0; if (lamB > 0) mobs += blastS(g, lamB);
         int light = level.getMaxLocalRawBrightness(to); for (var d : net.minecraft.core.Direction.values()) if (level.getBlockState(to.relative(d)).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(to.relative(d))); // (an ore's cell is rock: the light of the air he stands in to dig it)
         boolean dark = !level.canSeeSky(to.above()) && light < 8;
         double cave = 0; if (dark) { double meet = 1 - Math.exp(-w("danger.cave_meet_per_s", 0.05) * Math.max(0, walkS + atS)), hits = canEndFight(g) ? w("danger.cave_fight_hits", 2) : Math.max(1, walkS / 2 * w("danger.hits_per_s_on_him", 0.5)), raw0 = DeathLog.hitAt(g, to, false), ph = throughArmor(g, raw0 > 0 ? raw0 : hitHp()); cave = meet * hpS(g, health, 0, hits * ph, ph, Integer.MAX_VALUE); } // (caveS at the health he'd go at)
         double night = dark ? 0 : com.claudemod.director.ClaudeLife.nightOutS(g, level, to, walkS); // (under rock in the dark the cave's meetings are its price, never the open night's: a roofed corridor read "the open night" ~2400 s for 14 off by nothing over ~2200 s for 10 off by three mobs, stage 2784) shortcut: the open night at his health now, healed or not; give nightOutS a health when a heal-first choice hangs on the night
         double env = Math.max(cave, night);
-        String said = (along + at == 0 ? "none known by the way or there" : along + " known along the way, " + at + " within " + (int) r + " of it (~" + String.format("%.1f", hp) + " HP of hits)") + (env <= 0 ? "" : cave >= night ? ", a dark cave" : ", the open night") + ", at " + (int) Math.ceil(health) + " HP";
+        String said = (along + at == 0 ? "none known by the way or there" : along + " known along the way, " + at + " within " + (int) r + " of it (~" + String.format("%.1f", hp) + " HP of hits)") + (env <= 0 ? "" : cave >= night ? ", a dark cave" : ", the open night") + ", at " + (int) Math.ceil(health) + " HP" + (on.isEmpty() ? "" : String.format(java.util.Locale.ROOT, "; on him: %s (~%.1f HP%s)", onSaid, onHp, lamB > 0 ? String.format(java.util.Locale.ROOT, ", a blast at %.0f%%", 100 * atLeast(lamB, 1)) : ""));
         return new WalkRisk(mobs + env, mobs, env, said);
     }
     /** walkRisk from where he stands, at his health now. */
     public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos to, double walkS, double atS) { return walkRisk(g, level, g.blockPosition(), to, walkS, atS, g.getHealth()); }
+    /** A shot's line from m's eyes to the point: blocks that stop an arrow stop it (Mob.hasLineOfSight's own clip, COLLIDER: glass and a shut door are walls to a shot, unlike his eyes' Perception.clear). */
+    static boolean shotLine(ServerLevel level, net.minecraft.world.entity.Entity m, net.minecraft.world.phys.Vec3 to) { return level.clip(new net.minecraft.world.level.ClipContext(m.getEyePosition(), to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, m)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
+    /** The share of the way's cells a shooter has a shot's line to (his eyes over each); no cells, all of it (the straight walk read as in its sight). */
+    static double seenShare(ServerLevel level, net.minecraft.world.entity.Entity m, java.util.List<BlockPos> way) { if (way == null || way.isEmpty()) return 1; int n = 0; for (BlockPos q : way) if (shotLine(level, m, net.minecraft.world.phys.Vec3.atBottomCenterOf(q).add(0, 1.62, 0))) n++; return n / (double) way.size(); }
+    /** The walk (way's cells, else the straight line from-to) comes within r of m, and nearer it than he is now (or he's in its reach already): walks past it (WorkGoal.walksPast's reading). */
+    static boolean passes(ClaudeEntity g, BlockPos from, BlockPos to, java.util.List<BlockPos> way, net.minecraft.world.entity.Entity m, double r) {
+        double now = m.position().distanceTo(g.position()), best = Double.MAX_VALUE;
+        if (way != null && !way.isEmpty()) for (BlockPos q : way) best = Math.min(best, net.minecraft.world.phys.Vec3.atBottomCenterOf(q).distanceTo(m.position()));
+        else { net.minecraft.world.phys.Vec3 A = net.minecraft.world.phys.Vec3.atBottomCenterOf(from), AB = net.minecraft.world.phys.Vec3.atBottomCenterOf(to).subtract(A); double l2 = Math.max(1e-6, AB.lengthSqr()), t = Math.max(0, Math.min(1, m.position().subtract(A).dot(AB) / l2)); best = A.add(AB.scale(t)).distanceTo(m.position()); }
+        return best < r && (best < now - 1 || now < r);
+    }
     public static int hostilesKnown(ClaudeEntity g) { int n = 0; for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) n++; return n; }
     /**
      * Who can be on him at that spot of his way, and when: the seconds that mob needs to it from where he last saw or heard it, at its own pace.

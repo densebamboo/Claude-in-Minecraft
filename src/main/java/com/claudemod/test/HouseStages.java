@@ -642,6 +642,8 @@ final class HouseStages {
         ClaudeBodyTest.check(!house, "his house read as a cave: " + how); ClaudeBodyTest.check(rock, "a cell in the stone not underground: " + how);
         ClaudeBodyTest.pass(stage, t, how); return true;
     }
+    /** 2660, 2661, 2675 test his made way in (the save's table over the pit): their creeper stands 6 off, not after him. After him, 8 s of work by his door with it closing is its blast (Decide.walkRisk, rehearsal s1-a0834df2-1 20:31:49; stage 2794 asserts no way in so); 2247 keeps one after him with a plain walk in. */
+    private static boolean s2247After(int[] stage) { return stage[0] != 2660 && stage[0] != 2661 && stage[0] != 2675; }
     private static net.minecraft.world.entity.monster.Creeper s2247Cr; private static int s2247Pillar, s2247Way = -1; private static String s2247WayWas = "", s2247WayPrice = "?";
     /** Stage 2247 (D2D 12-18, rehearsal s1-2a37 on 2a37adc3, 06:35:32 "my own house out", 06:36:17 a nerd pole in his yard 4 from his door from a creeper; f4ab1f97's houseCover first gets nothing in World 21: its house read as a design, short of its chimney grown on load): stage 2659 with World 21's house as it stands, walls, roof and door (its doorway's front as his yard had it from 06:39:25: the table the save has there taken up, the pit cell under it filled). In by his door, no pillar in his yard. */
     static boolean st2247(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -656,12 +658,12 @@ final class HouseStages {
             s2247Way = -1; s2247WayWas = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("into his house by his door")); s2247WayPrice = "?";
             c.playerGoal = ""; c.lastStep = null; c.lastSkillLine = null; c.tasks.clear(); level.setDayTime(18000);
             c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, f.toYRot(), 0f); com.claudemod.entity.life.Watchdog.teleported(c);
-            s2247Cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2247Cr.moveTo(cr.getX() + 0.5, cr.getY(), cr.getZ() + 0.5, f.getOpposite().toYRot(), 0f); s2247Cr.setNoAi(true); s2247Cr.setPersistenceRequired(); level.addFreshEntity(s2247Cr); s2247Cr.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2247Cr); s2247Pillar = 0;
+            s2247Cr = net.minecraft.world.entity.EntityType.CREEPER.create(level); s2247Cr.moveTo(cr.getX() + 0.5, cr.getY(), cr.getZ() + 0.5, f.getOpposite().toYRot(), 0f); s2247Cr.setNoAi(true); s2247Cr.setPersistenceRequired(); level.addFreshEntity(s2247Cr); if (s2247After(stage)) s2247Cr.setTarget(c); com.claudemod.entity.life.Perception.felt(c, s2247Cr); s2247Pillar = 0;
             ClaudeMod.LOGGER.info("[Claude test] stage 2247: World 21's house facing {}, door {}, him at {} at night, a creeper at {}", f.getName(), d.toShortString(), at.toShortString(), cr.toShortString());
             return true;
         }
         if (t[0] < 12 || s2247Cr == null) return true;
-        c.setHealth(Math.max(c.getHealth(), 12)); if (s2247Cr.isAlive()) { s2247Cr.setTarget(c); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.felt(c, s2247Cr); }
+        c.setHealth(Math.max(c.getHealth(), 12)); if (s2247Cr.isAlive()) { if (s2247After(stage)) s2247Cr.setTarget(c); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.felt(c, s2247Cr); }
         if (s2247Way < 0) { String wl0 = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("into his house by his door")); if (!wl0.equals(s2247WayWas) && !"null".equals(wl0)) { s2247Way = t[0]; String ch = String.valueOf(com.claudemod.entity.life.MindLog.lastAbout("cover.house (")); int a0 = ch.indexOf("into his house ~"); s2247WayPrice = a0 < 0 ? "?" : ch.substring(a0 + 16, ch.indexOf(" s", a0 + 16)); } }
         if (c.currentTask instanceof com.claudemod.entity.life.Task.Pillar) s2247Pillar++;
         boolean in = c.house != null && c.house.roleAt(c.blockPosition()) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR;

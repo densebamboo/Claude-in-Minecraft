@@ -25,6 +25,7 @@ final class RehStages {
             case 2781: return st2781(stage, t, c, h, level, mock);
             case 2782: return st2782(stage, t, c, h, level, mock);
             case 2783: return st2783(stage, t, c, h, level, mock);
+            case 2784: return st2784(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -435,7 +436,7 @@ final class RehStages {
             c.tasks.add(new Task.Wait(20 * 60, false)); // (busy till the stage asks the run: no step of his own before it)
             level.setDayTime(19000); return true; }
         if (t[0] < s2781Built + 30) return true;
-        if (t[0] == s2781Built + 30) { s2781Go = t[0]; s2781Tap(); s2781Starts = 0; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); c.tasks.add(new Task.Wait(200, false)); /* (his cover's wait, as live: in it 14:02:00-14:03:14 while both reasons went) */ s2781Said = "recover_drops -> " + r + "; queue " + c.skillQueue; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2781 {}", s2781Said); return true; }
+        if (t[0] == s2781Built + 30) { s2781Go = t[0]; s2781Tap(); s2781Starts = 0; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.attempts.counters.remove("pileArm" + pile.asLong()); /* (the ask made before the stage's own, while he waited: not this run's) */ String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); c.tasks.add(new Task.Wait(200, false)); /* (his cover's wait, as live: in it 14:02:00-14:03:14 while both reasons went) */ s2781Said = "recover_drops -> " + r + "; queue " + c.skillQueue; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2781 {}", s2781Said); return true; }
         if (t[0] == s2781Go + 1) { s2781On = true; // both of its reasons gone while he waits, as live: the pile in hand (14:02:09) and a diamond sword made (14:02:34)
             for (var e : s2781Pile) if (e.isAlive()) { e.teleportTo(c.getX(), c.getY(), c.getZ()); e.setPickUpDelay(0); } // (picked up where he stands, as live: collected 2 off in his cover)
             c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.nextPlanTick = c.tickCount; return true; } // (the planner on from here, as live)
@@ -445,16 +446,16 @@ final class RehStages {
         String said = s2781Said + String.format("; %.1f s on: at %s, nearest his chest %.1f (from %.1f), the axe's step started %d time(s), the pile at %s %s, queue %s, doing %s", (t[0] - s2781Go) / 20.0, c.blockPosition().toShortString(), s2781Near, Math.sqrt(me.distSqr(chest)), s2781Starts, pile.toShortString(), dn == null ? "off his book" : dn.status, c.skillQueue, c.currentTask);
         c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
         com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.attempts.counters.remove("runNightWait"); TripStages.home(c, h, level);
-        check(s2781Said.contains("out of my chest first"), "setup: the stone axe's step not queued for the pile: " + said);
+        check(s2781Said.contains("out of my chest first") || s2781Said.contains("making a stone sword first"), "setup: no weapon step queued for the pile: " + said); // (his axe out of his chest as live, or since c680f24c's recovery.arm the stone sword made where he stands: either is the step whose reasons go)
         check(dn == null || !dn.pending(), "setup: his pile at 368, 0, -246 not collected: " + said);
-        check(s2781Starts == 0, "the stone axe's step ran with both its reasons gone (the pile in hand, a diamond sword on him): the 70 off through the dark cave at night (live 14:03:15): " + said);
+        check(s2781Starts == 0, "the weapon step ran with both its reasons gone (the pile in hand, a diamond sword on him): live the stone axe 70 off through the dark cave at night (14:03:15): " + said);
         pass(stage, t, said);
         return true;
     }
     private static volatile int s2781Starts; private static volatile boolean s2781On, s2781Tapped;
     private static void s2781Tap() { if (s2781Tapped) return; s2781Tapped = true;
         var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
-        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2781", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (s2781On && (m.startsWith("[Claude skill] obtain stone_axe ->") || m.startsWith("[Claude life] getting stone_axe from his chest"))) s2781Starts++; if (s2782On && m.startsWith("[Claude skill] obtain stone_axe ->") && s2782Errand < 0) s2782Errand = s2782Now; if (s2782On && m.startsWith("[Claude decide] cover.leave (") && m.endsWith(" (Decide.choose)") && s2782Pick.isEmpty()) { s2782Line = m; String pk = m.substring(m.lastIndexOf(": ") + 2, m.length() - " (Decide.choose)".length()); if (!pk.equals("stay up")) { s2782Pick = pk; s2782Box = s2782Now; } } } };
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2781", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (s2781On && (m.startsWith("[Claude skill] obtain stone_axe ->") || m.startsWith("[Claude life] getting stone_axe from his chest") || m.startsWith("[Claude skill] craft stone_sword ->"))) s2781Starts++; if (s2782On && m.startsWith("[Claude skill] obtain stone_axe ->") && s2782Errand < 0) s2782Errand = s2782Now; if (s2782On && m.startsWith("[Claude decide] cover.leave (") && m.endsWith(" (Decide.choose)") && s2782Pick.isEmpty()) { s2782Line = m; String pk = m.substring(m.lastIndexOf(": ") + 2, m.length() - " (Decide.choose)".length()); if (!pk.equals("stay up")) { s2782Pick = pk; s2782Box = s2782Now; } } } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
     private static int s2781Built = -1, s2781Go = -1; private static double s2781Near = 999; private static String s2781Said = ""; private static final java.util.List<net.minecraft.world.entity.item.ItemEntity> s2781Pile = new java.util.ArrayList<>();
 
@@ -563,4 +564,65 @@ final class RehStages {
         var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2783", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (s2783On && m.startsWith("[Claude decide] ore.in_view") && s2783Pick.isEmpty()) s2783Pick = m.length() > 600 ? m.substring(0, 600) : m; } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
     private static int s2783Built = -1, s2783Go = -1; private static double s2783Near = 999; private static String s2783Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2783M = new java.util.ArrayList<>();
+
+    /**
+     * Stage 2784 (Day to Day 12-20, the walk-danger family on the run's own path: s1-71d160c0-1's stone axe 70 off through the dark cave,
+     * s1-8548809a-1's iron 7 off three mobs, both at low HP at night): a roofed corridor in the dark at night, 12 HP, two zombies and a
+     * skeleton standing by the near target 10 east, the same target 14 west with nothing by it. Each chooser on the run's path, priced by
+     * Decide.walkRisk, takes the far safe one or what needs no walk: collect's block (the iron), pileArm's weapon (his axe in the chest by
+     * them, or a stone sword made here), fromMyChests (bread in a chest by them and in one by nothing).
+     */
+    private static boolean st2784(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61000, 90, 61000), east = o.offset(10, 0, 0), west = o.offset(-14, 0, 0);
+        if (t[0] == 1 || t[0] % 20 == 0) for (BlockPos q : new BlockPos[] {o, east, west, o.offset(16, 0, 0), o.offset(-20, 0, 0)}) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 3, q); // (every chunk of the corridor loaded with its entities: the mobs 10-13 east were never in the world past one ticket at o)
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2784Said = ""; for (var m : s2784M) if (m != null) m.discard(); s2784M.clear(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.TempLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1 && t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(40), m -> !s2784M.contains(m))) m.discard();
+        if (t[0] == 10) { // the corridor: stone round a 1-wide, 2-high way 40 long, roofed, no light
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -2), o.offset(16, 3, 2))) level.setBlock(q, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-18, 0, 0), o.offset(14, 1, 0))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : new BlockPos[] {east.offset(0, 1, 1), west.offset(0, 1, 1)}) level.setBlock(q, net.minecraft.world.level.block.Blocks.IRON_ORE.defaultBlockState(), 2 | 16); // (in the wall at eye height, its face on the way: in his sight) for (BlockPos q : new BlockPos[] {east.offset(0, 0, -2), west.offset(0, 0, -2), east.offset(1, 0, -2)}) level.setBlock(q, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 2 | 16); // (his chests behind the wall, out of his sight: as he left them, on his ledger; a chest in his sight he'd look at again)
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); level.setDayTime(18212);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.WOODEN_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 30), new ItemStack(Items.SPRUCE_PLANKS, 4), new ItemStack(Items.COOKED_COD, 2)}) c.getInventory().add(x);
+            c.setHealth(12); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.playerGoal = ""; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.attempts.clear();
+            for (BlockPos ch : new BlockPos[] {east.offset(0, 0, -2), west.offset(0, 0, -2)}) com.claudemod.entity.life.ChestLedger.book(c).put(ch, new com.claudemod.entity.life.ChestLedger.Entry("minecraft:overworld", new java.util.HashMap<>(java.util.Map.of(Items.BREAD, 8)), level.getGameTime())); // (his chests in the walls by each, on his ledger)
+            com.claudemod.entity.life.ChestLedger.book(c).put(east.offset(1, 0, -2), new com.claudemod.entity.life.ChestLedger.Entry("minecraft:overworld", new java.util.HashMap<>(java.util.Map.of(Items.STONE_AXE, 1)), level.getGameTime())); // (his axe only in the one by them)
+            return true; }
+        if (t[0] < 30) return true;
+        if (t[0] == 30) {
+            Object[][] ms = {{net.minecraft.world.entity.EntityType.ZOMBIE, east.offset(1, 0, 0)}, {net.minecraft.world.entity.EntityType.ZOMBIE, east.offset(2, 0, 0)}, {net.minecraft.world.entity.EntityType.SKELETON, east.offset(3, 0, 0)}};
+            for (Object[] m0 : ms) { var m = (net.minecraft.world.entity.Mob) ((net.minecraft.world.entity.EntityType<?>) m0[0]).create(level); BlockPos at = (BlockPos) m0[1]; if (m instanceof net.minecraft.world.entity.monster.Skeleton) m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); m.setNoAi(true); m.setPersistenceRequired(); if (!level.addFreshEntity(m)) check(false, "setup: the " + m.getType().getDescription().getString() + " at " + at.toShortString() + " never came into the world"); s2784M.add(m); com.claudemod.entity.life.Perception.noteHeardTest(c, m); }
+            return true; }
+        if (t[0] == 40) {
+            StringBuilder sb = new StringBuilder(); String collectFirst = "none", armSaid = "?", chestSaid = "?"; Runnable heard = () -> { for (var m : s2784M) com.claudemod.entity.life.Perception.noteHeardTest(c, m); }; // (known to him as each chooser asks: heard just now, as live)
+            // collect's block: the iron 10 east by them or 14 west by nothing
+            heard.run();
+            c.tasks.clear(); c.skillQueue.clear(); String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "collect", "raw_iron", 1);
+            for (Task x : c.tasks) if (x instanceof Task.Break b) { collectFirst = b.pos().equals(east.offset(0, 1, 1)) ? "east (by them)" : b.pos().equals(west.offset(0, 1, 1)) ? "west (by nothing)" : b.pos().toShortString(); break; }
+            sb.append("known " + com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(32)).size() + " of " + s2784M.size() + " (alive " + s2784M.stream().filter(net.minecraft.world.entity.Entity::isAlive).count() + ", at " + s2784M.get(0).blockPosition().toShortString() + "); ");
+            sb.append("collect raw_iron -> ").append(r1).append(": first ").append(collectFirst);
+            // pileArm: his axe in the chest by them, or a stone sword made here
+            heard.run();
+            c.tasks.clear(); c.skillQueue.clear();
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("pileArm", ClaudeEntity.class, ServerLevel.class, BlockPos.class, com.claudemod.entity.life.Skills.Step.class, int.class); m.setAccessible(true); armSaid = String.valueOf(m.invoke(null, c, level, west.offset(-2, 0, 0), new com.claudemod.entity.life.Skills.Step("recover_drops", "", 1), 0)); } catch (Exception e) { armSaid = "threw " + e; }
+            sb.append("; pileArm -> ").append(armSaid);
+            // fromMyChests: bread in the chest by them (10 off) and in the one by nothing (14 off)
+            heard.run();
+            c.tasks.clear(); c.skillQueue.clear();
+            try { var m = com.claudemod.director.ClaudeLife.class.getDeclaredMethod("fromMyChests", ClaudeEntity.class, ServerLevel.class, java.util.function.Predicate.class, com.claudemod.entity.life.Skills.Step.class); m.setAccessible(true); java.util.function.Predicate<ItemStack> wantB = x -> x.is(Items.BREAD); chestSaid = String.valueOf(m.invoke(null, c, level, wantB, new com.claudemod.entity.life.Skills.Step("obtain", "bread", 8))); } catch (Exception e) { chestSaid = "threw " + e; }
+            sb.append("; fromMyChests -> ").append(chestSaid); for (BlockPos ch : new BlockPos[] {east.offset(0, 0, -2), west.offset(0, 0, -2)}) { double d = Math.sqrt(ch.distSqr(c.blockPosition())); var r = com.claudemod.entity.life.Decide.walkRisk(c, level, c.blockPosition(), ch, 2 * d / 5.6, 3, c.getHealth()); sb.append(String.format(" [%s: %.0f off, risk ~%.0f s: %s]", ch.toShortString(), d, r.s(), r.said())); }
+            s2784Said = sb.toString(); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2784 {}", s2784Said);
+            String eastC = east.offset(0, 0, -2).toShortString(), westC = west.offset(0, 0, -2).toShortString();
+            for (var m : s2784M) m.discard(); s2784M.clear(); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.setHealth(20); level.setDayTime(6000);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -2, -2), o.offset(16, 3, 2))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.DeathLog.reset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); TripStages.home(c, h, level);
+            check(!collectFirst.equals("none"), "setup: collect queued no break of the iron: " + s2784Said);
+            check(!collectFirst.startsWith("east"), "collect's block: the iron 10 off by the two zombies and the skeleton at 12 HP in the dark at night, over the same 14 off by nothing (the nearest, the walk priced by its distance alone): " + s2784Said);
+            check(!armSaid.contains("out of my chest first"), "pileArm's weapon: his axe from the chest by them at 12 HP in the dark, over a stone sword made where he stands (s1-71d160c0-1 14:01:59: the chest 70 off through the dark cave): " + s2784Said);
+            check(chestSaid.contains(westC) || !chestSaid.contains(eastC), "fromMyChests: the bread in the chest by them over the same 4 further on by nothing: " + s2784Said);
+            pass(stage, t, s2784Said); return true; }
+        return true;
+    }
+    private static String s2784Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2784M = new java.util.ArrayList<>();
 }

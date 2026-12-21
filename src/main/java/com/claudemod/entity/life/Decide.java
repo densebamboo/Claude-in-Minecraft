@@ -227,8 +227,8 @@ public final class Decide {
         }
         return n;
     }
-    /** One walk's danger, said. s: seconds of his time on top of the walk's own. */
-    public record WalkRisk(double s, String said) {}
+    /** One walk's danger, said. s: seconds of his time on top of the walk's own; mobs: the known hostiles' share of it, env: the dark cave's or the open night's (for a caller with its own night price: mobs + the dearer of the two). */
+    public record WalkRisk(double s, double mobs, double env, String said) {}
     /**
      * The one price of where a choice sends him, for every chooser that sends him somewhere: the known hostiles along the way (hostilesAlong)
      * for its seconds, and those round the goal (danger.goal_r) for the seconds there too, at their own hit through his armor; a dark cave's
@@ -246,11 +246,13 @@ public final class Decide {
         int light = level.getMaxLocalRawBrightness(to); for (var d : net.minecraft.core.Direction.values()) if (level.getBlockState(to.relative(d)).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(to.relative(d))); // (an ore's cell is rock: the light of the air he stands in to dig it)
         boolean dark = !level.canSeeSky(to.above()) && light < 8;
         double cave = 0; if (dark) { double meet = 1 - Math.exp(-w("danger.cave_meet_per_s", 0.05) * Math.max(0, walkS + atS)), hits = canEndFight(g) ? w("danger.cave_fight_hits", 2) : Math.max(1, walkS / 2 * w("danger.hits_per_s_on_him", 0.5)), raw0 = DeathLog.hitAt(g, to, false), ph = throughArmor(g, raw0 > 0 ? raw0 : hitHp()); cave = meet * hpS(g, health, 0, hits * ph, ph, Integer.MAX_VALUE); } // (caveS at the health he'd go at)
-        double night = com.claudemod.director.ClaudeLife.nightOutS(g, level, to, walkS); // shortcut: the open night at his health now, healed or not; give nightOutS a health when a heal-first choice hangs on the night
+        double night = dark ? 0 : com.claudemod.director.ClaudeLife.nightOutS(g, level, to, walkS); // (under rock in the dark the cave's meetings are its price, never the open night's: a roofed corridor read "the open night" ~2400 s for 14 off by nothing over ~2200 s for 10 off by three mobs, stage 2784) shortcut: the open night at his health now, healed or not; give nightOutS a health when a heal-first choice hangs on the night
         double env = Math.max(cave, night);
         String said = (along + at == 0 ? "none known by the way or there" : along + " known along the way, " + at + " within " + (int) r + " of it (~" + String.format("%.1f", hp) + " HP of hits)") + (env <= 0 ? "" : cave >= night ? ", a dark cave" : ", the open night") + ", at " + (int) Math.ceil(health) + " HP";
-        return new WalkRisk(mobs + env, said);
+        return new WalkRisk(mobs + env, mobs, env, said);
     }
+    /** walkRisk from where he stands, at his health now. */
+    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos to, double walkS, double atS) { return walkRisk(g, level, g.blockPosition(), to, walkS, atS, g.getHealth()); }
     public static int hostilesKnown(ClaudeEntity g) { int n = 0; for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) n++; return n; }
     /**
      * Who can be on him at that spot of his way, and when: the seconds that mob needs to it from where he last saw or heard it, at its own pace.

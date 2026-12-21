@@ -28,6 +28,9 @@ public final class OtherMod {
     public static final DeferredItem<Item> RUBY_DUST = ITEMS.registerSimpleItem("ruby_dust");
     public static final DeferredItem<Item> RUBY_PLATE = ITEMS.registerSimpleItem("ruby_plate");
     /** (stage 2815) A thing a pack locks behind its progression: used before its time, the game says why on his action bar and nothing comes of it, as an era or stage mod does. Nothing in the bot names it. */
+    /** (stage 2821) a food of a mod that freezes whoever eats it, nothing on its label: a DivineRPG frostaya pod froze him to death, rr-audit 19:11-19:13 12-20. */
+    public static final DeferredItem<Item> FROST_POD = ITEMS.register("frost_pod", () -> new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(4).saturationModifier(0.6f).build())) {
+        @Override public net.minecraft.world.item.ItemStack finishUsingItem(net.minecraft.world.item.ItemStack st, net.minecraft.world.level.Level l, net.minecraft.world.entity.LivingEntity e) { var r = super.finishUsingItem(st, l, e); if (!l.isClientSide) e.setTicksFrozen(Math.max(e.getTicksFrozen(), 600)); return r; } });
     public static final DeferredItem<Item> ERA_CORE = ITEMS.register("era_core", () -> new Item(new Item.Properties()) {
         @Override public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext ctx) {
             if (!ctx.getLevel().isClientSide && ctx.getPlayer() != null) ctx.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal("You haven't reached the age of cores yet"), true);

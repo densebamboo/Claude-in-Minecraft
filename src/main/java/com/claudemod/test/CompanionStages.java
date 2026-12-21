@@ -49,6 +49,7 @@ final class CompanionStages {
             case 2818: return st2818(stage, t, c, h, level, mock);
             case 2819: return st2819(stage, t, c, h, level, mock);
             case 2820: return st2820(stage, t, c, h, level, mock);
+            case 2821: return st2821(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -721,7 +722,7 @@ final class CompanionStages {
         var z = mobs.get(0); int[][] steady = new int[40][], wide = new int[40][]; for (int i = 0; i < 40; i++) { steady[i] = new int[] {1, 8}; wide[i] = new int[] {i < 30 ? 0 : 4, 8}; }
         int[] turn = new int[2]; String[] at20 = new String[2], atTurn = new String[2], at10 = new String[2];
         for (int r = 0; r < 2; r++) { com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.fightsForTest(c, "zombie|bare", r == 0 ? steady : wide);
-            for (int hp = 20; hp >= 2; hp--) { c.setHealth(hp); String odds = c.work.fleeOddsForTest(z); if (hp == 20) at20[r] = odds; if (hp == 10) at10[r] = odds; if (odds.startsWith("run") && turn[r] == 0) { turn[r] = hp; atTurn[r] = odds; } } }
+            for (int hp = 20; hp >= 2; hp--) { c.setHealth(hp); z.moveTo(c.getX() + 6, c.getY(), c.getZ(), 90f, 0f); String odds = c.work.fleeOddsForTest(z); /* (6 off every time: he walks meanwhile) */ if (hp == 20) at20[r] = odds; if (hp == 10) at10[r] = odds; if (odds.startsWith("run") && turn[r] == 0) { turn[r] = hp; atTurn[r] = odds; } } }
         c.setHealth(20); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); z.discard(); mobs.clear();
         c.getInventory().clearContent(); var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); // (D2D 12-20, rr-audit 18:06 and 18:14: a fresh respawn, nothing on him, at 20 HP, one Glacon)
         String bare = c.work.breaksOff(b), bareOdds = c.work.lastFightOdds();
@@ -752,6 +753,7 @@ final class CompanionStages {
             var f = OtherMod.FROST_CASTER.get().create(level); f.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90f, 0f); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); f.setTarget(c); mobs.add(f); return true; }
         var f = (net.minecraft.world.entity.Mob) mobs.get(0);
         if (t[0] == 30) { said.clear(); c.work.fleeOddsForTest(f); s19Line = first("[Claude decide] fight.flee"); return true; }
+        if (t[0] >= 30 && t[0] <= 52) c.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, f.getEyePosition()); // (eyes on it: its shots are the ones he sees)
         if (t[0] == 31 || t[0] == 41 || t[0] == 51) { var fb = new net.minecraft.world.entity.projectile.SmallFireball(level, f, new net.minecraft.world.phys.Vec3(0, 0, 1)); fb.moveTo(f.getX(), f.getEyeY(), f.getZ() + 1); level.addFreshEntity(fb); s19Shots.add(fb); return true; } // (loosed by it with him its target, flying off sideways: seen, none landing)
         if (t[0] < 60) return true;
         said.clear(); c.work.fleeOddsForTest(f); String after = first("[Claude decide] fight.flee"); var card = com.claudemod.director.MobCard.of(f); String before = s19Line;
@@ -780,7 +782,7 @@ final class CompanionStages {
         c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
         if (t[0] < 5) return true;
         if (t[0] == 5) { stoneArena(level, o); start(c, level, o, -90f); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.BREAD, 5)); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true; }
-        if (t[0] == 10) { OtherMod.IceBrute.shortPaths = true; var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); return true; }
+        if (t[0] == 10) { OtherMod.IceBrute.shortPaths = true; var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setOnGround(true); b.setTarget(c); mobs.add(b); return true; } // (on its feet: a frozen mob never lands, and the game makes no path for one off the ground)
         if (t[0] < 30) return true;
         var b = (net.minecraft.world.entity.Mob) mobs.get(0); var p = b.getNavigation().createPath(c, 1); int endOff = p == null || p.getEndNode() == null ? -1 : p.getEndNode().asBlockPos().distManhattan(c.blockPosition());
         String off = c.work.breaksOff(b), odds = c.work.lastFightOdds();
@@ -790,4 +792,32 @@ final class CompanionStages {
         pass(stage, t, "its way ends " + endOff + " off him, read as a way: " + (off == null ? "fight: " : "keeps off: ") + odds);
         return true;
     }
+
+    /**
+     * Stage 2821 (rr-audit 19:11:56-19:13:18 12-20, D2D: a DivineRPG frostaya pod at 11 HP; freezing 9 s later and every 2 s after;
+     * four more pods eaten while freezing, "hungry: eating now", each ~2 HP the freeze took back, frozen to death): a stand-in food
+     * that freezes whoever eats it, nothing on its label. Hungry with only those on him, he eats one, his record pins the freeze on
+     * it, and he eats no more of them while frozen.
+     */
+    private static boolean st2821(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(48600, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.FoodLog.forgetForTest(); s21Ate = -1; s21While = 0; s21Pods = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { stoneArena(level, o); start(c, level, o, -90f); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(OtherMod.FROST_POD.get(), 5)); c.setHealth(14); c.getFoodData().setFoodLevel(12); c.setTicksFrozen(0); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true; }
+        int pods = c.getInventory().countItem(OtherMod.FROST_POD.get());
+        if (t[0] == 6) s21Pods = pods;
+        if (pods < s21Pods) { if (s21Ate < 0) s21Ate = t[0]; else if (c.getTicksFrozen() > 0) s21While++; s21Pods = pods; } // (each pod eaten; the ones after the first while he is frozen)
+        if (s21Ate > 0 && c.getFoodData().getFoodLevel() > 12) c.getFoodData().setFoodLevel(12); // (kept hungry: the meal is always due)
+        if (c.isAlive() && t[0] < 20 * 30 && !(s21Ate > 0 && t[0] > s21Ate + 20 * 14)) return true;
+        String learned = first("[Claude food]"), card = com.claudemod.entity.life.FoodLog.line(c, OtherMod.FROST_POD.get()); boolean harms = com.claudemod.entity.life.FoodLog.harms(c, OtherMod.FROST_POD.get()); int ate = s21Ate, more = s21While;
+        c.setTicksFrozen(0); clean(c, h, level, mock, mobs);
+        check(ate > 0, "hungry with only the stand-in pods on him: none eaten in 30 s");
+        check(more == 0, more + " more pod(s) eaten while the first one's freeze was on him: " + learned + " | " + card);
+        check(harms, "the freeze after the pod not on his record of it: " + learned + " | " + card);
+        pass(stage, t, "one pod eaten, the freeze pinned on it, none more while frozen: " + learned + " | " + card);
+        return true;
+    }
+    private static int s21Ate, s21While, s21Pods;
 }

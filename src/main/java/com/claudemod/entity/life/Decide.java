@@ -249,7 +249,7 @@ public final class Decide {
      * by its distance into known mobs in the dark at low HP: TempLedger's cleanup (s1-d8eb6565-1, dead), pileArm's stale axe errand and
      * oreInView's ore 7 off three zombies and a skeleton (s1-71d160c0-1 and s1-8548809a-1, 20 -> 6 and 12 -> 6); stage 2783.
      */
-    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double walkS, double atS, double health) { return walkRisk(g, level, from, to, null, walkS, atS, health, 0); }
+    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double walkS, double atS, double health) { return walkRisk(g, level, from, to, null, walkS, atS, health, 0, true); }
     /**
      * The same over the cells of the walk he'd take (way: a made way's, his house's way in; null, the straight line from-to). The ones on him are
      * priced at their own reach and rate, not the meeting odds: a shooter with a line on him its shots while he's in its sight (danger.sight_s at
@@ -258,8 +258,9 @@ public final class Decide {
      * s1-a0834df2-1 20:31:49: "into his house ~9 s" by its seconds alone, a dig, a put and his table taken up by his door with a creeper 6 off
      * after him between, it blew by his door; 20:32:08 the same way his run, a skeleton's line on him all of it, 17 -> 0; stages 2794, 2795.
      * holdS: seconds he holds at the goal behind cover (his house): only a shooter with a line on the goal cell gets him there (its front wall blown open by the first blast, a skeleton shot him in it).
+     * sealed false (a hide out of the shooters' sight, an open spot): the hitters after him walk in on it too, each on him from when it gets there till the hold's done, its hits knocked back as a fight's are when he's armed; a creeper's blast at the fight's odds (rehearsal s1-a61e7f46-1 22:05:30: a hide 2 off with three zombies 14-18 off after him, 7 hits in 13 s; stage 2796).
      */
-    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, java.util.List<BlockPos> way, double walkS, double atS, double health, double holdS) {
+    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, java.util.List<BlockPos> way, double walkS, double atS, double health, double holdS, boolean sealed) {
         double onHp = 0, onHits = 0, lamB = 0; java.util.Set<net.minecraft.world.entity.Entity> on = new java.util.HashSet<>(); StringBuilder onSaid = new StringBuilder();
         for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) {
             boolean shoots = com.claudemod.entity.goals.WorkGoal.shoots(m); if (shoots ? !g.hasLineOfSight(m) : m.getTarget() != g) continue; on.add(m); String nm = m.getType().getDescription().getString() + " " + (int) m.distanceTo(g);
@@ -270,6 +271,10 @@ public final class Decide {
             double h = stand * w("fight.mob_hits_per_s", 0.8) + (past ? w("danger.pass_hits", 1) : 0); onHits += h; onHp += h * throughArmor(g, rawHit(m)); if (h > 0) onSaid.append(onSaid.length() == 0 ? "" : ", ").append(nm).append(String.format(java.util.Locale.ROOT, " (~%.1f of its hits%s)", h, past ? ", the way past it" : ""));
         }
         if (holdS > 0) { net.minecraft.world.phys.Vec3 eye = net.minecraft.world.phys.Vec3.atBottomCenterOf(to).add(0, g.getEyeHeight(), 0); for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive() && com.claudemod.entity.goals.WorkGoal.shoots(x))) if (shotLine(level, m, eye)) { double h = holdS * w("fight.arrow_shots_per_s", 0.33) * w("fight.arrow_landed_per_shot", 0.59); onHits += h; onHp += h * throughArmor(g, rawHit(m)); on.add(m); onSaid.append(onSaid.length() == 0 ? "" : ", ").append(m.getType().getDescription().getString()).append(" ").append((int) m.distanceTo(g)).append(String.format(java.util.Locale.ROOT, " (a line on him there, ~%.0f s held)", holdS)); } } // shortcut: the hold a flat cover.house_hold_s; take it from the night left or their leaving when a hold's length decides
+        if (holdS > 0 && !sealed) { boolean armed = canEndFight(g); double rate = w("fight.mob_hits_per_s", 0.8) * (armed ? w("fight.knockback_hits_factor", 0.35) : 1), reach = w("fight.mob_reach_blocks", 2.0); net.minecraft.world.phys.Vec3 goal = net.minecraft.world.phys.Vec3.atBottomCenterOf(to);
+            for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive() && x.getTarget() == g && !com.claudemod.entity.goals.WorkGoal.shoots(x))) { double arrive = Math.max(0, m.position().distanceTo(goal) - reach) / Math.max(0.5, com.claudemod.entity.goals.WorkGoal.mobPace(m, 1.0)), onS = Math.max(0, holdS - Math.max(0, arrive - Math.max(0, walkS))); if (onS <= 0) continue; on.add(m); String nm = m.getType().getDescription().getString() + " " + (int) m.distanceTo(g);
+                if (m instanceof net.minecraft.world.entity.monster.Creeper) { double p = armed ? w("creeper.blast_chance_armed", 0.35) : w("creeper.blast_chance_unarmed", 0.8); lamB += -Math.log(1 - Math.min(0.99, p)); onSaid.append(onSaid.length() == 0 ? "" : ", ").append(nm).append(" (walks in on him there)"); continue; }
+                double h = onS * rate; onHits += h; onHp += h * throughArmor(g, rawHit(m)); onSaid.append(onSaid.length() == 0 ? "" : ", ").append(nm).append(String.format(java.util.Locale.ROOT, " (on him there %.0f s of the hold, ~%.1f of its hits)", onS, h)); } }
         int along = hostilesAlong(g, from, to, on), at = 0; double raw = 0, r = w("danger.goal_r", 8);
         for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(to).inflate(r), x -> x.isAlive() && !on.contains(x))) { at++; raw = Math.max(raw, rawHit(m)); }
         if (raw == 0 && along > 0) for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive() && !on.contains(x))) raw = Math.max(raw, rawHit(m));

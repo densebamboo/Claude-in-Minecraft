@@ -631,7 +631,7 @@ final class CompanionStages {
             core = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod:era_core", 1), sys = com.claudemod.llm.Persona.systemPrompt("Steve");
         int at = sys.indexOf("MODS IN THIS GAME"); String inSys = at < 0 ? "none" : sys.substring(at, Math.min(sys.length(), at + 400));
         clean(c, h, level, mock, mobs);
-        check(mods != null && mods.contains("othermod") && mods.contains("3 mobs"), "look_up mods: the stand-in mod and its 3 mobs not in it: " + mods);
+        check(mods != null && mods.contains("othermod") && mods.contains("4 mobs"), "look_up mods: the stand-in mod and its 4 mobs not in it: " + mods);
         check(mod != null && mod.contains("frost_caster") && mod.contains("ice_brute"), "look_up othermod: its mobs not named: " + mod);
         check(at >= 0 && inSys.contains("othermod"), "the planner's system prompt has no mod roster with the stand-in mod: " + inSys);
         check(core != null && core.contains("haven't reached the age of cores"), "look_up othermod:era_core: the game's refusal of its use not on its card: " + core + " (heard: " + first("[Claude refusal]") + ")");
@@ -658,7 +658,7 @@ final class CompanionStages {
             for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.SPRUCE_PLANKS, 11), new ItemStack(Items.DIRT, 11), new ItemStack(Items.BREAD, 6)}) c.getInventory().add(x);
             mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true;
         }
-        if (t[0] == 30) { said.clear(); var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 16.5, o.getY() + 2, o.getZ() + 0.5, 90f, 0f); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); return true; }
+        if (t[0] == 30) { said.clear(); var b = OtherMod.ICE_IMP.get().create(level); b.moveTo(o.getX() + 16.5, o.getY() + 2, o.getZ() + 0.5, 90f, 0f); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); return true; }
         if (t[0] < 32) return true;
         s16Low = Math.min(s16Low, c.getHealth());
         boolean dead = mobs.stream().noneMatch(e -> e.isAlive());
@@ -719,18 +719,20 @@ final class CompanionStages {
         if (t[0] == 10) { var z = EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 6.5, o.getY(), o.getZ() + 0.5, 90f, 0f); z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); mobs.add(z); return true; } // (a helmet: no burning in the sun to price)
         if (t[0] < 30) return true; // (in his sight a second: known to him)
         var z = mobs.get(0); int[][] steady = new int[40][], wide = new int[40][]; for (int i = 0; i < 40; i++) { steady[i] = new int[] {1, 8}; wide[i] = new int[] {i < 30 ? 0 : 4, 8}; }
-        int[] turn = new int[2]; String[] at20 = new String[2], atTurn = new String[2];
+        int[] turn = new int[2]; String[] at20 = new String[2], atTurn = new String[2], at10 = new String[2];
         for (int r = 0; r < 2; r++) { com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.fightsForTest(c, "zombie|bare", r == 0 ? steady : wide);
-            for (int hp = 20; hp >= 2; hp--) { c.setHealth(hp); String odds = c.work.fleeOddsForTest(z); if (hp == 20) at20[r] = odds; if (odds.startsWith("run") && turn[r] == 0) { turn[r] = hp; atTurn[r] = odds; } } }
+            for (int hp = 20; hp >= 2; hp--) { c.setHealth(hp); String odds = c.work.fleeOddsForTest(z); if (hp == 20) at20[r] = odds; if (hp == 10) at10[r] = odds; if (odds.startsWith("run") && turn[r] == 0) { turn[r] = hp; atTurn[r] = odds; } } }
         c.setHealth(20); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); z.discard(); mobs.clear();
         c.getInventory().clearContent(); var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); // (D2D 12-20, rr-audit 18:06 and 18:14: a fresh respawn, nothing on him, at 20 HP, one Glacon)
         String bare = c.work.breaksOff(b), bareOdds = c.work.lastFightOdds();
         clean(c, h, level, mock, mobs);
         String said = "steady: runs from " + turn[0] + " HP (" + atTurn[0] + ") | wide: runs from " + turn[1] + " HP (" + atTurn[1] + ")";
         check(bare != null, "a fresh respawn (empty pack, 20 HP) against one 35-health 7-a-hit biter at 11.7 b/s: priced as a fight to go after: " + bareOdds);
+        double f0 = s18Fight(at10[0]), f1 = s18Fight(at10[1]);
         check(at20[1] != null && at20[1].startsWith("fight"), "the wide record at 20 HP: not a fight: " + at20[1]);
-        check(turn[1] >= turn[0] + 2, "the wide record's bad case not priced: " + said);
-        pass(stage, t, said + " | wide at 20 HP: " + at20[1] + " | respawn kit keeps off the biter: " + bare);
+        check(at10[1] != null && at10[1].startsWith("run"), "the wide record at 10 HP: still a fight: " + at10[1]);
+        check(f1 >= f0 * 1.15, "the wide record's bad case not priced: its fight at 10 HP ~" + Math.round(f1) + " s against the steady record's ~" + Math.round(f0) + " (" + said + ")");
+        pass(stage, t, "at 10 HP the fight ~" + Math.round(f0) + " s steady, ~" + Math.round(f1) + " s wide; " + said + " | wide at 20 HP: " + at20[1] + " | respawn kit keeps off the biter: " + bare);
         return true;
     }
 
@@ -761,6 +763,7 @@ final class CompanionStages {
         pass(stage, t, String.format(java.util.Locale.ROOT, "its card a shot every %.1f s, priced x %.2f/s; after three seen 0.5 s apart x %.2f/s", card.shotEvery(), r1, r2));
         return true;
     }
+    private static double s18Fight(String odds) { if (odds == null) return Double.NaN; var mt = java.util.regex.Pattern.compile("\\| fight ([0-9.]+) run").matcher(odds); return mt.find() ? Double.parseDouble(mt.group(1)) : Double.NaN; }
     private static String s19Line; private static final java.util.List<net.minecraft.world.entity.Entity> s19Shots = new java.util.ArrayList<>();
     private static double s19Rate(String line) { if (line == null) return Double.NaN; var mt = java.util.regex.Pattern.compile("a shot through his armor x ([0-9.]+)/s").matcher(line); return mt.find() ? Double.parseDouble(mt.group(1)) : Double.NaN; }
 

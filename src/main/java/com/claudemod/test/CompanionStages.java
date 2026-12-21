@@ -721,11 +721,15 @@ final class CompanionStages {
         int[] turn = new int[2]; String[] at20 = new String[2], atTurn = new String[2];
         for (int r = 0; r < 2; r++) { com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); com.claudemod.entity.life.CombatLog.fightsForTest(c, "zombie|bare", r == 0 ? steady : wide);
             for (int hp = 20; hp >= 2; hp--) { c.setHealth(hp); String odds = c.work.fleeOddsForTest(z); if (hp == 20) at20[r] = odds; if (odds.startsWith("run") && turn[r] == 0) { turn[r] = hp; atTurn[r] = odds; } } }
-        c.setHealth(20); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); clean(c, h, level, mock, mobs);
+        c.setHealth(20); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); z.discard(); mobs.clear();
+        c.getInventory().clearContent(); var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 8.5, o.getY(), o.getZ() + 0.5, 90f, 0f); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); // (D2D 12-20, rr-audit 18:06 and 18:14: a fresh respawn, nothing on him, at 20 HP, one Glacon)
+        String bare = c.work.breaksOff(b), bareOdds = c.work.lastFightOdds();
+        clean(c, h, level, mock, mobs);
         String said = "steady: runs from " + turn[0] + " HP (" + atTurn[0] + ") | wide: runs from " + turn[1] + " HP (" + atTurn[1] + ")";
+        check(bare != null, "a fresh respawn (empty pack, 20 HP) against one 35-health 7-a-hit biter at 11.7 b/s: priced as a fight to go after: " + bareOdds);
         check(at20[1] != null && at20[1].startsWith("fight"), "the wide record at 20 HP: not a fight: " + at20[1]);
         check(turn[1] >= turn[0] + 2, "the wide record's bad case not priced: " + said);
-        pass(stage, t, said + " | wide at 20 HP: " + at20[1]);
+        pass(stage, t, said + " | wide at 20 HP: " + at20[1] + " | respawn kit keeps off the biter: " + bare);
         return true;
     }
 

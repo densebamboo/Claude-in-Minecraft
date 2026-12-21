@@ -17301,6 +17301,8 @@ public final class ClaudeLife {
     private static int bridgeQuietSaid = -100000;
     /** Fit to take on a crowd (the user's engagement rule): iron+ armor, food, health. */
     public static boolean crowdFit(ClaudeEntity g) { return g.getArmorValue() >= 15 && Kit.food(g) >= 6 && g.getHealth() >= 14; }
+    /** One tick of anything takes him: health at fragile.hp or under with no way to heal now (hunger under 18, nothing on him to eat). Every hazard by the way is priced at his life (PlayerNav's walks keep off the cells beside fire, a bush or dripstone too), as a player at half a heart walks (rr-audit 18:13:13-18:14:02 12-20: under 1 HP, food 6, 100 blocks to a village and dead of one tick of its fire). */
+    public static boolean fragile(ClaudeEntity g) { return g.getHealth() <= com.claudemod.entity.life.Weights.w("fragile.hp", 2) && g.getFoodData().getFoodLevel() < 18 && foodToEat(g, true) == null; }
     static void clearOnSight(ClaudeEntity g, ServerPlayer player) {
         if (!(g.level() instanceof ServerLevel lv) || g.isSleeping() || g.isInWater() || g.isInLava()) return;
         if (g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Break || g.currentTask instanceof Task.Place || g.currentTask instanceof Task.Pillar || g.currentTask instanceof Task.Leap) return;
@@ -17340,6 +17342,7 @@ public final class ClaudeLife {
                 com.claudemod.entity.life.Decide.Option.of("let it come", fightS, "the same fight where he stands, his shield up for its first swing; on him, fight.flee prices it again (his house, if it stands by, its run's way in)")));
             if (pick != null && !pick.name().equals("after it")) { if (onSightSaid.add(prey.getUUID())) ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight and after him: let it come (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd)); return; }
         }
+        { String weak = g.work == null ? null : g.work.onSightCover(); if (weak != null) { if (onSightSaid.add(prey.getUUID()) || !weak.startsWith("let be, cover.dig_in picked carrying")) ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: {} (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd), weak); return; } } // a weak kit's fight is cover.dig_in's pick, and its pick runs (its own Attack when the fight wins): never "after it" over a cover it picked (rr-audit 18:07:43-46 12-20, a fresh respawn kit, a Glacon, 20 -> 2)
         g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Attack(prey.getUUID(), 300));
         ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: after it ({}) (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd), priced);
     }

@@ -18,6 +18,8 @@ final class AloneStages {
             case 2902: return st2902(stage, t, c, h, level, mock);
             case 2903: case 2904: return stRide(stage, t, c, h, level, mock);
             case 2905: case 2906: case 2907: return stCamp(stage, t, c, h, level, mock);
+            case 2908: return st2908(stage, t, c, h, level, mock);
+            case 2909: return st2909(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -242,6 +244,125 @@ final class AloneStages {
         else ClaudeBodyTest.check(!holding && s <= 75, "his cover held on, waiting for them to go by themselves (" + (st == 2905 ? "it's after him and never despawns near him" : "it rides a boat: it can't come to him") + "): " + said);
         ClaudeBodyTest.pass(stage, t, said); return true;
     }
+    /** His log lines, as said (both stages read what he decided). */
+    private static final java.util.List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean tapped;
+    private static void tapOn() { if (tapped) return; tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("alone", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude") && said.size() < 50000) said.add(m); } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+    private static long count(java.util.function.Predicate<String> p) { return said.stream().filter(p).count(); }
+    private static String first(java.util.function.Predicate<String> p) { for (String m0 : said) { String m = m0.split("\n", 2)[0]; if (p.test(m)) return m.length() > 200 ? m.substring(0, 200) : m; } return "-"; } // (a message's first line: an incident's own lines quote the log, and the reporter takes 1024 chars)
+    /** Open grass at o.y - 1 over stone, air above, x and z from lo to hi. */
+    private static void field(ServerLevel level, BlockPos o, int x0, int x1, int z0, int z1) {
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(x0, -3, z0), o.offset(x1, 6, z1))) level.setBlock(q, q.getY() < o.getY() - 1 ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : q.getY() == o.getY() - 1 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+    }
+    /** A husk with a Glacon's own numbers (DivineRPG, read off its card live: 35 HP, hits 7), at its pace or a zombie's; its AI off: about, not after him yet (heard, then seen, as live). */
+    private static net.minecraft.world.entity.monster.Husk glacon(ServerLevel level, BlockPos at, double speed) {
+        var hu = net.minecraft.world.entity.EntityType.HUSK.create(level); hu.setBaby(false);
+        hu.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(35); hu.setHealth(35);
+        hu.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(7);
+        hu.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(speed);
+        hu.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90, 0); hu.setNoAi(true); hu.setPersistenceRequired(); level.addFreshEntity(hu); return hu;
+    }
+
+    /**
+     * Stage 2908 (rr-audit 18:07:43-51 12-20, a minute after a respawn: a stone sword and nothing else, no armor, no blocks, by day; a Glacon heard 12 off, then in sight
+     * 7 off). cover.dig_in picked "cover ~63 s" three times mid-jump and never built it, and ClaudeLife.clearOnSight queued "a Glacon 7 off: after it", priced only against
+     * running; 20 -> 2 in 4 s. A husk with the Glacon's numbers stands in, 10 off. Phase 1, at its own 11.9 b/s: no cover can be finished before it is on him (twice his
+     * sprint), so cover is priced out and the on-sight fight is cover.dig_in's pick, never a plain "after it". Phase 2, the same husk at a zombie's pace, 16 dirt on him, at
+     * 8 HP with nothing to eat (out here dear: the cover is the pick), jumping each second as a sprint-jump does: the cover cover.dig_in picks in the air is built as he lands, and no "after it" goes over it.
+     */
+    private static BlockPos o2908; private static int s2908T0, s2908Ph; private static net.minecraft.world.entity.monster.Husk s2908M; private static String s2908One;
+    private static boolean st2908(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61400, 80, 47000);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { tapOn(); ClaudeBodyTest.scenarioReset(c); o2908 = null; s2908M = null; s2908Ph = 0; s2908One = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(60), m -> m != s2908M)) m.discard();
+        if (t[0] == 10) { field(level, o, -16, 24, -16, 16); ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.lastStep = null; c.attempts.clear(); c.pillarBlocks.clear(); c.work.forgetFight(); return true; }
+        if (t[0] < 30) return true;
+        if (o2908 == null || s2908Ph == 2 && s2908M == null) {
+            if (o2908 == null) s2908Ph = 1; o2908 = o;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(30))) e.discard();
+            field(level, o, -16, 24, -16, 16); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90);
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.pillarBlocks.clear(); com.claudemod.entity.life.TempLedger.reset(c); set(c, "digInAt", null); set(c, "digInTasks", null); set(c, "landCover", 0); c.work.forgetFight(); c.attempts.clear();
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, net.minecraft.world.item.ItemStack.EMPTY);
+            c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_SWORD)); if (s2908Ph == 2) c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIRT, 16));
+            s2908M = glacon(level, o.offset(s2908Ph == 1 ? 10 : 8, 0, 0), s2908Ph == 1 ? 0.52 : 0.23); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(s2908Ph == 1 ? o.offset(-15, 0, 15) : o.offset(8, 0, 15), 1.0)); if (s2908Ph == 2) c.setHealth(8); said.clear(); s2908T0 = t[0]; return true; } // (on a walk, as live: "collect beef", walking south to look for cows; phase 2 at 8 HP: out here is dear and the cover is the pick, at 20 with one husk by day "carry on" priced 8 s)
+        double s = (t[0] - s2908T0) / 20.0;
+        if (c.tickCount % 20 == 9 && s2908M != null) { com.claudemod.entity.life.Perception.noteSeenTest(c, s2908M); com.claudemod.entity.life.Perception.lookNow(c); com.claudemod.director.ClaudeLife.clearOnSightTest(c, mock[0]); } // (in sight 10 off, as live; the live loop's look a second, off in tests)
+        if (s2908Ph == 2 && c.tickCount % 20 == 0 && c.onGround() && !inCover(c)) { c.setDeltaMovement(c.getDeltaMovement().x, 0.42, c.getDeltaMovement().z); c.setOnGround(false); c.hasImpulse = true; } // (a sprint-jump's rhythm: in the air at each cover look, as live)
+        long plain = count(m -> m.startsWith("[Claude fight] a Husk") && m.contains("in sight: after it ("));
+        long coverPicked = count(m -> m.startsWith("[Claude decide] cover.dig_in") && m.endsWith(": cover (Decide.choose)"));
+        boolean dug = inCover(c);
+        if (s2908Ph == 1) {
+            if (plain == 0 && s < 5) return true;
+            s2908One = String.format("phase 1 (its pace 11.9 b/s): %.1f s, %d plain \"after it\" (%s), %d cover pick(s) (%s), on sight: %s, cover.dig_in: %s", s, plain, first(m -> m.contains("in sight: after it (")), coverPicked, first(m -> m.startsWith("[Claude decide] cover.dig_in") && m.endsWith(": cover (Decide.choose)")), first(m -> m.startsWith("[Claude fight] a Husk")), first(m -> m.startsWith("[Claude decide] cover.dig_in")));
+            s2908M.discard(); s2908M = null; s2908Ph = 2; return true; }
+        if (plain == 0 && !dug && s < 5) return true;
+        String two = String.format("phase 2 (a zombie's pace, 16 dirt, jumping): %.1f s, %d plain \"after it\" (%s), in his cover %s, landing: %s, cover: %s", s, plain, first(m -> m.contains("in sight: after it (")), dug, first(m -> m.contains("after his cover was lost in the air")), first(m -> m.contains("skytower") || m.contains("two down and a lid")));
+        if (s2908M != null) s2908M.discard(); s2908M = null;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.pillarBlocks.clear(); com.claudemod.entity.life.TempLedger.reset(c); set(c, "digInAt", null); set(c, "digInTasks", null); c.attempts.clear(); c.work.forgetFight(); c.setHealth(20); c.getFoodData().setFoodLevel(20); level.setDayTime(6000);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -1, -16), o.offset(24, 8, 16))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level); o2908 = null;
+        String one = s2908One; s2908One = null;
+        ClaudeBodyTest.check(one != null && one.contains(", 0 plain") && one.contains(", 0 cover pick"), "a Glacon's pace (twice his sprint) 10 off with a fresh respawn kit: a plain \"after it\" over cover.dig_in, or a cover priced that can't be finished: " + one + " | " + two);
+        ClaudeBodyTest.check(plain == 0 && dug, "cover.dig_in's cover picked in the air, not built as he landed (or \"after it\" over it): " + one + " | " + two);
+        ClaudeBodyTest.pass(stage, t, one + " | " + two); return true;
+    }
+
+    /**
+     * Stage 2909 (rr-audit 18:13:07-18:14:02 12-20: health 6, food 7, nothing to eat, by day; a berry bush of a mod's took 6 -> 1 -> under 1 as he walked through it,
+     * HEALTH FALLING was filed "7 -> 2 in 10 s, no flee or eat" and nothing came of it, he walked on, then 50 s at under 1 HP to a village and died of one tick of its fire,
+     * his path's node beside it). Phase A: at 7 HP, food 6 and nothing to eat, walking, hurt a point a half second while he moves with nothing he can see doing it (as a bush
+     * does): when HEALTH FALLING is filed his walk stops where it is and he stands. Phase B: at 2 HP (ClaudeLife.fragile), a walk past a wall with one 3-wide gap and a fire in
+     * its middle: the cells beside the fire are his life, so he goes round by the wall's end, never beside the fire, and gets there.
+     */
+    private static BlockPos o2909; private static int s2909T0, s2909Ph, s2909Inc, s2909TF, s2909Beside; private static net.minecraft.world.phys.Vec3 s2909Last, s2909AtF; private static String s2909A; private static double s2909Moved;
+    private static boolean st2909(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61500, 80, 47000), fire = o.offset(18, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { tapOn(); ClaudeBodyTest.scenarioReset(c); o2909 = null; s2909Ph = 0; s2909A = null; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] > 1) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(o).inflate(60))) m.discard();
+        if (t[0] == 10) { field(level, o, -8, 34, -26, 26); ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.lastStep = null; c.attempts.clear(); c.pillarBlocks.clear(); c.work.forgetFight(); c.setHealth(7); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0); return true; } // (7 HP set 11 s before the walk: the watchdog's 10 s window never reads the setting as HEALTH FALLING)
+        if (t[0] < 10 + 20 * 11) return true;
+        if (o2909 == null) { o2909 = o; s2909Ph = 1;
+            for (int z = -22; z <= 22; z++) if (Math.abs(z) > 1) for (int y = 0; y < 3; y++) level.setBlock(o.offset(18, y, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16); // the wall, its 3-wide gap at z -1..1
+            level.setBlock(fire.below(), net.minecraft.world.level.block.Blocks.NETHERRACK.defaultBlockState(), 2 | 16); level.setBlock(fire, net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState(), 2 | 16); // its fire, in the gap's middle (on netherrack: it never burns out)
+            c.teleportTo(o.getX() - 7 + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90);
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.attempts.clear(); c.work.forgetFight();
+            c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_SWORD));
+            c.setHealth(7); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0);
+            c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(14, 0, 0), 1.0));
+            said.clear(); s2909T0 = t[0]; s2909Inc = com.claudemod.entity.life.Watchdog.incidents; s2909TF = -1; s2909Last = c.position(); return true; }
+        double s = (t[0] - s2909T0) / 20.0;
+        if (s2909Ph == 1) {
+            if (s2909TF < 0 && com.claudemod.entity.life.Watchdog.incidents != s2909Inc) { s2909Inc = com.claudemod.entity.life.Watchdog.incidents; if (com.claudemod.entity.life.Watchdog.lastIncident.startsWith("HEALTH FALLING")) { s2909TF = t[0]; s2909AtF = c.position(); } }
+            if (s2909TF < 0 && t[0] % 10 == 0) { if (c.position().distanceTo(s2909Last) >= 0.3 && c.getHealth() > 1) c.hurt(c.damageSources().sweetBerryBush(), 1.0f); s2909Last = c.position(); } // (hurt while he moves, nothing he sees doing it: a bush's own rule)
+            if (s2909TF < 0 && s < 15) return true;
+            if (s2909TF >= 0 && t[0] - s2909TF < 10) return true;
+            if (s2909TF >= 0 && t[0] - s2909TF == 10) { s2909AtF = c.position(); return true; }
+            if (s2909TF >= 0 && t[0] - s2909TF < 40) { s2909Moved = Math.max(s2909Moved, Math.hypot(c.getX() - s2909AtF.x, c.getZ() - s2909AtF.z)); return true; }
+            s2909A = String.format("phase A: HEALTH FALLING %s, moved %.1f blocks in the 1.5 s after it, health %.0f, incident: %s", s2909TF < 0 ? "never filed in 15 s" : "filed at " + String.format("%.1f s", (s2909TF - s2909T0) / 20.0), s2909TF < 0 ? -1 : s2909Moved, c.getHealth(), first(m -> m.contains("incident] HEALTH FALLING")));
+            // phase B: 2 HP, food 6, nothing to eat (fragile), from the near side of the wall to the far side
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.dropCurrent = true; c.attempts.clear(); c.getNavigation().stop();
+            c.teleportTo(o.getX() + 6 + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(2); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0);
+            c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(28, 0, 0), 1.0)); s2909Ph = 2; s2909T0 = t[0]; s2909Beside = 0; said.clear(); return true; }
+        BlockPos at = c.blockPosition(); if (Math.abs(at.getX() - fire.getX()) <= 1 && Math.abs(at.getZ() - fire.getZ()) <= 1 && Math.abs(at.getY() - fire.getY()) <= 1) s2909Beside++;
+        boolean there = c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(o.offset(28, 0, 0))) < 2.0;
+        if (!there && c.isAlive() && s < 45) return true;
+        String b = String.format("phase B (2 HP, food 6, nothing to eat): %.1f s, %s, %d tick(s) beside the fire, health %.1f, walk: %s", s, there ? "there" : c.isAlive() ? "not there" : "dead", s2909Beside, c.getHealth(), first(m -> m.startsWith("[Claude route]") || m.startsWith("[Claude walk]")));
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.attempts.clear(); c.work.forgetFight(); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -26), o.offset(34, 6, 26))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level); o2909 = null;
+        String a = s2909A; s2909A = null;
+        ClaudeBodyTest.check(a != null && !a.contains("never filed") && s2909Moved < 0.6, "HEALTH FALLING filed and he walked on through what hurt him: " + a + " | " + b);
+        ClaudeBodyTest.check(there && s2909Beside == 0, "at 2 HP with nothing to eat his walk went beside the fire (or never got there): " + a + " | " + b);
+        ClaudeBodyTest.pass(stage, t, a + " | " + b); return true;
+    }
+    private static boolean inCover(ClaudeEntity c) { String st = c.work.coverChoiceStands(); return st != null && st.startsWith("in his cover"); }
     private static void set(ClaudeEntity c, String f, Object v) { try { var fl = c.work.getClass().getDeclaredField(f); fl.setAccessible(true); fl.set(c.work, v); } catch (Exception e) { ClaudeBodyTest.check(false, "setup: WorkGoal." + f + " not set (" + e + ")"); } }
 
     /** The mock in or out of the player list (out: nobody on, as far as the spawner and his owner lookup can tell). */

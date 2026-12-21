@@ -40,7 +40,6 @@ public final class PlayerNav {
             probe.setPathfindingMalus(PathType.UNPASSABLE_RAIL, 0.0f);
             probe.setPathfindingMalus(PathType.DAMAGE_FIRE, -1.0f); // magma, fire, lava edges: never a route, however short (a player walks round)
             probe.setPathfindingMalus(PathType.DAMAGE_OTHER, -1.0f); // cactus, berry bushes, wither roses
-            probe.setPathfindingMalus(PathType.DANGER_FIRE, 8.0f); // beside fire or lava: dear, not forbidden (8, was 4: a route along a lava-sea shore beat a short way round, and a knock or a slip on it burned him)
             probe.setPathfindingMalus(PathType.POWDER_SNOW, -1.0f);
             probe.setPathfindingMalus(PathType.DANGER_POWDER_SNOW, -1.0f); // a cell over powder snow: vanilla rates it walkable (malus 0), but he sinks into it in any boots but leather (live 21:52 12-09: walked onto a patch, sank and froze; stage 1987)
 
@@ -49,7 +48,10 @@ public final class PlayerNav {
             probe.setPathfindingMalus(PathType.DOOR_WOOD_CLOSED, 0.0f);
             probe.setPathfindingMalus(PathType.DOOR_OPEN, 0.0f);
         }
-        probe.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, 8.0f); // pointed dripstone: dear, not forbidden (a stalactite hanging into the cave under his floor walled off his own branch mouth; a player walks past it) (set here, not only at the probe's birth: the live one is already made)
+        boolean fragile = p instanceof com.claudemod.entity.ClaudeEntity c && com.claudemod.director.ClaudeLife.fragile(c); // one tick of anything takes him: a cell beside a hazard is his life, never a dear-but-fine way (rr-audit 18:14:02 12-20: the path's node beside a village fire at under 1 HP, a drift into it, dead)
+        probe.setPathfindingMalus(PathType.DANGER_FIRE, fragile ? -1.0f : 8.0f); // beside fire or lava: dear, not forbidden (8, was 4: a route along a lava-sea shore beat a short way round, and a knock or a slip on it burned him)
+        probe.setPathfindingMalus(PathType.DANGER_OTHER, fragile ? -1.0f : 8.0f); // beside a cactus or a berry bush (8: vanilla's own)
+        probe.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, fragile ? -1.0f : 8.0f); // pointed dripstone: dear, not forbidden (a stalactite hanging into the cave under his floor walled off his own branch mouth; a player walks past it) (set here, not only at the probe's birth: the live one is already made)
         probe.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0);
         probe.setOnGround(true); // the pathfinder only plans from solid footing
         return probe;

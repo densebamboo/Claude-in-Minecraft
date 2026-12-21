@@ -526,6 +526,13 @@ public final class Route {
 
     private record N(int x, int z, int feet, double g, double f, boolean boat) {}
     private static long nk(int x, int z, int feet, boolean boat) { return (node(x, z, feet) << 1) | (boat ? 1 : 0); } // (a column at a height, on foot or in a boat)
+    /** What hurts standing in or on it, col()'s own list (magma, a campfire, a cactus, fire, a berry bush, powder snow). shortcut: names vanilla's blocks as col() does; one universal read for both once the damaging-blocks fix lands. */
+    private static boolean hazard(BlockState s) { return s.is(Blocks.MAGMA_BLOCK) || s.is(Blocks.CACTUS) || s.is(Blocks.CAMPFIRE) || s.is(Blocks.SOUL_CAMPFIRE) || s.is(Blocks.FIRE) || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.POWDER_SNOW); }
+    /** A hazard, or lava, in a column beside this one at its feet height, one up or one down: a slip or a knock from here lands in it. */
+    private static boolean besideBad(ServerLevel level, Map<Long, Col> cache, int x, int z, int feet) {
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) if (dx != 0 || dz != 0) for (int dy = -1; dy <= 1; dy++) { BlockPos q = new BlockPos(x + dx, feet + dy, z + dz); var s = level.getBlockState(q); if (s.getFluidState().is(FluidTags.LAVA) || hazard(s)) return true; }
+        return false;
+    }
     private static boolean sitsCol(ServerLevel level, Map<Long, Col> cache, int x, int z, int feet) { Col c = col(level, cache, x, z, feet); return c.feet == feet && (c.water || c.ice); }
 
     /** The way over the land from `from` to `to`'s column, as leg ends every LEG blocks (and at the water's edges); null if there's none in the loaded land. */
@@ -542,7 +549,7 @@ public final class Route {
 
     static Surface surface(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, int budget, double maxCost, int atDy) {
         long t0 = System.nanoTime(); double goalG = 0;
-        Map<Long, Col> cache = new HashMap<>();
+        Map<Long, Col> cache = new HashMap<>(); final boolean fragile = g != null && com.claudemod.director.ClaudeLife.fragile(g);
         // (nodes keyed by column AND height: the cave floor under the ground and the ground over it are two places; one height a
         // column made the overhang's top unreachable once the floor under it was found first)
         Map<Long, Double> best = new HashMap<>(); Map<Long, Long> parent = new HashMap<>(); Map<Long, int[]> at = new HashMap<>();
@@ -608,6 +615,7 @@ public final class Route {
                 int feet = c.feet;
                 boolean unk = feet == UNKNOWN;
                 if (feet == BAD) continue;
+                if (fragile && !unk && besideBad(level, cache, x, z, feet)) continue; // (one tick of anything takes him: a column beside a hazard is his life, ClaudeLife.fragile)
                 if (unk) feet = n.feet;
                 int dy = feet - n.feet;
                 Col here = col(level, cache, n.x, n.z, n.feet);

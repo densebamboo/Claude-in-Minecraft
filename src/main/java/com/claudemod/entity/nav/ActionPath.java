@@ -965,7 +965,16 @@ public final class ActionPath {
         /** blockGoesUnder: a block is put into the cell under (lava there is replaced by it: no hurt from it). */
         boolean hurts(BlockPos feet, boolean blockGoesUnder) {
             int in = fl(feet), on = fl(feet.below()); // (in: cactus, a berry bush, fire, a wither rose, powder snow, dripstone, lava; on: magma, a campfire, cactus, lava unless a block goes in it)
-            return (in & (F_HURT_IN | F_LAVA)) != 0 || (on & F_HURT_ON) != 0 || !blockGoesUnder && (on & F_LAVA) != 0;
+            return (in & (F_HURT_IN | F_LAVA)) != 0 || (on & F_HURT_ON) != 0 || !blockGoesUnder && (on & F_LAVA) != 0 || fragile() && besideHurt(feet);
+        }
+        private Boolean fragileMemo;
+        /** One tick of anything takes him (ClaudeLife.fragile): a cell beside what hurts is his life too, a slip or a knock from it. */
+        boolean fragile() { if (fragileMemo == null) fragileMemo = g != null && com.claudemod.director.ClaudeLife.fragile(g); return fragileMemo; }
+        /** What hurts in or on a cell round this one, at his feet, his head or his floor. */
+        boolean besideHurt(BlockPos feet) {
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; BlockPos n = feet.offset(dx, 0, dz);
+                if ((fl(n) & (F_HURT_IN | F_LAVA)) != 0 || (fl(n.above()) & (F_HURT_IN | F_LAVA)) != 0 || (fl(n.below()) & (F_HURT_ON | F_LAVA)) != 0) return true; }
+            return false;
         }
 
         /** Every move from here: 4 ways flat / one up / down to 3, a door opened on the way, up or down a ladder, straight up a block (placed under him), each with the digs and placements it takes. */

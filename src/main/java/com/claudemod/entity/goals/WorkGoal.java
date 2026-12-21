@@ -598,17 +598,7 @@ public class WorkGoal extends Goal {
             else { current = new Task.Flee(60); g.currentTask = current; ticks = 0; stuck = 0; lastDist = Double.MAX_VALUE; }
         }
         // Nothing to fight with or in, hostiles closing, dark or hurt: under cover now, before the first hit (a fresh respawn at night died idle, then "while wait" in a hole with no lid)
-        if (g.tickCount % 20 == 11 && !(current instanceof Task.Flee) && !(current instanceof Task.Attack) && !diggingIn() && !coverFightOwns() && !g.isSleeping() && weakKit() && !leavingByRock() && plugHold(null) == null /* (the ones he shut out behind his plug: that's his cover) */
-                && !((g.getHealth() >= 14 || g.inventory.count(x -> !x.isEmpty()) <= 4) && g.lastStep != null && g.lastStep.skill().equals("recover_drops")) // healthy and running for his things before they vanish (his whole iron kit): not pulled back into cover every 2 s
-                && !weakKitFrom(true).isEmpty()
-                && coverPays("weak kit", weakKitFrom(false).size())) { // (priced, cover.dig_in: was "night, or health under 10") // (underground: only one that's after him or close; anything in the cave within 12 kept him on a tower at 2 health for good)
-            if (current != null) { clearCrack(); g.tasks.addFirst(current); }
-            desperateNow = true;
-            boolean dug = digInFromArrows();
-            desperateNow = false;
-            if (dug) { current = null; g.currentTask = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] weak kit, hostiles within 12, cover priced over carrying on (cover.dig_in; health {}): under cover first", (int) g.getHealth()); } // (it said "hurt" by day at 20 HP: a label from the old night-or-under-10 rule, review 306)
-            else if (current != null) { g.tasks.pollFirst(); }
-        }
+        if (g.tickCount % 20 == 11 && !(current instanceof Task.Flee) && !(current instanceof Task.Attack) && !g.isSleeping() && weakKitCoverDue(true)) weakKitCover();
         // Phantoms out at night (someone's insomnia): working in the open just bleeds hearts; under cover till morning, like a player with no bed
         if (g.tickCount % 40 == 17 && !(current instanceof Task.Flee) && !(current instanceof Task.Attack) && !diggingIn()
                 && !com.claudemod.director.ClaudeLife.dayHere(g.level()) && g.level().canSeeSky(g.blockPosition()) && !g.isSleeping()
@@ -785,8 +775,8 @@ public class WorkGoal extends Goal {
         com.claudemod.entity.nav.NetherRoute.tickPending(g); // (his pile walk's search on as he takes the straight line: routeOut)
         ticks++;
         maybeStandUp();
-        if (landCover > 0 && (g.onGround() || g.isInWater())) { int since = g.tickCount - landCover; landCover = 0;
-            if (since <= 40 && !diggingIn()) { desperateNow = com.claudemod.director.ClaudeLife.nightOutsideNo(g, (ServerLevel) g.level(), g.blockPosition()) != null; boolean again = digInFromArrows(); desperateNow = false;
+        if (landCover > 0 && (g.onGround() || g.isInWater())) { int since = g.tickCount - landCover; landCover = 0; boolean picked = landDesperate; landDesperate = false;
+            if (since <= 40 && !diggingIn()) { desperateNow = picked || com.claudemod.director.ClaudeLife.nightOutsideNo(g, (ServerLevel) g.level(), g.blockPosition()) != null; boolean again = digInFromArrows(); desperateNow = false;
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] landed {} tick(s) after his cover was lost in the air: {} (WorkGoal.tick)", since, again ? "cover again from here" : "no cover from here (" + shutNo + "): the fight or the run");
                 if (again) return; if (g.urgentAttacker == null) enemiesNear(12).stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).ifPresent(m -> g.urgentAttacker = m.getUUID()); } }
         if (shutIn() && !(current instanceof Task.Wait) && digInTasks.stream().anyMatch(x -> x == current) && fendOff()) return; // (the hit is that tick's work)
@@ -6754,6 +6744,24 @@ public class WorkGoal extends Goal {
         if (level.getBlockState(feet.below(4)).getCollisionShape(level, feet.below(4)).isEmpty()) holeOk = false; // a cave under: not a hiding hole
         return holeOk;
     }
+    /**
+     * A melee mob with a way to him, as fast as his sprint or faster, already inside what his cover needs: no cover is up before it is on him, and no run gets him the gap the
+     * cover proximity rule asks for (rr-audit 18:07:43 12-20: a Glacon at 11.8 b/s to his 5.6, no blocks on him, "cover ~63 s" won cover.dig_in and could never be built).
+     * Its need by its own pace: the tower's (towerNeed), else two down and the lid (never under the rule's 12). One he outruns isn't counted: the run gets the gap, as before.
+     * Null: none such.
+     */
+    private String coverOutrun() {
+        ServerLevel level = (ServerLevel) g.level(); BlockPos feet = g.blockPosition(); double mine = com.claudemod.entity.life.Decide.sprint();
+        boolean tower = scaffoldBlock().getCount() >= 2;
+        float digTicks = 10; for (BlockPos q : new BlockPos[] {feet.below(), feet.below(2)}) digTicks += 1f / Math.max(0.001f, level.getBlockState(q).getDestroyProgress(g, level, q)) + 5;
+        for (var m : hostilesNear(14)) {
+            if (shoots(m) || !com.claudemod.entity.life.FortressFight.reachesHim(m, g)) continue;
+            double pace = mobPace(m, 1.0); if (pace < mine) continue;
+            double need = tower ? towerNeed(m) : Math.max(12.0, 2.5 + (digTicks + 25) / 20.0 * pace);
+            if (m.distanceTo(g) < need) return String.format("the %s %.1f off runs %.1f b/s to his %.1f: on him before any cover is up (%s needs %.1f+), and no run gets the gap", m.getType().getDescription().getString(), m.distanceTo(g), pace, mine, tower ? "a tower" : "a hole", need);
+        }
+        return null;
+    }
     /** Any cover he could make here now: a tower (blocks, head room; underground 6+) or the hole. On the safe side: when this says yes, digInFromArrows still decides. */
     private boolean coverToBeHad() {
         ServerLevel level = (ServerLevel) g.level(); BlockPos feet = g.blockPosition();
@@ -6782,7 +6790,58 @@ public class WorkGoal extends Goal {
      * "~814 s" to his home, then 145 s with nothing queued (stage 2438 in a batch, 12-16 06:02:32; stage 2496).
      */
     /** In his cover, or on his way out of it (the way leaveBy queued, its last step still to come): the cover's own choice stands over a fight on sight (rehearsal s1-1ede 05:29:18-20: "tunnel south, 25 blocks" with 6 about, 2 s on "a Zombie 11 blocks off in sight: after it", 13 HP; stage 2654). */
-    public String coverChoiceStands() { return diggingIn() ? "in his cover: its hold or its way out is his to choose" : leavingByRock() ? "on his way out of his cover, chosen over them" : null; }
+    public String coverChoiceStands() { return diggingIn() ? "in his cover: its hold or its way out is his to choose" : leavingByRock() ? "on his way out of his cover, chosen over them" : landCover > 0 && g.tickCount - landCover <= 40 ? "cover picked (cover.dig_in), built as he lands" : null; } // (picked in the air: rr-audit 18:07:43-46 12-20, "cover" won three times mid-jump, "decided on landing" never run, and "a Glacon 7 off: after it" a second later)
+    /** His weak-kit cover is due (a weak kit, threats of it about, nothing of his own cover going, not on the run for his things before they vanish): the tick's check and the fight on sight ask the same. */
+    private boolean weakKitCoverDue(boolean threats) {
+        return weakKit() && !diggingIn() && !coverFightOwns() && !leavingByRock() && plugHold(null) == null /* (the ones he shut out behind his plug: that's his cover) */
+            && !((g.getHealth() >= 14 || g.inventory.count(x -> !x.isEmpty()) <= 4) && g.lastStep != null && g.lastStep.skill().equals("recover_drops")) // healthy and running for his things before they vanish (his whole iron kit): not pulled back into cover every 2 s
+            && (!threats || !weakKitFrom(true).isEmpty()); // (threats: the tick's own look needs its threats within 12; a fight on sight is one he'd go out to, priced whatever its distance) (underground: only one that's after him or close; anything in the cave within 12 kept him on a tower at 2 health for good)
+    }
+    /** cover.dig_in for his weak kit (cover, carrying on and the fight, each priced: was "night, or health under 10"), and the cover built when it's picked; the fight's Attack coverPays queues itself. True: under cover. */
+    private boolean weakKitCover() {
+        lastCoverPick = null;
+        if (!coverPays("weak kit", Math.max(1, weakKitFrom(false).size()))) return false;
+        if (current != null) { clearCrack(); g.tasks.addFirst(current); }
+        desperateNow = true;
+        boolean dug = digInFromArrows();
+        desperateNow = false;
+        if (dug) { current = null; g.currentTask = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude life] weak kit, hostiles within 12, cover priced over carrying on (cover.dig_in; health {}): under cover first", (int) g.getHealth()); } // (it said "hurt" by day at 20 HP: a label from the old night-or-under-10 rule, review 306)
+        else if (current != null) { g.tasks.pollFirst(); }
+        return dug;
+    }
+    /** cover.dig_in's last pick (cover, carry on, fight), null: none made. */
+    private String lastCoverPick;
+    /**
+     * The fight on sight with a weak kit is cover.dig_in's to pick, and the pick is what runs (rr-audit 18:07:43-46 12-20: a fresh respawn kit, a stone sword and nothing
+     * else, cover.dig_in picked "cover ~63 s" three times while ClaudeLife.clearOnSight queued "a Glacon 7 off: after it", priced only against running; 20 -> 2 in 4 s).
+     * Said for clearOnSight's line; null: not his weak-kit cover's to say (no weak kit, none of its threats about, or a cover picked that can't be had here after all),
+     * the on-sight fight's own pricing goes on.
+     */
+    public String onSightCover() {
+        if (!weakKitCoverDue(false)) return null;
+        if (weakKitCover()) return "let be, cover.dig_in picked cover: under cover first";
+        if (landCover > 0) return "let be, cover.dig_in picked cover: built as he lands";
+        return "fight".equals(lastCoverPick) ? "after it, cover.dig_in's pick (its fight priced over cover and carrying on)" : "carry on".equals(lastCoverPick) ? "let be, cover.dig_in picked carrying on over the fight" : null;
+    }
+    /**
+     * HEALTH FALLING's answer, not only its line (5+ HP in 10 s, not running, not eating): rr-audit 18:13:13 12-20 it was filed "7 -> 2 in 10 s, no flee or eat" and he
+     * walked on through the bushes that did it, then 50 s at under 1 HP into a village's fire. A mob that hurt him lately: squared up to, the fight or the run priced. Nothing
+     * that did (what he walks through, the ground): his walk stops where it is, a 2 s stand, and his step is planned again at the health he has (at ClaudeLife.fragile every
+     * hazard by the way is his life). Drowning and fire have their own answers (drowningOut, the fire reflex). Said, for the incident line.
+     */
+    public String healthFalling() {
+        if (g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && g.getAirSupply() <= 0) return "";
+        net.minecraft.world.entity.LivingEntity by = g.getLastHurtByMob();
+        if (by != null && by.isAlive() && g.tickCount - g.getLastHurtByMobTimestamp() <= 20 * 10) { if (g.urgentAttacker == null) g.urgentAttacker = by.getUUID(); return "; the " + by.getType().getDescription().getString() + " that hurt him squared up to: the fight or the run priced"; }
+        var src = g.getLastDamageSource(); // (what he walks through hurts as he moves (a bush, a cactus): standing stops it. Not fire, a fall, a wall he's in, freezing, hunger or an effect: standing in those is no answer, theirs is their own reflex)
+        if (diggingIn() || current instanceof Task.Wait || g.isOnFire() || src == null || src.getEntity() != null || src.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || src.is(net.minecraft.tags.DamageTypeTags.IS_FALL) || src.is(net.minecraft.tags.DamageTypeTags.IS_DROWNING) || src.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING)
+            || src.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL) || src.is(net.minecraft.world.damagesource.DamageTypes.STARVE) || src.is(net.minecraft.world.damagesource.DamageTypes.MAGIC) || src.is(net.minecraft.world.damagesource.DamageTypes.WITHER)) return "";
+        var step = g.lastStep;
+        com.claudemod.director.ClaudeLife.clearTasks(g); com.claudemod.director.ClaudeLife.dropCurrent(g); g.getNavigation().stop();
+        if (step != null && g.skillQueue.peek() != step) g.skillQueue.addFirst(step);
+        g.tasks.add(new Task.Wait(40, false));
+        return "; nothing he saw hurt him: his walk stopped where it is, a 2 s stand, then " + (step == null ? "his next step" : step.skill() + " " + step.target()) + " planned again at " + (int) Math.ceil(g.getHealth()) + " HP" + (com.claudemod.director.ClaudeLife.fragile(g) ? " (fragile: every hazard by the way at his life)" : "");
+    }
     /** The walk leaveBy put after his way out, with no step waiting then. */
     private Task.GoTo leaveWalk;
     /** The pickup that goes with taking up his for-now station from under the open sky, and the station's item: fetched up the way he dug to it. */
@@ -6935,11 +6994,12 @@ public class WorkGoal extends Goal {
         var opts = new java.util.ArrayList<>(java.util.List.of(Double.isInfinite(cover) ? com.claudemod.entity.life.Decide.Option.out("cover", waitWhy) : com.claudemod.entity.life.Decide.Option.of("cover", cover, "build " + build + " s (~" + String.format("%.1f", buildHp) + " HP while he does), " + waitWhy + (pileLost > 0 ? ": his pile's clock runs out in it (~" + Math.round(pileLost) + " s to get what's in it again)" : "")),
             com.claudemod.entity.life.Decide.Option.of("carry on", on, "~" + String.format("%.1f", onHp) + " HP to expect out here over " + Math.round(w("cover.look_ahead_s", 10)) + " s")));
         if (!coverToBeHad()) opts.removeIf(o -> o.name().equals("cover")); // (no cover he can make here: underground with 2 gravel and no pick it won "build 2.5 s" under a skeleton's arrows and he ran for it till dead, live 02:42 11-10, stage 1363)
+        else { String outrun = coverOutrun(); if (outrun != null) { opts.removeIf(o -> o.name().equals("cover")); opts.add(0, com.claudemod.entity.life.Decide.Option.out("cover", outrun)); } }
         // the fight itself, as fight.flee prices it (a shield's share of the arrows, the swings, the HP): a lone skeleton with a shield on him is an 8 s fight, not a cover to wait out all night with it camped round it (D2D 1059, live 20:29-20:33 11-07: cover won "~77 s" against "carry on" alone, three covers under its arrows, dead)
         net.minecraft.world.entity.Mob foe = null; for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy && !(x instanceof net.minecraft.world.entity.monster.Phantom))) if (foe == null || m.distanceTo(g) < foe.distanceTo(g)) foe = m;
         if (foe != null && armed() && plugHold(null) == null && (g.hasLineOfSight(foe) || !com.claudemod.entity.nav.WaysOut.walled(lv, g.blockPosition())) /* (nor one on the far side of the walls he's in: "fight", "behind cobblestone ... let be", each second with no end, stage 2420) */) { shouldFlee(foe, false); if (!Double.isNaN(pricedFightS)) opts.add(com.claudemod.entity.life.Decide.Option.of("fight", pricedFightS, fightOdds)); } // (not the ones across his own plug: that fight is the plug opened, which he won't; 'fight' won cover.dig_in 1200 times in 45 min, each Attack dropped unseen, live 12-11)
         String ctx = why + ", " + n + " hostile(s), health " + (int) g.getHealth() + ", armor " + g.getArmorValue() + (com.claudemod.director.ClaudeLife.dayHere(lv) ? "" : ", night");
-        var pick = com.claudemod.entity.life.Decide.choose(g, "cover.dig_in", ctx, false, opts);
+        var pick = com.claudemod.entity.life.Decide.choose(g, "cover.dig_in", ctx, false, opts); lastCoverPick = pick == null ? null : pick.name();
         if (pick != null && pick.name().equals("fight")) { com.claudemod.entity.life.Decide.choose(g, "cover.dig_in", ctx, true, opts); if (!(current instanceof Task.Attack)) g.tasks.addFirst(new Task.Attack(foe.getUUID(), 20 * 60)); return false; }
         if (pick == null || !pick.name().equals("cover")) return false;
         com.claudemod.entity.life.Decide.choose(g, "cover.dig_in", ctx, true, opts); return true;
@@ -8406,6 +8466,7 @@ public class WorkGoal extends Goal {
     }
     private java.util.List<net.minecraft.world.entity.Mob> shutOnHim = java.util.List.of();
     private int landCover; // (the tick his cover was lost with him in the air, 0: none: decided again as he lands)
+    private boolean landDesperate; // (that cover was cover.dig_in's pick: built as he lands with the pick's own say, desperateNow)
     /** To it and shut: its steps from where he stands (true), or the run there first (a run under way takes it as its end: false). */
     private boolean goShutIn(ShutIn s) {
         String say = String.format("%s, %d dig(s) and %d block(s), shut in ~%.1f s, the first on it (%s) in ~%.1f s, ~%.1f HP of arrows", s.cell().toShortString(), s.digs(), s.puts(), s.doneS(), s.threat(), s.threatS(), s.arrowHp());
@@ -8519,7 +8580,7 @@ public class WorkGoal extends Goal {
         float digTicks = 10;
         for (BlockPos q : new BlockPos[] {feet.below(), feet.below(2)}) digTicks += 1f / Math.max(0.001f, level.getBlockState(q).getDestroyProgress(g, level, q)) + 5;
         final double holeNeed = Math.max(12.0, 2.5 + (digTicks + 25) / 20.0 * 2.5); // the cover proximity rule: a hole only with 12+ to the nearest melee mob (three down and the lid: a zombie covers that and more while he digs)
-        if (!g.onGround() && !g.isInWater()) return noCover("in the air: decided on landing"); // in the air (a hit knocked him up): the tower can't start this tick, and that's no reason for a hole; decide on landing
+        if (!g.onGround() && !g.isInWater()) { if (desperateNow) { landCover = g.tickCount; landDesperate = true; } return noCover("in the air: decided on landing"); } // in the air (a hit knocked him up, or a sprint-jump): the tower can't start this tick, and that's no reason for a hole; decide on landing (cover.dig_in's pick is built as he lands: said and never done, rr-audit 18:07:43 12-20, three picks mid-jump and none built)
         if (true) { // ponytail: always a skytower first (what they asked for); the dig-in below is only for when he has no blocks
             // no time to dig: two blocks up is just as far out of their reach and takes a second, and from there he can hit them
             ItemStack blocks = scaffoldBlock();

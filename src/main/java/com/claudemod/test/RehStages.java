@@ -351,12 +351,13 @@ final class RehStages {
             for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW}) agedItem(nl, pC, new ItemStack(it), 180);
             com.claudemod.entity.life.DeathLog.of(c).removeIf(d0 -> d0.at.equals(pB));
             return true; }
-        if (t[0] == s2777Built + 30) { s2777Go = t[0]; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2777 under the ledge with 0 blocks: recover_drops -> {} | queue {}", r, c.skillQueue); return true; }
+        if (t[0] == s2777Built + 30) { s2777Go = t[0]; s2777GoN = -1; s2777MaxN = 0; String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2777 under the ledge with 0 blocks: recover_drops -> {} | queue {}", r, c.skillQueue); return true; }
         if (t[0] < s2777Built + 30) return true;
         boolean got = c.getInventory().countItem(Items.DIAMOND_PICKAXE) > 0 && c.getInventory().countItem(Items.BOW) > 1; /* (his own bow besides C's) */ s2777Top = Math.max(s2777Top, c.getBlockY());
         if (got && s2777Got < 0) s2777Got = t[0]; s2777Top = Math.max(s2777Top, c.getBlockY());
+        { int nr = com.claudemod.entity.nav.ActionPath.moveBlocks(c) - com.claudemod.entity.nav.ActionPath.spareWood(c); s2777MaxN = Math.max(s2777MaxN, nr); s2777GoN = s2777MaxN; } // (the most blocks he held for the climb, as pileBlocksFirst counts them: the run's blocks step's take)
         if (!got && t[0] - s2777Go < 20 * 120) return true;
-        String said = s2777Room + String.format("; under the ledge with 0 blocks: up to y %d (the ledge is y 51), C's pick and bow %s, at %s, %d block(s) on him", s2777Top, got ? "in hand " + (s2777Got - s2777Go) / 20.0 + " s on" : "not got in 120 s", c.blockPosition().toShortString(), com.claudemod.entity.nav.ActionPath.moveBlocks(c) - com.claudemod.entity.nav.ActionPath.spareWood(c));
+        String said = s2777Room + String.format("; under the ledge with 0 blocks: %d blocks at most, up to y %d (the ledge is y 51), C's pick and bow %s, at %s, %d block(s) on him", s2777GoN, s2777Top, got ? "in hand " + (s2777Got - s2777Go) / 20.0 + " s on" : "not got in 120 s", c.blockPosition().toShortString(), com.claudemod.entity.nav.ActionPath.moveBlocks(c) - com.claudemod.entity.nav.ActionPath.spareWood(c));
         c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
         for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) e.discard();
         com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
@@ -364,11 +365,12 @@ final class RehStages {
         check(s2777Pack, "through his portal without room for the valuable stacks his piles hold (the bore's rock kept past the run's blocks): " + said);
         java.util.regex.Matcher mb = java.util.regex.Pattern.compile("blocks kept (\\d+)").matcher(s2777Room); int kept = mb.find() ? Integer.parseInt(mb.group(1)) : -1;
         check(kept >= 64, "the run's blocks thrown for pile room: " + said);
+        check(s2777GoN >= 16, "up C's ledge with " + s2777GoN + " blocks at most, under the 16 the run's blocks step works to (the collect's first batch in sight, 9-13 of the 32 asked: the climb ran out 2 off the pile, a third of the runs on ac1eca73 and 37922089): " + said);
         check(got, "0 blocks and a pick under C's 15-up ledge: C's pick and bow not in hand in 120 s (live: 2.5 min at 83, 42, 39 and 83, 36, 49): " + said); /* (the diagonal step up by the drop at 84, 51, 41 his plain route took and his body refused: one judgement now, Controls.diagonalDrop, stage 2778) */
         pass(stage, t, said);
         return true;
     }
-    private static int s2777Built = -1, s2777Go = -1, s2777Got = -1, s2777Top = -99; private static String s2777Room = ""; private static boolean s2777Pack;
+    private static int s2777Built = -1, s2777Go = -1, s2777Got = -1, s2777Top = -99, s2777GoN = -1, s2777MaxN = 0; private static String s2777Room = ""; private static boolean s2777Pack;
 
     /**
      * Stage 2779 (rehearsal s1-09de3fc6-1 on 09de3fc6, 12:55:39-12:56:51, wip/reh-s1-09de3fc6-1.log): on his way to pile B ("1m10s left

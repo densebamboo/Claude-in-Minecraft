@@ -34,6 +34,8 @@ final class RehStages {
             case 2794: case 2795: return st2794(stage, t, c, h, level, mock);
             case 2796: case 2797: return st2796(stage, t, c, h, level, mock);
             case 2798: return st2798(stage, t, c, h, level, mock);
+            case 2791: return st2791(stage, t, c, h, level, mock);
+            case 2792: return st2792(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -1029,4 +1031,74 @@ final class RehStages {
         var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2798", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2798On) return; String m = e.getMessage().getFormattedMessage();
             if (m.startsWith("[Claude decide] flee.shut_in") || m.contains("shuts himself in") || m.contains("shutting himself in")) synchronized (s2798Lines) { s2798Lines.add(s2798T + " " + (m.length() > 600 ? m.substring(0, 600) : m)); } } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+
+    /**
+     * Stage 2791 (Day to Day 12-21, rehearsal s1-c976322f-1 on c976322f, 00:27:22-00:30): dusk set his fish step aside till morning ("fish
+     * set aside till morning: his lit mine"), then at his house by the water kit.food priced "fish with a rod ~243 s (4 fish at 361, 62,
+     * -249, 0 off ...)" as if he could fish now, recover_drops asked "first obtain cooked_cod", the fish step refused "set aside till
+     * morning at dusk, the night's price said so", and the plan asked again every 0.2 s. At his house (stage 2773's pool, 3 salmon), a rod,
+     * one meal, after dusk with the fish step set aside: the rod priced held till first light (the one night judgement), the run's ask no
+     * "obtain cooked_cod" now.
+     */
+    private static boolean st2791(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(386, 69, -254), pool = o.offset(3, -1, 0); if (t[0] == 1 || t[0] % 10 == 0) KitPlugStages.caveTickets(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2791Said = new String[] {"", "", ""}; s2773Fish.clear(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5) { ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -3, -3), o.offset(6, -1, 3))) level.setBlock(q, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(6, 4, 3))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(pool.offset(-1, -1, -1), pool.offset(1, 0, 1))) level.setBlock(q, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2 | 16);
+            loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); c.house = null; c.mineFace = null;
+            ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pC = new BlockPos(89, 51, 47);
+            var l = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW, Items.DIAMOND_BOOTS, Items.DIAMOND_LEGGINGS, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_HELMET}) l.add(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(it)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, l);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.FISHING_ROD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.GOLDEN_CHESTPLATE), new ItemStack(Items.FURNACE), new ItemStack(Items.COAL, 8), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.TORCH, 20), new ItemStack(Items.SHIELD), new ItemStack(Items.COOKED_COD, 1)}) c.getInventory().add(x);
+            c.playerGoal = "beat the ender dragon"; level.setDayTime(6000); return true; }
+        if (t[0] == 10) { for (int i = 0; i < 3; i++) { var f = net.minecraft.world.entity.EntityType.SALMON.create(level); f.moveTo(pool.getX() + 0.5 + (i - 1) * 0.6, pool.getY() + 0.2, pool.getZ() + 0.5, 0, 0); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); s2773Fish.add(f); } return true; }
+        if (t[0] > 10 && t[0] % 20 == 0) for (var f : s2773Fish) com.claudemod.entity.life.Perception.felt(c, f);
+        if (t[0] == 30) { level.setDayTime(12300); c.attempts.counters.put("duskAside:fish ", c.tickCount); /* (dusk's verdict, as Decide.dusk put it at 00:27:22: "fish  set aside till morning") */
+            com.claudemod.director.Kit.forgetFoodAsk(c); com.claudemod.director.Kit.foodAsk(c); s2791Said[0] = com.claudemod.director.Kit.foodSaidTest(c); s2791Said[1] = String.valueOf(com.claudemod.director.Kit.heldForLight(c));
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2791Said[2] = r + " | queue " + c.skillQueue;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2791 kit.food: {} | held: {} | the run: {}", s2791Said[0], s2791Said[1], s2791Said[2]); return true; }
+        if (t[0] < 35) return true;
+        for (var f : s2773Fish) f.discard(); s2773Fish.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); level.setDayTime(6000); TripStages.home(c, h, level); c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = ""; c.attempts.counters.keySet().removeIf(k -> k.startsWith("runFood") || k.startsWith("duskAside")); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.director.Kit.forgetFoodAsk(c);
+        String food = s2791Said[0], held = s2791Said[1], run = s2791Said[2];
+        java.util.regex.Matcher mr = java.util.regex.Pattern.compile("fish with a rod ~\\d+ s \\(([^)]*)").matcher(food); String rod = mr.find() ? mr.group(1) : "";
+        String said = "kit.food: " + (food.length() > 500 ? food.substring(0, 500) : food) + " | held for light: " + held + " | the run: " + (run.length() > 300 ? run.substring(0, 300) : run);
+        check(food.contains("fish with a rod"), "setup: no rod pick priced: " + said);
+        check(rod.contains("waiting for first light (set aside till morning"), "the rod priced as if he could fish now, dusk having set the fish step aside till morning (live 00:29:17: \"fish with a rod ~243 s\", the step refused, asked again every 0.2 s): " + said);
+        check(!run.contains("obtain cooked_cod") || !"null".equals(held), "the run asked \"obtain cooked_cod\" now with fishing set aside till first light: " + said);
+        pass(stage, t, said); return true;
+    }
+    private static String[] s2791Said = {"", "", ""};
+
+    /**
+     * Stage 2792 (Day to Day 12-21, rehearsal s1-c976322f-1 on c976322f, 00:15:49-00:16:05): the kit rule said "what the kit lacks lies on
+     * his pile: the run back gives it, no gear_up", the dragon roadmap's next step said gear_up, gear_up said "done: the rest of my kit
+     * (flint_and_steel, diamond_leggings, diamond_helmet, stone_pickaxe) is on my pile", and the rules picked it again every 0.1 s. His
+     * save's chests, the kit he has, fed, the rest of it lying on his pile at 89, 51, 47 in the Nether: the roadmap's next step is not
+     * gear_up, the kit rule's reading.
+     */
+    private static boolean st2792(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] < 10) return true;
+        if (t[0] == 10) { ClaudeBodyTest.scenarioReset(c); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.COOKED_BEEF, 32), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.TORCH, 20), new ItemStack(Items.GOLDEN_CHESTPLATE)}) c.getInventory().add(x);
+            c.playerGoal = "beat the ender dragon"; level.setDayTime(6000); return true; }
+        if (t[0] != 14) return true;
+        String said; 
+        var miss = new java.util.LinkedHashMap<>(com.claudemod.director.Kit.missing(c, true)); miss.remove(Items.BOW); miss.remove(Items.ARROW);
+        java.util.List<String> ids = new java.util.ArrayList<>(); boolean food = false; for (var it : miss.keySet()) { if (it.components().has(net.minecraft.core.component.DataComponents.FOOD)) food = true; else ids.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(it).getPath()); }
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos pC = new BlockPos(89, 51, 47);
+        com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); var dl = com.claudemod.entity.life.DeathLog.of(c); var dC = dl.get(dl.size() - 1);
+        dC.what = "arrow 32, bow, charcoal 2, cobblestone 7, " + String.join(", ", ids) + ", netherrack 127"; /* (what the kit lacks, on his pile as live's: flint_and_steel, diamond_leggings, diamond_helmet, stone_pickaxe) */
+        var step = com.claudemod.director.ClaudeLife.dragonNext(c, level);
+        said = "the kit lacks " + miss.keySet().stream().map(i -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()).toList() + " (food among them " + food + "), all on his pile at 89, 51, 47; the roadmap's next step: " + (step == null ? "none" : step.skill() + " " + step.target());
+        com.claudemod.entity.life.DeathLog.reset(c); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(!ids.isEmpty() && !food, "setup: the kit lacks nothing but what the pile holds: " + said);
+        check(step == null || !step.skill().equals("gear_up"), "the roadmap's next step gear_up with what the kit lacks on his pile (gear_up says done, asked again every 0.1 s, live 00:16:04): " + said);
+        pass(stage, t, said); return true;
+    }
 }

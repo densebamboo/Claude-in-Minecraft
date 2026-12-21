@@ -31,7 +31,7 @@ public final class FoodLog {
     static final class Kind {
         int eaten, harmed; double harmHp; boolean freezes, burns; String effects; // (effects: the ones it put on him, comma-joined)
     }
-    private static final class Watch { String id; int tick; boolean frozen0, fire0; java.util.Set<String> effects0 = new java.util.HashSet<>(), gained = new java.util.HashSet<>(); }
+    private static final class Watch { String id; int tick; boolean frozen0, fire0, foreign; java.util.Set<String> effects0 = new java.util.HashSet<>(), gained = new java.util.HashSet<>(); }
     private static final Map<String, Map<String, Kind>> BOTS = new HashMap<>(); // bot -> item id -> record
     private static final Map<java.util.UUID, Watch> WATCH = new HashMap<>(); // the food he ate last, watched for food.after_s
     private static final Map<java.util.UUID, Watch> PRE = new HashMap<>(); // how he was when he started eating: the game runs the food's own doing (finishUsingItem) before its Finish event, so the state at ate() already has it
@@ -78,7 +78,9 @@ public final class FoodLog {
     private static Watch watching(ClaudeEntity g) { Watch w = WATCH.get(g.getUUID()); return w == null || g.tickCount - w.tick > 20 * Weights.w("food.after_s", 30) || g.tickCount < w.tick ? null : w; }
     /** A hurt he took with no one dealing it (ClaudeEntity.hurt): the last food's, if it began after he ate it. */
     public static void hurt(ClaudeEntity g, DamageSource src, float lost) {
-        if (lost <= 0 || src.getEntity() != null) return; Watch w = watching(g); if (w == null) return;
+        Watch w = watching(g); if (w == null) return;
+        if (src.getEntity() != null || src.getDirectEntity() != null || src.is(net.minecraft.world.damagesource.DamageTypes.IN_FIRE) || src.is(net.minecraft.world.damagesource.DamageTypes.LAVA) || src.is(net.minecraft.world.damagesource.DamageTypes.HOT_FLOOR) || g.isInPowderSnow) w.foreign = true; // (a mob's hit, a fire block, lava, powder snow since the meal: a freeze or a burn after it may be theirs, a Glacon's hit freezes, a fireball lights him; never pinned on the bread)
+        if (lost <= 0 || src.getEntity() != null || w.foreign) return;
         boolean freeze = src.is(DamageTypeTags.IS_FREEZING), fire = src.is(DamageTypeTags.IS_FIRE), effect = !w.gained.isEmpty() && (src.is(net.minecraft.world.damagesource.DamageTypes.MAGIC) || src.is(net.minecraft.world.damagesource.DamageTypes.WITHER) || src.is(net.minecraft.world.damagesource.DamageTypes.INDIRECT_MAGIC));
         if (!(freeze && !w.frozen0 || fire && !w.fire0 || effect)) return; // (one he had when he ate, or a fall or a cactus, isn't the food's)
         if (fire && g.isInLava()) return;
@@ -87,7 +89,7 @@ public final class FoodLog {
     }
     /** Once a second (ClaudeLife.eatIfHungry): freezing or alight within food.effect_s of a meal, out of powder snow and fire, when he wasn't as he started it: the food's, at once, not at its first damage (he started a second pod before the first one's freeze hurt him; stage 2821). */
     public static void watchTick(ClaudeEntity g) {
-        Watch w = watching(g); if (w == null || g.tickCount - w.tick > 20 * Weights.w("food.effect_s", 5)) return;
+        Watch w = watching(g); if (w == null || w.foreign || g.tickCount - w.tick > 20 * Weights.w("food.effect_s", 5)) return;
         boolean frz = !w.frozen0 && g.getTicksFrozen() > 0 && !g.isInPowderSnow, fire = !w.fire0 && g.isOnFire() && !g.isInLava() && g.level().getBlockStatesIfLoaded(g.getBoundingBox()).noneMatch(s -> s.is(net.minecraft.tags.BlockTags.FIRE));
         Kind k = of(g).computeIfAbsent(w.id, x -> new Kind()); if (!(frz && !k.freezes || fire && !k.burns)) return;
         if (frz) k.freezes = true; if (fire) k.burns = true; if (k.harmed == 0) k.harmed++;

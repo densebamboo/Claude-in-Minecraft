@@ -44,6 +44,7 @@ final class CompanionStages {
             case 2813: return st2813(stage, t, c, h, level, mock);
             case 2814: return st2814(stage, t, c, h, level, mock);
             case 2815: return st2815(stage, t, c, h, level, mock);
+            case 2816: return st2816(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -633,4 +634,39 @@ final class CompanionStages {
         pass(stage, t, "roster in look_up and the system prompt (" + mods.length() + " chars), the mod's card: " + mod.substring(0, Math.min(160, mod.length())) + "; the lock on its card: " + core.substring(core.indexOf("The game's answer")));
         return true;
     }
+
+    /**
+     * Stage 2816 (rr-audit 12-20 17:26:58-17:27:14 and 17:31:04-24, mod-knowledge 9cc34912, his kit an iron sword, no armor, planks
+     * and dirt): the Glacon squared up to 2 up and 12 off ("the Glacon is 2 up, 12 off"), the fight priced with no tower (its height
+     * then: towerSafe), the fight on foot queued; from there doAttack priced every tick and its "tower ~10-15 s" over "fight ~219 s"
+     * only answered "don't run": 9 and 14 flips a fight, no tower put up, 20 -> 5 and 20 -> 3 on foot. A biter of another mod comes
+     * down a 2-high rise at him: the tower its price picks is the tower he puts up.
+     */
+    private static boolean st2816(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(45600, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); s16Low = 20; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) {
+            stoneArena(level, o); start(c, level, o, -90f); c.clearFire(); c.setTicksFrozen(0);
+            for (int x = 9; x <= 20; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y <= (x == 9 ? 0 : 1); y++) level.setBlock(o.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); // (a rise 2 up from x 10, a step at x 9)
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.SPRUCE_PLANKS, 11), new ItemStack(Items.DIRT, 11), new ItemStack(Items.BREAD, 6)}) c.getInventory().add(x);
+            mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); return true;
+        }
+        if (t[0] == 30) { said.clear(); var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 16.5, o.getY() + 2, o.getZ() + 0.5, 90f, 0f); b.setPersistenceRequired(); level.addFreshEntity(b); b.setTarget(c); mobs.add(b); return true; }
+        if (t[0] < 32) return true;
+        s16Low = Math.min(s16Low, c.getHealth());
+        boolean dead = mobs.stream().noneMatch(e -> e.isAlive());
+        if (c.isAlive() && !dead && t[0] < 30 + 20 * 40) return true;
+        String pick = first("[Claude decide] fight.flee"), up = first("up a tower"), fight = first("[Claude combat] fight #"); boolean alive = c.isAlive(); int secs = (t[0] - 30) / 20; float low = s16Low;
+        String them = String.join(", ", mobs.stream().map(e -> e instanceof net.minecraft.world.entity.LivingEntity l ? String.format("%.0f HP %.1f off", l.getHealth(), l.distanceTo(c)) : "?").toList());
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING).set(true, level.getServer()); clean(c, h, level, mock, mobs);
+        check(up != null, "a biter down a rise at an iron sword and no armor: its tower priced cheapest, never put up (first pick " + pick + "; fight " + fight + "; lowest health " + (int) low + ")");
+        check(alive, "died to the biter in " + secs + " s: " + up + " | " + pick);
+        check(dead, "the biter not killed in 40 s (it " + them + ", health " + (int) c.getHealth() + "): " + up);
+        pass(stage, t, "the tower it priced put up, the biter dead in " + secs + " s, lowest health " + (int) low + "; " + up + " | first pick " + pick);
+        return true;
+    }
+    private static float s16Low;
 }

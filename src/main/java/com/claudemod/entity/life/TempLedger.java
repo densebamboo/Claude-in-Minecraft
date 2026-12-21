@@ -443,6 +443,7 @@ public final class TempLedger {
         if (DragonFight.active(g)) return 0;
         if (cleanupWaits(g)) return 0; // Live Nov 4 01:13: a 53-walk tidy and the urgent bed trip kept cancelling one another.
         String was = lastSkill.put(g.getUUID(), skill);
+        if ("enter_portal".equals(skill) && !skill.equals(was) && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { int n = offThroughPortal(g, level); if (n > 0) return n; } // (his portal out: what he left round here comes back up first, each lot priced with no later)
         if (java.util.Set.of("craft", "smelt", "obtain", "gear_up").contains(skill)) return 0; // (gear_up only plans the crafts and smelts that use them: live 14:18 World 17, his furnace taken up for gear_up and put down a block over for its smelt; walking off still takes them, TempLedger.leaving)
         if (skill.equals(was) && !"craft".equals(was)) return 0; // the same job going on (its next step): what it put down may still be its own
         List<Entry> near = new ArrayList<>(); BlockPos me = g.blockPosition(); net.minecraft.world.phys.Vec3 eye = g.getEyePosition();
@@ -462,6 +463,18 @@ public final class TempLedger {
         return near.size();
     }
 
+    /**
+     * Off through his portal, a long trip: his temporary blocks round here (96), every lot priced as tidy prices one with no later here, the
+     * ones worth it taken up before the walk to the portal. The on-the-way tidy keeps to his way (24, 6 with a job on) and the idle one waits
+     * on a job's next stop and on daylight: rehearsal s1-f51ef256-1, his skytower cover from strays at 435, 66, -223 and 421, 64, -216 (07:23,
+     * knocked off it, fled) read LITTER at 07:31 and 07:35 and stood under the sky when he went through at 07:41; the run's surface bar failed.
+     */
+    static int offThroughPortal(ClaudeEntity g, ServerLevel level) {
+        int before = g.tasks.size();
+        for (int i = 0; i < 8; i++) { int n0 = g.tasks.size(); tidy(g, level, false, true); if (g.tasks.size() == n0) break; }
+        int n = g.tasks.size() - before; if (n > 0) ClaudeMod.LOGGER.info("[Claude temp] off through his portal, a long trip: {} task(s) to take up what he left round here first (TempLedger.offThroughPortal)", n);
+        return n;
+    }
     /** Every second: what's gone, what he can't get to, the idle tidy, the litter report. */
     public static void tick(ClaudeEntity g, ServerLevel level) {
         if (DragonFight.active(g)) return; // (the End fight: his pillars stay up, the user: they needn't be cleaned up; their take-down queued 159 breaks on him)
@@ -671,19 +684,20 @@ public final class TempLedger {
         return new double[] {moves, works, swum, up};
     }
     /** Idle: the nearest batch of his temporary blocks within 48 (top down), and back in his pack. */
-    static void tidy(ClaudeEntity g, ServerLevel level) { tidy(g, level, false); }
-    /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. */
-    static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) {
-        Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
-        boolean jobOn = onWalk && (g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) && !standing(g); double inWay = Weights.w("tidy.in_way_blocks", 6); // (a standing order has no "next stop": leaving here, its blocks are priced now; Day to Day 12-15, 220 of them waiting in World 21's save, one 1118 min)
-        final boolean forGood = onWalk && forGood(g); // (his walk off goes 64+ on: no later here)
-        Entry bestDef = null; double bdDef = Double.MAX_VALUE; List<Entry> waits = new ArrayList<>(); boolean anywhere = !onWalk && !(g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty());
+    static void tidy(ClaudeEntity g, ServerLevel level) { tidy(g, level, false, false); }
+    static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk) { tidy(g, level, onWalk, false); }
+    /** onWalk: asked on a far walk (onFarWalk): within 24, and the walk waits behind the blocks' digs. leaving: off on a long trip (his portal out of here, TempLedger.offThroughPortal): every batch of his round here priced with no later, his next stop being somewhere else. */
+    static void tidy(ClaudeEntity g, ServerLevel level, boolean onWalk, boolean leaving) {
+        Entry best = null; double bd = g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty() ? 3 * 3 : leaving ? 96 * 96 : onWalk ? 24 * 24 : 48 * 48; // (held where they put him: only what's in reach, his own pillar under him; no walk off for an old bridge)
+        boolean jobOn = onWalk && !leaving && (g.commandActive || g.playerGoal != null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) && !standing(g); double inWay = Weights.w("tidy.in_way_blocks", 6); // (a standing order has no "next stop": leaving here, its blocks are priced now; Day to Day 12-15, 220 of them waiting in World 21's save, one 1118 min)
+        final boolean forGood = leaving || onWalk && forGood(g); // (his walk off goes 64+ on, or his portal out: no later here)
+        Entry bestDef = null; double bdDef = Double.MAX_VALUE; List<Entry> waits = new ArrayList<>(); boolean anywhere = leaving || !onWalk && !(g.staying || g.lessonOpen != null && !g.lessonOpen.isEmpty());
         List<Entry> ok = new ArrayList<>();
         for (Entry e : book(g).values()) {
             if (!level.isLoaded(e.pos) || level.getBlockState(e.pos).canBeReplaced() || !his(level, e) || !doneWith(g, level, e, false) || !takeable(g, level, e)) continue;
             ok.add(e);
             if (e.triedAt >= 0 && g.tickCount - e.triedAt < 40) continue; // just queued
-            if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(e.pos) && !"light".equals(e.why) && !(onWalk && forGood)) continue; // out in the open at night: it waits for daylight (leaving for good: no daylight here for him, the dark is in the price)
+            if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(e.pos) && !"light".equals(e.why) && !forGood) continue; // out in the open at night: it waits for daylight (leaving for good: no daylight here for him, the dark is in the price)
             double d = e.pos.distSqr(g.blockPosition());
             if (jobOn && d > inWay * inWay) { if (!e.deferred) { e.deferred = true; waits.add(e); } continue; } // (a job's on and it isn't in his way: it waits for his next stop, never dropped; Day to Day 12-14, World 21 05:02: a 21-block pole taken down mid-walk for his iron, ~70 s; stage 2383)
             if (d < bd) { bd = d; best = e; }
@@ -725,7 +739,7 @@ public final class TempLedger {
               if (!walksBackTo(level, low, me, gone)) { int puts = me.getY() - low.getY() - 1; double each = pts / batch.size(), climb = puts * (Weights.w("tidy.way_put_s", 0.5) + 1 / Decide.sprint()), again = puts * each * Weights.w("recovery.trip_s_per_point", 3) + Weights.w("tidy.litter_s", 15) * puts + (open ? Weights.w("tidy.open_litter_s", 900) : 0);
                 take += climb + again; risk += ", and from their foot at " + low.toShortString() + " no walk back up to him: up again by a pillar of " + puts + ", the same litter where they stood"; } } } // (s1-54ae 03:43-03:59: shut in his house, out by a pillar through his roof; from the roof its lower two "take them up now ~1-3 s", down the gap to them, shut in again, the same pillar again, 4 times; stage 2719)
           var fetch = Decide.Option.of("take them up now", take, "~" + Math.round(walk) + " s there and back, " + Math.round(way) + " blocks" + dug + risk);
-          var later = Decide.Option.of("leave them for now", leave, "their worth and the litter" + (open ? ", one of them up in the open: what it costs his run's clean bar" : "") + "; weighed again in a minute");
+          var later = Decide.Option.of(leaving ? "leave them" : "leave them for now", leave, "their worth and the litter" + (open ? ", one of them up in the open: what it costs his run's clean bar" : "") + (leaving ? "; no later here: he's off on a long trip" : "; weighed again in a minute"));
           if (Decide.choose(g, "tidy.fetch", batch.size() + " of his temporary blocks at " + at.toShortString() + ": " + batch, true, List.of(fetch, later)) != fetch) { for (Entry e : batch) e.triedAt = g.tickCount + 20 * 60; return; }
           for (Entry e : batch) { e.fetchS = (int) Math.ceil(take); e.leaveS = (int) Math.ceil(leave); e.fetchFrom = me.immutable(); } } // (what this go and leaving them were priced at: the go's clock, tick)
         if (onWalk) { if (g.currentTask instanceof Task.GoTo go) { g.tasks.addFirst(go); ClaudeLife.dropCurrent(g); g.getNavigation().stop(); } // (the walk again once they're up)

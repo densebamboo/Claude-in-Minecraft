@@ -39,6 +39,7 @@ final class RehStages {
             case 2826: case 2827: case 2832: return st2826(stage, t, c, h, level, mock);
             case 2828: return st2828(stage, t, c, h, level, mock);
             case 2829: return st2829(stage, t, c, h, level, mock);
+            case 2834: return st2834(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -1249,4 +1250,36 @@ final class RehStages {
         pass(stage, t, said); return true;
     }
     private static String s2829Night = "", s2829Day = "";
+
+    /**
+     * Stage 2834 (Day to Day 12-21, rehearsal s1-f51ef256-1 on f51ef256): his skytower cover from strays at 435, 66, -223 and 421, 64, -216
+     * (07:23, knocked off it, fled), LITTER at 07:31:45 and 07:35:02, still standing under the sky when he went through his portal at 07:41:32:
+     * the on-the-way tidy keeps to his way and the idle one waited on his job's next stop and the night; the run's surface bar failed. Two
+     * lots of his cover up in the open 30-40 off, day, his portal step starting: their take-back is queued before it.
+     */
+    private static boolean st2834(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(60200, 70, 59400), a = o.offset(40, 0, 0), b = o.offset(28, 0, 14);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int k = 0; k <= 3; k++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k * 16, 0, 0)), 2, o);
+        if (t[0] < 10) return true;
+        if (t[0] == 10) { for (int x = -6; x <= 46; x++) for (int z = -6; z <= 20; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), (y < 0 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); level.setDayTime(6000);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null;
+            s2834Cells.clear(); for (int y = 0; y < 3; y++) { s2834Cells.add(a.above(y)); } s2834Cells.add(b); s2834Cells.add(b.above());
+            for (BlockPos p : s2834Cells) { level.setBlock(p, net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.bookForTest(c, p, "cobbled_deepslate", "cover"); }
+            return true; }
+        if (t[0] < 14) return true;
+        if (t[0] == 14) { com.claudemod.entity.life.TempLedger.stepStart(c, level, "collect"); c.tasks.clear(); /* (his last step something else) */ int n = com.claudemod.entity.life.TempLedger.stepStart(c, level, "enter_portal");
+            java.util.Set<BlockPos> breaks = new java.util.HashSet<>(); for (var x : c.tasks) if (x instanceof Task.Break br) breaks.add(br.pos());
+            int got = 0; for (BlockPos p : s2834Cells) if (breaks.contains(p)) got++;
+            s2834Said = String.format("his portal step's start: %d task(s) queued, %d of his %d cover blocks up in the open 30-40 off to be taken up: %s", n, got, s2834Cells.size(), c.tasks);
+            s2834Got = got; return true; }
+        c.tasks.clear(); c.currentTask = null; for (BlockPos p : s2834Cells) level.setBlock(p, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.reset(c);
+        mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); ClaudeBodyTest.hEnd(c, level, o); TripStages.home(c, h, level);
+        check(s2834Got == s2834Cells.size(), "off through his portal with his cover standing in the open 30-40 off (live s1-f51ef256-1 07:41: three blocks left under the sky): " + (s2834Said.length() > 700 ? s2834Said.substring(0, 700) : s2834Said));
+        pass(stage, t, s2834Said.length() > 300 ? s2834Said.substring(0, 300) : s2834Said); return true;
+    }
+    private static final java.util.List<BlockPos> s2834Cells = new java.util.ArrayList<>(); private static String s2834Said = ""; private static int s2834Got;
 }

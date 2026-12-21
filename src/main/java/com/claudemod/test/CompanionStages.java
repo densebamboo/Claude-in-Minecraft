@@ -45,6 +45,7 @@ final class CompanionStages {
             case 2814: return st2814(stage, t, c, h, level, mock);
             case 2815: return st2815(stage, t, c, h, level, mock);
             case 2816: return st2816(stage, t, c, h, level, mock);
+            case 2817: return st2817(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -669,4 +670,32 @@ final class CompanionStages {
         return true;
     }
     private static float s16Low;
+
+    /**
+     * Stage 2817 (rr-audit 17:34:28 12-20, mod-knowledge 9cc34912): a Frost's shot hurt him 6.0 ("fireball") and its blast 1.43 in the
+     * same tick ("explosion.player", not taken: hurt cooldown); the bestiary kept them as two shots (shotHits 2, shotDmg 7.43) and the
+     * next fight.flee priced "its 2.9 a shot" on Easy against the 4.0 the shot took. The same two hurts from one shot of the stand-in
+     * caster, through his own hurt: one shot of 6 on his record.
+     */
+    private static boolean st2817(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(46200, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) {
+            stoneArena(level, o); start(c, level, o, -90f); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+            var f = OtherMod.FROST_CASTER.get().create(level); f.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90f, 0f); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); mobs.add(f); return true;
+        }
+        if (t[0] == 30) { var f = (net.minecraft.world.entity.Mob) mobs.get(0); var fb = new net.minecraft.world.entity.projectile.SmallFireball(level, f, new net.minecraft.world.phys.Vec3(-1, 0, 0));
+            s17Hp = c.getHealth(); c.hurt(level.damageSources().fireball(fb, f), 6f); s17Hit = s17Hp - c.getHealth(); c.hurt(level.damageSources().explosion(fb, f), 1.43f); return true; } // (as the live log had them: the shot, then its blast inside his hurt cooldown)
+        if (t[0] < 32) return true;
+        double shot = com.claudemod.entity.life.Bestiary.shotHp(c, OtherMod.FROST_CASTER.get(), -1); String line = com.claudemod.entity.life.Bestiary.line(c, OtherMod.FROST_CASTER.get()); float hit = s17Hit;
+        clean(c, h, level, mock, mobs);
+        check(hit > 5.9f, "the stand-in's shot did not hurt him 6 (took " + hit + " of " + s17Hp + ")");
+        check(Math.abs(shot - 6) < 0.01, "one shot (its hit 6, its blast 1.43 not taken) on his record as a mean shot of " + String.format(java.util.Locale.ROOT, "%.2f", shot) + ": " + line);
+        pass(stage, t, "one shot and its blast on his record as one shot of " + String.format(java.util.Locale.ROOT, "%.1f", shot) + ": " + line);
+        return true;
+    }
+    private static float s17Hp, s17Hit;
 }

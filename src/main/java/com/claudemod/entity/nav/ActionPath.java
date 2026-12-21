@@ -243,7 +243,7 @@ public final class ActionPath {
     private static void leapNote(Costs c, BlockPos from, BlockPos to, Node n) {
         int sd = 0; StringBuilder sdAt = new StringBuilder();
         for (Node k = n; k != null; k = k.from) for (Act a : k.acts) {
-            if (a instanceof Act.Leap l) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} off {} onto {} ({}{} HP; he's at {}, keeps {}){}, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), Leaps.kindName(l.kind()), l.from().toShortString(), l.land().toShortString(), l.kind() == Leaps.DROP ? l.down() + " down, " : "", Leaps.fmt(l.hp()), Leaps.fmt(c.hp), (int) c.margin, c.ledgeSaid.getOrDefault(l.land(), ""), String.format("%.1f", l.cost()));
+            if (a instanceof Act.Leap l) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} off {} onto {} ({}{} HP; he's at {}, keeps {}{}){}, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), Leaps.kindName(l.kind()), l.from().toShortString(), l.land().toShortString(), l.kind() == Leaps.DROP ? l.down() + " down, " : "", Leaps.fmt(l.hp()), Leaps.fmt(c.hp), (int) c.margin, c.fightKeep > 0 ? String.format(", ~%.0f HP more for the fight at the end, short of it priced at his heal-first", c.fightKeep) : "", c.ledgeSaid.getOrDefault(l.land(), ""), String.format("%.1f", l.cost()));
             else if (a instanceof Act.Dig dg && c.structure(dg.pos())) { sd++; sdAt.append(' ').append(c.level.getBlockState(dg.pos()).getBlock().getName().getString()).append(" at ").append(dg.pos().toShortString()); }
         }
         if (sd > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: through {} structure block(s) ({}): no way round in the search; each goes back once he's past (ActionPath.plan)", from.toShortString(), to.toShortString(), sd, sdAt.toString().trim());
@@ -716,6 +716,13 @@ public final class ActionPath {
         float hurtNow; // the HP the drops on the way to the node being expanded took (no regen counted)
         final boolean clutch; // a water bucket on him outside the Nether: a fall of 6+ onto a solid top is his MLG's (ClaudeLife.mlg), the drop priced by its miss, not its damage
         final float hp, margin; final double hpPrice; // his health now; the HP he keeps after any drop (Leaps.margin); what an HP is worth to him now (Leaps.hpPrice: dear when he can't regen it)
+        final double fightKeep; final double[] healS; // the HP of hits priced for the fight his walk goes to (WorkGoal.fightAheadHp) and his heal-first seconds for 0, 1, 2... HP (Food.regenS)
+        /** A drop's share of the fight at the end: the HP it leaves him short of his margin plus that fight's, at his heal-first seconds (what he'd wait or eat to fight it whole); never a refusal. A hard margin of 6 + the fight's HP stranded him 30 up on C's ledge with no way down kept, stage 2826. */
+        double keepCost(float fhp) {
+            if (fightKeep <= 0 || fhp <= 0) return 0; double need = margin + fightKeep, before = Math.max(0, need - (hp - hurtNow)), after = Math.max(0, need - (hp - hurtNow - fhp));
+            return heal(after) - heal(before);
+        }
+        private double heal(double n) { if (n <= 0) return 0; int i = (int) Math.floor(n); if (i >= healS.length - 1) return healS[healS.length - 1]; return healS[i] + (n - i) * (healS[i + 1] - healS[i]); }
         final java.util.Map<String, String> refused = new java.util.LinkedHashMap<>(); // drops / jumps turned down, and why
         final Map<BlockPos, String> bent = new HashMap<>(); // MAY_BEND: cells a soft rule of his kept, with the rule
         final java.util.Set<BlockPos> hand = new java.util.HashSet<>(); // no tool for them on him, quick by hand: dug by hand (doBreak re-tools otherwise)
@@ -806,7 +813,7 @@ public final class ActionPath {
             this.nether = level.dimensionType().ultraWarm(); this.digWorld = w("path.nether_dig_world", 7); this.putWorld = w("path.nether_put_world", 18); // (a dig matches NetherRoute's ~1.6 s a netherrack cell: the two planners priced it 1.5 and 9 walk-steps)
             this.g = g; this.level = level; this.canPlace = canPlace; this.mode = mode; this.failedAt = failedAt; this.now = now;
             this.bodyFrom = g == null ? null : com.claudemod.entity.body.Controls.refusedFrom(g, 20 * 30);
-            this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g); this.clutch = !level.dimensionType().ultraWarm() && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
+            this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g); this.fightKeep = g.work.fightAheadHp(); this.healS = new double[fightKeep > 0 ? (int) Math.ceil(fightKeep) + 2 : 1]; for (int k = 1; k < healS.length; k++) healS[k] = com.claudemod.entity.life.Food.regenS(g, k); this.clutch = !level.dimensionType().ultraWarm() && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
             this.maxPuts = !canPlace ? 0 : moveBlocks(g); this.fireProof = !canPlace ? 0 : maxPuts - spareWood(g); // (what scaffoldBlock picks from, its wood fallback too: 2 netherrack and 67 logs planned "2 blocks to put", no way up off his bridge, death 109 11-07, stage 1004: netherrack and blackstone too, or a Nether way with only those on him planned no block put down)
             this.owner = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
             this.bp = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
@@ -1073,7 +1080,7 @@ public final class ActionPath {
                 boolean clutched = clutch && f.down() >= 6 && !water(f.land()) && bs(f.land().below()).isFaceSturdy(level, f.land().below(), Direction.UP); // (water placed on the landing's top as he comes down: the fall does nothing; live 17:13-17:28 12-12 World 20 he stood on his own floating block 35 up with a water bucket, every drop "0 after, under the 6 he keeps", 15 min; stage 2312)
                 float fhp0 = clutched ? 0f : f.hp();
                 if (why != null) { refuse(what, Leaps.cost(f) + ": " + why); continue; }
-                double cost = 1.2 + f.down() * 0.05 + hpCost(fhp0) + (clutched ? w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? w("path.trample", 40) : 0);
+                double cost = 1.2 + f.down() * 0.05 + hpCost(fhp0) + keepCost(fhp0) + (clutched ? w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? w("path.trample", 40) : 0);
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutched);
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, f.down(), fhp0, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
@@ -1091,7 +1098,7 @@ public final class ActionPath {
                 String what = "dig the floor off " + feet.toShortString() + " " + d.getName() + " and drop";
                 if (crowd(f.land()) != null) { refuse(what, crowd(f.land())); continue; }
                 if (hp - hurtNow - fhp < margin) { refuse(what, down + " down is " + Leaps.fmt(fhp) + " HP: he's at " + Leaps.fmt(hp - hurtNow) + ", under the " + (int) margin + " he keeps"); continue; }
-                double cost = (sec + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + failPenalty(f.land());
+                double cost = (sec + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + keepCost(fhp) + failPenalty(f.land());
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutch && down >= 6 && !water(f.land()));
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Dig(fl.immutable())); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, down, fhp, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
@@ -1129,7 +1136,7 @@ public final class ActionPath {
                             if (missedHere(land)) { refuse(what, "he missed that landing in the last 2 min: the way round"); continue; } /* live 00:13: the same sprint-jump over 2 up 1 missed 5 times in 10 s; a +6 penalty was still cheaper than the hill */
                             float jhp = water(land) || climbable(land) ? 0 : Leaps.damage(g, level, 1.2522f - dy, bs(land.below())); // (the arc's top counts: coming down 2 is 1 HP, 3 is 2)
                             if (hp - hurtNow - jhp < margin) { refuse(what, Leaps.fmt(jhp) + " HP coming down, under the " + (int) margin + " he keeps"); continue; }
-                            double cost = (i + 1) * 0.8 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + Leaps.missRisk(i, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0); // (a jump's landing tramples farmland at any height)
+                            double cost = (i + 1) * 0.8 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + keepCost(jhp) + Leaps.missRisk(i, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0); // (a jump's landing tramples farmland at any height)
                             double av = avoidCost(land); if (av < 0) continue; cost += av;
                             List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), land.immutable(), kind, Math.max(0, -dy), jhp, cost));
                             out.add(new Move(land.immutable(), cost, acts));
@@ -1174,7 +1181,7 @@ public final class ActionPath {
                             if (missedHere(land)) { refuse(what, "he missed that landing in the last 2 min"); continue; }
                             float jhp = water(land) || climbable(land) ? 0 : Leaps.damage(g, level, 1.2522f - dy, bs(land.below()));
                             if (hp - hurtNow - jhp < margin) { refuse(what, Leaps.fmt(jhp) + " HP coming down"); continue; }
-                            double cost = (i + 1) * 1.13 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + Leaps.missRisk(eq, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0);
+                            double cost = (i + 1) * 1.13 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + keepCost(jhp) + Leaps.missRisk(eq, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0);
                             double av = avoidCost(land); if (av < 0) continue; cost += av;
                             List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), land.immutable(), kind, Math.max(0, -dy), jhp, cost));
                             out.add(new Move(land.immutable(), cost, acts));

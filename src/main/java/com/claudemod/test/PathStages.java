@@ -641,7 +641,7 @@ final class PathStages {
         if (t[0] == 40) { String r1 = c.work.recoverFrom(s2638P[0], o.offset(10, 0, 0), java.util.List.of(new ItemStack(Items.DIAMOND_CHESTPLATE))); c.tasks.clear(); c.currentTask = null;
             for (int k = 1; k < 4; k++) s2638P[k].teleportTo(o.getX() - 15.5 - k, o.getY(), o.getZ() + 0.5); /* (its friends 25+ off it) */
             for (var p : s2638P) com.claudemod.entity.life.Perception.noteHeardTest(c, p);
-            String r2 = c.work.recoverFrom(s2638P[0], o.offset(10, 0, 0), java.util.List.of(new ItemStack(Items.DIAMOND_CHESTPLATE))); boolean onIt = c.tasks.peek() instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(s2638P[0].getUUID());
+            String r2 = c.work.recoverFrom(s2638P[0], o.offset(10, 0, 0), java.util.List.of(new ItemStack(Items.DIAMOND_CHESTPLATE))); boolean onIt = c.tasks.stream().anyMatch(x -> x instanceof com.claudemod.entity.life.Task.Attack a && a.target().equals(s2638P[0].getUUID())); /* (its walk to it first when it's out of his reach: stage 2827) */
             String how = "a piglin 10 off in his diamond chestplate, his golden helmet on: its three friends within 6 of it: \"" + r1 + "\"; its friends 25 off it: \"" + r2 + "\"" + (onIt ? ", the fight on it queued" : "");
             for (int k = 0; k < 4; k++) { if (s2638P[k] != null) s2638P[k].discard(); s2638P[k] = null; } c.tasks.clear(); c.work.forgetFight(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -1, -14), o.offset(30, 4, 14))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);

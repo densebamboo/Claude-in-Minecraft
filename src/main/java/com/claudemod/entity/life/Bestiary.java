@@ -32,6 +32,7 @@ public final class Bestiary {
     /** One kind's record. Damage is raw (the mob's own number, before the difficulty and his armor), as its attack_damage is. */
     static final class Kind {
         int hits, shotHits, shotsSeen, fights, kills, deaths, his; double dmg, shotDmg, farHit, killS; String proj, effects; // (effects: what its hits leave on him, comma-joined: sets you alight, freezes, a status effect by name)
+        transient java.util.UUID lastShot; // (the last shot of its kind that hurt him: a second hurt from the same one is that shot's blast or burn, the same shot)
     }
     private static final Map<String, Map<String, Kind>> BOTS = new HashMap<>(); // bot -> type id -> record
     private static final Map<String, Long> savedAt = new HashMap<>();
@@ -60,10 +61,10 @@ public final class Bestiary {
 
     /** A hit on him (CombatLog.hitHim, every hit, before its Enemy filter): what dealt it, how hard, from how far, by a shot or not. */
     static void hit(ClaudeEntity g, DamageSource src, float amount, float lost, boolean blocked) {
-        if (!(src.getEntity() instanceof Mob m) || amount <= 0) return;
-        String type = id(m.getType()); Kind k = kind(g, type); boolean shot = src.getDirectEntity() instanceof Projectile;
-        k.hits++; k.dmg += amount; if (src.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) effect(g, k, type, "sets you alight"); if (src.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING) || g.getTicksFrozen() > 0) effect(g, k, type, "freezes");
-        if (shot) { boolean first = k.shotHits == 0 && k.shotsSeen == 0; k.shotHits++; k.shotDmg += amount; k.farHit = Math.max(k.farHit, m.distanceTo(g)); k.proj = id(src.getDirectEntity().getType());
+        if (!(src.getEntity() instanceof Mob m) || amount <= 0 || lost <= 0 && !blocked) return; // (a hurt the game didn't take (its hurt cooldown, no more than the last hit) did nothing to him: a Frost's blast 1.43 on its own 6, rr-audit 17:34:28 12-20, kept as a shot; stage 2817) shortcut: absorption hearts read as not taken, fine till golden apples matter here
+        String type = id(m.getType()); Kind k = kind(g, type); boolean shot = src.getDirectEntity() instanceof Projectile, again = shot && src.getDirectEntity().getUUID().equals(k.lastShot); if (shot) k.lastShot = src.getDirectEntity().getUUID(); // (one shot, its hit and its blast: each counted as a shot, a Frost's 6 and its blast's ~1.6 read as two shots of ~3.8, priced 2.9 on Easy against a real 4.0, rr-audit 17:34 12-20)
+        if (!again) k.hits++; k.dmg += amount; if (src.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)) effect(g, k, type, "sets you alight"); if (src.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING) || g.getTicksFrozen() > 0) effect(g, k, type, "freezes");
+        if (shot) { boolean first = k.shotHits == 0 && k.shotsSeen == 0; if (!again) k.shotHits++; k.shotDmg += amount; k.farHit = Math.max(k.farHit, m.distanceTo(g)); if (!again) k.proj = id(src.getDirectEntity().getType());
             if (first) { ClaudeMod.LOGGER.info("[Claude bestiary] a {} shot him from {} off ({}, {} damage): its kind shoots, in every fight with one from now on (Bestiary.hit)", type, String.format("%.1f", m.distanceTo(g)), k.proj, String.format("%.1f", amount)); save(g, true); } }
     }
     private static void effect(ClaudeEntity g, Kind k, String type, String what) { if (k.effects != null && java.util.Arrays.asList(k.effects.split(", ")).contains(what)) return; k.effects = k.effects == null ? what : k.effects + ", " + what; ClaudeMod.LOGGER.info("[Claude bestiary] a {} {}: on its card from now on (Bestiary.effect)", type, what); save(g, true); }

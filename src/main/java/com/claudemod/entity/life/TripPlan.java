@@ -221,8 +221,8 @@ public final class TripPlan {
             for (int k = 0; k < fs.size(); k++) { if (used[k] || depth == 0 && first != null && fs.get(k).key() != first) continue; int prev = depth == 0 ? fs.size() : seq[depth - 1]; if (legs[prev][k] == null) continue; used[k] = true; seq[depth] = k; dfs[0].accept(depth + 1); used[k] = false; } };
         dfs[0].accept(0);
         int[] ord = (int[]) bestOut[0]; if (ord == null || first != null && ord.length == 0) ord = new int[0];
-        double[] arrive = new double[ord.length], end = new double[ord.length], chance = new double[ord.length], keep = new double[ord.length];
-        price(g, sim, stops, legs, bank, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance, keep});
+        double[] arrive = new double[ord.length], end = new double[ord.length], chance = new double[ord.length], keep = new double[ord.length], worthO = new double[ord.length], stakeO = new double[ord.length];
+        price(g, sim, stops, legs, bank, ord, ord.length, timeCost, margin, new double[][] {arrive, end, chance, keep, worthO, stakeO});
         List<Stop> order = new ArrayList<>(); List<Leg> legOut = new ArrayList<>(); for (int i = 0; i < ord.length; i++) { order.add(stops.get(ord[i])); legOut.add(legs[i == 0 ? n : ord[i - 1]][ord[i]]); }
         Map<Stop, String> left = new java.util.LinkedHashMap<>();
         for (int k = 0; k < n; k++) { boolean in = false; for (int o : ord) in |= o == k; if (in) continue; Stop s = stops.get(k); Leg l = legs[n][k];
@@ -237,6 +237,8 @@ public final class TripPlan {
             tb.append(String.format("\n  leg %d -> %s %s (%s): %.0f s [%.0f-%.0f] over %s; there at %.0f s", i + 1, s.name(), s.at().toShortString(), s.dim(), l.s(), l.lo(), l.hi(), l.how(), arrive[i]));
             if (s.ticksLeft() >= 0) tb.append(String.format("; its clock %s, %d s on it, ends at %.0f s: %.0f s to spare, a %.0f%% chance he's there in time", s.runningNow() ? "running now" : String.format("starts at %.0f s", end[i] - s.ticksLeft() / 20.0), s.ticksLeft() / 20, end[i], end[i] - arrive[i], 100 * chance[i]));
             double[] rk = RISK.get(s.key()); if (rk != null) tb.append(String.format("; in a %s piglins roam: its gold and armor (~%.0f s of its worth) a %.0f%% chance still there when he is", rk[2] == 1 ? "crimson forest" : "nether waste", rk[1], 100 * keep[i])); }
+        { StringBuilder tm = new StringBuilder(); double tt = 0; for (int i = 0; i < ord.length; i++) { Stop s = order.get(i); double[] rk = RISK.get(s.key()); double lossR = rk == null ? 0 : stakeO[i] * (1 - keep[i]); tm.append(String.format("%s%s worth %.0f%s x chance %.2f%s = %.0f", i == 0 ? "" : " + ", s.name(), worthO[i], worthO[i] < s.worthS() - 0.5 ? String.format(" (of %.0f: what an earlier stop already brings as the spare)", s.worthS()) : "", chance[i], rk == null ? "" : String.format(" (less %.0f of its gold and armor, %.0f%% kept)", lossR, 100 * keep[i]), chance[i] * (worthO[i] - lossR))); tt = arrive[i] + s.workS(); }
+          double bk = ord.length > 0 && bank[ord[ord.length - 1]] != null ? bank[ord[ord.length - 1]].s() : 0; tb.append(String.format("\n  its terms: %s; less %.0f s of time; less %.0f s banking the spare set from the last; = %.0f", tm.length() == 0 ? "nothing" : tm.toString(), tt * timeCost, bk, (double) bestOut[1])); } // (each order's own numbers, so a turn says which one moved it: "C, B beats it by 408 s" lost pile B with no term on record, s1-5ae78053-1 18:02:07; stage 2788)
         if (ord.length > 0 && bank[ord[ord.length - 1]] != null) { var e = bank[ord[ord.length - 1]]; tb.append(String.format("\n  then the spare set (~%.0f s of it): %s, ~%.0f s (%s; stash.spare's ways, the cheapest)", spare, e.name(), e.s(), e.detail())); }
         return new Plan(order, left, legOut, arrive, end, chance, (double) bestOut[1], total, tried[0], tb.toString());
     }
@@ -245,12 +247,14 @@ public final class TripPlan {
         List<Point> way = new ArrayList<>(); double t = 0, tLo = 0, tHi = 0, gain = 0; double[] arr = new double[depth], arrLo = new double[depth], arrHi = new double[depth], t0 = new double[depth];
         for (int i = 0; i < depth; i++) { Leg l = legs[i == 0 ? stops.size() : seq[i - 1]][seq[i]]; t0[i] = t; for (Point p : l.pts()) way.add(new Point(p.dim(), p.at(), p.t() + t)); t += l.s(); tLo += l.lo(); tHi += l.hi(); arr[i] = t; arrLo[i] = tLo; arrHi[i] = tHi; double wk = stops.get(seq[i]).workS(); t += wk; tLo += wk; tHi += wk; }
         for (int i = 0; i < depth; i++) { Stop s = stops.get(seq[i]); double end = Double.POSITIVE_INFINITY, lo = arrLo[i], hi = arrHi[i];
+            double worthI = s.worthS();
             if (s.ticksLeft() >= 0) { double st = s.runningNow() ? 0 : firstInRange(sim, way, s.dim(), s.at()); if (Double.isNaN(st)) st = arr[i]; end = st + s.ticksLeft() / 20.0;
                 if (st > 0) { lo = st; hi = st; for (int k = 0; k <= i; k++) { Leg l = legs[k == 0 ? stops.size() : seq[k - 1]][seq[k]]; double f = Math.max(0, Math.min(1, (t0[k] + l.s() - Math.max(st, t0[k])) / Math.max(1e-6, l.s()))); lo += f * l.lo(); hi += f * l.hi(); if (k < i && arr[k] >= st) { double wk = stops.get(seq[k]).workS(); lo += wk; hi += wk; } } } } // (only the way after its clock starts spreads his arrival against it: a pile across in the Nether ages once he's by it, so a slow way out of the cave starts its clock that much later too; rehearsal 12-16 01:16:31, C's 9% short lay all in leg 1 before its clock began, and the order turned with leg 1, stage 2468)
             double lim = end - margin, p = hi <= lim ? 1 : lo >= lim ? 0 : (lim - lo) / Math.max(1e-6, hi - lo); // (the chance he's there in time: a stop at its clock's edge is a gamble priced as one, never all or nothing at one end of the range)
             double[] rk = RISK.get(s.key()), keepAt = {1}; if (rk != null) { double st0 = s.runningNow() ? 0 : firstInRange(sim, way, s.dim(), s.at()); if (Double.isNaN(st0)) st0 = arr[i]; keepAt[0] = Math.exp(-rk[0] * Math.max(0, arr[i] - st0)); } // (a piglin about takes its gold and armor: from when its chunk ticks to when he's there; rehearsals s1-dd23 and s1-8b87, pile B's diamond leggings on a piglin 75 s into its clock, him at pile C first; stage 2709)
             if (out != null) { out[0][i] = arr[i]; out[1][i] = end; out[2][i] = p; if (out.length > 3) out[3][i] = keepAt[0]; }
-            gain += p * (s.worthS() - (rk == null ? 0 : rk[1] * (1 - keepAt[0]))); }
+            double stakeI = rk == null ? 0 : rk[1]; if (out != null && out.length > 5) { out[4][i] = worthI; out[5][i] = stakeI; }
+            gain += p * (worthI - stakeI * (1 - keepAt[0])); }
         double banked = depth > 0 && bank != null && bank[seq[depth - 1]] != null ? bank[seq[depth - 1]].s() : 0; // (and the spare set banked from the last pile)
         return gain - t * timeCost - banked;
     }
@@ -323,6 +327,10 @@ public final class TripPlan {
     private static final Map<UUID, Active> active = new HashMap<>();
     /** The plan he's walking now: each stop reached closes its leg, the time it took against the estimate, the factor of each kind it went over corrected. */
     public static void begin(ClaudeEntity g, Plan p) { if (p.order().isEmpty()) { active.remove(g.getUUID()); return; } Active a = new Active(); a.plan = p; a.leg = 0; a.legTick = g.tickCount; a.dim = PortalMap.dim(g.level()); active.put(g.getUUID(), a); }
+    /** The pile his plan is on its way to, its spare as the plan reads it: its clock left now less his leg there by the plan's own leg (the same leg and clock the orders are priced on); MAX_VALUE with none, or no clock running. One read for the pickups beside his way (WorkGoal.pickupSkip): Clocks.spare read pile B at -50 s (a piglin's walk to it as its clock) the second the plan read +23 s, s1-5ae78053-1 18:01:59; stage 2788. */
+    public static double aimedSpare(ClaudeEntity g, ServerLevel level) { Active a = active.get(g.getUUID()); if (a == null || a.plan == null || a.leg < 0 || a.leg >= a.plan.order().size()) return Double.MAX_VALUE; Stop s = a.plan.order().get(a.leg);
+        if (!(s.key() instanceof DeathLog.Death d) || !d.pending() || !s.dim().equals(PortalMap.dim(level)) || !level.isPositionEntityTicking(d.at)) return Double.MAX_VALUE;
+        Leg l = leg(g, s.dim(), g.blockPosition(), s.dim(), s.at()); return (6000 - d.loadedTicks) / 20.0 - (l == null ? 0 : l.s()); }
     public static Plan current(ClaudeEntity g) { Active a = active.get(g.getUUID()); return a == null ? null : a.plan; }
     /** The pile his trip is on its way to now (the plan's stop for the leg in hand) in that dimension, or null. One answer for "his pile" while two are open: the clocks read this one. */
     public static BlockPos aimedAt(ClaudeEntity g, String dim) { Active a = active.get(g.getUUID()); if (a == null || a.plan == null || a.leg < 0 || a.leg >= a.plan.order().size()) return null; Stop s = a.plan.order().get(a.leg); return s.dim().equals(dim) ? s.at() : null; }

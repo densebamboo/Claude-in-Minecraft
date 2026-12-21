@@ -7129,6 +7129,10 @@ public class WorkGoal extends Goal {
      * picked-up gear dropping for sure, never more than its worth. recoverHp: the fight now's HP of hits, for his walk's drops to keep.
      */
     public java.util.List<com.claudemod.entity.life.Decide.Option> recoverOpts(net.minecraft.world.entity.Mob carrier, BlockPos from, double worth) {
+        var kept = fightState(); com.claudemod.entity.life.CombatLog.probing(g, true); // (a price only asked: the fight state, his picked escape and his fight's record as they were after it; a trip re-plan mid-fight priced its stand-in piglin over them, stage 2826)
+        try { return recoverOpts0(carrier, from, worth); } finally { fightState(kept); com.claudemod.entity.life.CombatLog.probing(g, false); }
+    }
+    private java.util.List<com.claudemod.entity.life.Decide.Option> recoverOpts0(net.minecraft.world.entity.Mob carrier, BlockPos from, double worth) {
         ServerLevel cl = (ServerLevel) carrier.level();
         java.util.List<net.minecraft.world.entity.Mob> friends = new java.util.ArrayList<>();
         if (carrier instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin) for (var p : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.piglin.AbstractPiglin.class, carrier.getBoundingBox().inflate(w("recover.piglin_call_blocks", 16)), p -> p != carrier && p.isAlive() && p.isAdult())) friends.add(p);
@@ -7140,6 +7144,11 @@ public class WorkGoal extends Goal {
             friends.isEmpty() ? com.claudemod.entity.life.Decide.Option.out("wait for it alone", "it is alone already") : com.claudemod.entity.life.Decide.Option.of("wait for it alone", lone, "the fight with it alone, after a wait till none is within 16 of it"),
             com.claudemod.entity.life.Decide.Option.of("leave them", worth, "what they are worth to get again"));
     }
+    /** fleePriced's results and the escape it picked, kept round a price that is only asked (recoverOpts, the trip plan's stand-in piglin): pricing has no side effects. */
+    private record FightState(String odds, int noWayLeft, Esc picked, int pickedTick, double[] escS, java.util.List<Esc> escs, int escsTick, double hp, int n, double s, double t, double later, boolean reach, double runAway, int runAwayTick, double run, java.util.List<java.util.UUID> towerFoes, int towerPick) {}
+    private FightState fightState() { return new FightState(fightOdds, noWayLeft, pickedEsc, pickedEscTick, pricedEscS, pricedEscs, pricedEscsTick, pricedFightHp, pricedFightN, pricedFightS, pricedFightT, pricedLaterS, pricedReachable, pricedRunAwayS, pricedRunAwayTick, pricedRunS, towerFoes, towerPick); }
+    private void fightState(FightState f) { fightOdds = f.odds(); noWayLeft = f.noWayLeft(); pickedEsc = f.picked(); pickedEscTick = f.pickedTick(); pricedEscS = f.escS(); pricedEscs = f.escs(); pricedEscsTick = f.escsTick(); pricedFightHp = f.hp(); pricedFightN = f.n(); pricedFightS = f.s(); pricedFightT = f.t(); pricedLaterS = f.later(); pricedReachable = f.reach(); pricedRunAwayS = f.runAway(); pricedRunAwayTick = f.runAwayTick(); pricedRunS = f.run(); towerFoes = f.towerFoes(); towerPick = f.towerPick(); }
+    public String fightStateForTest() { var f = fightState(); return f.odds() + " | fight " + f.s() + " hp " + f.hp() + " run " + f.run() + " n " + f.n() + " picked " + (f.picked() == null ? "none" : f.picked().kind()) + " escs " + f.escs().size() + " tower " + f.towerPick() + " margin " + com.claudemod.entity.nav.Leaps.margin(g); }
     private double recoverHp, aheadHp; private java.util.UUID aheadFoe; // (aheadFoe, aheadHp: the fight his walk goes to, recover.fight's, and its HP of hits)
     /** The HP of hits priced for the fight his walk goes to (recover.fight's GoTo then Attack) while that fight is still his; 0 when none. His drops on the way keep it on top of their own margin (Leaps.margin): stage 2826 on the walk fix came down 12 HP of planned drops "keeps 6" and fought the piglin at 13, 20 -> 3. */
     public double fightAheadHp() {

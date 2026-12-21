@@ -1116,7 +1116,7 @@ final class RehStages {
      */
     private static boolean st2826(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(50, 36, -31), pB = new BlockPos(110, 37, 73), at = new BlockPos(108, 35, 72);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2826Built = -1; s2826Ask = -1; s2826Low = 99; s2826Got = -1; s2826Near = -1; s2826Said = ""; if (s2826P != null) s2826P.discard(); s2826P = null; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2826Built = -1; s2826Ask = -1; s2826Low = 99; s2826Plan = ""; s2826Got = -1; s2826Near = -1; s2826Said = ""; if (s2826P != null) s2826P.discard(); s2826P = null; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
         c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
         if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
         if (t[0] < 20) return true;
@@ -1137,19 +1137,26 @@ final class RehStages {
         if (t[0] < s2826Built + 30) return true;
         if (t[0] == s2826Built + 30) { s2826Ask = t[0]; s2826Said = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2826 the piglin {} off in pile B's set: recover_drops -> {} | tasks {}", (int) s2826P.distanceTo(c), s2826Said, c.tasks); return true; }
         s2826Low = Math.min(s2826Low, c.isAlive() ? c.getHealth() : 0);
+        if (s2826Plan.isEmpty() && c.currentTask instanceof Task.GoTo && c.work.fightAheadHp() > 0 && t[0] > s2826Ask + 40) { // (a trip re-plan mid-walk: its stand-in piglin's price leaves his fight state and kept margin as they were)
+            BlockPos pC = new BlockPos(89, 51, 47); com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); var dl0 = com.claudemod.entity.life.DeathLog.of(c); var dC = dl0.get(dl0.size() - 1); dC.biome = "crimson_forest"; dC.what = "diamond_boots, diamond_chestplate, diamond_helmet, diamond_leggings, diamond_pickaxe, bow";
+            String before = c.work.fightStateForTest(); var sC = new com.claudemod.entity.life.TripPlan.Stop("C", "the_nether", pC, com.claudemod.entity.life.DeathLog.worthS(dC.what), 200 * 20, true, 4, dC);
+            try { var prk = com.claudemod.entity.life.TripPlan.class.getDeclaredMethod("piglinRisk", ClaudeEntity.class, com.claudemod.entity.life.TripPlan.Stop.class); prk.setAccessible(true); prk.invoke(null, c, sC); } catch (Exception e) { check(false, "setup: " + e); } /* (the re-plan's piglin price alone: TripPlan.best would aim his run at this stand-in pile) */
+            String after = c.work.fightStateForTest(); dl0.remove(dC);
+            s2826Plan = before.equals(after) ? "same" : "before: " + before + " || after: " + after; }
         if (s2826P != null && s2826P.isNoAi() && s2826P.distanceTo(c) < 16) { s2826P.setNoAi(false); s2826Near = t[0]; } // (live's piglin about the pile; its own fight once he's on it)
         java.util.function.Function<net.minecraft.world.item.Item, Integer> has = it -> { int n = c.getInventory().countItem(it); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if ((sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) && c.getItemBySlot(sl).is(it)) n++; return n; };
         boolean got = has.apply(Items.DIAMOND_LEGGINGS) >= 1 && has.apply(Items.GOLDEN_BOOTS) >= 1 && has.apply(Items.DIAMOND_CHESTPLATE) >= 2 && has.apply(Items.DIAMOND_HELMET) >= 2 && has.apply(Items.DIAMOND_SWORD) >= 2;
         if (got && s2826Got < 0) s2826Got = t[0];
         if (!got && t[0] - s2826Ask < 20 * 120 && c.isAlive()) return true;
-        String said = String.format("recover_drops -> %s; he %s, at %s, health %.0f, lowest %.0f; on him within 16 %s; the piglin %s; its set %s", s2826Said, c.isAlive() ? "alive" : "dead", c.blockPosition().toShortString(), c.getHealth(), s2826Low, s2826Near < 0 ? "never" : (s2826Near - s2826Ask) / 20.0 + " s on", s2826P == null ? "none" : s2826P.isAlive() ? "alive at " + s2826P.blockPosition().toShortString() + ", " + (int) s2826P.distanceTo(c) + " off" : "dead", got ? "his " + (s2826Got - s2826Ask) / 20.0 + " s on" : "not his in 120 s");
+        String said = String.format("recover_drops -> %s; a trip re-plan mid-walk: %s; he %s, at %s, health %.0f, lowest %.0f; on him within 16 %s; the piglin %s; its set %s", s2826Said, s2826Plan.isEmpty() ? "never asked" : s2826Plan, c.isAlive() ? "alive" : "dead", c.blockPosition().toShortString(), c.getHealth(), s2826Low, s2826Near < 0 ? "never" : (s2826Near - s2826Ask) / 20.0 + " s on", s2826P == null ? "none" : s2826P.isAlive() ? "alive at " + s2826P.blockPosition().toShortString() + ", " + (int) s2826P.distanceTo(c) + " off" : "dead", got ? "his " + (s2826Got - s2826Ask) / 20.0 + " s on" : "not his in 120 s");
         c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
         if (s2826P != null) s2826P.discard(); s2826P = null; for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(20, 20, -45, 140, 80, 105))) e.discard();
         com.claudemod.entity.life.DeathLog.reset(c); TripStages.home(c, h, level);
         check(s2826Said.startsWith("fighting the Piglin"), "setup: the piglin 118 off in his set not fought by price: " + said);
         check(got, "the fight priced and picked, the piglin 118 off in pile B's set: the set not his in 120 s (live 03:05:47-03:07:23: \"attack on Piglin over at once: too far\" three times, the set left): " + said);
+        check(s2826Plan.equals("same"), "a trip re-plan during his walk to the piglin changed his fight state or the margin his drops keep for it (its stand-in piglin's price wrote them): " + said);
         check(s2826Low >= 6, "under 6 HP getting pile B's set back off the piglin (on the walk fix alone 20 -> 3: 12 HP of drops on the way \"keeps 6\", the fight priced through none of its armor): " + said);
         pass(stage, t, said); return true;
     }
-    private static float s2826Low = 99; private static int s2826Built = -1, s2826Ask = -1, s2826Got = -1, s2826Near = -1; private static String s2826Said = ""; private static net.minecraft.world.entity.monster.piglin.Piglin s2826P;
+    private static float s2826Low = 99; private static String s2826Plan = ""; private static int s2826Built = -1, s2826Ask = -1, s2826Got = -1, s2826Near = -1; private static String s2826Said = ""; private static net.minecraft.world.entity.monster.piglin.Piglin s2826P;
 }

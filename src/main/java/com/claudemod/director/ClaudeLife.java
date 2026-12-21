@@ -16622,6 +16622,7 @@ public final class ClaudeLife {
 
     /** Watches out for them like a friend: anything hunting them, or a creeper close to them, gets fought. */
     private static void guard(ClaudeEntity g, ServerPlayer player) {
+        if (player == g) return; // (alone he is his own "them" (ClaudeEntity.brainTick): what is on him is his own fight, priced by WorkGoal; this armed a fight with any monster within 5 of him each second, "protecting them from a glacon" over his own choices, rr-audit 17:25-18:14 12-20)
         if (player.isSpectator() || !com.claudemod.entity.life.Whereabouts.aware(g, player) || g.distanceTo(player) > 32) return; // (a spectator can't be hurt: he went after creepers by them at night) (them out of sight and earshot: nothing he can see coming at them)
         var threats = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, player.getBoundingBox().inflate(14),
                 m -> m.isAlive()

@@ -47,6 +47,7 @@ final class CompanionStages {
             case 2816: return st2816(stage, t, c, h, level, mock);
             case 2817: return st2817(stage, t, c, h, level, mock);
             case 2818: return st2818(stage, t, c, h, level, mock);
+            case 2819: return st2819(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -727,4 +728,34 @@ final class CompanionStages {
         pass(stage, t, said + " | wide at 20 HP: " + at20[1]);
         return true;
     }
+
+    /**
+     * Stage 2819 (rr-audit 17:55:10-12 12-20, mod-knowledge 9cc34912): a Frost's two fireballs in 2 s from ~17 off took him 15 -> 7;
+     * its shots were priced "x 0.19/s", a skeleton's 0.33 a second x 0.59 landing, its card's RangedAttackGoal interval unread and
+     * his sight of its shots at him kept nowhere. The stand-in caster (RangedAttackGoal, 40 ticks): its card reads a shot every 2 s
+     * and the price takes 0.5 a second; three of its shots seen at him 10 ticks apart and the price takes his record's 2 a second.
+     */
+    private static boolean st2819(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(47400, 140, 40000);
+        if (t[0] == 1 || t[0] % 20 == 0) hold(level, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); s19Line = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 5) return true;
+        if (t[0] == 5) { stoneArena(level, o); start(c, level, o, -90f); c.getInventory().add(new ItemStack(Items.STONE_SWORD)); c.getInventory().add(new ItemStack(Items.BREAD, 5)); mock[0].teleportTo(level, o.getX() - 30.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+            var f = OtherMod.FROST_CASTER.get().create(level); f.moveTo(o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90f, 0f); f.setNoAi(true); f.setPersistenceRequired(); level.addFreshEntity(f); f.setTarget(c); mobs.add(f); return true; }
+        var f = (net.minecraft.world.entity.Mob) mobs.get(0);
+        if (t[0] == 30) { said.clear(); c.work.fleeOddsForTest(f); s19Line = first("[Claude decide] fight.flee"); return true; }
+        if (t[0] == 31 || t[0] == 41 || t[0] == 51) { var fb = new net.minecraft.world.entity.projectile.SmallFireball(level, f, new net.minecraft.world.phys.Vec3(0, 0, 1)); fb.moveTo(f.getX(), f.getEyeY(), f.getZ() + 1); level.addFreshEntity(fb); s19Shots.add(fb); return true; } // (loosed by it with him its target, flying off sideways: seen, none landing)
+        if (t[0] < 60) return true;
+        said.clear(); c.work.fleeOddsForTest(f); String after = first("[Claude decide] fight.flee"); var card = com.claudemod.director.MobCard.of(f); String before = s19Line;
+        for (var e : s19Shots) e.discard(); s19Shots.clear(); clean(c, h, level, mock, mobs);
+        double r1 = s19Rate(before), r2 = s19Rate(after);
+        check(card != null && Math.abs(card.shotEvery() - 2.0) < 0.01, "the caster's card: its RangedAttackGoal's 40 ticks not read as a shot every 2 s: " + (card == null ? "no card" : card.shotEvery() + " (" + card.line(level) + ")"));
+        check(Math.abs(r1 - 0.5 * 0.59) < 0.011, "before any shot seen: its shots not priced at its card's 0.5 a second x 0.59: x " + r1 + "/s in " + before);
+        check(Math.abs(r2 - 2.0 * 0.59) < 0.03, "three of its shots seen at him 10 ticks apart: not priced at 2 a second x 0.59: x " + r2 + "/s in " + after + " (" + com.claudemod.entity.life.Bestiary.line(c, OtherMod.FROST_CASTER.get()) + ")");
+        pass(stage, t, String.format(java.util.Locale.ROOT, "its card a shot every %.1f s, priced x %.2f/s; after three seen 0.5 s apart x %.2f/s", card.shotEvery(), r1, r2));
+        return true;
+    }
+    private static String s19Line; private static final java.util.List<net.minecraft.world.entity.Entity> s19Shots = new java.util.ArrayList<>();
+    private static double s19Rate(String line) { if (line == null) return Double.NaN; var mt = java.util.regex.Pattern.compile("a shot through his armor x ([0-9.]+)/s").matcher(line); return mt.find() ? Double.parseDouble(mt.group(1)) : Double.NaN; }
 }

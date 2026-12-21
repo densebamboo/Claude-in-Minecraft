@@ -34,6 +34,8 @@ public final class FoodLog {
     private static final class Watch { String id; int tick; boolean frozen0, fire0; java.util.Set<String> effects0 = new java.util.HashSet<>(), gained = new java.util.HashSet<>(); }
     private static final Map<String, Map<String, Kind>> BOTS = new HashMap<>(); // bot -> item id -> record
     private static final Map<java.util.UUID, Watch> WATCH = new HashMap<>(); // the food he ate last, watched for food.after_s
+    private static final Map<java.util.UUID, Watch> PRE = new HashMap<>(); // how he was when he started eating: the game runs the food's own doing (finishUsingItem) before its Finish event, so the state at ate() already has it
+
     private static final Map<String, Long> savedAt = new HashMap<>();
     private static final Gson GSON = new Gson();
 
@@ -55,10 +57,23 @@ public final class FoodLog {
     }
     private static java.util.Set<String> effectsOn(ClaudeEntity g) { java.util.Set<String> s = new java.util.HashSet<>(); for (var e : g.getActiveEffects()) s.add(e.getEffect().getRegisteredName()); return s; }
 
-    /** He ate one (ClaudeLife.ate): counted, and watched for what follows. */
+    /** He starts eating one (LivingEntityUseItemEvent.Start): how he is before it, for ate(). */
+    public static void onUseStart(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Start e) {
+        if (!(e.getEntity() instanceof ClaudeEntity g) || g.level().isClientSide || !e.getItem().has(net.minecraft.core.component.DataComponents.FOOD)) return;
+        Watch p = new Watch(); p.id = id(e.getItem().getItem()); p.tick = g.tickCount; p.frozen0 = g.getTicksFrozen() > 0; p.fire0 = g.isOnFire(); p.effects0 = effectsOn(g); PRE.put(g.getUUID(), p);
+    }
+    /** He ate one (ClaudeLife.ate, the Finish event): counted, what it put on him as it went down taken from how he was when he started, and watched for what follows. */
     public static void ate(ClaudeEntity g, net.minecraft.world.item.ItemStack st) {
-        Watch w = new Watch(); w.id = id(st.getItem()); w.tick = g.tickCount; w.frozen0 = g.getTicksFrozen() > 0; w.fire0 = g.isOnFire(); w.effects0 = effectsOn(g);
-        WATCH.put(g.getUUID(), w); of(g).computeIfAbsent(w.id, k -> new Kind()).eaten++; save(g, false);
+        Watch w = new Watch(), p = PRE.remove(g.getUUID()); w.id = id(st.getItem()); w.tick = g.tickCount; boolean pre = p != null && p.id.equals(w.id) && g.tickCount - p.tick < 200;
+        w.frozen0 = pre ? p.frozen0 : g.getTicksFrozen() > 0; w.fire0 = pre ? p.fire0 : g.isOnFire(); w.effects0 = pre ? p.effects0 : effectsOn(g);
+        WATCH.put(g.getUUID(), w); Kind k = of(g).computeIfAbsent(w.id, x -> new Kind()); k.eaten++;
+        if (pre) for (var e : g.getActiveEffects()) { String name = e.getEffect().getRegisteredName(); if (!w.effects0.contains(name) && w.gained.add(name)) gained(g, w, k, name, e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL); } // (put on him by the food itself, before this event)
+        save(g, false);
+    }
+    private static void gained(ClaudeEntity g, Watch w, Kind k, String name, boolean harm) {
+        if (k.effects == null || !java.util.Arrays.asList(k.effects.split(", ")).contains(name)) { k.effects = k.effects == null ? name : k.effects + ", " + name;
+            ClaudeMod.LOGGER.info("[Claude food] eating {} put {} on him ({}): on its record from now on (FoodLog)", w.id, name, harm ? "harmful" : "not harmful"); }
+        if (harm && k.harmed == 0) k.harmed++; save(g, true);
     }
     private static Watch watching(ClaudeEntity g) { Watch w = WATCH.get(g.getUUID()); return w == null || g.tickCount - w.tick > 20 * Weights.w("food.after_s", 30) || g.tickCount < w.tick ? null : w; }
     /** A hurt he took with no one dealing it (ClaudeEntity.hurt): the last food's, if it began after he ate it. */
@@ -73,12 +88,10 @@ public final class FoodLog {
     /** An effect put on him (MobEffectEvent.Added) by no mob, within a few seconds of eating: the food's. */
     public static void onEffect(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added e) {
         if (!(e.getEntity() instanceof ClaudeEntity g) || g.level().isClientSide) return; if (e.getEffectSource() instanceof net.minecraft.world.entity.Mob || e.getEffectSource() instanceof net.minecraft.world.entity.projectile.Projectile) return;
+        if (g.isUsingItem() && g.getUseItem().has(net.minecraft.core.component.DataComponents.FOOD)) return; // (one the food he is finishing puts on him: ate() takes it, not the food before)
         Watch w = watching(g); if (w == null || g.tickCount - w.tick > 20 * Weights.w("food.effect_s", 5)) return;
         String name = e.getEffectInstance().getEffect().getRegisteredName(); if (w.effects0.contains(name) || !w.gained.add(name)) return;
-        Kind k = of(g).computeIfAbsent(w.id, x -> new Kind()); boolean harm = e.getEffectInstance().getEffect().value().getCategory() == MobEffectCategory.HARMFUL;
-        if (k.effects == null || !java.util.Arrays.asList(k.effects.split(", ")).contains(name)) { k.effects = k.effects == null ? name : k.effects + ", " + name;
-            ClaudeMod.LOGGER.info("[Claude food] eating {} put {} on him ({}): on its record from now on (FoodLog.onEffect)", w.id, name, harm ? "harmful" : "not harmful"); }
-        if (harm && k.harmed == 0) k.harmed++; save(g, true);
+        gained(g, w, of(g).computeIfAbsent(w.id, x -> new Kind()), name, e.getEffectInstance().getEffect().value().getCategory() == MobEffectCategory.HARMFUL);
     }
 
     /** Its label says it can do harm: a harmful effect among its FOOD component's (rotten flesh's hunger, a spider eye's poison, any mod's alike). */
@@ -104,5 +117,5 @@ public final class FoodLog {
         else if (k.effects != null) sb.append("; it gave you ").append(k.effects);
         return sb.append(".").toString();
     }
-    public static void forgetForTest() { BOTS.clear(); WATCH.clear(); savedAt.clear(); }
+    public static void forgetForTest() { BOTS.clear(); WATCH.clear(); PRE.clear(); savedAt.clear(); }
 }

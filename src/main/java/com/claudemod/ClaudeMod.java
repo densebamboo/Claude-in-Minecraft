@@ -33,7 +33,8 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onDeath);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onCrit);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onJoin);
-        NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.FoodLog::onEffect); // (what a food he ate put on him, for his record of it)
+        NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.FoodLog::onEffect);
+        NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.FoodLog::onUseStart); // (how he is as he starts a meal: what the food does as it goes down is the food's) // (what a food he ate put on him, for his record of it)
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Bestiary::onEffect); // (what a mob's hit or shot leaves on him, for his record of its kind)
         NeoForge.EVENT_BUS.addListener(com.claudemod.director.ClaudeLife::onTravel); // no Nether without a gold piece (every way in: escape, follow, enter_portal)
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Perception::onSoundAt); // what he hears

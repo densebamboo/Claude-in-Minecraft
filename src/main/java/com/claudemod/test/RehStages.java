@@ -24,6 +24,7 @@ final class RehStages {
             case 2779: return st2779(stage, t, c, h, level, mock);
             case 2781: return st2781(stage, t, c, h, level, mock);
             case 2782: return st2782(stage, t, c, h, level, mock);
+            case 2783: return st2783(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -513,4 +514,53 @@ final class RehStages {
     }
     private static void set(ClaudeEntity c, String f, Object v) { try { var fl = c.work.getClass().getDeclaredField(f); fl.setAccessible(true); fl.set(c.work, v); } catch (Exception e) { check(false, "setup: WorkGoal." + f + " not set (" + e + ")"); } }
     private static volatile int s2782Errand = -1, s2782T = -1, s2782Now; private static volatile boolean s2782On; private static int s2782Built = -1, s2782Attack = -1; private static volatile int s2782Box = -1; private static volatile String s2782Pick = "", s2782CL, s2782Line; private static net.minecraft.world.entity.monster.Skeleton s2782S;
+
+    /**
+     * Stage 2783 (rehearsal s1-8548809a-1 on 8548809a, 15:19:34-15:19:40, wip/reh-s1-8548809a-1.log): in the save's cave at night, 12 HP,
+     * a diamond sword just made, "waiting: 3 mob(s) still standing over my things at 368, 0, -246"; the run kit's gear_up asked iron for a
+     * shield and strip_mine took ClaudeLife.oreInView: "3 of it in his sight within 12 (the nearest at 361, -1, -249): mined where it is,
+     * no trip, no kit", the ore 7 off them. A zombie on him, a skeleton's arrows, 12 -> 9 -> 6. The walk priced by its distance alone, the
+     * third of the day (the cleanup walk, the stale axe errand). The save's cave (w21_cave374), him where he stood, the mobs by the ore, 12 HP,
+     * strip_mine iron_ore: the ore in view is priced with what stands by it (Decide.walkRisk), never "mined where it is" into them at 12 HP.
+     */
+    private static boolean st2783(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos me = new BlockPos(370, 2, -246), ore = new BlockPos(361, -1, -249);
+        var w = ClaudeBodyTest.w15(level, "w21_cave374");
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2783Built = -1; s2783Go = -1; s2783Said = ""; s2783Near = 999; s2783Pick = ""; for (var m : s2783M) if (m != null) m.discard(); s2783M.clear(); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(365, 0, -300), new BlockPos(395, 0, -300), new BlockPos(420, 0, -300), new BlockPos(365, 0, -270), new BlockPos(395, 0, -270), new BlockPos(420, 0, -270), new BlockPos(365, 0, -240), new BlockPos(395, 0, -240), new BlockPos(420, 0, -240));
+        if (t[0] < 20) return true;
+        if (s2783Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2783Built = t[0]; return true; }
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(355, -10, -315, 430, 75, -230), m -> !s2783M.contains(m))) m.discard();
+        if (t[0] == s2783Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.ChestLedger.reset(c);
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.lastStep = null; c.attempts.clear(); c.work.forgetFight();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 19), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.TORCH, 14), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.SPRUCE_PLANKS, 5)}) c.getInventory().add(x);
+            c.setHealth(12); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.playerGoal = "beat the ender dragon"; level.setDayTime(18212); return true; }
+        if (t[0] < s2783Built + 30) return true;
+        if (s2783Go < 0) { // the three over his pile as live (two zombies, a skeleton), on the cave floor by the ore, standing; known to him (seen or heard)
+            Object[][] ms = {{net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(363, 0, -246)}, {net.minecraft.world.entity.EntityType.ZOMBIE, new BlockPos(362, 0, -245)}, {net.minecraft.world.entity.EntityType.SKELETON, new BlockPos(360, 0, -247)}};
+            for (Object[] o : ms) { var m = (net.minecraft.world.entity.Mob) ((net.minecraft.world.entity.EntityType<?>) o[0]).create(level); BlockPos at = (BlockPos) o[1]; if (m instanceof net.minecraft.world.entity.monster.Skeleton) m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); s2783M.add(m); com.claudemod.entity.life.Perception.noteHeardTest(c, m); }
+            c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); s2783Go = t[0]; s2783On = true; s2783Tap();
+            String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "strip_mine", "iron_ore", 1); s2783Said = "strip_mine iron_ore -> " + r + "; queue " + c.skillQueue; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2783 {}", s2783Said); return true; }
+        if (t[0] % 20 == 0) for (var m : s2783M) if (m.isAlive()) com.claudemod.entity.life.Perception.noteHeardTest(c, m);
+        s2783Near = Math.min(s2783Near, Math.sqrt(c.blockPosition().distSqr(ore)));
+        if (t[0] - s2783Go < 20 * 15) return true;
+        s2783On = false; boolean alive = c.isAlive();
+        String said = s2783Said + String.format("; 15 s on: at %s, health %.0f, nearest the ore %.1f (from %.1f); ore.in_view: %s", c.blockPosition().toShortString(), alive ? c.getHealth() : 0, s2783Near, Math.sqrt(me.distSqr(ore)), s2783Pick.isEmpty() ? "never asked" : s2783Pick);
+        for (var m : s2783M) m.discard(); s2783M.clear();
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000); if (alive) c.setHealth(20);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(alive, "dead: " + said);
+        check(!s2783Said.startsWith("strip_mine iron_ore -> the iron ore's right here in sight"), "at 12 HP in the dark cave at night, the ore 7 off the three mobs over his pile \"mined where it is\", the walk priced by its distance alone (live 15:19:34, 12 -> 6): " + said);
+        check(s2783Near > 4, "walked to the ore by the mobs at 12 HP: " + said);
+        pass(stage, t, said);
+        return true;
+    }
+    private static volatile boolean s2783On, s2783Tapped; private static volatile String s2783Pick = "";
+    private static void s2783Tap() { if (s2783Tapped) return; s2783Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2783", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (s2783On && m.startsWith("[Claude decide] ore.in_view") && s2783Pick.isEmpty()) s2783Pick = m.length() > 600 ? m.substring(0, 600) : m; } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+    private static int s2783Built = -1, s2783Go = -1; private static double s2783Near = 999; private static String s2783Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2783M = new java.util.ArrayList<>();
 }

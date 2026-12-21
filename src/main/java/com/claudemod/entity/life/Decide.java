@@ -227,6 +227,30 @@ public final class Decide {
         }
         return n;
     }
+    /** One walk's danger, said. s: seconds of his time on top of the walk's own. */
+    public record WalkRisk(double s, String said) {}
+    /**
+     * The one price of where a choice sends him, for every chooser that sends him somewhere: the known hostiles along the way (hostilesAlong)
+     * for its seconds, and those round the goal (danger.goal_r) for the seconds there too, at their own hit through his armor; a dark cave's
+     * meetings there (caveS) or the open night (nightOutS), the dearer; all of it at the health he'd go at (hpS: dear hurt, cheap healed).
+     * walkS: his seconds on the way (there and back when he comes back); atS: his seconds at the goal. The family of 12-20, each a walk priced
+     * by its distance into known mobs in the dark at low HP: TempLedger's cleanup (s1-d8eb6565-1, dead), pileArm's stale axe errand and
+     * oreInView's ore 7 off three zombies and a skeleton (s1-71d160c0-1 and s1-8548809a-1, 20 -> 6 and 12 -> 6); stage 2783.
+     */
+    public static WalkRisk walkRisk(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double walkS, double atS, double health) {
+        int along = hostilesAlong(g, from, to), at = 0; double raw = 0, r = w("danger.goal_r", 8);
+        for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(to).inflate(r), x -> x.isAlive())) { at++; raw = Math.max(raw, rawHit(m)); }
+        if (raw == 0 && along > 0) for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) raw = Math.max(raw, rawHit(m));
+        double perHit = throughArmor(g, raw > 0 ? raw : hitHp()), hp = perHit * w("danger.hits_per_s_per_hostile", 0.15) * (along * Math.max(0, walkS) + at * Math.max(0, atS));
+        double mobs = hp > 0 ? hpS(g, health, 0, hp, perHit, Integer.MAX_VALUE) : 0;
+        int light = level.getMaxLocalRawBrightness(to); for (var d : net.minecraft.core.Direction.values()) if (level.getBlockState(to.relative(d)).isAir()) light = Math.max(light, level.getMaxLocalRawBrightness(to.relative(d))); // (an ore's cell is rock: the light of the air he stands in to dig it)
+        boolean dark = !level.canSeeSky(to.above()) && light < 8;
+        double cave = 0; if (dark) { double meet = 1 - Math.exp(-w("danger.cave_meet_per_s", 0.05) * Math.max(0, walkS + atS)), hits = canEndFight(g) ? w("danger.cave_fight_hits", 2) : Math.max(1, walkS / 2 * w("danger.hits_per_s_on_him", 0.5)), raw0 = DeathLog.hitAt(g, to, false), ph = throughArmor(g, raw0 > 0 ? raw0 : hitHp()); cave = meet * hpS(g, health, 0, hits * ph, ph, Integer.MAX_VALUE); } // (caveS at the health he'd go at)
+        double night = com.claudemod.director.ClaudeLife.nightOutS(g, level, to, walkS); // shortcut: the open night at his health now, healed or not; give nightOutS a health when a heal-first choice hangs on the night
+        double env = Math.max(cave, night);
+        String said = (along + at == 0 ? "none known by the way or there" : along + " known along the way, " + at + " within " + (int) r + " of it (~" + String.format("%.1f", hp) + " HP of hits)") + (env <= 0 ? "" : cave >= night ? ", a dark cave" : ", the open night") + ", at " + (int) Math.ceil(health) + " HP";
+        return new WalkRisk(mobs + env, said);
+    }
     public static int hostilesKnown(ClaudeEntity g) { int n = 0; for (var m : Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(32), x -> x.isAlive())) n++; return n; }
     /**
      * Who can be on him at that spot of his way, and when: the seconds that mob needs to it from where he last saw or heard it, at its own pace.

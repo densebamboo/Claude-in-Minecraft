@@ -26,6 +26,9 @@ final class RehStages {
             case 2782: return st2782(stage, t, c, h, level, mock);
             case 2783: return st2783(stage, t, c, h, level, mock);
             case 2784: return st2784(stage, t, c, h, level, mock);
+            case 2785: return st2785(stage, t, c, h, level, mock);
+            case 2786: return st2786(stage, t, c, h, level, mock);
+            case 2787: return st2787(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -625,4 +628,138 @@ final class RehStages {
         return true;
     }
     private static String s2784Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2784M = new java.util.ArrayList<>();
+
+    /**
+     * Stage 2785 (rehearsal s1-9d0a716c-1 on 9d0a716c, 17:04:52, wip/reh-s1-9d0a716c-1.log): portal.base priced "go by #7 ~6560 s", ~1087 s
+     * each way from his house by his trail (251 s in s1-8548809a-1, 365 s in s1-71d160c0-1, the same save). The save's trail (4000 cells,
+     * the last walked kept), the house-to-#7 leg on it; then the cells this run walked before 17:04:52 (the trace, w21_walk_9d0a: 626 new
+     * cells, the start cave, the flight east, the strip-mine 136 off his house) into it as his steps put them; the same leg again.
+     */
+    private static boolean st2785(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        if (t[0] < 10) return true;
+        if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); return true; }
+        if (t[0] < 20) return true;
+        String said; double s0 = -1, s1 = -1; int before = 0, after = 0;
+        try {
+            var house = c.house; com.claudemod.entity.life.PortalMap.Portal far = null; for (var p : com.claudemod.entity.life.PortalMap.net(c).portals) if (p.id == 7) far = p;
+            if (house == null || far == null || far.at == null) { check(false, "setup: no house or no portal #7 from the save (house " + house + ", #7 " + far + ")"); return true; }
+            BlockPos home = house.outside(), to = far.at;
+            var sd = com.claudemod.entity.life.TripPlan.class.getDeclaredMethod("sameDim", ClaudeEntity.class, String.class, BlockPos.class, BlockPos.class); sd.setAccessible(true);
+            var f = com.claudemod.entity.nav.Route.class.getDeclaredField("trail"); f.setAccessible(true); @SuppressWarnings("unchecked") var all = (java.util.Map<java.util.UUID, java.util.LinkedHashMap<BlockPos, Integer>>) f.get(null);
+            var m = all.get(c.getUUID()); before = m == null ? 0 : m.size();
+            var l0 = (com.claudemod.entity.life.TripPlan.Leg) sd.invoke(null, c, com.claudemod.entity.life.PortalMap.OW, home, to); s0 = l0.s();
+            int tick = c.tickCount; java.util.List<BlockPos> walk = new java.util.ArrayList<>();
+            try (var in = RehStages.class.getResourceAsStream("/claude_testterrain/w21_walk_9d0a.txt"); var r = new java.io.BufferedReader(new java.io.InputStreamReader(in))) { for (String ln; (ln = r.readLine()) != null; ) { String[] a = ln.trim().split(" "); if (a.length == 3) walk.add(new BlockPos(Integer.parseInt(a[0]), Integer.parseInt(a[1]), Integer.parseInt(a[2]))); } }
+            if (m == null) { check(false, "setup: no trail from the save"); return true; }
+            for (BlockPos q : walk) m.put(q, ++tick); after = m.size();
+            var l1 = (com.claudemod.entity.life.TripPlan.Leg) sd.invoke(null, c, com.claudemod.entity.life.PortalMap.OW, home, to); s1 = l1.s();
+            said = String.format("house %s to #7 at %s: on the save's trail (%d cells) ~%.0f s (%s); after this run's %d walked cells (%d on his trail) ~%.0f s (%s)", home.toShortString(), to.toShortString(), before, s0, l0.how(), walk.size(), after, s1, l1.how());
+        } catch (Exception e) { said = "threw " + e; }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2785 {}", said);
+        com.claudemod.entity.nav.Route.forgetTrail(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(s0 > 0 && s1 > 0, "setup: no leg priced: " + said);
+        check(s1 <= s0 * 1.5, "his house-to-#7 walk priced " + (s0 > 0 ? String.format("%.1f", s1 / s0) : "?") + "x after a wander elsewhere (live 17:04:52: ~1087 s a way against 251-365 s in the runs before): " + said);
+        pass(stage, t, said); return true;
+    }
+
+    /**
+     * Stage 2786 (rehearsal s1-9d0a716c-1 on 9d0a716c, 17:13:18-27, death 116, wip/reh-s1-9d0a716c-1.log): in the Nether at 85, 35, 52 on his
+     * way to pile B (~84 s on its clock), health 20, food 9, no meals but rotten flesh, a golden chestplate (armor 5), a diamond sword and a
+     * shield. A hoglin 9 off came at him: fight.pile "run on ~264 s (~4.4 HP to expect on the way over 10 s)" over "fight ~3063 s (~6 s of it:
+     * his pile's clock runs out in it)"; running on, no swing, three rotten flesh eaten in its reach; 20 -> 12 -> 9 -> 4 -> 0 in 6 s. The save's
+     * Nether (w21_pileb), the same: alive, and B in hand or its loss priced as it is.
+     */
+    private static boolean st2786(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(85, 35, 52), pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2786Built = -1; s2786Go = -1; s2786Said = ""; s2786Low = 20; s2786Hog = null; s2786Swings = 0; s2786Eats = 0; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 1; cx <= 8; cx++) for (int cz = -3; cz <= 6; cz++) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 40, cz * 16));
+        if (t[0] < 20) return true;
+        if (s2786Built < 0) { if (!ClaudeBodyTest.w15Slice(nl, ClaudeBodyTest.w15(nl, "w21_pileb"), t[0] - 20)) return true; s2786Built = t[0]; return true; }
+        if (t[0] % 20 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101), m -> m != s2786Hog)) m.discard();
+        if (t[0] == s2786Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c);
+            c.teleportTo(nl, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.GOLDEN_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.ROTTEN_FLESH, 16), new ItemStack(Items.BOW), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.TORCH, 5)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(9); c.getFoodData().setSaturation(0); c.playerGoal = "beat the ender dragon";
+            var mine = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>();
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(Items.DIAMOND_SWORD)))); var dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 84 * 20; dl.get(dl.size() - 1).what = "diamond_sword, shield, diamond_helmet, diamond_leggings, diamond_chestplate, diamond_boots";
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_SWORD, Items.SHIELD, Items.DIAMOND_HELMET, Items.DIAMOND_LEGGINGS, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_BOOTS}) mine.add(agedItem(nl, pB, new ItemStack(it), 84));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)))); dl = com.claudemod.entity.life.DeathLog.of(c); dl.get(dl.size() - 1).loadedTicks = 6000 - 295 * 20; dl.get(dl.size() - 1).what = "diamond_pickaxe, bow";
+            for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW}) mine.add(agedItem(nl, pC, new ItemStack(it), 295)); com.claudemod.director.ClaudeLife.ownAgain(c, mine);
+            c.tasks.add(new Task.Wait(20 * 60, false)); // (busy till the stage asks the run, as live mid-way on it: no pickup of C's own first)
+            return true; }
+        if (t[0] < s2786Built + 30) return true;
+        if (s2786Go < 0) { // the hoglin where live heard it (about 81, 40, 46), on the ground there, after him; the run to B asked
+            BlockPos hp = null, near = new BlockPos(81, 39, 45); for (BlockPos q : BlockPos.betweenClosed(near.offset(-3, -4, -3), near.offset(3, 3, 3))) if (nl.getBlockState(q).isAir() && nl.getBlockState(q.above()).isAir() && nl.getBlockState(q.below()).isSolidRender(nl, q.below()) && (hp == null || q.distSqr(near) < hp.distSqr(near))) hp = q.immutable();
+            if (hp == null) { check(false, "setup: no ground for the hoglin by 81, 39, 45"); return true; }
+            var hog = net.minecraft.world.entity.EntityType.HOGLIN.create(nl); hog.moveTo(hp.getX() + 0.5, hp.getY(), hp.getZ() + 0.5, 0, 0); hog.setImmuneToZombification(true); hog.setPersistenceRequired(); if (!nl.addFreshEntity(hog)) { check(false, "setup: the hoglin never came into the world"); return true; } s2786Hog = hog;
+            s2786Go = t[0]; s2786C = c; s2786On = true; s2786Tap(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2786Said = "recover_drops -> " + r + "; the hoglin at " + hp.toShortString(); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2786 {}", s2786Said); return true; }
+        if (s2786Hog != null && s2786Hog.isAlive()) { s2786Hog.setTarget(c); if (t[0] % 20 == 0) com.claudemod.entity.life.Perception.noteHeardTest(c, s2786Hog); }
+        if (c.isAlive()) s2786Low = Math.min(s2786Low, c.getHealth());
+        boolean bIn = com.claudemod.entity.life.DeathLog.of(c).stream().noneMatch(d -> d.at.equals(pB) && d.pending());
+        if (c.isAlive() && t[0] - s2786Go < 20 * 100 && !(bIn && (s2786Hog == null || !s2786Hog.isAlive()))) return true; // (B's 84 s and a margin)
+        s2786On = false; boolean alive = c.isAlive(), hogDead = s2786Hog != null && !s2786Hog.isAlive(); var dB = com.claudemod.entity.life.DeathLog.of(c).stream().filter(d -> d.at.equals(pB)).findFirst().orElse(null);
+        String said = s2786Said + String.format("; %.1f s on: %s, lowest %.0f HP, the hoglin %s, %d swing(s) at it, %d meal(s) eaten in its reach; B %s; last fight.pile: %s", (t[0] - s2786Go) / 20.0, alive ? "alive at " + c.getHealth() : "dead", s2786Low, hogDead ? "dead" : "alive", s2786Swings, s2786Eats, dB == null ? "off his book" : dB.status, s2786Pick.isEmpty() ? "never asked" : s2786Pick);
+        if (s2786Hog != null) s2786Hog.discard(); s2786Hog = null;
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; if (!alive) { /* (the next stage's own reset) */ } else c.setHealth(20); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(30, 26, -45, 131, 71, 101))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(alive, "dead to the hoglin on the run to B (live 17:13:27: run on, no swing, rotten flesh in its reach): " + said);
+        check(s2786Eats == 0, "a meal begun with the hoglin in reach before it's down: " + said);
+        check(bIn, "B not in hand on its 84 s (the hoglin met on the way): " + said);
+        pass(stage, t, said); return true;
+    }
+    private static volatile boolean s2786On, s2786Tapped; private static volatile int s2786Swings, s2786Eats; private static volatile String s2786Pick = "";
+    private static void s2786Tap() { if (s2786Tapped) return; s2786Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2786", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2786On) return; String m = e.getMessage().getFormattedMessage();
+            if (m.startsWith("[Claude decide] fight.pile")) s2786Pick = m.length() > 500 ? m.substring(0, 500) : m;
+            if (m.startsWith("[Claude eat] ate") && s2786Hog != null && s2786Hog.isAlive() && s2786Hog.distanceTo(s2786C) < 6) s2786Eats++;
+            if (m.startsWith("[Claude piglin] he hurt a Hoglin") || m.startsWith("[Claude fight] killed the Hoglin") || m.contains("he hurt a Hoglin")) s2786Swings++; } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+    private static int s2786Built = -1, s2786Go = -1; private static float s2786Low = 20; private static String s2786Said = ""; private static net.minecraft.world.entity.monster.hoglin.Hoglin s2786Hog; private static ClaudeEntity s2786C;
+
+    /**
+     * Stage 2787 (rehearsal s1-9d0a716c-1 on 9d0a716c, 16:55:01): in the save's cave at night, 2 meals, food 20, his piles up in the Nether.
+     * recovery.run_food: "food first out (nothing to get it from now); on as he is ~1801 s (... then ~45 food points got in the Nether)" while
+     * kit.food priced "fish with a rod ~1204 s (~232 s of it waiting for first light)": the night took the option away instead of pricing its
+     * wait. He ate both meals healing and went in with none; a hoglin killed him with no regen at 17:13:27 (stage 2786). The same cave and
+     * night: food first is priced (the kit's own pick with its wait), never out as nothing to get it from.
+     */
+    private static boolean st2787(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos me = new BlockPos(370, 2, -246), pB = new BlockPos(110, 37, 73), pC = new BlockPos(89, 51, 47);
+        var w = ClaudeBodyTest.w15(level, "w21_cave374");
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2787Built = -1; s2787Line = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, new BlockPos(365, 0, -300), new BlockPos(395, 0, -300), new BlockPos(420, 0, -300), new BlockPos(365, 0, -270), new BlockPos(395, 0, -270), new BlockPos(420, 0, -270), new BlockPos(365, 0, -240), new BlockPos(395, 0, -240), new BlockPos(420, 0, -240));
+        if (t[0] < 20) return true;
+        if (s2787Built < 0) { if (!KitPlugStages.caveSlice(level, w, t[0] - 20)) return true; s2787Built = t[0]; return true; }
+        if (t[0] % 10 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(355, -10, -315, 430, 75, -230))) m.discard();
+        if (t[0] == s2787Built + 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); loadSave(c, mock); com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c);
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            for (ItemStack x : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 58), new ItemStack(Items.COBBLED_DEEPSLATE, 35), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.TORCH, 14), new ItemStack(Items.SPRUCE_LOG, 23), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FURNACE)}) c.getInventory().add(x);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(5); c.playerGoal = "beat the ender dragon"; level.setDayTime(18300);
+            var l = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_PICKAXE, Items.BOW, Items.DIAMOND_BOOTS, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_HELMET}) l.add(new net.minecraft.world.entity.item.ItemEntity(nl, pC.getX() + 0.5, pC.getY(), pC.getZ() + 0.5, new ItemStack(it)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pC, l);
+            var lB = new java.util.ArrayList<net.minecraft.world.entity.item.ItemEntity>(); for (var it : new net.minecraft.world.item.Item[] {Items.DIAMOND_SWORD, Items.DIAMOND_LEGGINGS, Items.SHIELD}) lB.add(new net.minecraft.world.entity.item.ItemEntity(nl, pB.getX() + 0.5, pB.getY(), pB.getZ() + 0.5, new ItemStack(it)));
+            com.claudemod.entity.life.DeathLog.died(c, nl, pB, lB);
+            return true; }
+        if (t[0] < s2787Built + 30) return true;
+        if (t[0] == s2787Built + 30) { s2787On = true; s2787Tap(); String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2787Said = "recover_drops -> " + r; return true; }
+        if (s2787Line.isEmpty() && t[0] - s2787Built < 30 + 20 * 10) return true;
+        s2787On = false; String said = s2787Said + "; run_food: " + (s2787Line.isEmpty() ? "never asked" : s2787Line);
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); level.setDayTime(6000);
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); TripStages.home(c, h, level);
+        check(!s2787Line.isEmpty(), "setup: recovery.run_food never asked: " + said);
+        check(!s2787Line.contains("food first out (nothing to get it from now)"), "at night the run's food first out as nothing to get it from, the kit's fish priced with its wait all the while (live 16:55:01; in with 0 meals, dead at 17:13:27): " + said);
+        pass(stage, t, said); return true;
+    }
+    private static volatile boolean s2787On, s2787Tapped; private static volatile String s2787Line = ""; private static String s2787Said = ""; private static int s2787Built = -1;
+    private static void s2787Tap() { if (s2787Tapped) return; s2787Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2787", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (s2787On && m.startsWith("[Claude decide] recovery.run_food") && s2787Line.isEmpty()) s2787Line = m.length() > 900 ? m.substring(0, 900) : m; } };
+        app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
 }

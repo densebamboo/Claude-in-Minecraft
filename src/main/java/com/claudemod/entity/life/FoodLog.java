@@ -85,6 +85,14 @@ public final class FoodLog {
         Kind k = of(g).computeIfAbsent(w.id, x -> new Kind()); boolean first = k.harmHp <= 0; k.harmHp += lost; if (freeze) k.freezes = true; if (fire) k.burns = true;
         if (first) { k.harmed++; ClaudeMod.LOGGER.info("[Claude food] {} s after eating {}: {} damage, {} HP: its kind harms him, last-resort food from now on, never while it's on him (FoodLog.hurt)", (g.tickCount - w.tick) / 20, w.id, src.getMsgId(), String.format(Locale.ROOT, "%.1f", lost)); save(g, true); }
     }
+    /** Once a second (ClaudeLife.eatIfHungry): freezing or alight within food.effect_s of a meal, out of powder snow and fire, when he wasn't as he started it: the food's, at once, not at its first damage (he started a second pod before the first one's freeze hurt him; stage 2821). */
+    public static void watchTick(ClaudeEntity g) {
+        Watch w = watching(g); if (w == null || g.tickCount - w.tick > 20 * Weights.w("food.effect_s", 5)) return;
+        boolean frz = !w.frozen0 && g.getTicksFrozen() > 0 && !g.isInPowderSnow, fire = !w.fire0 && g.isOnFire() && !g.isInLava() && g.level().getBlockStatesIfLoaded(g.getBoundingBox()).noneMatch(s -> s.is(net.minecraft.tags.BlockTags.FIRE));
+        Kind k = of(g).computeIfAbsent(w.id, x -> new Kind()); if (!(frz && !k.freezes || fire && !k.burns)) return;
+        if (frz) k.freezes = true; if (fire) k.burns = true; if (k.harmed == 0) k.harmed++;
+        ClaudeMod.LOGGER.info("[Claude food] {} s after eating {} he is {}: its kind harms him, last-resort food from now on, never while it's on him (FoodLog.watchTick)", (g.tickCount - w.tick) / 20, w.id, frz ? "freezing" : "alight"); save(g, true);
+    }
     /** An effect put on him (MobEffectEvent.Added) by no mob, within a few seconds of eating: the food's. */
     public static void onEffect(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Added e) {
         if (!(e.getEntity() instanceof ClaudeEntity g) || g.level().isClientSide) return; if (e.getEffectSource() instanceof net.minecraft.world.entity.Mob || e.getEffectSource() instanceof net.minecraft.world.entity.projectile.Projectile) return;

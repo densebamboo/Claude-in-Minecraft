@@ -16490,6 +16490,9 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] hungry (food {}, health {}): eating now, before {}{}", g.getFoodData().getFoodLevel(), (int) g.getHealth(), cur == null ? "the rest" : cur.getClass().getSimpleName(), fight ? " (a pause in the fight: nothing on him in reach before it's down, no shooter with a line on him)" : "");
     }
     private static void eatIfHungry(ClaudeEntity g, ServerPlayer player) {
+        com.claudemod.entity.life.FoodLog.watchTick(g);
+        if (g.isUsingItem() && g.getUseItem().has(net.minecraft.core.component.DataComponents.FOOD) && com.claudemod.entity.life.FoodLog.harmOnNow(g, g.getUseItem().getItem())) { Item it = g.getUseItem().getItem(); g.stopUsingItem(); g.tasks.removeIf(t -> t instanceof Task.Eat e && e.food() == it); if (g.currentTask instanceof Task.Eat) dropCurrent(g);
+            ClaudeMod.LOGGER.info("[Claude food] stopped eating {}: what it did to him is on him now (ClaudeLife.eatIfHungry)", Crafting.name(it)); return; } // (a second pod started before the first one's freeze showed; stage 2821)
         { Item hn = com.claudemod.entity.life.FoodLog.harmingNow(g); if (hn != null && com.claudemod.entity.life.FoodLog.effectOn(g, hn) && !g.isUsingItem() && !(g.currentTask instanceof Task.Eat) && g.inventory.count(x -> x.is(Items.MILK_BUCKET)) > 0 && g.tasks.stream().noneMatch(t -> t instanceof Task.Eat)) {
             g.tasks.addFirst(new Task.Eat(Items.MILK_BUCKET)); ClaudeMod.LOGGER.info("[Claude food] what the {} he ate put on him is on him (health {}): milk for it (ClaudeLife.eatIfHungry)", Crafting.name(hn), (int) g.getHealth()); return; } } // (an effect a food gave him: milk clears it, as a player drinks it)
         int food = g.getFoodData().getFoodLevel();

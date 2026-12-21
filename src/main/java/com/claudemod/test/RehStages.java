@@ -37,6 +37,8 @@ final class RehStages {
             case 2791: return st2791(stage, t, c, h, level, mock);
             case 2792: return st2792(stage, t, c, h, level, mock);
             case 2826: case 2827: return st2826(stage, t, c, h, level, mock);
+            case 2828: return st2828(stage, t, c, h, level, mock);
+            case 2829: return st2829(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -1167,4 +1169,72 @@ final class RehStages {
         pass(stage, t, said); return true;
     }
     private static float s2826Low = 99; private static String s2826Plan = ""; private static final java.util.Map<java.util.UUID, Object[]> s2826Drops = new java.util.HashMap<>(); private static final java.util.Set<net.minecraft.world.item.Item> s2826Burnt = new java.util.HashSet<>(); private static int s2826Built = -1, s2826Ask = -1, s2826Got = -1, s2826Near = -1; private static String s2826Said = ""; private static net.minecraft.world.entity.monster.piglin.Piglin s2826P;
+
+    /**
+     * Stage 2828 (Day to Day 12-21, rehearsal s1-944e0434-1 on 944e0434, 04:50:25-04:51:25): both piles in hand, a piglin by pile C holding its
+     * furnace, his junk (bone, planks) on the ground under it; "his furnace on a Piglin ~0 s ... the ground first", "his drops at 81, 40, 43:
+     * worth 0 against risk 1 (1 mob(s), day, a weapon on him): waiting", "waiting: 1 mob(s) still standing over my things" 11 times in 100 s.
+     * Him by his junk, a piglin holding his furnace over it: recover_drops lets the junk go, no wait, and asked again it doesn't wait either.
+     */
+    private static boolean st2828(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(59400, 70, 59400), pp = o.offset(4, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); if (s2828P != null) s2828P.discard(); s2828P = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5 || t[0] % 100 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] < 10) return true;
+        if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(16, 4, 8))) level.setBlock(q, (q.getY() == o.getY() - 1 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); level.setDayTime(6000);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(24), e -> !(e instanceof ServerPlayer) && e != c)) e.discard();
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COOKED_PORKCHOP, 8));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null;
+            var fu = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.FURNACE));
+            var bone = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 0.5, pp.getY(), pp.getZ() + 1.5, new ItemStack(Items.BONE, 2)); bone.setDeltaMovement(0, 0, 0); level.addFreshEntity(bone);
+            var pl = new net.minecraft.world.entity.item.ItemEntity(level, pp.getX() + 1.5, pp.getY(), pp.getZ() + 0.5, new ItemStack(Items.CRIMSON_PLANKS)); pl.setDeltaMovement(0, 0, 0); level.addFreshEntity(pl);
+            com.claudemod.entity.life.DeathLog.died(c, level, pp, java.util.List.of(fu, bone, pl)); var dl = com.claudemod.entity.life.DeathLog.of(c); var d = dl.get(dl.size() - 1);
+            var pg = net.minecraft.world.entity.EntityType.PIGLIN.create(level); pg.moveTo(pp.getX() + 0.5, pp.getY(), pp.getZ() - 0.5, 0, 0); pg.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.FURNACE)); pg.setGuaranteedDrop(net.minecraft.world.entity.EquipmentSlot.MAINHAND); pg.setImmuneToZombification(true); pg.setPersistenceRequired(); pg.setNoAi(true); level.addFreshEntity(pg); s2828P = pg;
+            d.byMob = "furnace"; d.what = "bone 2, crimson_planks"; d.holder = pg.getUUID(); d.holders.add(pg.getUUID()); d.holderAt = pg.blockPosition(); d.holderKind = "Piglin"; d.status = "collected"; /* (C collected, its furnace in a piglin's hand, his junk under it) */
+            return true; }
+        if (t[0] < 20) return true;
+        if (t[0] == 20) { s2828R1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2828W1 = c.tasks.stream().anyMatch(x -> x instanceof Task.Wait); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear();
+            s2828R2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "recover_drops", "", 1); s2828W2 = c.tasks.stream().anyMatch(x -> x instanceof Task.Wait); return true; }
+        String said = "first: \"" + s2828R1 + "\" (a wait queued " + s2828W1 + "); again: \"" + s2828R2 + "\" (a wait queued " + s2828W2 + ")";
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; if (s2828P != null) s2828P.discard(); s2828P = null; for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard();
+        com.claudemod.entity.life.DeathLog.reset(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); ClaudeBodyTest.hEnd(c, level, o); TripStages.home(c, h, level);
+        check(!String.valueOf(s2828R1).startsWith("waiting") && !s2828W1 && !String.valueOf(s2828R2).startsWith("waiting") && !s2828W2, "his junk (bone, planks, worth 0) under a piglin holding his furnace, his piles settled: recover_drops waits it out (live 04:50:25-04:51:25, 11 waits in 100 s): " + said);
+        pass(stage, t, said); return true;
+    }
+    private static String s2828R1, s2828R2; private static boolean s2828W1, s2828W2; private static net.minecraft.world.entity.monster.piglin.Piglin s2828P;
+
+    /**
+     * Stage 2829 (Day to Day 12-21, rehearsal s1-944e0434-1 on 944e0434, 05:11:03 on): respawned at night with nothing, 3 diamonds in his chest
+     * 47 off; "0 iron and 3 diamonds on hand (pocket and chests): making craft diamond_pickaxe 1 now", "diamond in his chest at 385, 69, -252
+     * (47 off): not out to it tonight", "craft diamond_pickaxe -> failed: it's night ...", round in circles, every 0.6 s: the kit rule asked again
+     * each time, the chest trip's night refusal never heard where the piece is asked. Here: at night, ungeared, 3 diamonds in his chest 47 off:
+     * the kit rule queues no piece that waits on that trip; by day it does (the trip priced, not removed).
+     */
+    private static boolean st2829(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(59800, 70, 59400), chest = o.offset(47, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.prefs.put("stay_close", "no"); com.claudemod.entity.life.DeathLog.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5 || t[0] % 100 == 0) for (int k = 0; k <= 3; k++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k * 16, 0, 0)), 2, o);
+        if (t[0] < 10) return true;
+        if (t[0] == 10) { for (int x = -6; x <= 52; x++) for (int z = -4; z <= 4; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (y < 0 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+            level.setBlock(chest, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState(), 3);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); /* (respawned with nothing, as live) */
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null;
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64))) e.discard();
+            c.myStations.clear(); c.myStations.add(chest);
+            if (level.getBlockEntity(chest) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) box.setItem(0, new ItemStack(Items.DIAMOND, 3));
+            com.claudemod.entity.life.ChestLedger.look(c, level, chest); return true; }
+        if (t[0] < 14) return true;
+        if (t[0] == 14) { level.setDayTime(18000); c.skillQueue.clear(); c.lastStep = null; com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level); s2829Night = String.valueOf(c.skillQueue);
+            c.skillQueue.clear(); c.lastStep = null; level.setDayTime(6000); com.claudemod.director.ClaudeLife.ironPiecemealNow(c, level); s2829Day = String.valueOf(c.skillQueue); c.skillQueue.clear(); return true; }
+        String said = "at night: queued " + s2829Night + "; by day: queued " + s2829Day;
+        c.myStations.clear(); level.setBlock(chest, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); ClaudeBodyTest.hEnd(c, level, o); TripStages.home(c, h, level);
+        check(s2829Day.contains("diamond_pickaxe"), "setup: by day, 3 diamonds in his chest 47 off and no pick: no diamond pickaxe asked (the rule's trip not priced as live's): " + said);
+        check(!s2829Night.contains("diamond_pickaxe"), "at night, ungeared, his diamonds in a chest 47 off: the kit rule queued the diamond pickaxe whose chest trip the night refuses (live 05:11:03, every 0.6 s): " + said);
+        pass(stage, t, said); return true;
+    }
+    private static String s2829Night = "", s2829Day = "";
 }

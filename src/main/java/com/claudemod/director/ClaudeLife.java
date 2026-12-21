@@ -1597,6 +1597,13 @@ public final class ClaudeLife {
     /** His last deaths as remembered ({game time, line}), newest first: seeds his death checklist. */
     public static java.util.List<String[]> deathKitsOf(java.util.UUID id) { var q = deathKits.get(id); return q == null ? java.util.List.of() : new java.util.ArrayList<>(q); }
 
+    /** recover_drops' guarded drops worth less than the one wait it'd take (10 s): his piles are settled for their valuables, this is junk, let go (given up, out of his pickups); null: worth a wait. Rehearsal s1-944e0434-1 04:50:25-04:51:25: "worth 0 against risk 1", bone and planks under the piglin holding C's furnace, "waiting" 11 times in 100 s; stage 2828. */
+    static String junkLetGo(ClaudeEntity g, BlockPos spot, List<net.minecraft.world.entity.item.ItemEntity> drops, int worth, int mobs) {
+        double stake = worth * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3); if (stake >= 200 / 20.0) return null;
+        for (var it : drops) g.markGift(it); String what = com.claudemod.entity.life.DeathLog.whatOf(drops);
+        ClaudeMod.LOGGER.info("[Claude life] his drops at {}: {} (~{} s to get again) under {} mob(s): not worth one wait, let go (ClaudeLife recover_drops)", spot.toShortString(), what, Math.round(stake), mobs);
+        return "done: what's left of mine at " + spot.toShortString() + " (" + what + ") isn't worth waiting out " + mobs + " mob(s) over it; leaving it";
+    }
     /** His own things lying about within r blocks (alive, not something he gave away). */
     public static List<net.minecraft.world.entity.item.ItemEntity> ownDropsNear(ClaudeEntity g, ServerLevel level, double r) {
         if (ownDrops == null || ownDrops.isEmpty()) return List.of();
@@ -4707,6 +4714,7 @@ public final class ClaudeLife {
                 boolean worthIt = !guard.isEmpty() && worth >= 20 * risk && g.getHealth() >= 8 && (properSword || (worth >= 80 && anyWeapon && !creeper)); // never empty-handed into a guarded cave, never by a creeper without a real sword (pockets empty after a respawn, he walked into 3 mobs and a creeper for a 232 pile and blew up)
                 if (!guard.isEmpty()) ClaudeMod.LOGGER.info("[Claude life] his drops at {}: worth {} against risk {} ({} mob(s){}{}, {}, {}): {}", spot.toShortString(), worth, risk, guard.size(), shooter ? ", a shooter" : "", creeper ? ", a creeper" : "", com.claudemod.director.ClaudeLife.dayHere(level) ? "day" : "night", properSword ? "a weapon on him" : "no proper weapon", worthIt ? "going in" : "waiting");
                 if (!properSword) { String arm = pileArm(g, level, spot, st, guard.size()); if (arm != null) return arm; } // back to where something killed him, with nothing to fight with: a weapon first, like a player (live 09:41-09:44 World 17: the plan's "with a sword this time" lost to this step, 50 s "waiting: nothing proper to fight with" with cobble in his chest 9 off, then in unarmed on the clock: 7 mobs, dead)
+                if (!worthIt && !guard.isEmpty()) { String jl = junkLetGo(g, spot, drops, worth, guard.size()); if (jl != null) return jl; }
                 if (!worthIt && !guard.isEmpty()) { // (worth less than its risk with a mob on it: wait, as said; one mob with a sword in hand walked him in for 10 cobble, "waiting" and "going" in the same second, live 14:16:41 11-08, review 158, stage 1048) // walking in on them with a wooden sword and no armor is how he died twice: wait them out (or get a sword first)
                     g.tasks.add(new Task.Wait(200, false));
                     g.skillQueue.addFirst(st);
@@ -11455,7 +11463,9 @@ public final class ClaudeLife {
             BlockPos at = null; int walk = 0; for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(Items.DIAMOND))) { Integer failed = g.attempts.any.get(sp.pos()); if (!com.claudemod.entity.life.BaseChoice.mayTake(g, sp.pos(), sp.item()) || failed != null && g.tickCount - failed < 20 * 300) continue; at = sp.pos(); walk = sp.dist(); break; } // (the chest fromMyChests takes them from)
             String d0 = crafts.stream().map(Skills.Step::target).filter(x -> x.startsWith("diamond_")).findFirst().orElse("diamond_pickaxe");
             if (at == null) nookSay(g, "kitNoChest", "[Claude life] " + (diaTotal - diaOn) + " diamond(s) in his chests and none of those chests his to walk to just now (theirs, or the way there failed inside 5 min): the pieces what's on him makes (ClaudeLife.kitCrafts)");
-            if (at == null || kitTripNo(g, level, d0, at, walk) != null) { kitCrafts(g, level, true); return; }
+            String night = at == null ? null : nightOutsideNo(g, level, g.blockPosition(), walk / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("night.job_s", 30)); // (the chest trip's own night judgement, as fromMyChests makes it, heard here where the pieces are asked: refused there, "craft diamond_pickaxe -> failed: it's night" every 0.6 s, this rule asking again each time, rehearsal s1-944e0434-1 05:11:03; stage 2829)
+            if (night != null) nookSay(g, "kitNight", "[Claude life] " + (diaTotal - diaOn) + " diamond(s) in his chest at " + at.toShortString() + " (" + walk + " off): the trip for them waits on the night (" + night + "): the pieces what's on him makes (ClaudeLife.kitCrafts)");
+            if (at == null || night != null || kitTripNo(g, level, d0, at, walk) != null) { kitCrafts(g, level, true); return; }
         }
         if (crafts.isEmpty()) return;
         for (int i = crafts.size() - 1; i >= 0; i--) g.skillQueue.addFirst(new Skills.Step("craft", crafts.get(i).target(), crafts.get(i).count(), "kit")); // (marked his rule's own: queued behind the step in hand, they come up wherever that ends, and the chest trip is priced again there, fromMyChests)

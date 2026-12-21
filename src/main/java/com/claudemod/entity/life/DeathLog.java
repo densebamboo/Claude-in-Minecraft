@@ -397,7 +397,7 @@ public final class DeathLog {
     /** recover_drops' last word with nothing on the ground. At his latest pile here, picked up: his things are back. Said as "it despawned or someone took it, none of it came back to my pack" 4 s after he collected all 35 stacks of it (live 06:24:09 12-12, World 19, and both rehearsals; the planner reads the line): stage 2127. */
     public static String nothingLeft(ClaudeEntity g, String dim, boolean died) {
         Death got = null; for (Death d : of(g)) if (d.dim.equals(dim) && d.at.distSqr(g.blockPosition()) <= 16 * 16) got = d; // (the latest death here)
-        if (got != null && got.status.equals("collected")) return "done: my things at " + got.at.toShortString() + " are back in my pack, nothing of them left on the ground";
+        if (got != null && got.status.equals("collected")) { boolean letGo = !g.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(got.at).inflate(16), i -> i.isAlive() && com.claudemod.director.ClaudeLife.ownDropId(i) && g.isGift(i)).isEmpty(); return "done: my things at " + got.at.toShortString() + " are back in my pack" + (letGo ? ", what's left there is junk I let go" : ", nothing of them left on the ground"); } // (junk let go isn't "nothing left", stage 2828)
         if (got != null && got.status.startsWith("taken by a mob")) return "done on the ground: " + got.byMob + " of mine went to a " + got.holderKind + " (last at " + got.holderAt.toShortString() + ", it wears or holds them now)" + (got.took.isEmpty() ? "" : "; the rest is back in my pack");
         return "done: nothing of yours left on the ground" + (died ? " where you died" : "") + ": it despawned or someone took it, none of it came back to my pack";
     }

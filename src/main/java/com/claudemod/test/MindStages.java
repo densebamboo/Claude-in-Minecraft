@@ -225,7 +225,7 @@ final class MindStages {
             int there = mock[0].getInventory().countItem(Items.COBBLESTONE); for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, mock[0].getBoundingBox().inflate(3), i -> i.getItem().is(Items.COBBLESTONE))) there += i.getItem().getCount();
             rules(); int asks = api.heard.size();
             ClaudeBodyTest.check(there == 2, "2 cobblestone wanted with them, " + there + " there; he has " + c.inventory.count(s -> s.is(Items.COBBLESTONE)));
-            ClaudeBodyTest.check(all.contains("[session]") && all.contains(who + ", who you're with, says: \"can you grab me 2 cobble from those rocks\""), "what he was told: " + all);
+            ClaudeBodyTest.check(all.contains("[session]") && all.contains(who + ", who you're with,") && all.contains(" says: \"can you grab me 2 cobble from those rocks\"") /* (between them, whom they look at: the test player faces him or not, as the stage before left it) */, "what he was told: " + all);
             ClaudeBodyTest.check(all.contains("{b1} Job 1 ") && all.contains("Got 2 cobblestone"), "the dig's end as told to him: " + all);
             ClaudeBodyTest.check(all.contains("{b2} Job 2 ") && all.contains("Gone from your pack: 2 cobblestone"), "the hand-over's end as told to him: " + all);
             ClaudeBodyTest.check(asks == 3, asks + " requests, 3 wanted (their line, look and say, the two jobs; his last word is none)");

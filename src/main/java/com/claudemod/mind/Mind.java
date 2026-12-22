@@ -199,11 +199,11 @@ public final class Mind {
     void stir() { if (resting()) aloneAt = g.tickCount - ALONE + 20 * 60; }
 
     /** Where he last saw each kind of block, by world. */
-    final Map<Object, Map<net.minecraft.world.level.block.Block, BlockPos>> kinds = new java.util.HashMap<>(); private BlockPos eyed; private Tools.Eyes eyes;
+    final Map<Object, Map<net.minecraft.world.level.block.Block, BlockPos>> kinds = new java.util.HashMap<>(); private BlockPos eyed, stood; private Tools.Eyes eyes;
     /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
     private void eyes() {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
-        if (eyes == null) { if (g.tickCount % 40 != 23 || eyed != null && eyed.closerThan(g.blockPosition(), 4)) return; eyes = new Tools.Eyes(level, g.blockPosition()); }
+        if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
         eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); }); eyes = null;

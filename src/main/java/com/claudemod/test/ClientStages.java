@@ -40,16 +40,16 @@ final class ClientStages {
         c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; }
         if (t[0] > 30 && c.lastSkillLine != null && !c.lastSkillLine.isEmpty() && !c.lastSkillLine.equals(last)) lines.add(last = c.lastSkillLine);
         return switch (stage0) { case 2889 -> st2889(stage, t, c, h, level, mock); case 2890 -> st2890(stage, t, c, h, level, mock); case 2891 -> st2891(stage, t, c, h, level, mock); case 2892 -> st2892(stage, t, c, h, level, mock);
-            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
+            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
     }
     private static BlockPos at(GameTestHelper h, int x, int y, int z) { return h.absolutePos(new BlockPos(x, y, z)); }
     private static void start(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, Item hand) { ClaudeBodyTest.hStart(c, h, level, mock, at(h, 2, 2, 8)); c.getInventory().selected = 0; if (hand != null) c.getInventory().items.set(0, new ItemStack(hand)); }
-    private static void order(ClaudeEntity c, ServerPlayer[] mock, String words, String... steps) { JsonArray a = new JsonArray(); for (int i = 0; i < steps.length; i += 2) { JsonObject o = new JsonObject(); o.addProperty("skill", steps[i]); o.addProperty("target", steps[i + 1]); o.addProperty("count", 1); o.addProperty("where", "near_you"); a.add(o); } ClaudeLife.command(c, mock[0], a, words); }
+    private static void order(ClaudeEntity c, ServerPlayer[] mock, String words, String... steps) { JsonArray a = new JsonArray(); for (int i = 0; i < steps.length; i += 2) { JsonObject o = new JsonObject(); o.addProperty("skill", steps[i]); o.addProperty("target", steps[i + 1].replaceFirst(" x\\d+$", "")); o.addProperty("count", steps[i + 1].matches(".* x\\d+") ? Integer.parseInt(steps[i + 1].replaceFirst(".* x", "")) : 1); o.addProperty("where", "near_you"); a.add(o); } ClaudeLife.command(c, mock[0], a, words); }
     private static String now(ClaudeEntity c, ServerPlayer[] mock, String send) { String r = ClaudeLife.testSkill(c, mock[0], "gui", "send " + send, 1); return r == null ? "" : r; }
     /** The order is done and settled, or its 20 s are up (his client reads the mod's own code the first time it comes up). */
     private static boolean over(int[] t, ClaudeEntity c) { boolean idle = !c.commandActive && c.skillQueue.isEmpty() && c.tasks.isEmpty() && c.currentTask == null; done = idle && t[0] > 32 ? done + 1 : 0; return done > 5 || t[0] >= 30 + 20 * 20; }
     private static String sent(String what) { return lines.stream().filter(l -> l.contains(what)).reduce("", (a, b) -> a + " | " + b); }
-    private static void end(ClaudeEntity c, ServerLevel level, GameTestHelper h) { c.closeContainer(); for (BlockPos p : BlockPos.betweenClosed(at(h, 3, 2, 6), at(h, 12, 5, 10))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3); ClaudeBodyTest.hEnd(c, level, at(h, 2, 2, 8)); }
+    private static void end(ClaudeEntity c, ServerLevel level, GameTestHelper h) { if (c.containerMenu != c.inventoryMenu) c.closeContainer(); for (BlockPos p : BlockPos.betweenClosed(at(h, 3, 2, 6), at(h, 12, 5, 10))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3); ClaudeBodyTest.hEnd(c, level, at(h, 2, 2, 8)); }
 
     /** Stage 2889: a key or the wheel with a thing in the hand. The stand-in's wand is turned by the wheel (a plain class, not a record, and no window anywhere): asked about the wand he is told he can also turn it, with the number it takes; "gui send turn 1" turns it by one and says his wand is set differently. In 20 s. */
     private static boolean st2889(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -124,13 +124,13 @@ final class ClientStages {
         return true;
     }
 
-    /** Stage 2894: REFUSED, made up. A place far out that nobody showed him, a station's id he was never sent, a turn of 5000 nobody told him: refused with why, none sent. With the wand in hand and nobody's word needed, a turn of 2 is. */
+    /** Stage 2894: REFUSED, made up. A turn of 5000 nobody told him, a place far out that nobody showed him, a station's id he was never sent, each with its own thing in his hand: refused with why, none sent; and the dial's with no dial in his reach, which no player's client standing there sends. A wheel's own small turn, 2, is sent. */
     private static boolean st2894(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 10) start(c, h, level, mock, OtherModSends.WAND.get());
         if (t[0] == 30) order(c, mock, "turn the wand", "gui", "send turn 5000");
         if (t[0] <= 30 || !over(t, c)) return true;
-        String much = sent("gui send"), place = now(c, mock, "mark 900 70 -900"), id = now(c, mock, "tune 00000000-0000-0047-0000-000000000001"); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent, two = now(c, mock, "turn 2"); var set = c.getMainHandItem().get(DataComponents.CUSTOM_MODEL_DATA); end(c, level, h);
-        check(ran == 0 && before.isEmpty(), "something made up was sent (" + ran + "): " + much + " | " + place + " | " + id);
+        var pack = c.getInventory().items; ItemStack wand = pack.get(0); String much = sent("gui send"), dial = now(c, mock, "set_dial 1 2 3 5 main_hand 1 2 3"); pack.set(0, new ItemStack(OtherModSends.CHART.get())); String place = now(c, mock, "mark 900 70 -900"); pack.set(0, new ItemStack(OtherModSends.RADIO.get())); String id = now(c, mock, "tune 00000000-0000-0047-0000-000000000001"); pack.set(0, wand); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent, two = now(c, mock, "turn 2"); var set = c.getMainHandItem().get(DataComponents.CUSTOM_MODEL_DATA); end(c, level, h);
+        check(ran == 0 && before.isEmpty(), "something made up was sent (" + ran + "): " + much + " | " + place + " | " + id + " | " + dial); check(dial.contains("failed") && dial.contains("nothing of othermod's") || dial.contains("isn't in my hand"), "the dial's message with no dial here: " + dial);
         check(much.contains("failed") && much.contains("5000") && much.contains("somebody told me"), "a number of his own: " + much); check(place.contains("failed") && place.contains("never showed it"), "a place of his own: " + place); check(id.contains("failed") && id.contains("never told of"), "an id of his own: " + id);
         check(set != null && set.value() == 2, "a small turn, which a wheel gives, wasn't sent: " + two);
         pass(stage, t, "a number, a place and an id nobody gave him refused and never sent; a wheel's own small turn sent");
@@ -155,6 +155,30 @@ final class ClientStages {
         pass(stage, t, "an operator's rule, a world setting, a gift and a jump refused, operator or not, and never offered; the window's own pick sent");
         return true;
     }
+
+    /** Stage 2911: worn slots a mod adds, by that mod's own key and window: no word of any mod in his code. A charm in his pack, tagged for the stand-in's belt: asked about it he hears the key that opens the belt; he opens it, puts the charm in, sees it there, and takes it off again. In 20 s. */
+    private static boolean st2911(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 10) { start(c, h, level, mock, OtherModSends.CHARM.get()); OtherModSends.BELTS.clear(); }
+        if (t[0] == 30) order(c, mock, "put your charm on", "look_up", "othermod:charm", "gui", "send othermod:open_belt", "look_up", "othermod:charm", "gui", "put othermod:charm 0");
+        if (t[0] <= 30 || !over(t, c)) return true;
+        String told = sent("look_up"), window = com.claudemod.director.Hands.describe(c); var belt = OtherModSends.BELTS.get(c.getUUID()); boolean on = belt != null && belt.getItem(0).is(OtherModSends.CHARM.get()); String off = ClaudeLife.testSkill(c, mock[0], "gui", "take 0", 1); boolean back = belt != null && belt.isEmpty() && c.inventory.count(x -> x.is(OtherModSends.CHARM.get())) == 1; end(c, level, h);
+        check(on, "the charm isn't on his belt: " + lines); check(told.contains("othermod:open_belt"), "asked about the charm he never hears of the key that opens the belt: " + told); check(window.contains("charm"), "the belt's window doesn't show the charm he wears: " + window); check(back, "it didn't come off again: " + off);
+        pass(stage, t, "a charm put on, seen and taken off through the mod's own key and window"); return true;
+    }
+
+    /** Stage 2912: a craft steered by a held key. The stand-in's craft goes only while its rider's client keeps saying the key is down; "send drive" with a count of 8 holds it 2 s: some 4 blocks on, then it stands, and he's still on it. In 20 s. */
+    private static boolean st2912(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos from = at(h, 3, 2, 8);
+        if (t[0] == 10) { start(c, h, level, mock, null); craft = new OtherModSends.Craft(OtherModSends.CRAFT.get(), level); craft.setNoGravity(true); craft.setPos(from.getX() + 0.5, from.getY(), from.getZ() + 0.5); level.addFreshEntity(craft); c.startRiding(craft, true); }
+        if (t[0] == 30) order(c, mock, "drive it forward for two seconds", "look_up", "othermod:craft", "gui", "send drive othermod:craft 1 x8");
+        if (t[0] <= 30 || !over(t, c)) return true;
+        if (rest++ < 20) { if (rest == 1) stood = craft.getX(); return true; } rest = 0;
+        double went = craft.getX() - from.getX() - 0.5; boolean on = c.getVehicle() == craft, still = Math.abs(craft.getX() - stood) < 0.7; String told = sent("look_up"); int ran = OtherModSends.RAN.size(); c.stopRiding(); craft.discard(); end(c, level, h);
+        check(ran == 8, "the key was said down " + ran + " times, 8 wanted: " + lines); check(went > 3 && went < 5.5 && still && on, "the craft went " + String.format("%.1f", went) + " (4 wanted), stands " + still + ", he's on it " + on + ": " + lines);
+        check(told.contains("drive (craftId: "), "asked about the craft he isn't told he can drive it: " + told);
+        pass(stage, t, "a held key's message sent 8 times over 2 s drove the craft " + String.format("%.1f", went) + " blocks, then it stood"); return true;
+    }
+    private static OtherModSends.Craft craft; private static double stood; private static int rest;
 
     /** Stage 2896: the new head does it from its own look. Told to set the dial to 90, he looks at it, hears he can also set it, and does: the dial stands at 90. In 30 s. */
     private static boolean st2896(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

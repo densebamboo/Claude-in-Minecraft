@@ -89,6 +89,36 @@ public final class OtherModSends {
         static void handle(Mark m, IPayloadContext ctx) { RAN.add("mark"); ItemStack st = ctx.player().getMainHandItem(); if (st.getItem() instanceof Chart) st.set(DataComponents.LODESTONE_TRACKER, new LodestoneTracker(Optional.of(GlobalPos.of(ctx.player().level().dimension(), m.place)), false)); }
         @Override public Type<Mark> type() { return TYPE; } }
 
+    /** Worn things, as the mods that add rings and belts do it: a window of their own that a key opens, what the cursor held kept on it. */
+    static final java.util.Map<UUID, net.minecraft.world.SimpleContainer> BELTS = new java.util.HashMap<>();
+    static final DeferredItem<Item> CHARM = OtherMod.ITEMS.registerSimpleItem("charm");
+    static final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<BeltMenu>> BELT_MENU = OtherMod.MENUS.register("belt", () -> new net.minecraft.world.inventory.MenuType<>(BeltMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    static final class BeltMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+        BeltMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(BELT_MENU.get(), id);
+            addSlot(new net.minecraft.world.inventory.Slot(BELTS.computeIfAbsent(inv.player.getUUID(), k -> new net.minecraft.world.SimpleContainer(1)), 0, 20, 20) { @Override public boolean mayPlace(ItemStack s) { return s.is(CHARM.get()); } });
+            for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, 9 + r * 9 + c, 8 + c * 18, 84 + r * 18));
+            for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, c, 8 + c * 18, 142)); }
+        @Override public ItemStack quickMoveStack(Player p, int i) { return ItemStack.EMPTY; }
+        @Override public boolean stillValid(Player p) { return true; }
+    }
+    record OpenBelt(ItemStack carried) implements CustomPacketPayload {
+        static final Type<OpenBelt> TYPE = OtherModSends.type("open_belt"); static final StreamCodec<RegistryFriendlyByteBuf, OpenBelt> CODEC = StreamCodec.composite(ItemStack.OPTIONAL_STREAM_CODEC, OpenBelt::carried, OpenBelt::new);
+        static void handle(OpenBelt m, IPayloadContext ctx) { RAN.add("open_belt"); Player p = ctx.player(); ItemStack had = p.isCreative() ? m.carried : p.containerMenu.getCarried(); p.containerMenu.setCarried(ItemStack.EMPTY); p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BeltMenu(id, inv), Component.literal("Belt"))); if (!had.isEmpty()) p.containerMenu.setCarried(had); }
+        @Override public Type<OpenBelt> type() { return TYPE; } }
+    /** A craft that goes only while its rider's client says the key is down: 0.1 a tick for the 6 ticks after each word of it. */
+    static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<Craft>> CRAFT = OtherMod.MOBS.register("craft", () -> net.minecraft.world.entity.EntityType.Builder.<Craft>of(Craft::new, net.minecraft.world.entity.MobCategory.MISC).sized(1.4f, 0.6f).build("craft"));
+    static final class Craft extends net.minecraft.world.entity.Entity { private int left, way;
+        Craft(net.minecraft.world.entity.EntityType<?> t, Level l) { super(t, l); }
+        @Override protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder b) {}
+        @Override protected void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t) {} @Override protected void addAdditionalSaveData(net.minecraft.nbt.CompoundTag t) {}
+        @Override public boolean isPickable() { return true; }
+        void drive(int keys) { left = 6; way = keys == 1 ? 1 : keys == 2 ? -1 : 0; }
+        @Override public void tick() { super.tick(); if (!level().isClientSide && left > 0) { left--; setPos(getX() + 0.1 * way, getY(), getZ()); } } }
+    record Drive(int craftId, byte keys) implements CustomPacketPayload {
+        static final Type<Drive> TYPE = OtherModSends.type("drive"); static final StreamCodec<RegistryFriendlyByteBuf, Drive> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Drive::craftId, ByteBufCodecs.BYTE, Drive::keys, Drive::new);
+        static void handle(Drive m, IPayloadContext ctx) { RAN.add("drive"); if (ctx.player().getVehicle() instanceof Craft c && c.getId() == m.craftId) c.drive(m.keys); }
+        @Override public Type<Drive> type() { return TYPE; } }
+
     // (never his to send)
     record SetRule(boolean on) implements CustomPacketPayload {
         static final Type<SetRule> TYPE = OtherModSends.type("set_rule"); static final StreamCodec<RegistryFriendlyByteBuf, SetRule> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, SetRule::on, SetRule::new);
@@ -108,7 +138,7 @@ public final class OtherModSends {
         @Override public Type<Jump> type() { return TYPE; } }
 
     static void register(PayloadRegistrar r) {
-        r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle);
+        r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {});
     }

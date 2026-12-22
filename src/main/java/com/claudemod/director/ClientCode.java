@@ -37,13 +37,13 @@ final class ClientCode {
     record Make(String desc, List<String> names) {}
     /**
      * What the code says of one message.
-     * makes: the constructors its client calls (none: nothing I can read ever sends it). hand: sent from no window (a key, the wheel, a thing held).
+     * makes: the constructors its client calls (none: nothing I can read ever sends it). hand: sent from no window with slots (a key, the wheel, a thing held, a value box). key: a key or the wheel starts it.
      * windows: the menu classes of the windows that send it. about: the mod's own classes both ends work with.
      * handled: its server's side was found. operator, sets, moves, gives: where that side, run for a survival player who is no
      * operator, stops at that question, writes a setting of the server's or the world's, puts somebody somewhere, puts a thing
      * in a pack or a hand ("" where it doesn't). lost: where the trail ended in code that couldn't be read ("" when all of it was).
      */
-    record Told(List<Make> makes, boolean hand, Set<String> windows, Set<String> about, boolean handled, String operator, String sets, String moves, String gives, String lost) {}
+    record Told(List<Make> makes, boolean hand, boolean key, Set<String> windows, Set<String> about, boolean handled, String operator, String sets, String moves, String gives, String lost) {}
 
     private static final String SCREENS = "net/minecraft/client/gui/screens/", MENUS = "net/minecraft/world/inventory/";
     /** How far into the mods' code its server's side is followed, and how many methods of it. Near: how close to where the message comes in a setting written, or code that can't be read, counts against it (12 calls down, most of a mod is reached: its config being read ends in the code that writes one). */
@@ -52,6 +52,8 @@ final class ClientCode {
     private static final class M { final C in; final String name, desc; final int access; final Set<String> calls = new LinkedHashSet<>(), types = new HashSet<>(); String[] locals;
         M(C in, String name, String desc, int access) { this.in = in; this.name = name; this.desc = desc; this.access = access; }
         boolean takes(String type) { for (Type t : Type.getArgumentTypes(desc)) if (t.getSort() == Type.OBJECT && t.getInternalName().equals(type)) return true; return false; }
+        /** One that hears a key or the wheel. */
+        boolean pressed() { for (Type t : Type.getArgumentTypes(desc)) if (t.getSort() == Type.OBJECT && t.getInternalName().contains("/client/event/InputEvent")) return true; for (String c : calls) if (c.startsWith("net/minecraft/client/KeyMapping.") && !c.contains(".<init>") || c.startsWith("com/mojang/blaze3d/platform/InputConstants.isKeyDown")) return true; return false; }
         /** One that writes or reads the message's bytes. */
         boolean bytes() { for (Type t : Type.getArgumentTypes(desc)) if (t.getSort() == Type.OBJECT && t.getInternalName().endsWith("ByteBuf")) return true; return false; }
         String at() { return in.name.substring(in.name.lastIndexOf('/') + 1) + "." + name; } }
@@ -124,7 +126,7 @@ final class ClientCode {
     }
 
     private static Told one(World w, Map<String, Set<M>> callers, String p) {
-        C msg = w.get(p); Map<String, Make> makes = new LinkedHashMap<>(); Set<String> about = new HashSet<>(), windows = new java.util.TreeSet<>(); boolean hand = false;
+        C msg = w.get(p); Map<String, Make> makes = new LinkedHashMap<>(); Set<String> about = new HashSet<>(), windows = new java.util.TreeSet<>(); boolean hand = false, key = false;
         // Who makes one: every call of its constructor that isn't its reading from bytes, followed back to the window or the key it starts from.
         Deque<Object[]> up = new ArrayDeque<>(); Set<M> seen = new HashSet<>();
         for (M init : msg.ms.values()) { if (!init.name.equals("<init>") || init.bytes()) continue;
@@ -134,7 +136,7 @@ final class ClientCode {
         while (!up.isEmpty()) { Object[] o = up.poll(); M m = (M) o[0]; int deep = (Integer) o[1];
             String menu = window(w, m.in.name); if (menu == null) for (String n : nest(m.in.name)) if (w.line(n).stream().anyMatch(x -> x.startsWith(MENUS) && x.endsWith("Menu"))) { menu = n; break; } // (the window's menu itself, on its client's side)
             if (menu != null) { windows.add(menu); continue; }
-            touched(about, m); Set<M> from = callers.getOrDefault(m.in.name + "." + m.name + m.desc, Set.of());
+            key |= m.pressed(); touched(about, m); Set<M> from = callers.getOrDefault(m.in.name + "." + m.name + m.desc, Set.of());
             if (from.isEmpty() && !m.name.equals("<init>")) { from = new LinkedHashSet<>(); for (M i : m.in.ms.values()) if (i.name.equals("<init>")) from.addAll(callers.getOrDefault(m.in.name + "." + i.name + i.desc, Set.of())); } // (a button's own click: whoever puts the button up)
             boolean more = false; if (deep < DEEP) for (M f : from) if (f.in != msg || !f.bytes()) { more = true; if (seen.add(f)) up.add(new Object[] {f, deep + 1}); }
             if (!more) hand = true; }
@@ -149,7 +151,7 @@ final class ClientCode {
             for (String raw : run == null ? m.calls : run.calls) { String call = raw.startsWith("ref:") ? raw.substring(4) : raw; int d = call.indexOf('.'); String owner = call.substring(0, d), sig = call.substring(d + 1), n = sig.substring(0, sig.indexOf('('));
                 if (sets.isEmpty() && deep <= NEAR && sets(owner, n)) sets = n + " in " + m.at();
                 if (moves.isEmpty() && moves(n) && w.line(owner).stream().anyMatch(x -> x.startsWith("net/minecraft/world/entity/") || x.startsWith("net/minecraft/server/"))) moves = n + " in " + m.at();
-                if (gives.isEmpty() && gives(owner, n)) gives = n + " in " + m.at();
+                if (gives.isEmpty() && gives(owner, n) && !(n.equals("setCarried") && keepsCursor(run == null ? m.calls : run.calls))) gives = n + " in " + m.at();
                 if (game(owner) || n.equals("<clinit>")) continue;
                 M to = w.find(line.contains(owner) ? p : owner, sig);
                 if (to == null) { if (lost.isEmpty() && deep <= NEAR && does(n) && w.line(owner).stream().noneMatch(x -> game(x) && !x.equals("java/lang/Object"))) lost = owner.substring(owner.lastIndexOf('/') + 1) + "." + n + " from " + m.at(); continue; } // (what it inherits from the game is the game's own)
@@ -160,7 +162,7 @@ final class ClientCode {
                 while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null ? null : kc.ms.get(sig); if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; if (met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
                 for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
                 if (!any && !to.in.mixin && lost.isEmpty() && deep <= NEAR && does(n)) lost = to.at() + ", which nothing here says how it's done"; } }
-        return new Told(List.copyOf(makes.values()), hand, windows, about, handled, operator, sets, moves, gives, lost);
+        return new Told(List.copyOf(makes.values()), hand, key, windows, about, handled, operator, sets, moves, gives, lost);
     }
 
     /** One method as it runs for a survival player who is no operator, every such question answered no. asked: the question it puts ("" for none); did: it still does something after that no; yes: it can still answer yes itself. */
@@ -214,7 +216,7 @@ final class ClientCode {
     /** Writes a setting of the server's or the world's, or runs a command. */
     private static boolean sets(String owner, String n) {
         return switch (n) {
-            case "performPrefixedCommand", "performCommand", "setGameMode", "setDifficulty", "setDefaultGameType" -> owner.startsWith("net/minecraft/");
+            case "performPrefixedCommand", "performCommand", "setGameMode", "setDifficulty", "setDefaultGameType", "setDayTime", "setWeatherParameters", "setDefaultSpawnPos" -> owner.startsWith("net/minecraft/");
             case "set", "save", "correct" -> owner.contains("ModConfigSpec") || owner.contains("neoforged/fml/config/") || owner.contains("GameRules$");
             default -> false; };
     }
@@ -222,6 +224,8 @@ final class ClientCode {
     private static boolean moves(String n) {
         return switch (n) { case "teleportTo", "teleportToWithTicket", "randomTeleport", "changeDimension", "teleportRelative", "absMoveTo", "moveTo", "dismountTo", "teleport" -> true; default -> false; };
     }
+    /** One window for another with what the cursor held put back on it (a tab of the inventory a mod adds): no gift. */
+    private static boolean keepsCursor(Collection<String> calls) { boolean had = false, opens = false; for (String c : calls) { had |= c.contains(".getCarried()"); opens |= c.contains(".openMenu(") || c.contains(".doCloseContainer()") || c.contains(".closeContainer()"); } return had && opens; }
     /** Puts a thing in somebody's pack or hand, or on the ground. */
     private static boolean gives(String owner, String n) {
         return switch (n) {

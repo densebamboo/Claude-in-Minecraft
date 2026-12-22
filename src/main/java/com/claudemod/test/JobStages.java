@@ -47,6 +47,7 @@ final class JobStages {
             case 2935 -> st2935(stage, t, c, h, level, mock);
             case 2693 -> st2693(stage, t, c, h, level, mock);
             case 2695 -> st2695(stage, t, c, h, level, mock);
+            case 2699 -> st2699(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -337,6 +338,22 @@ final class JobStages {
         else { String e = end(all, "c1"); if (e.contains("Job ") && Job.on(c) == null) { MindStages.rules();
             ClaudeBodyTest.check(!e.contains("something is in the way") && c.blockPosition().closerThan(far, 2) && e.contains("On the way you broke through blocks that are " + who + "'s: "), "with their word: he's at " + xyz(c.blockPosition()) + ", told as: " + e); clear(level, o); MindStages.done(stage, t, c, level, o, "their wall in the way: asked first, only their own line opens it; " + end(all, "a1")); return true; } }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 90, "not done in 90 s, at step " + phaseAt + "; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
+    }
+
+    /** Stage 2699 (BUGS G5, 02:27:26 12-22: "wanna continue that", his mind called strip_mine, "kit first (missing 29 coal)", 101 s at a tree till they told him to stop): short of coal, a tree six blocks off. He digs, the tree stands, and he hears what he set out short of as he starts. */
+    private static boolean st2699(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58350, c, h, level, mock), tree = o.offset(6, 0, 0);
+        if (t[0] == 12) { for (int y = 0; y < 5; y++) level.setBlock(tree.above(y), Blocks.OAK_LOG.defaultBlockState(), 3); for (BlockPos q : BlockPos.betweenClosed(tree.offset(-1, 4, -1), tree.offset(1, 5, 1))) if (level.getBlockState(q).isAir()) level.setBlock(q, Blocks.OAK_LEAVES.defaultBlockState().setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 3);
+            c.getInventory().clearContent(); for (ItemStack i : new ItemStack[] {new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_AXE), new ItemStack(Items.STONE_SWORD), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COAL, 3), new ItemStack(Items.TORCH, 9), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.COBBLESTONE, 16)}) c.getInventory().add(i); }
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("continue that") ? MindStages.call("a1", "skill", "\"name\":\"strip_mine\",\"target\":\"iron\"") : said.contains("that's enough") ? MindStages.call("b1", "stop", "") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "wanna continue that", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); int logs = 0, dug = 0; for (int y = 0; y < 5; y++) if (level.getBlockState(tree.above(y)).is(Blocks.OAK_LOG)) logs++;
+        ClaudeBodyTest.check(logs == 5, "asked to mine, he's at the tree (" + (5 - logs) + " logs down, " + (t[0] - 40) / 20 + " s on); " + c.currentTask + " " + c.tasks + " " + c.skillQueue + "; told: " + all);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -3, -16), o.offset(16, -1, 16))) if (level.getBlockState(q).isAir()) dug++;
+        if (phaseAt < 0 && dug >= 2) { phaseAt = t[0]; ClaudeBodyTest.check(all.contains("[body] You start on strip_mine with what's on you: ") && all.contains("Short of what your body packs for a trip like that: ") && all.contains(" coal"), "digging, and nothing said of what he's short of: " + all); ChatListener.respond(mock[0], "that's enough", false); }
+        if (all.contains("{b1}") && Job.on(c) == null) { MindStages.rules(); ClaudeBodyTest.check(MindStages.api.heard.stream().allMatch(x -> x.indexOf("[body] You start on") == x.lastIndexOf("[body] You start on")), "told more than once: " + all); /* (each request says again what he hasn't answered) */
+            for (BlockPos q : BlockPos.betweenClosed(tree.offset(-1, 0, -1), tree.offset(1, 5, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); MindStages.done(stage, t, c, level, o, "asked to mine, he mined, " + (phaseAt - 40) / 20 + " s on, short of coal and told so"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 30 || phaseAt > 0 && t[0] < phaseAt + 200, "nothing dug in 30 s; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + "; told: " + all); return true;
     }
 
     /** Stage 2938: done is what is so in the world. One of two digs can't be (bedrock): not done, and which still stands. A block put down: done. A turn on the spot: it can't be told. */

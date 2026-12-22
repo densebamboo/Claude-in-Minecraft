@@ -5319,6 +5319,7 @@ public final class ClaudeLife {
      * Logs: 1 for the table he carries, ~6 to burn into charcoal + fuel for 16 torches (if no coal/torches), 2 for sticks.
      */
     private static String packForTrip(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        if (com.claudemod.mind.Mind.on(g)) return null; // (what's on him he hears as he starts: gearFirst)
         // no "packed a moment ago" pass: the trip begins only with everything on him at once (the user: he ticked wood off, crafted with it, and went down 28 logs short)
         int cobble = g.inventory.count(s -> s.is(ItemTags.STONE_TOOL_MATERIALS));
         int stonePicks = g.inventory.count(s -> s.is(Items.STONE_PICKAXE) || s.is(Items.IRON_PICKAXE) || s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE));
@@ -5380,6 +5381,7 @@ public final class ClaudeLife {
     public static String gearFirstNow(ClaudeEntity g, ServerLevel level, Skills.Step st, boolean full) { return gearFirst(g, level, st, full); } // (tests)
 
     private static String stockUpWood(ClaudeEntity g, ServerPlayer player, Skills.Step st, ServerLevel level) {
+        if (com.claudemod.mind.Mind.on(g)) return null; // (as packForTrip)
         // The mining kit, like a player packs before going down: a crafting table (a broken pick gets replaced on the spot)
         // and ~8 logs of wood (sticks, torches' charcoal, furnace fuel).
         int wood = g.inventory.count(s -> s.is(ItemTags.LOGS)) * 4 + g.inventory.count(s -> s.is(ItemTags.PLANKS))
@@ -9201,6 +9203,7 @@ public final class ClaudeLife {
         ensureTorches(g, level, want);                                 // 1. craft them from coal/charcoal + sticks he has
         if (torchPrepOn == null) torchPrepOn = new java.util.HashSet<>();
         if (g.inventory.count(t -> t.is(Items.TORCH)) >= want / 2) { torchPrepOn.remove(g.getUUID()); if (torchPrepFail != null) torchPrepFail.remove(g.getUUID()); return null; }
+        if (com.claudemod.mind.Mind.on(g)) { com.claudemod.mind.Question.asIs(g, st.skill(), "That's little light for a dig, and what's on you makes no more of it."); return null; }
         String failed = torchPrepFail == null ? null : torchPrepFail.get(g.getUUID());
         if (failed != null && torchFuel(g) != torchPrepFuel.getOrDefault(g.getUUID(), -1)) { torchPrepFail.remove(g.getUUID()); failed = null; } // (more to burn on him since, or less: the prep gets another go)
         if (failed != null) { // the prep failed and nothing's changed: never a dig into the dark (that was "tried 2 minutes ago: dig on and grab coal on the way"); coal in sight is the one way on
@@ -11401,6 +11404,7 @@ public final class ClaudeLife {
     private static String runPrep(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn) {
         var kit = com.claudemod.entity.life.Decide.runKit(g, level, dn); // (the run's own needs, priced: Decide.runKit; was a sword, a pick, 4 meals and 32 blocks, else the full iron kit, which was in the pile, World 17 20:41)
         ClaudeMod.LOGGER.info("[Claude decide] {} (Decide.runKit)", kit.why());
+        if (com.claudemod.mind.Mind.on(g)) { if (!kit.first().isEmpty()) com.claudemod.mind.Question.asIs(g, "recover_drops", "By your body's sums this is worth doing before the run back: " + String.join(", then ", stepNames(kit.first())) + " (" + kit.why() + ")."); return null; }
         Integer tried = g.attempts.counters.get("recoverGear"); int nowT = g.getServer() == null ? g.tickCount : g.getServer().getTickCount();
         boolean asked = !kit.first().isEmpty() && tried != null && nowT - tried <= 20 * 600 && nowT >= tried && recoverGearFor(g, dn);
         var ask = asked ? runRest(g, kit.first()) : kit.first();
@@ -11482,6 +11486,7 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] up out of the ground at {} on the run to his pile: {} ({} task(s) set aside) (ClaudeLife.runNeedsUpTop)", g.blockPosition().toShortString(), r, n);
     }
     private static String gearFirst(ClaudeEntity g, ServerLevel level, Skills.Step st, boolean full) {
+        if (com.claudemod.mind.Mind.on(g)) { var lacks = Kit.missing(g, full); if (!lacks.isEmpty()) com.claudemod.mind.Question.asIs(g, st.skill(), "Short of what your body packs for a trip like that: " + Kit.describe(lacks) + "."); return null; } // (his call is started as he made it; the errands below are the old head's)
         boolean hurt = g.getHealth() <= 8 && g.getFoodData().getFoodLevel() < 18 && foodToEat(g, true) == null && Kit.food(g) == 0
                 && g.skillQueue.stream().noneMatch(s -> s.skill().equals("obtain") && s.target().startsWith("cooked")); // health only comes back with food: that trip comes first, whatever was planned
         if (st.skill().equals("enter_portal") && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) { var dn0 = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath()); // the run's needs again, as he is now at the portal: planned 10 min before at full health, he went in at 12 with no meal (live 03:36-03:46 12-06; stage 1928)

@@ -33,7 +33,7 @@ public final class Job {
 
     /** What of somebody's his body broke in it (Broken). */ final Map<net.minecraft.core.GlobalPos, Broken.Hole> broke = new LinkedHashMap<>(); private ClaudeEntity me;
     /** Every cell his hand changed while it ran, with what stood there first. */ final Map<net.minecraft.core.GlobalPos, net.minecraft.world.level.block.state.BlockState> world = new LinkedHashMap<>();
-    /** The call itself; what of somebody's stands in its way and stopped it (Question), with whose; and the ones he has said yes to. */ com.google.gson.JsonObject call; final Map<net.minecraft.core.GlobalPos, String> open = new LinkedHashMap<>(); final java.util.Set<net.minecraft.core.GlobalPos> yes = new java.util.HashSet<>();
+    /** The call itself; what of somebody's stands in its way and stopped it (Question), with whose; and the ones he has said yes to. */ com.google.gson.JsonObject call; final Map<net.minecraft.core.GlobalPos, String> open = new LinkedHashMap<>(); final java.util.Set<net.minecraft.core.GlobalPos> yes = new java.util.HashSet<>(); /** He has heard what he sets out short of. */ boolean asIs;
     /** What was asked, to be looked at when it ends (null: no call of his mind's), and whether it was so (null: can't be told). */ Asked.Check ask; private Boolean so;
 
     private static final String SAME = "Your pack is as it was.";

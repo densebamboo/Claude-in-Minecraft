@@ -2,6 +2,7 @@ package com.claudemod.mind;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.director.ClaudeLife;
+import com.claudemod.director.Kit;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Clocks;
 import com.claudemod.entity.life.Consent;
@@ -16,7 +17,9 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -54,6 +57,17 @@ public final class Question {
 
     /** Before his hands are judged free (ClaudeLife.mindTick): what the queue held back stops the job, and the question is its end. The whole way was queued by now, so it is asked about once, all of it. */
     public static void tick(ClaudeEntity g) { Job j = Job.on(g); if (j == null || j.open.isEmpty() || !j.cut.isEmpty()) return; j.cut = text(g, j); ClaudeLife.interrupt(g, "his mind is asked", false); }
+
+    /**
+     * A trip his mind called for starts with what's on him: what his body would have fetched first is told as it starts, once a job, and not again for the same shortfall within
+     * two minutes (he went on knowing it). BUGS G5, 02:27:26 12-22: "wanna continue that", strip_mine, and 101 s at a tree for 29 coal. Asked where the errand is thought up,
+     * not at the queue: there it looks like any of a job's own steps (the pickaxe an ore takes is one).
+     */
+    public static void asIs(ClaudeEntity g, String skill, String fact) {
+        Job j = Job.on(g); if (j == null || j.asIs) return; j.asIs = true; if (Mind.of(g).warned("as is " + fact)) return;
+        int torches = g.inventory.count(x -> x.is(Items.TORCH)), coal = g.inventory.count(x -> x.is(Items.COAL) || x.is(Items.CHARCOAL)), logs = g.inventory.count(x -> x.is(ItemTags.LOGS));
+        Mind.of(g).event("[body] You start on " + skill + " with what's on you: " + torches + " torches, " + coal + " coal or charcoal, " + logs + " logs, " + Kit.food(g) + " meals. " + fact + " Nobody fetches that first unless you call for it: go on, or `stop` and get it.", true);
+    }
 
     static String text(ClaudeEntity g, Job j) {
         ServerLevel level = (ServerLevel) g.level(); Map<String, List<String>> by = new LinkedHashMap<>(); List<String> stays = new ArrayList<>(); double dig = 0; boolean way = true;

@@ -7315,6 +7315,8 @@ public class WorkGoal extends Goal {
     /** What those hits on them cost over so many seconds, each priced as one on him, their health full less the blows he saw or heard land (their own he can't see); 0 with nobody on them. */
     private double onThemS(double secs) { double[] d = onThem(); return d[2] == 0 ? 0 : com.claudemod.entity.life.Decide.hpS(g, Math.max(1, g.owner().getMaxHealth() - com.claudemod.entity.life.News.taken(g)), 0, onThemHp(secs), d[1], Integer.MAX_VALUE); }
     private java.util.UUID ownFoe; // the one his own self-defence has him on, no job's and nobody's order
+    /** Who his own self-defence has him at now, in hand or queued; null: nobody. */
+    public net.minecraft.world.entity.LivingEntity ownFight() { return ownFoe != null && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(g.currentTask), g.tasks.stream()).anyMatch(x -> x instanceof Task.Attack a && ownFoe.equals(a.target())) ? fightOn(ownFoe) : null; }
     private String weighed = ""; private int weighedTick;
     /** The live mob of a fight, no prey of a hunt; null when there is none. */
     private net.minecraft.world.entity.LivingEntity fightOn(java.util.UUID id) { return ((ServerLevel) g.level()).getEntity(id) instanceof net.minecraft.world.entity.LivingEntity l && l.isAlive() && !(l instanceof net.minecraft.world.entity.animal.Animal) && !(l instanceof net.minecraft.world.entity.animal.AbstractFish) ? l : null; }

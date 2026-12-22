@@ -233,7 +233,8 @@ public final class Mind {
 
     private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
     /** A call of his has come in. */
-    void came(Call c) { c.at = g.tickCount; if (!c.name.equals("wait")) spoke = g.getServer().getTickCount(); }
+    void came(Call c) { c.at = g.tickCount; if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
+    private int ownFrom = -1, ownLast; private boolean ownSaid; // (a fight of his body's own: since when, counted from his last call; last seen on; told)
     /**
      * His things lie where he died and their clock runs (DeathLog.tick, every 5 s). He hears it once, whatever he's at, and going back is his call. Not a word or a call from him in the 20 s
      * after, and nothing for his hands to do: then his body goes, once, if by its own sums that's worth it.
@@ -363,6 +364,8 @@ public final class Mind {
             if (over) hurtAt = -1; }
         int in = g.reflexCover(); boolean back = g.currentTask instanceof Task.Flee; String job = hands == null ? "" : " Your job waits for it."; // (a reflex took his hands: he hears it as it starts, and what set it off)
         if ((in != 0 && in != coverSaid && in != inSaid || back) && t - reflexAt > 300) { reflexAt = t; if (in != 0) coverSaid = in; event("[body] A reflex has your body: it's " + (in != 0 ? "walling you in" : "backing off") + Tools.after(g) + "." + job + " " + Tools.you(g), true); }
+        var own = g.work.ownFight(); if (own != null) { ownLast = t; if (ownFrom < 0) ownFrom = t; } else if (t - ownLast > 100) { ownFrom = -1; ownSaid = false; } // (fighting is a reflex as those two: his calls hung 127 s behind one, 20 -> 10 health, the dragon run of 12-22, 10:39:21; one that's over in a few seconds is no news; stage 3050)
+        if (own != null && !ownSaid && t - ownFrom >= 100) { ownSaid = true; event("[body] A reflex has your body: it's fighting a " + own.getType().getDescription().getString().toLowerCase(Locale.ROOT) + " " + (int) own.distanceTo(g) + " off." + job + " " + Tools.you(g), true); }
         if (in != 0 && in != inSaid && now > 8 && g.holdingCover()) { inSaid = in; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + "." + job + " When to come out is your call: `stop` with only \"cover\". Else your body comes out by itself once nothing is after you and you've healed. " + Tools.you(g), true); }
         if (g.holdingCover()) { inAt = t; String dry = drySaid ? null : dry(); if (dry != null) { drySaid = true; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + ", and you don't heal in there: " + dry + "." + (gap(g).isEmpty() ? "" : " It's" + gap(g) + ".") + " " + Tools.you(g), true); } }
         else if (t - inAt > 200) drySaid = false;

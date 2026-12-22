@@ -27,6 +27,7 @@ final class BlazeHoldStages {
             case 3049: return st3049(stage, t, c, h, level, mock);
             case 3051: return st3051(stage, t, c, h, level, mock);
             case 3054: return st3054(stage, t, c, h, level, mock);
+            case 3050: return st3050(stage, t, c, h, level, mock);
             case 3066: return st3066(stage, t, c, h, level, mock);
             case 3059: return st3059(stage, t, c, h, level, mock);
             case 3058: return st3058(stage, t, c, h, level, mock);
@@ -591,5 +592,31 @@ final class BlazeHoldStages {
         int got = c.inventory.count(x -> x.is(Items.BLAZE_ROD)); boolean word = all.contains("outside it"); String end = "5 s on " + got + " rod(s) on him, his walls open for " + s3066Open + " tick(s), " + (word ? "told of a rod outside" : "no word of one outside") + ", doing " + c.currentTask;
         c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.FortressFight.reset(c);
         check(got == 1 && s3066Open == 0 && !word, "a rod in the window of his pocket, in his reach: " + end); MindStages.rules(); MindStages.done(stage, t, c, level, o, "a rod in his pocket's window: " + end); return true;
+    }
+
+    private static int s3050T, s3050On;
+    /**
+     * Stage 3050 (dragon run 10:39:21-10:41:29 12-22): he called `eat`, `take` and `look at me` together with blazes about; the salmon was down in 7 s, his body went on fighting them of its own accord inside that job, and for 127 s, 20 -> 10 health, none of
+     * the three came back: nothing told him, his mind could decide nothing. A fight of his body's own is a reflex like the walls and the run, and those he hears of. First a husk with 4 health on him: dead in a second or two, no word of it. Then he eats and looks
+     * with a blaze hovering out of his reach that keeps hitting him: within 10 s of that fight he knows of it and his calls are back.
+     */
+    static boolean st3050(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60450, c, h, level, mock);
+        if (t[0] == 1) { s3050T = -1; s3050On = 0; com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] == 12) { var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("a bite") ? MindStages.call("a1", "skill", "\"name\":\"eat\",\"for\":\"me\"") + "," + MindStages.call("a2", "look", "\"at\":\"me\"") : "");
+        if (t[0] == 25) { var z = EntityType.HUSK.create(level); z.moveTo(o.getX() + 2.5, o.getY(), o.getZ() + 0.5, 90, 0); z.setHealth(4); z.setPersistenceRequired(); level.addFreshEntity(z); MindStages.foes.add(z); com.claudemod.entity.life.Perception.noteSeenTest(c, z); c.hurt(level.damageSources().mobAttack(z), 1); }
+        if (t[0] < 160) return true; String all = MindStages.api.all();
+        if (t[0] == 160) { check(!MindStages.foes.get(0).isAlive(), "setup: the husk with 4 health still up after 7 s, doing " + c.currentTask); check(!all.contains("A reflex has"), "a husk dead in a blow or two is no news: " + all); MindStages.foes.clear();
+            c.getFoodData().setFoodLevel(10); c.getFoodData().setSaturation(0); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 1)); com.claudemod.llm.ChatListener.respond(mock[0], "have a bite and look at yourself", false); return true; }
+        if (s3050T < 0) { check(t[0] < 160 + 20 * 10, "setup: no job after 10 s: " + all); if (c.jobs.isEmpty()) return true;
+            var b = EntityType.BLAZE.create(level); b.moveTo(o.getX() + 9.5, o.getY(), o.getZ() + 0.5, 90, 0); b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000); b.setHealth(1000); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); level.addFreshEntity(b); MindStages.foes.add(b); com.claudemod.entity.life.Perception.noteSeenTest(c, b); s3050T = t[0]; }
+        var b = (net.minecraft.world.entity.LivingEntity) MindStages.foes.get(0); int n = t[0] - s3050T; if (n % 40 == 0) { c.setHealth(20); c.invulnerableTime = 0; c.hurt(level.damageSources().mobAttack(b), 1); }
+        if (c.currentTask instanceof Task.Attack a && a.target().equals(b.getUUID())) s3050On++;
+        String told = all.substring(all.indexOf("have a bite")); boolean back = told.contains("{a2"), knows = told.contains("A reflex has your body: it's fighting a blaze "); if ((!back || !knows) && n < 20 * 15) return true;
+        String end = String.format("%.1f s on, %.1f s of them at the blaze, food %d, doing %s", n / 20.0, s3050On / 20.0, c.getFoodData().getFoodLevel(), c.currentTask);
+        MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+        check(s3050On > (back && knows ? 60 : 200), "setup: hardly at the blaze: " + end); check(back && knows, "his body at a blaze of its own accord, his `look` " + (back ? "answered" : "still open") + (knows ? "" : ", not a word that it fights") + ": " + end + "; told: " + told);
+        MindStages.rules(); MindStages.done(stage, t, c, level, o, "his body's own fight told as it went on, his calls back: " + end); return true;
     }
 }

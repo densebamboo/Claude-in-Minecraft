@@ -46,9 +46,11 @@ displayName="${mod_name}" #mandatory
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
-Gaetano Horror -- an AI-driven dweller mod. Gaetano stalks the player, whispers
-in chat, and acts on the world through a scripted core combined with an LLM
-director powered by Groq.
+Claude plays Minecraft with you. He joins the world as a player of his own, with a
+player's body, senses and limits: he mines, builds, crafts, fights, eats and sleeps
+like anyone else. Talk to him in chat and he works out what to do and does it.
+His thinking comes from Anthropic's Claude models and needs your own API key, set in
+the mod's config; model calls are billed to that key.
 '''
 
 # The [[mixins]] block allows you to declare your mixin config to FML so that it gets loaded.

@@ -192,6 +192,11 @@ publishing {
     }
 }
 
+// The stages and what only they use stay out of the jar people install (half its size); the test server runs from the classes, so it still finds them.
+tasks.named('jar', Jar) {
+    exclude 'com/claudemod/test/**', 'claude_testterrain/**', 'assets/othermod/**', 'data/othermod/**'
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }

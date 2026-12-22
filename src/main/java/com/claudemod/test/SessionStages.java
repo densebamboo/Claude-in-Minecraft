@@ -26,14 +26,14 @@ import net.minecraft.server.level.ServerPlayer;
  * is told nobody is there, and the next session hears all of it. Then to the API and back, with no restart. It runs at the game's own pace: the door knows seconds, not ticks.
  */
 final class SessionStages {
-    private static Seat one, two; private static int step, at; private static long last; private static CompletableFuture<String> next, call, more; private static String[] was;
+    private static Seat one, two; private static int step, at; private static long last; private static CompletableFuture<String> next, call, more; private static String[] was; private static java.util.List<ServerPlayer> out = java.util.List.of();
     private static final StringBuilder api = new StringBuilder();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { return st2958(stage, t, c, h, level, mock); }
         catch (AssertionError | RuntimeException e) { end(c); throw e instanceof AssertionError a ? a : new AssertionError(e.toString(), e); }
     }
-    private static void end(ClaudeEntity c) { Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; if (one != null) one.live = false; if (two != null) two.live = false; one = two = null; if (was != null) { Config.HEAD.set(was[0]); Config.MIND.set(was[1]); Config.MIND_LISTEN.set(was[2]); was = null; } }
+    private static void end(ClaudeEntity c) { Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; if (one != null) one.live = false; if (two != null) two.live = false; one = two = null; for (ServerPlayer p : out) AloneStages.listed(p.serverLevel(), p, true); out = java.util.List.of(); if (was != null) { Config.HEAD.set(was[0]); Config.MIND.set(was[1]); Config.MIND_LISTEN.set(was[2]); was = null; } }
 
     private static boolean st2958(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime();
@@ -77,7 +77,13 @@ final class SessionStages {
                 Mind.testHead = null; two.live = false; step(9); }
             case 9 -> { if (!Files.exists(file()) || at < 5) return true; if (at < 100) { at = 100; two.find(); ClaudeBodyTest.check(two.post("/start", "").join().startsWith("200"), "the seat was refused after the door opened again"); two.live = true; two.beat(); next = two.next(); ChatListener.respond(mock[0], "and now?", false); } if (!next.isDone()) return true; // (and back to the session that was there)
                 String n = next.join(); ClaudeBodyTest.check(n.contains("You've just come into this body. You're in the game") && n.indexOf("[session]") == n.lastIndexOf("[session]") && n.contains("and now?"), "back with the session, it was told: " + n);
-                end(c); ClaudeBodyTest.check(!Files.exists(file()), "the door stays open after him"); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "a session played him: their words reached him mid-walk and he turned round; it died on a job and the next one heard how it went; to the API and back"); }
+                next = two.next(); out = level.getServer().getPlayerList().getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).toList(); for (ServerPlayer p : out) AloneStages.listed(level, p, false); step(10); }
+            // (rr-audit 12-22 03:26: nobody on, he rests, and the line from his builder before a restart lay there unread)
+            case 10 -> { if (at < 30) return true; if (at == 30) { ClaudeBodyTest.check(show(next).contains("Nobody else is on now"), "everybody left, and he heard: " + show(next)); next = two.next(); c.tickCount += 20 * 300; } if (at == 100) { ClaudeBodyTest.check(!next.isDone(), "at rest, and woken by nothing: " + show(next)); two.post("/ask", "write down your notes"); }
+                if (at < 140) return true; ClaudeBodyTest.check(show(next).contains("[builder] write down your notes"), "at rest, two seconds after his builder's line: " + show(next)); call = two.tool("look", "{}"); two.ends(); step(11); }
+            case 11 -> { if (at == 20) { ClaudeBodyTest.check(show(call).contains("You're at"), "awake for his builder, his look came back: " + show(call)); next = two.next(); c.tickCount += 20 * 60; call = two.tool("look", "{}"); two.ends(); } // (a minute, as when he's hurt)
+                if (at < 40) return true; ClaudeBodyTest.check(show(call).contains("nobody else is on"), "a minute later he doesn't rest again: " + show(call));
+                end(c); ClaudeBodyTest.check(!Files.exists(file()), "the door stays open after him"); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "a session played him: their words reached him mid-walk and he turned round; it died on a job and the next one heard how it went; to the API and back; at rest with nobody on, his builder's line woke him for a minute"); }
             default -> { }
         }
         return true;

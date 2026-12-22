@@ -144,9 +144,11 @@ public final class Mind {
 
     /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. */
     public void leave() { close(); stop(); g.mind = null; ClaudeMod.LOGGER.info("[Claude mind] his old head has him again (Mind.leave)"); }
-    /** Nobody else is on and he has had his five minutes: he isn't asked till someone is back or something hurts him. His hands finish what they're on. */
+    /** Nobody else is on and he has had his five minutes: he isn't asked till someone is back, something hurts him or his builder has a word for him. His hands finish what they're on. */
     boolean resting() { return aloneAt >= 0 && g.tickCount - aloneAt > ALONE; }
     private static final int ALONE = 20 * 300;
+    /** Awake for a minute, if he rests. */
+    void stir() { if (resting()) aloneAt = g.tickCount - ALONE + 20 * 60; }
 
     /** Sat in his cover with nothing else left to do. */
     private boolean onlyCover() { var cover = g.coverTasks(); return g.holdingCover() && g.skillQueue.isEmpty() && g.tasks.stream().allMatch(t -> cover.stream().anyMatch(x -> x == t)); }
@@ -243,7 +245,7 @@ public final class Mind {
         if ((in != 0 && in != coverSaid && in != inSaid || back) && t - reflexAt > 300) { reflexAt = t; if (in != 0) coverSaid = in; event("[body] A reflex has your body: it's " + (in != 0 ? "walling you in" : "backing off") + Tools.after(g) + "." + job + " " + Tools.you(g), true); }
         if (in != 0 && in != inSaid && now > 8 && g.holdingCover()) { inSaid = in; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + "." + job + " When to come out is your call: `stop` with only \"cover\". Else your body comes out by itself once nothing is after you and you've healed. " + Tools.you(g), true); }
         if (in == 0 && inSaid != 0) { inSaid = 0; if (hands == null) event("[body] Your body no longer holds you in your cover. " + Tools.you(g), true); }
-        if (hurtAt == t && resting()) aloneAt = t - ALONE + 20 * 60; // (a minute to deal with it)
+        if (hurtAt == t) stir();
         if (t % 20 != 5) return;
         if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;
         else if (aloneAt < 0) { aloneAt = t; event("[session] Nobody else is on now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }

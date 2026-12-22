@@ -24,7 +24,7 @@ final class Session implements Mind.Talk {
         Door.tick(m.g.getServer()); int t = m.g.tickCount;
         if (Door.fresh()) { m.wake |= !unsure.isEmpty(); m.news.addAll(0, unsure); unsure.clear(); m.anew("You've just come into this body."); }
         if (m.owed.isEmpty() && Door.waiting()) unsure.clear();
-        for (String s : Door.asked()) m.event("[builder] " + s, true);
+        for (String s : Door.asked()) { m.stir(); m.event("[builder] " + s, true); }
         for (Door.In in; (in = Door.next()) != null; ) take(in);
         for (Call c : List.copyOf(m.owed.values())) if (c.open.cut()) { m.owed.remove(c.id); c.told = true; } // (he stopped waiting for it: its end comes as a line)
         boolean busy = m.hands != null || !m.line.isEmpty();

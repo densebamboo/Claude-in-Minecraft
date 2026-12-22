@@ -59,7 +59,7 @@ final class Tools {
             "smelt", "what you want or what you have, count: loads a furnace (makes one if needed). It cooks by itself: you hear when it's done",
             "take_from_chest", "an item, count more: out of your own chests", "store", "your valuables and spare things into your own chests",
             "sort_chests", "chests in order by kind",
-            "sleep", "to the nearest free bed you know of and into it. Works from dusk or in a thunderstorm. target another: any bed but this building's", "search_houses", "a thing by name (bed, chest): into the houses of the village you've seen, one by one, till it's in sight",
+            "sleep", "to the nearest free bed you know of and into it. Works from dusk or in a thunderstorm. target another: any bed but this building's",
             "shelter", "cover right now: a tower with a lid, or two down with a block overhead, till it's safe",
             "eat", "a meal now, cooking it first if need be", "gear_up", "the cave kit in one trip: iron armor, sword, shield, bed, food. target basic: a sword and food",
             "fish", "count: by rod at open water", "farm", "your own farm by your house: made, planted, kept", "harvest", "the ripe crops, and replant", "plant_saplings", "trees put back",
@@ -137,7 +137,7 @@ final class Tools {
             case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; m.speak(t); yield "Said."; }
             case "go" -> go(m, c);
             case "dig" -> dig(m, c);
-            case "place" -> { BlockPos p = xyz(str(in, "at")); if (p == null) yield "failed: `at` takes x y z."; yield steps(m, c, false, new Step("place_at", Job.xyz(p) + " " + str(in, "item"), 1)); }
+            case "place" -> { BlockPos p = xyz(str(in, "at")); if (p == null) yield "failed: `at` takes x y z."; yield steps(m, c, false, new Step("place_at", Job.xyz(p) + " " + held(m.g, str(in, "item")), 1)); }
             case "use" -> use(m, c);
             case "attack" -> attack(m, c);
             case "take" -> take(m, c);
@@ -157,13 +157,13 @@ final class Tools {
         ClaudeEntity g = m.g;
         if (g.isSleeping()) g.stopSleepInBed(true, true);
         if ((m.follow != null || g.holdingCover()) && !ClaudeLife.handsFree(g)) ClaudeLife.interrupt(g, "on to " + c.name, false); // (the walk along with them, the wait in his cover: his hands go to this first)
-        c.job = Job.start(g, c.name + (c.in.size() == 0 ? "" : " " + brief(c.in)), asked); c.job.price = price; g.commandActive = true; // (the body's own rules for work nobody ordered stand aside: what he decided is an order to it, whoever's idea it was)
+        c.job = Job.start(g, c.name + (c.in.size() == 0 ? "" : " " + brief(c.in)), asked); c.job.price = price; g.commandActive = true; g.lastStep = null; /* (the last job's step is none of this one's: his body put it back on, or judged this one by it) */ // (the body's own rules for work nobody ordered stand aside: what he decided is an order to it, whoever's idea it was)
         return g;
     }
     private static String brief(JsonObject in) { List<String> v = new ArrayList<>(); for (var e : in.entrySet()) if (!e.getKey().equals("permission")) v.add(e.getValue().isJsonPrimitive() ? e.getValue().getAsString() : e.getValue().toString()); String s = String.join(" ", v); return s.length() > 90 ? s.substring(0, 90) + "..." : s; }
     /** ... and it is these steps, the first one now. */
     private static String steps(Mind m, Mind.Call c, boolean asked, Step... st) {
-        ClaudeEntity g = begin(m, c, asked, 0);
+        ClaudeEntity g = begin(m, c, asked, 0); c.job.ask = Asked.of(g, st);
         for (int i = 1; i < st.length; i++) g.skillQueue.add(st[i]);
         ClaudeLife.mindStep(g, them(g), st[0]);
         return null;
@@ -208,7 +208,7 @@ final class Tools {
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)
         if (within < 0) within = solid ? 2.5 : 0.8; // (a thing to use: beside it, not in it)
         m.follow = null; double d = Math.sqrt(g.blockPosition().distSqr(at)); begin(m, c, false, Clocks.eta(g.blockPosition(), at));
-        if (Job.on(g) != null) { Job.on(g).to = at.immutable(); Job.on(g).within = within; Job.on(g).beside = solid ? Knowledge.id(there.getBlock()) : ""; }
+        if (Job.on(g) != null) { Job.on(g).ask = Asked.there(at.immutable(), within); Job.on(g).to = at.immutable(); Job.on(g).within = within; Job.on(g).beside = solid ? Knowledge.id(there.getBlock()) : ""; }
         Job.said(g, "to " + what + (what.contains(" " + at.getY() + " ") ? "" : " at " + Job.xyz(at)) + ", " + (int) d + " blocks off"); if (d > within) ClaudeLife.wayTo(g, level, at, within);
         return null;
     }
@@ -243,13 +243,13 @@ final class Tools {
     }
 
     private static String use(Mind m, Mind.Call c) {
-        ClaudeEntity g = m.g; String on = str(c.in, "on"), with = str(c.in, "with").toLowerCase(Locale.ROOT); int n = Math.max(1, num(c.in, "times", 1)); BlockPos p = xyz(on); String w = with.isEmpty() ? "" : " " + with;
+        ClaudeEntity g = m.g; String on = str(c.in, "on"), with = held(g, str(c.in, "with").toLowerCase(Locale.ROOT)); int n = Math.max(1, num(c.in, "times", 1)); BlockPos p = xyz(on); String w = with.isEmpty() ? "" : " " + with;
         if (on.isEmpty()) return with.isEmpty() ? "failed: on what, or with what?" : steps(m, c, true, new Step("use_item", with, n));
         if (c.in.has("crouch") && c.in.get("crouch").getAsBoolean()) w = " sneak" + w;
         if (on.matches("(?i)(button|trade) \\d+|close|(name|send) .+")) return steps(m, c, true, new Step("gui", on, n));
         String id = on.toLowerCase(Locale.ROOT).trim().replace(' ', '_');
         if (p == null && Knowledge.entity(id) != null && (Knowledge.block(id) == null || nearest(g, id) != null)) return steps(m, c, true, new Step("use_entity", id + w, n));
-        if (p == null && Knowledge.block(id) != null) { var s = Hands.seen(g, (ServerLevel) g.level(), Knowledge.block(id), 24, 1); if (s.isEmpty()) return "failed: no " + on + " in your sight."; p = s.get(0); }
+        if (p == null && Knowledge.block(id) != null) { List<BlockPos> s = List.of(); for (var b : Knowledge.blocksNamed(id)) if (s.isEmpty()) s = Hands.seen(g, (ServerLevel) g.level(), b, 24, 1); if (s.isEmpty()) return "failed: no " + on + " in your sight."; p = s.get(0); }
         if (p == null) return "failed: there's nothing called " + on + " in this game. Give a block's or mob's name, or x y z.";
         String owner = whose(g, p); m.window = owner == null ? "" : owner; // (looking into someone's chest is fine; taking out of it is asked about there)
         return steps(m, c, true, new Step("use_on", Job.xyz(p) + w, n));
@@ -259,11 +259,15 @@ final class Tools {
         ClaudeEntity g = m.g; String who = str(c.in, "target"); Entity e = nearest(g, who);
         if (e == null) return "failed: you neither see nor hear any " + who + " within 48.";
         String why = mayNot(m, whose(g, e), c.in, e instanceof ServerPlayer ? "that body" : "that " + Knowledge.id(e.getType())); if (why != null) return "failed: " + why;
-        begin(m, c, true, 0); Job.said(g, "after the " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off at " + Job.xyz(e.blockPosition()));
+        begin(m, c, true, 0); c.job.ask = Asked.dead(e); Job.said(g, "after the " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off at " + Job.xyz(e.blockPosition()));
         if (g.distanceTo(e) > 24) g.tasks.add(new Task.GoTo(e.blockPosition(), 8));
         g.tasks.add(new Task.Attack(e.getUUID(), 20 * 60));
         return null;
     }
+
+    /** The name of a thing for his hands: of two mods' things with one bare name, the one in his pack. */
+    private static String held(ClaudeEntity g, String name) { var all = Knowledge.itemsNamed(name); return all.size() < 2 ? name : all.stream().filter(i -> g.inventory.count(s -> s.is(i)) > 0).findFirst().map(Knowledge::id).orElse(name); }
+    private static String names(List<net.minecraft.world.item.Item> all) { return String.join(" or ", all.stream().map(Knowledge::id).toList()); }
 
     private static String take(Mind m, Mind.Call c) {
         ClaudeEntity g = m.g; String what = str(c.in, "what").toLowerCase(Locale.ROOT); int n = num(c.in, "count", 0);
@@ -272,31 +276,34 @@ final class Tools {
             String why = mayNot(m, m.window.isEmpty() ? null : m.window, c.in, "what's in there"); if (why != null) return "failed: " + why;
             return steps(m, c, true, new Step("gui", "take " + what.replace("slot ", ""), n > 0 ? n : 64));
         }
-        var item = what.isEmpty() ? null : Knowledge.item(what.replace(' ', '_')); if (!what.isEmpty() && item == null) return "failed: no item called " + what + " in this game.";
-        List<ItemEntity> there = g.level().getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(32), i -> i.isAlive() && (item == null || i.getItem().is(item)) && lies(g, i) != null);
-        there.sort(Comparator.comparingDouble(g::distanceToSqr)); if (there.isEmpty()) return "failed: you see no " + (item == null ? "things" : Knowledge.id(item)) + " lying about.";
+        var all = Knowledge.itemsNamed(what); if (!what.isEmpty() && all.isEmpty()) return "failed: no item called " + what + " in this game.";
+        List<ItemEntity> there = g.level().getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(32), i -> i.isAlive() && (what.isEmpty() || all.contains(i.getItem().getItem())) && lies(g, i) != null);
+        there.sort(Comparator.comparingDouble(g::distanceToSqr)); if (there.isEmpty()) return "failed: you see no " + (what.isEmpty() ? "things" : names(all)) + " lying about."; if (all.size() > 1) { var it = there.get(0).getItem().getItem(); there.removeIf(i -> !i.getItem().is(it)); } // (one name, two mods' things: the nearest one's)
         List<ItemEntity> ok = new ArrayList<>(); String no = null; int got = 0;
         for (ItemEntity i : there) { if (n > 0 && got >= n || ok.size() >= 16) break; String why = mayNot(m, whose(g, i), c.in, "the " + stack(i.getItem()) + " at " + Job.xyz(lies(g, i))); if (why != null) { no = why; continue; } ok.add(i); got += i.getItem().getCount(); }
         if (ok.isEmpty()) return "failed: " + no;
-        begin(m, c, true, 0); Job.said(g, "to pick up " + String.join(", ", ok.stream().map(i -> stack(i.getItem()) + " at " + Job.xyz(lies(g, i))).toList()) + (no == null ? "" : " (left lying: " + no + ")"));
-        BlockPos last = null; for (ItemEntity i : ok) { BlockPos q = lies(g, i); if (last != null && last.distSqr(q) <= 1) continue; g.tasks.add(new Task.GoTo(q, 0.6)); last = q; }
+        if (ok.stream().noneMatch(i -> g.inventory.hasRoomFor(i.getItem()))) return "failed: your pack is full: no room for the " + String.join(", ", ok.stream().limit(4).map(i -> stack(i.getItem()) + " at " + Job.xyz(lies(g, i))).toList()) + ".";
+        begin(m, c, true, 0); { var kinds = ok.stream().map(i -> i.getItem().getItem()).collect(java.util.stream.Collectors.toSet()); int all0 = ok.stream().mapToInt(i -> i.getItem().getCount()).sum(); c.job.ask = Asked.got(kinds::contains, n > 0 ? Math.min(n, all0) : all0, kinds.size() == 1 ? Knowledge.id(kinds.iterator().next()) : "things"); }
+        Job.said(g, "to pick up " + String.join(", ", ok.stream().map(i -> stack(i.getItem()) + " at " + Job.xyz(lies(g, i))).toList()) + (no == null ? "" : " (left lying: " + no + ")"));
+        BlockPos last = null; Map<ItemEntity, BlockPos> to = new LinkedHashMap<>(); for (ItemEntity i : ok) { BlockPos q = lies(g, i); to.put(i, q); if (last != null && last.distSqr(q) <= 1) continue; g.tasks.add(new Task.GoTo(q, 0.6)); last = q; }
+        Job.wants(g, to);
         return null;
     }
     /** In his sight now, or seen lying there a moment ago with nothing in between: never through a wall. */
     private static boolean seen(ClaudeEntity g, Entity e) { return Perception.seesNow(g, e) || g.hasLineOfSight(e); }
 
     /** Where a thing on the ground is as far as he knows: where he sees it, or where he last saw it, within the minute. Null: he doesn't know of it. */
-    private static BlockPos lies(ClaudeEntity g, ItemEntity i) { if (Perception.aware(g, i) && seen(g, i)) return i.blockPosition(); var v = Perception.lastSeen(g, i); return v == null ? null : BlockPos.containing(v); }
+    static BlockPos lies(ClaudeEntity g, ItemEntity i) { if (Perception.aware(g, i) && seen(g, i)) return i.blockPosition(); var v = Perception.lastSeen(g, i); return v == null ? null : BlockPos.containing(v); }
 
     private static String put(Mind m, Mind.Call c) {
         ClaudeEntity g = m.g; String what = str(c.in, "what").toLowerCase(Locale.ROOT).replace(' ', '_'), to = str(c.in, "to"), tl = to.toLowerCase(Locale.ROOT); int n = num(c.in, "count", 0);
-        var item = Knowledge.item(what); if (item == null) return "failed: no item called " + what + " in this game.";
+        var all = Knowledge.itemsNamed(what); if (all.isEmpty()) return "failed: no item called " + what + " in this game."; var item = all.stream().filter(i -> g.inventory.count(s -> s.is(i)) > 0).findFirst().orElse(all.get(0));
         int have = g.inventory.count(s -> s.is(item)); String id = Knowledge.id(item); boolean mine = have > 0 || tl.equals("hand") || tl.equals("worn");
-        if (!mine) return "failed: you have no " + id + " on you."; if (n <= 0) n = have;
+        if (!mine) return "failed: you have no " + names(all) + " on you."; if (n <= 0) n = have;
         if (tl.equals("window") || tl.matches("slot \\d+")) return steps(m, c, true, new Step("gui", "put " + id + (tl.equals("window") ? "" : " " + tl.substring(5)), n));
         if (tl.equals("hand") || tl.equals("offhand")) return steps(m, c, true, new Step("hold", id + (tl.equals("hand") ? "" : " offhand"), n));
         if (tl.equals("worn")) return steps(m, c, true, new Step("wear", id, 1));
-        if (tl.equals("ground")) { begin(m, c, false, 0); int left = n; for (ItemStack s = g.inventory.find(x -> x.is(item)); left > 0 && !s.isEmpty(); s = g.inventory.find(x -> x.is(item))) { ItemStack d = s.split(Math.min(left, s.getCount())); left -= d.getCount(); g.drop(d, false, true); } Job.said(g, "dropped in front of you"); return null; }
+        if (tl.equals("ground")) { begin(m, c, false, 0); c.job.ask = Asked.gone(item, Math.min(n, have)); int left = n; for (ItemStack s = g.inventory.find(x -> x.is(item)); left > 0 && !s.isEmpty(); s = g.inventory.find(x -> x.is(item))) { ItemStack d = s.split(Math.min(left, s.getCount())); left -= d.getCount(); g.drop(d, false, true); } Job.said(g, "dropped in front of you"); return null; }
         if (xyz(to) != null) return steps(m, c, true, new Step("toss", id + " " + Job.xyz(xyz(to)), n));
         ServerPlayer p = person(g, to); if (p == null) return "failed: there's nobody called " + to + " here. `to` takes window, slot N, a person, ground, x y z, hand, offhand or worn.";
         return steps(m, c, true, new Step("give", p == g.owner() ? id : id + " to " + p.getGameProfile().getName(), n, "near_them"));
@@ -305,7 +312,7 @@ final class Tools {
     private static String skill(Mind m, Mind.Call c) {
         String name = str(c.in, "name").toLowerCase(Locale.ROOT).replace(' ', '_'), who = str(c.in, "for"), where = str(c.in, "where");
         if (!SKILLS.containsKey(name)) return "failed: you have no skill called " + name + ". They are: " + String.join(", ", SKILLS.keySet()) + ".";
-        return steps(m, c, !who.isEmpty() && !who.equalsIgnoreCase("me"), new Step(name, str(c.in, "target"), Math.max(1, num(c.in, "count", 1)), where.equals("them") ? "near_them" : where.equals("looked_at") ? "looked_at" : "near_you"));
+        return steps(m, c, !who.isEmpty() && !who.equalsIgnoreCase("me"), new Step(name, held(m.g, str(c.in, "target")), Math.max(1, num(c.in, "count", 1)), where.equals("them") ? "near_them" : where.equals("looked_at") ? "looked_at" : "near_you"));
     }
 
     private static String know(Mind m, String about) {
@@ -396,6 +403,8 @@ final class Tools {
         if (hit != null && hit.getType() != HitResult.Type.MISS && (bh == null || hit.getLocation().distanceToSqr(p.getEyePosition()) < bh.getLocation().distanceToSqr(p.getEyePosition()))) return hit.getEntity() == g ? "you" : "a " + Knowledge.id(hit.getEntity().getType()) + " at " + Job.xyz(hit.getEntity().blockPosition());
         return bh == null ? null : "the " + Knowledge.id(g.level().getBlockState(bh.getBlockPos()).getBlock()) + " at " + Job.xyz(bh.getBlockPos());
     }
+    /** Who else is on and where, as he knows it: said with the morning (N35, "morning, where u at" with them three blocks off; stage 2929). */
+    static String company(ClaudeEntity g) { Perception.lookAll(g); StringBuilder b = new StringBuilder(); for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) if (p != g) b.append(" ").append(p.getGameProfile().getName()).append(": ").append(where(g, p)).append("."); return b.toString(); }
     private static String person(ClaudeEntity g, ServerPlayer p) {
         Perception.lookAll(g);
         StringBuilder b = new StringBuilder(p.getGameProfile().getName() + ": " + where(g, p) + ".");
@@ -416,7 +425,7 @@ final class Tools {
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".");
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
-        String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
+        b.append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
     }
 
     /** The nearest of what he knows to be after him. */

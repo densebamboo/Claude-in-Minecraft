@@ -68,6 +68,7 @@ public final class Undo {
 
     /** A cell he changed (the place and break events): what it held before, the first time on this job. */
     public static void note(ClaudeEntity g, BlockPos pos, BlockState before) {
+        com.claudemod.mind.Broken.changed(g, pos, before);
         if (!g.commandActive || g.playerGoal == null || g.playerGoal.isBlank()) return; // (his own work is no job of theirs)
         S s = s(g); if (g.playerGoal.equals(s.undoing)) return; // (the undo's own digs and places)
         s.undoing = ""; s.cells.clear();

@@ -1,0 +1,154 @@
+package com.claudemod.mind;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.director.ClaudeLife;
+import com.claudemod.director.Knowledge;
+import com.claudemod.director.Primitives;
+import com.claudemod.director.Structures;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.BaseChoice;
+import com.claudemod.entity.life.Task;
+import com.claudemod.entity.life.TempLedger;
+import com.claudemod.entity.nav.ActionPath;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * What his hands did to the world, measured, whatever part of his body did it: every cell he changed while a job ran, with what stood there first (Job.world),
+ * looked at again at the job's end. And of those what was somebody's, until that block stands there again: a way promises to put each one back, but with no
+ * room for the piece, or the work stopped first, that promise went with the job and he never heard of the hole (two blocks of the Guild's roof, rr-audit
+ * 01:42:35 12-22, BUGS N32). Here it outlives the job: told once at its end, in his look at himself till it's closed. When to close it is his to say.
+ */
+public final class Broken {
+    private Broken() {}
+
+    /** One block of it: what stood there, whose ("": a building nobody is on record for), why it didn't go back in with the piece on him, and whether he has heard of it. */
+    public static final class Hole {
+        final BlockState was; final String whose; String why = ""; boolean told;
+        Hole(BlockState was, String whose) { this.was = was; this.whose = whose; }
+        String id() { return Job.id(was.getBlock().asItem()); }
+        String theirs() { return whose.isEmpty() ? "a building that isn't yours" : "blocks that are " + whose + "'s"; }
+    }
+
+    /** A cell his hand changes, with what it held: the game's own break event (the block still there), its place event or a pour (already done). All of them come by here (Undo.note, poured), before the ledger forgets whose it was. */
+    public static void changed(ClaudeEntity g, BlockPos p, BlockState before) {
+        if (!Mind.on(g)) return; ServerLevel level = (ServerLevel) g.level(); GlobalPos at = GlobalPos.of(level.dimension(), p.immutable()); Job j = Job.on(g); BlockState now = level.getBlockState(p); Hole open = g.holes.get(at);
+        if (now != before) { if (open != null && now.is(open.was.getBlock())) g.holes.remove(at); }
+        else if (!before.canBeReplaced()) { String whose = theirs(g, j, level, at, before); if (whose != null) {
+            Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);
+            ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); } }
+        if (j != null) j.world.putIfAbsent(at, before);
+    }
+    /** Whose that is, "" for a building nobody is on record for; null: his own, nobody's, or just what his call named. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
+    private static String theirs(ClaudeEntity g, Job j, ServerLevel level, GlobalPos at, BlockState s) {
+        BlockPos p = at.pos(); var st = j == null ? null : j.step;
+        if (st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()))) return null;
+        String who = Tools.whose(g, p); if (who != null) return who;
+        if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(net.minecraft.tags.BlockTags.CROPS)) return null;
+        if (BaseChoice.mine(g, p) || Primitives.ownBuild(g, p) != null || g.jobs.stream().anyMatch(x -> x.world.containsKey(at) && x.world.get(at).canBeReplaced())) return null; // (the last: he put it there himself)
+        return ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || ActionPath.madeBlock(s) && Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null) ? "" : null;
+    }
+    /** What his bucket is aimed at, and the cell before it: a pour or a scoop raises no event. */
+    public static Map<BlockPos, BlockState> aim(ClaudeEntity g) {
+        ItemStack s = g.getMainHandItem(); if (!(s.getItem() instanceof BucketItem) || !Mind.on(g)) return Map.of();
+        Vec3 eye = g.getEyePosition(); var hit = g.level().clip(new ClipContext(eye, eye.add(g.getLookAngle().scale(g.blockInteractionRange())), ClipContext.Block.OUTLINE, s.is(Items.BUCKET) ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, g));
+        BlockPos a = hit.getBlockPos(), b = a.relative(hit.getDirection()); return Map.of(a, g.level().getBlockState(a), b, g.level().getBlockState(b));
+    }
+    public static void poured(ClaudeEntity g, Map<BlockPos, BlockState> aim) { aim.forEach((p, was) -> { if (g.level().getBlockState(p) != was) changed(g, p, was); }); }
+
+    /** What is another now than before the job, by his hand: what's gone, and what stands there that didn't. A cell he can't look at any more counts as he left it. */
+    static String world(ClaudeEntity g, Job j) {
+        Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(); Level level = g.level();
+        j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && level.isLoaded(at.pos()) ? level.getBlockState(at.pos()) : null;
+            if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
+            if (stands(was)) gone.merge(Knowledge.id(was.getBlock()), 1, Integer::sum);
+            if (now != null && stands(now) && !TempLedger.has(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
+        return gone.isEmpty() && set.isEmpty() ? "" : " Changed by your hand: " + (gone.isEmpty() ? "" : some(gone.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList(), ", ") + " gone") + (gone.isEmpty() || set.isEmpty() ? "" : "; ")
+                + (set.isEmpty() ? "" : some(set.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + Job.xyz(first.get(e.getKey())) + ")").toList(), ", ") + " set") + ".";
+    }
+    /** What he put down only for now, in this job or before it, and still stands: the temporary blocks' own list (TempLedger) says which. 103 went down in an evening, and for 80 no line says they came back up (audit 12-22, 3). At a job's end what he hasn't heard of, in his look at himself all of it; taking it up is his to say. */
+    static String left(ClaudeEntity g, boolean untold) {
+        if (!Mind.on(g)) return ""; Map<String, List<String>> by = new LinkedHashMap<>();
+        for (var e : TempLedger.left(g, (ServerLevel) g.level(), untold)) by.computeIfAbsent(e.item + switch (e.why) { case "cover" -> " of a cover"; case "pillar", "nerd-pole" -> " of a tower"; case "bridge" -> " of a bridge"; case "scaffold" -> " of a scaffold"; case "step" -> " as a step"; default -> ""; }, k -> new java.util.ArrayList<>()).add(Job.xyz(e.pos));
+        return by.isEmpty() ? "" : "Put down by you only for now and still standing: " + String.join("; ", by.entrySet().stream().map(e -> e.getValue().size() + " " + e.getKey() + " (" + some(e.getValue(), ", ", 12) + ")").toList()) + ".";
+    }
+    /** A block, or a source of water or lava; not grass, snow on the ground or what flows. */
+    private static boolean stands(BlockState s) { return s.getBlock() instanceof LiquidBlock ? s.getFluidState().isSource() : !s.canBeReplaced(); }
+    /** A part that was to put one back and didn't: no failed part of the job, an open hole. True: it was one. */
+    static boolean missed(ClaudeEntity g, Task t, String why) {
+        Hole h = t instanceof Task.Place p ? g.holes.get(GlobalPos.of(g.level().dimension(), p.pos())) : null; if (h == null) return false;
+        h.why = why == null || onHim(g, h) == 0 ? "" : why; return true;
+    }
+    /** What to put back in that cell as it was (a slab's half, a stair's side); null when it's no hole of his or another block goes in. */
+    public static BlockState was(ClaudeEntity g, BlockPos p, Item item) { Hole h = g.holes.get(GlobalPos.of(g.level().dimension(), p)); return h != null && h.was.getBlock().asItem() == item ? h.was : null; }
+
+    /** The first thing in a job's result: what of somebody's it broke, and what of that isn't back. For one still running, only while something is open. */
+    static String of(ClaudeEntity g, Map<GlobalPos, Hole> broke, boolean running) {
+        if (broke.isEmpty()) return ""; look(g);
+        var left = broke.entrySet().stream().filter(e -> g.holes.get(e.getKey()) == e.getValue()).toList(); if (running && left.isEmpty()) return "";
+        if (!running) left.forEach(e -> e.getValue().told = true);
+        return " On the way you broke through " + String.join(" and ", broke.values().stream().map(Hole::theirs).distinct().toList()) + ": " + some(broke.entrySet().stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos())).toList(), ", ") + "."
+                + (left.isEmpty() ? " It's all back as it was." : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
+    }
+    /** In his look at himself, till it's closed. */
+    static String open(ClaudeEntity g) {
+        look(g); return g.holes.isEmpty() ? "" : "\nBroken by you on your way and still open: " + some(g.holes.entrySet().stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + e.getValue().theirs() + "; " + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".";
+    }
+    /** Cut on a way that was no job's (going along with someone): told once his hands are free. */
+    public static void untold(ClaudeEntity g) {
+        if (g.holes.isEmpty() || Job.on(g) != null) return; var left = new LinkedHashMap<GlobalPos, Hole>(); g.holes.forEach((k, h) -> { if (!h.told) left.put(k, h); });
+        String s = of(g, left, false); if (left.keySet().stream().anyMatch(g.holes::containsKey)) Mind.of(g).event("[body]" + s, true);
+    }
+
+    /** What he sees closed again, by whoever and with whatever (a block he put there for now aside), is closed. */
+    private static void look(ClaudeEntity g) {
+        ServerLevel level = (ServerLevel) g.level();
+        g.holes.entrySet().removeIf(e -> { BlockPos p = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(p)) return false; BlockState s = level.getBlockState(p);
+            return (s.is(e.getValue().was.getBlock()) || !s.canBeReplaced() && !TempLedger.has(g, p)) && ClaudeLife.canSee(g, level, p); });
+    }
+    private static int onHim(ClaudeEntity g, Hole h) { return Job.pack(g).getOrDefault(h.was.getBlock().asItem(), 0); }
+    /** What stands between it and being put back, as he knows it. */
+    private static String how(ClaudeEntity g, GlobalPos at, Hole h) {
+        if (at.dimension() != g.level().dimension()) return "in the " + at.dimension().location().getPath();
+        if (Job.on(g) != null && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(g.currentTask), g.tasks.stream()).anyMatch(t -> t instanceof Task.Place p && p.pos().equals(at.pos()))) return "your hands still have it to do";
+        int n = onHim(g, h); if (n > 0) return "you have " + n + " on you" + (h.why.isEmpty() ? "" : "; it didn't go in: " + h.why);
+        ItemEntity i = g.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(at.pos()).inflate(16), x -> x.isAlive() && x.getItem().is(h.was.getBlock().asItem()) && Tools.lies(g, x) != null).stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
+        return "none on you" + (i == null ? "" : ", one lies at " + Job.xyz(Tools.lies(g, i)) + (g.inventory.hasRoomFor(new ItemStack(i.getItem().getItem())) ? "" : ", and there's no room for it in your pack"));
+    }
+    private static String some(List<String> l, String sep) { return some(l, sep, 6); }
+    private static String some(List<String> l, String sep, int max) { return String.join(sep, l.subList(0, Math.min(max, l.size()))) + (l.size() > max ? sep + "and " + (l.size() - max) + " more" : ""); }
+
+    public static ListTag save(ClaudeEntity g) {
+        ListTag l = new ListTag(); g.holes.forEach((k, h) -> { CompoundTag t = new CompoundTag(); t.putString("dim", k.dimension().location().toString()); t.putLong("at", k.pos().asLong()); t.put("was", NbtUtils.writeBlockState(h.was)); t.putString("whose", h.whose); t.putBoolean("told", h.told); l.add(t); }); return l;
+    }
+    public static void load(ClaudeEntity g, ListTag l) {
+        for (int i = 0; i < l.size(); i++) { CompoundTag t = l.getCompound(i); Hole h = new Hole(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), t.getCompound("was")), t.getString("whose")); h.told = t.getBoolean("told");
+            if (!h.was.isAir()) g.holes.put(GlobalPos.of(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(t.getString("dim"))), BlockPos.of(t.getLong("at"))), h); }
+    }
+}

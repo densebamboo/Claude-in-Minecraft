@@ -11507,6 +11507,7 @@ public final class ClaudeBodyTest {
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2989: return MindTrials.run(stage, t, c, h, level, mock); // (the real model, only when asked for: -Dclaude.mindTrial)
             case 2958: return SessionStages.run(stage, t, c, h, level, mock); // (a session is his mind)
+            case 2916, 2917, 2919, 2921, 2922, 2923, 2924, 2925, 2926, 2929, 2930, 2931, 2932, 2933, 2934, 2935, 2937, 2938, 2610: return JobStages.run(stage, t, c, h, level, mock); // (what his body tells his mind)
             case 2951, 2952, 2953, 2959, 2963, 2939, 2940, 2942, 2943, 2945, 2946, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2970, 2971, 2972, 2973: return MindStages.run(stage, t, c, h, level, mock); // (his one mind)
             case 2950, 2954, 2955, 2956, 2957, 2974, 2975, 2976: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)
             case 2900: case 2901: case 2902: case 2903: case 2904: case 2905: case 2906: case 2907: case 2908: case 2909: case 2910: return AloneStages.run(stage, t, c, h, level, mock); // (playing alone, nobody on: its own class)
@@ -23657,8 +23658,8 @@ public final class ClaudeBodyTest {
         if (t[0] == 18) { /* his wall cells: filled by a placement of his, then dug out by a walk, as live */
             BlockPos f = c.blockPosition();
             for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int dy = 0; dy <= 1; dy++) { BlockPos p = f.relative(d).above(dy);
-                var put = new Task.Place(p, Items.COBBLED_DEEPSLATE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(put, "WorkGoal.doPlace:4404"); com.claudemod.entity.life.Gate.started(c, put, null); nl.setBlock(p, Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, put, null);
-                var dig = new Task.Break(p); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig, "WorkGoal.walkTo"); com.claudemod.entity.life.Gate.started(c, dig, null); nl.setBlock(p, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, dig, null); }
+                var put = new Task.Place(p, Items.COBBLED_DEEPSLATE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(put, "WorkGoal.doPlace:4404"); com.claudemod.entity.life.Gate.started(c, put); nl.setBlock(p, Blocks.COBBLED_DEEPSLATE.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, put, null);
+                var dig = new Task.Break(p); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig, "WorkGoal.walkTo"); com.claudemod.entity.life.Gate.started(c, dig); nl.setBlock(p, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, dig, null); }
         }
         if (t[0] == 20) { var b = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(20)).get(0);
             c.setHealth(10); c.setRemainingFireTicks(100); c.tasks.clear(); c.skillQueue.clear();
@@ -26922,7 +26923,7 @@ public final class ClaudeBodyTest {
             for (BlockPos b : new BlockPos[] {b1, b0}) { level.setBlock(b, Blocks.COBBLESTONE.defaultBlockState(), 3); com.claudemod.entity.life.TempLedger.placed(c, level, b, Blocks.COBBLESTONE.defaultBlockState(), Blocks.AIR.defaultBlockState()); }
             c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 20)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.setHealth(20); c.prefs.put("stay_close", "no");
         }
-        if (t[0] == 20) for (BlockPos b : new BlockPos[] {b0, b1}) { var br = new Task.Break(b); com.claudemod.entity.life.Gate.started(c, br, null); com.claudemod.entity.life.Gate.ended(c, br, "no way to it"); } // (their digs ended with nothing changed: on the gate's record)
+        if (t[0] == 20) for (BlockPos b : new BlockPos[] {b0, b1}) { var br = new Task.Break(b); com.claudemod.entity.life.Gate.started(c, br); com.claudemod.entity.life.Gate.ended(c, br, "no way to it"); } // (their digs ended with nothing changed: on the gate's record)
         if (t[0] == 30) {
             c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
             var go = new Task.GoTo(me.offset(-300, 0, 0), 2.0); int dropped = 0; String q = "";
@@ -28370,13 +28371,13 @@ public final class ClaudeBodyTest {
             lnStand(c, mock, d, b.entrance); c.tasks.clear(); c.skillQueue.clear();
             BlockPos door = d.relative(side), flip = d.relative(side).above();
             var st = level.getBlockState(door);
-            var dig = new Task.Break(door); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig, "WorkGoal.approach"); com.claudemod.entity.life.Gate.started(c, dig, null); level.setBlock(door, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, dig, null);
-            var back = new Task.Place(door, st.getBlock().asItem(), null, st); com.claudemod.entity.ClaudeEntity.ORIGIN.put(back, "WorkGoal.walkTo"); com.claudemod.entity.life.Gate.started(c, back, null); level.setBlock(door, st, 3); com.claudemod.entity.life.Gate.ended(c, back, null);
+            var dig = new Task.Break(door); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig, "WorkGoal.approach"); com.claudemod.entity.life.Gate.started(c, dig); level.setBlock(door, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, dig, null);
+            var back = new Task.Place(door, st.getBlock().asItem(), null, st); com.claudemod.entity.ClaudeEntity.ORIGIN.put(back, "WorkGoal.walkTo"); com.claudemod.entity.life.Gate.started(c, back); level.setBlock(door, st, 3); com.claudemod.entity.life.Gate.ended(c, back, null);
             var dig2 = new Task.Break(door); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig2, "WorkGoal.approach");
             boolean doorOk = com.claudemod.entity.life.Gate.admits(c, dig2);
             var fst = level.getBlockState(flip); level.setBlock(flip, Blocks.COBBLESTONE.defaultBlockState(), 3); /* (his patch there, as live: the fill puts back what was dug) */
-            var dig3 = new Task.Break(flip); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig3, "WorkGoal.approach"); com.claudemod.entity.life.Gate.started(c, dig3, null); level.setBlock(flip, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, dig3, null);
-            var fill = new Task.Place(flip, Items.COBBLESTONE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(fill, "WorkGoal.doPlace:4288"); com.claudemod.entity.life.Gate.started(c, fill, null); level.setBlock(flip, Blocks.COBBLESTONE.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, fill, null);
+            var dig3 = new Task.Break(flip); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig3, "WorkGoal.approach"); com.claudemod.entity.life.Gate.started(c, dig3); level.setBlock(flip, Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, dig3, null);
+            var fill = new Task.Place(flip, Items.COBBLESTONE); com.claudemod.entity.ClaudeEntity.ORIGIN.put(fill, "WorkGoal.doPlace:4288"); com.claudemod.entity.life.Gate.started(c, fill); level.setBlock(flip, Blocks.COBBLESTONE.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, fill, null);
             var dig4 = new Task.Break(flip); com.claudemod.entity.ClaudeEntity.ORIGIN.put(dig4, "WorkGoal.approach");
             boolean flipOk = com.claudemod.entity.life.Gate.admits(c, dig4);
             level.setBlock(flip, fst, 3); com.claudemod.entity.life.Gate.reset(c); c.blueprint = null; c.prefs.put("mine_model", "legacy");

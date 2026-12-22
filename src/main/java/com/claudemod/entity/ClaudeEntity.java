@@ -175,6 +175,8 @@ public class ClaudeEntity extends ServerPlayer {
     public final List<String> commandResults = new ArrayList<>();
     /** His last jobs with how each really ended, the one he's on last (mind.Job). */
     public final java.util.ArrayDeque<com.claudemod.mind.Job> jobs = new java.util.ArrayDeque<>();
+    /** What his body broke of somebody's on its way and hasn't put back (mind.Broken). */
+    public final Map<net.minecraft.core.GlobalPos, com.claudemod.mind.Broken.Hole> holes = new java.util.LinkedHashMap<>();
     /** His one mind and its conversation, while it leads (mind.Mind.of). */
     public com.claudemod.mind.Mind mind;
     /** Their standing instructions: torches_while_digging, torch_every, torch_side, tunnel_width, stay_close, build_with. */
@@ -799,7 +801,7 @@ public class ClaudeEntity extends ServerPlayer {
     private boolean clicking; // a click of his is in mid-use: his hand keeps what it holds till the click is done, and the sounds of it are his own
     public boolean clicking() { return clicking; }
     public boolean useHeld() {
-        clickSubject = getMainHandItem().isEmpty() ? "his hand" : com.claudemod.director.Knowledge.id(getMainHandItem().getItem()); clickWhat = "use"; clicking = true; try { return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(); } finally { clicking = false; }
+        clickSubject = getMainHandItem().isEmpty() ? "his hand" : com.claudemod.director.Knowledge.id(getMainHandItem().getItem()); clickWhat = "use"; var pour = com.claudemod.mind.Broken.aim(this); clicking = true; try { return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(); } finally { clicking = false; com.claudemod.mind.Broken.poured(this, pour); }
     }
 
     /** Puts a matching stack in his hand: picks it on the hotbar, or swaps it into the hotbar slot he's on. */
@@ -905,6 +907,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null) for (long p : mine.getLongArray("stations")) myStations.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("storage")) storageChests.add(BlockPos.of(p));
         if (mine != null && mine.contains("owners")) part("owners", () -> com.claudemod.entity.life.BaseChoice.load(this, mine.getCompound("owners")));
+        if (mine != null && mine.contains("holes")) part("holes", () -> com.claudemod.mind.Broken.load(this, mine.getList("holes", 10)));
         if (mine != null && mine.contains("craters")) part("craters", () -> com.claudemod.director.BaseYard.load(this, mine.getCompound("craters")));
         if (mine != null) { if (mine.contains("ledger")) part("ledger", () -> com.claudemod.entity.life.ChestLedger.load(this, mine.getCompound("ledger"))); else { java.util.Set<BlockPos> s0 = new java.util.HashSet<>(storageChests); s0.addAll(myStations); com.claudemod.entity.life.ChestLedger.seedFrom(this, s0); } } // what's in his chests as of his last look (a save from before the ledger: read once as each loads)
         if (mine != null) { long[] pe = mine.getLongArray("pastMines"); int[] pd = mine.getIntArray("pastDirs");
@@ -955,6 +958,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.putLongArray("storage", storageChests.stream().mapToLong(BlockPos::asLong).toArray());
         mine.put("owners", com.claudemod.entity.life.BaseChoice.save(this)); // whose chests and stations are whose, and the base he shares
         mine.put("ledger", com.claudemod.entity.life.ChestLedger.save(this)); // his chests' contents as he last saw them
+        mine.put("holes", com.claudemod.mind.Broken.save(this)); // what he broke of theirs and hasn't put back
         mine.put("craters", com.claudemod.director.BaseYard.save(this)); // the creeper craters by his house still to fill
         mine.put("temps", com.claudemod.entity.life.TempLedger.save(this)); // every block he put down for now, and the trees he owes
         mine.putIntArray("pastDirs", pastMineDirs.stream().mapToInt(Direction::get3DDataValue).toArray());
@@ -991,7 +995,7 @@ public class ClaudeEntity extends ServerPlayer {
     public void copyBrainFrom(ClaudeEntity old) {
         lessonOpen = old.lessonOpen; lessonLast = old.lessonLast; lessonPlaces = old.lessonPlaces; wornChoice = old.wornChoice; nookOld = old.nookOld; // (saved by saveMine, never carried over: a death mid-lesson or mid-nook-move wiped them, and the new body's save wrote the blanks)
         tickCount = old.tickCount; // (his clock goes on: the static stamps keyed by his UUID read a fresh 0 as "just now" for a whole life's length, planners and guards off)
-        prefs.clear(); prefs.putAll(old.prefs); mind = old.mind; jobs.addAll(old.jobs);
+        prefs.clear(); prefs.putAll(old.prefs); mind = old.mind; jobs.addAll(old.jobs); holes.putAll(old.holes);
         playerGoal = old.playerGoal;
         ironSetMade = old.ironSetMade; // (never carried: the 18:27 11-15 death sent him back for a second iron set; stage 1759)
         ownerId = old.ownerId;

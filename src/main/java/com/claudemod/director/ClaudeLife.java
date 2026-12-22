@@ -1859,14 +1859,16 @@ public final class ClaudeLife {
         else { var cover = g.coverTasks(); g.tasks.removeIf(t -> cover.stream().noneMatch(x -> x == t)); g.tasks.add(on); ClaudeMod.LOGGER.info("[Claude life] away from {}: the steps of his walk to {} go, the walk itself goes on from where he gets to (ClaudeLife.clearForRun)", who, on.pos().toShortString()); return; }
         clearTasks(g);
     }
-    public static void clearTasks(ClaudeEntity g) {
+    public static void clearTasks(ClaudeEntity g) { clearTasks(g, null); }
+    /** ... and why, for the one whose work it was ("something of your own took the work off your hands (WorkGoal.java:2939)" told him nothing). */
+    public static void clearTasks(ClaudeEntity g, String why) {
         var cover = g.coverTasks(); // the cover he's sitting in (its wait, the lid out, the climb up) stays: a job switch at night took his hole's exit and at first light he was three down under his lid, 160 walks at the rock
         int kept = 0; for (Task t : g.tasks) if (cover.stream().anyMatch(x -> x == t)) kept++;
         if (!g.tasks.isEmpty()) {
-            var st = Thread.currentThread().getStackTrace();
-            ClaudeMod.LOGGER.info("[Claude life] dropping {} queued tasks (first: {}) at {}:{}{}", g.tasks.size() - kept, g.tasks.peek().getClass().getSimpleName(), st.length > 2 ? st[2].getFileName() : "?", st.length > 2 ? st[2].getLineNumber() : 0, kept > 0 ? " (keeping " + kept + " of the cover he's in: out of it first)" : "");
+            var st = Thread.currentThread().getStackTrace(); int by = st.length > 3 && "clearTasks".equals(st[2].getMethodName()) ? 3 : 2;
+            ClaudeMod.LOGGER.info("[Claude life] dropping {} queued tasks (first: {}) at {}:{}{}", g.tasks.size() - kept, g.tasks.peek().getClass().getSimpleName(), st.length > by ? st[by].getFileName() : "?", st.length > by ? st[by].getLineNumber() : 0, kept > 0 ? " (keeping " + kept + " of the cover he's in: out of it first)" : "");
         }
-        if (g.tasks.size() > kept) { var st = Thread.currentThread().getStackTrace(); com.claudemod.mind.Job.cut(g, "something of your own took the work off your hands (" + (st.length > 2 ? st[2].getFileName() + ":" + st[2].getLineNumber() : "?") + ")"); }
+        if (g.tasks.size() > kept || why != null && g.currentTask != null) /* (the last of it is in hand, not in the queue) */ com.claudemod.mind.Job.cut(g, why != null ? why : "something of your own took the work off your hands and left no word why");
         if (kept == 0) g.tasks.clear(); else g.tasks.removeIf(t -> cover.stream().noneMatch(x -> x == t));
     }
 
@@ -2041,8 +2043,8 @@ public final class ClaudeLife {
         mlg(g, level); if (g.clutchAt != null) fillBucket(g, level); // (only the water he threw under himself)
         if (t % 20 == 0 && g.urgentAttacker == null) guard(g, player);
         if (t % 20 == 11) unansweredBite(g);
-        if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player)) return;
-        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g)); if (on == null) return; g.skillQueue.add(on); }
+        if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player) || com.claudemod.mind.Job.taking(g)) return;
+        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g)); if (on == null) { com.claudemod.mind.Broken.untold(g); return; } g.skillQueue.add(on); }
         mindStep(g, player, g.skillQueue.poll());
     }
     /** One step of his mind's job begun: its line, kept on the job. A step that fails takes the steps after it along, unless each stands on its own (dig_at, place_at). */
@@ -2057,10 +2059,12 @@ public final class ClaudeLife {
         return r;
     }
     /** What he holds of the thing the collect in hand is after (-1: that step isn't one with a count of its own). */
-    private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = com.claudemod.mind.Job.step(g); return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectHeld(g, st.target()); }
+    private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = com.claudemod.mind.Job.step(g); return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectGot(g, st.target()); }
+    /** The same, with what the block gives instead of itself: 2 raw iron are 2 of the 5 iron ore asked for. A job goes on by this count and its end is told by it (Asked; BUGS G17, stage 2610). */
+    public static int collectGot(ClaudeEntity g, String target) { int h = collectHeld(g, target); Item d = h < 0 ? null : Knowledge.insteadOf((ServerLevel) g.level(), target); return d == null ? h : h + g.inventory.count(s -> s.is(d)); }
     /** Nothing of his job is left: no task, no step, no dig or place still to be checked, no exact walk. */
     public static boolean handsFree(ClaudeEntity g) {
-        return !g.busy && g.currentTask == null && g.tasks.isEmpty() && g.skillQueue.isEmpty() && !Primitives.waiting(g) && !com.claudemod.entity.life.ExactSpot.open(g);
+        return !g.busy && g.currentTask == null && g.tasks.isEmpty() && g.skillQueue.isEmpty() && !Primitives.waiting(g) && !com.claudemod.entity.life.ExactSpot.open(g) && !com.claudemod.mind.Job.wants(g);
     }
     /** A bite from his own pack the moment he's below full, as a player eats on the go. Never a hunt, a furnace or a walk: food he has to get is his mind's. */
     private static void bite(ClaudeEntity g) {
@@ -3770,7 +3774,7 @@ public final class ClaudeLife {
                     if (g.noCoverGapNow() && why.contains("melee mob")) { // the gap first, then cover: run, this step again after (live 18:58:29 11-09, review 190259-113: "running for the gap first" ended the step, he never ran, 4 min in the open; stage 1317)
                         g.tasks.add(new Task.Flee((int) com.claudemod.entity.life.Weights.w("cover.gap_run_ticks", 60))); g.skillQueue.addFirst(st);
                         ClaudeMod.LOGGER.info("[Claude skill] shelter: no cover yet: {}: running for the gap, then cover (ClaudeLife shelter)", why); return "no cover yet (" + why + "): running for the gap, cover after"; }
-                    ClaudeMod.LOGGER.info("[Claude skill] shelter: no cover right now: {} (ClaudeLife shelter)", why); return "done: no cover right now: " + why; } }
+                    ClaudeMod.LOGGER.info("[Claude skill] shelter: no cover right now: {} (ClaudeLife shelter)", why); return (com.claudemod.mind.Mind.on(g) ? "failed" : "done") + ": no cover right now: " + why; } } // (told "done" he took himself for covered; the old head asks again by itself)
                 if (!level.canSeeSky(g.blockPosition().above()) && level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) > g.getBlockY() + 6 && level.getBrightness(net.minecraft.world.level.LightLayer.SKY, g.blockPosition()) < 8) return "done: already inside the rock (his own tunnel, no sky over him): no walk out across the open for dirt"; // (a staircase he cut up inside a mountain sent him toward dirt 23 blocks off, across the slope, at night; 4 tries a tick)
                 // bare rock underfoot and nothing to build with: the nearest patch of dirt, grass or sand within 24 is where a player digs in (three soft blocks down, nothing hard under them)
                 BlockPos soft = null;
@@ -5695,7 +5699,7 @@ public final class ClaudeLife {
             if (patchTries().merge(nKey, 1, Integer::sum) >= 3) {
                 patchTries().put(nKey, 0);
                 for (Task t : g.tasks) if (t instanceof Task.Break b) g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.BREAK, b.pos(), g.tickCount, g.blockPosition(), com.claudemod.entity.life.Attempts.Reason.UNKNOWN, "third time back out of the same spot off his mine: a loop", null);
-                clearTasks(g); g.skillQueue.clear(); g.nextPlanTick = g.tickCount;
+                clearTasks(g, "the way back to his mine came out at the same spot three times"); g.skillQueue.clear(); g.nextPlanTick = g.tickCount;
                 ClaudeMod.LOGGER.info("[Claude life] third time back out of the same spot off his mine at {}: that job's a loop, dropped, thinking again", g.blockPosition().toShortString());
                 return;
             }
@@ -10105,7 +10109,7 @@ public final class ClaudeLife {
         boolean deepDark = "the deep dark".equals(what) || structures.stream().anyMatch(s -> s[0].contains("ancient_city") && Integer.parseInt(s[2]) <= 16);
         if (deepDark && (first || g.tickCount % 180 == 33)) { /* (its caller runs at % 60 == 33: % 200 == 0 never ran, so a second visit never backed out) */ // out, the way he came (a warden is not a fight)
             deepDarkTurn(g, level);
-            clearTasks(g); dropCurrent(g);
+            clearTasks(g, "this is the deep dark, sculk round him: he turned back"); dropCurrent(g);
             boolean backed = false; // down his mine: back along his own rows to the nearest spot 40+ from it, not up and out of the whole mine (a branch end's sculk sent him 400 blocks up his stairs at dusk, past his bed)
             if (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(g.blockPosition())) {
                 BlockPos here = g.blockPosition(), best = null; double bd = Double.MAX_VALUE;
@@ -10919,7 +10923,7 @@ public final class ClaudeLife {
             if (canSee(g, level, q)) seen.add(q.immutable()); }
         if (seen.isEmpty()) return null;
         Item drop = oreDrop(target); if (drop == null) return null;
-        int want = Math.max(1, Math.min(count, seen.size()));
+        int want = Math.max(1, Math.min(count, g.inventory.count(s -> s.is(drop)) + seen.size())); // (a collect's count is the total on him: "2 in sight" with 2 on him was "done: already have 2 raw iron", 5 asked for, live 02:46:45 12-22, stage 2610)
         { // where it sends him priced as every walk of his is (Decide.walkRisk): the ore in view against healing first and strip_mine's own ways (an ore he saw elsewhere, his mine). Rehearsal s1-8548809a-1 15:19:34: 12 HP, night, the dark cave, "mined where it is" 7 off the three zombies and the skeleton over his pile, 12 -> 6; stage 2783
             double sp = com.claudemod.entity.life.Decide.sprint(), reach = com.claudemod.entity.life.Weights.w("ore.seen_reach_s", 5), hp = g.getHealth(); BlockPos best = null; double bestS = Double.MAX_VALUE, bestD = 0; com.claudemod.entity.life.Decide.WalkRisk bestR = null;
             for (BlockPos q : seen) { double d = Math.sqrt(q.distSqr(me)), walk = 2 * d / sp; var r = com.claudemod.entity.life.Decide.walkRisk(g, level, me, q, walk, reach, hp); if (walk + reach + r.s() < bestS) { bestS = walk + reach + r.s(); best = q; bestD = d; bestR = r; } }

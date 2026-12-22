@@ -255,7 +255,7 @@ public final class Mind {
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
             if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s.", true);
-                if (dayTime > 12542 && d < 12000) event("[world] It's morning.", true); }
+                if (dayTime > 12542 && d < 12000) event("[world] It's morning." + Tools.company(g), true); }
             dayTime = d; }
         for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); if (!level.isLoaded(e.getKey())) continue;
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }

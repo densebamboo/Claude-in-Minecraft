@@ -101,7 +101,7 @@ public final class Primitives {
     }
 
     /** His own builds and things: his mine (its walkway and shell), house, farm, nook, stations, chests, scaffold, patches waiting. */
-    static String ownBuild(ClaudeEntity g, BlockPos p) {
+    public static String ownBuild(ClaudeEntity g, BlockPos p) {
         if (ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(p)) return "my mine's " + g.blueprint.roleAt(p).name().toLowerCase();
         if (ClaudeLife.isMineCell(g, p)) return "my mine";
         if (g.house != null && g.house.touches(p)) return "my house";
@@ -405,7 +405,7 @@ public final class Primitives {
         if (stand == null) return refuse("placeAt", what, "no face of it I can see to put it against, from here or anywhere I can walk to (it's sealed in the rock)");
         boolean walk = !stand.equals(g.blockPosition());
         if (walk) g.tasks.add(new Task.GoTo(stand, 0.5));
-        g.tasks.add(new Task.Place(p.immutable(), item)); if (com.claudemod.entity.life.Stuck.permit(g, p) != null) com.claudemod.entity.life.Stuck.used(g, p); // (his head's bend for this block: taken by the place)
+        g.tasks.add(new Task.Place(p.immutable(), item, null, com.claudemod.mind.Broken.was(g, p, item))); if (com.claudemod.entity.life.Stuck.permit(g, p) != null) com.claudemod.entity.life.Stuck.used(g, p); // (his head's bend for this block: taken by the place)
         Seq q = seq(g); q.pendingAt = p.immutable(); q.pendingItem = item; q.pendingSkill = "place_at"; q.pendingLine = what;
         ClaudeMod.LOGGER.info("[Claude prim] {}: known ({}), a face in sight from {}{} (Primitives.placeAt)", what, how, xyz(stand), walk ? ", walking there first" : " where he stands");
         return "putting " + m.group(4).replace('_', ' ') + " at " + xyz(p) + (walk ? " (from " + xyz(stand) + ", where I can see a face of it)" : "");

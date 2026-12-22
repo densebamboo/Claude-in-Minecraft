@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 
 /**
@@ -21,17 +22,22 @@ import net.minecraft.world.item.Item;
 public final class Job {
     public final int id, began; public final String what; public final boolean asked;
     public final List<String> said = new ArrayList<>();
-    private final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>();
-    private String why0; private boolean starting = true, keeps; private int parts;
+    final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>(), unsaid = new LinkedHashMap<>(), feats = new LinkedHashMap<>();
+    private final Task before; /** The part in hand: what he had, where he stood and what stood there as it began; what his body says it did. */ private Map<Item, Integer> had; private BlockPos from; private net.minecraft.world.level.block.state.BlockState there; private String done;
+    private boolean starting = true, keeps; private int parts;
     public String cut = ""; public int ended = -1; public String result = "";
     /** What it looked like taking when it began, in seconds (0: nobody priced it); the mind's own notes on it. */
     public double price; boolean lateSaid; private boolean fresh; /** A walk's end, and what stands in it when it isn't a spot to stand on. */
     BlockPos to; String beside = ""; double within = 0.8;
     private String twice; /** What its steps said since it last got anywhere, and how often. */ final Map<String, Integer> lines = new java.util.HashMap<>(); private final Map<String, Integer> fails = new java.util.HashMap<>(); private final java.util.Set<String> did = new java.util.HashSet<>();
 
+    /** What of somebody's his body broke in it (Broken). */ final Map<net.minecraft.core.GlobalPos, Broken.Hole> broke = new LinkedHashMap<>(); private ClaudeEntity me;
+    /** Every cell his hand changed while it ran, with what stood there first. */ final Map<net.minecraft.core.GlobalPos, net.minecraft.world.level.block.state.BlockState> world = new LinkedHashMap<>();
+    /** What was asked, to be looked at when it ends (null: no call of his mind's), and whether it was so (null: can't be told). */ Asked.Check ask; private Boolean so;
+
     private static final String SAME = "Your pack is as it was.";
 
-    private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; began = g.tickCount; pack = pack(g); }
+    private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; me = g; began = g.tickCount; pack = pack(g); before = g.currentTask; }
 
     /** The job he's on, or null. */
     public static Job on(ClaudeEntity g) { Job j = g.jobs.peekLast(); return j == null || j.ended >= 0 ? null : j; }
@@ -48,24 +54,47 @@ public final class Job {
     public static void said(ClaudeEntity g, String line) { Job j = on(g); if (j == null) return; j.starting = false; if (j.said.isEmpty() || !j.said.get(j.said.size() - 1).equals(line)) j.said.add(line); if (j.said.size() > 8) j.said.remove(0);
         if (j.lines.merge(line, 1, Integer::sum) == 3) j.twice = "a step of it has said the same three times over, with nothing gained in between: \"" + line + "\""; }
 
-    /** WorkGoal: a part begins (why: the last part's exit line, still standing) ... */
-    public static void partStarted(ClaudeEntity g, String why) { Job j = on(g); if (j != null) j.why0 = why; }
+    /** WorkGoal: a part begins ... */
+    public static void partStarted(ClaudeEntity g) { Job j = on(g); if (j == null) return; j.me = g; j.done = null; j.had = pack(g); j.from = g.blockPosition(); BlockPos p = Watchdog.target(g.currentTask); j.there = p == null ? null : g.level().getBlockState(p); }
+    /** ... his body says what it did, where no block shows it (a kill, a run, a pickup; "": done, nothing to add) ... */
+    public static void did(ClaudeEntity g, String what) { Job j = on(g); if (j != null) j.done = what; }
     /** ... and ends. One that did what it was for is counted; one that did not is kept with its why. */
     public static void partEnded(ClaudeEntity g, Task t, String why) {
-        Job j = on(g); if (j == null || g.tasks.contains(t) || g.coverTasks().stream().anyMatch(x -> x == t)) return; // (put back by itself: not its end. His cover is the body's own)
-        Boolean ok = Watchdog.achieved(g, t); if (why == j.why0) why = null; // (the part before it left that line)
-        if (why != null) why = why.replaceFirst("^NO_PATH ", "").replaceFirst("no way with every planner \\((NO|MAY)_DIG, (\\d+) blocks on him\\)", "no way found there on foot, digging: $1, with $2 block(s) on you to put down").replace("digging: NO,", "not digging,").replace("digging: MAY,", "digging allowed,");
+        Job j = on(g); if (j == null || t == j.before || g.coverTasks().stream().anyMatch(x -> x == t)) return; // (what he was at as it began was the last job's. His cover is the body's own)
+        String done = j.done; j.done = null;
+        if (done == null && !(t instanceof Task.Pickup && why != null) && g.tasks.stream().anyMatch(x -> x.equals(t) || x instanceof Task.Attack a && t instanceof Task.Attack b && a.target().equals(b.target()))) return; // (put back by itself: not its end. A fight comes back with other seconds on it; a pickup reads the same as the next one queued)
+        Boolean ok = done != null ? Boolean.TRUE : Watchdog.achieved(g, t); if (ok == null && why == null) { if (looks(t)) return; if (j.shows(g, t)) ok = true; }
+        if (why != null) why = words(why);
+        if (!Boolean.TRUE.equals(ok) && Broken.missed(g, t, why)) return; // (their block not back: told as that, first, never as "3 of 89 parts missed")
         j.parts++;
-        if (!Boolean.TRUE.equals(ok) && (ok != null || why != null)) { String part = say(g, t), w = why == null ? "no reason given" : why; j.missed.merge(part + ": " + w, 1, Integer::sum); if (j.fails.merge(part, 1, Integer::sum) == 2) j.twice = part + " has now failed twice, the last time: " + w; }
-        else if (!(t instanceof Task.GoTo) && !(t instanceof Task.Pickup) && j.did.add(say(g, t))) j.fresh = true; // (a walk's headway is the ground under him, a pickup's is his pack)
+        if (!Boolean.TRUE.equals(ok) && (ok != null || why != null)) j.miss(say(g, t), why == null ? "no reason given" : why);
+        else if (ok == null) j.unsaid.merge(say(g, t), 1, Integer::sum); // (no word and nothing to show: neither done nor missed, and no headway; stage 2926)
+        else {
+            if (done != null && !done.isEmpty()) j.feats.merge(words(done), 1, Integer::sum);
+            if (!(t instanceof Task.GoTo) && !(t instanceof Task.Pickup) && !(t instanceof Task.Flee) && !(t instanceof Task.Wait) && (j.did.add(say(g, t)) || t instanceof Task.Attack)) j.fresh = true; // (a walk's headway is the ground under him, a pickup's is his pack; each kill is one)
+        }
+    }
+    /** Parts that only look, stand or plan: what comes of them is parts of its own. */
+    private static boolean looks(Task t) { return t instanceof Task.Wait || t instanceof Task.Edge || t instanceof Task.CheckForCave || t instanceof Task.MineVisibleOres || t instanceof Task.SealStep || t instanceof Task.ChopTree || t instanceof Task.FinishTree; }
+    /** Something shows for the part in hand: his pack, the block it was at, or where he stands is another than when it began. */
+    private boolean shows(ClaudeEntity g, Task t) { BlockPos p = Watchdog.target(t); return had == null || !had.equals(pack(g)) || from.distSqr(g.blockPosition()) > 9 || there != null && p != null && there != g.level().getBlockState(p) || t instanceof Task.UseDoor d && there != null && there.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN).filter(o -> o == d.open()).isPresent(); } // (a door that stood as wanted already is done)
+
+    private static final Map<String, String> KINDS = Map.ofEntries(Map.entry("NO_PATH", "no way there: "), Map.entry("BLOCKED_BLOCK", "in the way: "), Map.entry("BLOCKED_MOB", "in the way: "), Map.entry("BLOCKED_FLUID", "in the way: "), Map.entry("UNBREAKABLE", "in the way, and nothing breaks it: "),
+            Map.entry("OUT_OF_REACH", "out of your reach: "), Map.entry("NO_FACE", "nothing to set it against: "), Map.entry("NO_TOOL", "no tool on you for it: "), Map.entry("NO_BLOCKS", "no blocks on you for it: "), Map.entry("CONTAINER", "in the way, with things in it: "), Map.entry("GUARD", "you held back: "), Map.entry("BODY_REFUSED", "your body couldn't take the step: "), Map.entry("UNKNOWN", "no cause found: "));
+    /** A reason as his body logs it, in the words he's told everything else in: "you" for "he", x y z as his tools take them, the log's own marks off (stage 2916). */
+    static String words(String why) {
+        String w = why.replaceFirst("^NO_PATH (?=no way)", "").replaceFirst("no way with every planner \\((NO|MAY)_DIG, (\\d+) blocks on him\\)", "no way found there on foot, digging: $1, with $2 block(s) on you to put down").replace("digging: NO,", "not digging,").replace("digging: MAY,", "digging allowed,");
+        w = java.util.regex.Pattern.compile("\\b([A-Z]+(?:_[A-Z]+)*)\\b ?").matcher(w).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(KINDS.getOrDefault(m.group(1), m.group())));
+        w = w.replaceAll(" \\((?:do[A-Z]|WorkGoal|Consent|ClaudeLife|Owners|Watchdog)[^()]*\\)", "").replaceAll("(-?\\d+), (-?\\d+), (-?\\d+)", "$1 $2 $3").replaceAll("[: ]+$", "");
+        return w.replaceAll("\\bhe hasn't\\b", "you haven't").replaceAll("\\bhe isn't\\b", "you aren't").replaceAll("\\bhe doesn't\\b", "you don't").replaceAll("\\bhe wasn't\\b", "you weren't").replaceAll("\\bhimself\\b", "yourself").replaceAll("\\bhis\\b", "your").replaceAll("\\bhim\\b", "you").replaceAll("\\bhe's got\\b", "you've got").replaceAll("\\bhe's\\b", "you're").replaceAll("\\bhe (?:is)\\b", "you are").replaceAll("\\bhe was\\b", "you were").replaceAll("\\bhe has\\b", "you have").replaceAll("\\bhe (do|go)es\\b", "you $1").replaceAll("\\bhe ([a-z]+[^s\\W])s\\b", "you $1").replaceAll("\\bhe\\b", "you");
     }
     /** A part got done since the last look that this job had not done before (the same block dug twice is no headway). */
     boolean fresh() { boolean f = fresh; fresh = false; return f; }
     /** A part that has now failed twice (whatever the words: the second is often "failed a moment ago"), told once. */
     String twice() { String t = twice; twice = null; return t; }
     /** What went wrong in it so far, for a job still running. */
-    String sofar() { return missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + "."; }
-    private int held = -1, dry; private com.claudemod.entity.life.Skills.Step step;
+    String sofar() { return Broken.of(me, broke, true) + (missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + "."); }
+    private int held = -1, dry; com.claudemod.entity.life.Skills.Step step;
     /** The step of this job his hands are on (null: it has none, or none yet; the one before it was another job's). */
     public static com.claudemod.entity.life.Skills.Step step(ClaudeEntity g) { Job j = on(g); return j == null ? null : j.step; }
     public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j != null) j.step = st; }
@@ -77,15 +106,36 @@ public final class Job {
     /** The walk this job is, while he isn't there yet: his body's run or cover puts its steps down, never the walk (rr-audit 00:39:04 and 00:40:04 12-22: a run from a zombie ended his `go` to the guild twice, 1729 blocks left both times; stage 2945). Null: it is no walk, or he's there. */
     public static Task.GoTo walk(ClaudeEntity g) { Job j = on(g); return j == null || j.to == null || !j.cut.isEmpty() || Math.sqrt(j.to.distSqr(g.blockPosition())) <= j.within ? null : new Task.GoTo(j.to, j.within); }
     /** Something wiped his work (not the job's own first step). It is over once his hands are empty, and the end says this. */
-    public static void cut(ClaudeEntity g, String why) { Job j = on(g); if (j != null && !j.starting && j.cut.isEmpty()) j.cut = why; }
+    public static void cut(ClaudeEntity g, String why) { Job j = on(g); if (j != null && !j.starting && j.cut.isEmpty()) j.cut = words(why); }
     /** The part in hand was taken off him. Put back or with other work queued it is a detour; with nothing left behind it, the job was wiped (its last walk is in hand, not in the queue: stage 2976). */
     public static void dropped(ClaudeEntity g, Task t) {
         Job j = on(g); if (j == null) return; boolean own = j.keeps; j.keeps = false;
-        if (own || t == null || t instanceof Task.Wait || !g.tasks.isEmpty() || Boolean.TRUE.equals(Watchdog.achieved(g, t)) || g.coverTasks().stream().anyMatch(x -> x == t)) return;
+        if (own || t == null || t == j.before || t instanceof Task.Wait || !g.tasks.isEmpty() || Boolean.TRUE.equals(Watchdog.achieved(g, t)) || g.coverTasks().stream().anyMatch(x -> x == t)) return;
         cut(g, "something of your own dropped " + say(g, t) + " before it was done");
     }
     /** The next drop is the job's own doing (an exact walk held short of a cell someone stepped onto). */
     public static void keeps(ClaudeEntity g) { Job j = on(g); if (j != null) j.keeps = true; }
+    private final Map<ItemEntity, BlockPos> wants = new LinkedHashMap<>(); private int graspAt = -1, walks;
+    /** `take`: the things he's after, each with where his walk to it goes. The job is over when they're in his pack, or it's plain why not (it was "over after 0.1 s. Your pack is as it was" with the leggings in his pack a moment later, 01:16:28 12-22; stage 2931). */
+    static void wants(ClaudeEntity g, Map<ItemEntity, BlockPos> what) { Job j = on(g); if (j != null) { j.wants.clear(); j.wants.putAll(what); } }
+    public static boolean wants(ClaudeEntity g) { Job j = on(g); return j != null && !j.wants.isEmpty(); }
+    /** His walks to them are done: stands on it till it comes, goes after one that has moved, says why one stays. True: not over yet. */
+    public static boolean taking(ClaudeEntity g) {
+        Job j = on(g); if (j == null || j.wants.isEmpty()) return false; if (!j.cut.isEmpty()) { j.wants.clear(); return false; }
+        if (j.graspAt < 0) j.graspAt = g.tickCount;
+        for (var it = j.wants.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next(); ItemEntity i = e.getKey(); String why = null; BlockPos now = i.isAlive() ? Tools.lies(g, i) : null;
+            if (!i.isAlive()) { if (!i.getItem().isEmpty() && pack(g).getOrDefault(i.getItem().getItem(), 0) <= j.pack.getOrDefault(i.getItem().getItem(), 0)) why = "gone before you had it"; /* (an empty one ran together with the one beside it) */ else { it.remove(); j.graspAt = -1; continue; } }
+            else if (!g.inventory.hasRoomFor(i.getItem())) why = "no room for it in your pack";
+            else if (g.getBoundingBox().inflate(1, 0.5, 1).intersects(i.getBoundingBox())) { if (g.tickCount - j.graspAt <= 80) return true; why = "4 s by it and it doesn't come to you" + (i.hasPickUpDelay() ? ": nobody can pick it up yet" : ""); }
+            else if (now == null) why = "out of your sight now";
+            else if (now.equals(e.getValue()) || ++j.walks > 3) why = "you didn't get to it";
+            else { e.setValue(now); g.tasks.add(new Task.GoTo(now, 0.6)); j.graspAt = -1; return true; }
+            j.parts++; j.miss("the " + Tools.stack(i.getItem()) + " at " + xyz(now == null ? e.getValue() : now), why); it.remove(); j.graspAt = -1;
+        }
+        return false;
+    }
+    private void miss(String part, String why) { missed.merge(part + ": " + why, 1, Integer::sum); if (fails.merge(part, 1, Integer::sum) == 2) twice = part + " has now failed twice, the last time: " + why; }
     /** Stopped or replaced: over now. */
     public static void over(ClaudeEntity g, String why) { Job j = on(g); if (j == null) return; if (j.cut.isEmpty()) j.cut = why; close(g); }
 
@@ -102,19 +152,25 @@ public final class Job {
         for (Job j : g.jobs) if (j.began >= since && j.ended >= 0 && j.trouble()) out.add(j.what + ": " + j.result);
         return String.join(" | ", out);
     }
-    /** Cut off, or parts that failed and nothing in his pack to show for it (one walk short of a job that went well is no trouble). */
-    public boolean trouble() { return !cut.isEmpty() || !missed.isEmpty() && result.endsWith(SAME); }
+    /** Cut off, or what was asked isn't so; where that can't be told, parts that failed and nothing in his pack to show for it (one walk short of a job that went well is no trouble). */
+    public boolean trouble() { return !cut.isEmpty() || Boolean.FALSE.equals(so) || so == null && !missed.isEmpty() && result.endsWith(SAME); }
 
     private String tell(ClaudeEntity g) {
-        StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + ".");
+        StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + ".").append(Broken.of(g, broke, false));
+        if (ask != null) { var a = ask.look(g, this); so = a.so(); String own = said.isEmpty() ? "" : said.get(said.size() - 1); boolean no = so == null && own.startsWith("failed"), other = Boolean.FALSE.equals(so) && own.startsWith("done"); if (no) so = false; // (a step that says it failed is word enough)
+            if (other) { so = null; if (a.how() != null) b.append(" What shows: ").append(a.how()).append("."); } // (done another way by its own word: his full bucket when a bucket was asked for. Both are told, his mind judges)
+            else if (a.how() != null && !no) b.append(so == null ? " Whether that did what you wanted can't be told from here" : so ? " Done" : " Not done").append(a.how().isEmpty() ? "." : ": " + a.how() + "."); }
         if (to != null) { double d = Math.sqrt(to.distSqr(g.blockPosition())); b.append(d < 1 ? " You're there." : " You're " + (d < 10 ? String.format(java.util.Locale.ROOT, "%.1f", d) : "" + (int) d) + " blocks from it" + (!beside.isEmpty() && d <= 4 ? ", beside the " + beside + " that fills that spot" : "") + "."); }
-        if (!missed.isEmpty()) {
+        if (!missed.isEmpty() && !Boolean.TRUE.equals(so)) { // (what was asked is so: a part that missed on the way there is his body's business)
             int n = missed.values().stream().mapToInt(x -> x).sum(), i = 0; b.append(" ").append(n).append(" of ").append(parts).append(" parts did not do what they were for: ");
             for (var e : missed.entrySet()) { if (i == 4) { b.append("; and ").append(missed.size() - 4).append(" more"); break; } b.append(i++ == 0 ? "" : "; ").append(e.getKey()).append(e.getValue() > 1 ? " (" + e.getValue() + " times)" : ""); }
             b.append(".");
         }
-        return b.append(" ").append(gained(g)).toString();
+        if (!unsaid.isEmpty() && !Boolean.TRUE.equals(so)) b.append(" ").append(some(unsaid)).append(": over, with nothing to show for it and no word why.");
+        if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
+        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(" ").append(gained(g)).toString();
     }
+    private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
     /** What his pack gained and lost since it began. */
     private String gained(ClaudeEntity g) {
         Map<Item, Integer> now = pack(g); List<String> up = new ArrayList<>(), down = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(now.keySet()); all.addAll(pack.keySet());

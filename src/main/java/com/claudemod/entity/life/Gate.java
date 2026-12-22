@@ -93,9 +93,9 @@ public final class Gate {
     }
 
     /** WorkGoal: the job starts (after Watchdog.starting let it run). */
-    public static void started(ClaudeEntity g, Task t, String whyBefore) {
+    public static void started(ClaudeEntity g, Task t) {
         BlockPos p = target(t); if (p == null) { START.remove(g.getUUID()); return; }
-        START.put(g.getUUID(), new Object[] {t, snap(g, p), whyBefore});
+        START.put(g.getUUID(), new Object[] {t, snap(g, p)});
     }
 
     /** WorkGoal: the job ended (why: its exit line). Nothing changed and not put back by itself: on record. */
@@ -113,7 +113,6 @@ public final class Gate {
         if (Boolean.TRUE.equals(Watchdog.achieved(g, t))) { book(g).remove(t); return; }
         boolean nearer = a.dist() >= 0 && b.dist() <= a.dist() - 1.0;
         if (nearer || !a.block().equals(b.block()) || a.pack() != b.pack()) { book(g).remove(t); return; }
-        if (why == s0[2]) why = null; // (the last job's exit line, left standing: not this one's)
         book(g).put(t, new Rec(b, now(g), why == null ? "no reason given" : why, ClaudeEntity.originOf(t)));
     }
 

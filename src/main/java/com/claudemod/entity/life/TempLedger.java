@@ -54,6 +54,7 @@ public final class TempLedger {
     public static final class Entry {
         public final BlockPos pos; public final String item, why; public final long at; // game time put down
         public String before, during, now = "", after = "", blocked = ""; public boolean reported; public int triedAt = -1; public boolean awayAfterTry;
+        boolean told; // (his mind has heard of it: left. Not saved: after a relaunch he hears of it once more)
         public boolean nearSeen; // (he stood by it this session: his walk off from it, with it still up, said once; not saved)
         public boolean deferred; // (waits for his next stop: a job was on and it wasn't in his way; the idle tidy takes it from anywhere, priced)
         public int fetchS, leaveS, costS; public BlockPos fetchFrom, costFrom; // a go at it under way: what the go and leaving it were priced at (s), and where he set off. costS, costFrom: what his last go from there cost with it still up (shortcut: kept in memory, a relaunch prices it by its way again; save it with the entry when a run shows a relaunch between two goes)
@@ -113,6 +114,12 @@ public final class TempLedger {
         List<BlockPos> out = new ArrayList<>();
         for (Entry e : book(g).values()) if (where.test(e.pos) && level.isLoaded(e.pos) && !e.why.equals("craft table") && !e.why.equals("furnace") && !level.getBlockState(e.pos).canBeReplaced() && his(level, e) && !g.coverCell(e.pos)) out.add(e.pos);
         return out;
+    }
+    /** What stands on this list with no job of his needing it now, stations too: for his mind to hear of (mind.Broken.left). Under it nobody's clock runs the list (tick is the old head's): what isn't there any more goes off it here. untold: only what he hasn't heard of yet, and now he has. */
+    public static List<Entry> left(ClaudeEntity g, ServerLevel level, boolean untold) {
+        book(g).values().removeIf(e -> level.isLoaded(e.pos) && !his(level, e));
+        List<Entry> out = new ArrayList<>(); for (Entry e : book(g).values()) if (level.isLoaded(e.pos) && !(untold && e.told) && doneWith(g, level, e, false, true)) out.add(e);
+        if (untold) out.forEach(e -> e.told = true); return out;
     }
     /** Those of them that hold back no water or lava, top down, at most max: their breaks queued, a pickup after. How many. */
     public static int takeDown(ClaudeEntity g, ServerLevel level, List<BlockPos> cells, int max) {

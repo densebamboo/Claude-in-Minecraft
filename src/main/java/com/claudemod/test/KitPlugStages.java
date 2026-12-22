@@ -456,7 +456,7 @@ final class KitPlugStages {
             String[][] steps = {{"put", "ClaudeLife.ensureCraftingTable:10630"}, {"dig", "ClaudeLife.repocketTable:1617"}, {"put", "WorkGoal.doBoat:9792"}};
             for (String[] s : steps) { Task task = s[0].equals("put") ? new Task.Place(cell.immutable(), blk.asItem()) : new Task.Break(cell.immutable()); com.claudemod.entity.ClaudeEntity.ORIGIN.put(task, s[1]);
                 if (!com.claudemod.entity.life.Gate.admits(c, task)) return "refused at " + s[0] + " by " + s[1];
-                com.claudemod.entity.life.Gate.started(c, task, null); level.setBlock(cell, s[0].equals("put") ? blk.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, task, "done");
+                com.claudemod.entity.life.Gate.started(c, task); level.setBlock(cell, s[0].equals("put") ? blk.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3); com.claudemod.entity.life.Gate.ended(c, task, "done");
                 if (s[0].equals("put") && !c.tempStations.contains(cell)) c.tempStations.add(cell.immutable()); }
             var take = new Task.Break(cell.immutable()); com.claudemod.entity.ClaudeEntity.ORIGIN.put(take, "ClaudeLife.repocketTable:1617");
             return com.claudemod.entity.life.Gate.admits(c, take) ? "let in" : "refused: " + com.claudemod.entity.life.Gate.ruledSolid(c, cell); };

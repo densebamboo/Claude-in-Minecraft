@@ -67,6 +67,26 @@ public final class Knowledge {
         if (modded == null) { boolean m = false; for (Registry<?> r : List.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE)) for (ResourceLocation k : r.keySet()) if (!k.getNamespace().equals("minecraft") && !k.getNamespace().equals(ClaudeMod.MODID)) { m = true; break; } modded = m; }
         return modded;
     }
+    /** Every thing a name can mean, vanilla's first: a bare name that two mods have is both ("hamburger" was createfood's with 32 of farmersdelight's before him, 01:13:11 12-22; stage 2919). */
+    static <T> List<T> named(Registry<T> reg, String name) {
+        T one = find(reg, name); String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_'); if (one == null) return List.of();
+        List<T> all = new ArrayList<>(List.of(one)); if (!t.contains(":") && modded()) for (ResourceLocation k : reg.keySet()) if (k.getPath().equals(t) && reg.get(k) != one) all.add(reg.get(k));
+        return all;
+    }
+    public static List<Item> itemsNamed(String name) { return named(BuiltInRegistries.ITEM, name).stream().filter(i -> i != Items.AIR).toList(); }
+    public static List<Block> blocksNamed(String name) { return named(BuiltInRegistries.BLOCK, name).stream().filter(b -> b != Blocks.AIR).toList(); }
+    /** An advancement by the name on its screen, or by its id: what a player reads there, and whether he has it. A hidden one shows nobody its text before it's done. Null: none of that name (BUGS N18; stage 2919). */
+    static String advancement(com.claudemod.entity.ClaudeEntity g, String name) {
+        String n = name.trim().toLowerCase().replaceAll("[ _]+", " "); if (n.isEmpty()) return null;
+        for (var a : g.getServer().getAdvancements().getAllAdvancements()) {
+            var d = a.value().display().orElse(null); if (d == null) continue; String title = d.getTitle().getString(), path = a.id().getPath();
+            if (!title.trim().equalsIgnoreCase(n) && !a.id().toString().equals(name.trim().toLowerCase()) && !path.substring(path.lastIndexOf('/') + 1).replace('_', ' ').equals(n)) continue;
+            boolean has = g.getAdvancements().getOrStartProgress(a).isDone(); var up = a.value().parent().map(p -> g.getServer().getAdvancements().get(p)).flatMap(p -> p.value().display()).orElse(null);
+            return "\"" + title + "\" is an advancement (" + mod(a.id()) + "). " + (d.isHidden() && !has ? "It's a hidden one: nobody sees what it wants before they've done it." : d.getDescription().getString() + (d.getDescription().getString().endsWith(".") ? "" : ".") + (up == null ? "" : " It comes after \"" + up.getTitle().getString() + "\"."))
+                + (has ? " You have it." : " You don't have it.");
+        }
+        return null;
+    }
     /** Names in the game with that word in them (for "nothing called X": what they may have meant). */
     static String like(String name) {
         String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_'); if (t.contains(":")) t = t.substring(t.indexOf(':') + 1);
@@ -84,9 +104,9 @@ public final class Knowledge {
         return w.length() < 3 ? List.of() : reg.getTagNames().filter(k -> { String p = k.location().getPath(); return p.equals(w) || p.equals(w + "s") || p.equals(w + "es"); }).toList();
     }
     /** What a word names: the one thing of that name, else everything in the tags of that name; null: neither (rr-audit 18:13:44 12-21: "find bed -> nothing called that in this game"). */
-    static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> blocks(String name) { Block b = block(name); if (b != null) return s -> s.is(b); var k = tags(BuiltInRegistries.BLOCK, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
-    static java.util.function.Predicate<net.minecraft.world.item.ItemStack> items(String name) { Item i = ClaudeLife.item(name); if (i != null) return s -> s.is(i); var k = tags(BuiltInRegistries.ITEM, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
-    static java.util.function.Predicate<EntityType<?>> entities(String name) { EntityType<?> e = entity(name); if (e != null) return x -> x == e; var k = tags(BuiltInRegistries.ENTITY_TYPE, name); return k.isEmpty() ? null : x -> k.stream().anyMatch(x::is); }
+    static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> blocks(String name) { var b = blocksNamed(name); if (!b.isEmpty()) return s -> b.contains(s.getBlock()); var k = tags(BuiltInRegistries.BLOCK, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
+    static java.util.function.Predicate<net.minecraft.world.item.ItemStack> items(String name) { var all = itemsNamed(name); if (all.size() > 1) return s -> all.contains(s.getItem()); Item i = ClaudeLife.item(name); if (i != null) return s -> s.is(i); var k = tags(BuiltInRegistries.ITEM, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
+    static java.util.function.Predicate<EntityType<?>> entities(String name) { var e = named(BuiltInRegistries.ENTITY_TYPE, name); if (!e.isEmpty()) return e::contains; var k = tags(BuiltInRegistries.ENTITY_TYPE, name); return k.isEmpty() ? null : x -> k.stream().anyMatch(x::is); }
 
     /** The name his steps use: vanilla's bare ("oak_log"), another mod's with its namespace ("create:shaft"). */
     static String id(ResourceLocation k) { return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
@@ -319,6 +339,9 @@ public final class Knowledge {
 
     /** What a block gives when dug up plainly (the first thing its loot table gives that isn't itself); null: only itself, or nothing. */
     public static Item dropOf(ServerLevel level, Block b) { index(level); for (Item i : blockDrops.getOrDefault(b, Set.of())) if (i != b.asItem()) return i; return null; }
+
+    /** What digging the block of that name plainly gives instead of itself (raw iron for iron ore, cobblestone for stone). Null: itself, or nothing. */
+    public static Item insteadOf(ServerLevel level, String name) { Block b = block(name); return b == null || givesPlain(level, b, b.asItem()) ? null : dropOf(level, b); }
 
     /** Another mod's block by that name (null for vanilla's: those have his own tuned ways). */
     public static Block modBlock(String name) { Block b = name == null ? null : block(name); return b == null || BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals("minecraft") ? null : b; }

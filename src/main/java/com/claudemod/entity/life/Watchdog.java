@@ -135,7 +135,7 @@ public final class Watchdog {
         BlockPos feet = BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ());
         if (t instanceof Task.GoTo x) return Math.sqrt(x.pos().distToCenterSqr(g.position())) <= x.within() + 1.5 || g.work != null && g.work.inReachOf(x.pos()) && !level.getBlockState(x.pos()).getCollisionShape(level, x.pos()).isEmpty() && !com.claudemod.entity.goals.WorkGoal.legCell(level, x.pos(), x.within()); // (never a rung or a carpet he was to be in: every failed climb read as done) (a walk to a block, his furnace: in his reach is there, as walkTo ends it; 3 such ends at 5 off tripped it and a new furnace went down 2 off, live 16:28:12 11-11, D2D review 162904-23; stage 1565)
         if (t instanceof Task.Break x) { var s = level.getBlockState(x.pos()); return s.isAir() || s.canBeReplaced(); }
-        if (t instanceof Task.Place x) { var b = net.minecraft.world.level.block.Block.byItem(x.item()); return b == net.minecraft.world.level.block.Blocks.AIR ? null : level.getBlockState(x.pos()).is(b); }
+        if (t instanceof Task.Place x) { var b = net.minecraft.world.level.block.Block.byItem(x.item()); return b == net.minecraft.world.level.block.Blocks.AIR ? null : level.getBlockState(x.pos()).is(b) || level.getBlockState(x.pos()).getBlock().asItem() == x.item(); } // (on a wall a torch, a sign, a banner or a head is another block: 7 torches of his that were in, told as 7 failures, 00:51 12-22; stage 2923)
         if (t instanceof Task.Leap x) return Math.abs(feet.getX() - x.land().getX()) + Math.abs(feet.getZ() - x.land().getZ()) <= 1 && Math.abs(feet.getY() - x.land().getY()) <= 1;
         return null;
     }
@@ -834,7 +834,7 @@ public final class Watchdog {
             if (!a.target().equals(s.atkTarget)) { s.atkTarget = a.target(); s.atkSince = now(g); s.atkHp = foe.getHealth(); }
             else if (foe.getHealth() < s.atkHp) { s.atkHp = foe.getHealth(); s.atkSince = now(g); }
             else if (g.work.coverHolding(a.target())) s.atkSince = now(g); // a fight held in cover on purpose: its own clocks end it (D2D review 48; stage 1554)
-            else if (now(g) - s.atkSince > 20 * 15 && now(g) - s.lastNoEffect > 20 * 30) { s.lastNoEffect = now(g); incident(g, "FIGHT NO EFFECT", "15 s attacking a " + foe.getType().getDescription().getString() + " " + String.format("%.1f", foe.distanceTo(g)) + " off, not a hit landed (it's at " + (int) foe.getHealth() + "): breaking it off"); g.dropCurrent = true; s.atkTarget = null; }
+            else if (now(g) - s.atkSince > 20 * 15 && now(g) - s.lastNoEffect > 20 * 30) { s.lastNoEffect = now(g); incident(g, "FIGHT NO EFFECT", "15 s attacking a " + foe.getType().getDescription().getString() + " " + String.format("%.1f", foe.distanceTo(g)) + " off, not a hit landed (it's at " + (int) foe.getHealth() + "): breaking it off"); if (g.tasks.isEmpty()) com.claudemod.mind.Job.cut(g, "15 s at the " + foe.getType().getDescription().getString() + " " + (int) foe.distanceTo(g) + " off and not a hit landed: he broke it off"); g.dropCurrent = true; s.atkTarget = null; }
         } else s.atkTarget = null;
         // 4. important gear gone with no death (smelted, dropped, broken)
         var now = gearOf(g);

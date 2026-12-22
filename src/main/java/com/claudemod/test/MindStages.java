@@ -90,10 +90,10 @@ final class MindStages {
         String all() { return String.join("\n", heard); }
     }
     static String call(String id, String name, String in) { return "{\"type\":\"tool_use\",\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":{" + in + "}}"; }
-    private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
-    static Api api; private static int t0, mark;
+    static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
+    static Api api; static int t0, mark;
 
-    private static boolean said(String what) { return what.equals(com.claudemod.director.ClaudeChat.lastSaid); }
+    static boolean said(String what) { return what.equals(com.claudemod.director.ClaudeChat.lastSaid); }
     static BlockPos scene(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(53154, 160, z);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);

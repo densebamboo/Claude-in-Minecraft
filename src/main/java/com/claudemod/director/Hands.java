@@ -678,6 +678,8 @@ public final class Hands {
         List<String> w = words(target(st));
         if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes the name of an item, a block, a mob, a structure or a biome, or \"this place\"");
         String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name); // ("nether portal": the thing of that name)
+        { String adv = Knowledge.advancement(g, asked(target(st))); if (adv != null) card = card == null ? adv : card + " " + adv; } // (what a player reads on the advancements screen)
+        { var all = Knowledge.itemsNamed(name); if (card != null && all.size() > 1) card += " Others go by that name too: " + String.join(", ", all.stream().skip(1).map(Knowledge::id).toList()) + "."; }
         if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
             String said = Lore.search(w); if (!said.isEmpty()) { name = String.join(" ", w); card = said + (card == null ? "" : " " + card); } }
         { String its = ClientEcho.mod(g, String.join("_", w)); if (its != null) card = card == null ? its : card + " " + its; } // (a mod by its name: what its keys and value boxes do)

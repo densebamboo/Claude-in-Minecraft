@@ -150,7 +150,7 @@ public final class Clocks {
         if (p == null || p.stacks() == 0 || p.left() < MARGIN * 20) {
             line = "yeah, it's gone. oh well";
             g.skillQueue.removeIf(s -> s.skill().equals("recover_drops"));
-            if (g.lastStep != null && g.lastStep.skill().equals("recover_drops")) { ClaudeLife.clearTasks(g); ClaudeLife.dropCurrent(g); g.lastStep = null; g.nextPlanTick = g.tickCount; }
+            if (g.lastStep != null && g.lastStep.skill().equals("recover_drops")) { ClaudeLife.clearTasks(g, "his things are gone, " + player.getGameProfile().getName() + " said so"); ClaudeLife.dropCurrent(g); g.lastStep = null; g.nextPlanTick = g.tickCount; }
             if (g.playerGoal != null && g.playerGoal.toLowerCase().matches("(?s).*(recover|gear back|drops|death spot|old gear).*")) g.playerGoal = "";
             piles().remove(g.getUUID());
         } else if (!p.ticking()) line = "should still be there, its chunk isn't loaded so its timer's paused at " + fmt(p.left());

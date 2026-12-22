@@ -43,6 +43,7 @@ final class RehStages {
             case 2835: return st2835(stage, t, c, h, level, mock);
             case 2836: return st2836(stage, t, c, h, level, mock);
             case 2837: return st2837(stage, t, c, h, level, mock);
+            case 2838: return st2838(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -192,6 +193,44 @@ final class RehStages {
         return true;
     }
     private static int s2837Half = -1, s2837Built = -1, s2837Go = -1, s2837Out = -1, s2837Low = 999;
+    /**
+     * Stage 2838 (rehearsal s1-846f5d54-1 on 846f5d54, 10:08:48-10:15:00): the dragon run's "64 blocks to bridge and wall with" dug in the
+     * Nether, 64 netherrack, and the moment that row was met nothing queued named it: "pack full and nothing junk in it: dropping the 64
+     * netherrack to make room; next:  ", nether.blocks asked for it back 6 s on, dug again, 52 dropped at 10:14:13. And his 20 stems out for
+     * leather at 10:07:53, logs asked at 10:09:09. His pack as logged at 10:11:29, no slot free, the food row the open one: three of his
+     * looks at the full pack leave his blocks at 64 or more. Then the 20 stems and 1 leather lying there: the stems stay.
+     */
+    private static boolean st2838(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(59500, 70, 59500);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2838Said = ""; s2838Low = 999; c.prefs.put("stay_close", "no"); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5 || t[0] % 100 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        if (t[0] < 20) return true;
+        java.util.function.IntSupplier blocks = () -> c.inventory.count(com.claudemod.entity.life.ClaudeInventory::isBuildingBlock);
+        if (t[0] == 20) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-9, -2, -9), o.offset(9, 5, 9))) nl.setBlock(q, (q.getY() < o.getY() ? net.minecraft.world.level.block.Blocks.NETHERRACK : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); com.claudemod.entity.life.DeathLog.reset(c); c.storageChests.clear();
+            c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.entity.nav.Route.changedDimension(c); return true; }
+        if (t[0] % 10 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+        if (t[0] == 40) { c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            ItemStack[] pack = {new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.BOW), new ItemStack(Items.BUCKET), new ItemStack(Items.CHARCOAL, 2), new ItemStack(Items.COAL, 9), new ItemStack(Items.COOKED_COD, 2), new ItemStack(Items.COOKED_PORKCHOP, 10), new ItemStack(Items.COOKED_SALMON), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.CRIMSON_PLANKS, 12), new ItemStack(Items.CRIMSON_STEM, 4), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_BOOTS), new ItemStack(Items.DIAMOND_CHESTPLATE), new ItemStack(Items.DIAMOND_HELMET), new ItemStack(Items.DIAMOND_LEGGINGS), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.FISHING_ROD), new ItemStack(Items.FLINT, 6), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.FURNACE, 4), new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.IRON_BOOTS), new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.OBSIDIAN), new ItemStack(Items.PORKCHOP), new ItemStack(Items.RAW_IRON, 2), new ItemStack(Items.SHIELD), new ItemStack(Items.STICK, 4), new ItemStack(Items.STONE_AXE), new ItemStack(Items.TORCH, 22), new ItemStack(Items.WATER_BUCKET), new ItemStack(Items.SHIELD)};
+            for (int i = 0; i < 36; i++) c.getInventory().items.set(i, pack[i].copy()); c.getInventory().selected = 0;
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.playerGoal = "beat the ender dragon"; c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.lastStep = null; return true; }
+        if (t[0] < 45) return true;
+        if (t[0] <= 85) { if (t[0] % 20 == 5) { if (t[0] == 45) s2838Said = "blocks " + blocks.getAsInt() + ", open rows " + com.claudemod.director.ClaudeLife.dragonOpenSteps(c); com.claudemod.director.ClaudeLife.dumpJunkTest(c); s2838Low = Math.min(s2838Low, blocks.getAsInt()); s2838Said += "; a look: " + blocks.getAsInt() + " blocks, queued " + c.tasks; } return true; }
+        if (t[0] == 86) { s2838Said += "; lying about: " + nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(12)).stream().map(e -> e.getItem().toString()).toList(); return true; }
+        if (t[0] == 87) { c.tasks.clear(); c.currentTask = null; for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(12))) e.discard();
+            for (int i = 0; i < 36; i++) if (c.getInventory().items.get(i).isEmpty() || c.getInventory().items.get(i).is(Items.NETHERRACK) || c.getInventory().items.get(i).is(Items.CRIMSON_PLANKS)) c.getInventory().items.set(i, new ItemStack(Items.IRON_PICKAXE)); /* (10:07:53: no rock on him, 20 stems) */
+            for (int i = 0; i < 36; i++) if (c.getInventory().items.get(i).is(Items.CRIMSON_STEM)) c.getInventory().items.set(i, new ItemStack(Items.CRIMSON_STEM, 20));
+            com.claudemod.director.ClaudeLife.makeRoom(c, c.position().add(2, 0, 0), new ItemStack(Items.LEATHER)); return true; }
+        int stems = c.getInventory().countItem(Items.CRIMSON_STEM); String said = s2838Said + "; asked room for 1 leather: " + stems + " stems on him";
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(16))) e.discard();
+        c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.playerGoal = ""; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(s2838Low >= 64, "the blocks the dragon run's row asks for thrown for room, asked back at once (live 10:11:33, 10:14:13): " + said);
+        check(stems == 20, "20 stems thrown for 1 leather, logs asked for next (live 10:07:53, 10:09:09): " + said);
+        pass(stage, t, said); return true;
+    }
+    private static String s2838Said = ""; private static int s2838Low = 999;
     private static int s2835Half = -1, s2835Built = -1, s2835Go = -1, s2835Out = -1, s2835Shaft = -1, s2835Wet = -1; private static float s2835Low = 99; private static String s2835Said = "";
     private static void loadSave(ClaudeEntity c, ServerPlayer[] mock) {
         try (var in = RehStages.class.getResourceAsStream("/claude_testterrain/w21_start_mine.dat")) { var tag = net.minecraft.nbt.NbtIo.readCompressed(in, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); com.claudemod.context.PlayerProfile.setMine(mock[0], tag.getCompound("mine")); c.loadMineTest(mock[0]); } catch (java.io.IOException e) { check(false, "setup: " + e); }

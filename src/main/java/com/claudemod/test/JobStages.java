@@ -38,6 +38,7 @@ final class JobStages {
             case 2916 -> st2916(stage, t, c, h, level, mock);
             case 2917 -> st2917(stage, t, c, h, level, mock);
             case 2931 -> st2931(stage, t, c, h, level, mock);
+            case 3052 -> st3052(stage, t, c, h, level, mock);
             case 2919 -> st2919(stage, t, c, h, level, mock);
             case 2932 -> st2932(stage, t, c, h, level, mock);
             case 2921 -> st2921(stage, t, c, h, level, mock);
@@ -198,6 +199,27 @@ final class JobStages {
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not done in 40 s; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
     }
     private static int phaseAt = -1;
+    private static int s3052Case, s3052At; private static BlockPos s3052Lay; private static ItemEntity s3052One; private static double s3052Near; private static String s3052Said;
+    /**
+     * Stage 3052 (dragon run 10:48:04.7-10:48:15.3 12-22, death 6): the blaze rod he was sent for in his pack, and `take` walked on for ten seconds to the cell it had lain in, among the blazes. A wool 12 off comes to him on the way (a stream, a mob's push; here by hand):
+     * the job is over within a second and he goes no nearer to the bare cell. Then two, the nearer one coming to him: straight on to the other.
+     */
+    private static boolean st3052(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60650, c, h, level, mock);
+        if (t[0] == 20) { s3052Case = 0; s3052At = -1; s3052Said = ""; s3052Lay = o.offset(12, 0, 0); MindStages.lead(said -> said.contains("that wool") ? MindStages.call("a1", "take", "\"what\":\"white_wool\"") : said.contains("those two") ? MindStages.call("b1", "take", "\"what\":\"white_wool\"") : ""); }
+        if (t[0] == 38) s3052One = lay(level, s3052Lay);
+        if (t[0] == 40) ChatListener.respond(mock[0], "grab that wool", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(), id = s3052Case == 0 ? "a1" : "b1"; double off = Math.sqrt(c.distanceToSqr(s3052Lay.getX() + 0.5, s3052Lay.getY(), s3052Lay.getZ() + 0.5));
+        if (s3052At < 0) { ClaudeBodyTest.check(!all.contains("{" + id + "}"), "setup: over before the wool came to him: " + all); ClaudeBodyTest.check(t[0] < 2000, "setup: never on his way to the wool, " + off + " off it; told: " + all);
+            if (off < 9 && off > 5 && s3052One.isAlive()) { s3052One.setPos(c.position()); s3052One.setDeltaMovement(0, 0, 0); } if (!s3052One.isAlive()) { s3052At = t[0]; s3052Near = off; } return true; }
+        int n = t[0] - s3052At; double least = s3052Near - 1.5; boolean over = all.contains("{" + id + "}"); String now = String.format("%.1f s after it was his, %.1f from where it had lain (%.1f as he got it), doing %s, queue %s", n / 20.0, off, s3052Near, c.currentTask, c.tasks);
+        ClaudeBodyTest.check(off > least, "the wool in his pack and on to the bare cell" + (s3052Case == 0 ? "" : ", the other wool waiting") + ": " + now + "; told: " + all);
+        ClaudeBodyTest.check(n < (s3052Case == 0 ? 20 : 20 * 8), "the wool in his pack, `take` still on: " + now + "; told: " + all);
+        if (!over) return true; ClaudeBodyTest.check(all.substring(all.indexOf("{" + id + "}")).contains(s3052Case == 0 ? "Got 1 white_wool" : "Got 2 white_wool"), "told as: " + all); s3052Said += (s3052Said.isEmpty() ? "" : "; ") + now;
+        if (s3052Case++ == 0) { s3052At = -1; c.getInventory().clearContent(); c.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); s3052Lay = o.offset(10, 0, 0); s3052One = lay(level, s3052Lay); lay(level, o.offset(-3, 0, 12)); ChatListener.respond(mock[0], "and those two over there", false); return true; }
+        MindStages.rules(); MindStages.done(stage, t, c, level, o, "over as soon as it was his: " + s3052Said); return true;
+    }
+    private static ItemEntity lay(ServerLevel level, BlockPos p) { wool(level, p, 0); return level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(p)).get(0); }
     private static void wool(ServerLevel level, BlockPos p, int delay) { ItemEntity e = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5, new ItemStack(Items.WHITE_WOOL)); e.setDeltaMovement(0, 0, 0); e.setPickUpDelay(delay); level.addFreshEntity(e); }
 
     /** Stage 2919 (BUGS N18, 01:01:58 12-22 "what was that achievment"): `know` reads him an advancement as its screen does; a hidden one keeps its secret. */

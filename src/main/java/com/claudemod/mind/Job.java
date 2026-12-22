@@ -120,6 +120,15 @@ public final class Job {
     /** `take`: the things he's after, each with where his walk to it goes. The job is over when they're in his pack, or it's plain why not (it was "over after 0.1 s. Your pack is as it was" with the leggings in his pack a moment later, 01:16:28 12-22; stage 2931). */
     static void wants(ClaudeEntity g, Map<ItemEntity, BlockPos> what) { Job j = on(g); if (j != null) { j.wants.clear(); j.wants.putAll(what); } }
     public static boolean wants(ClaudeEntity g) { Job j = on(g); return j != null && !j.wants.isEmpty(); }
+    /** What he was after is his already, or gone: the walk to where it lay goes, and with nothing else to fetch all that is left of the way. (The dragon run of 12-22, death 6: the rod in his pack at 10:48:04.7, and ten seconds more of trying to stand on its cell, eleven blazes about; stage 3052.) */
+    public static void fetched(ClaudeEntity g) {
+        Job j = on(g); if (j == null || j.wants.isEmpty() || !j.cut.isEmpty() || g.currentTask == null && g.tasks.isEmpty()) return;
+        var left = new java.util.ArrayList<BlockPos>(); var bare = new java.util.HashSet<BlockPos>(); j.wants.forEach((i, q) -> { if (i.isAlive() || i.getItem().isEmpty() && pack(g).getOrDefault(i.getItem().getItem(), 0) <= j.pack.getOrDefault(i.getItem().getItem(), 0)) left.add(q); else bare.add(q); }); /* (an empty one not in his pack ran together with the one beside it) */ if (bare.isEmpty()) return;
+        var cover = g.coverTasks(); java.util.function.Predicate<Task> done = x -> cover.stream().noneMatch(y -> y == x) && (left.isEmpty() ? x instanceof Task.GoTo || x instanceof Task.Break || x instanceof Task.Place || x instanceof Task.Leap || x instanceof Task.Pillar : x instanceof Task.GoTo w && bare.contains(w.pos()) && left.stream().noneMatch(q -> q.distSqr(w.pos()) <= 1));
+        int n = g.tasks.size(); g.tasks.removeIf(done); n -= g.tasks.size(); boolean now = g.currentTask != null && done.test(g.currentTask); if (n == 0 && !now) return;
+        ClaudeMod.LOGGER.info("[Claude job] {} {}: {} fetched already, {} still to fetch: {} step(s) of the way there go{} (Job.fetched)", j.id, j.what, bare.size(), left.size(), n + (now ? 1 : 0), now ? ", the " + g.currentTask.getClass().getSimpleName() + " in hand too" : "");
+        if (now) { j.keeps = true; com.claudemod.director.ClaudeLife.dropCurrent(g); g.getNavigation().stop(); }
+    }
     /** His walks to them are done: stands on it till it comes, goes after one that has moved, says why one stays. True: not over yet. */
     public static boolean taking(ClaudeEntity g) {
         Job j = on(g); if (j == null || j.wants.isEmpty()) return false; if (!j.cut.isEmpty()) { j.wants.clear(); return false; }

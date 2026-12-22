@@ -25,6 +25,7 @@ final class BlazeHoldStages {
             case 3043: return st3043(stage, t, c, h, level, mock);
             case 3048: return st3048(stage, t, c, h, level, mock);
             case 3049: return st3049(stage, t, c, h, level, mock);
+            case 3051: return st3051(stage, t, c, h, level, mock);
             case 2093: return st2093(stage, t, c, h, level, mock);
             case 2541: return st2541(stage, t, c, h, level, mock);
             case 2542: return st2542(stage, t, c, h, level, mock);
@@ -209,6 +210,34 @@ final class BlazeHoldStages {
         for (BlockPos p : BlockPos.betweenClosed(cell.offset(-12, -2, -22), cell.offset(12, 8, 12))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
         c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); ClaudeBodyTest.nsHome(c, h, level);
         check(in, "at 14 health with nothing to eat, sent for rods 16 off the spawner, he isn't walled in beside it" + (over ? " and the step is over" : "") + ": " + end); pass(stage, t, "nothing to heal on: walled in by the spawner as he is, " + end); return true;
+    }
+
+    private static int s3051T, s3051Case, s3051Mark; private static float s3051Hp; private static String s3051Said;
+    /**
+     * Stage 3051 (dragon run 10:48:00-10:48:17 12-22, death 6): out of his pocket for a blaze rod, a charged blaze came on to him, 0.6 to 1.3 off, and touched him nine times, 20 -> 0. A blaze that near only touches (vanilla's BlazeAttackGoal under 2 blocks) and stays lit all the while, and
+     * his body read it as a shot coming on every tick: shield up, his walk stopped, the fight never its turn, not one swing in 17 s. Here he's on an errand when one 5 off, 3 s charged, comes on to him: he's at it within 4 s, three blows in within 10. Then the same with two more lit ones 9 off: fought too, or run from, 8 off it.
+     */
+    static boolean st3051(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60550, c, h, level, mock);
+        if (t[0] == 1) { s3051T = -1; s3051Case = 0; s3051Said = ""; com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] == 12) { var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("over there") ? MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(o.offset(12, 0, 0)) + "\"") : said.contains("back here") ? MindStages.call("a2", "go", "\"to\":\"" + MindStages.xyz(o.offset(-12, 0, 0)) + "\"") : "");
+        if (t[0] == 40) { s3051Mark = t[0]; com.claudemod.llm.ChatListener.respond(mock[0], "go over there", false); }
+        if (t[0] < 41) return true;
+        if (s3051T < 0) { check(t[0] < s3051Mark + 20 * 10, "setup: no job after 10 s: " + MindStages.api.all()); if (!(c.currentTask instanceof Task.GoTo)) return true; int way = s3051Case == 0 ? 1 : -1;
+            for (int[] q : s3051Case == 0 ? new int[][] {{5, 0, 0}} : new int[][] {{5, 0, 0}, {9, 3, 4}, {9, 3, -4}}) { var b = EntityType.BLAZE.create(level); b.moveTo(c.getX() + q[0] * way, c.getY() + q[1], c.getZ() + q[2], 0, 0); b.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200); b.setHealth(200); b.setNoAi(true); b.setPersistenceRequired(); level.addFreshEntity(b); MindStages.foes.add(b);
+                try { var m = net.minecraft.world.entity.monster.Blaze.class.getDeclaredMethod("setCharged", boolean.class); m.setAccessible(true); m.invoke(b, true); } catch (Exception e) { check(false, "setup: a blaze can't be lit: " + e); } }
+            s3051T = t[0]; return true; }
+        var b = (net.minecraft.world.entity.monster.Blaze) MindStages.foes.get(0); int n = t[0] - s3051T; for (var e : MindStages.foes) { ((net.minecraft.world.entity.Mob) e).setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, (net.minecraft.world.entity.LivingEntity) e); } if (c.getHealth() < 14) c.setHealth(14);
+        if (n < 60) return true;
+        if (n == 60) { b.setNoAi(false); b.moveTo(c.getX() + 1, c.getY(), c.getZ(), 0, 0); s3051Hp = b.getHealth(); return true; }
+        float off = s3051Hp - b.getHealth(); int s = (n - 60) / 20; String end = String.format("%.1f s with it on him%s, %.0f HP off it, %.1f off him, he's lit by it %s, doing %s, shield %s", (n - 60) / 20.0, s3051Case == 0 ? "" : ", two more lit 9 off", off, b.distanceTo(c), b.isOnFire(), c.currentTask, c.isBlocking() ? "up" : "down");
+        boolean gone = s3051Case == 1 && b.distanceTo(c) > 8, first = off > 0 || gone, three = off >= 18 || gone; if (three || s >= 10 || !first && s >= 4) {
+            for (var e : MindStages.foes) e.discard(); MindStages.foes.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.clearFire();
+            if (!three) { c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); } check(three, "a charged blaze come on to him on his errand, not fought off: " + end);
+            s3051Said += (s3051Said.isEmpty() ? "" : "; ") + end; if (s3051Case++ == 0) { s3051T = -1; s3051Mark = t[0]; com.claudemod.llm.ChatListener.respond(mock[0], "now back here", false); return true; }
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.FortressFight.reset(c); MindStages.rules(); MindStages.done(stage, t, c, level, o, s3051Said); }
+        return true;
     }
 
     private static int s3049T;

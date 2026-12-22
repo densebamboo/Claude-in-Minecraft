@@ -2054,7 +2054,7 @@ public final class ClaudeLife {
         mlg(g, level); if (g.clutchAt != null) fillBucket(g, level); // (only the water he threw under himself)
         if (t % 20 == 0) guard(g, player); // (in a fight of his own too: stage 2006)
         if (t % 20 == 11) unansweredBite(g);
-        if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player) || com.claudemod.mind.Job.taking(g)) return;
+        com.claudemod.mind.Job.fetched(g); if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player) || com.claudemod.mind.Job.taking(g)) return;
         if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g)); if (on == null) { com.claudemod.mind.Broken.untold(g); return; } g.skillQueue.add(on); }
         mindStep(g, player, g.skillQueue.poll());
     }

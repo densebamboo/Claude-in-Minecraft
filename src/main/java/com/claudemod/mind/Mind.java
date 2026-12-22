@@ -102,6 +102,13 @@ public final class Mind {
         Integer was = told.put(bar ? s.replaceAll("\\d+", "#") : s, g.tickCount); if (told.size() > 200) told.remove(told.keySet().iterator().next());
         if (was == null || g.tickCount - was > 1200) event("[game] \"" + esc(s.length() > 600 ? s.substring(0, 600) + "..." : s) + "\"", false);
     }
+    private final Map<String, Map<Item, Integer>> given = new LinkedHashMap<>(); private int givenAt;
+    /** He picked up what someone threw: told as one line once the last of it is in (G21 12-22: a bucket and a pick thrown to him, his mind never told, and he crafted a bucket). */
+    public static void given(ClaudeEntity g, String who, Item item, int n) { if (!on(g)) return; Mind m = of(g); m.given.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(item, n, Integer::sum); m.givenAt = g.tickCount; }
+    private void given() {
+        if (given.isEmpty() || g.tickCount - givenAt < 20) return;
+        given.forEach((who, what) -> event("[body] You picked up what " + who + " threw: " + String.join(", ", what.entrySet().stream().map(e -> e.getValue() + " " + com.claudemod.director.Knowledge.id(e.getKey())).toList()) + ". It's in your pack.", true)); given.clear();
+    }
     /** A line about the world or his body. wakes: he hears it now; else it rides along with the next thing sent. */
     public void event(String text, boolean wakes) {
         news.add(text); wake |= wakes;
@@ -132,7 +139,7 @@ public final class Mind {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them);
+        body(them); given();
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (g.reflexCover() != 0 || ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());

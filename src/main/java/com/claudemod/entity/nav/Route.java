@@ -297,7 +297,7 @@ public final class Route {
                 else if (s == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no way over the land from {} to his mine's door at {} ({} below it): the legs to the door stay, the climb his walker's (Route.expand)", me.toShortString(), out.toShortString(), out.getY() - me.getY());
                 else {
                     land = s.say(land); for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
-                    if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, "to his mine's way in (as far as the plan goes: planned again from there)"), boats);
+                    if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, "to his mine's way in (as far as the plan goes: planned again from there)"), boats, to, within);
                 }
             }
             for (BlockPos q : b.wayInCells(false)) { // his own station standing in his way in (a temp furnace by the door): taken up on the way in, after the leg to the door
@@ -331,34 +331,35 @@ public final class Route {
             why = meNook >= 0 || toNook >= 0 ? "along his mine's rows (from or to his nook's mouth row)" : "along his mine's rows";
         } else if (!meIn && !toIn && meTop && under(g, level, to) && (ownDown = WaysOut.downPays(g, level, me, to)) != null) { // his own way down into the ground to it, the way he went before (World 21: portal #7's caves from the cave mouth at 580,72,-240, taken 08:54 and 16:28 12-14; the grass over it is no way in)
             int on = -1; for (int i = 1; i < ownDown.size(); i++) { BlockPos c0 = ownDown.get(i); if (Math.abs(c0.getX() - me.getX()) <= 1 && Math.abs(c0.getZ() - me.getZ()) <= 1 && Math.abs(c0.getY() - me.getY()) <= 2) on = i; } // (on his own way down already: fallen in at its shaft, or standing in it; its mouth and the cells above him are passed)
-            if (on > 0) { if (on + 1 >= ownDown.size()) return MARK; /* (the cell beside him is reached: nothing of the trail left past it, the walker's. Its one leg was the walk itself, re-split 4 times as he slid off the ledge, rehearsal s1-ca26 02:54:32; stage 2646) */ WaysOut.legs(ownDown.subList(on + 1, ownDown.size()), legs, slack); return withBoats(finish(g, to, within, legs, slack, true, "on his own way down already, beside " + ownDown.get(on).toShortString() + ", " + (ownDown.size() - on - 1) + " cells of its trail on from there"), boats); } // (rehearsal s1-d732 00:45:49: fallen 4 into his shaft past its mouth, the walk planned "over the land to his own way down at 578, 74, -243", the mouth above him; its made way dug 14 cells of hillside up to it; stage 2640)
+            if (on > 0) { if (on + 1 >= ownDown.size()) return MARK; /* (the cell beside him is reached: nothing of the trail left past it, the walker's. Its one leg was the walk itself, re-split 4 times as he slid off the ledge, rehearsal s1-ca26 02:54:32; stage 2646) */ WaysOut.legs(ownDown.subList(on + 1, ownDown.size()), legs, slack); return withBoats(finish(g, to, within, legs, slack, true, "on his own way down already, beside " + ownDown.get(on).toShortString() + ", " + (ownDown.size() - on - 1) + " cells of its trail on from there"), boats, to, within); } // (rehearsal s1-d732 00:45:49: fallen 4 into his shaft past its mouth, the walk planned "over the land to his own way down at 578, 74, -243", the mouth above him; its made way dug 14 cells of hillside up to it; stage 2640)
             BlockPos mouth = ownDown.get(0);
             if (Math.hypot(mouth.getX() - me.getX(), mouth.getZ() - me.getZ()) > FAR) { Surface s = surface(g, level, me, mouth); if (s == null) return null;
                 for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
-                if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " to his own way down at " + mouth.toShortString() + " (as far as the plan goes: planned again from there)"), boats); }
+                if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " to his own way down at " + mouth.toShortString() + " (as far as the plan goes: planned again from there)"), boats, to, within); }
             legs.add(mouth); slack.add(1.5); WaysOut.legs(ownDown, legs, slack); why = "over the land to his own way down at " + mouth.toShortString() + ", " + ownDown.size() + " cells of his trail down to it";
         } else if (!meIn && !toIn && meTop && (across > FAR || g.inOwnBoat()) && (!under(g, level, to) || across > com.claudemod.entity.life.Weights.w("route.under_far", 96))) { // over the land (to a spot under the ground far off, a stronghold's bricks: to the ground over it, the last of the way down his walker's; live 02:25:26 12-10 "no legs" 1410 off, stage 1997)
             BlockPos aim = under(g, level, to) ? to.atY(landY(g, level, to) + 1) : to;
             Surface s = surface(g, level, me, aim);
             if (s == null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no land plan from {}: his walker's (Route.expand)", to.toShortString(), (int) across, me.toShortString()); return null; }
             for (BlockPos p : s.legs) { legs.add(p); slack.add(1.5); } boats.addAll(s.boats);
-            if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)"), boats);
+            if (s.partial) return withBoats(finish(g, to, within, legs, slack, true, s.say("over the land") + " (as far as the plan goes: planned again from there)"), boats, to, within);
             why = s.say("over the land");
         } else if (!meIn && !meTop && across > FAR && under(g, level, to) && !level.dimensionType().hasCeiling()) { // under the ground away from his mine, to a spot under it far off: every way out of here priced to its end (World 21 12-15: "no legs" from the cave 170 off his portal, 18 times in 11 min)
             return WaysOut.plan(g, level, to, within);
         } else { if (across > FAR) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] to {} ({} off): no legs (in his mine {}, to his mine {}, on top {}, the spot under cover {}): his walker's (Route.expand)", to.toShortString(), (int) across, meIn, toIn, meTop, under(g, level, to)); return null; }
-        List<Task> plan = withBoats(finish(g, to, within, legs, slack, false, why), boats);
+        List<Task> plan = withBoats(finish(g, to, within, legs, slack, false, why), boats, to, within);
         if (plan != null && !takeUp.isEmpty()) { // after the leg to his door: the station broken (in reach from there) and picked up, then in
             int i0 = 0; while (i0 < plan.size() && !(plan.get(i0) instanceof Task.GoTo go0 && go0.pos().equals(b.outside()))) i0++;
             List<Task> up = new ArrayList<>(); for (BlockPos q : takeUp) up.add(new Task.Break(q)); up.add(new Task.Pickup(40));
-            plan.addAll(Math.min(i0 + 1, plan.size()), up);
+            if (plan == MARK) { plan = up; plan.add(new Task.GoTo(to, within)); } else plan.addAll(Math.min(i0 + 1, plan.size()), up); // (at his door already: MARK takes no steps, as in withBoats)
         }
         return plan;
     }
 
     /** Each boat crossing goes in right after the leg to its shore (first, when he stands on that shore already). */
-    private static List<Task> withBoats(List<Task> plan, List<Task.Boat> boats) {
+    private static List<Task> withBoats(List<Task> plan, List<Task.Boat> boats, BlockPos to, double within) {
         if (plan == null) return null;
+        if (plan == MARK && !boats.isEmpty()) plan = new ArrayList<>(List.of(new Task.GoTo(to, within))); // (no leg to walk, he stands on the shore: the crossing is the way, then the walk again from over there. Into MARK itself it threw and the walk was dropped, rr-audit 22:00 12-21; stage 2999)
         for (Task.Boat b : boats) { int k = -1; for (int i = 0; i < plan.size(); i++) if (plan.get(i) instanceof Task.GoTo go && go.pos().equals(b.shore())) { k = i; break; } plan.add(k + 1, b); }
         return plan;
     }

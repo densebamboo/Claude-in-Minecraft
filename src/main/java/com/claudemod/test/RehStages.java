@@ -49,6 +49,8 @@ final class RehStages {
             case 2991: return st2991(stage, t, c);
             case 2992: return st2992(stage, t, c, mock);
             case 2995: return st2995(stage, t, c, h, level, mock);
+            case 2999: return st2999(stage, t, c, h, level);
+            case 2988: return st3000(stage, t, c, h, level);
             case 2993: return st2993(stage, t, c, level);
             default: return false;
         }
@@ -367,6 +369,43 @@ final class RehStages {
         c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED).setBaseValue(4);
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2995 {}", s2995Said); P.setHealth(20); P.getAbilities().invulnerable = true; P.setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getInventory().clearContent();
         check(!hit, "his swing hit the player beside him: " + s2995Said); check(left == 0, "the mobs weren't killed: " + s2995Said); pass(stage, t, s2995Said); return true;
+    }
+    /** Stage 2999 (rr-audit 22:00:00 2026-12-21, 193,62,-92 for 1216,64,-1152, a boat on him: "UnsupportedOperationException" out of Route.withBoats, 4 times, the walk dropped and them waiting 275 off): the land plan ends out on the water and its shore is the cell beside him, so its legs end where he stands and only the crossing is left. A cell off open water as far as the land is loaded, told to a spot 1,500 over it: in his boat and well out inside 25 s. */
+    private static int s2999T;
+    private static boolean st2999(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+        BlockPos o = new BlockPos(8200, 70, 9000); int w = 150;
+        if (t[0] == 1) { level.getServer().getPlayerList().setSimulationDistance(8); level.getServer().getPlayerList().setViewDistance(8); ClaudeBodyTest.scenarioReset(c); s2999T = 0; level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) {
+            for (int x = -4; x <= w; x++) for (int z = -140; z <= 140; z++) for (int y = -4; y <= -1; y++) level.setBlock(o.offset(x, y, z), (x >= 1 && y >= -3 ? net.minecraft.world.level.block.Blocks.WATER : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20), e -> !(e instanceof ServerPlayer))) e.discard();
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); c.getInventory().add(new ItemStack(Items.OAK_BOAT)); c.getFoodData().setFoodLevel(20); c.setHealth(20);
+            c.teleportTo(level, o.getX() - 0.5, o.getY(), o.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; }
+        if (s2999T == 0 && t[0] >= 200 && (t[0] >= 1200 || java.util.stream.Stream.of(o.offset(118, 0, 0), o.offset(100, 0, 100), o.offset(100, 0, -100), o.offset(0, 0, 118), o.offset(0, 0, -118)).allMatch(level::isLoaded))) { // (the water loaded all round, as live: with less of it the search gets to a swimmer's last cell, one past where a boat fits, and the plan is a swim)
+            c.tasks.add(new Task.GoTo(o.offset(1500, 0, 0), 0.3)); s2999T = t[0]; }
+        if (s2999T == 0) return true;
+        double s = (t[0] - s2999T) / 20.0, out = c.getX() - o.getX(); boolean boat = c.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat; if (!(boat && out > 30) && s < 25) return true;
+        String said = (boat ? "in his boat" : "in no boat") + ", " + String.format("%.0f", out) + " out after " + s + " s, " + c.currentTask + ", " + com.claudemod.entity.nav.Route.lastWhy; boolean ok = boat && out > 30;
+        c.stopRiding(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, new net.minecraft.world.phys.AABB(o).inflate(w + 20))) e.discard();
+        c.getInventory().clearContent(); BlockPos home = h.absolutePos(new BlockPos(2, 2, 2)); c.teleportTo(level, home.getX() + 0.5, home.getY(), home.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c);
+        check(ok, "the crossing from the shore he stands on not begun: " + said); pass(stage, t, said); return true;
+    }
+    /** Stage 2988 (rr-audit 21:57:50 2026-12-21, a go_to 1,787 blocks off: the server 16.7 s in one tick, the walk's own ladder check reading the block at its far end before asking whether it was in his column, and the land there made for it). A walk 1,500 off, then one his route has no legs for (his walker's alone): no chunk at its end is loaded in 10 s of either. */
+    private static int s3000T, s3000Part; private static BlockPos s3000Far; private static boolean s3000Listen; private static String s3000By = ""; // (s3000By: whose read had it loaded)
+    private static boolean st3000(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s3000T = 0; s3000Part = 0; level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); if (t[0] < 30) return true;
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), far = o.offset(1500, 0, s3000Part * 400);
+        if (s3000T == 0) {
+            c.getInventory().clearContent(); c.getFoodData().setFoodLevel(20); c.setHealth(20); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c); c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+            check(level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) == null, "setup: the far end is loaded already");
+            if (s3000Part == 1) try { var f = com.claudemod.entity.goals.WorkGoal.class.getDeclaredField("hopsTried"); f.setAccessible(true); @SuppressWarnings("unchecked") var m = (java.util.Map<BlockPos, Integer>) f.get(java.lang.reflect.Modifier.isStatic(f.getModifiers()) ? null : c.work); m.put(far, c.tickCount); } catch (ReflectiveOperationException x) { check(false, "setup: " + x); }
+            s3000Far = far; s3000By = ""; if (!s3000Listen) { s3000Listen = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ChunkEvent.Load e) -> { if (s3000Far != null && s3000By.isEmpty() && !e.getLevel().isClientSide() && e.getChunk().getPos().equals(new net.minecraft.world.level.ChunkPos(s3000Far))) s3000By = java.util.Arrays.stream(Thread.currentThread().getStackTrace()).filter(x -> x.getClassName().startsWith("com.claudemod.") && !x.getClassName().contains(".test.")).limit(4).map(x -> x.getClassName().substring(x.getClassName().lastIndexOf('.') + 1) + "." + x.getMethodName() + ":" + x.getLineNumber()).toList().toString(); }); }
+            c.tasks.add(new Task.GoTo(far, 0.3)); s3000T = t[0]; return true; }
+        boolean loaded = level.getChunkSource().getChunkNow(far.getX() >> 4, far.getZ() >> 4) != null; if (!loaded && t[0] - s3000T < 200) return true;
+        String said = (s3000Part == 0 ? "a walk 1,500 off" : "his walker's alone") + ": its end " + (loaded ? "loaded " + (t[0] - s3000T) + " tick(s) in by " + s3000By : "never loaded in 10 s") + ", he's " + (int) c.position().distanceTo(o.getBottomCenter()) + " on his way, " + c.currentTask;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2988 {}", said); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; check(!loaded, "the land at the walk's far end made on the server's tick: " + said);
+        if (s3000Part++ == 0) { s3000T = 0; return true; } c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c); pass(stage, t, said); return true;
     }
     /** Stage 2993 (audit 2026-12-21, finding 11: some 300 static maps hold what he knows, keyed by his id, the same in every world, and a server start cleared three things: world A's piles, portals, ore and house in world B, and saved into B's file 10 s on). Things of this world put in seven of them, a server starting: none of it is left; and his next body's clock goes on from the last one's. Run it alone or last: that next body takes this one's place in the world, and both are gone after it. */
     private static boolean st2993(int[] stage, int[] t, ClaudeEntity c, ServerLevel level) {

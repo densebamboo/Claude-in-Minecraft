@@ -91,7 +91,7 @@ public final class Attempts {
         Why w = why.get(k).get(p);
         if (w == null || g == null || !(g.level() instanceof net.minecraft.server.level.ServerLevel lv)) return null;
         String ch = null;
-        boolean stillWet = false; if (w.reason() == Reason.BLOCKED_FLUID && w.detail().startsWith("under water past one breath")) { if (lv.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) stillWet = true; /* (a cell of the flooded body itself: the water in it, stage 2751) */ else for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) { stillWet = true; break; } } // (past one breath: a plug of his beside it changes the blocks, not the swim; only the water gone from it does. D2D death 10:39:46 11-12, his own plug lifted it and he dove again; stage 1618)
+        boolean stillWet = false; if (w.reason() == Reason.BLOCKED_FLUID && w.detail().startsWith("under water past one breath") && lv.isLoaded(p)) { if (lv.getFluidState(p).is(net.minecraft.tags.FluidTags.WATER)) stillWet = true; /* (a cell of the flooded body itself: the water in it, stage 2751) */ else for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) if (lv.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.WATER)) { stillWet = true; break; } } // (past one breath: a plug of his beside it changes the blocks, not the swim; only the water gone from it does. D2D death 10:39:46 11-12, his own plug lifted it and he dove again; stage 1618)
         if (worldSig(p) != w.world() && !stillWet) ch = "the blocks round it changed";
         else if (kitSig() != w.kit() && !(stillWet && w.detail().startsWith("under water past one breath (the flooded body"))) ch = "his tools or blocks changed"; // (a body of water he swims: his blocks or picks change nothing of the breath it takes, only the water gone does; stage 2751)
         else if (!w.stood().isEmpty() && !blockBound(w) && !(funnelAt != null && funnelAt.containsKey(k + ":" + p.asLong()) && g.tickCount - funnelAt.get(k + ":" + p.asLong()) < 20 * 300) && (g.onGround() || g.isInWater()) && w.stood().stream().noneMatch(s0 -> { BlockPos me0 = g.blockPosition(); double r = far(w.reason()) ? Weights.w("attempts.area_blocks", 8) : 2.5;
@@ -131,7 +131,7 @@ public final class Attempts {
 
     private long worldSig(BlockPos p) {
         if (g == null) return 0; var lv = g.level(); long h = 17;
-        for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) h = h * 31 + net.minecraft.world.level.block.Block.getId(lv.getBlockState(q));
+        for (BlockPos q : BlockPos.betweenClosed(p.offset(-2, -2, -2), p.offset(2, 2, 2))) h = h * 31 + (lv.isLoaded(q) ? net.minecraft.world.level.block.Block.getId(lv.getBlockState(q)) : 0); // (a walk's far end past the loaded land: nothing seen there, never the land made for a look, stage 2988)
         return h;
     }
     private long kitSig() {

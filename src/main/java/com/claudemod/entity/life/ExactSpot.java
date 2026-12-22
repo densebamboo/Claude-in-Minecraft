@@ -508,7 +508,7 @@ public final class ExactSpot {
         if (t instanceof Task.GoTo go) {
             Job j = jobs == null ? null : jobs.get(g.getUUID());
             if (j != null && (t == j.walk || t == j.beside)) return false;
-            return !g.level().getBlockState(go.pos()).is(net.minecraft.tags.BlockTags.BEDS) && !g.level().getBlockState(go.pos().below()).is(net.minecraft.tags.BlockTags.BEDS);
+            return !g.level().isLoaded(go.pos()) || !g.level().getBlockState(go.pos()).is(net.minecraft.tags.BlockTags.BEDS) && !g.level().getBlockState(go.pos().below()).is(net.minecraft.tags.BlockTags.BEDS);
         }
         return t instanceof Task.Break || t instanceof Task.Place || t instanceof Task.WallTorch || t instanceof Task.MineVisibleOres || t instanceof Task.ChopTree || t instanceof Task.FinishTree
                 || t instanceof Task.Replant || t instanceof Task.Till || t instanceof Task.CheckForCave || t instanceof Task.SealStep || t instanceof Task.Deposit || t instanceof Task.Smelt

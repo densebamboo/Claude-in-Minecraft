@@ -60,7 +60,7 @@ final class Api implements Mind.Talk {
             else m.running(c);
         }
         JsonArray add = new JsonArray(); results.values().forEach(add::add); results.clear(); m.late = false;
-        if (!alone) { for (String n : m.news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } m.news.clear(); m.person = false; }
+        if (!alone) { for (String n : m.news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } m.news.clear(); m.person = false; m.died = false; }
         m.wake = alone;
         merge(add);
         if (messages.isEmpty()) return;
@@ -128,6 +128,7 @@ final class Api implements Mind.Talk {
             m.came(c);
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
             else if (c.name.equals("wait")) continue;
+            else if (m.died && Tools.hands(c.name)) m.tooLate(c);
             else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once)
             else { m.begin(c); blocked = m.hands == c; }
         }

@@ -26,7 +26,7 @@ import net.minecraft.server.level.ServerPlayer;
  * is told nobody is there, and the next session hears all of it. Then to the API and back, with no restart. It runs at the game's own pace: the door knows seconds, not ticks.
  */
 final class SessionStages {
-    private static Seat one, two; private static int step, at; private static long last; private static CompletableFuture<String> next, call, more; private static String[] was; private static java.util.List<ServerPlayer> out = java.util.List.of();
+    private static Seat one, two; private static int step, at; private static long last; private static CompletableFuture<String> next, call, more; private static String[] was; private static BlockPos was2; private static java.util.List<ServerPlayer> out = java.util.List.of();
     private static final StringBuilder api = new StringBuilder();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -69,7 +69,12 @@ final class SessionStages {
                 if (at == 101) { call = one.tool("say", "{\"text\":\"ok\"}"); one.ends(); } if (at == 130) { ClaudeBodyTest.check(!call.isDone(), "words alone, and he is asked again: " + show(call)); ChatListener.respond(mock[0], "you ok?", false); } if (at == 145) ClaudeBodyTest.check(show(call).contains("you ok?"), "their next line, on his open words: " + show(call));
                 // (the dragon run of 12-22: every wait of an answer came back "Something happened.", and the next answer had one more of them, up to six)
                 if (at == 146) { call = one.tool("wait", "{}"); more = one.tool("wait", "{}"); one.ends(); } if (at == 156) { ClaudeBodyTest.check(!call.isDone() && show(more).contains("You're waiting already"), "a second wait beside the first: " + show(call) + "; " + show(more)); ChatListener.respond(mock[0], "still there?", false); } if (at == 166) ClaudeBodyTest.check(show(call).contains("still there?"), "their next line, on his wait: " + show(call));
-                if (at < 170) return true; call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); one.ends(); step(5); }
+                // (death 1 of the dragon run, 12-22 06:10:01: five blocks he meant to set against the lava came to his hands after he was back, 650 blocks off in another world)
+                if (at == 170) { call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); more = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); one.ends(); } if (at == 180) c.justRespawned = true;
+                if (at == 190) { ClaudeBodyTest.check(show(more).contains("You died before `go") && (show(call) + show(more)).contains("and came back"), "he died with a call waiting behind his walk, and it came back: " + show(more) + "; the walk: " + show(call)); more = one.tool("stop", "{}"); one.ends(); }
+                if (at == 200) { was2 = c.blockPosition(); c.justRespawned = true; } if (at == 203) { call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); more = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); one.ends(); }
+                if (at == 225) ClaudeBodyTest.check(show(call).contains("You died before `go") && show(more).contains("You died before `go") && c.blockPosition().distSqr(was2) <= 2, "an answer he began before he died, run by the one who came back: " + show(call) + "; " + show(more) + "; he's at " + c.blockPosition() + ", was at " + was2);
+                if (at < 230) return true; call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); one.ends(); step(5); }
             case 5 -> { if (at == 10) one.die(); if (at < 10 || c.mind.gone() == null) return true; ClaudeBodyTest.check(c.mind.gone().contains("no session"), c.mind.gone()); // (dead in the middle of a job: 15 s of silence)
                 if (c.blockPosition().distSqr(far) > 9) return true; ChatListener.respond(mock[0], "hello?", false); step(6); }
             case 6 -> { if (at < 10) return true; ClaudeBodyTest.check(two.post("/start", "").join().startsWith("200"), "the empty seat was refused"); two.beat(); next = two.next(); step(7); }

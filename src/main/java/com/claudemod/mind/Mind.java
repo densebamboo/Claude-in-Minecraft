@@ -153,7 +153,7 @@ public final class Mind {
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
         body(them); given(); watch(); gazing = gaze(them);
-        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
+        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
         if (hands != null) headway(); else { along(); safe(); }
@@ -261,6 +261,9 @@ public final class Mind {
         answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + " " + Tools.you(g), null);
         freeSince = g.tickCount; freeSaid = false;
     }
+    /** He died and hasn't been told: what he calls now he meant for the body that died (the dragon run of 12-22, 06:10:01: five blocks against the lava, set 650 off in another world; stage 2958). */
+    boolean died;
+    void tooLate(Call c) { answer(c, "You died before `" + c.says() + "` began.", "failed"); }
     /** One call of his, its turn come. */
     void begin(Call c) {
         String r;
@@ -284,8 +287,8 @@ public final class Mind {
     /** Out of his cover on his word; his job goes on. */
     private String out() {
         if (!g.holdingCover()) return "failed: " + (g.buildingCover() ? "your cover is still going up or coming down." : "you're not shut in.");
-        if (g.reflexCover() != 0 && g.getHealth() <= 8) return "failed: at 8 health or less your body keeps you in by itself. " + Tools.you(g) + " Over 8 it's your call.";
-        g.outOfCover(); return "Your body no longer holds you in." + (hands == null ? " Go anywhere and it makes its way out." : " Job " + hands.job.id + " (" + hands.job.what + ") goes on.");
+        if (g.reflexCover() != 0 && g.getHealth() <= 8 && dry() == null) return "failed: at 8 health or less your body keeps you in by itself. " + Tools.you(g) + " Over 8 it's your call.";
+        g.outOfCover(); outAt = g.tickCount; return "Your body no longer holds you in." + (hands == null ? " Go anywhere and it makes its way out." : " Job " + hands.job.id + " (" + hands.job.what + ") goes on.");
     }
     /** His hands empty at once, every call before it over. */
     String stop() {
@@ -294,7 +297,7 @@ public final class Mind {
         if (hands != null) end();
         g.lastStep = null; // (what he was at is none of his now, as when a new job begins: left on enter_portal, he was held in the portal he stood in and through it 4 s after his stop)
         for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed");
-        return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover." : "");
+        return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover" + (gap(g).isEmpty() ? "" : ", but" + gap(g)) + "." : "");
     }
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */
     public boolean quiet() { return hands == null && line.isEmpty() && !wake && talk().quiet(); }
@@ -308,11 +311,24 @@ public final class Mind {
 
     // ------------------------------------------------------------------ what wakes him by itself
 
+    /** The sides of his cover something can stand at and reach him through; "" when there are none. */
+    public static String gap(ClaudeEntity g) {
+        List<String> open = new ArrayList<>(); for (BlockPos p : List.of(g.blockPosition(), g.blockPosition().above())) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos q = p.relative(d); if (clear(g, q) && !clear(g, q.below())) open.add(Job.xyz(q)); }
+        return open.isEmpty() ? "" : " open at " + String.join(" and ", open);
+    }
+    private static boolean clear(ClaudeEntity g, BlockPos q) { return g.level().getBlockState(q).getCollisionShape(g.level(), q).isEmpty(); }
+    /** Hurt, and he doesn't heal where he is: why. Null: he heals, or has nothing to heal. */
+    private String dry() { int food = g.getFoodData().getFoodLevel(); return g.getHealth() >= g.getMaxHealth() || food >= 18 || ClaudeLife.foodToEat(g, true) != null ? null : "that takes 18 food, you're at " + food + " and have nothing to eat on you"; }
+    private boolean drySaid; private int inAt = -999; // (told once a cover, his own or his body's: the dragon run of 12-22, 06:21:25 to 06:23:44, 139 s at 2 health waiting for what never came; stage 3030)
+    private int outAt = -9999;
+    /** He said to come out: that stands a minute or till something hurts him (5 blocks on his body walled him in again for the same zombie; stage 3030). */
+    public static boolean saidOut(ClaudeEntity g) { return on(g) && g.mind != null && g.tickCount - g.mind.outAt < 20 * 60; }
     private int reflexAt = -999, coverSaid, inSaid; // (the cover he was told is going up; the one he was told he's in)
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.lost(g), true); }
-        if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; var src = g.getLastDamageSource();
+        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.lost(g), true);
+            died = true; List<Call> off = new ArrayList<>(line); line.clear(); for (Call c : off) tooLate(c); }
+        if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
             hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }
         hp = now;
         if (hurtAt >= 0 && now > 0) { float lost = (float) hurts.values().stream().mapToDouble(x -> x).sum(); boolean over = t - hurtAt > 60; // (told while it goes on, once when it's worth a word and once more when it gets serious; the sum of it rides along)
@@ -322,6 +338,8 @@ public final class Mind {
         int in = g.reflexCover(); boolean back = g.currentTask instanceof Task.Flee; String job = hands == null ? "" : " Your job waits for it."; // (a reflex took his hands: he hears it as it starts, and what set it off)
         if ((in != 0 && in != coverSaid && in != inSaid || back) && t - reflexAt > 300) { reflexAt = t; if (in != 0) coverSaid = in; event("[body] A reflex has your body: it's " + (in != 0 ? "walling you in" : "backing off") + Tools.after(g) + "." + job + " " + Tools.you(g), true); }
         if (in != 0 && in != inSaid && now > 8 && g.holdingCover()) { inSaid = in; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + "." + job + " When to come out is your call: `stop` with only \"cover\". Else your body comes out by itself once nothing is after you and you've healed. " + Tools.you(g), true); }
+        if (g.holdingCover()) { inAt = t; String dry = drySaid ? null : dry(); if (dry != null) { drySaid = true; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + ", and you don't heal in there: " + dry + "." + (gap(g).isEmpty() ? "" : " It's" + gap(g) + ".") + " " + Tools.you(g), true); } }
+        else if (t - inAt > 200) drySaid = false;
         if (in == 0 && inSaid != 0) { inSaid = 0; if (hands == null) event("[body] Your body no longer holds you in your cover. " + Tools.you(g), true); }
         if (hurtAt == t) stir();
         if (t % 20 != 5) return;
@@ -357,7 +375,7 @@ public final class Mind {
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
-        if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8) { lastGain = t; nextSay = 600; j.lines.clear(); }
+        if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8 && dry() == null) { lastGain = t; nextSay = 600; j.lines.clear(); }
         String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
         if (why == null) return;
         if (twice == null) { if (t - lastGain >= nextSay) nextSay *= 2; else j.lateSaid = true; }

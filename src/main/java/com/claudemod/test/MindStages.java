@@ -36,7 +36,7 @@ final class MindStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try {
             return switch (stage[0]) {
-                case 2939, 2940, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
+                case 2939, 2940, 3031, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
                 case 2977 -> st2977(stage, t, c, h, level, mock);
                 case 2978 -> st2978(stage, t, c, h, level, mock);
                 case 2979 -> st2979(stage, t, c, h, level, mock);
@@ -52,7 +52,7 @@ final class MindStages {
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
                 case 2962 -> st2962(stage, t, c, h, level, mock);
-                case 2968, 2969 -> st2968(stage, t, c, h, level, mock);
+                case 2968, 2969 -> st2968(stage, t, c, h, level, mock); case 3030 -> st3030(stage, t, c, h, level, mock);
                 case 2964, 2965, 2966, 2967 -> st2964(stage, t, c, h, level, mock);
                 case 2961 -> st2961(stage, t, c, h, level, mock);
                 case 2960 -> st2960(stage, t, c, h, level, mock);
@@ -698,13 +698,35 @@ final class MindStages {
         if (t0 > 0 && t[0] == t0 + 30 && all.lines().noneMatch(x -> x.contains("You're shut in") && x.contains("zombie") && x.contains("health 1") && x.contains("your call"))) bad.add("1.5 s after his walls are up and he's at 16 health he hasn't heard it: " + all);
         if (t0 > 0 && t[0] > t0 && t[0] < t0 + 120 && !c.isUsingItem() && !c.holdingCover()) { bad.add("his body took him out by itself after " + (t[0] - t0) / 20.0 + " s, the zombie " + (int) c.distanceTo(foes.get(0)) + " off"); throw new AssertionError(String.join(" | ", bad)); }
         if (t0 > 0 && t[0] == t0 + 120) ChatListener.respond(mock[0], "you coming", false);
-        if (t0 > 0 && at2 < 0 && c.jobs.stream().anyMatch(j -> j.ended >= 0)) { at2 = t[0]; ClaudeBodyTest.check(c.jobs.stream().anyMatch(j -> j.result.contains("You're there.")), "his walk, once he said to come out: " + all); ClaudeBodyTest.check(at2 < t0 + 120 + 20 * 15, "out and there took " + (at2 - t0 - 120) / 20 + " s"); }
+        if (t0 > 0 && at2 < 0 && c.jobs.stream().anyMatch(j -> j.ended >= 0 && j.what.startsWith("go "))) { at2 = t[0]; ClaudeBodyTest.check(c.jobs.stream().anyMatch(j -> j.result.contains("You're there.")), "his walk, once he said to come out: " + all); ClaudeBodyTest.check(at2 < t0 + 120 + 20 * 15, "out and there took " + (at2 - t0 - 120) / 20 + " s"); }
         if (at2 > 0 && t[0] == at2 + 40) { foes.get(0).moveTo(c.getX() + 7, o.getY(), c.getZ(), 90, 0); }
         if (at2 > 0 && t[0] > at2 + 40 && at3 < 0 && c.holdingCover()) { at3 = t[0]; ChatListener.respond(mock[0], "get out of there", false); }
         if (at3 > 0) c.setHealth(8);
         if (at3 > 0 && t[0] == at3 + 80) { rules(); if (!c.holdingCover()) bad.add("at " + (int) c.getHealth() + " health his word opened it"); if (!all.contains("{s2 failed}") || !all.substring(all.lastIndexOf("{s2 failed}")).contains("at 8 health or less")) bad.add("why it stays shut, as told to him: " + all);
             ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); done(stage, t, c, level, o, "shut in by his body, told at once, out on his word in " + (at2 - t0 - 120) / 20.0 + " s and on with his walk; at 8 health it stays shut"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + ", holding " + c.holdingCover() + "; " + String.join(" | ", bad) + "; told: " + all);
+        return true;
+    }
+    /**
+     * Stage 3030 (G40, death 2 of the dragon run, 12-22 06:21:25 to 06:23:44): shut in at 5 health with 17 food and nothing to eat, his job waiting. His body knew "hold: heals nothing"; he heard
+     * "your job waits for it" and then nothing for 139 s, waiting to heal. He hears that he doesn't heal in there and why, that his job stands still, and his word opens it: 8 health never comes.
+     */
+    private static boolean st3030(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56950, c, h, level, mock), far = o.offset(-13, 0, 0);
+        if (t[0] == 10) { bad.clear(); at2 = -1; c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); }
+        if (t[0] == 20) lead(said -> said.contains("over there") ? call("a1", "go", "\"to\":\"" + xyz(far) + "\"") : said.contains("get out of there") ? call("s1", "stop", "\"only\":\"cover\"") : "");
+        if (t[0] == 25) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 0.5, o.getY(), o.getZ() - 8.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); foes.add(z); }
+        if (t[0] > 25) { foes.forEach(z -> { z.setRemainingFireTicks(0); z.setHealth(z.getMaxHealth()); z.setTarget(c); }); com.claudemod.entity.life.Perception.glance(c); }
+        if (t[0] >= 35) { c.setHealth(5); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); }
+        if (t[0] == 36) ChatListener.respond(mock[0], "meet me over there", false);
+        if (t[0] < 41) return true; String all = api.all();
+        if (t0 < 0 && c.holdingCover()) t0 = t[0];
+        if (t0 > 0 && t[0] == t0 + 40 && all.lines().noneMatch(x -> x.contains("You're shut in") && x.contains("zombie") && x.contains("don't heal in there") && x.contains("17"))) bad.add("2 s in his cover at 5 health, 17 food and nothing to eat, he hasn't heard that he doesn't heal in there: " + all);
+        if (t0 > 0 && t[0] == t0 + 20 * 40) { if (!all.contains("isn't getting on: no new ground")) bad.add("40 s in there, and nobody told him his job stands still: " + all); ChatListener.respond(mock[0], "get out of there", false); }
+        if (t0 > 0 && t[0] == t0 + 20 * 40 + 40) { rules(); if (all.contains("{s1 failed}") || !all.contains("{s1}")) bad.add("waiting for more than 8 health that never comes, his word doesn't open it: " + all.substring(Math.max(0, all.length() - 900)));
+            ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); }
+        if (t0 > 0 && t[0] > t0 + 20 * 40 + 40 && c.blockPosition().distSqr(far) <= 4) { done(stage, t, c, level, o, "shut in where he doesn't heal: told at once and why, told his job stands still, out on his word and there " + (t[0] - t0 - 800) / 20 + " s after it"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 75, "not through in 75 s; " + c.currentTask + ", holding " + c.holdingCover() + "; told: " + all);
         return true;
     }
     /**
@@ -745,6 +767,10 @@ final class MindStages {
         if (t[0] < 41) return true; String all = api.all();
         if (t0 < 0 && all.contains("you're shut in, safe")) t0 = t[0];
         if (t0 > 0 && t[0] > t0 && t[0] < t0 + 120 && !c.holdingCover()) throw new AssertionError("out of the shelter he asked for by itself after " + (t[0] - t0) / 20.0 + " s: " + all);
+        if (t0 > 0 && t[0] == t0 + 60) { // ("shut in, safe" is said of four closed sides: death 2 of the dragon run, 12-22 06:20:59, hit through an open one)
+            BlockPos w = c.blockPosition().above().west(), f = w.below(); var was = level.getBlockState(w); var under = level.getBlockState(f); String shut = com.claudemod.mind.Mind.gap(c);
+            level.setBlock(f, Blocks.STONE.defaultBlockState(), 2); level.setBlock(w, Blocks.AIR.defaultBlockState(), 2); String open = com.claudemod.mind.Mind.gap(c); level.setBlock(w, was, 2); level.setBlock(f, under, 2);
+            if (!shut.isEmpty() || !open.equals(" open at " + xyz(w))) bad.add("closed all round he reads \"" + shut + "\", with a side out \"" + open + "\""); }
         if (t0 > 0 && t[0] == t0 + 120) { if (all.contains("A reflex has")) bad.add("told a reflex did what he asked for: " + all); ChatListener.respond(mock[0], "come out", false); }
         if (all.contains("{b1}")) { rules(); if (!all.contains("You're there.")) bad.add("his walk out of it: " + all.substring(all.lastIndexOf("{b1}"))); level.setDayTime(1000); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); done(stage, t, c, level, o, "a shelter he asked for is his own doing, and his next walk takes him out of it in " + (t[0] - t0 - 120) / 20.0 + " s"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + ", holding " + c.holdingCover() + "; told: " + all);
@@ -866,10 +892,11 @@ final class MindStages {
      * (Wilden Stalkers live, Vexes here), 17 health, a stone sword. Going in priced ten seconds stood among all it knew of within 12, coming out asked only for none within 6. He walks by.
      * 2939: with digging to do there and no walk to be on: whatever he picks, the way out is that same choice, never in and out again.
      * 2940: that at 6 health with meals on him, one in sight till he's under, then only heard, staying where it is the whole time: his mind on, he heals in there, comes out by himself and gets the digging done.
+     * 3031: 2940 with 17 health and 17 food once he's in: he held it for 18 and ate only under 16, so he sat there for good with 8 beef on him.
      * 2943: 2946's walk, and as he comes by the third it leaves its rock for him: the price turns with it, he meets it, runs or covers, and gets there.
      */
     private static boolean st2945(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        boolean hurt = stage[0] == 2942, heals = stage[0] == 2940, digs = stage[0] == 2939 || heals, comes = stage[0] == 2943, calm = stage[0] == 2946 || comes || digs; BlockPos o = new BlockPos(53154, 160, hurt ? 56550 : heals ? 57150 : digs ? 56950 : comes ? 57350 : calm ? 56750 : 56350), far = o.offset(100, 0, 0);
+        boolean hurt = stage[0] == 2942, heals = stage[0] == 2940 || stage[0] == 3031, digs = stage[0] == 2939 || heals, comes = stage[0] == 2943, calm = stage[0] == 2946 || comes || digs; BlockPos o = new BlockPos(53154, 160, hurt ? 56550 : heals ? 57150 : digs ? 56950 : comes ? 57350 : calm ? 56750 : 56350), far = o.offset(100, 0, 0);
         if (t[0] == 1 || t[0] % 10 == 0) for (int x = 0; x <= 100; x += 50) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, 0)), 4, o.offset(x, 0, 0));
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.mind = null; c.jobs.clear(); api = null; n6Mobs = null; n6Low = 20; n6Cover = n6In = false; n6Ins = 0; n6Out = n6Rel = n6Turn = -1; }
         if (t[0] >= 2 && t[0] < 30) { for (int x = -40 + (t[0] - 2) * 6; x < -40 + (t[0] - 1) * 6; x++) for (int z = -45; z <= 45; z++) for (int y = -6; y <= 6; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.GRASS_BLOCK : y < -1 && y > -5 ? Blocks.DIRT : y <= -5 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); return true; }
@@ -885,7 +912,7 @@ final class MindStages {
             lead(said -> said.contains("it's day") ? call("a1", "go", "\"to\":\"" + xyz(far) + "\",\"within\":6") : ""); ChatListener.respond(mock[0], "it's day, off you go to " + xyz(far), false); return true;
         }
         if (digs && t[0] > 50) { c.commandActive = true; if (t[0] % 60 == 0) for (var m : n6Mobs) m.playAmbientSound(); if (t[0] == 52) { n6Ins = 0; for (int i = 0; i < 40; i++) { BlockPos q = o.offset(2 + i % 10, i / 10 % 2, i / 20 == 0 ? 3 : 4); level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); } for (int i = 0; i < 40; i++) c.tasks.add(new com.claudemod.entity.life.Task.Break(o.offset(2 + i % 10, i / 10 % 2, i / 20 == 0 ? 3 : 4))); }
-            boolean in = c.holdingCover(); if (heals && n6Ins == 0) c.setHealth(6); /* (hurt when he goes in) */ if (in && !n6In) { n6Ins++; if (n6Ins == 1) { n6Rel = t[0]; if (heals) for (int y = 0; y < 2; y++) level.setBlock(o.offset(6, y, -6), Blocks.STONE.defaultBlockState(), 2); } } if (!in && n6In && n6Out < 0) { n6Out = t[0]; n6Low = c.getHealth(); } n6In = in; ClaudeBodyTest.check(c.isAlive() && c.getHealth() > 0, "dead digging, nothing after him");
+            boolean in = c.holdingCover(); if (heals && n6Ins == 0) c.setHealth(6); /* (hurt when he goes in) */ if (stage[0] == 3031 && in && !n6In && n6Ins == 0) { c.setHealth(17); c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); } if (in && !n6In) { n6Ins++; if (n6Ins == 1) { n6Rel = t[0]; if (heals) for (int y = 0; y < 2; y++) level.setBlock(o.offset(6, y, -6), Blocks.STONE.defaultBlockState(), 2); } } if (!in && n6In && n6Out < 0) { n6Out = t[0]; n6Low = c.getHealth(); } n6In = in; ClaudeBodyTest.check(c.isAlive() && c.getHealth() > 0, "dead digging, nothing after him");
             int undug = 0; for (int i = 0; i < 40; i++) if (!level.getBlockState(o.offset(2 + i % 10, i / 10 % 2, i / 20 == 0 ? 3 : 4)).isAir()) undug++;
             if (heals) { if (undug > 2 || t[0] < 60) { ClaudeBodyTest.check(t[0] < 50 + 20 * 240, "240 s, " + undug + " of 40 undug; in cover " + n6Ins + " time(s), first " + (n6Rel - 50) / 20 + " s in, out after " + (n6Out < 0 ? "never" : (n6Out - n6Rel) / 20 + " s at " + (int) n6Low + " health") + ", now at " + (int) c.getHealth() + ", in it " + in + ", doing " + c.currentTask); return true; }
                 c.commandActive = false; for (var m : n6Mobs) m.discard(); ClaudeBodyTest.check(n6Ins == 1 && n6Out > 0, "scene: " + n6Ins + " covers"); ClaudeBodyTest.check((n6Out - n6Rel) / 20 <= 120, "sat " + (n6Out - n6Rel) / 20 + " s"); rules(); done(stage, t, c, level, o, "at 6 health in his cover " + (n6Out - n6Rel) / 20 + " s with five heard staying put, out by himself at " + (int) n6Low + ", the digging done after " + (t[0] - 50) / 20 + " s"); return true; }

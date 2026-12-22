@@ -15,7 +15,7 @@ final class Session implements Mind.Talk {
     private static final int WRITING = 20 * 20;
     /** The longest a call stays open, in ticks: Claude Code 2.1.216 may give up on one after five minutes. */
     private static final int OPEN = 20 * 240;
-    private final Mind m; private int asks, toldAt = -999; private String toldBy; // (the call whose result last held something he has to hear; null: a new turn began with it)
+    private final Mind m; private int asks, toldAt = -999; private String toldBy; private boolean diedTold; // (the call whose result last held something he has to hear; null: a new turn began with it)
     /** What he was told last. His next call, or the end of his turn, shows he read it; a session that dies first leaves it to the next one. */
     private final List<String> unsure = new ArrayList<>();
     Session(Mind m) { this.m = m; Door.drop("You were away from the game while this was open."); }
@@ -46,6 +46,7 @@ final class Session implements Mind.Talk {
         if (c.name.equals("stop")) { boolean news = m.wake; int was = toldAt; String by = toldBy; m.stop(c); if (!news) { toldAt = was; toldBy = by; } } // (how his own stop ended things is nothing to break in with: what he calls next in that answer stays open)
         else if (c.name.equals("wait")) { if (m.owed.values().stream().anyMatch(o -> o != c && o.name.equals("wait"))) reply(c, "You're waiting already: one `wait` is enough.", false); return; } // (each came back with the same words, and his next answer held one more: up to six at a time)
         else if (c.name.equals("say") && !script) { String r = Tools.run(m, c); if (!"Said.".equals(r)) m.answer(c, r, r.startsWith("failed") ? "failed" : null); }
+        else if (Tools.hands(c.name) && (m.died || diedTold && before(c.id))) m.tooLate(c);
         else if (script || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { m.line.add(c); if (!script) m.running(c); }
         else m.begin(c);
     }
@@ -65,7 +66,7 @@ final class Session implements Mind.Talk {
         c.open.reply(all, failed);
     }
     private String news() { return String.join("\n", m.news); }
-    private void said(String by) { if (m.wake) { toldAt = m.g.tickCount; toldBy = by; } unsure.addAll(m.news); m.news.clear(); m.wake = false; m.late = false; m.person = false; }
+    private void said(String by) { if (m.wake) { toldAt = m.g.tickCount; toldBy = by; diedTold = m.died; m.died = false; } unsure.addAll(m.news); m.news.clear(); m.wake = false; m.late = false; m.person = false; }
 
     @Override public boolean busy() { return !quiet(); }
     @Override public boolean quiet() { return m.owed.isEmpty() ? Door.waiting() || gone() != null : m.owed.values().stream().allMatch(Session::still); }

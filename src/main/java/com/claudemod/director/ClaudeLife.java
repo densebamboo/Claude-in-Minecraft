@@ -950,12 +950,18 @@ public final class ClaudeLife {
         for (Skills.Step st : steps) { Integer aside = g.attempts.counters.get("duskAside:" + st.skill() + " " + st.target()); if (aside != null && g.tickCount >= aside && g.tickCount - aside < 20 * 660) return st; }
         return null;
     }
+    /** Which of his stations are beds, while their land is loaded: out there a furnace of his passed for one (the dragon run of 12-22: "a bed you know of" was his furnace in the Nether; stage 3033). */
+    public static void noteMyBeds(ClaudeEntity g) {
+        if (!(g.level() instanceof ServerLevel level) || !level.dimensionType().bedWorks()) return;
+        g.myBeds.retainAll(g.myStations);
+        for (BlockPos p : g.myStations) if (level.isLoaded(p)) { if (level.getBlockState(p).is(BlockTags.BEDS)) g.myBeds.add(p); else g.myBeds.remove(p); }
+    }
     /** The beds he knows of his own in this world, at any distance, the sleep skill's own: his spawn point, his house's and his nooks' beds, his own beds on his stations list. One read where its land is loaded (a bed still, nothing round it that makes it no bed); where it isn't, his record stands. */
     public static java.util.List<BlockPos> knownBeds(ClaudeEntity g, ServerLevel level) {
         java.util.LinkedHashSet<BlockPos> s = new java.util.LinkedHashSet<>();
         if (g.getRespawnPosition() != null && g.getRespawnDimension() == level.dimension()) s.add(g.getRespawnPosition().immutable());
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { if (g.house != null) s.add(g.house.bedHead().immutable()); for (var n0 : allNooks(g)) s.add(n0.bedFoot().immutable()); } // (the sleep skill's own beds of his: it walks to the nearest of them)
-        for (BlockPos p : g.myStations) if (!level.isLoaded(p) || level.getBlockState(p).is(BlockTags.BEDS)) s.add(p.immutable());
+        if (level.dimensionType().bedWorks()) for (BlockPos p : g.myStations) if (level.isLoaded(p) ? level.getBlockState(p).is(BlockTags.BEDS) : g.myBeds.contains(p)) s.add(p.immutable());
         java.util.List<BlockPos> out = new java.util.ArrayList<>(); for (BlockPos p : s) if (!level.isLoaded(p) || level.getBlockState(p).is(BlockTags.BEDS) && bedNoGo(g, level, p) == null) out.add(p);
         return out;
     }

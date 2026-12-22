@@ -179,7 +179,7 @@ final class Tools {
 
     /** Whose block that is, as he knows it: a person's name, or null for nobody's (a village's things are the village's use, his own are his). */
     static String whose(ClaudeEntity g, BlockPos p) {
-        if (g.level() instanceof ServerLevel l && ClaudeLife.bedHeadOf(l, p) instanceof BlockPos hd) return ClaudeLife.bedOwner(g, l, hd); // (a bed: the one test every rule asks)
+        if (g.level() instanceof ServerLevel l && l.isLoaded(p) && ClaudeLife.bedHeadOf(l, p) instanceof BlockPos hd) return ClaudeLife.bedOwner(g, l, hd); // (a bed: the one test every rule asks)
         String who = Owners.whose(g, p); if (who != null) return who;
         ServerPlayer t = g.owner(); return t != null && ClaudeLife.protectedBlock(g, t, p) ? t.getGameProfile().getName() : null; // (the spot they said their base or build is at)
     }

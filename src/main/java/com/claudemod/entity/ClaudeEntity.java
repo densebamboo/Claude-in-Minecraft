@@ -222,6 +222,8 @@ public class ClaudeEntity extends ServerPlayer {
     public boolean mineshaftOffered = false; // diamond ore he's seen (to come back for)
     public final java.util.Set<BlockPos> pendingPatches = new java.util.HashSet<>(); // holes he couldn't fill (no blocks on him): filled when he's back with some
     public final java.util.Set<BlockPos> myStations = new java.util.HashSet<>();
+    /** Which of them are beds, for when their land isn't loaded (ClaudeLife.noteMyBeds, stage 3033). */
+    public final java.util.Set<BlockPos> myBeds = new java.util.HashSet<>();
     public BlockPos sleptAt; // the bed he's in tonight: the morning takes it up even when the game's own night skip woke him
     public java.util.Map<BlockPos, Integer> furnaceReadyAt = new java.util.HashMap<>(); // furnaces he loaded, and when the batch is done // every table/furnace he put down himself (this session)
     public final java.util.Set<BlockPos> mineCells = new java.util.HashSet<>(); // every cell of his stairs/tunnel, as dug (the real shape, turns and all)
@@ -391,6 +393,7 @@ public class ClaudeEntity extends ServerPlayer {
     public void tick() {
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.tick(this);
+        if (!level().isClientSide && tickCount % 100 == 37) com.claudemod.director.ClaudeLife.noteMyBeds(this);
         if (!level().isClientSide) com.claudemod.entity.life.NightSky.tick(this); // (his stretches under the night sky, measured)
         if (!level().isClientSide && tickCount % 10 == 0 && onGround() && !isInWater() && level().getFluidState(blockPosition()).isEmpty() && level().getFluidState(blockPosition().below()).isEmpty() && !level().getBlockState(blockPosition().below()).isAir()) lastLand = net.minecraft.core.GlobalPos.of(level().dimension(), blockPosition().immutable());
         if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill()) && !(lastStep != null && "enter_portal".equals(lastStep.skill()))) stepOutOfPortal();
@@ -926,6 +929,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null && mine.contains("lessonPlaces")) lessonPlaces = mine.getString("lessonPlaces"); // the pocket, the spot // a lesson he's in, across a restart
         if (mine != null) for (long p : mine.getLongArray("cells")) mineCells.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("stations")) myStations.add(BlockPos.of(p));
+        if (mine != null) for (long p : mine.getLongArray("beds")) myBeds.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("storage")) storageChests.add(BlockPos.of(p));
         if (mine != null && mine.contains("owners")) part("owners", () -> com.claudemod.entity.life.BaseChoice.load(this, mine.getCompound("owners")));
         if (mine != null && mine.contains("holes")) part("holes", () -> com.claudemod.mind.Broken.load(this, mine.getList("holes", 10)));
@@ -975,6 +979,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.putLongArray("pillars", pillarBlocks.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("cells", mineCells.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("stations", myStations.stream().mapToLong(BlockPos::asLong).toArray());
+        mine.putLongArray("beds", myBeds.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("pastMines", pastMineEntrances.stream().mapToLong(BlockPos::asLong).toArray());
         mine.putLongArray("storage", storageChests.stream().mapToLong(BlockPos::asLong).toArray());
         mine.put("owners", com.claudemod.entity.life.BaseChoice.save(this)); // whose chests and stations are whose, and the base he shares
@@ -1026,7 +1031,7 @@ public class ClaudeEntity extends ServerPlayer {
         projectOrigin = old.projectOrigin; projectDim = old.projectDim;
         tempStations.addAll(old.tempStations);
         // everything he knows carries over a death, like a player's memory: his stations, storage, mines, the ore he saw, the patches he owes
-        myStations.addAll(old.myStations);
+        myStations.addAll(old.myStations); myBeds.addAll(old.myBeds);
         if (old.storageChests != null) storageChests.addAll(old.storageChests);
         if (old.pastMineEntrances != null) { pastMineEntrances.clear(); pastMineEntrances.addAll(old.pastMineEntrances); pastMineDirs.clear(); pastMineDirs.addAll(old.pastMineDirs); }
         spottedDiamonds.addAll(old.spottedDiamonds);

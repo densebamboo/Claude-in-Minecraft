@@ -37,6 +37,7 @@ final class MindStages {
         try {
             return switch (stage[0]) {
                 case 2939, 2940, 3031, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
+                case 3033 -> st3033(stage, t, c, h, level, mock);
                 case 3032 -> st3032(stage, t, c, h, level, mock);
                 case 2977 -> st2977(stage, t, c, h, level, mock);
                 case 2978 -> st2978(stage, t, c, h, level, mock);
@@ -141,6 +142,22 @@ final class MindStages {
             if (all.contains("wore out")) { ClaudeBodyTest.check(all.contains("Your shield wore out") && !all.contains("stone_pickaxe is nearly"), "what he heard of his gear: " + all);
                 done(stage, t, c, level, o, "a shield made is a shield on him, once and with its wear; nearly through and gone, he hears it, and of no pick with a spare"); return true; } }
         ClaudeBodyTest.check(t[0] < (mark < 0 ? 60 + 20 * 60 : mark + 20 * 10), "not through: other hand " + held + ", " + c.currentTask + "; told: " + all);
+        return true;
+    }
+
+    /** Stage 3033 (the dragon run of 12-22, 09:29:00, BUGS G49): "a bed you know of at 85 44 67" was the furnace he had set in the Nether: any station of his out of loaded land passed for a bed, in any world, for the look and for where he'd spend the night. A bed he set and left is still one; a furnace isn't. */
+    private static boolean st3033(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54450, c, h, level, mock), bed = o.offset(800, 0, 0), oven = o.offset(-800, 0, 0);
+        if (t[0] == 10) for (BlockPos p : new BlockPos[] {bed, oven}) { level.setChunkForced(p.getX() >> 4, p.getZ() >> 4, true); level.setBlock(p.below(), Blocks.STONE.defaultBlockState(), 2); level.setBlock(p, (p == bed ? Blocks.RED_BED : Blocks.FURNACE).defaultBlockState(), 2); if (p == bed) level.setBlock(p.north(), Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2); c.myStations.add(p.immutable()); }
+        if (t[0] == 20) { lead(said -> said.contains("how are you") ? call("a1", "look", "\"at\":\"me\"") : ""); mark = -1; }
+        if (t[0] == 160) for (BlockPos p : new BlockPos[] {bed, oven}) level.setChunkForced(p.getX() >> 4, p.getZ() >> 4, false);
+        if (t[0] < 170) return true; boolean gone = !level.isLoaded(bed) && !level.isLoaded(oven); ClaudeBodyTest.check(gone || t[0] < 170 + 20 * 60, "setup: the land out there is still loaded");
+        if (mark < 0) { if (gone) { mark = t[0]; ChatListener.respond(mock[0], "how are you", false); } return true; }
+        String all = api.all(); if (all.contains("{a1}")) { rules(); var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+            ClaudeBodyTest.check(all.contains("a bed you know of at " + xyz(bed)), "a bed he set and left: " + all); ClaudeBodyTest.check(!all.contains(xyz(oven)), "his furnace, told as a bed: " + all);
+            ClaudeBodyTest.check(com.claudemod.director.ClaudeLife.knownBeds(c, nether).isEmpty(), "beds of his in the Nether: " + com.claudemod.director.ClaudeLife.knownBeds(c, nether));
+            c.myStations.remove(bed); c.myStations.remove(oven); done(stage, t, c, level, o, "a bed left behind is a bed, a furnace is none, and there are none in the Nether"); return true; }
+        ClaudeBodyTest.check(t[0] < mark + 20 * 15, "not through; told: " + all);
         return true;
     }
 

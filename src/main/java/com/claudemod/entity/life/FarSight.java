@@ -654,6 +654,8 @@ public final class FarSight {
 
     /** go_to with a kind ("fortress", "village", "landmark"): the nearest cell he saw of the nearest one, or null (none seen; or not a kind word). */
     /** For a stage: a block he has just seen, put on his record as his own eyes would. */
+    /** A look round named it to him: on his record like anything his eyes fall on (his look told him of a bell and doors, and his house search knew no village, 23:21:48 12-21, stage 2986). */
+    public static void looked(ClaudeEntity g, ServerLevel level, BlockPos p) { addSeen(g, level, p, level.getBlockState(p), Math.sqrt(p.distToCenterSqr(g.position())), "his look"); }
     public static Perception.Sighting testSaw(ClaudeEntity g, ServerLevel level, BlockPos p) { return addSeen(g, level, p, level.getBlockState(p), Math.sqrt(p.distToCenterSqr(g.position())), "a stage"); }
     public static BlockPos goTarget(ClaudeEntity g, String target) {
         String kind = kindWord(target); if (kind == null || target.matches(".*-?\\d+[ ,_]+-?\\d+[ ,_]+-?\\d+.*")) return null;

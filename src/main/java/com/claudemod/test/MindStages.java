@@ -43,6 +43,8 @@ final class MindStages {
                 case 2982 -> st2982(stage, t, c, h, level, mock);
                 case 2983 -> st2983(stage, t, c, h, level, mock);
                 case 2984 -> st2984(stage, t, c, h, level, mock);
+                case 2985 -> st2985(stage, t, c, h, level, mock);
+                case 2986 -> st2986(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
@@ -274,4 +276,44 @@ final class MindStages {
         return true;
     }
     private static BlockPos door; private static String inside;
+
+    private static final List<String> thrown = new ArrayList<>(); private static double least;
+    /**
+     * Stage 2985 (2977 on 23:19:41 12-21: "Gone from your pack: 2 cobblestone", and three seconds on he had them again): what he hands over lands in their reach and out of his own, whichever
+     * way they stand from him, close up or at arm's length. The game gives a thing on the ground to whoever stands by it, two seconds after it's thrown, him too.
+     */
+    private static boolean st2985(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55150, c, h, level, mock); if (t[0] == 20) { thrown.clear(); lead(said -> ""); } if (t[0] < 60) return true; // (his mind has nothing to say: his hands are still between two throws, no life of his own runs him about)
+        int in = (t[0] - 60) % 80, n = (t[0] - 60) / 80; double d = n < 8 ? 1.2 : 2.4, a = Math.toRadians(45 * (n % 8));
+        if (n < 16 && in == 0) {
+            for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(16))) i.discard(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 2)); c.lastGiven.clear(); c.tasks.clear();
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, o.getX() + 0.5 + d * Math.sin(a), o.getY(), o.getZ() + 0.5 + d * Math.cos(a), 0f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); Watchdog.teleported(c);
+            c.tasks.add(new Task.Toss(Items.COBBLESTONE, 2, null, mock[0].getUUID()));
+        }
+        if (n < 16 && in == 79) {
+            var lying = level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(16), i -> i.getItem().is(Items.COBBLESTONE)); int back = c.inventory.count(s -> s.is(Items.COBBLESTONE));
+            boolean reach = !lying.isEmpty() && mock[0].getBoundingBox().inflate(1, 0.5, 1).intersects(lying.get(0).getBoundingBox()); String at = 45 * (n % 8) + " degrees, " + d + " off: ";
+            ClaudeMod.LOGGER.info("[Claude test] throw {}{} on him, {}", at, back, lying.isEmpty() ? "none lying" : String.format("he stayed within %.2f, lying %.2f from him, %.2f from them, in their reach: %s", Math.sqrt(c.distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5)), lying.get(0).distanceTo(c), lying.get(0).distanceTo(mock[0]), reach));
+            double off = lying.isEmpty() ? 0 : Math.max(Math.abs(lying.get(0).getX() - c.getX()), Math.abs(lying.get(0).getZ() - c.getZ())); least = n == 0 ? off : Math.min(least, off);
+            if (back > 0) thrown.add(at + "he has it again"); else if (off < 1.45) thrown.add(at + String.format("at the edge of his own reach, %.2f", off)); else if (!reach) thrown.add(at + "out of their reach");
+        }
+        if (n < 16) return true;
+        ClaudeBodyTest.check(thrown.isEmpty(), thrown.size() + " of 16 throws: " + String.join("; ", thrown));
+        done(stage, t, c, level, o, "sixteen throws, each in their reach and none back with him; the nearest " + String.format("%.2f", least) + " from him on its longer axis (his reach: 1.43)"); return true;
+    }
+
+    /** Stage 2986 (the real model, 23:21:48 12-21: his look had just named a bell and the doors of the houses, and the search for a bed said "no village house I've seen to look in"): what his look names, his body has seen. */
+    private static boolean st2986(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55250, c, h, level, mock);
+        if (t[0] == 10) { ClaudeBodyTest.basePlatform(level, o, 30); level.setBlock(o.offset(0, 0, -6), Blocks.BELL.defaultBlockState(), 2); MindTrials.house(level, "plains_small_house_1", o.offset(8, -1, -4)); }
+        if (t[0] == 20) { lead(said -> said.contains("in a village") ? call("a1", "look", "") : said.contains("{a1}") ? call("a2", "skill", "\"name\":\"search_houses\",\"target\":\"bed\"") : ""); ChatListener.respond(mock[0], "you're in a village. find a bed", false); }
+        if (t[0] < 21) return true; String all = api.all();
+        if (all.contains("{a2}")) {
+            rules(); ClaudeBodyTest.check(api.heard.stream().anyMatch(x -> x.contains("{a1}") && x.contains("bell") && x.contains("Doors you see")), "his look named no bell and no door: " + all);
+            ClaudeBodyTest.check(all.contains("found yellow_bed") || all.contains("found white_bed") || all.contains("found red_bed"), "a bell and a door in his look, and the house search: " + all);
+            done(stage, t, c, level, o, "the house his look named is the house his body searched"); return true;
+        }
+        ClaudeBodyTest.check(t[0] < 20 + 20 * 40, "not through in 40 s; " + c.currentTask + "; told: " + all);
+        return true;
+    }
 }

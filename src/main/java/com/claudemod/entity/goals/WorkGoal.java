@@ -10706,7 +10706,9 @@ public class WorkGoal extends Goal {
         }
         g.getNavigation().stop();
         // Look down at their feet and press Q, like a player handing something over: the game throws it along his look.
-        Vec3 feet = p.position().add(0, 0.2, 0);
+        // Far enough on that it's out of his own reach: what lies within a block and a half of him on both axes the game hands back to him two seconds later (stage 2985: with them a block off, every hand-over came back).
+        Vec3 way = p.position().subtract(g.position()); double axis = Math.max(Math.abs(way.x), Math.abs(way.z));
+        Vec3 feet = p.position().add(0, 0.2, 0); if (axis > 0.05) feet = feet.add(way.multiply(1, 0, 1).scale(Math.max(1, 2.4 * way.horizontalDistance() / (axis * axis)) - 1)); // (a throw falls the shorter of where he looks the further out that is: 2.4 straight on, 4.8 across a corner)
         g.getLookControl().setLookAt(feet);
         if (ticks < 10) return false;
         g.getLookControl().faceNow(feet);

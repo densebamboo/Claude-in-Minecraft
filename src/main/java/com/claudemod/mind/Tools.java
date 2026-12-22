@@ -60,7 +60,7 @@ final class Tools {
             "smelt", "what you want or what you have, count: loads a furnace (makes one if needed). It cooks by itself: you hear when it's done",
             "take_from_chest", "an item, count more: out of your own chests", "store", "your valuables and spare things into your own chests",
             "sort_chests", "chests in order by kind",
-            "sleep", "to the nearest free bed you know of and into it. Works from dusk or in a thunderstorm",
+            "sleep", "to the nearest free bed you know of and into it. Works from dusk or in a thunderstorm. target another: any bed but this building's", "search_houses", "a thing by name (bed, chest): into the houses of the village you've seen, one by one, till it's in sight",
             "shelter", "cover right now: a tower with a lid, or two down with a block overhead, till it's safe",
             "eat", "a meal now, cooking it first if need be", "gear_up", "the cave kit in one trip: iron armor, sword, shield, bed, food. target basic: a sword and food",
             "fish", "count: by rod at open water", "farm", "your own farm by your house: made, planted, kept", "harvest", "the ripe crops, and replant", "plant_saplings", "trees put back",
@@ -337,10 +337,13 @@ final class Tools {
         String use = Hands.inSight(g); use = use.substring(use.indexOf("): ") + 3); if (!use.startsWith("none")) b.append("\nThings to use in your sight: ").append(use);
         b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = new ArrayList<>(); BlockPos me = g.blockPosition();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-32, -8, -32), me.offset(32, 10, 32))) { if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); if (s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER && ClaudeLife.canSee(g, level, q)) doors.add(q.immutable()); }
-        doors.sort(Comparator.comparingDouble(q -> q.distSqr(me))); doors.forEach(q -> g.mind.shown.add(q.asLong())); if (!doors.isEmpty()) b.append("\nDoors you see, each a way into a building: ").append(String.join("; ", doors.stream().limit(12).map(q -> doorway(g, level, q)).toList()));
+        doors.sort(Comparator.comparingDouble(q -> q.distSqr(me))); doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see, each a way into a building: ").append(String.join("; ", doors.stream().limit(12).map(q -> doorway(g, level, q)).toList()));
         var far = Perception.landmarks(g); if (!far.isEmpty()) b.append("\nSeen before, further off: ").append(String.join("; ", far.stream().limit(6).map(Perception.Sighting::told).toList()));
         return b.append("\n").append(Clocks.describe(g, level).trim()).toString();
     }
+
+    /** His look named it: seen, for his hands and for what his body knows of the place. */
+    private static void shown(ClaudeEntity g, ServerLevel level, BlockPos q) { g.mind.shown.add(q.asLong()); FarSight.looked(g, level, q); }
 
     /** What the place is made of, as his eyes have it: each kind of block with its nearest one in sight. */
     private static String blocks(ClaudeEntity g, ServerLevel level) {
@@ -350,7 +353,7 @@ final class Tools {
             if (k instanceof net.minecraft.world.level.block.LiquidBlock ? level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(q), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == HitResult.Type.MISS
                     : ClaudeLife.canSee(g, level, q)) found.put(k, q.immutable());
         }
-        found.values().forEach(q -> g.mind.shown.add(q.asLong())); return found.isEmpty() ? "none" : String.join(", ", found.entrySet().stream().map(e -> Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList());
+        found.values().forEach(q -> shown(g, level, q)); return found.isEmpty() ? "none" : String.join(", ", found.entrySet().stream().map(e -> Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList());
     }
 
     /** A door as a player reads it: where it is, and the cells it joins, the roofed one the way in. */

@@ -169,7 +169,7 @@ public final class Hands {
             Block b = level.getBlockState(q).getBlock();
             if (!near.containsKey(b) && near.size() >= 12) continue;
             if (!ClaudeLife.canSee(g, level, q) && Primitives.ownBuild(g, q) == null) continue;
-            near.putIfAbsent(b, q); n.merge(b, 1, Integer::sum);
+            near.putIfAbsent(b, q); n.merge(b, 1, Integer::sum); com.claudemod.entity.life.FarSight.looked(g, level, q);
         }
         StringBuilder sb = new StringBuilder("BLOCKS YOU CAN USE, IN YOUR SIGHT (within 16 of you, by your own eyes; use_on <its name> or its x y z clicks one, and a thing that needs a station uses the one here): ");
         if (near.isEmpty()) return sb.append("none (a station you need and don't see here is made or found first).").toString();

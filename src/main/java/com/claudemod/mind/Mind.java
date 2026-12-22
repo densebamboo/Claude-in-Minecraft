@@ -177,7 +177,7 @@ public final class Mind {
         return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover." : "");
     }
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */
-    public boolean quiet() { return !asking && retryAt < 0 && hands == null && line.isEmpty() && owed.isEmpty() && results.isEmpty() && !wake; }
+    public boolean quiet() { return !asking && retryAt < 0 && hands == null && line.isEmpty() && owed.isEmpty() && (results.isEmpty() || spoke) && !wake; }
     public int asks() { return asks; }
     /** Done with this conversation: an answer still on its way is dropped. */
     public void close() { gen++; }
